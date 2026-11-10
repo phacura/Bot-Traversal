@@ -181,7 +181,7 @@
 |---|---|
 | 新增 | `JumpExecutor`：依學到的起跳速度（Run 或 Sprint）、助跑距離與落點執行。連續動作：下一個預定經過點在 6m 內時，`Exit` 直接接 `Approach`，不交還控制權。 |
 | 重點案例 | RC160 的退步案例「Jump＋DropDown＋DropDown」必須流暢通過。 |
-| 政策 | Jump 預設只對 PIT 隊友與測試 Bot 開放（一般 Bot 要在 F12 開啟）。 |
+| 政策 | Jump 預設對所有合格 Bot 開放（F12 可對一般 Bot 關閉）。這一版同時加入受困偵測 `v2.stranded` 與「受困一次就對一般 Bot 隔離該 edge」。 |
 
 **驗收：**
 - Jump 通過 ≥ 15 次，成功率 ≥ 90%。

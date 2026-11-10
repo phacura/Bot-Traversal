@@ -148,7 +148,7 @@
 | WalkThrough、PhysicalCorridor | `BT_WALK` | Bot 原生成功 ≥ 1 次，發布時通道膠囊掃描淨空 | 可雙向 | 所有合格 Bot |
 | DropDown | `BT_DROP` | 原生成功 ≥ 2 次，落差在上限內，落點在 NavMesh 上 | 單向 | 所有合格 Bot |
 | Vault、Climb | `BT_VAULTCLIMB` | 原生成功 ≥ 2 次，最近 5 次失敗率 ≤ 20% | 單向 | 所有合格 Bot |
-| Jump | `BT_JUMP` | 原生成功 ≥ 3 次，最近 5 次失敗率 ≤ 20% | 單向 | 預設只有 PIT 隊友與測試 Bot（F12 可開放） |
+| Jump | `BT_JUMP` | 原生成功 ≥ 3 次，最近 5 次失敗率 ≤ 20% | 單向 | 所有合格 Bot（F12 可對一般 Bot 關閉） |
 | 玩家示範過、Bot 還沒驗證 | `BT_CANDIDATE` | 玩家完成示範且端點合格 | 依種類 | **只有示範者的 PIT 隊友**（由它們負責驗證） |
 
 - 以 bigmap 現有的 265 條 edge 估算：DropDown 87、WalkThrough 75、Vault 47、Climb 39、Jump 17，全部都有 Bot 驗證紀錄。實際能發布的比例要看端點是否在 NavMesh 上，RC166 會量出來。
@@ -366,9 +366,14 @@ Prefix(sourcePosition, ref areaMask):
 |---|---|---|
 | PIT 隊友 | 所有種類加候選 edge；戰鬥中暫停 | 戰鬥中是否允許 |
 | 測試 Bot | 所有種類 | — |
-| 一般 Bot（原生、SAIN、ORBIT、BlackDiv、RUAF、UNTAR） | Walk、Drop、Vault、Climb；不含 Jump 與候選 edge；戰鬥中暫停 | 是否開放 Jump；戰鬥中是否允許；整類開關 |
+| 一般 Bot（原生、SAIN、ORBIT、BlackDiv、RUAF、UNTAR） | Walk、Drop、Vault、Climb、Jump；不含候選 edge；戰鬥中暫停 | 各種類個別開關；戰鬥中是否允許；整類開關 |
 | 感染者（殭屍） | 不使用 | 可開啟 |
 | ORBIT Ghost、休眠 Bot、LOD 範圍外 | 不使用（看不到 link） | — |
+
+**一般 Bot 的 Jump 預設開啟（2026-11-10 使用者決定）。** 目標是所有動作都穩定，而且失敗要盡早被看見，所以不用關閉來迴避。一般 Bot 沒有傳送作為保險，因此補上兩項：
+
+- **受困偵測：** 一般 Bot 在任何動作失敗後，如果 3 秒內回不到 NavMesh，或回到 NavMesh 但通往原目的地與入口側都沒有路徑，記錄 `v2.stranded`（edge、失敗原因、落點、起跳速度與對位誤差）。分析報告新增「受困排行」，依 edge 列出。
+- **受困的 edge 立即隔離：** 發生一次受困，該 edge 本局就對一般 Bot 撤銷，信心分數下降；之後由 PIT 隊友或測試 Bot 重新驗證後才恢復。
 
 ORBIT Ghost 不跑物理，看不到 link 就會走一般 NavMesh 路徑，不需要特別處理。它醒來之後成為合格 Bot，下一次尋路才會看到 link。
 

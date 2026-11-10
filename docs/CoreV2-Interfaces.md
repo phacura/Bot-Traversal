@@ -735,7 +735,7 @@ namespace BotTraversal.CoreV2.Host
 | Bot Traversal | 08 私有 NavMesh Link | bool | false（RC166 起為 true） |
 | Bot Traversal | 09 碰撞讓位 | 關閉／只讓玩家／也讓隊友 | 也讓隊友 |
 | Bot Traversal | 10 讓位距離 | float 0.8～1.5 | 1.0 |
-| Bot Traversal 進階 | 一般 Bot 可用的種類 | `LinkAreas` | Walk、Drop、VaultClimb |
+| Bot Traversal 進階 | 一般 Bot 可用的種類 | `LinkAreas` | Walk、Drop、VaultClimb、Jump |
 | Bot Traversal 進階 | 戰鬥中允許 Traversal | bool | false |
 | Bot Traversal 進階 | 感染者使用 Traversal | bool | false |
 | Bot Traversal 進階 | LOD 範圍 | float | 150 |
