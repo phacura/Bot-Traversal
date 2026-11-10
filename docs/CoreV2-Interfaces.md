@@ -779,7 +779,85 @@ namespace BotTraversal.CoreV2.Host
 
 ---
 
-## 10. 新增的 Harmony patch 一覽
+## 10. 公開橋接 API（給其他模組，RC173）
+
+第 2～9 節的型別都是 `internal`。對外只公開這一節，命名空間 `BotTraversal.Api`，並維持向後相容（只加不改）。
+其他模組以軟相依使用：用 `Chainloader.PluginInfos` 確認 BT 已載入後再呼叫，或以反射呼叫。
+
+```csharp
+namespace BotTraversal.Api
+{
+    public static class TraversalApi
+    {
+        public const int ApiVersion = 1;
+
+        /// Core v2 是否啟用、私有 link 是否可用。
+        public static bool IsActive { get; }
+
+        // ---- 簡易登記：模組只需要告訴 BT 誰由它驅動，以及如何暫停與接回 ----
+        /// drives：這隻 Bot 現在是否由這個模組驅動。
+        /// getDestination：這隻 Bot 目前要去哪裡（沒有就回傳 false）。
+        /// suspend：BT 接手時呼叫；模組停止寫入移動，但不要清除自己的目標。
+        /// resume：BT 完成時呼叫，參數是 Bot 目前的位置；模組從這裡重新走向原目的地。
+        public static IDisposable RegisterSimpleMover(
+            string moverId,
+            Func<EFT.BotOwner, bool> drives,
+            TryGetDestination getDestination,
+            Action<EFT.BotOwner> suspend,
+            Action<EFT.BotOwner, UnityEngine.Vector3> resume);
+
+        public delegate bool TryGetDestination(EFT.BotOwner bot, out UnityEngine.Vector3 destination);
+
+        // ---- 完整登記：和內建轉接器相同的能力 ----
+        public static IDisposable RegisterMover(ITraversalMover mover);
+
+        // ---- 唯讀查詢與事件：讓其他模組在 BT 接手期間不要搶控制 ----
+        public static bool IsTraversing(EFT.BotOwner bot);
+        public static event Action<EFT.BotOwner, TraversalInfo> TraversalStarted;
+        public static event Action<EFT.BotOwner, TraversalInfo, bool /*success*/> TraversalEnded;
+
+        // ---- 選用：模組可以要求暫時不要對某隻 Bot 使用 Traversal（例如劇情演出中） ----
+        public static IDisposable Suppress(EFT.BotOwner bot, string reason);
+    }
+
+    /// 公開版的轉接器介面。BT 內部用一個包裝類別把它接到 IMovementConsumerAdapter。
+    public interface ITraversalMover
+    {
+        string Id { get; }
+        bool Drives(EFT.BotOwner bot);
+        /// corners 為目前的路徑，currentIndex 為正前往的轉角，revision 在路徑物件改變時不同。
+        bool TryGetActivePath(EFT.BotOwner bot, out UnityEngine.Vector3[] corners, out int currentIndex,
+                              out UnityEngine.Vector3 destination, out int revision);
+        event Action<EFT.BotOwner> PathChanged;
+        void Suspend(EFT.BotOwner bot);
+        /// 回傳 true 代表已從 cornerIndexAfter 繼續原路徑；false 代表 BT 應改用重新發出目的地。
+        bool ResumeAt(EFT.BotOwner bot, int revision, int cornerIndexAfter);
+        void ResumeToDestination(EFT.BotOwner bot, UnityEngine.Vector3 destination);
+        /// 用指定的 areaMask 重新計算目前的路徑（外洩偵測與繞路用）。
+        bool Repath(EFT.BotOwner bot, int areaMask);
+    }
+
+    public struct TraversalInfo
+    {
+        public string Kind;                 // "WalkThrough"、"DropDown"、"Vault"、"Climb"、"Jump"
+        public UnityEngine.Vector3 Entry, Exit;
+        public float ExpectedSeconds;
+    }
+}
+```
+
+規則：
+
+- **簡易登記的運作方式：** BT 用模組回報的目的地，以該 Bot 看得到的 area 自己算一條路徑，找出預定經過點。Bot 接近助跑點時 BT 呼叫 `suspend` 接手，完成後呼叫 `resume`。模組自己的路徑不會含 link（它的查詢起點雖然是合格 Bot，但簡易登記的 Bot 在閘門上一律視為看不到 link），所以不會有外洩。
+- **完整登記：** 該模組的查詢看得到 link，因此必須能讓 BT 讀到路徑並做外洩檢查；這是它比簡易登記多出來的責任。
+- **保護：** 每個回呼都包在 try/catch 內。任何回呼丟出例外，或 `suspend` 之後模組仍持續寫入移動（由 `Player.Move` 守衛偵測），該登記立刻停用，對應的 Bot 回到「沒有轉接器」。
+- **優先順序：** 同一隻 Bot 有多個轉接器回報 `Drives` 時，外部登記優先於內建的 BotMover 轉接器（因為外部移動器通常會先暫停 BotMover）。
+- `adapter.status` 會列出每個外部登記的 `moverId`、等級與狀態。
+- 附一份給模組作者的簡短說明與範例（`docs/Api-ForModAuthors.md`，RC173 交付）。
+
+---
+
+## 11. 新增的 Harmony patch 一覽
 
 | 目標 | 類型 | 所屬 | 說明 |
 |---|---|---|---|
