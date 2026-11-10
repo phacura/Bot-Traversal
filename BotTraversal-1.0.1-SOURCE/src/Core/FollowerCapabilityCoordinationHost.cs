@@ -227,6 +227,10 @@ namespace BotTraversal.Core
         internal static void QuiesceCapabilityOriginalFollowIdle(BotOwner bot)
         {
             if(bot?.GetPlayer?.MovementContext==null||bot.Mover==null)return;
+            // RC165c: a follower stepping aside for a collision is not stale post-traversal input. This
+            // closer runs after every PIT Follow tick once a traversal has completed, and zeroed every yield
+            // input from each follower's first traversal on (RC165/RC165b raids).
+            if(global::BotTraversal.CoreV2.Crowd.YieldController.IsYielding(bot))return;
             var player=bot.GetPlayer;var context=player.MovementContext;
             bool clean=TryGetCapabilityLiveResolvedFollow(bot,out _,out var generation);
             bool nativeActor=IsProbeTraversalState(player.CurrentStateName)||context.OverridenState!=null||context.OverridenControlsState!=null;

@@ -35,10 +35,9 @@ namespace BotTraversal.CoreV2.Crowd
         private const float PlayerBlockedSpeed = 0.3f;
         private const float PlayerBlockedReportSeconds = 1.0f;
         /// <summary>
-        /// RC165b: EFT's BotMover pulls Player.Speed toward Mover.DestMoveSpeed every frame, and legacy
-        /// traversal entry alignment sets that target to 0. Until PIT follows again the idle body keeps a
-        /// zero speed, so Player.Move input moved nothing (RC165 raid: every follower stopped yielding
-        /// after its first traversal; 235 of 287 yields ended noProgress, median 0.00 m).
+        /// RC165b safeguard: if the mover target speed is below walking speed (legacy entry alignment can
+        /// leave it at 0), raise it while yielding. RC165c showed the post-traversal yield failure was not
+        /// speed (target stayed 1.0) but the legacy idle-input closer; this guard stays as a cheap safety.
         /// </summary>
         private const float YieldMoveSpeed = 0.6f;
         private const float NoProgressBackoffSeconds = 6f;
@@ -353,7 +352,10 @@ namespace BotTraversal.CoreV2.Crowd
                 remaining = Math.Round(Vector2.Distance(new Vector2(a.Target.x, a.Target.z), new Vector2(pos.x, pos.z)), 2),
                 side = a.Side,
                 speedRaised = a.SpeedRaised,
-                playerSpeedAtEnd = a.Bot?.GetPlayer != null ? Math.Round(a.Bot.GetPlayer.Speed, 2) : -1
+                playerSpeedAtEnd = a.Bot?.GetPlayer != null ? Math.Round(a.Bot.GetPlayer.Speed, 2) : -1,
+                stateAtEnd = a.Bot?.GetPlayer != null ? a.Bot.GetPlayer.CurrentStateName.ToString() : "none",
+                inputAtEnd = a.Bot?.GetPlayer != null ? Math.Round(a.Bot.GetPlayer.InputDirection.magnitude, 2) : -1,
+                canWalkAtEnd = a.Bot?.GetPlayer?.MovementContext != null && a.Bot.GetPlayer.MovementContext.CanWalk
             });
         }
 
