@@ -39,6 +39,20 @@ namespace BotTraversal.Core
             return target.sqrMagnitude > 0.0001f;
         }
 
+        /// <summary>
+        /// RC165: true only while legacy recovery is actually running. FollowerMovementRecoveryStates holds
+        /// a state object for every follower once it has been updated, so its mere presence (RC164) made
+        /// every stage-1 kick report "observedLegacyWorkOwnsBot" and never re-arm Follow.
+        /// </summary>
+        internal static bool IsLivenessLegacyRecoveryActive(BotOwner bot)
+        {
+            string id = bot?.ProfileId ?? string.Empty;
+            if (HasCapabilityFailureStrategy(bot) || IsCapabilityReturnInProgress(bot)) return true;
+            if (!FollowerMovementRecoveryStates.TryGetValue(id, out var state) || state == null) return false;
+            return state.LearningV350TerminalRecoveryEligible || state.LifecycleRecoveryMission != null ||
+                   state.LowStepActive || state.JumpLandingSince >= 0f;
+        }
+
         internal static object LivenessDescribe(BotOwner bot)
         {
             string id = bot?.ProfileId ?? string.Empty;
@@ -49,7 +63,7 @@ namespace BotTraversal.Core
                 hasMission = mission,
                 missionId = mission ? m.MissionId : -1,
                 missionStep = mission ? m.CurrentStepIndex : -1,
-                hasRecoveryState = FollowerMovementRecoveryStates.ContainsKey(id),
+                activeRecovery = IsLivenessLegacyRecoveryActive(bot),
                 portalWaiting = IsCapabilityPortalWaiting(bot),
                 releasedFollowGuard = ReleasedFollowGuards.ContainsKey(id)
             };
@@ -63,7 +77,7 @@ namespace BotTraversal.Core
                 if (HasActiveTraversalProbe(bot)) return "probeActiveNotTouched";
                 string id = bot.ProfileId ?? string.Empty;
                 bool legacyWork = TryGetActiveFollowerRouteMission(bot, out _) ||
-                    FollowerMovementRecoveryStates.ContainsKey(id) || IsCapabilityPortalWaiting(bot);
+                    IsLivenessLegacyRecoveryActive(bot) || IsCapabilityPortalWaiting(bot);
                 if (legacyWork) return "observedLegacyWorkOwnsBot";
                 ArmFollowReacquireAfterAuthorityReset(bot, "livenessKick");
                 return "followRearmed";

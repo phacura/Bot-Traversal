@@ -72,8 +72,11 @@ Check(P.Evaluate(noDir, noDir.Length, 4f, out _, out _) == P.Verdict.Stalled, "n
     Check(a.Fire == 0, "stage 2 does not repeat within 3 s");
     a = P.Advance(ref st, P.Verdict.Stalled, P.Exemption.None, 11f, true);
     Check(a.Fire == 2, "stage 2 retries after 3 s if still unhealthy");
+    // RC165 migration: an open episode clears only after ClearHoldSeconds (4 s) of continuous progress.
     a = P.Advance(ref st, P.Verdict.Healthy, P.Exemption.None, 12f, true);
-    Check(a.Fire == 0 && st.Stage == 0 && st.UnhealthySince < 0f, "progress clears the episode");
+    Check(a.Fire == 0 && st.EpisodeOpen, "RC165: one healthy evaluation does not clear an open episode");
+    a = P.Advance(ref st, P.Verdict.Healthy, P.Exemption.None, 16f, true);
+    Check(a.Fire == 0 && st.Stage == 0 && st.UnhealthySince < 0f, "sustained progress (4 s) clears the episode");
 }
 {
     var st = P.State.Fresh;

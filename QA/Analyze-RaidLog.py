@@ -252,6 +252,8 @@ def analyze(parts, source):
 
     # RC164 eight-second guarantee, link probe, performance
     liveness_section(events, by_type, w, out)
+    # RC165 collision yield
+    yield_section(events, w, out)
 
     # RC159 stalls
     stalls = [e for e in events if e.get('eventType') == 'motion.stall']
@@ -400,6 +402,7 @@ def analyze(parts, source):
 # player commands are hard exemptions. The bot's route-mission target also counts as a legitimate
 # direction, exactly like the runtime policy.
 LV_WINDOW, LV_FINAL, LV_MIN_COVER, LV_STALL, LV_WRONG, LV_SOFT_CAP = 4.0, 8.0, 3.5, 1.0, -1.5, 20.0
+LV_CLEAR_HOLD = 4.0  # RC165: an open episode clears only after 4 s of continuous healthy verdicts
 
 
 def _lv_dir(x, z, tx, tz):
@@ -434,7 +437,7 @@ def snapshot_liveness(events, moving_follow=5.0):
         tg = sorted(targets.get(b, []), key=lambda x: x[0])
         tts = [x[0] for x in tg]
         samples, prev_leader = [], None
-        st = {'since': -1.0, 'soft': -1.0, 'from': -100.0, 'worst': 0.0, 'kind': None}
+        st = {'since': -1.0, 'soft': -1.0, 'from': -100.0, 'worst': 0.0, 'kind': None, 'healthy': -1.0}
 
         def close(end):
             if st['since'] >= 0 and st['worst'] >= LV_FINAL:
@@ -482,9 +485,15 @@ def snapshot_liveness(events, moving_follow=5.0):
             if verdict is None:
                 continue
             if verdict == 'healthy':
+                if st['since'] >= 0:
+                    if st['healthy'] < 0:
+                        st['healthy'] = t
+                    if t - st['healthy'] < LV_CLEAR_HOLD:
+                        continue
                 close(t)
-                st.update(since=-1.0, soft=-1.0, worst=0.0)
+                st.update(since=-1.0, soft=-1.0, worst=0.0, healthy=-1.0)
                 continue
+            st['healthy'] = -1.0
             if soft:
                 if st['soft'] < 0:
                     st['soft'] = max(t - LV_WINDOW, st['from'])
@@ -546,7 +555,7 @@ def liveness_section(events, by_type, w, out):
                 w('- %.1f s %s stage %s %s after %.1f s, leader %.1f m (%s m/s), path %s, exemption %s/%s -> `%s`; probe %s mission %s recovery %s queue %s' % (
                     e['raidTime'], nick(e), p.get('stage'), p.get('reason'), p.get('unhealthyFor', 0), p.get('leaderDistance', 0),
                     fmt(p.get('leaderSpeed')), p.get('pathStatus'), p.get('exemption'), p.get('exemptionDetail'), p.get('action'),
-                    lg.get('hasProbe'), lg.get('missionId'), lg.get('hasRecoveryState'), lg.get('portalWaiting')))
+                    lg.get('hasProbe'), lg.get('missionId'), lg.get('activeRecovery', lg.get('hasRecoveryState')), lg.get('portalWaiting')))
         if cleared:
             secs = [c.get('episodeSeconds', 0) for c in cleared]
             by = collections.Counter(c.get('clearedBy') for c in cleared)
@@ -602,6 +611,48 @@ def liveness_section(events, by_type, w, out):
                 calls, secs, calls / secs if secs else 0, dict(callers.most_common(10))))
             out['pathQueries'] = {'calls': calls, 'perSecond': calls / secs if secs else 0, 'callers': dict(callers)}
         w('')
+
+
+def yield_section(events, w, out):
+    starts = [e for e in events if e.get('eventType') == 'yield.start']
+    ends = [e['payload'] for e in events if e.get('eventType') == 'yield.end']
+    nospot = [e['payload'] for e in events if e.get('eventType') == 'yield.noSpot']
+    blocked = [e for e in events if e.get('eventType') == 'yield.playerBlocked']
+    header = next((e['payload'] for e in events if e.get('eventType') == 'session.header'), None) or {}
+    opts = header.get('options') or {}
+    if not (starts or ends or nospot or blocked or 'collisionYield' in opts):
+        return
+    w('## Collision yield (RC165, PassThrough OFF)')
+    w('- Setting: %s, distance %s m, pass-through %s' % (opts.get('collisionYield'), opts.get('collisionYieldDistance'), opts.get('passThrough')))
+    by_other = collections.Counter('player' if e['payload'].get('other') == 'player' else 'follower' for e in starts)
+    sides = collections.Counter(e['payload'].get('side') for e in starts)
+    reasons = collections.Counter(e['payload'].get('reason') for e in starts)
+    w('- Yields started: %d (to %s), sides %s, triggers %s' % (len(starts), dict(by_other), dict(sides), dict(reasons)))
+    if ends:
+        er = collections.Counter(str(x.get('endReason')).split(':')[0] for x in ends)
+        moved = [x.get('moved', 0) for x in ends]
+        secs = [x.get('seconds', 0) for x in ends]
+        w('- Ended: %s; moved median %s m, duration median %s s' % (dict(er.most_common(8)), fmt(pct(moved, 0.5)), fmt(pct(secs, 0.5))))
+    if nospot:
+        w('- No valid spot: %d %s' % (len(nospot), dict(collections.Counter(x.get('lastRejection') for x in nospot).most_common(6))))
+    # Left-right oscillation: the same follower yields to opposite sides within 3 s.
+    flips = 0
+    last = {}
+    for e in starts:
+        b, t, side = nick(e), e['raidTime'], e['payload'].get('side')
+        if b in last and side in ('left', 'right') and last[b][1] in ('left', 'right') and side != last[b][1] and t - last[b][0] <= 3.0:
+            flips += 1
+        last[b] = (t, side)
+    w('- Left/right flips within 3 s (target 0): %d' % flips)
+    long_blocks = [e for e in blocked if e['payload'].get('seconds', 0) >= 1.0]
+    w('- Player blocked by a follower for >= 1 s (target 0): %d' % len(long_blocks))
+    for e in long_blocks[:15]:
+        p = e['payload']
+        w('  - %.1f s: %.1f s by %s, yielded %s, blocker state %s' % (e['raidTime'], p.get('seconds', 0), p.get('blocker'),
+                                                                     p.get('blockerYielded'), p.get('blockerState')))
+    out['yield'] = {'starts': len(starts), 'toPlayer': by_other.get('player', 0), 'noSpot': len(nospot),
+                    'flips': flips, 'playerBlockedOver1s': len(long_blocks)}
+    w('')
 
 
 def attribution_key(a):

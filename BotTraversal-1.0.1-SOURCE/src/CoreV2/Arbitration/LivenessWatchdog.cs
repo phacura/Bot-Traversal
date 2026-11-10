@@ -93,7 +93,7 @@ namespace BotTraversal.CoreV2.Arbitration
             LivenessPolicy.Step step = LivenessPolicy.Advance(ref track.State, verdict, exemption, now,
                 leaderDistance > LivenessPolicy.FinalMinLeaderDistance);
 
-            if (stageBefore > 0 && track.State.Stage == 0)
+            if (stageBefore > 0 && track.State.Stage == 0 && !track.State.EpisodeOpen)
             {
                 Runtime.WriteDiagnosticsV2Event("v2.watchdog.cleared", bot, new
                 {

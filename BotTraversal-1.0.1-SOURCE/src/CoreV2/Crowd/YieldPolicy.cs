@@ -1,0 +1,175 @@
+#nullable disable
+using System;
+
+namespace BotTraversal.CoreV2.Crowd
+{
+    /// <summary>Lower value = higher right of way. The player never yields.</summary>
+    internal enum YieldPriority { Player = 0, Executing = 1, PortalHolder = 2, Moving = 3, Stationary = 4 }
+
+    /// <summary>
+    /// RC165 collision yield (PassThrough OFF), pure decision functions (offline-testable).
+    ///
+    /// Contact: bodies closer than the sum of radii + 0.25 m, a predicted contact within 0.6 s from current
+    /// velocities, or the player walking toward a follower within 0.9 m.
+    /// Who yields: the body with the lower right of way (higher <see cref="YieldPriority"/> value); ties
+    /// are broken by id so two bots never yield to each other at the same time.
+    /// Where: to the side of the other body's travel direction (keeping the side it already stands on, or
+    /// the side it used last time within 6 s), the other side, then straight away. A stationary other
+    /// body has no travel direction, so "away" is tried first. 0.8-1.5 m (0.5 m under a Hold command).
+    /// The host validates every candidate (NavMesh, no drop, no traversal lane, not occupied).
+    /// </summary>
+    internal static class YieldPolicy
+    {
+        internal const float ContactMargin = 0.25f;
+        internal const float PredictSeconds = 0.6f;
+        internal const float PlayerApproachMetres = 0.9f;
+        internal const float MovingSpeed = 0.3f;
+        internal const float CooldownSeconds = 1.5f;
+        internal const float SideMemorySeconds = 6f;
+        internal const float HoldDistance = 0.5f;
+        internal const float MinDistance = 0.8f, MaxDistance = 1.5f;
+
+        internal const int SideLeft = 1, SideRight = -1, SideBack = 0;
+
+        internal struct Body
+        {
+            public int Id;
+            public float X, Z, VX, VZ, Radius;
+            public YieldPriority Priority;
+            public bool CanYield;
+            public bool IsPlayer;
+        }
+
+        internal struct Input
+        {
+            public Body Self, Other;
+            public float Now, LastYieldAt, LastSideAt;
+            public int LastSide;
+            public bool HoldCommand;
+            public float Distance;
+        }
+
+        internal struct Candidate
+        {
+            public float X, Z;
+            public int Side;
+        }
+
+        internal struct Decision
+        {
+            public bool Yield;
+            public string Reason;
+            public float Distance;
+            public Candidate First, Second, Third;
+            public int Count;
+
+            public Candidate Get(int i) => i == 0 ? First : i == 1 ? Second : Third;
+        }
+
+        internal const float LaneHalfWidth = 0.9f, LaneBehindEntry = 2.5f, LanePastExit = 1.0f, LaneVertical = 1.5f, LaneNoAxisRadius = 1.5f;
+
+        /// <summary>
+        /// Is point p inside a traversal lane: from 2.5 m behind the entry to 1 m past the exit along the
+        /// planar axis (ax, az), 0.9 m either side, within 1.5 m vertically. Without a usable axis the lane
+        /// is a 1.5 m circle around the entry.
+        /// </summary>
+        internal static bool InLane(float px, float py, float pz, float ex, float ey, float ez,
+            float xx, float xy, float xz, float ax, float az)
+        {
+            float am = (float)Math.Sqrt(ax * ax + az * az);
+            if (am < 0.1f)
+            {
+                float dx0 = px - ex, dz0 = pz - ez;
+                return dx0 * dx0 + dz0 * dz0 <= LaneNoAxisRadius * LaneNoAxisRadius && Math.Abs(py - ey) <= LaneVertical;
+            }
+            ax /= am; az /= am;
+            float aX = ex - ax * LaneBehindEntry, aY = ey, aZ = ez - az * LaneBehindEntry;
+            float bX = xx + ax * LanePastExit, bY = xy, bZ = xz + az * LanePastExit;
+            float abx = bX - aX, abz = bZ - aZ;
+            float len2 = abx * abx + abz * abz;
+            float t = len2 > 1e-4f ? ((px - aX) * abx + (pz - aZ) * abz) / len2 : 0f;
+            t = Math.Max(0f, Math.Min(1f, t));
+            float cx = aX + abx * t, cy = aY + (bY - aY) * t, cz = aZ + abz * t;
+            float dx = px - cx, dz = pz - cz;
+            return dx * dx + dz * dz <= LaneHalfWidth * LaneHalfWidth && Math.Abs(py - cy) <= LaneVertical;
+        }
+
+        /// <summary>Does <paramref name="self"/> have to give way to <paramref name="other"/>?</summary>
+        internal static bool MustGiveWay(in Body self, in Body other)
+        {
+            if (self.IsPlayer || !self.CanYield) return false;
+            if (other.IsPlayer) return true;
+            if ((int)self.Priority != (int)other.Priority) return (int)self.Priority > (int)other.Priority;
+            return self.Id > other.Id;
+        }
+
+        internal static bool Touching(in Body self, in Body other, out string reason)
+        {
+            reason = null;
+            float dx = self.X - other.X, dz = self.Z - other.Z;
+            float d = (float)Math.Sqrt(dx * dx + dz * dz);
+            float rr = self.Radius + other.Radius;
+            if (d < rr + ContactMargin) { reason = "contact"; return true; }
+            float ovx = other.VX, ovz = other.VZ;
+            float otherSpeed = (float)Math.Sqrt(ovx * ovx + ovz * ovz);
+            if (other.IsPlayer && otherSpeed >= MovingSpeed && d < PlayerApproachMetres && (ovx * dx + ovz * dz) > 0f)
+            {
+                reason = "playerApproach";
+                return true;
+            }
+            float vx = self.VX - other.VX, vz = self.VZ - other.VZ;
+            float vv = vx * vx + vz * vz;
+            if (vv > 1e-4f)
+            {
+                // Closest separation within the next 0.6 s (the approach may still be closing at 0.6 s).
+                float t = -(dx * vx + dz * vz) / vv;
+                if (t > 0f)
+                {
+                    if (t > PredictSeconds) t = PredictSeconds;
+                    float cx = dx + vx * t, cz = dz + vz * t;
+                    if (cx * cx + cz * cz < rr * rr) { reason = "predicted"; return true; }
+                }
+            }
+            return false;
+        }
+
+        internal static Decision Decide(in Input input)
+        {
+            var decision = new Decision { Yield = false, Reason = "none", Count = 0 };
+            Body self = input.Self, other = input.Other;
+            if (!self.CanYield) { decision.Reason = "cannotYield"; return decision; }
+            if (!MustGiveWay(self, other)) { decision.Reason = "hasRightOfWay"; return decision; }
+            if (!Touching(self, other, out string touch)) { decision.Reason = "clear"; return decision; }
+            if (input.Now - input.LastYieldAt < CooldownSeconds) { decision.Reason = "cooldown"; return decision; }
+
+            float ax = self.X - other.X, az = self.Z - other.Z;
+            float am = (float)Math.Sqrt(ax * ax + az * az);
+            if (am > 1e-3f) { ax /= am; az /= am; } else { ax = 1f; az = 0f; }
+            float speed = (float)Math.Sqrt(other.VX * other.VX + other.VZ * other.VZ);
+            bool otherMoving = speed >= MovingSpeed;
+            float mx = otherMoving ? other.VX / speed : -ax;
+            float mz = otherMoving ? other.VZ / speed : -az;
+            // Left of the other body's travel direction m is (-mz, mx).
+            float lx = -mz, lz = mx;
+            int standing = ax * lx + az * lz >= 0f ? SideLeft : SideRight;
+            int preferred = input.LastSide != SideBack && input.Now - input.LastSideAt < SideMemorySeconds ? input.LastSide : standing;
+            Candidate Side(int s) => new Candidate { X = lx * s, Z = lz * s, Side = s };
+            var back = new Candidate { X = ax, Z = az, Side = SideBack };
+            if (otherMoving)
+            {
+                decision.First = Side(preferred); decision.Second = Side(-preferred); decision.Third = back;
+            }
+            else
+            {
+                decision.First = back; decision.Second = Side(preferred); decision.Third = Side(-preferred);
+            }
+            decision.Count = 3;
+            decision.Yield = true;
+            decision.Reason = touch;
+            float d = input.Distance;
+            if (float.IsNaN(d)) d = 1f;
+            decision.Distance = input.HoldCommand ? HoldDistance : Math.Max(MinDistance, Math.Min(MaxDistance, d));
+            return decision;
+        }
+    }
+}

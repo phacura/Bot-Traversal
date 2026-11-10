@@ -85,5 +85,8 @@ namespace BotTraversal.Core
         internal void Cancel(string bot,double now)
         {foreach(var p in portals){if(p.ReleasedBot==bot){p.ReleasedBot=null;p.ReleasedStep=-1;}if(p.Bot==bot){p.Bot=null;p.ReadyAt=now+CancelSpacingSeconds;}}}
         internal void Clear()=>portals.Clear();
+        // RC165: read-only view of portals that a bot currently holds or has just cleared (collision yield
+        // keeps these lanes free). Copies references into the caller's list; never mutates a ticket.
+        internal void CopyActive(List<Ticket> into){if(into==null)return;foreach(var p in portals)if(p.Bot!=null||p.ReleasedBot!=null)into.Add(p);}
     }
 }

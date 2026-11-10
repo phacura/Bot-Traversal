@@ -33,7 +33,8 @@ namespace BotTraversal.CoreV2.Diagnostics
             "learningV343TraversalFrameLoadSample", "follow.movingLeader.start", "follow.movingLeader.end",
             "capabilityNoAttemptStaging", "capabilityNoAttemptReleasedToFollow", "capabilityWalkThroughWallSlide", "capabilityWalkThroughInitialOverlapIgnored",
             "capabilityPortalQueueHeadClearedEarly", "capabilityPortalQueueHeadBodyBlocked", "capabilityReleasedFollowStuckTeleport", "capabilityReleasedFollowRecovered", "motion.carry",
-            "v2.watchdog", "v2.watchdog.cleared", "navlink.probe", "perf.frame", "link.gate.stats"
+            "v2.watchdog", "v2.watchdog.cleared", "navlink.probe", "perf.frame", "link.gate.stats",
+            "yield.start", "yield.end", "yield.noSpot", "yield.playerBlocked"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

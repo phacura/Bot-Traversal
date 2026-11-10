@@ -34,6 +34,12 @@ namespace BotTraversal.CoreV2.Arbitration
         internal const float FinalMinLeaderDistance = 6f;
         internal const float RekickIntervalSeconds = 4f;
         internal const float FinalRetryIntervalSeconds = 3f;
+        /// <summary>
+        /// RC165: an open episode is cleared only after the verdict stays healthy this long. One burst of
+        /// progress keeps every overlapping 4 s window healthy for up to 4 s, so a shorter hold let a
+        /// single step forward reset the clock (RC164 raid: Leon 365-375 s was counted as two 5 s episodes).
+        /// </summary>
+        internal const float ClearHoldSeconds = 4f;
         /// <summary>Beyond this the leader is not being followed on foot (extract, transit, PIT teleport).</summary>
         internal const float MaxFollowDistance = 120f;
 
@@ -138,8 +144,13 @@ namespace BotTraversal.CoreV2.Arbitration
             /// was legitimately idle or busy (for example right after a climb that barely moved it).
             /// </summary>
             public float CountFrom;
+            /// <summary>RC165: start of the current healthy run inside an open episode (-1 when none).</summary>
+            public float HealthySince;
 
-            public static State Fresh => new State { UnhealthySince = -1f, SoftWaitSince = -1f, LastActionAt = -100f, Stage = 0, CountFrom = -100f };
+            public static State Fresh => new State { UnhealthySince = -1f, SoftWaitSince = -1f, LastActionAt = -100f, Stage = 0, CountFrom = -100f, HealthySince = -1f };
+
+            /// <summary>True while an unhealthy episode is open (possibly in a healthy run that has not cleared it yet).</summary>
+            public bool EpisodeOpen => UnhealthySince >= 0f;
         }
 
         internal struct Step
@@ -172,9 +183,25 @@ namespace BotTraversal.CoreV2.Arbitration
             }
             if (verdict == Verdict.Healthy)
             {
-                state = State.Fresh;
+                if (!state.EpisodeOpen)
+                {
+                    float countFrom = state.CountFrom;
+                    state = State.Fresh;
+                    state.CountFrom = countFrom;
+                    return step;
+                }
+                if (state.HealthySince < 0f) state.HealthySince = now;
+                if (now - state.HealthySince >= ClearHoldSeconds)
+                {
+                    state = State.Fresh;
+                    step.Reason = "cleared";
+                    return step;
+                }
+                step.Reason = "recovering";
+                step.UnhealthyFor = now - state.UnhealthySince;
                 return step;
             }
+            state.HealthySince = -1f;
 
             string reason = verdict == Verdict.WrongDirection ? "wrongDirection" : "stalled";
             if (exemption == Exemption.Soft)

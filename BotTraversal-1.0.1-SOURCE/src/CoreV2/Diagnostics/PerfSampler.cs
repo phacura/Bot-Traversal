@@ -15,8 +15,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class PerfSampler
     {
-        internal const int Legacy = 0, Watchdog = 1, Telemetry = 2, Probe = 3, Other = 4;
-        private static readonly string[] Names = { "legacy", "watchdog", "telemetry", "probe", "other" };
+        internal const int Legacy = 0, Watchdog = 1, Telemetry = 2, Probe = 3, Other = 4, Yield = 5;
+        private static readonly string[] Names = { "legacy", "watchdog", "telemetry", "probe", "other", "yield" };
         private const float FlushSeconds = 5f;
         private const float GateFlushSeconds = 10f;
         private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;

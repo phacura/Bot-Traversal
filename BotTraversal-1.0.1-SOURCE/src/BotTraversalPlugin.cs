@@ -21,6 +21,8 @@ namespace BotTraversal
         internal static ConfigEntry<DiagnosticDetail> DebugLogDetail;
         internal static ConfigEntry<bool> DebugOverlayEnabled;
         internal static ConfigEntry<float> MovingFollowDistance;
+        internal static ConfigEntry<global::BotTraversal.CoreV2.Crowd.YieldMode> CollisionYield;
+        internal static ConfigEntry<float> CollisionYieldDistance;
         internal static bool LegacyPITCompatibilityEnabled => true;
         internal static string DataRoot;
         private GenericSoftCollision collisions;
@@ -35,7 +37,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC164-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC165-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -49,6 +51,11 @@ namespace BotTraversal
             MovingFollowDistance = Config.Bind("Bot Traversal", "06 移動中跟隨距離", 5f,
                 new ConfigDescription("While you keep moving, followers inside PIT's follow radius keep chasing until they are this close (metres), instead of stopping. Also removes the stop right after a traversal action. 0 = original PIT behaviour.",
                     new AcceptableValueRange<float>(0f, 12f), new ConfigurationManagerAttributes { DispName = "06 Moving Follow Distance", Order = -6 }));
+            CollisionYield = Config.Bind("Bot Traversal", "09 碰撞讓位", global::BotTraversal.CoreV2.Crowd.YieldMode.PlayerAndFollowers,
+                F12("Only when 02 Friendly Pass-Through is off. An idle follower that you (or another follower) bump into, or are about to walk into, steps 0.8-1.5 m aside or back. Off / PlayerOnly / PlayerAndFollowers. Followers that are traversing, queued, recovering, in combat or under a command other than Hold never step aside.", "09 Collision Yield", -9));
+            CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
+                new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
+                    new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
             Config.Remove(new ConfigDefinition("Bot Traversal", "04 Legacy PIT Compatibility"));
             DataRoot=Path.Combine(BepInEx.Paths.PluginPath,"BotTraversal","Data");
             Directory.CreateDirectory(Path.Combine(DataRoot,"Learning"));
@@ -76,6 +83,7 @@ namespace BotTraversal
             DebugLogDetail.SettingChanged+=SettingsChanged;
             DebugOverlayEnabled.SettingChanged+=SettingsChanged;
             PassThroughEnabled.SettingChanged+=SettingsChanged;
+            CollisionYield.SettingChanged+=SettingsChanged;
             WriteOptions();
         }
         private void SettingsChanged(object sender,EventArgs e)
@@ -94,7 +102,8 @@ namespace BotTraversal
                     ",\"PassThrough\":"+PassThroughEnabled.Value.ToString().ToLowerInvariant()+
                     ",\"DebugLog\":"+DebugLogEnabled.Value.ToString().ToLowerInvariant()+
                     ",\"DebugLogDetail\":\""+DebugLogDetail.Value+"\""+
-                    ",\"DebugOverlay\":"+DebugOverlayEnabled.Value.ToString().ToLowerInvariant()+"}");
+                    ",\"DebugOverlay\":"+DebugOverlayEnabled.Value.ToString().ToLowerInvariant()+
+                    ",\"CollisionYield\":\""+CollisionYield.Value+"\""+"}");
                 if(File.Exists(path)) File.Delete(path);
                 File.Move(tmp,path);
             }
@@ -176,6 +185,10 @@ namespace BotTraversal
                 // RC164: eight-second guarantee (stage 1 cancel legacy work, stage 2 recovery teleport).
                 using(PerfSampler.Measure(PerfSampler.Watchdog))
                     global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Tick(followers,world.MainPlayer);
+                // RC165: idle followers step aside when bumped (PassThrough OFF only).
+                using(PerfSampler.Measure(PerfSampler.Yield))
+                    global::BotTraversal.CoreV2.Crowd.YieldController.Tick(followers,world.MainPlayer,CollisionYield.Value,
+                        CollisionYieldDistance.Value,PassThroughEnabled.Value);
                 // RC164: one-frame private NavMesh link feasibility probe (once per raid, observation only).
                 using(PerfSampler.Measure(PerfSampler.Probe))
                     global::BotTraversal.CoreV2.Topology.NavLinkProbe.Tick(world.MainPlayer);
@@ -191,6 +204,7 @@ namespace BotTraversal
         private static void ResetRc164RaidState()
         {
             global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Reset();
+            global::BotTraversal.CoreV2.Crowd.YieldController.Reset();
             global::BotTraversal.CoreV2.Topology.NavLinkProbe.ResetRaid();
             global::BotTraversal.CoreV2.Topology.NavQueryObserver.ResetRaid();
             PerfSampler.ResetRaid();

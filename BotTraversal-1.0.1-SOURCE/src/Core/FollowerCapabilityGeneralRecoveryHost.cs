@@ -1705,6 +1705,8 @@ namespace BotTraversal.Core
             }
 
             if(HasFreshCapabilityClimbIngressInput(bot,player))return false;
+            // RC165: a follower stepping aside for a collision is not idle residue.
+            if(global::BotTraversal.CoreV2.Crowd.YieldController.IsYielding(bot))return false;
 
             Vector2 input = player.InputDirection;
             Vector2 movement = player.MovementContext.MovementDirection;

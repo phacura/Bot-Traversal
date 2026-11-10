@@ -25,6 +25,7 @@
   <CheckProject Include="QA\RC162\Tests\Tests.csproj" />
   <CheckProject Include="QA\RC163\Tests\Tests.csproj" />
   <CheckProject Include="QA\RC164\Tests\Tests.csproj" />
+  <CheckProject Include="QA\RC165\Tests\Tests.csproj" />
   <CheckProject Include="QA\Round4B\Oracle\Oracle.csproj" />
   <CheckProject Include="QA\Round4B\ScopeAudit\ScopeAudit.csproj" />
   <CheckProject Include="QA\Round4B\Fingerprint\Fingerprint.csproj" />

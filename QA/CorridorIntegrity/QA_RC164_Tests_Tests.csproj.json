@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 68,
+  "checks": 69,
   "cases": [
     "leader moving, bot 6 m away (inside moving-follow 5\u002B2): no goal",
     "leader moving, bot 7.5 m away: goal",
@@ -27,7 +27,8 @@
     "8 s unhealthy: stage 2",
     "stage 2 does not repeat within 3 s",
     "stage 2 retries after 3 s if still unhealthy",
-    "progress clears the episode",
+    "RC165: one healthy evaluation does not clear an open episode",
+    "sustained progress (4 s) clears the episode",
     "leader near (canFinal=false): never stage 2 at t=0.5",
     "leader near (canFinal=false): never stage 2 at t=1",
     "leader near (canFinal=false): never stage 2 at t=1.5",
@@ -74,33 +75,21 @@
   "physicsSimulated": false,
   "scope": "RC164 eight-second guarantee policy, bounded latency, RC163 raid replay",
   "rc163Replay": {
-    "stage1Fires": 20,
+    "stage1Fires": 15,
     "stage2Fires": 35,
-    "episodes": 22,
+    "episodes": 18,
     "finalEpisodes": 9,
     "episodeList": [
       {
         "bot": "Ghost",
-        "start": 184.25,
-        "end": 184.25,
-        "final": false
-      },
-      {
-        "bot": "Ghost",
-        "start": 347.66,
+        "start": 349.69,
         "end": 349.69,
         "final": false
       },
       {
         "bot": "Ghost",
-        "start": 393.11,
-        "end": 393.11,
-        "final": false
-      },
-      {
-        "bot": "Ghost",
-        "start": 432.39,
-        "end": 432.39,
+        "start": 433.39,
+        "end": 433.39,
         "final": false
       },
       {
@@ -123,8 +112,8 @@
       },
       {
         "bot": "Knight",
-        "start": 347.66,
-        "end": 347.66,
+        "start": 349.69,
+        "end": 349.69,
         "final": false
       },
       {
@@ -137,12 +126,6 @@
         "bot": "Knight",
         "start": 527.23,
         "end": 527.23,
-        "final": false
-      },
-      {
-        "bot": "Knight",
-        "start": 556.47,
-        "end": 556.47,
         "final": false
       },
       {
@@ -162,12 +145,6 @@
         "start": 236.65,
         "end": 249.74,
         "final": true
-      },
-      {
-        "bot": "Leon_S_Kennedey",
-        "start": 362.85,
-        "end": 362.85,
-        "final": false
       },
       {
         "bot": "Leon_S_Kennedey",
@@ -215,27 +192,12 @@
     "fires": {
       "Ghost": [
         {
-          "t": 184.25,
-          "stage": 1,
-          "reason": "stalled"
-        },
-        {
-          "t": 347.66,
-          "stage": 1,
-          "reason": "stalled"
-        },
-        {
           "t": 349.69,
           "stage": 1,
           "reason": "stalled"
         },
         {
-          "t": 393.11,
-          "stage": 1,
-          "reason": "stalled"
-        },
-        {
-          "t": 432.39,
+          "t": 433.39,
           "stage": 1,
           "reason": "stalled"
         },
@@ -277,9 +239,9 @@
           "reason": "stalled"
         },
         {
-          "t": 347.66,
+          "t": 349.69,
           "stage": 1,
-          "reason": "stalled"
+          "reason": "wrongDirection"
         },
         {
           "t": 475.7,
@@ -298,11 +260,6 @@
         },
         {
           "t": 527.23,
-          "stage": 1,
-          "reason": "stalled"
-        },
-        {
-          "t": 556.47,
           "stage": 1,
           "reason": "stalled"
         }
@@ -376,11 +333,6 @@
         {
           "t": 249.74,
           "stage": 2,
-          "reason": "stalled"
-        },
-        {
-          "t": 362.85,
-          "stage": 1,
           "reason": "stalled"
         },
         {
