@@ -39518,6 +39518,7 @@ namespace BotTraversal.Core
                 reason = reason ?? string.Empty,
                 elapsed = Mathf.Max(0f, Time.time - probe.RequestedAt)
             });
+            global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.NotifyAttemptCompleted(probe.Bot, success);
             // RC159: observation-only timeline/rejoin measurement for the attempt that just closed.
             global::BotTraversal.CoreV2.Diagnostics.MotionTelemetry.OnAttemptSummary(probe.Bot,
                 probe.LearningV322AttemptId, effectiveEdgeId > 0 ? effectiveEdgeId : probe.LearnedEdgeId,

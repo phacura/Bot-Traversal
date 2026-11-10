@@ -20,6 +20,7 @@ namespace BotTraversal
         internal static ConfigEntry<bool> DebugLogEnabled;
         internal static ConfigEntry<DiagnosticDetail> DebugLogDetail;
         internal static ConfigEntry<bool> DebugOverlayEnabled;
+        internal static ConfigEntry<float> MovingFollowDistance;
         internal static bool LegacyPITCompatibilityEnabled => true;
         internal static string DataRoot;
         private GenericSoftCollision collisions;
@@ -34,7 +35,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC159-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC160-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -45,6 +46,9 @@ namespace BotTraversal
                 F12("JSONL detail level. Summary: outcomes, stalls and KPI only. Decision (default): all decisions except high-volume per-frame confirmations. Trace: everything plus a 20Hz motion trace (large files).", "04 Debug Log Detail", -4));
             DebugOverlayEnabled = Config.Bind("Bot Traversal", "05 除錯疊加層", false,
                 F12("Draw an on-screen overlay above each follower: movement owner, traversal stage, speed, leader distance, active zero-input writer, mover destination and current entry/exit.", "05 Debug Overlay", -5));
+            MovingFollowDistance = Config.Bind("Bot Traversal", "06 移動中跟隨距離", 5f,
+                new ConfigDescription("While you keep moving, followers inside PIT's follow radius keep chasing until they are this close (metres), instead of stopping. Also removes the stop right after a traversal action. 0 = original PIT behaviour.",
+                    new AcceptableValueRange<float>(0f, 12f), new ConfigurationManagerAttributes { DispName = "06 Moving Follow Distance", Order = -6 }));
             Config.Remove(new ConfigDefinition("Bot Traversal", "04 Legacy PIT Compatibility"));
             DataRoot=Path.Combine(BepInEx.Paths.PluginPath,"BotTraversal","Data");
             Directory.CreateDirectory(Path.Combine(DataRoot,"Learning"));
@@ -112,7 +116,8 @@ namespace BotTraversal
                     collisions.SetParticipants(null,null);
                     FollowerEnvironment.Clear();
                     LegacyOriginalPITFollowBridge.Reset();
-                    MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);return;
+                    MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);
+                    global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
@@ -147,6 +152,7 @@ namespace BotTraversal
                     active=true;
                 }
                 FollowerTraversalTestRuntime.TickMainThread();
+                global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.TickLeader(world.MainPlayer);
                 // Every registered follower receives one update per frame; no PIT bot list is consumed.
                 foreach(BotOwner bot in followers)
                     if(FollowerEnvironment.Owns(bot))

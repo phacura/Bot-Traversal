@@ -30,7 +30,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             "followerSnapshot", "playerBreadcrumb", "playerTraversalEpisodeRegistered",
             "capabilityFailureSequenceAdvanced", "capabilityFullRouteRetryRequested",
             "capabilitySequenceSelectionFailed", "followTraversalCommitCleared", "traversalPerfSpike",
-            "learningV343TraversalFrameLoadSample"
+            "learningV343TraversalFrameLoadSample", "follow.movingLeader.start", "follow.movingLeader.end"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume
