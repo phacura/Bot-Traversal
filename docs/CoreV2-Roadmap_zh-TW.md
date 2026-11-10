@@ -1,0 +1,282 @@
+# Bot Traversal Core v2：RC 路線圖
+
+> 對應 `CoreV2-Architecture_zh-TW.md` 與 `CoreV2-Interfaces.md`。基準：RC163。
+> 每個 RC 的共同規則：
+> - 完整 `QA/Run-CorridorQA.ps1` 全部通過；結構檢查因設計改變而失敗時明確遷移，不刪除。
+> - 新的決策邏輯寫成純函式，並新增 `QA/RC16x/Tests` 離線測試。
+> - 只做本機 commit，不 push；DLL 由使用者自己複製。
+> - 使用者跑一局並提供 `LogOutput.log` 與 JSONL；用 `QA/Analyze-RaidLog.py` 的報告驗收。
+> - 完成時告知下一個 RC 的內容、模型與 effort。
+
+---
+
+## 0. 總覽
+
+| RC | 主題 | 誰會感受到改變 | 模型／effort |
+|---|---|---|---|
+| RC164 | 8 秒保證、NavMesh Link 探針、效能量測 | PIT 隊友：不再卡死或一直往反方向跑 | Opus 5.5／high |
+| RC165 | 碰撞讓位 | PIT 隊友：被擋住時會讓開 | Opus 5.5／high |
+| RC166 | Core v2 骨架（觀察模式） | 沒有行為改變，只有記錄 | Opus 5.5／high |
+| RC167 | F12 測試工具：產生測試 Bot、指定目標 | 新工具 | Sonnet 5.5／high |
+| RC168 | Agent、移動寫入、Walk 執行器 | 測試 Bot 會走 WalkThrough 捷徑 | Opus 5.5／high |
+| RC169 | Drop 執行器、失敗仲裁、入口許可與等待位置 | 測試 Bot：DropDown、多隻排隊 | Opus 5.5／high |
+| RC170 | Vault／Climb 執行器 | 測試 Bot：翻越與攀爬 | Opus 5.5／high |
+| RC171 | Jump 執行器、連續動作 | 測試 Bot：跳躍與動作鏈 | Opus 5.5／high |
+| RC172 | PIT 隊友切換到 Core v2（實驗開關） | PIT 隊友：沿自己的路徑流暢通過 | Opus 5.5／high |
+| RC173 | SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot | 一般 Bot 都會用捷徑 | Opus 5.5／high |
+| RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
+| RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
+| RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
+
+**三個決策點：**
+
+1. **RC164 之後：** 探針結果決定 NavMesh Link 走「私有 link」還是退回「私有規劃器」。
+2. **RC168 之後：** 第一個完整的 Agent 實機結果。接回延遲或交接急煞不達標時，先調整 `MotionDriver` 與接回策略，再往下做其他執行器。
+3. **RC172 之前：** PIT 切換是風險最高的一步。建議先用一個設計檢查 session，依 RC168～RC171 的實機數據複審 PIT 專屬的部分（候選 link、後備路線、跟隨整合）。模型：Fable 5.2／high（仍可使用時），否則 Opus 5.5／xhigh。
+
+---
+
+## RC164：8 秒保證、NavMesh Link 探針、效能量測
+
+**目的：** 立刻解決 RC163 局的兩個問題（Leon 原地卡 10 秒、Chris 往反方向跑），並取得 NavMesh Link 決策需要的實機數據。
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `CoreV2/Arbitration/LivenessPolicy`（純函式）、`LivenessWatchdog`；`Core/FollowerLivenessBridge.cs`（包裝既有的取消與傳送函式）。 |
+| 行為 | PIT 隊友有目標卻沒有朝目標前進時：第 4 秒取消舊核心在這隻 Bot 上的所有路線與恢復工作，強制 PIT 重新評估跟隨；第 8 秒仍沒有進展就 Recovery 傳送。合理的等待（排隊有進展、戰鬥、醫療、Hold、玩家靜止且在跟隨距離內）不觸發。 |
+| 和 RC163 的關係 | RC163 的「交還跟隨後的卡住保護」保留為第二道，判定條件改由看門狗統一提供。對應的 QA 檢查明確遷移。 |
+| NavMesh Link 探針（只記錄，不改行為） | 開局後在玩家附近建立一條暫時的 link，在**同一幀內**完成查詢並移除，其他程式觀察不到它。記錄 `navlink.probe`：閘門的 prefix 是否套用；帶範圍與不帶範圍的查詢結果是否不同；轉角是否包含 link 端點；NavMesh 使用中的 area 編號；`agentTypeID`；場景中的 `NavMeshAgent` 數量。另外整局抽樣記錄經過閘門的呼叫端組件（預期看到 Assembly-CSharp、SAIN、ORBIT、pitFireTeam）。 |
+| 效能量測 | `IPerfSampler` 與 `perf.frame`。先量測現有每幀耗時作為基準。 |
+| 分析報告 | 新增「走錯方向的窗口」「看門狗觸發與結果」「每幀耗時」「Link 探針結果」。 |
+| 離線測試 | `QA/RC164/Tests`：用 RC163 局的實機片段（Leon 233～243 秒、Chris 499～510 秒）作為案例，兩段都必須在 8 秒內觸發；合理繞路、排隊、玩家靜止不得觸發。 |
+
+**驗收（4 隻 Bot、PassThrough OFF、bigmap）：**
+- 玩家移動中，Bot 不動或走錯方向超過 8 秒：0 次。
+- 每次看門狗觸發都有記錄，而且在第 8 秒前有結果。
+- 嘗試失敗率、玩家移動中靜止比例不比 RC163 差。
+- 自動傳送次數可能比 RC163 略增（原本會卡死的情況現在改成傳送）。這是預期的；「每 10 分鐘 ≤ 1 次」是 Core v2 完成時的目標，不是這一版的門檻。
+- 探針：四項檢查都有明確的是或否。
+
+**探針不通過時：** NavMesh Link 改用「私有規劃器」（架構文件 2.1 的方案 C）。RC166 的發布層換成規劃器，其餘 RC 不變。
+
+---
+
+## RC165：碰撞讓位
+
+**目的：** 完成原始需求第 2 項。PassThrough OFF 時，玩家與隊友、隊友與隊友碰撞或即將碰撞，Bot 自動讓開。
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `CoreV2/Crowd/YieldPolicy`（純函式）、`YieldController`、`WaitSpotPlanner` 的候選點檢查（NavMesh、落差、入口通道）。 |
+| 接到舊核心的方式 | 只在 Bot 沒有被舊核心的 Traversal、恢復或傳送佔用時動作。透過既有的寫入權限層，以最低優先權發出短程移動。舊核心只新增一個薄橋接檔。 |
+| F12 | 「09 碰撞讓位」（關閉／只讓玩家／也讓隊友）、「10 讓位距離」。 |
+| 觀測 | `yield.*` 事件；新增「玩家被擋住」的偵測（玩家有移動輸入但速度低於 0.3 m/s，而且前方 0.9m 內有隊友）。 |
+| 離線測試 | 優先權順序、不會兩邊同時讓、冷卻與方向記憶、不讓進入口通道、Hold 時只讓 0.5m。 |
+
+**驗收：**
+- 玩家被隊友擋住超過 1 秒：10 分鐘內 0 次。
+- 同一隻 Bot 在 3 秒內左右來回讓位：0 次。
+- 讓位沒有把 Bot 送下落差或送進正在使用的入口通道：0 次。
+- 4 隻 Bot 排隊的等待時間不比 RC164 差。
+
+---
+
+## RC166：Core v2 骨架（觀察模式）
+
+**目的：** 建立知識層與拓樸層，在不改變任何 Bot 行為的情況下，量出 link 的實際效果與安全性。
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `Knowledge`：`TraversalGraph`、`LegacyLearningImporter`（唯讀）、`EdgeValidator`（端點檢查、助跑點與站穩點計算、NavMesh 指紋）。`Topology`：`PrivateLinkPublisher`、`NavQueryGate`、`LeakDetector`、`LinkVisibilityPolicy`。`Routing`：BotMover 轉接器（這一版只讀取路徑）、`RouteWatcher`。`Host`：`AgentScheduler`（只做分類與 LOD）、`CoreSelector`。 |
+| 觀察模式 | Link 會發布到 NavMesh，但**所有 Bot 看得到的 area 都是空的**，行為和 RC165 完全相同。BT 每隔數秒替每隻 PIT 隊友做一次「影子查詢」：比較有 link 與沒有 link 時通往領隊的路徑，記錄 `link.shadow`（是否完整、長度差、會經過哪些 edge）。 |
+| 安全 | 三種移動器（BotMover、SAIN、ORBIT）的外洩檢查這一版就做（只讀路徑、有問題就換掉）。另外加一個不依賴轉接器的實體偵測：任何沒有租約的 Bot 在短時間內先後經過某條 link 的起點與終點，就記為外洩並全域停用。 |
+| F12 | 「08 私有 NavMesh Link」開關；疊加層顯示 link、助跑點、站穩點與影子路徑。 |
+| 離線測試 | 匯入（只採用有 `HasSettledStart/End` 的 edge）、可見範圍政策、遮罩計算、端點比對、成本換算。靜態檢查：除了 `PrivateLinkPublisher` 以外沒有 `NavMesh.AddLink`。 |
+
+**驗收：**
+- 外洩 0 次；全域停用 0 次。
+- 報告列出每個種類「可發布／不可發布（原因）」的數量。
+- 影子查詢：RC163 局那種「沒有 link 時路徑不完整」的時刻，有 link 時路徑完整的比例（預期明顯大於 0，數字作為後續基準）。
+- 閘門每幀耗時 ≤ 0.05ms；PIT 隊友的各項 KPI 與 RC165 相同。
+
+---
+
+## RC167：F12 測試工具
+
+**目的：** 讓非 PIT 的 Bot 可以在可控的情況下測試。這是原始需求 3a、3b，提前到這裡做，因為後面每一個 RC 都要靠它驗收。
+
+| 項目 | 內容 |
+|---|---|
+| 產生 Bot（3a） | F12「Test Tools」：Bot 種類下拉（執行時列出所有 `WildSpawnType`，包含 BlackDiv、RUAF、UNTAR 的自訂值，附易讀名稱）、控制來源下拉（原生／ORBIT 接管）、可自訂快捷鍵。位置：滑鼠射線 → 物理命中點 → 2m 內的 NavMesh 點。用 `BotCreationData.Create` 與 `BotSpawner.SpawnBotsInZoneOnPositions` 以明確點位產生。 |
+| 友好中立 | 測試 Bot 名冊（ProfileId）。對玩家、PIT 隊友、其他測試 Bot、一般 Bot 預設互不敵對（雙向）；不加入 PIT 小隊。以 `Priority.First` 修補 `BotsGroup.IsPlayerEnemy`、`AddEnemy`、`CheckAndAddEnemy`，優先於 ABPS 的敵對覆寫。對感染者預設互不列為敵人（F12 可改）。 |
+| 殭屍模式 | BT server 元件（SPT 4.1.6 C# server mod）提供 `/bottraversal/testbot/generate`，直接呼叫 SPT 的 Bot 產生服務，不經過被 ABPS 過濾的 `BotController.Generate`。ABPS R4 新增 `AbpsExternalExemptions.Register(profileId)`，讓 despawn 與上限跳過測試 Bot；BT 找不到這個 API 時退回 Harmony 修補。ABPS 的修改以獨立的原始碼包交付，由使用者自行安裝。 |
+| 指定目標（3b） | 目標模式下拉：原生 `GoToPoint`／QB 模擬／LB 模擬／ORBIT（已安裝時呼叫真正的 `MoveToByPath`）。套用對象下拉：準星最近的 Bot／最後產生的 Bot／全部測試 Bot。快捷鍵把滑鼠指向的位置設為目標。另有「清除全部測試 Bot」快捷鍵。 |
+| 限制 | 只在 Fika host 或單機啟用；client 端選項顯示為灰色並標明原因。 |
+| 觀測 | `test.spawn`、`test.target`、`test.result`（是否抵達、耗時、停頓、經過的 edge）；8 秒保證也追蹤有目標的測試 Bot。 |
+| 需要先確認 | SPT 4.1.6 server 的 Bot 產生服務實際的類別與方法名稱（這次設計沒有讀 server 原始碼）；SAIN 的敵人判斷是否需要額外處理（實機確認）。 |
+
+**驗收：**
+- 殭屍模式開與關，都能產生原生、BlackDiv、RUAF、UNTAR 各至少一種。
+- 測試 Bot 10 分鐘內沒有攻擊玩家或 PIT 隊友，也沒有被它們攻擊；遠距離時沒有被 ABPS 清掉。
+- 四種目標模式都能讓測試 Bot 走到 100m 外的目標（這一版還不會用捷徑）。
+- client 端無法使用這些工具。
+
+**模型：** Sonnet 5.5／high。敵我關係在實機上出現問題時，那一部分改用 Opus 5.5／high。
+
+---
+
+## RC168：Agent、移動寫入、Walk 執行器
+
+**目的：** 第一次讓 Bot 真的使用私有 link。範圍只有測試 Bot，種類只有 WalkThrough 與 PhysicalCorridor。
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `Agent`：`AgentStateMachine`（純函式）、`TraversalAgent`、`MotionDriver`（租約、速度延續、唯一的零輸入寫入點、`Player.Move` 守衛）、`WalkExecutor`。BotMover 轉接器補上暫停與接回（推進轉角索引 → 重新發出目的地 → 放手）。 |
+| 舊核心的小修改 | 寫入權限 patch 的 4 處判斷式、5 個防止拉回 NavMesh 的 patch 的生效條件、新呼叫點登記進 catalog（見介面文件 9.3）。 |
+| 併入 | RC162 的 `LocomotionCarry` 併入 `MotionDriver`；RC161 的 WalkThrough 貼牆滑動與 initial overlap 處理移植到 `WalkExecutor`。 |
+| F12 | 「07 Core v2 範圍」設為「只有測試 Bot」。 |
+| 失敗處理 | 這一版只有最簡單的階梯：重新接近一次 → 繞路並冷卻 → 放手。完整仲裁在 RC169。 |
+| 離線測試 | 狀態轉移表與時間上限；接手半徑；接回策略的選擇；靜態檢查「只有一個零輸入寫入點」。 |
+
+**實機測試方式：** 在已知的 WalkThrough edge 一側產生測試 Bot，把目標設在另一側且繞路明顯較遠的位置。重複 20 次以上，包含正向與反向。
+
+**驗收：**
+- Walk 類通過 ≥ 20 次，成功率 ≥ 95%。
+- 動作結束到重新移動 p90 ≤ 0.3 秒；交接急煞 ≤ 5%；沒有原因的零輸入 0 次。
+- 外洩 0 次；PIT 隊友的行為與 KPI 和 RC167 相同。
+
+---
+
+## RC169：Drop 執行器、失敗仲裁、入口許可與等待位置
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `DropExecutor`（走出邊緣、空中、落地確認）。`Arbitration`：`FailureLadder`（純函式）、`FailureArbiter`、恢復票。`Crowd`：`PortalAdmissionPolicy`（純函式）、`PortalAdmission`、`WaitSpotPlanner` 的排隊位置。 |
+| 併入 | RC161 的「沒嘗試的失敗」政策、RC163 的「越過出口 1m 才放行」與「被擋住時延長等待」，都以 v2 的形式重寫並沿用同樣的數值。 |
+| 測試工具 | 新增「下一次嘗試強制失敗」（可選失敗類型），用來驗證仲裁階梯。 |
+| 離線測試 | 階梯：以模擬時鐘窮舉失敗序列，全部在 8 秒內到達確定結果；每一階前置條件不成立時會被跳過。入口許可：模擬 2～6 隻 Bot，不會同時佔用通過區，放行順序正確。 |
+
+**驗收：**
+- DropDown 通過 ≥ 20 次，成功率 ≥ 95%。
+- 4 隻測試 Bot 同時前往同一個目標：依序通過，等待 p90 ≤ 3 秒，沒有來回走動。
+- 強制失敗 10 次（各種類型）：每一次都在 8 秒內有確定結果，`v2.arbiter.decision` 完整記錄每一階。
+
+---
+
+## RC170：Vault／Climb 執行器
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `VaultClimbExecutor`：以引擎原生的 Vault／Climb 動作執行，參數來自學習資料的 `NativeVaultParameters`、接近速度與姿勢；開始前用引擎自己的偵測確認可行。 |
+| 參考 | 舊核心已驗證的呼叫順序（`MovementContextTryVaulting`、`PlayerAnimatorSetDoVault`、`PlayerAnimatorSetDoClimb`、狀態變更訂閱）。只參考做法與參數，不搬動舊的規則。 |
+| 風險 | 這一類動作最依賴接近速度與對位。對位不達標時回報「沒嘗試的失敗」，由仲裁者重新接近，不硬做。 |
+
+**驗收：** Vault、Climb 各通過 ≥ 15 次，成功率 ≥ 95%；其餘同 RC168。
+
+---
+
+## RC171：Jump 執行器、連續動作
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `JumpExecutor`：依學到的起跳速度（Run 或 Sprint）、助跑距離與落點執行。連續動作：下一個預定經過點在 6m 內時，`Exit` 直接接 `Approach`，不交還控制權。 |
+| 重點案例 | RC160 的退步案例「Jump＋DropDown＋DropDown」必須流暢通過。 |
+| 政策 | Jump 預設只對 PIT 隊友與測試 Bot 開放（一般 Bot 要在 F12 開啟）。 |
+
+**驗收：**
+- Jump 通過 ≥ 15 次，成功率 ≥ 90%。
+- 連續動作鏈 ≥ 10 次，中間沒有交還再接手造成的停頓（鏈內每段的接續延遲 p90 ≤ 0.2 秒）。
+- 到這一版為止，四類執行器的整體嘗試失敗率 ≤ 3%。
+
+---
+
+## RC172：PIT 隊友切換到 Core v2（實驗開關）
+
+**目的：** 讓使用者的主要體驗（PIT 隊友）改由 Core v2 處理。預設仍是舊核心，由 F12 切換以便對照。
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `PitFollowerPolicy`（領隊、指令、戰鬥暫停）。候選 link：玩家示範完成後立刻以 `BT_CANDIDATE` 發布，只有該玩家的隊友看得到。`LeaderTrail` 與 `TrailRouteSource`（端點不在 NavMesh 上的 edge、領隊在 NavMesh 以外時的後備）。v2 自己的示範記錄器（或先橋接舊記錄器的事件）。 |
+| 整合 | RC160～RC162 的移動中跟隨：在 v2 之下只負責「強制 PIT 立刻重新評估」；路徑由 PIT 自己算（已包含 link）。8 秒保證改接 v2 的仲裁者。碰撞讓位改用 v2 的入口通道資訊。 |
+| 並存 | `CoreSelector`：範圍設為「包含 PIT 隊友」時，舊核心的所有入口跳過這些 Bot。 |
+| 事前 | 建議先做一次設計檢查（見總覽的決策點 3）。 |
+
+**實機測試方式：** 同一張地圖、同一條路線，各跑一局舊核心與 Core v2（4 隻 Bot、PassThrough OFF）。
+
+**驗收（Core v2 那一局）：**
+- 交接文件 1.2 節的全部指標都有數字。
+- 卡死 0 次；走錯方向 0 次。
+- 自動傳送：每 10 分鐘 ≤ 1 次。
+- 其餘指標不比舊核心那一局差；玩家移動中靜止比例、動作後重新移動、排隊等待三項要更好。
+- 未達標時不切換預設，列出差距並在下一版修正後重測。
+
+---
+
+## RC173：SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | SAIN 轉接器、ORBIT 轉接器（讀取路徑、暫停、接回，全部以反射連結，開局驗證每個成員）。QA 專案：以 QB 1.2.0、LB 1.8.0 的原始碼建立 stub，離線驗證 BT 依賴的簽名。`adapter.status` 列出每個轉接器的狀態。 |
+| 範圍 | F12「Core v2 範圍」可設為「所有非 PIT 的 Bot」。各類 Bot 的預設政策見架構文件 7.3。 |
+| LOD 與效能 | `AgentScheduler` 的分級更新與每幀預算全部啟用。 |
+
+**驗收：**
+- ORBIT 接管的測試 Bot：> 100m、至少經過 2 條 edge 的路線，10 次中 ≥ 9 次抵達。
+- SAIN：開啟「戰鬥中允許」做一次專門測試，轉接器能接手與接回；預設關閉時戰鬥中的 Bot 不受影響。
+- QB、LB：離線簽名驗證報告全部通過；模擬模式的測試 Bot 走同樣的路線 ≥ 9/10 抵達。交付說明標明這兩者沒有在實際安裝下測試。
+- 20 隻以上合格 Bot 時，BT 每幀耗時 ≤ 1ms（平均），p99 ≤ 2ms。
+- 外洩 0 次；ORBIT Ghost 與休眠 Bot 沒有任何 `v2.*` 事件。
+
+---
+
+## RC174：自救與泛化 v2
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | `ObstacleProbe` 與 `ObstacleSignature`；樣板庫（`global.templates.v2.json`，唯讀匯入舊的 `global.traversalprofiles.json`）；`Generalizer`；仲裁階梯的替代樣板與零樣本自救接上實作。信心狀態（假設／候選／已驗證／可信／隔離／停用）與成本連動。NavMesh 指紋改變時的分批重新驗證與自動降級。 |
+| 限制 | 零樣本嘗試只由 PIT 隊友與測試 Bot 執行；成功一次只產生候選 edge。 |
+
+**驗收：**
+- 強制失敗後進入自救的案例 ≥ 20 次：其中最後不靠傳送完成通過的比例 ≥ 50%。
+- PIT 隊友的自動傳送次數不高於 RC172。
+- 手動改變 NavMesh 指紋（除錯選項）後：所有 edge 重新驗證完成，沒有發布端點失效的 link。
+- 只有原生成功被記為成功（報告列出輔助與傳送的次數，確認沒有被計入）。
+
+---
+
+## RC175：自動發現（實驗）、殭屍模式情境、完整驗收
+
+| 項目 | 內容 |
+|---|---|
+| 新增 | 掃描器（F12「自動發現（實驗）」，預設關閉）：在玩家周圍尋找符合強樣板的障礙物，記為假設並顯示在疊加層；只由 PIT 隊友在自救或明顯省路時嘗試。 |
+| 驗收矩陣 | 地圖：bigmap、Interchange、Sandbox。情境：1 隻與 4 隻 Bot、PassThrough 開與關、正向與反向、中途停下再走、戰鬥中斷、F4 重新集合、殭屍模式開與關、Fika host。來源：原生、ORBIT、QB 模擬、LB 模擬、BlackDiv、RUAF、UNTAR，各一條 > 100m 且經過至少 2 條 edge 的路線。 |
+| 工具 | 驗收矩陣的批次分析腳本（多局報告彙整成一張表）。這一部分可用 Sonnet 5.5／medium。 |
+
+**驗收：** 交接文件 1.2 節的全部指標在矩陣的每一格都達標，未達標的列出原因與對策。
+
+---
+
+## RC176：預設改用 Core v2、舊核心退役計畫
+
+| 項目 | 內容 |
+|---|---|
+| 條件 | PIT 隊友使用 Core v2 的 KPI 連續 3 局、2 張地圖都不低於舊核心。 |
+| 內容 | F12 預設值改為 Core v2（包含 PIT 隊友）；舊核心保留為可切回的選項。列出舊核心中仍被 v2 使用的部分（傳送、防止拉回 NavMesh 的 patch、控制呼叫點），規劃搬移。 |
+| 之後 | 再過 2 個 RC 沒有回報需要切回，才移除舊核心的程式與只屬於它的 QA 套件。移除本身是獨立的 RC。 |
+
+---
+
+## 附錄 A：每個 RC 給實作 session 的起始指示
+
+每個 RC 開新 session 時，第一句話建議是：
+
+> 請讀 `docs/CoreV2-Architecture_zh-TW.md`、`docs/CoreV2-Interfaces.md`、`docs/CoreV2-Roadmap_zh-TW.md` 的 RC16x 一節，以及上一個 RC 的 `START_HERE` 文件，然後實作 RC16x。完成後跑完整 QA、做本機 commit，並告訴我下一個 RC 的內容與建議的模型和 effort。
+
+實機 log 回來後，在同一個 session 或新 session 說「這是 RC16x 的 log」，由它跑 `QA/Analyze-RaidLog.py` 並對照該 RC 的驗收條件。
+
+## 附錄 B：模型與 effort 的選擇理由
+
+- **Opus 5.5／high（大部分 RC）：** 需要在既有的寫入權限層、控制呼叫點與 QA 結構檢查之間精確接線，也要處理幾何與時序的邊界條件。
+- **Sonnet 5.5／high（RC167）：** 以 BepInEx 設定、EFT 產生 API、SPT server 路由為主，規格明確。
+- **Sonnet 5.5／medium（RC175 的彙整腳本、日常 log 統計）：** 腳本化之後成本很低。
+- **Fable 5.2／high（決策點的設計複審）：** 只在需要重新審視整體設計時使用，不用在逐 RC 的實作上。
