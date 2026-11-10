@@ -146,7 +146,7 @@ namespace BotTraversal.CoreV2.Follow
 
         private static void EmitEnd(Carry carry, string reason)
         {
-            if (!Runtime.DiagnosticsV2WriterActive) return;
+            if (!Runtime.DiagnosticsV2WriterActive || carry.Frames <= 0) return; // RC163: skip no-op carries
             Runtime.WriteDiagnosticsV2Event("motion.carry", carry.Bot, new
             {
                 source = carry.Reason,

@@ -27,12 +27,18 @@ namespace BotTraversal.Core
         internal static bool HeadPhysicallyCleared(double forwardPastEntry,double lateral,double clearance,bool headReturning)
             => Finite(forwardPastEntry)&&Finite(lateral)&&Finite(clearance)&&!headReturning&&
                 forwardPastEntry>=clearance&&lateral<=2.5;
+        // RC163: a body inside the corridor / on the landing still blocks the next bot when pass-through
+        // is off (RC162 raid, 4 bots). Release only once the head is past the EXIT plus a margin.
+        internal const double ExitClearanceMargin=1.0;
         internal static double ClearanceFor(string kind,double passageSpan)
         {
-            double span=Finite(passageSpan)&&passageSpan>0?passageSpan:0;
-            bool corridor=kind=="WalkThrough"||kind=="PhysicalCorridor";
-            return corridor?Math.Max(2.0,Math.Min(4.0,span*.5)):Math.Max(1.2,Math.Min(3.0,span*.8));
+            double span=Finite(passageSpan)&&passageSpan>0?passageSpan:1.2;
+            return span+ExitClearanceMargin;
         }
+        // RC163: a queue head physically blocked by another follower's body is waiting, not failing.
+        internal const double BodyBlockedPatienceSeconds=10;
+        internal static bool HeadBodyBlockedPatience(bool blockedByBody,double secondsSinceAdmitted)
+            => blockedByBody&&Finite(secondsSinceAdmitted)&&secondsSinceAdmitted>=0&&secondsSinceAdmitted<BodyBlockedPatienceSeconds;
         // Hands the ticket to the next eligible bot while the cleared head keeps its own step.
         internal bool ReleaseClearedHead(double x,double y,double z,double dx,double dz,double now)
         {

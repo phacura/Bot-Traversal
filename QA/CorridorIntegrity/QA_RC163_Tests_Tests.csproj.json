@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "checks": 12,
+  "cases": [
+    "RC162 raid case: head 2.27 m into a 4 m WT corridor does not release",
+    "head just past the exit (inside margin) does not release",
+    "head 1 m past the exit releases",
+    "RC162 raid case: head standing on the climb landing does not release",
+    "head that walked off the landing releases",
+    "clearance sweep: every kind/span requires exit \u002B 1 m",
+    "blocked at admission: wait",
+    "blocked within 10 s: wait",
+    "blocked for 10 s: normal stall handling resumes",
+    "not blocked: normal stall handling",
+    "NaN age: no patience",
+    "negative age: no patience"
+  ],
+  "physicsSimulated": false,
+  "scope": "RC163 exit clearance, body-blocked patience"
+}

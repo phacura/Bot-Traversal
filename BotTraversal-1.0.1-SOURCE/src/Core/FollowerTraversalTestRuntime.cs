@@ -75067,8 +75067,6 @@ namespace BotTraversal.Core
             internal int CapabilityNativeObservedStep=-1;
             internal float CapabilityNativeObservedAt,CapabilityNativeProgressAt,CapabilityNativeBestDistance;
             internal int PortalQueueStep=-1;
-            // RC162: one bounded back-off out of the entry lane per wait episode.
-            internal float Rc162BackoffWaitStart=-2f,Rc162BackoffIssuedAt=-1f;internal bool Rc162BackoffDone;internal Vector3 Rc162BackoffTarget;
             internal string LifecycleBotId;
             internal int LifecycleRaid;
             public int MissionId;

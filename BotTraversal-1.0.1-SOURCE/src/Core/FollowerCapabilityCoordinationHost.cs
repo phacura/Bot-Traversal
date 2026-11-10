@@ -1512,6 +1512,17 @@ namespace BotTraversal.Core
                     WriteEvent("capabilityPortalQueueAdmitted",bot,new{missionId=m.MissionId,stepIndex=m.CurrentStepIndex,edgeId=step.EdgeId,distance,nearest,sameBotContinuation=ticket?.LastAdmissionContinued??false});
                 }
                 if(progressDistance<m.PortalQueueHeadBestDistance-.04f){m.PortalQueueHeadBestDistance=progressDistance;m.PortalQueueHeadProgressAt=Time.time;}
+                // RC163: another follower's body at the head blocks it (pass-through off); wait, do not stage.
+                if(!active&&m.FailureSequence==null&&!passageInFlight&&
+                    FollowerPortalAdmission.HeadBodyBlockedPatience(IsCapabilityHeadBodyBlocked(bot,entry,out string blocker,out float blockerDistance),Time.time-m.PortalQueueAdmittedAt))
+                {
+                    m.PortalQueueHeadProgressAt=Time.time;
+                    if(ShouldEmitDiagnostic("capabilityPortalQueueHeadBodyBlocked",bot,1f))
+                        WriteEvent("capabilityPortalQueueHeadBodyBlocked",bot,new{missionId=m.MissionId,stepIndex=m.CurrentStepIndex,step.EdgeId,
+                            blocker,blockerDistance,admittedSeconds=Time.time-m.PortalQueueAdmittedAt,
+                            patienceSeconds=FollowerPortalAdmission.BodyBlockedPatienceSeconds,nativeSuccessRecorded=false});
+                    return false;
+                }
                 var velocity=bot.GetPlayer.Velocity;velocity.y=0;
                 if(FollowerCapabilityIngressMotionPolicy.QueueMovingAway(active,m.FailureSequence!=null,passageInFlight,
                     m.PortalQueueHeadBestDistance,progressDistance,velocity.magnitude,
@@ -1563,7 +1574,6 @@ namespace BotTraversal.Core
         }
         private static void CommitCapabilityPortalHold(BotOwner bot,FollowerRouteMission m)
         {
-                if(TryDriveCapabilityPortalBackoff(bot,m))return; // RC162: clear the entry lane first
                 long gen=FollowerMovementWriterAuthority.PeekExactGeneration(bot,out _);
                 bot.Mover.BotMoverSprint("R121-121A00000001",bot,false,false);
                 var path=bot.Mover.ActualPathController?.CurPath;

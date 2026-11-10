@@ -135,7 +135,16 @@ def legacy_kpi(events):
                 if a and b and dist(a, b) > 1.0:
                     moving_still += 1
         windows, cur = [], None
+        moving_windows, mcur = [], None
         for t, lead, disp, combat in snaps:
+            a, b = player_pos(t - 1), player_pos(t)
+            leader_moving = bool(a and b and dist(a, b) > 0.5)
+            mstuck = lead > 4 and disp < 0.15 and not combat and leader_moving
+            if mstuck:
+                mcur = [t, t] if mcur is None else [mcur[0], t]
+            elif mcur:
+                moving_windows.append(mcur)
+                mcur = None
             stuck = lead > 4 and disp < 0.15 and not combat
             if stuck:
                 cur = [t, t] if cur is None else [cur[0], t]
@@ -145,6 +154,9 @@ def legacy_kpi(events):
         if cur:
             windows.append(cur)
         windows = [w for w in windows if w[1] - w[0] >= 1.5]
+        if mcur:
+            moving_windows.append(mcur)
+        moving_windows = [w for w in moving_windows if w[1] - w[0] >= 1.5]
         result[bot] = {
             'snapshots': len(snaps),
             'playerMovingBotStillSnapshots': moving_still,
@@ -152,6 +164,8 @@ def legacy_kpi(events):
             'stillWindowsOver1p5s': len(windows),
             'stillWindowSeconds': round(sum(w[1] - w[0] for w in windows), 1),
             'longestStillWindow': max(windows, key=lambda w: w[1] - w[0]) if windows else None,
+            'stillWhileLeaderMovingWindows': len(moving_windows),
+            'stillWhileLeaderMovingSeconds': round(sum(w[1] - w[0] for w in moving_windows), 1),
         }
     return result
 
@@ -225,14 +239,15 @@ def analyze(parts, source):
     kpi = legacy_kpi(events)
     out['followKpi'] = kpi
     w('## Follow KPI (from 1 Hz snapshots)')
-    w('| bot | snapshots | player moving & bot still | % | still windows >=1.5s | total s | longest |')
-    w('|---|---:|---:|---:|---:|---:|---|')
+    w('| bot | snapshots | player moving & bot still | % | still windows >=1.5s | total s | longest | windows while player moving | s |')
+    w('|---|---:|---:|---:|---:|---:|---|---:|---:|')
     for bot, k in kpi.items():
         lw = k['longestStillWindow']
-        w('| %s | %d | %d | %s | %d | %s | %s |' % (bot, k['snapshots'], k['playerMovingBotStillSnapshots'],
+        w('| %s | %d | %d | %s | %d | %s | %s | %d | %s |' % (bot, k['snapshots'], k['playerMovingBotStillSnapshots'],
                                                     k['playerMovingBotStillPercent'], k['stillWindowsOver1p5s'],
                                                     k['stillWindowSeconds'],
-                                                    '%.1f-%.1f' % tuple(lw) if lw else '-'))
+                                                    '%.1f-%.1f' % tuple(lw) if lw else '-',
+                                                    k['stillWhileLeaderMovingWindows'], k['stillWhileLeaderMovingSeconds']))
     w('')
 
     # RC159 stalls
@@ -349,6 +364,9 @@ def analyze(parts, source):
     w('- RC162 queue head cleared early: %d, entry-lane back-off: %d; locomotion carry: %d %s' % (
         by_type.get('capabilityPortalQueueHeadClearedEarly', 0), by_type.get('capabilityPortalQueueBackoffStarted', 0),
         sum(carry.values()), dict(carry.most_common(6))))
+    w('- RC163 head body-blocked waits: %d; released-follow recovered: %d, stuck-guard teleports: %d' % (
+        by_type.get('capabilityPortalQueueHeadBodyBlocked', 0), by_type.get('capabilityReleasedFollowRecovered', 0),
+        by_type.get('capabilityReleasedFollowStuckTeleport', 0)))
     teleports = collections.Counter(e['payload'].get('reason') for e in events if e.get('eventType') == 'automaticRecoveryTeleportContextPrepared')
     w('- Automatic recovery teleports: %d %s' % (sum(teleports.values()), dict(teleports)))
     ml_end = collections.Counter(e['payload'].get('endReason') for e in events if e.get('eventType') == 'follow.movingLeader.end')

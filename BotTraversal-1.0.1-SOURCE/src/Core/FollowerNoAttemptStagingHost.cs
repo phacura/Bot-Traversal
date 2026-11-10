@@ -66,6 +66,7 @@ namespace BotTraversal.Core
                 reason="noAttemptStagingReturnNoProgress",teleport=false,nativeSuccessRecorded=false});
             // Same route-work cleanup the recovery teleport uses, without relocating the body.
             ClearCapabilityRouteWorkForTeleport(bot,"noAttemptStagingReleasedToFollow");
+            ArmCapabilityReleasedFollowStuckGuard(bot,state.Edge); // RC163
             return true;
         }
     }

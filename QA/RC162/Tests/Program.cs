@@ -49,12 +49,12 @@ q4.Admit("A", 1, 0, 0, 0, 0, 1, 0, 1, true, AllLive);
 q4.ReleaseClearedHead(0, 0, 0, 1, 0, 2);
 Check(q4.Admit("A", 1, 1, 0, 0, 0, 1, 0, 2.2, true, AllLive), "released head may continue to its next step (continuation)");
 
-// 2) Physical clearance thresholds.
-Check(FollowerPortalAdmission.ClearanceFor("WalkThrough", 2) == 2.0, "short WT corridor clears at 2 m");
-Check(FollowerPortalAdmission.ClearanceFor("WalkThrough", 12) == 4.0, "long WT corridor capped at 4 m");
-Check(FollowerPortalAdmission.ClearanceFor("Vault", 1) == 1.2, "short action clears at 1.2 m");
-Check(Math.Abs(FollowerPortalAdmission.ClearanceFor("Jump", 3) - 2.4) < 1e-9, "jump clearance 0.8 x span");
-Check(FollowerPortalAdmission.ClearanceFor("DropDown", double.NaN) == 1.2, "unknown span uses minimum");
+// 2) Physical clearance thresholds (RC163 migration: head must be past the EXIT + 1 m for every kind).
+Check(FollowerPortalAdmission.ClearanceFor("WalkThrough", 2) == 3.0, "RC163: WT corridor clears at span + 1 m");
+Check(FollowerPortalAdmission.ClearanceFor("WalkThrough", 12) == 13.0, "RC163: long WT corridor clears only past its exit");
+Check(FollowerPortalAdmission.ClearanceFor("Vault", 1) == 2.0, "RC163: action clears past landing + 1 m");
+Check(Math.Abs(FollowerPortalAdmission.ClearanceFor("Jump", 3) - 4.0) < 1e-9, "RC163: jump clears past landing + 1 m");
+Check(FollowerPortalAdmission.ClearanceFor("DropDown", double.NaN) == 2.2, "RC163: unknown span uses 1.2 m + 1 m");
 Check(FollowerPortalAdmission.HeadPhysicallyCleared(2.5, 0.5, 2.0, false), "past clearance in lane: cleared");
 Check(!FollowerPortalAdmission.HeadPhysicallyCleared(1.9, 0.5, 2.0, false), "short of clearance: not cleared");
 Check(!FollowerPortalAdmission.HeadPhysicallyCleared(2.5, 3.0, 2.0, false), "far off the lane: not cleared");
