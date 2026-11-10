@@ -656,7 +656,8 @@ namespace BotTraversal.CoreV2.Diagnostics
         {
             // A) Sudden brake: fast 0.2-0.45s ago, now much slower, and not simply arriving at an idle leader.
             float before = MaxSpeed(track, now - 0.45f, now - 0.2f);
-            bool arriving = leaderDistance >= 0f && leaderDistance < 3f && leaderSpeed < 0.3f;
+            // RC162: settling near a stopped leader (inside PIT's 12 m radius) is an arrival, not a brake.
+            bool arriving = leaderDistance >= 0f && (leaderDistance < 3f || (leaderDistance < 12f && leaderSpeed < 0.3f));
             if (before >= 1.6f && speed < before * 0.35f && speed < 1.0f && !arriving &&
                 now - track.LastBrakeAt > BrakeCooldown)
             {

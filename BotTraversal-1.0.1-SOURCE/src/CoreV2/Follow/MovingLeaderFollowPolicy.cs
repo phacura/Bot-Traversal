@@ -1,4 +1,5 @@
 #nullable disable
+using System;
 namespace BotTraversal.CoreV2.Follow
 {
     /// <summary>
@@ -15,6 +16,9 @@ namespace BotTraversal.CoreV2.Follow
         internal const float LeaderMovingSpeed = 1.0f;
         internal const float PostTraversalLeaderMovingSpeed = 0.6f;
         internal const float ReleaseHysteresisMeters = 1.0f;
+        // RC162: while the leader keeps moving, an active chase holds down to this distance instead of
+        // releasing 1 m inside the setting (which produced a 4 m <-> 5 m stop-go sawtooth).
+        internal const float MovingReleaseMeters = 2.5f;
         internal const float LeaderStopGraceSeconds = 0.75f;
         internal const float StaleTargetMeters = 3.0f;
         internal const float StaleRefreshSeconds = 0.5f;
@@ -97,10 +101,14 @@ namespace BotTraversal.CoreV2.Follow
 
             float movingThreshold = input.PostTraversalRecent ? PostTraversalLeaderMovingSpeed : LeaderMovingSpeed;
             bool leaderMoving = input.LeaderSpeed >= movingThreshold;
-            bool active = input.WasActive
-                ? input.Distance > input.MovingFollowDistance - ReleaseHysteresisMeters &&
-                  (leaderMoving || input.LeaderStoppedSeconds < LeaderStopGraceSeconds)
-                : leaderMoving && input.Distance > input.MovingFollowDistance;
+            bool active;
+            if (!input.WasActive)
+                active = leaderMoving && input.Distance > input.MovingFollowDistance;
+            else if (leaderMoving)
+                active = input.Distance > Math.Min(MovingReleaseMeters, input.MovingFollowDistance - ReleaseHysteresisMeters);
+            else
+                active = input.Distance > input.MovingFollowDistance - ReleaseHysteresisMeters &&
+                         input.LeaderStoppedSeconds < LeaderStopGraceSeconds;
             if (!active)
                 return new Output(false, false, 0f, Reason.Inactive);
 

@@ -1434,7 +1434,9 @@ namespace BotTraversal.Core
             // Its old portal ticket cannot prove admission to the newly selected entrance.
             var queueAnchor=GetCapabilityQueueAnchor(step,out var queueAxis);
             var boundTicket=CapabilityPortalQueue.Inspect(queueAnchor.x,queueAnchor.y,queueAnchor.z,queueAxis.x,queueAxis.z);
-            if(m.PortalQueueStep==m.CurrentStepIndex&&m.PortalQueueAdmittedAt>=0&&m.PortalQueueClaimSerial>0&&
+            bool releasedHead=boundTicket!=null&&boundTicket.ReleasedBot==bot.ProfileId&&
+                boundTicket.ReleasedMission==m.MissionId&&boundTicket.ReleasedStep==m.CurrentStepIndex; // RC162
+            if(!releasedHead&&m.PortalQueueStep==m.CurrentStepIndex&&m.PortalQueueAdmittedAt>=0&&m.PortalQueueClaimSerial>0&&
                 !FollowerCapabilityPassagePolicy.QueueClaimCurrent(m.PortalQueueClaimSerial,boundTicket?.ClaimSerial??0,
                     boundTicket!=null&&boundTicket.Bot==bot.ProfileId&&boundTicket.Mission==m.MissionId&&boundTicket.Step==m.CurrentStepIndex))
             {
@@ -1524,6 +1526,14 @@ namespace BotTraversal.Core
                 {RequestCapabilityRetryOrNoAttemptStaging(bot,m,"portalQueueHeadNoMeasuredProgress");return true;}
                 return false;
             }
+            // RC162: the head's body has physically cleared the entry -> admit the next bot behind it.
+            if(TryReleaseCapabilityClearedPortalHead(bot,ticket,queueAnchor,queueAxis))
+            {
+                allowed=CapabilityPortalQueue.Admit(bot.ProfileId,m.MissionId,m.CurrentStepIndex,queueAnchor.x,queueAnchor.y,queueAnchor.z,
+                    queueAxis.x,queueAxis.z,Time.time,nearest||activeCurrent,Live);
+                ticket=CapabilityPortalQueue.Inspect(queueAnchor.x,queueAnchor.y,queueAnchor.z,queueAxis.x,queueAxis.z);
+                if(allowed)return false; // admitted; the normal head path runs on the next tick
+            }
             // Never stop an already-running native body. This is diagnosed rather than assigning a second owner.
             if(active)
             {
@@ -1553,6 +1563,7 @@ namespace BotTraversal.Core
         }
         private static void CommitCapabilityPortalHold(BotOwner bot,FollowerRouteMission m)
         {
+                if(TryDriveCapabilityPortalBackoff(bot,m))return; // RC162: clear the entry lane first
                 long gen=FollowerMovementWriterAuthority.PeekExactGeneration(bot,out _);
                 bot.Mover.BotMoverSprint("R121-121A00000001",bot,false,false);
                 var path=bot.Mover.ActualPathController?.CurPath;

@@ -35,7 +35,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC161-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC162-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -117,7 +117,8 @@ namespace BotTraversal
                     FollowerEnvironment.Clear();
                     LegacyOriginalPITFollowBridge.Reset();
                     MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);
-                    global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();return;
+                    global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();
+                    global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
@@ -161,6 +162,7 @@ namespace BotTraversal
                         if (LegacyPITCompatibilityEnabled)
                             LegacyOriginalPITFollowBridge.Tick(bot);
                     }
+                global::BotTraversal.CoreV2.Follow.LocomotionCarry.Tick(); // RC162
                 // RC159: observation-only 20Hz black box (no movement writes).
                 MotionTelemetry.Tick(followers,world.MainPlayer,DebugOverlay.Enabled);
             }

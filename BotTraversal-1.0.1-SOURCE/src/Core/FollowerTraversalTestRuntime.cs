@@ -4581,6 +4581,8 @@ namespace BotTraversal.Core
                     if (bot.Mover.HasPathAndNoComplete)
                     {
                         bot.Mover.BotMoverStop("R1-33ACF026253C",@bot);
+                        // RC162: bridge the gap until the replacement producer's first input.
+                        global::BotTraversal.CoreV2.Follow.LocomotionCarry.Register(bot, reason);
                     }
                     bot.Mover.BotMoverSetPointOnWay("R1-2CC2E38478A8",@bot,anchor);
                     bot.Mover.LocalAvoidance?.GClass492DropOffset("R1-76DB96040BA0",@bot);
@@ -75065,6 +75067,8 @@ namespace BotTraversal.Core
             internal int CapabilityNativeObservedStep=-1;
             internal float CapabilityNativeObservedAt,CapabilityNativeProgressAt,CapabilityNativeBestDistance;
             internal int PortalQueueStep=-1;
+            // RC162: one bounded back-off out of the entry lane per wait episode.
+            internal float Rc162BackoffWaitStart=-2f,Rc162BackoffIssuedAt=-1f;internal bool Rc162BackoffDone;internal Vector3 Rc162BackoffTarget;
             internal string LifecycleBotId;
             internal int LifecycleRaid;
             public int MissionId;

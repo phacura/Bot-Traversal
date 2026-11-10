@@ -11,12 +11,37 @@ namespace BotTraversal.Core
             internal string Bot;internal int Mission,Step;internal long ClaimSerial;
             internal string CompletedBot;internal int CompletedMission,CompletedStep=-1;internal bool LastAdmissionContinued;
             internal double X,Y,Z,DX,DZ,ReadyAt;
+            // RC162: a head whose body physically cleared the entry keeps permission for ITS step
+            // while the next bot is admitted behind it.
+            internal string ReleasedBot;internal int ReleasedMission,ReleasedStep=-1;
             internal bool SamePortal(double x,double y,double z,double dx,double dz)
                 => (X-x)*(X-x)+(Z-z)*(Z-z)<=1.0&&Math.Abs(Y-y)<=.65&&DX*dx+DZ*dz>=.85;
         }
         private readonly List<Ticket> portals=new List<Ticket>();
         private long claimSequence;
-        internal bool Owns(string bot,int mission,int step)=>portals.Exists(p=>p.Bot==bot&&p.Mission==mission&&p.Step==step);
+        internal const double CompletionSpacingSeconds=.5;   // RC162: was 1.0 s after semantic completion
+        internal const double CancelSpacingSeconds=1.0;
+        internal bool Owns(string bot,int mission,int step)=>portals.Exists(p=>p.Bot==bot&&p.Mission==mission&&p.Step==step||
+            p.ReleasedBot==bot&&p.ReleasedMission==mission&&p.ReleasedStep==step);
+        // RC162: physical clearance along the canonical passage axis (metres past the entry anchor).
+        internal static bool HeadPhysicallyCleared(double forwardPastEntry,double lateral,double clearance,bool headReturning)
+            => Finite(forwardPastEntry)&&Finite(lateral)&&Finite(clearance)&&!headReturning&&
+                forwardPastEntry>=clearance&&lateral<=2.5;
+        internal static double ClearanceFor(string kind,double passageSpan)
+        {
+            double span=Finite(passageSpan)&&passageSpan>0?passageSpan:0;
+            bool corridor=kind=="WalkThrough"||kind=="PhysicalCorridor";
+            return corridor?Math.Max(2.0,Math.Min(4.0,span*.5)):Math.Max(1.2,Math.Min(3.0,span*.8));
+        }
+        // Hands the ticket to the next eligible bot while the cleared head keeps its own step.
+        internal bool ReleaseClearedHead(double x,double y,double z,double dx,double dz,double now)
+        {
+            var p=portals.Find(t=>t.SamePortal(x,y,z,dx,dz));
+            if(p==null||p.Bot==null||!Finite(now))return false;
+            p.ReleasedBot=p.Bot;p.ReleasedMission=p.Mission;p.ReleasedStep=p.Step;
+            p.CompletedBot=p.Bot;p.CompletedMission=p.Mission;p.CompletedStep=p.Step;
+            p.Bot=null;p.ReadyAt=now+CompletionSpacingSeconds;return true;
+        }
         internal static bool InWindow(double distance,bool participating)=>Finite(distance)&&distance>=0&&distance<=(participating?7:5);
         private static bool Finite(double n)=>!double.IsNaN(n)&&!double.IsInfinity(n);
         internal static bool Closer(double candidate,string candidateId,double own,string ownId)
@@ -27,9 +52,11 @@ namespace BotTraversal.Core
         {
             if(string.IsNullOrEmpty(bot)||mission<=0||step<0||!Finite(now)||now<0||!Finite(x)||!Finite(y)||!Finite(z)||
                 !Finite(dx)||!Finite(dz)||dx*dx+dz*dz<.5||live==null||!live(bot,mission,step))return false;
-            portals.RemoveAll(p=>p.Bot==null&&now>=p.ReadyAt+2);
+            portals.RemoveAll(p=>p.Bot==null&&p.ReleasedBot==null&&now>=p.ReadyAt+2);
             var p=portals.Find(t=>t.SamePortal(x,y,z,dx,dz));
-            if(p!=null&&p.Bot!=null&&!live(p.Bot,p.Mission,p.Step)){p.Bot=null;p.ReadyAt=now+1;}
+            if(p!=null&&p.ReleasedBot==bot&&p.ReleasedMission==mission&&p.ReleasedStep==step)return true; // RC162
+            if(p!=null&&p.ReleasedBot!=null&&!live(p.ReleasedBot,p.ReleasedMission,p.ReleasedStep)){p.ReleasedBot=null;p.ReleasedStep=-1;}
+            if(p!=null&&p.Bot!=null&&!live(p.Bot,p.Mission,p.Step)){p.Bot=null;p.ReadyAt=now+CancelSpacingSeconds;}
             if(p!=null&&p.Bot!=null)return p.Bot==bot&&p.Mission==mission&&p.Step==step;
             bool continuing=p!=null&&p.Bot==null&&now<p.ReadyAt&&p.CompletedBot==bot&&
                 p.CompletedMission==mission&&step==p.CompletedStep+1;
@@ -44,9 +71,13 @@ namespace BotTraversal.Core
             => Finite(now)&&Finite(admitted)&&Finite(progress)&&!active&&!failure&&admitted>=0&&
                 (now-progress>4||!measuredCorridor&&now-admitted>8);
         internal void Complete(string bot,int mission,int step,double now)
-        {foreach(var p in portals)if(p.Bot==bot&&p.Mission==mission&&p.Step==step){p.CompletedBot=bot;p.CompletedMission=mission;p.CompletedStep=step;p.Bot=null;p.ReadyAt=now+1;}}
+        {foreach(var p in portals)
+            {
+                if(p.ReleasedBot==bot&&p.ReleasedMission==mission&&p.ReleasedStep==step){p.ReleasedBot=null;p.ReleasedStep=-1;}
+                if(p.Bot==bot&&p.Mission==mission&&p.Step==step){p.CompletedBot=bot;p.CompletedMission=mission;p.CompletedStep=step;p.Bot=null;p.ReadyAt=now+CompletionSpacingSeconds;}
+            }}
         internal void Cancel(string bot,double now)
-        {foreach(var p in portals)if(p.Bot==bot){p.Bot=null;p.ReadyAt=now+1;}}
+        {foreach(var p in portals){if(p.ReleasedBot==bot){p.ReleasedBot=null;p.ReleasedStep=-1;}if(p.Bot==bot){p.Bot=null;p.ReadyAt=now+CancelSpacingSeconds;}}}
         internal void Clear()=>portals.Clear();
     }
 }

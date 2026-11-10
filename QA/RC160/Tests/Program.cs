@@ -42,7 +42,10 @@ Check(P.Decide(In(path: false, since: 0.1f)).Reason == R.PathFresh, "minimum 0.2
 
 // Hysteresis.
 Check(P.Decide(In(wasActive: true, distance: 4.5f)).Active, "active state holds until 1 m inside setting");
-Check(!P.Decide(In(wasActive: true, distance: 3.9f)).Active, "active state releases 1 m inside setting");
+// RC162 migration: while the leader keeps moving, release moved from (setting - 1 m) to 2.5 m.
+Check(P.Decide(In(wasActive: true, distance: 3.9f)).Active, "RC162: moving leader keeps chase below setting - 1 m");
+Check(!P.Decide(In(wasActive: true, distance: 2.4f)).Active, "RC162: moving leader releases at 2.5 m");
+Check(!P.Decide(In(wasActive: true, distance: 3.9f, leaderSpeed: 0.2f, stopped: 0.8f)).Active, "stopped leader still releases 1 m inside setting");
 Check(P.Decide(In(wasActive: true, leaderSpeed: 0.2f, stopped: 0.5f)).Active, "brief leader pause keeps chase (grace)");
 Check(!P.Decide(In(wasActive: true, leaderSpeed: 0.2f, stopped: 0.8f)).Active, "leader stopped beyond grace: PIT settles");
 

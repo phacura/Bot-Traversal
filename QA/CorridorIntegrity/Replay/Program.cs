@@ -51,8 +51,10 @@ Check(!P.PastObstacleEntry(false,.139f,.1f),"obstacle-only maximum cannot reject
  Check(!Admit("Ghost",2,10,true)&&!Admit("Knight",3,10,true)&&!Admit("Chris",4,10,true),"three followers cannot overtake the existing head");
  Check(queue.Inspect(0,0,0,1,0)?.Bot=="Ada","wait telemetry identifies the actual ticket owner");
  queue.Complete("Ada",1,0,10.2);
- Check(!Admit("Ghost",2,11.199,true),"no release before one full second after completed action");
- Check(Admit("Ghost",2,11.201,true),"release after one full second");
+ // RC162 migration: completion spacing 1.0 s -> FollowerPortalAdmission.CompletionSpacingSeconds (0.5 s); cancellation stays 1.0 s.
+ Check(BotTraversal.Core.FollowerPortalAdmission.CompletionSpacingSeconds==.5,"RC162 completion spacing constant is 0.5 s");
+ Check(!Admit("Ghost",2,10.699,true),"no release before completion spacing after completed action");
+ Check(Admit("Ghost",2,10.701,true),"release after completion spacing");
  Check(!Admit("Knight",3,11.201,true),"next callback cannot mint another owner");
  queue.Cancel("Ghost",12);
  Check(!Admit("Knight",3,12.99,true)&&Admit("Knight",3,13.001,true),"cancellation also retains one-second spacing");
@@ -93,7 +95,7 @@ for(int portal=0;portal<8;portal++){
  Check(A("a",1,1,2.1,false),"same bot exact adjacent action continues without a forced brake");
  Check(q3.Inspect(0,0,0,1,0)?.LastAdmissionContinued==true,"continuation receipt is explicit in admission telemetry");
  Check(!A("b",2,0,2.2,true),"same resource remains exclusively owned during adjacent native action");
- q3.Complete("a",1,1,2.3);Check(!A("b",2,0,3.299,true)&&A("b",2,0,3.301,true),"next bot waits until same shared resource is physically released plus one second");
+ q3.Complete("a",1,1,2.3);Check(!A("b",2,0,2.799,true)&&A("b",2,0,2.801,true),"next bot waits until same shared resource is physically released plus completion spacing (RC162: 0.5 s)");
 }
 // Exact terminal receipts survive replacing a mission/cursor, without consuming another bot or a new demonstration.
 {
@@ -888,4 +890,4 @@ foreach(bool pending in new[]{false,true})foreach(int snapshot in new[]{0,16,26}
  Check(BotTraversal.Core.FollowerCapabilityPosturePolicy.HoldDropBoundary(pending,snapshot,active)==(pending&&snapshot>0&&snapshot==active),"floor-flicker hold belongs only to exact live builder "+pending+"/"+snapshot+"/"+active);
 
 File.WriteAllText(args[0],JsonSerializer.Serialize(new{passed=true,checks=cases.Count,cases,physicsSimulated=false,kind="production DLL decision replay; host wiring checked separately"},new JsonSerializerOptions{WriteIndented=true}));
-Console.WriteLine($"PASS {cases.Count} 1.0.1 RC161 production decision and recorded-order replay checks");
+Console.WriteLine($"PASS {cases.Count} 1.0.1 RC162 production decision and recorded-order replay checks");

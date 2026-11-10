@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 1367,
+  "checks": 1369,
   "cases": [
     "setting 0 disables (PIT original behaviour)",
     "probe/mission/command/combat owner is never overridden",
@@ -21,7 +21,9 @@
     "stale refresh limited to every 0.5 s",
     "minimum 0.25 s between forced decisions",
     "active state holds until 1 m inside setting",
-    "active state releases 1 m inside setting",
+    "RC162: moving leader keeps chase below setting - 1 m",
+    "RC162: moving leader releases at 2.5 m",
+    "stopped leader still releases 1 m inside setting",
     "brief leader pause keeps chase (grace)",
     "leader stopped beyond grace: PIT settles",
     "sweep off 0/False/0.5/0",

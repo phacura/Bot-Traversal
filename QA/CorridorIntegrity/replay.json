@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 7184,
+  "checks": 7185,
   "cases": [
     "246.7365 selected Climb owns semantic Jump 111",
     "246.7365 reject ordinary Jump before its probe exists",
@@ -262,8 +262,9 @@
     "nearest Ada owns portal first",
     "three followers cannot overtake the existing head",
     "wait telemetry identifies the actual ticket owner",
-    "no release before one full second after completed action",
-    "release after one full second",
+    "RC162 completion spacing constant is 0.5 s",
+    "no release before completion spacing after completed action",
+    "release after completion spacing",
     "next callback cannot mint another owner",
     "cancellation also retains one-second spacing",
     "invalid head retires with cooldown, no stale permanent lock",
@@ -368,7 +369,7 @@
     "same bot exact adjacent action continues without a forced brake",
     "continuation receipt is explicit in admission telemetry",
     "same resource remains exclusively owned during adjacent native action",
-    "next bot waits until same shared resource is physically released plus one second",
+    "next bot waits until same shared resource is physically released plus completion spacing (RC162: 0.5 s)",
     "receipt absent before lifecycle Applied",
     "608.267 completion blocks 610.488 reenrollment of same debt",
     "receipt identity isolation (2, Chris, 53, 172)",

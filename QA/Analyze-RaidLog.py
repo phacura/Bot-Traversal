@@ -345,6 +345,10 @@ def analyze(parts, source):
         sum(staging.values()), dict(staging.most_common(6)), by_type.get('capabilityNoAttemptReleasedToFollow', 0)))
     w('- RC161 WT wall slide: %d, initial overlap ignored: %d' % (
         by_type.get('capabilityWalkThroughWallSlide', 0), by_type.get('capabilityWalkThroughInitialOverlapIgnored', 0)))
+    carry = collections.Counter(e['payload'].get('endReason') for e in events if e.get('eventType') == 'motion.carry')
+    w('- RC162 queue head cleared early: %d, entry-lane back-off: %d; locomotion carry: %d %s' % (
+        by_type.get('capabilityPortalQueueHeadClearedEarly', 0), by_type.get('capabilityPortalQueueBackoffStarted', 0),
+        sum(carry.values()), dict(carry.most_common(6))))
     teleports = collections.Counter(e['payload'].get('reason') for e in events if e.get('eventType') == 'automaticRecoveryTeleportContextPrepared')
     w('- Automatic recovery teleports: %d %s' % (sum(teleports.values()), dict(teleports)))
     ml_end = collections.Counter(e['payload'].get('endReason') for e in events if e.get('eventType') == 'follow.movingLeader.end')
