@@ -1,0 +1,133 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using UnityEngine;
+using BotTraversal.CoreV2.Topology;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Diagnostics
+{
+    /// <summary>
+    /// RC164 main-thread cost of BotTraversalPlugin.Update, split by subsystem, flushed every 5 s as
+    /// perf.frame. Harmony prefixes that run inside other systems' updates are not included. Also flushes
+    /// the NavMesh.CalculatePath observer counters as link.gate.stats every 10 s.
+    /// </summary>
+    internal static class PerfSampler
+    {
+        internal const int Legacy = 0, Watchdog = 1, Telemetry = 2, Probe = 3, Other = 4;
+        private static readonly string[] Names = { "legacy", "watchdog", "telemetry", "probe", "other" };
+        private const float FlushSeconds = 5f;
+        private const float GateFlushSeconds = 10f;
+        private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
+
+        private static long frameStart;
+        private static readonly long[] subTicks = new long[Names.Length];
+        private static readonly double[] subSum = new double[Names.Length];
+        private static readonly double[] subMax = new double[Names.Length];
+        private static readonly List<float> frameMs = new List<float>(1024);
+        private static float nextFlushAt = -1f, nextGateFlushAt = -1f;
+        private static long gateCallsAtFlush, filterCallsAtFlush;
+        private static int maxBots;
+
+        internal struct Scope : IDisposable
+        {
+            private readonly int index;
+            private readonly long start;
+            internal Scope(int index) { this.index = index; start = Stopwatch.GetTimestamp(); }
+            public void Dispose() { subTicks[index] += Stopwatch.GetTimestamp() - start; }
+        }
+
+        internal static Scope Measure(int subsystem) => new Scope(subsystem);
+
+        internal static void BeginFrame()
+        {
+            frameStart = Stopwatch.GetTimestamp();
+            Array.Clear(subTicks, 0, subTicks.Length);
+        }
+
+        internal static void EndFrame(int bots, bool raidActive)
+        {
+            if (!raidActive) return;
+            double total = (Stopwatch.GetTimestamp() - frameStart) * TicksToMs;
+            frameMs.Add((float)total);
+            for (int i = 0; i < Names.Length; i++)
+            {
+                double ms = subTicks[i] * TicksToMs;
+                subSum[i] += ms;
+                if (ms > subMax[i]) subMax[i] = ms;
+            }
+            if (bots > maxBots) maxBots = bots;
+            float now = Time.time;
+            if (nextFlushAt < 0f) { nextFlushAt = now + FlushSeconds; nextGateFlushAt = now + GateFlushSeconds; }
+            if (now >= nextFlushAt) Flush(now);
+            if (now >= nextGateFlushAt) FlushGate(now);
+        }
+
+        private static void Flush(float now)
+        {
+            nextFlushAt = now + FlushSeconds;
+            int n = frameMs.Count;
+            if (n == 0) return;
+            if (Runtime.DiagnosticsV2WriterActive)
+            {
+                frameMs.Sort();
+                double sum = 0;
+                for (int i = 0; i < n; i++) sum += frameMs[i];
+                var subs = new Dictionary<string, object>(StringComparer.Ordinal);
+                for (int i = 0; i < Names.Length; i++)
+                    subs[Names[i]] = new { avgMs = Math.Round(subSum[i] / n, 4), maxMs = Math.Round(subMax[i], 3) };
+                Runtime.WriteDiagnosticsV2Event("perf.frame", null, new
+                {
+                    scope = "BotTraversalPlugin.Update",
+                    frames = n,
+                    avgMs = Math.Round(sum / n, 4),
+                    p50Ms = Math.Round(frameMs[n / 2], 4),
+                    p99Ms = Math.Round(frameMs[Math.Min(n - 1, (int)(n * 0.99))], 4),
+                    maxMs = Math.Round(frameMs[n - 1], 3),
+                    bots = maxBots,
+                    subsystems = subs
+                });
+            }
+            frameMs.Clear();
+            Array.Clear(subSum, 0, subSum.Length);
+            Array.Clear(subMax, 0, subMax.Length);
+            maxBots = 0;
+        }
+
+        private static void FlushGate(float now)
+        {
+            nextGateFlushAt = now + GateFlushSeconds;
+            long calls = NavQueryObserver.Calls, filterCalls = NavQueryObserver.FilterCalls;
+            var callers = NavQueryObserver.TakeCallerSamples();
+            if (Runtime.DiagnosticsV2WriterActive)
+            {
+                Runtime.WriteDiagnosticsV2Event("link.gate.stats", null, new
+                {
+                    observerInstalled = NavQueryObserver.Installed,
+                    calculatePathCalls = calls - gateCallsAtFlush,
+                    filterOverloadCalls = filterCalls - filterCallsAtFlush,
+                    perSecond = Math.Round((calls - gateCallsAtFlush) / GateFlushSeconds, 1),
+                    sampledCallers = callers,
+                    sampleEvery = 64,
+                    publishedLinks = 0,
+                    mode = "observeOnly"
+                });
+            }
+            gateCallsAtFlush = calls;
+            filterCallsAtFlush = filterCalls;
+        }
+
+        internal static void ResetRaid()
+        {
+            frameMs.Clear();
+            Array.Clear(subSum, 0, subSum.Length);
+            Array.Clear(subMax, 0, subMax.Length);
+            nextFlushAt = -1f;
+            nextGateFlushAt = -1f;
+            gateCallsAtFlush = NavQueryObserver.Calls;
+            filterCallsAtFlush = NavQueryObserver.FilterCalls;
+            maxBots = 0;
+        }
+    }
+}

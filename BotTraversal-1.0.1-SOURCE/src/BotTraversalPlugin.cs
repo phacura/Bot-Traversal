@@ -1,4 +1,4 @@
-using BepInEx;
+﻿using BepInEx;
 using BepInEx.Configuration;
 using Comfort.Common;
 using EFT;
@@ -35,7 +35,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC163-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC164-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -66,6 +66,8 @@ namespace BotTraversal
                 new FollowerTraversalTestBotMoverBodyRelinkPatch().Enable();
                 FollowerMovementWriterAuthorityPatch.Apply(new HarmonyLib.Harmony("bottraversal.authority"));
                 FollowerFriendlyAvoidancePatch.Apply(new HarmonyLib.Harmony("bottraversal.friendlyAvoidance"));
+                // RC164: observation-only CalculatePath prefix (counts calls; rewrites nothing outside the probe).
+                global::BotTraversal.CoreV2.Topology.NavQueryObserver.Install(new HarmonyLib.Harmony("bottraversal.navquery"));
                 FollowerTraversalTestRuntime.Initialize();
             }
             catch(Exception e) { Logger.LogError("BotTraversal patches failed: "+e); }
@@ -101,6 +103,7 @@ namespace BotTraversal
         private void Update()
         {
             using var phase = FollowerControlBackend.EnterPhase(ControlUpdatePhase.MainUpdate);
+            PerfSampler.BeginFrame(); // RC164
             try
             {
                 // Attach only to the source-verified V475 legacy runtime. Unknown versions
@@ -119,6 +122,7 @@ namespace BotTraversal
                     MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();
+                    ResetRc164RaidState();
                     FollowerTraversalTestRuntime.ResetCapabilityReleasedFollowGuards();return;
                 }
                 if(Time.unscaledTime>=nextScan)
@@ -151,24 +155,45 @@ namespace BotTraversal
                 {
                     map=world.LocationId;
                     FollowerTraversalTestRuntime.StartRaid(map);
+                    ResetRc164RaidState();
                     active=true;
                 }
-                FollowerTraversalTestRuntime.TickMainThread();
-                global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.TickLeader(world.MainPlayer);
-                // Every registered follower receives one update per frame; no PIT bot list is consumed.
-                foreach(BotOwner bot in followers)
-                    if(FollowerEnvironment.Owns(bot))
-                    {
-                        BotOwnerUpdateHub.Invoke(bot);
-                        if (LegacyPITCompatibilityEnabled)
-                            LegacyOriginalPITFollowBridge.Tick(bot);
-                        FollowerTraversalTestRuntime.TickCapabilityReleasedFollowStuckGuard(bot); // RC163
-                    }
-                global::BotTraversal.CoreV2.Follow.LocomotionCarry.Tick(); // RC162
+                using(PerfSampler.Measure(PerfSampler.Legacy))
+                {
+                    FollowerTraversalTestRuntime.TickMainThread();
+                    global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.TickLeader(world.MainPlayer);
+                    // Every registered follower receives one update per frame; no PIT bot list is consumed.
+                    foreach(BotOwner bot in followers)
+                        if(FollowerEnvironment.Owns(bot))
+                        {
+                            BotOwnerUpdateHub.Invoke(bot);
+                            if (LegacyPITCompatibilityEnabled)
+                                LegacyOriginalPITFollowBridge.Tick(bot);
+                            FollowerTraversalTestRuntime.TickCapabilityReleasedFollowStuckGuard(bot); // RC163
+                        }
+                    global::BotTraversal.CoreV2.Follow.LocomotionCarry.Tick(); // RC162
+                }
+                // RC164: eight-second guarantee (stage 1 cancel legacy work, stage 2 recovery teleport).
+                using(PerfSampler.Measure(PerfSampler.Watchdog))
+                    global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Tick(followers,world.MainPlayer);
+                // RC164: one-frame private NavMesh link feasibility probe (once per raid, observation only).
+                using(PerfSampler.Measure(PerfSampler.Probe))
+                    global::BotTraversal.CoreV2.Topology.NavLinkProbe.Tick(world.MainPlayer);
                 // RC159: observation-only 20Hz black box (no movement writes).
-                MotionTelemetry.Tick(followers,world.MainPlayer,DebugOverlay.Enabled);
+                using(PerfSampler.Measure(PerfSampler.Telemetry))
+                    MotionTelemetry.Tick(followers,world.MainPlayer,DebugOverlay.Enabled);
             }
             catch(Exception e) { Logger.LogError("BotTraversal main update: "+e); }
+            finally { try { PerfSampler.EndFrame(followers.Count,active); } catch { } }
+        }
+
+        // RC164: per-raid state of the watchdog, link probe, query observer counters and perf sampler.
+        private static void ResetRc164RaidState()
+        {
+            global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Reset();
+            global::BotTraversal.CoreV2.Topology.NavLinkProbe.ResetRaid();
+            global::BotTraversal.CoreV2.Topology.NavQueryObserver.ResetRaid();
+            PerfSampler.ResetRaid();
         }
         // PIT's own Update has already had a chance to process this frame's
         // key-up. The fallback is restricted to the legacy beta and the exact

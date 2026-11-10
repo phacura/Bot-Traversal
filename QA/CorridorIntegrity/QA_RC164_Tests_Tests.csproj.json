@@ -1,0 +1,501 @@
+{
+  "passed": true,
+  "checks": 68,
+  "cases": [
+    "leader moving, bot 6 m away (inside moving-follow 5\u002B2): no goal",
+    "leader moving, bot 7.5 m away: goal",
+    "leader idle, bot 11 m away (PIT settle radius): no goal",
+    "leader idle, bot 13 m away: goal",
+    "moving-follow disabled: PIT radius applies while the leader moves",
+    "moving-follow 1 m: minimum engage distance 5 m",
+    "NaN distance: no goal",
+    "leader 500 m away (extract / transit / PIT teleport): not a follow situation",
+    "standing still with a direction: stalled",
+    "running along the path direction: healthy",
+    "running against the path direction: wrong direction",
+    "creeping at 0.2 m/s (0.8 m in 4 s): stalled",
+    "walking at 0.3 m/s (1.2 m in 4 s): healthy",
+    "replaying the leader\u0027s route toward the mission entry (away from the NavMesh path): healthy",
+    "moving away from both the leader path and the mission entry: wrong direction",
+    "following a detour that leads away from the leader: healthy",
+    "under 3.5 s of history: insufficient",
+    "no direction at all: no credited progress (stalled)",
+    "hard exemption: nothing fires, counting restarts",
+    "unhealthy counted from the end of the exemption, not the window start",
+    "4 s unhealthy: stage 1",
+    "between 4 and 8 s: no repeat",
+    "8 s unhealthy: stage 2",
+    "stage 2 does not repeat within 3 s",
+    "stage 2 retries after 3 s if still unhealthy",
+    "progress clears the episode",
+    "leader near (canFinal=false): never stage 2 at t=0.5",
+    "leader near (canFinal=false): never stage 2 at t=1",
+    "leader near (canFinal=false): never stage 2 at t=1.5",
+    "leader near (canFinal=false): never stage 2 at t=2",
+    "leader near (canFinal=false): never stage 2 at t=2.5",
+    "leader near (canFinal=false): never stage 2 at t=3",
+    "leader near (canFinal=false): never stage 2 at t=3.5",
+    "leader near (canFinal=false): never stage 2 at t=4",
+    "leader near (canFinal=false): never stage 2 at t=4.5",
+    "leader near (canFinal=false): never stage 2 at t=5",
+    "leader near (canFinal=false): never stage 2 at t=5.5",
+    "leader near (canFinal=false): never stage 2 at t=6",
+    "leader near (canFinal=false): never stage 2 at t=6.5",
+    "leader near (canFinal=false): never stage 2 at t=7",
+    "leader near (canFinal=false): never stage 2 at t=7.5",
+    "leader near (canFinal=false): never stage 2 at t=8",
+    "leader near (canFinal=false): never stage 2 at t=8.5",
+    "leader near (canFinal=false): never stage 2 at t=9",
+    "leader near (canFinal=false): never stage 2 at t=9.5",
+    "leader near (canFinal=false): never stage 2 at t=10",
+    "leader near (canFinal=false): never stage 2 at t=10.5",
+    "leader near (canFinal=false): never stage 2 at t=11",
+    "leader near (canFinal=false): never stage 2 at t=11.5",
+    "leader near (canFinal=false): never stage 2 at t=12",
+    "leader near (canFinal=false): never stage 2 at t=12.5",
+    "leader near (canFinal=false): never stage 2 at t=13",
+    "leader near (canFinal=false): never stage 2 at t=13.5",
+    "leader near (canFinal=false): never stage 2 at t=14",
+    "leader near (canFinal=false): never stage 2 at t=14.5",
+    "leader near (canFinal=false): never stage 2 at t=15",
+    "leader near (canFinal=false): never stage 2 at t=15.5",
+    "leader near (canFinal=false): never stage 2 at t=16",
+    "leader near: stage 1 repeats every 4 s instead of stage 2 (4, 8, 12, 16 s)",
+    "soft wait with no progress is capped at 20 s, then stage 2 directly (at 20)",
+    "right after a soft wait (a climb that barely moved the body) the bot is not judged at once",
+    "insufficient history: no state change",
+    "bounded latency: stage 1 at 4 s and stage 2 at 8 s (\u002B1 sample) across 50 interval/phase combinations",
+    "RC163 Leon 233-243 s (PathPartial, standing still while the leader leaves): stage 1 fires",
+    "RC163 Leon: stage 2 (recovery teleport) by 242 s instead of standing still past 248 s",
+    "RC163 Chris 501-509 s (running away from the leader on a complete path): wrong direction detected",
+    "RC163 Chris: stage 2 by 511 s instead of ending 27 m away",
+    "RC163 Ghost/Knight 345-356 s (replaying the leader\u0027s route after F4 while the NavMesh detours): no stage 2"
+  ],
+  "physicsSimulated": false,
+  "scope": "RC164 eight-second guarantee policy, bounded latency, RC163 raid replay",
+  "rc163Replay": {
+    "stage1Fires": 20,
+    "stage2Fires": 35,
+    "episodes": 22,
+    "finalEpisodes": 9,
+    "episodeList": [
+      {
+        "bot": "Ghost",
+        "start": 184.25,
+        "end": 184.25,
+        "final": false
+      },
+      {
+        "bot": "Ghost",
+        "start": 347.66,
+        "end": 349.69,
+        "final": false
+      },
+      {
+        "bot": "Ghost",
+        "start": 393.11,
+        "end": 393.11,
+        "final": false
+      },
+      {
+        "bot": "Ghost",
+        "start": 432.39,
+        "end": 432.39,
+        "final": false
+      },
+      {
+        "bot": "Ghost",
+        "start": 469.66,
+        "end": 481.74,
+        "final": true
+      },
+      {
+        "bot": "Ghost",
+        "start": 507.03,
+        "end": 507.03,
+        "final": false
+      },
+      {
+        "bot": "Knight",
+        "start": 190.29,
+        "end": 190.29,
+        "final": false
+      },
+      {
+        "bot": "Knight",
+        "start": 347.66,
+        "end": 347.66,
+        "final": false
+      },
+      {
+        "bot": "Knight",
+        "start": 475.7,
+        "end": 481.74,
+        "final": true
+      },
+      {
+        "bot": "Knight",
+        "start": 527.23,
+        "end": 527.23,
+        "final": false
+      },
+      {
+        "bot": "Knight",
+        "start": 556.47,
+        "end": 556.47,
+        "final": false
+      },
+      {
+        "bot": "Leon_S_Kennedey",
+        "start": 194.32,
+        "end": 198.36,
+        "final": true
+      },
+      {
+        "bot": "Leon_S_Kennedey",
+        "start": 206.42,
+        "end": 225.55,
+        "final": true
+      },
+      {
+        "bot": "Leon_S_Kennedey",
+        "start": 236.65,
+        "end": 249.74,
+        "final": true
+      },
+      {
+        "bot": "Leon_S_Kennedey",
+        "start": 362.85,
+        "end": 362.85,
+        "final": false
+      },
+      {
+        "bot": "Leon_S_Kennedey",
+        "start": 476.71,
+        "end": 482.74,
+        "final": true
+      },
+      {
+        "bot": "Leon_S_Kennedey",
+        "start": 513.11,
+        "end": 513.11,
+        "final": false
+      },
+      {
+        "bot": "Chris_Redfield",
+        "start": 186.26,
+        "end": 186.26,
+        "final": false
+      },
+      {
+        "bot": "Chris_Redfield",
+        "start": 302.26,
+        "end": 302.26,
+        "final": false
+      },
+      {
+        "bot": "Chris_Redfield",
+        "start": 455.57,
+        "end": 480.74,
+        "final": true
+      },
+      {
+        "bot": "Chris_Redfield",
+        "start": 488.82,
+        "end": 492.87,
+        "final": true
+      },
+      {
+        "bot": "Chris_Redfield",
+        "start": 506.02,
+        "end": 519.17,
+        "final": true
+      }
+    ],
+    "fires": {
+      "Ghost": [
+        {
+          "t": 184.25,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 347.66,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 349.69,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 393.11,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 432.39,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 469.66,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 472.68,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 475.7,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 478.73,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 481.74,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 507.03,
+          "stage": 1,
+          "reason": "stalled"
+        }
+      ],
+      "Knight": [
+        {
+          "t": 190.29,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 347.66,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 475.7,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 478.73,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 481.74,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 527.23,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 556.47,
+          "stage": 1,
+          "reason": "stalled"
+        }
+      ],
+      "Leon_S_Kennedey": [
+        {
+          "t": 194.32,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 198.36,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 206.42,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 210.43,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 213.46,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 216.49,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 219.51,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 222.54,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 225.55,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 236.65,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 240.68,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 243.71,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 246.72,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 249.74,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 362.85,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 476.71,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 479.73,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 482.74,
+          "stage": 2,
+          "reason": "stalled:softWaitCapExceeded"
+        },
+        {
+          "t": 513.11,
+          "stage": 1,
+          "reason": "stalled"
+        }
+      ],
+      "Chris_Redfield": [
+        {
+          "t": 186.26,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 302.26,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 455.57,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 459.6,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 462.62,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 465.63,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 468.65,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 471.66,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 474.69,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 477.71,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 480.74,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 488.82,
+          "stage": 1,
+          "reason": "stalled"
+        },
+        {
+          "t": 492.87,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 506.02,
+          "stage": 1,
+          "reason": "wrongDirection"
+        },
+        {
+          "t": 510.06,
+          "stage": 2,
+          "reason": "wrongDirection"
+        },
+        {
+          "t": 513.11,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 516.13,
+          "stage": 2,
+          "reason": "stalled"
+        },
+        {
+          "t": 519.17,
+          "stage": 2,
+          "reason": "stalled"
+        }
+      ]
+    }
+  }
+}

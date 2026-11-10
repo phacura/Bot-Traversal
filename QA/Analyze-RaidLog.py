@@ -250,6 +250,9 @@ def analyze(parts, source):
                                                     k['stillWhileLeaderMovingWindows'], k['stillWhileLeaderMovingSeconds']))
     w('')
 
+    # RC164 eight-second guarantee, link probe, performance
+    liveness_section(events, by_type, w, out)
+
     # RC159 stalls
     stalls = [e for e in events if e.get('eventType') == 'motion.stall']
     stall_ends = {e['payload'].get('episodeId'): e['payload'] for e in events if e.get('eventType') == 'motion.stallEnd'}
@@ -388,6 +391,217 @@ def analyze(parts, source):
     for name, n in by_type.most_common(20):
         w('- %s: %d' % (name, n))
     return '\n'.join(md) + '\n', out
+
+
+# ---------------- RC164 ----------------
+# Python port of CoreV2.Arbitration.LivenessPolicy for 1 Hz snapshots, so the same "stuck or wrong way
+# for more than 8 s while having a goal" KPI can be measured on any log (RC158+). Exemptions are rebuilt
+# from events: portal-queue waits and traversal attempts are soft waits (capped at 20 s), combat and
+# player commands are hard exemptions. The bot's route-mission target also counts as a legitimate
+# direction, exactly like the runtime policy.
+LV_WINDOW, LV_FINAL, LV_MIN_COVER, LV_STALL, LV_WRONG, LV_SOFT_CAP = 4.0, 8.0, 3.5, 1.0, -1.5, 20.0
+
+
+def _lv_dir(x, z, tx, tz):
+    dx, dz = tx - x, tz - z
+    m = math.hypot(dx, dz)
+    return (dx / m, dz / m) if m >= 0.05 else None
+
+
+def snapshot_liveness(events, moving_follow=5.0):
+    import bisect
+    queue, attempts, targets = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
+    for e in events:
+        b, t, et, p = nick(e), e.get('raidTime', 0), e.get('eventType'), e.get('payload') or {}
+        if et == 'capabilityPortalQueueWaiting':
+            queue[b].append(t)
+            ent = p.get('entry')
+            if isinstance(ent, dict):
+                targets[b].append((t, (ent.get('x', 0), ent.get('z', 0))))
+        elif et == 'learningV322TraversalAttemptSummary':
+            attempts[b].append((t - (p.get('elapsed') or 0), t))
+        elif et == 'cf12BTRouteLeaseCommitted' and isinstance(p.get('target'), str):
+            nums = re.findall(r'-?\d+\.?\d*', p['target'])
+            if len(nums) == 3:
+                targets[b].append((t, (float(nums[0]), float(nums[2]))))
+    snaps = collections.defaultdict(list)
+    for e in events:
+        if e.get('eventType') == 'followerSnapshot':
+            snaps[nick(e)].append(e)
+    episodes = []
+    for b, rows in snaps.items():
+        qs = sorted(queue.get(b, []))
+        tg = sorted(targets.get(b, []), key=lambda x: x[0])
+        tts = [x[0] for x in tg]
+        samples, prev_leader = [], None
+        st = {'since': -1.0, 'soft': -1.0, 'from': -100.0, 'worst': 0.0, 'kind': None}
+
+        def close(end):
+            if st['since'] >= 0 and st['worst'] >= LV_FINAL:
+                episodes.append({'bot': b, 'start': round(st['since'], 1), 'end': round(end, 1),
+                                 'seconds': round(st['worst'], 1), 'kind': st['kind']})
+
+        for e in rows:
+            t, p = e['raidTime'], e['payload']
+            bp, lp = p.get('botPosition') or {}, p.get('leaderPosition') or {}
+            bx, bz, lx, lz = bp.get('x', 0), bp.get('z', 0), lp.get('x', 0), lp.get('z', 0)
+            lspeed = 0.0 if prev_leader is None else math.hypot(lx - prev_leader[1], lz - prev_leader[2]) / max(0.01, t - prev_leader[0])
+            prev_leader = (t, lx, lz)
+            strict = p.get('strict') or {}
+            d1 = None
+            if strict.get('status') != 'PathInvalid':
+                for c in (strict.get('corners') or [])[1:]:
+                    if math.hypot(c['x'] - bx, c['z'] - bz) >= 0.3:
+                        d1 = _lv_dir(bx, bz, c['x'], c['z'])
+                        if d1:
+                            break
+            d1 = d1 or _lv_dir(bx, bz, lx, lz)
+            i = bisect.bisect_right(tts, t) - 1
+            d2 = _lv_dir(bx, bz, tg[i][1][0], tg[i][1][1]) if i >= 0 and t - tts[i] <= 3.0 else None
+            samples.append((t, bx, bz, d1, d2))
+            dist = math.dist([bp.get('x', 0), bp.get('y', 0), bp.get('z', 0)], [lp.get('x', 0), lp.get('y', 0), lp.get('z', 0)])
+            engage = max(moving_follow + 2, 5) if lspeed >= 1.0 and moving_follow > 0 else 12.5
+            goal = engage < dist <= 120
+            hard = (not goal) or p.get('combat') or (p.get('activeCommand') or 'None') != 'None'
+            j = bisect.bisect_left(qs, t - 1.2)
+            soft = (j < len(qs) and qs[j] <= t + 0.2) or any(a - 0.2 <= t <= z + 0.2 for a, z in attempts.get(b, []))
+            win = [x for x in samples if x[0] >= t - LV_WINDOW - 1.01]
+            verdict = None
+            if len(win) >= 2 and win[-1][0] - win[0][0] >= LV_MIN_COVER:
+                prog = 0.0
+                for a, c in zip(win, win[1:]):
+                    mx, mz = c[1] - a[1], c[2] - a[2]
+                    cand = [mx * d[0] + mz * d[1] for d in (a[3], a[4]) if d]
+                    prog += max(cand) if cand else 0.0
+                verdict = 'wrongDirection' if prog <= LV_WRONG else 'stalled' if prog < LV_STALL else 'healthy'
+            if hard:
+                close(t)
+                st.update(since=-1.0, soft=-1.0, worst=0.0)
+                st['from'] = t
+                continue
+            if verdict is None:
+                continue
+            if verdict == 'healthy':
+                close(t)
+                st.update(since=-1.0, soft=-1.0, worst=0.0)
+                continue
+            if soft:
+                if st['soft'] < 0:
+                    st['soft'] = max(t - LV_WINDOW, st['from'])
+                if t - st['soft'] < LV_SOFT_CAP:
+                    st['since'] = -1.0
+                    st['from'] = t
+                    continue
+                if st['since'] < 0:
+                    st['since'] = st['soft']
+                    st['kind'] = verdict + ':softWaitCap'
+            else:
+                st['soft'] = -1.0
+            if st['since'] < 0:
+                st['since'] = max(t - LV_WINDOW, st['from'])
+                st['kind'] = verdict
+            st['worst'] = max(st['worst'], t - st['since'])
+        close(rows[-1]['raidTime'] if rows else 0)
+    return episodes
+
+
+def liveness_section(events, by_type, w, out):
+    header = next((e['payload'] for e in events if e.get('eventType') == 'session.header'), None) or {}
+    moving_follow = (header.get('options') or {}).get('movingFollowDistance', 5.0)
+    try:
+        moving_follow = float(moving_follow)
+    except (TypeError, ValueError):
+        moving_follow = 5.0
+    episodes = snapshot_liveness(events, moving_follow)
+    out['stuckOver8s'] = {'count': len(episodes), 'episodes': episodes}
+    w('## Stuck or wrong direction for more than 8 s (from snapshots)')
+    w('KPI target: 0. The bot had a goal (leader moving and beyond moving-follow distance + 2 m, or idle beyond 12.5 m), '
+      'was not in combat, a command, a portal-queue wait or a traversal attempt (soft waits count after 20 s), and made '
+      'under 1 m of progress per 4 s toward the leader path or its route-mission entry.')
+    if episodes:
+        w('')
+        w('| bot | start s | end s | unhealthy s | first verdict |')
+        w('|---|---:|---:|---:|---|')
+        for ep in episodes:
+            w('| %s | %.1f | %.1f | %.1f | %s |' % (ep['bot'], ep['start'], ep['end'], ep['seconds'], ep['kind']))
+    else:
+        w('- none')
+    w('')
+
+    wd = [e for e in events if e.get('eventType') == 'v2.watchdog']
+    cleared = [e['payload'] for e in events if e.get('eventType') == 'v2.watchdog.cleared']
+    if wd or cleared or 'navlink.probe' in by_type:
+        w('## Eight-second guarantee (RC164 watchdog)')
+        stc = collections.Counter((e['payload'].get('stage'), e['payload'].get('verdict'), e['payload'].get('action')) for e in wd)
+        w('| stage | verdict | action | count |')
+        w('|---:|---|---|---:|')
+        for (stage, verdict, action), n in sorted(stc.items(), key=lambda kv: (kv[0][0] or 0, -kv[1])):
+            w('| %s | %s | %s | %d |' % (stage, verdict, action, n))
+        if wd:
+            w('')
+            w('Events:')
+            for e in wd[:40]:
+                p = e['payload']
+                lg = p.get('legacy') or {}
+                w('- %.1f s %s stage %s %s after %.1f s, leader %.1f m (%s m/s), path %s, exemption %s/%s -> `%s`; probe %s mission %s recovery %s queue %s' % (
+                    e['raidTime'], nick(e), p.get('stage'), p.get('reason'), p.get('unhealthyFor', 0), p.get('leaderDistance', 0),
+                    fmt(p.get('leaderSpeed')), p.get('pathStatus'), p.get('exemption'), p.get('exemptionDetail'), p.get('action'),
+                    lg.get('hasProbe'), lg.get('missionId'), lg.get('hasRecoveryState'), lg.get('portalWaiting')))
+        if cleared:
+            secs = [c.get('episodeSeconds', 0) for c in cleared]
+            by = collections.Counter(c.get('clearedBy') for c in cleared)
+            w('')
+            w('Episodes cleared: %d, duration median %s s, max %s s, cleared by %s' % (len(cleared), fmt(pct(secs, 0.5)), fmt(max(secs)), dict(by)))
+        out['watchdog'] = {'events': len(wd), 'stage1': sum(1 for e in wd if e['payload'].get('stage') == 1),
+                           'stage2': sum(1 for e in wd if e['payload'].get('stage') == 2), 'cleared': len(cleared)}
+        w('')
+
+    probe = next((e['payload'] for e in events if e.get('eventType') == 'navlink.probe'), None)
+    if probe:
+        w('## Private NavMesh link probe (RC164)')
+        w('- Outcome: **%s** (%.1f ms)' % (probe.get('outcome'), probe.get('elapsedMs', 0)))
+        for k in sorted(k for k in probe if k.startswith('check.')):
+            w('- %s: %s' % (k[6:], probe[k]))
+        w('- Probe area %s, areas within 40 m %s, agent type ids %s, NavMeshAgent components %s' % (
+            probe.get('probeArea'), probe.get('areasWithin40m'), probe.get('agentTypeIds'), probe.get('navMeshAgentComponents')))
+        w('- Pair %s, baseline %s %.1f m vs straight %.1f m' % (probe.get('pairKind'), probe.get('baselineStatus'),
+                                                               probe.get('baselineLength') or 0, probe.get('straightDistance') or 0))
+        for k in ('withLink', 'explicitMaskExcluded', 'prefixStripped', 'afterRemoval'):
+            q = probe.get(k) or {}
+            if q:
+                w('- %s: status %s, corners %s, length %.1f, uses link %s' % (k, q.get('status'), q.get('cornerCount'), q.get('length') or 0, q.get('usesLink')))
+        if probe.get('exception'):
+            w('- Exception: `%s`' % probe.get('exception'))
+        out['navlinkProbe'] = {k: v for k, v in probe.items() if not isinstance(v, (dict, list))}
+        w('')
+
+    perf = [e['payload'] for e in events if e.get('eventType') == 'perf.frame']
+    gate = [e['payload'] for e in events if e.get('eventType') == 'link.gate.stats']
+    if perf or gate:
+        w('## Main-thread cost and path queries (RC164)')
+        if perf:
+            avg = [p.get('avgMs', 0) for p in perf]
+            p99 = [p.get('p99Ms', 0) for p in perf]
+            mx = [p.get('maxMs', 0) for p in perf]
+            bots = max(p.get('bots', 0) for p in perf)
+            w('- BotTraversalPlugin.Update: mean of 5 s averages %s ms, worst 5 s average %s ms, worst p99 %s ms, worst frame %s ms (up to %d followers)' % (
+                fmt(sum(avg) / len(avg), 3), fmt(max(avg), 3), fmt(max(p99), 3), fmt(max(mx), 2), bots))
+            subs = collections.defaultdict(list)
+            for p in perf:
+                for name, v in (p.get('subsystems') or {}).items():
+                    subs[name].append(v.get('avgMs', 0))
+            w('- Subsystems (mean ms/frame): ' + ', '.join('%s %s' % (k, fmt(sum(v) / len(v), 4)) for k, v in sorted(subs.items())))
+            out['perf'] = {'meanAvgMs': sum(avg) / len(avg), 'worstAvgMs': max(avg), 'worstP99Ms': max(p99), 'worstFrameMs': max(mx)}
+        if gate:
+            calls = sum(g.get('calculatePathCalls', 0) for g in gate)
+            secs = 10.0 * len(gate)
+            callers = collections.Counter()
+            for g in gate:
+                callers.update(g.get('sampledCallers') or {})
+            w('- NavMesh.CalculatePath: %d calls in %.0f s (%.1f/s); sampled callers %s' % (
+                calls, secs, calls / secs if secs else 0, dict(callers.most_common(10))))
+            out['pathQueries'] = {'calls': calls, 'perSecond': calls / secs if secs else 0, 'callers': dict(callers)}
+        w('')
 
 
 def attribution_key(a):

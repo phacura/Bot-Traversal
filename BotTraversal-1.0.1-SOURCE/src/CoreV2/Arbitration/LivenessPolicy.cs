@@ -1,0 +1,228 @@
+#nullable disable
+using System;
+
+namespace BotTraversal.CoreV2.Arbitration
+{
+    /// <summary>
+    /// RC164 eight-second guarantee: pure decision functions (no Unity objects, offline-testable).
+    ///
+    /// A bot that has a goal (the leader is moving and beyond the moving-follow distance, or idle and
+    /// beyond PIT's settle radius) must keep making progress along the direction it should be moving
+    /// (next NavMesh path corner toward the goal; straight line when there is no path). Progress is the
+    /// sum of each sample-to-sample displacement projected on the previous sample's direction, so a bot
+    /// legitimately following a detour or a leader that keeps walking away still counts as progressing.
+    ///
+    ///  - Stalled:        progress over the trailing 4 s window below 1 m.
+    ///  - WrongDirection: progress over the window at or below -1.5 m (moving against the path).
+    /// When the bot has an active route-mission step, moving toward that step's entry also counts.
+    ///
+    /// Unhealthy time counts from the later of the window start and the end of the last exemption.
+    /// Unhealthy for 4 s fires stage 1 (observe; re-arm Follow only when no legacy work owns the bot);
+    /// still unhealthy at 8 s fires stage 2 (abandon the stuck work and recovery-teleport). Soft waits (an active traversal probe or a
+    /// portal queue wait) suppress firing for at most 20 s of no progress, so no wait is unbounded.
+    /// </summary>
+    internal static class LivenessPolicy
+    {
+        internal const float WindowSeconds = 4f;
+        internal const float FinalSeconds = 8f;
+        internal const float MinWindowCoverage = 3.5f;
+        internal const float StallProgressMetres = 1.0f;
+        internal const float WrongDirectionMetres = -1.5f;
+        internal const float SoftWaitCapSeconds = 20f;
+        internal const float PitSettleDistance = 12.5f;
+        internal const float MinEngageDistance = 5f;
+        internal const float FinalMinLeaderDistance = 6f;
+        internal const float RekickIntervalSeconds = 4f;
+        internal const float FinalRetryIntervalSeconds = 3f;
+        /// <summary>Beyond this the leader is not being followed on foot (extract, transit, PIT teleport).</summary>
+        internal const float MaxFollowDistance = 120f;
+
+        internal struct Sample
+        {
+            public float T;
+            public float X, Z;
+            /// <summary>Planar unit direction the bot should be moving at this sample.</summary>
+            public float DirX, DirZ;
+            public bool HasDir;
+            /// <summary>
+            /// Optional second legitimate direction: toward the entry of the bot's active route-mission
+            /// step. A bot replaying the leader's traversal route may walk away from the NavMesh path to
+            /// the leader (the leader went over an obstacle the NavMesh detours around); that is progress.
+            /// </summary>
+            public float Dir2X, Dir2Z;
+            public bool HasDir2;
+
+            public Sample(float t, float x, float z, float dirX, float dirZ, bool hasDir)
+            {
+                T = t; X = x; Z = z; DirX = dirX; DirZ = dirZ; HasDir = hasDir; Dir2X = 0f; Dir2Z = 0f; HasDir2 = false;
+            }
+
+            public Sample WithSecond(float dir2X, float dir2Z, bool hasDir2)
+            {
+                Sample s = this; s.Dir2X = dir2X; s.Dir2Z = dir2Z; s.HasDir2 = hasDir2; return s;
+            }
+        }
+
+        internal enum Verdict { Insufficient, Healthy, Stalled, WrongDirection }
+
+        internal enum Exemption { None, Soft, Hard }
+
+        /// <summary>Does the bot currently have somewhere it should be going?</summary>
+        internal static bool HasGoal(float leaderDistance, float leaderSpeed, float leaderMovingSpeed, float movingFollowDistance)
+        {
+            if (float.IsNaN(leaderDistance) || float.IsInfinity(leaderDistance) || leaderDistance > MaxFollowDistance) return false;
+            bool leaderMoving = leaderSpeed >= leaderMovingSpeed;
+            float engage = leaderMoving && movingFollowDistance > 0f
+                ? Math.Max(movingFollowDistance + 2f, MinEngageDistance)
+                : PitSettleDistance;
+            return leaderDistance > engage;
+        }
+
+        /// <summary>
+        /// Planar unit direction from (x,z) toward (tx,tz). Returns false for a degenerate (under 5 cm) target.
+        /// </summary>
+        internal static bool TryDirection(float x, float z, float tx, float tz, out float dx, out float dz)
+        {
+            dx = tx - x; dz = tz - z;
+            float m = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (m < 0.05f || float.IsNaN(m)) { dx = 0f; dz = 0f; return false; }
+            dx /= m; dz /= m;
+            return true;
+        }
+
+        /// <summary>
+        /// Evaluate the trailing window ending at <paramref name="now"/>. Samples are ordered oldest first;
+        /// only the first <paramref name="count"/> entries are read.
+        /// </summary>
+        internal static Verdict Evaluate(Sample[] samples, int count, float now, out float progress, out float span)
+        {
+            progress = 0f; span = 0f;
+            if (samples == null || count < 2) return Verdict.Insufficient;
+            float from = now - WindowSeconds - 0.01f;
+            int first = -1;
+            for (int i = 0; i < count; i++)
+                if (samples[i].T >= from) { first = i; break; }
+            if (first < 0) return Verdict.Insufficient;
+            // Include the sample immediately before the window as the starting point when it is close,
+            // so a 4 s window sampled at 1 Hz still spans 4 s.
+            if (first > 0 && samples[first].T - samples[first - 1].T <= 1.5f && now - samples[first - 1].T <= WindowSeconds + 1.01f)
+                first--;
+            int last = count - 1;
+            span = samples[last].T - samples[first].T;
+            if (span < MinWindowCoverage) return Verdict.Insufficient;
+            for (int i = first + 1; i <= last; i++)
+            {
+                Sample a = samples[i - 1], b = samples[i];
+                float mx = b.X - a.X, mz = b.Z - a.Z;
+                if (a.HasDir && a.HasDir2)
+                    progress += Math.Max(mx * a.DirX + mz * a.DirZ, mx * a.Dir2X + mz * a.Dir2Z);
+                else if (a.HasDir)
+                    progress += mx * a.DirX + mz * a.DirZ;
+                else if (a.HasDir2)
+                    progress += mx * a.Dir2X + mz * a.Dir2Z;
+            }
+            if (progress <= WrongDirectionMetres) return Verdict.WrongDirection;
+            if (progress < StallProgressMetres) return Verdict.Stalled;
+            return Verdict.Healthy;
+        }
+
+        internal struct State
+        {
+            public float UnhealthySince;
+            public float SoftWaitSince;
+            public float LastActionAt;
+            public int Stage;
+            /// <summary>
+            /// End of the last exemption (no goal, combat, command, teleport, or a soft wait). Unhealthy
+            /// time is never counted from before this moment, so a bot is not judged for the seconds it
+            /// was legitimately idle or busy (for example right after a climb that barely moved it).
+            /// </summary>
+            public float CountFrom;
+
+            public static State Fresh => new State { UnhealthySince = -1f, SoftWaitSince = -1f, LastActionAt = -100f, Stage = 0, CountFrom = -100f };
+        }
+
+        internal struct Step
+        {
+            /// <summary>0 = nothing, 1 = stage-1 kick, 2 = stage-2 final.</summary>
+            public int Fire;
+            public float UnhealthyFor;
+            public string Reason;
+        }
+
+        /// <summary>
+        /// Advance the per-bot watchdog state. <paramref name="canFinal"/> is false when stage 2 must not
+        /// run yet (for example the leader is close); the watchdog then keeps re-kicking every 4 s.
+        /// </summary>
+        internal static Step Advance(ref State state, Verdict verdict, Exemption exemption, float now, bool canFinal)
+        {
+            var step = new Step { Fire = 0, UnhealthyFor = 0f, Reason = "healthy" };
+            if (exemption == Exemption.Hard)
+            {
+                state = State.Fresh;
+                state.CountFrom = now;
+                step.Reason = "exempt";
+                return step;
+            }
+            if (verdict == Verdict.Insufficient)
+            {
+                step.Reason = "insufficient";
+                step.UnhealthyFor = state.UnhealthySince < 0f ? 0f : now - state.UnhealthySince;
+                return step;
+            }
+            if (verdict == Verdict.Healthy)
+            {
+                state = State.Fresh;
+                return step;
+            }
+
+            string reason = verdict == Verdict.WrongDirection ? "wrongDirection" : "stalled";
+            if (exemption == Exemption.Soft)
+            {
+                if (state.SoftWaitSince < 0f) state.SoftWaitSince = Math.Max(now - WindowSeconds, state.CountFrom);
+                if (now - state.SoftWaitSince < SoftWaitCapSeconds)
+                {
+                    state.UnhealthySince = -1f;
+                    state.Stage = 0;
+                    state.CountFrom = now;
+                    step.Reason = "softWait";
+                    return step;
+                }
+                reason += ":softWaitCapExceeded";
+                // The whole soft wait made no progress: count it, so stage 2 follows immediately.
+                if (state.UnhealthySince < 0f) state.UnhealthySince = state.SoftWaitSince;
+            }
+            else
+            {
+                state.SoftWaitSince = -1f;
+            }
+
+            if (state.UnhealthySince < 0f) state.UnhealthySince = Math.Max(now - WindowSeconds, state.CountFrom);
+            float unhealthyFor = now - state.UnhealthySince;
+            step.UnhealthyFor = unhealthyFor;
+            step.Reason = reason;
+
+            if (unhealthyFor >= FinalSeconds && canFinal)
+            {
+                if (state.Stage < 2 || now - state.LastActionAt >= FinalRetryIntervalSeconds)
+                {
+                    state.Stage = 2;
+                    state.LastActionAt = now;
+                    step.Fire = 2;
+                }
+                return step;
+            }
+            if (unhealthyFor >= WindowSeconds)
+            {
+                if (state.Stage < 1 || now - state.LastActionAt >= RekickIntervalSeconds)
+                {
+                    if (state.Stage < 1) state.Stage = 1;
+                    state.LastActionAt = now;
+                    step.Fire = 1;
+                    if (unhealthyFor >= FinalSeconds) step.Reason = reason + ":finalDeferredLeaderNear";
+                }
+            }
+            return step;
+        }
+    }
+}
