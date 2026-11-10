@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using BotTraversal.Core;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal
 {
@@ -17,6 +18,8 @@ namespace BotTraversal
         internal static ConfigEntry<bool> TraversalEnabled;
         internal static ConfigEntry<bool> PassThroughEnabled;
         internal static ConfigEntry<bool> DebugLogEnabled;
+        internal static ConfigEntry<DiagnosticDetail> DebugLogDetail;
+        internal static ConfigEntry<bool> DebugOverlayEnabled;
         internal static bool LegacyPITCompatibilityEnabled => true;
         internal static string DataRoot;
         private GenericSoftCollision collisions;
@@ -31,18 +34,24 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC158-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC159-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
                 F12("Allow registered friendly bots to pass through the player and one another. Friendly mover repulsion is disabled. Stationary overlaps gently push the local player away. When off, shared traversal entries are queued.", "02 Friendly Pass-Through", -2));
             DebugLogEnabled = Config.Bind("Bot Traversal", "03 Debug Log寫入", false,
                 F12("Write detailed JSONL Traversal diagnostics. This can generate large log files.", "03 Debug Logging", -3));
+            DebugLogDetail = Config.Bind("Bot Traversal", "04 Debug Log詳細度", DiagnosticDetail.Decision,
+                F12("JSONL detail level. Summary: outcomes, stalls and KPI only. Decision (default): all decisions except high-volume per-frame confirmations. Trace: everything plus a 20Hz motion trace (large files).", "04 Debug Log Detail", -4));
+            DebugOverlayEnabled = Config.Bind("Bot Traversal", "05 除錯疊加層", false,
+                F12("Draw an on-screen overlay above each follower: movement owner, traversal stage, speed, leader distance, active zero-input writer, mover destination and current entry/exit.", "05 Debug Overlay", -5));
             Config.Remove(new ConfigDefinition("Bot Traversal", "04 Legacy PIT Compatibility"));
             DataRoot=Path.Combine(BepInEx.Paths.PluginPath,"BotTraversal","Data");
             Directory.CreateDirectory(Path.Combine(DataRoot,"Learning"));
             Directory.CreateDirectory(Path.Combine(DataRoot,"Logs"));
             collisions=gameObject.AddComponent<GenericSoftCollision>();
+            gameObject.AddComponent<DebugOverlay>();
+            DiagnosticsSession.BeginHashDllInBackground();
             // Patches belong to this assembly; PIT must not also apply them.
             try
             {
@@ -58,6 +67,8 @@ namespace BotTraversal
             catch(Exception e) { Logger.LogError("BotTraversal patches failed: "+e); }
             TraversalEnabled.SettingChanged+=SettingsChanged;
             DebugLogEnabled.SettingChanged+=SettingsChanged;
+            DebugLogDetail.SettingChanged+=SettingsChanged;
+            DebugOverlayEnabled.SettingChanged+=SettingsChanged;
             PassThroughEnabled.SettingChanged+=SettingsChanged;
             WriteOptions();
         }
@@ -75,7 +86,9 @@ namespace BotTraversal
                 string tmp=path+".tmp";
                 File.WriteAllText(tmp,"{\"Traversal\":"+TraversalEnabled.Value.ToString().ToLowerInvariant()+
                     ",\"PassThrough\":"+PassThroughEnabled.Value.ToString().ToLowerInvariant()+
-                    ",\"DebugLog\":"+DebugLogEnabled.Value.ToString().ToLowerInvariant()+"}");
+                    ",\"DebugLog\":"+DebugLogEnabled.Value.ToString().ToLowerInvariant()+
+                    ",\"DebugLogDetail\":\""+DebugLogDetail.Value+"\""+
+                    ",\"DebugOverlay\":"+DebugOverlayEnabled.Value.ToString().ToLowerInvariant()+"}");
                 if(File.Exists(path)) File.Delete(path);
                 File.Move(tmp,path);
             }
@@ -98,7 +111,8 @@ namespace BotTraversal
                     active=false;map=null;followers.Clear();missingFollowersSince=-1f;
                     collisions.SetParticipants(null,null);
                     FollowerEnvironment.Clear();
-                    LegacyOriginalPITFollowBridge.Reset();return;
+                    LegacyOriginalPITFollowBridge.Reset();
+                    MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);return;
                 }
                 if(Time.unscaledTime>=nextScan)
                 {
@@ -108,6 +122,7 @@ namespace BotTraversal
                     followers=FollowerEnvironment.FindFollowers();
                     collisions.SetParticipants(PassThroughEnabled.Value?world.MainPlayer:null,
                         PassThroughEnabled.Value?followers:null);
+                    DebugOverlay.SetFollowers(followers);
                 }
                 if(!TraversalEnabled.Value)
                 {
@@ -140,6 +155,8 @@ namespace BotTraversal
                         if (LegacyPITCompatibilityEnabled)
                             LegacyOriginalPITFollowBridge.Tick(bot);
                     }
+                // RC159: observation-only 20Hz black box (no movement writes).
+                MotionTelemetry.Tick(followers,world.MainPlayer,DebugOverlay.Enabled);
             }
             catch(Exception e) { Logger.LogError("BotTraversal main update: "+e); }
         }

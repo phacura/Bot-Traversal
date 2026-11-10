@@ -1,11 +1,17 @@
-# Bot Traversal 1.0.1 / RC158
+# Bot Traversal 1.0.1 / RC159
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
 
-修復蹲姿預檢通過後，實際防撞仍用站姿膠囊而把前進輸入裁成零；統一車頂 WT、蹲行、轉角與出口的原生查詢包絡。修正地面狀態切換時快照遺失 RequiredPose，以及已發布段落被舊快照重新接回的問題。
+本版只增加觀測能力，**不改任何移動行為和學習資料**。新增內容如下：
 
-關閉遊戲，將 PLUGIN ZIP 的 BepInEx/plugins/BotTraversal/BotTraversal.dll 放入 4.1.6 對應目錄，保留設定與 Data/Learning。請重新示範車頂／蹲行一次，包含入口蹲下、完整通過與出口站起；不需要重設其他路段。
+- 每隻隊友 20Hz 的記憶體黑盒子。偵測到急煞，或玩家移動中隊友卻站著時，寫出前 4 秒、後 2 秒的資料，並附上歸因：最後寫入零輸入或停止的是誰（呼叫點與方法堆疊）、當時的移動擁有者、交接紀錄、Probe 階段、路線步驟。
+- 每次動作的分段計時（`traversal.timeline`），以及動作結束到重新移動的延遲（`traversal.rejoin`）。
+- 擁有權交接前後的速度（`motion.handoff`）、零輸入寫入者統計（`motion.zeroInput*`）。
+- 每局標頭（`session.header`）：版本、DLL 雜湊、全部設定、已載入模組、PIT 跟隨距離、Fika host、ABPS 殭屍模式；以及轉接器狀態（`adapter.status`）。
+- F12「04 Debug Log 詳細度」：Summary / Decision（預設）/ Trace。超過 48MB 自動分成 `-partN.jsonl`。
+- F12「05 除錯疊加層」：在隊友頭上顯示擁有者、階段、速度、與玩家距離、正在寫零輸入的呼叫點，並標出目的地和入口／出口。
+- `QA/Analyze-RaidLog.py`：每局自動產出報告（停頓排行與歸因、重新跟上延遲、交接、零輸入寫入者、舊版計數），新舊格式都能讀。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC158-SPT416；詳細版本 1.0.1+RC158.SPT416。未自動安裝，實際車體通行仍待新版實機驗收。
+安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-SOURCE ZIP 內含原始碼與離線檢查，預設參考 D:\Games\SIT_DIR\SPT AKI 4.1.6 的 Managed、BepInEx/core 及必要依賴。完整檢查為 QA/Run-CorridorQA.ps1；成品重建為 QA/Verify-SourceArtifact.py。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC159-SPT416；詳細版本 1.0.1+RC159.SPT416。完整說明見 `START_HERE_RC159_1.0.1_zh-TW.md`。

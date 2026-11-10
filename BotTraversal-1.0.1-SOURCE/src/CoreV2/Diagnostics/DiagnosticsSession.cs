@@ -1,0 +1,246 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Threading;
+using BepInEx;
+using BepInEx.Bootstrap;
+using BepInEx.Configuration;
+using UnityEngine;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Diagnostics
+{
+    /// <summary>
+    /// RC159 per-raid header and adapter inventory. Read-only reflection over loaded plugins;
+    /// never changes another mod's configuration or state.
+    /// </summary>
+    internal static class DiagnosticsSession
+    {
+        internal const string ReleaseMarker = "V2-RC159-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC159.SPT416";
+        internal const int TelemetrySchema = 2;
+
+        private static string dllSha256 = "pending";
+        private static Type fikaBackendUtils;
+        private static bool fikaResolved;
+
+        internal static void BeginHashDllInBackground()
+        {
+            try
+            {
+                string path = typeof(DiagnosticsSession).Assembly.Location;
+                var thread = new Thread(() =>
+                {
+                    try
+                    {
+                        using (var sha = SHA256.Create())
+                        using (var stream = File.OpenRead(path))
+                        {
+                            byte[] hash = sha.ComputeHash(stream);
+                            dllSha256 = BitConverter.ToString(hash).Replace("-", string.Empty);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        dllSha256 = "unavailable:" + ex.GetType().Name;
+                    }
+                })
+                { IsBackground = true, Name = "BotTraversal DLL hash" };
+                thread.Start();
+            }
+            catch
+            {
+                dllSha256 = "unavailable";
+            }
+        }
+
+        internal static void OnDiagnosticsStarted()
+        {
+            try
+            {
+                var plugins = new List<object>();
+                foreach (var kv in Chainloader.PluginInfos)
+                {
+                    var meta = kv.Value?.Metadata;
+                    if (meta == null) continue;
+                    plugins.Add(new { guid = meta.GUID, name = meta.Name, version = meta.Version?.ToString() });
+                }
+
+                Runtime.WriteDiagnosticsV2Event("session.header", null, new
+                {
+                    telemetrySchema = TelemetrySchema,
+                    botTraversal = new
+                    {
+                        version = "1.0.1",
+                        marker = ReleaseMarker,
+                        detailedVersion = DetailedVersion,
+                        dllSha256,
+                        dllPath = typeof(DiagnosticsSession).Assembly.Location
+                    },
+                    options = new
+                    {
+                        traversal = BotTraversalPlugin.TraversalEnabled?.Value,
+                        passThrough = BotTraversalPlugin.PassThroughEnabled?.Value,
+                        debugLog = BotTraversalPlugin.DebugLogEnabled?.Value,
+                        debugLogDetail = DiagnosticLevels.Current.ToString(),
+                        debugOverlay = BotTraversalPlugin.DebugOverlayEnabled?.Value,
+                        blackBoxHz = 20,
+                        stallWindowSeconds = new[] { -4, 2 }
+                    },
+                    game = new { unity = Application.unityVersion, version = Application.version },
+                    map = Runtime.DiagnosticsV2LocationId,
+                    raidGeneration = Runtime.DiagnosticsV2RaidGeneration,
+                    pit = new
+                    {
+                        installed = IsInstalled("xyz.pit.fireteam"),
+                        version = VersionOf("xyz.pit.fireteam"),
+                        followDistance = ReadConfigValue("xyz.pit.fireteam", "02 FollowDistance"),
+                        followDistanceNote = "PIT FollowAction treats distance < followDistance (same level) as in range and settles/stops"
+                    },
+                    fika = new { installed = IsInstalled("com.fika.core"), isServer = ReadFikaIsServer() },
+                    abps = new
+                    {
+                        installed = IsInstalled("com.acidphantasm.botplacementsystem"),
+                        version = VersionOf("com.acidphantasm.botplacementsystem"),
+                        zombieSurvival = ReadAbpsZombieMode()
+                    },
+                    plugins
+                });
+
+                WriteAdapterStatus();
+            }
+            catch (Exception ex)
+            {
+                Core.Logger.LogWarning("[RC159 telemetry] session header failed: " + ex.Message);
+            }
+        }
+
+        internal static void WriteAdapterStatus()
+        {
+            var adapters = new List<object>
+            {
+                new
+                {
+                    name = "PIT Fireteam (legacy follower bridge)",
+                    installed = IsInstalled("xyz.pit.fireteam"),
+                    version = VersionOf("xyz.pit.fireteam"),
+                    status = global::BotTraversal.LegacyPITCompatibility.Attached ? "active" : "notAttached",
+                    originalFollowBridge = global::BotTraversal.LegacyPITCompatibility.SupportsOriginalFollowBridge
+                },
+                Planned("Native EFT BotMover", null, "Phase 4"),
+                Planned("SAIN", "me.sol.sain", "Phase 4"),
+                Planned("ORBIT", "com.chazut.orbit", "Phase 4 (live test target)"),
+                Planned("QuestingBots", "com.DanW.QuestingBots", "Phase 4 (offline signature check + simulation)"),
+                Planned("LootingBots", "me.skwizzy.lootingbots", "Phase 4 (offline signature check + simulation)")
+            };
+            Runtime.WriteDiagnosticsV2Event("adapter.status", null, new { adapters });
+        }
+
+        private static object Planned(string name, string guid, string phase)
+        {
+            return new
+            {
+                name,
+                installed = guid == null ? true : IsInstalled(guid),
+                version = guid == null ? null : VersionOf(guid),
+                status = "notImplemented",
+                plannedIn = phase
+            };
+        }
+
+        private static bool TryGetPlugin(string guid, out PluginInfo info)
+        {
+            info = null;
+            if (string.IsNullOrEmpty(guid)) return false;
+            foreach (var kv in Chainloader.PluginInfos)
+            {
+                if (string.Equals(kv.Key, guid, StringComparison.OrdinalIgnoreCase))
+                {
+                    info = kv.Value;
+                    return info != null;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsInstalled(string guid) => TryGetPlugin(guid, out _);
+
+        private static string VersionOf(string guid) =>
+            TryGetPlugin(guid, out PluginInfo info) ? info.Metadata?.Version?.ToString() : null;
+
+        private static object ReadConfigValue(string guid, string key)
+        {
+            try
+            {
+                if (!TryGetPlugin(guid, out PluginInfo info) || !(info.Instance is BaseUnityPlugin plugin)) return null;
+                foreach (ConfigDefinition definition in plugin.Config.Keys)
+                {
+                    if (string.Equals(definition.Key, key, StringComparison.Ordinal))
+                        return plugin.Config[definition].BoxedValue;
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
+        private static object ReadFikaIsServer()
+        {
+            try
+            {
+                if (!fikaResolved)
+                {
+                    fikaResolved = true;
+                    foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        if (!assembly.GetName().Name.StartsWith("Fika", StringComparison.OrdinalIgnoreCase)) continue;
+                        Type[] types;
+                        try { types = assembly.GetTypes(); }
+                        catch (ReflectionTypeLoadException ex) { types = ex.Types; }
+                        foreach (Type type in types)
+                        {
+                            if (type != null && type.Name == "FikaBackendUtils")
+                            {
+                                fikaBackendUtils = type;
+                                break;
+                            }
+                        }
+                        if (fikaBackendUtils != null) break;
+                    }
+                }
+                if (fikaBackendUtils == null) return null;
+                const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+                PropertyInfo property = fikaBackendUtils.GetProperty("IsServer", flags);
+                if (property != null) return property.GetValue(null, null);
+                FieldInfo field = fikaBackendUtils.GetField("IsServer", flags);
+                return field?.GetValue(null);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static object ReadAbpsZombieMode()
+        {
+            try
+            {
+                if (!TryGetPlugin("com.acidphantasm.botplacementsystem", out PluginInfo info) || info.Instance == null) return null;
+                Type runtime = info.Instance.GetType().Assembly.GetType("BotPlacementSystemClient.Zombie.ZombieSurvivalRuntime", false);
+                if (runtime == null) return "notPresentInThisAbpsBuild";
+                object config = runtime.GetProperty("Config", BindingFlags.Public | BindingFlags.Static)?.GetValue(null, null);
+                if (config == null) return null;
+                FieldInfo enable = config.GetType().GetField("Enable");
+                return enable?.GetValue(config);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+}

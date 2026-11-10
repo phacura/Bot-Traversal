@@ -393,6 +393,14 @@ namespace BotTraversal.Core
 
         private static bool Allow(BotOwner bot, string writeKind,Vector3? candidate=null)
         {
+            bool admitted = AllowCore(bot, writeKind, candidate);
+            // RC159: observation only; records stop/pause writers (BT, PIT, EFT, SAIN) with a call stack.
+            global::BotTraversal.CoreV2.Diagnostics.MotionTelemetry.OnGuardedWrite(bot, writeKind, admitted);
+            return admitted;
+        }
+
+        private static bool AllowCore(BotOwner bot, string writeKind,Vector3? candidate)
+        {
             if (bot == null || !BossPlayers.IsFollower(bot))
             {
                 return true;

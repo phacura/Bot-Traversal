@@ -25,6 +25,7 @@ namespace BotTraversal.Core
             }
 
             controlTarget.@Move(@direction);
+            global::BotTraversal.CoreV2.Diagnostics.MotionTelemetry.OnDirectionWrite(bot ?? controlTarget.AIData?.BotOwner, site, "Player.Move", @direction);
             return true;
         }
 
@@ -246,6 +247,7 @@ namespace BotTraversal.Core
             }
 
             controlTarget.@MovementDirection = value;
+            global::BotTraversal.CoreV2.Diagnostics.MotionTelemetry.OnDirectionWrite(bot, site, "MovementContext.MovementDirection", value);
             return value;
         }
 

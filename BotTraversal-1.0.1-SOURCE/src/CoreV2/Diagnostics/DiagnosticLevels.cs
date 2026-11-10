@@ -1,0 +1,79 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+
+namespace BotTraversal.CoreV2.Diagnostics
+{
+    internal enum DiagnosticDetail
+    {
+        Summary = 0,
+        Decision = 1,
+        Trace = 2
+    }
+
+    /// <summary>
+    /// RC159 JSONL detail filter. Summary keeps outcome/KPI events only. Decision (default)
+    /// keeps every legacy decision event except a short list of very high-volume per-frame
+    /// confirmations whose content is now covered by the 20Hz black box. Trace keeps everything
+    /// and additionally streams motion.trace once per second per bot.
+    /// </summary>
+    internal static class DiagnosticLevels
+    {
+        internal static DiagnosticDetail Current =>
+            BotTraversalPlugin.DebugLogDetail != null ? BotTraversalPlugin.DebugLogDetail.Value : DiagnosticDetail.Decision;
+
+        private static readonly HashSet<string> SummaryEvents = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "diagnosticStart", "diagnosticStop", "session.header", "adapter.status",
+            "learningV322TraversalAttemptSummary", "traversal.timeline", "traversal.rejoin",
+            "motion.stall", "motion.stallEnd", "motion.handoff", "motion.zeroInputSummary",
+            "followerSnapshot", "playerBreadcrumb", "playerTraversalEpisodeRegistered",
+            "capabilityFailureSequenceAdvanced", "capabilityFullRouteRetryRequested",
+            "capabilitySequenceSelectionFailed", "followTraversalCommitCleared", "traversalPerfSpike",
+            "learningV343TraversalFrameLoadSample"
+        };
+
+        // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume
+        // confirmations that carry no information the black box does not already hold.
+        private static readonly HashSet<string> TraceOnlyEvents = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "motion.trace",
+            "learningV372RouteMissionUsesCurrentEpisodeWalkThroughGeometry",
+            "learningV372CurrentEpisodeWalkThroughExecutionGeometryBound",
+            "learningV378CurrentRaidWalkThroughDisproofRejectedByLocalTopology",
+            "learningV420CanonicalPhysicalRouteNavMeshRelinkSuppressed",
+            "learningV409MeasuredNativeLocomotionProgress",
+            "learningV409NativeLocomotionIntentPublished",
+            "learningV347CurrentRaidTraversalAuthorityGranted",
+            "learningV347CurrentRaidAuthoritySelectorAccepted",
+            "learningV31NativeProvenEdgeLoaded",
+            "learningV414NativeInputLeasePublished",
+            "learningV410ExactActiveProbeOwnsPhysicalProducer",
+            "learningV375ContinuousRouteProducerBridged",
+            "learningV365ContinuousPhysicalRouteProducer",
+            "learningV430ActiveActuatorDebtRetained",
+            "learningV414WalkThroughVirtualCorridorMotionPublished",
+            "learningV385WalkThroughPreEntryProbeOwnsTranslation",
+            "learningV411ExactWalkThroughFullLifecycleProducerOwnership",
+            "learningV380ActiveActuatorLifecycleOwnership",
+            "learningV31ShadowRouteSubstitutedProvenParent",
+            "learningV317KnownPortalPreemptionDeferredToRouteMission",
+            "learningV416WalkThroughNativeSprintEnvelopeApplied",
+            "learningV432StationaryVisualLocomotionNeutralized",
+            "cf75ShadowFreshFollowPhysicalAckWindow",
+            "capabilityWalkingTurnPrecision",
+            "v2rc52WorldLockedIngressInput",
+            "capabilityNativeInputMaintained",
+            "movementWriterObservedUnscoped"
+        };
+
+        internal static bool Allows(string eventType)
+        {
+            DiagnosticDetail level = Current;
+            if (level >= DiagnosticDetail.Trace) return true;
+            if (string.IsNullOrEmpty(eventType)) return true;
+            if (level == DiagnosticDetail.Summary) return SummaryEvents.Contains(eventType);
+            return !TraceOnlyEvents.Contains(eventType);
+        }
+    }
+}

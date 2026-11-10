@@ -1013,6 +1013,9 @@ namespace BotTraversal.Core
 
             if (changed)
             {
+                global::BotTraversal.CoreV2.Diagnostics.MotionTelemetry.OnOwnerChanged(
+                    bot.ProfileId, previousOwner.ToString(), previousGeneration,
+                    domain.ToString(), state.Generation, state.Reason);
                 FollowerTraversalTestRuntime.RecordMovementWriterAuthorityEvent(
                     bot,
                     "movementWriterGenerationAdvanced",

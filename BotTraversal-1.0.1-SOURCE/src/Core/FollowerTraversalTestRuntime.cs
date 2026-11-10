@@ -39518,6 +39518,12 @@ namespace BotTraversal.Core
                 reason = reason ?? string.Empty,
                 elapsed = Mathf.Max(0f, Time.time - probe.RequestedAt)
             });
+            // RC159: observation-only timeline/rejoin measurement for the attempt that just closed.
+            global::BotTraversal.CoreV2.Diagnostics.MotionTelemetry.OnAttemptSummary(probe.Bot,
+                probe.LearningV322AttemptId, effectiveEdgeId > 0 ? effectiveEdgeId : probe.LearnedEdgeId,
+                probe.TraversalKind ?? probe.RequestedTraversalKind, success,
+                success ? string.Empty : ClassifyLearningV322FailureStage(probe, reason), reason,
+                Mathf.Max(0f, Time.time - probe.RequestedAt));
         }
 
         private static string GetLearningV31NativeProvenStorePath()
@@ -72571,6 +72577,7 @@ namespace BotTraversal.Core
                 string safeLocation = SanitizeFileName(locationId);
                 sessionId = $"{timestamp}-{safeLocation}-g{raidGeneration}";
                 currentFilePath = Path.Combine(root, sessionId + ".jsonl");
+                ResetDiagnosticsV2FilePart();
                 writer = new StreamWriter(currentFilePath, false, new UTF8Encoding(false))
                 {
                     AutoFlush = false
@@ -72596,6 +72603,7 @@ namespace BotTraversal.Core
                     raidGeneration,
                     snapshotInterval = DiagnosticSnapshotInterval
                 });
+                global::BotTraversal.CoreV2.Diagnostics.DiagnosticsSession.OnDiagnosticsStarted();
                 CaptureBreadcrumb(FollowerEnvironment.LocalPlayer, true);
                 LogInfo($"diagnostics started: {currentFilePath}");
                 return true;
@@ -72614,6 +72622,7 @@ namespace BotTraversal.Core
         {
             if (writer != null && diagnosticsEnabled)
             {
+                global::BotTraversal.CoreV2.Diagnostics.MotionTelemetry.FlushAll("diagnosticStop:" + (reason ?? "unknown"));
                 try
                 {
                     WriteEvent("diagnosticStop", null, new
@@ -72706,6 +72715,7 @@ namespace BotTraversal.Core
                         writer.Flush();
                         writesSinceFlush = 0;
                         nextFlushUtc = DateTime.UtcNow.AddMilliseconds(DiagnosticBackgroundFlushMilliseconds);
+                        RotateDiagnosticFileIfNeeded();
                     }
                 }
 
@@ -72828,6 +72838,11 @@ namespace BotTraversal.Core
         private static void WriteEvent(string eventType, BotOwner bot, object payload)
         {
             if (!diagnosticsEnabled || writer == null)
+            {
+                return;
+            }
+            // RC159: detail filter (Summary / Decision / Trace). Observation only.
+            if (!global::BotTraversal.CoreV2.Diagnostics.DiagnosticLevels.Allows(eventType))
             {
                 return;
             }
