@@ -101,7 +101,13 @@ namespace BotTraversal.Core
             if(FollowerCapabilityFailureSequence.IsCancellation(r))return false;
             if(!Retry.FailureAdmission(executionFailed,true,false,IsCapabilityRouteRetrySafe(probe.Bot)))
                 return DeferCapabilitySequenceFailure(probe.Bot,probe.LifecycleMission,probe,reason);
-            return TryRequestCapabilityFullRouteRetry(probe.Bot,probe.LifecycleMission,reason);
+            // RC161: a probe that never left entry acquisition is staged, not laddered.
+            bool seeded=TrySeedCapabilityNoAttemptStaging(probe.Bot,probe.LifecycleMission,probe,reason);
+            bool accepted=TryRequestCapabilityFullRouteRetry(probe.Bot,probe.LifecycleMission,seeded?"noAttemptStaging:"+reason:reason);
+            var seededMission=probe.LifecycleMission;
+            if(seeded&&!accepted&&seededMission.FailureSequence!=null&&seededMission.FailureSequence.NoAttemptStaging&&
+                !IsCapabilityRouteRetryReturning(seededMission))seededMission.FailureSequence=null;
+            return accepted;
         }
         private static bool TryRequestCapabilityFullRouteRetry(BotOwner bot,FollowerRouteMission mission,string reason)
         {

@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC160-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC160.SPT416";
+        internal const string ReleaseMarker = "V2-RC161-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC161.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -130,7 +130,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                     status = global::BotTraversal.LegacyPITCompatibility.Attached ? "active" : "notAttached",
                     originalFollowBridge = global::BotTraversal.LegacyPITCompatibility.SupportsOriginalFollowBridge,
                     movingFollowDistance = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance,
-                    movingFollow = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance > 0f ? "active (RC160)" : "disabled"
+                    movingFollow = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance > 0f ? "active (RC160, yields to traversal work ahead since RC161)" : "disabled"
                 },
                 Planned("Native EFT BotMover", null, "Phase 4"),
                 Planned("SAIN", "me.sol.sain", "Phase 4"),

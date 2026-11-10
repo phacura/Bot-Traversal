@@ -111,7 +111,8 @@ namespace BotTraversal.CoreV2.Follow
                     MovingFollowDistance, eligible, forceFollow, distance, pitFollowDistance, leaderSpeed,
                     leaderStoppedSince < 0f ? 0f : now - leaderStoppedSince,
                     now - state.LastAttemptAt <= PostTraversalWindowSeconds,
-                    state.Active, IsDecisionDue(followAction, now), moverHasPath, staleness, now - state.LastForceAt);
+                    state.Active, IsDecisionDue(followAction, now), moverHasPath, staleness, now - state.LastForceAt,
+                    eligible && Runtime.IsCapabilityTraversalWorkAhead(bot));
                 MovingLeaderFollowPolicy.Output output = MovingLeaderFollowPolicy.Decide(input);
 
                 if (output.Active != state.Active)

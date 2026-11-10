@@ -340,6 +340,16 @@ def analyze(parts, source):
     w('- Native consumer input not published: %d %s' % (sum(nip.values()), dict(nip.most_common(6))))
     portal = collections.Counter(e['payload'].get('waitReason') for e in events if e.get('eventType') == 'capabilityPortalQueueWaiting')
     w('- Portal queue waiting: %d %s' % (sum(portal.values()), dict(portal)))
+    staging = collections.Counter(e['payload'].get('reason') for e in events if e.get('eventType') == 'capabilityNoAttemptStaging')
+    w('- RC161 no-attempt staging: %d %s; released to Follow (no teleport): %d' % (
+        sum(staging.values()), dict(staging.most_common(6)), by_type.get('capabilityNoAttemptReleasedToFollow', 0)))
+    w('- RC161 WT wall slide: %d, initial overlap ignored: %d' % (
+        by_type.get('capabilityWalkThroughWallSlide', 0), by_type.get('capabilityWalkThroughInitialOverlapIgnored', 0)))
+    teleports = collections.Counter(e['payload'].get('reason') for e in events if e.get('eventType') == 'automaticRecoveryTeleportContextPrepared')
+    w('- Automatic recovery teleports: %d %s' % (sum(teleports.values()), dict(teleports)))
+    ml_end = collections.Counter(e['payload'].get('endReason') for e in events if e.get('eventType') == 'follow.movingLeader.end')
+    if ml_end:
+        w('- Moving-leader follow sessions: %d, end reasons %s' % (sum(ml_end.values()), dict(ml_end)))
     yielded = by_type.get('capabilityCompletedFollowYielded', 0)
     w('- Completed traversal yielded to PIT formation (no new path): %d' % yielded)
     rejected = collections.Counter((e['payload'].get('writeKind'), e['payload'].get('writer'), e['payload'].get('owner'))

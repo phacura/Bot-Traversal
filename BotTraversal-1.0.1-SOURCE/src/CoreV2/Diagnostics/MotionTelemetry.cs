@@ -111,7 +111,8 @@ namespace BotTraversal.CoreV2.Diagnostics
 
             // Zero-input streak (BT-originated MovementDirection / Player.Move writes).
             internal bool ZeroActive;
-            internal string ZeroSite, ZeroStack, ZeroOperation;
+            internal string ZeroSite, ZeroSiteAlt, ZeroStack, ZeroOperation;
+            internal int ZeroLastFrame = -1;
             internal float ZeroStart, ZeroLast;
             internal int ZeroFrames;
             internal string LastNonZeroSite;
@@ -205,20 +206,31 @@ namespace BotTraversal.CoreV2.Diagnostics
                 float now = Time.time;
                 if (direction.sqrMagnitude < 1e-6f)
                 {
-                    bool continues = track.ZeroActive && now - track.ZeroLast <= ZeroStreakGap &&
-                                     string.Equals(track.ZeroSite, site, StringComparison.Ordinal);
+                    int frame = Time.frameCount;
+                    bool sameSite = string.Equals(track.ZeroSite, site, StringComparison.Ordinal) ||
+                                    string.Equals(track.ZeroSiteAlt, site, StringComparison.Ordinal);
+                    // RC161: one producer often writes Player.Move and MovementDirection in the same
+                    // frame from two sites; treat the same-frame partner as the same streak.
+                    if (track.ZeroActive && !sameSite && frame == track.ZeroLastFrame && track.ZeroSiteAlt == null)
+                    {
+                        track.ZeroSiteAlt = site;
+                        sameSite = true;
+                    }
+                    bool continues = track.ZeroActive && now - track.ZeroLast <= ZeroStreakGap && sameSite;
                     if (!continues)
                     {
                         CloseZeroStreak(track, now);
                         track.ZeroActive = true;
                         track.ZeroSite = site ?? string.Empty;
+                        track.ZeroSiteAlt = null;
                         track.ZeroOperation = operation ?? string.Empty;
                         track.ZeroStart = now;
                         track.ZeroFrames = 0;
                         track.ZeroStack = CaptureStackThrottled(track, now);
                     }
+                    if (frame != track.ZeroLastFrame) track.ZeroFrames++;
                     track.ZeroLast = now;
-                    track.ZeroFrames++;
+                    track.ZeroLastFrame = frame;
                 }
                 else
                 {
@@ -803,6 +815,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             Runtime.WriteDiagnosticsV2Event("motion.zeroInput", track.Bot, new
             {
                 site = track.ZeroSite,
+                partnerSite = track.ZeroSiteAlt,
                 operation = track.ZeroOperation,
                 stack = track.ZeroStack,
                 startedAt = Round(track.ZeroStart, 3),

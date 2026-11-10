@@ -30,7 +30,8 @@ namespace BotTraversal.CoreV2.Diagnostics
             "followerSnapshot", "playerBreadcrumb", "playerTraversalEpisodeRegistered",
             "capabilityFailureSequenceAdvanced", "capabilityFullRouteRetryRequested",
             "capabilitySequenceSelectionFailed", "followTraversalCommitCleared", "traversalPerfSpike",
-            "learningV343TraversalFrameLoadSample", "follow.movingLeader.start", "follow.movingLeader.end"
+            "learningV343TraversalFrameLoadSample", "follow.movingLeader.start", "follow.movingLeader.end",
+            "capabilityNoAttemptStaging", "capabilityNoAttemptReleasedToFollow", "capabilityWalkThroughWallSlide", "capabilityWalkThroughInitialOverlapIgnored"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

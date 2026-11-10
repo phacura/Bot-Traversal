@@ -540,6 +540,7 @@ namespace BotTraversal.Core
             internal bool Pending;internal float PendingAt;
             internal ProbeRuntime DeferredProbe;internal string DeferredReason;
             internal bool ApproachObserved;internal float ApproachBestDistance,ApproachProgressAt;
+            internal bool NoAttemptStaging; // RC161
         }
         internal static bool HasCapabilityFailureStrategy(BotOwner bot)
             => bot!=null&&FollowerRouteMissions.TryGetValue(bot.ProfileId,out var m)&&m.FailureSequence!=null&&
@@ -903,6 +904,7 @@ namespace BotTraversal.Core
         private static void PrepareCapabilityAlternateReplay(FollowerRouteMission fresh)
         {
             if(fresh.FailureSequence==null)return;
+            if(PrepareCapabilityNoAttemptReplay(fresh))return; // RC161
             var state=fresh.FailureSequence;state.Stage=S.RetryAlternate;state.Step=0;state.Pending=true;state.PendingAt=Time.time;
             var step=fresh.Steps[0];state.Episode=step.EpisodeId;state.Edge=step.EdgeId;
             state.Original=CapabilitySemanticCommitment(fresh,step);
@@ -947,6 +949,7 @@ namespace BotTraversal.Core
             if(state.Stage==S.ReturnToEntry && IsCapabilityRouteRetryReturning(m) &&
                 !HasActiveTraversalProbe(bot) && IsCapabilityRouteRetrySafe(bot) && Time.time-m.LastProgressAt>4f)
             {
+                if(TryReleaseCapabilityNoAttemptReturn(bot,m,state))return false; // RC161: no teleport for no-attempt staging
                 m.Lifecycle.CancelFullRetry();state.Stage=S.RecoveryTeleport;
                 m.NextMoveAttemptAt=0;
                 ClearCapabilityStrategyTargets(bot);
@@ -1515,10 +1518,10 @@ namespace BotTraversal.Core
                     WriteEvent("capabilityQueueApproachMovingAway",bot,new{missionId=m.MissionId,stepIndex=m.CurrentStepIndex,
                         body=Vec(bot.GetPlayer.Position),entry=Vec(entry),best=m.PortalQueueHeadBestDistance,progressDistance,
                         velocity=Vec(velocity),nativeSuccessRecorded=false});
-                    TryRequestCapabilityFullRouteRetry(bot,m,"portalQueueHeadMeasuredMovingAway");return true;
+                    RequestCapabilityRetryOrNoAttemptStaging(bot,m,"portalQueueHeadMeasuredMovingAway");return true;
                 }
                 if(FollowerPortalAdmission.HeadStalled(Time.time,m.PortalQueueAdmittedAt,m.PortalQueueHeadProgressAt,active,m.FailureSequence!=null,corridor))
-                {TryRequestCapabilityFullRouteRetry(bot,m,"portalQueueHeadNoMeasuredProgress");return true;}
+                {RequestCapabilityRetryOrNoAttemptStaging(bot,m,"portalQueueHeadNoMeasuredProgress");return true;}
                 return false;
             }
             // Never stop an already-running native body. This is diagnosed rather than assigning a second owner.

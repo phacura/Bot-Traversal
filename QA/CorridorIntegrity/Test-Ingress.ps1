@@ -305,7 +305,7 @@ Check ($meta.ConstructorArguments[2].Value.ToString() -eq '1.0.1') 'Beta BepInEx
 $fileVersion=$m.Assembly.CustomAttributes|Where-Object {$_.AttributeType.Name -eq 'AssemblyFileVersionAttribute'}
 Check ($fileVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1.0') 'Beta Windows DLL file version'
 $infoVersion=$m.Assembly.CustomAttributes|Where-Object {$_.AttributeType.Name -eq 'AssemblyInformationalVersionAttribute'}
-Check ($infoVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1+RC160.SPT416') 'Beta release identity retained in assembly metadata'
+Check ($infoVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1+RC161.SPT416') 'Beta release identity retained in assembly metadata'
 
 $f=M 'TryDriveCapabilityObstacleEntry';Check ((C $f 'ObstacleNear').Count -eq 1 -and (C $f 'ObstacleNear')[0].Offset -lt (C $f 'ApplyCollisionActivePhysicalRouteMotion')[0].Offset) 'near entry selects precision before sprint flags and shared physical governor'
 
@@ -399,7 +399,8 @@ $f=$gait.Methods|Where-Object Name -eq 'FollowPostfix'|Select-Object -First 1;Ch
 $f=$gait.Methods|Where-Object Name -eq 'FollowFinalizer'|Select-Object -First 1;Check ((C $f 'CompleteCapabilityGenericFollowHandoff').Count -eq 1) 'native exception rolls back same bounded producer'
 $f=$gait.Methods|Where-Object Name -eq 'Apply'|Select-Object -First 1;foreach($n in @('FollowPrefix','FollowFinalizer')){Check (@($f.Body.Instructions|Where-Object {$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq $n}).Count -eq 1) ('reviewed PIT build installs '+$n)}
 $f=M 'TickCapabilityPortalWait';Check ((C $f 'LeftAdmittedIngress').Count -eq 1 -and (C $f 'LeftAdmittedIngress')[0].Offset -lt (C $f 'InWindow')[0].Offset) 'admitted ingress escape cannot silently cancel before failure arbitration'
-Check ((C $f 'TryRequestCapabilityFullRouteRetry').Count -eq 3) 'queue head escape measured wrong-way motion and stall share existing failure ladder'
+Check ((C $f 'TryRequestCapabilityFullRouteRetry').Count -eq 1 -and (C $f 'RequestCapabilityRetryOrNoAttemptStaging').Count -eq 2) 'queue head escape measured wrong-way motion and stall share existing failure ladder (RC161: via no-attempt staging wrapper)'
+$f=M 'RequestCapabilityRetryOrNoAttemptStaging';Check ((C $f 'TrySeedCapabilityNoAttemptStaging').Count -eq 1 -and (C $f 'TryRequestCapabilityFullRouteRetry').Count -eq 1 -and (C $f 'TrySeedCapabilityNoAttemptStaging')[0].Offset -lt (C $f 'TryRequestCapabilityFullRouteRetry')[0].Offset) 'RC161 no-attempt staging seeds before the single existing failure ladder'
 $f=M 'IsCapabilityJumpTriggerReady';foreach($n in @('IsProbeLifecycleCurrent','TryGetLearnedCommitmentForProbe','UnsafeJumpSpeed','IsLearningV450LiveEftJumpAttemptLegal','IsLearningV449JumpInsidePhysicalTriggerHorizon')){Check ((C $f $n).Count -eq 1) ('last Jump consumer shares actual live physical contract '+$n)}
 foreach($n in @('IsLearningV411JumpTakeoffModeReady','IsLearningV329JumpTakeoffMomentumReady','SprintFloor')){Check ((C $f $n).Count -eq 0) ('historical preparation cannot veto actual legal Jump '+$n)}
 $f=M 'IsLearningV450LiveEftJumpAttemptLegal';Check ((C $f 'LiveJumpAttempt').Count -eq 1) 'all existing Jump admission consumers use same tested live policy'
@@ -471,7 +472,10 @@ Check (@($tail|Where-Object {$_.OpCode.Name -eq 'ldarg.1'}).Count -eq 1 -and @($
 $f=M 'BeginWalkThroughProbe';Check ((C $f 'TryExtendWalkThroughProbeWithRouteMissionComposite').Count -eq 0) 'one physical WT attempt cannot consume a child episode before root completion'
 $f=M 'GetCurrentWalkThroughCorridorTarget';Check ((C $f 'SelectCapabilityWalkThroughCornerTarget').Count -eq 1) 'lookahead follows bounded route chord'
 $f=M 'SelectCapabilityWalkThroughCornerTarget';foreach($n in @('ChordDeviation','RejoinChordInside')){Check ((C $f $n).Count -eq 1) ('corner geometry '+$n)}
-$f=M 'TryConstrainCapabilityWalkThroughTarget';foreach($n in @('IsProbeLifecycleCurrent','TryGetFirstNonSelfCapsuleCastHit','WallBlocks')){Check ((C $f $n).Count -eq 1) ('current WT wall sensor '+$n)}
+$f=M 'TryConstrainCapabilityWalkThroughTarget';Check ((C $f 'IsProbeLifecycleCurrent').Count -eq 1) 'current WT wall sensor IsProbeLifecycleCurrent'
+# RC161 migration: primary sweep + narrow re-sweep on initial overlap + tangent slide sweep, each gated by the same WallBlocks contract.
+foreach($n in @('TryGetFirstNonSelfCapsuleCastHit','WallBlocks')){Check ((C $f $n).Count -eq 3) ('current WT wall sensor (RC161 overlap+slide) '+$n)}
+Check ((C $f 'IsInitialOverlap').Count -eq 2 -and (C $f 'TrySlideDirection').Count -eq 1 -and (C $f 'TryGetFirstNonSelfCapsuleCastHit')[0].Offset -lt (C $f 'IsInitialOverlap')[0].Offset -and (C $f 'TrySelectCapabilityClearForwardCorner')[0].Offset -lt (C $f 'TrySlideDirection')[0].Offset) 'RC161 primary sensor first, forward corner before tangent slide'
 $f=M 'TryPublishLearningV414PathlessNativeInputLease';foreach($n in @('TryConstrainCapabilityWalkThroughTarget','TryGetCapabilityRouteSprint')){Check ((C $f $n).Count -eq 1) ('one native WT target/input '+$n)}
 Check ((C $f 'TryCommitV2ProbePhysicalMotion').Count -eq 2) 'blocked target holds through existing exact physical writer without legacy fallback'
 $f=M 'NeedsCapabilityEntryRun';foreach($n in @('EntryCorrection','IsCapabilityReturnInProgress','IsProbeLifecycleCurrent')){Check ((C $f $n).Count -eq 1) ('entry-only precision '+$n)}
@@ -551,7 +555,7 @@ $f=M 'TrySelectCapabilityWalkingRescue';Check (@($f.Body.Instructions|Where-Obje
 $f=M 'TickCapabilityPortalWait';foreach($n in @('portalOwnedByOtherBot','oneSecondCompletionCooldown','nearerEligibleBot','admissionNotGranted')){Check (@($f.Body.Instructions|Where-Object{$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq $n}).Count -eq 1) ('queue diagnostics distinguish actual admission wait '+$n)}
 $f=M 'FinalizeActiveWalkThroughEpisode';Check ((C $f 'ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry').Count -eq 2) 'both finalized recorded WT branches publish current physical lane before alias selects old parent geometry'
 Check ((C $f 'RegisterTraversalEpisodeForEdge')[0].Offset -lt (C $f 'ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry')[0].Offset -and (C $f 'RegisterTraversalEpisodeForEdge')[-1].Offset -lt (C $f 'ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry')[-1].Offset) 'current lane binding consumes the actual registered episode identity'
-$f=($m.GetTypes()|Where-Object Name -eq 'BotTraversalPlugin').Methods|Where-Object Name -eq 'Awake';Check (@($f.Body.Instructions|Where-Object{$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq 'Bot Traversal 1.0.1 loaded: V2-RC160-SPT416'}).Count -eq 1) 'startup human Beta label matches release marker'
+$f=($m.GetTypes()|Where-Object Name -eq 'BotTraversalPlugin').Methods|Where-Object Name -eq 'Awake';Check (@($f.Body.Instructions|Where-Object{$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq 'Bot Traversal 1.0.1 loaded: V2-RC161-SPT416'}).Count -eq 1) 'startup human Beta label matches release marker'
 $f=M 'TryGetCapabilityRouteSprint';Check ((C $f 'WalkingGaitCorrection').Count -eq 1) 'only entry precision can force Run; in-passage Sprint intent survives bends'
 $f=M 'TryPublishLearningV414PathlessNativeInputLease';foreach($n in @('WalkingTurnSpeed','NeedsCapabilityWalkThroughPrecision')){Check ((C $f $n).Count -eq 1 -and (C $f $n)[0].Offset -lt (C $f 'TryCommitV2ProbePhysicalMotion')[-1].Offset) ('predictive bend tapers existing native Sprint speed before same bound writer '+$n)}
 $f=M 'ApplyCollisionActivePhysicalRouteMotion';foreach($n in @('WalkingTurnSpeed','NeedsCapabilityWalkThroughPrecision')){Check ((C $f $n).Count -eq 1 -and (C $f $n)[0].Offset -gt (C $f 'TryGetCapabilityRouteSprint')[0].Offset -and (C $f $n)[0].Offset -lt (C $f 'BotOwnerSetTargetMoveSpeed')[0].Offset) ('central Sprint full-speed restoration cannot overwrite finite WT envelope '+$n)}
@@ -624,7 +628,7 @@ $f=M 'FinalizeCapabilityWalkThroughSnapshot';Check ((C $f 'IsCapabilityWalkThrou
 $f=M 'UpdateNaturalDropDownCandidate';Check ((C $f 'FinalizeCapabilityWalkThroughSnapshot').Count -eq 5) 'explicit action, timeout, known drop, new drop and rejected major drop all use guarded snapshot finalization'
 
 @{passed=$true;checks=$checks;dllSha256=(Get-FileHash $Dll -Algorithm SHA256).Hash;physicsSimulated=$false}|ConvertTo-Json|Set-Content -Encoding UTF8 $Output
-Write-Output "PASS $checks 1.0.1 RC160 actual DLL sequence checks"
+Write-Output "PASS $checks 1.0.1 RC161 actual DLL sequence checks"
 
 } finally {$m.Dispose()}
 

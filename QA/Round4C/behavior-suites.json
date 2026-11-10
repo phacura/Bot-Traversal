@@ -20,5 +20,6 @@
   "QA/RouteRegression/Tests/Tests.csproj",
   "QA/Round3Y/Tests/Tests.csproj",
   "QA/Round3Z/Tests/Tests.csproj",
-  "QA/RC160/Tests/Tests.csproj"
+  "QA/RC160/Tests/Tests.csproj",
+  "QA/RC161/Tests/Tests.csproj"
 ]

@@ -164,9 +164,47 @@ namespace BotTraversal.Core
                 LayersMaskController.HighPolyWithTerrainMask,out var obstacle);
             bool blocked=FollowerCapabilityIngressMotionPolicy.WallBlocks(hit,hit?obstacle.normal.y:0,
                 hit?-Vector3.Dot(direction,obstacle.normal):0,hit?obstacle.distance:0);
+            // RC161: a sweep that STARTS inside a thin collider the body already grazes reports distance 0
+            // with the normal opposite the sweep. Re-sweep with a narrower capsule so only a wall actually
+            // ahead constrains the target; the native CharacterController still owns real collision.
+            if(blocked&&global::BotTraversal.CoreV2.Traversal.TraversalRecoveryPolicy.IsInitialOverlap(obstacle.distance,Vector3.Dot(direction,obstacle.normal)))
+            {
+                float narrow=Mathf.Max(.18f,capsuleRadius*.7f);
+                bool narrowHit=TryGetFirstNonSelfCapsuleCastHit(player,capsuleBottom,capsuleTop,narrow,direction,distance,
+                    LayersMaskController.HighPolyWithTerrainMask,out var narrowObstacle);
+                bool narrowOverlap=narrowHit&&global::BotTraversal.CoreV2.Traversal.TraversalRecoveryPolicy.IsInitialOverlap(narrowObstacle.distance,Vector3.Dot(direction,narrowObstacle.normal));
+                bool narrowBlocked=!narrowOverlap&&FollowerCapabilityIngressMotionPolicy.WallBlocks(narrowHit,narrowHit?narrowObstacle.normal.y:0,
+                    narrowHit?-Vector3.Dot(direction,narrowObstacle.normal):0,narrowHit?narrowObstacle.distance:0);
+                if(ShouldEmitDiagnostic("capabilityWTInitialOverlap",probe.Bot,.5f))WriteEvent("capabilityWalkThroughInitialOverlapIgnored",probe.Bot,new{
+                    edgeId=probe.LearnedEdgeId,blocker=obstacle.collider?.name,narrowRadius=narrow,narrowHit,narrowOverlap,narrowBlocked,
+                    narrowDistance=narrowHit?narrowObstacle.distance:-1f,nativeSuccessRecorded=false,bodyRelocated=false});
+                if(narrowOverlap||!narrowBlocked)return true;
+                obstacle=narrowObstacle;
+            }
             if(!blocked)return true;
             if(TrySelectCapabilityClearForwardCorner(probe,out var forwardCorner)){target=forwardCorner;return true;}
             float available=Mathf.Max(0,obstacle.distance-.03f);
+            // RC161: an oblique wall contact slides along the wall tangent instead of clipping to the body.
+            if(available<=global::BotTraversal.CoreV2.Traversal.TraversalRecoveryPolicy.MinUsefulSlideMeters&&
+                global::BotTraversal.CoreV2.Traversal.TraversalRecoveryPolicy.TrySlideDirection(direction.x,direction.z,obstacle.normal.x,obstacle.normal.z,
+                    out float slideX,out float slideZ,out float tangent))
+            {
+                var slide=new Vector3(slideX,0f,slideZ);
+                float budget=global::BotTraversal.CoreV2.Traversal.TraversalRecoveryPolicy.SlideBudget(distance,tangent);
+                bool slideHit=TryGetFirstNonSelfCapsuleCastHit(player,capsuleBottom,capsuleTop,Mathf.Max(.18f,capsuleRadius*.7f),slide,budget,
+                    LayersMaskController.HighPolyWithTerrainMask,out var slideObstacle);
+                bool slideBlocked=FollowerCapabilityIngressMotionPolicy.WallBlocks(slideHit,slideHit?slideObstacle.normal.y:0,
+                    slideHit?-Vector3.Dot(slide,slideObstacle.normal):0,slideHit?slideObstacle.distance:0);
+                float slideAvailable=slideBlocked?Mathf.Max(0,slideObstacle.distance-.03f):budget;
+                if(slideAvailable>global::BotTraversal.CoreV2.Traversal.TraversalRecoveryPolicy.MinUsefulSlideMeters)
+                {
+                    var slid=player.Position+slide*slideAvailable;slid.y=target.y;target=slid;
+                    if(ShouldEmitDiagnostic("capabilityWTWallSlide",probe.Bot,.25f))WriteEvent("capabilityWalkThroughWallSlide",probe.Bot,new{
+                        edgeId=probe.LearnedEdgeId,blocker=obstacle.collider?.name,slideMeters=slideAvailable,tangent,
+                        target=Vec(target),nativeSuccessRecorded=false,bodyRelocated=false});
+                    return true;
+                }
+            }
             target=Vector3.Lerp(player.Position,target,Mathf.Clamp01(available/distance));
             if(ShouldEmitDiagnostic("capabilityWTWallTarget",probe.Bot,.25f))WriteEvent("capabilityWalkThroughWallTargetConstrained",probe.Bot,new{
                 edgeId=probe.LearnedEdgeId,body=Vec(player.Position),target=Vec(target),blocker=obstacle.collider?.name,

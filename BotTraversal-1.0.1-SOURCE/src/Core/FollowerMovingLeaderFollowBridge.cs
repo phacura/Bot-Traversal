@@ -27,5 +27,15 @@ namespace BotTraversal.Core
                 !FollowerStateAuthorityCoordinator.HasCombatMovementClaim(bot, out _) &&
                 bot.Memory?.HaveEnemy != true && bot.Memory?.IsUnderFire != true;
         }
+
+        // RC161: the leader made a traversal this follower has not consumed, or BT already owns an
+        // approach (route mission debt / BT route-delivery lease). BT's breadcrumb route then owns
+        // the approach and run-up; RC160's direct chase must not carry the follower onto the entry.
+        internal static bool IsCapabilityTraversalWorkAhead(BotOwner bot)
+        {
+            if (bot == null) return false;
+            return HasCapabilityNewRecordedWork(bot) || HasCapabilityUnresolvedRouteWork(bot) ||
+                   global::BotTraversal.LegacyOriginalPITFollowBridge.HasActiveDelivery(bot);
+        }
     }
 }

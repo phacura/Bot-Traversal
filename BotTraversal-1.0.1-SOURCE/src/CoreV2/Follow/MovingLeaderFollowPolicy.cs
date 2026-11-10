@@ -27,6 +27,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             Disabled,
             Ineligible,
+            TraversalWorkAhead,
             PitAlreadyForcing,
             Inactive,
             PitChasesNatively,
@@ -51,16 +52,19 @@ namespace BotTraversal.CoreV2.Follow
             internal readonly bool MoverHasPath;
             internal readonly float TargetStaleness;        // mover destination to leader (m); < 0 unknown
             internal readonly float SinceLastForce;         // seconds; large when never forced
+            internal readonly bool TraversalWorkAhead;      // RC161: unconsumed leader traversal / BT route delivery owns approach
 
             internal Input(float movingFollowDistance, bool eligible, bool pitAlreadyForcing, float distance,
                 float pitFollowDistance, float leaderSpeed, float leaderStoppedSeconds, bool postTraversalRecent,
-                bool wasActive, bool decisionDue, bool moverHasPath, float targetStaleness, float sinceLastForce)
+                bool wasActive, bool decisionDue, bool moverHasPath, float targetStaleness, float sinceLastForce,
+                bool traversalWorkAhead = false)
             {
                 MovingFollowDistance = movingFollowDistance; Eligible = eligible; PitAlreadyForcing = pitAlreadyForcing;
                 Distance = distance; PitFollowDistance = pitFollowDistance; LeaderSpeed = leaderSpeed;
                 LeaderStoppedSeconds = leaderStoppedSeconds; PostTraversalRecent = postTraversalRecent;
                 WasActive = wasActive; DecisionDue = decisionDue; MoverHasPath = moverHasPath;
                 TargetStaleness = targetStaleness; SinceLastForce = sinceLastForce;
+                TraversalWorkAhead = traversalWorkAhead;
             }
         }
 
@@ -83,6 +87,11 @@ namespace BotTraversal.CoreV2.Follow
                 return new Output(false, false, 0f, Reason.Disabled);
             if (!input.Eligible || float.IsNaN(input.Distance) || float.IsInfinity(input.Distance) || input.PitFollowDistance <= 0f)
                 return new Output(false, false, 0f, Reason.Ineligible);
+            // RC161: while the leader has a recorded traversal this follower has not consumed (or BT is
+            // delivering a route/portal approach), BT's breadcrumb route owns the approach and run-up.
+            // A direct PIT path to the leader would carry the follower onto the entry without run-up.
+            if (input.TraversalWorkAhead)
+                return new Output(false, false, 0f, Reason.TraversalWorkAhead);
             if (input.PitAlreadyForcing)
                 return new Output(input.WasActive, false, 0f, Reason.PitAlreadyForcing);
 

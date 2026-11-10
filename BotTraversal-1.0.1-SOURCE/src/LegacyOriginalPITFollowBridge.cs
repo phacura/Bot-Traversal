@@ -109,6 +109,9 @@ namespace BotTraversal
             return (lease.Target - bot.Position).sqrMagnitude > ApproachArrivalMeters * ApproachArrivalMeters;
         }
 
+        // RC161: read-only view for the moving-leader adapter (an accepted BT approach lease exists).
+        internal static bool HasActiveDelivery(BotOwner bot) => TryGetActiveLease(bot, out _);
+
         private static bool TryGetActiveLease(BotOwner bot, out DeliveryLease lease)
         {
             lease = null;
