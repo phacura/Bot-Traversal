@@ -34,6 +34,14 @@ namespace BotTraversal.CoreV2.Crowd
         private const float MaxStepHeight = 0.4f;
         private const float PlayerBlockedSpeed = 0.3f;
         private const float PlayerBlockedReportSeconds = 1.0f;
+        /// <summary>
+        /// RC165b: EFT's BotMover pulls Player.Speed toward Mover.DestMoveSpeed every frame, and legacy
+        /// traversal entry alignment sets that target to 0. Until PIT follows again the idle body keeps a
+        /// zero speed, so Player.Move input moved nothing (RC165 raid: every follower stopped yielding
+        /// after its first traversal; 235 of 287 yields ended noProgress, median 0.00 m).
+        /// </summary>
+        private const float YieldMoveSpeed = 0.6f;
+        private const float NoProgressBackoffSeconds = 6f;
 
         private sealed class Active
         {
@@ -43,12 +51,14 @@ namespace BotTraversal.CoreV2.Crowd
             internal string Other, Reason;
             internal int Side, Frames;
             internal float Distance;
+            internal float SpeedAtStart, DestSpeedAtStart;
+            internal bool SpeedRaised;
         }
 
         private sealed class Memory
         {
-            internal float LastYieldAt = -100f, LastSideAt = -100f;
-            internal int LastSide;
+            internal float LastYieldAt = -100f, LastDirAt = -100f, BlockedUntil = -100f;
+            internal float LastDirX, LastDirZ;
         }
 
         private struct Participant
@@ -156,6 +166,7 @@ namespace BotTraversal.CoreV2.Crowd
                 Participant self = Bodies[i];
                 if (!self.Body.CanYield || IsYielding(self.Bot)) continue;
                 Memory memory = GetMemory(self.Bot.ProfileId);
+                if (now < memory.BlockedUntil) continue;
                 for (int j = 0; j < Bodies.Count; j++)
                 {
                     if (j == i) continue;
@@ -165,7 +176,7 @@ namespace BotTraversal.CoreV2.Crowd
                     var decision = YieldPolicy.Decide(new YieldPolicy.Input
                     {
                         Self = self.Body, Other = other.Body, Now = now,
-                        LastYieldAt = memory.LastYieldAt, LastSide = memory.LastSide, LastSideAt = memory.LastSideAt,
+                        LastYieldAt = memory.LastYieldAt, LastDirX = memory.LastDirX, LastDirZ = memory.LastDirZ, LastDirAt = memory.LastDirAt,
                         HoldCommand = self.Hold, Distance = distance
                     });
                     if (!decision.Yield) continue;
@@ -196,12 +207,15 @@ namespace BotTraversal.CoreV2.Crowd
                 {
                     Bot = self.Bot, Start = from, Target = hit.position, LastPos = from, StartedAt = now, LastProgressAt = now,
                     Other = other.Body.IsPlayer ? "player" : other.Bot?.Profile?.Nickname ?? "follower",
-                    Reason = decision.Reason, Side = candidate.Side, Distance = decision.Distance
+                    Reason = decision.Reason, Side = candidate.Side, Distance = decision.Distance,
+                    SpeedAtStart = self.Player != null ? self.Player.Speed : -1f,
+                    DestSpeedAtStart = self.Bot.Mover != null ? self.Bot.Mover.DestMoveSpeed : -1f
                 };
                 Yielding[self.Bot.ProfileId] = active;
                 memory.LastYieldAt = now;
-                memory.LastSide = candidate.Side;
-                memory.LastSideAt = now;
+                memory.LastDirX = candidate.X;
+                memory.LastDirZ = candidate.Z;
+                memory.LastDirAt = now;
                 Starts++;
                 if (other.Body.IsPlayer && playerBlockedSince >= 0f) playerBlockerYielded = true;
                 Runtime.WriteDiagnosticsV2Event("yield.start", self.Bot, new
@@ -212,6 +226,9 @@ namespace BotTraversal.CoreV2.Crowd
                     side = candidate.Side == YieldPolicy.SideLeft ? "left" : candidate.Side == YieldPolicy.SideRight ? "right" : "back",
                     candidateIndex = c,
                     distance = decision.Distance,
+                    dir = new { x = Math.Round(candidate.X, 2), z = Math.Round(candidate.Z, 2) },
+                    playerSpeed = Math.Round(active.SpeedAtStart, 2),
+                    moverDestSpeed = Math.Round(active.DestSpeedAtStart, 2),
                     hold = self.Hold,
                     separation = Vector2.Distance(new Vector2(from.x, from.z), new Vector2(other.Position.x, other.Position.z)),
                     target = V(hit.position)
@@ -258,6 +275,8 @@ namespace BotTraversal.CoreV2.Crowd
                 string end = Drive(kv.Value, now);
                 if (end != null)
                 {
+                    if (end == "noProgress" || end == "commitRejected" || end.StartsWith("scopeRejected", StringComparison.Ordinal))
+                        GetMemory(kv.Key).BlockedUntil = now + NoProgressBackoffSeconds;
                     EmitEnd(kv.Value, end, now);
                     Ended.Add(kv.Key);
                 }
@@ -292,6 +311,11 @@ namespace BotTraversal.CoreV2.Crowd
                     return "scopeRejected:" + block;
                 using (scope)
                 {
+                    if (bot.Mover != null && bot.Mover.DestMoveSpeed < YieldMoveSpeed)
+                    {
+                        bot.BotOwnerSetTargetMoveSpeed("R165-165A00000001", bot, YieldMoveSpeed);
+                        a.SpeedRaised = true;
+                    }
                     Vector3 dir = to.normalized;
                     Vector3 local = Quaternion.Euler(0f, 0f, player.Rotation.x) * new Vector3(dir.x, dir.z, 0f);
                     Vector2 input = new Vector2(local.x, local.y);
@@ -327,7 +351,9 @@ namespace BotTraversal.CoreV2.Crowd
                 frames = a.Frames,
                 moved = Math.Round(Vector2.Distance(new Vector2(a.Start.x, a.Start.z), new Vector2(pos.x, pos.z)), 2),
                 remaining = Math.Round(Vector2.Distance(new Vector2(a.Target.x, a.Target.z), new Vector2(pos.x, pos.z)), 2),
-                side = a.Side
+                side = a.Side,
+                speedRaised = a.SpeedRaised,
+                playerSpeedAtEnd = a.Bot?.GetPlayer != null ? Math.Round(a.Bot.GetPlayer.Speed, 2) : -1
             });
         }
 

@@ -12,8 +12,8 @@ Y.Body Bot(int id, float x, float z, YieldPriority p = YieldPriority.Stationary,
     => new Y.Body { Id = id, X = x, Z = z, VX = vx, VZ = vz, Radius = 0.35f, Priority = p, CanYield = canYield, IsPlayer = false };
 Y.Body Player(float x, float z, float vx = 0, float vz = 0)
     => new Y.Body { Id = int.MinValue, X = x, Z = z, VX = vx, VZ = vz, Radius = 0.35f, Priority = YieldPriority.Player, CanYield = false, IsPlayer = true };
-Y.Decision Decide(Y.Body self, Y.Body other, float now = 10f, float lastYield = -100f, int lastSide = 0, float lastSideAt = -100f, bool hold = false, float dist = 1.0f)
-    => Y.Decide(new Y.Input { Self = self, Other = other, Now = now, LastYieldAt = lastYield, LastSide = lastSide, LastSideAt = lastSideAt, HoldCommand = hold, Distance = dist });
+Y.Decision Decide(Y.Body self, Y.Body other, float now = 10f, float lastYield = -100f, float lastDirX = 0f, float lastDirZ = 0f, float lastDirAt = -100f, bool hold = false, float dist = 1.0f)
+    => Y.Decide(new Y.Input { Self = self, Other = other, Now = now, LastYieldAt = lastYield, LastDirX = lastDirX, LastDirZ = lastDirZ, LastDirAt = lastDirAt, HoldCommand = hold, Distance = dist });
 
 // ---------- who yields ----------
 Check(Y.MustGiveWay(Bot(1, 0, 0), Player(1, 0)), "a stationary follower gives way to the player");
@@ -55,10 +55,13 @@ Check(Math.Abs(d1.First.X) < 1e-4f && Math.Abs(Math.Abs(d1.First.Z) - 1f) < 1e-4
 Check(d1.First.Z > 0f, "keeps the side the follower already stands on (+z)");
 var d2 = Decide(Bot(1, 0, -0.3f), Player(0.6f, 0, vx: -1.5f));
 Check(d2.First.Z < 0f, "follower on the other side steps the other way (-z)");
-var d3 = Decide(Bot(1, 0, -0.3f), Player(0.6f, 0, vx: -1.5f), lastSide: Y.SideLeft, lastSideAt: 8f);
-Check(d3.First.Side == Y.SideLeft, "side memory: within 6 s the follower reuses its last side instead of flipping");
-var d4 = Decide(Bot(1, 0, -0.3f), Player(0.6f, 0, vx: -1.5f), lastSide: Y.SideLeft, lastSideAt: 2f);
-Check(d4.First.Side != Y.SideLeft || d4.First.Z < 0f, "side memory expires after 6 s");
+// RC165b: memory is the world direction of the last step (+z here), not a relative side label.
+var d3 = Decide(Bot(1, 0, -0.3f), Player(0.6f, 0, vx: -1.5f), lastDirX: 0f, lastDirZ: 1f, lastDirAt: 8f);
+Check(d3.First.Z > 0f, "side memory: within 6 s the follower steps the same world way again (+z) instead of flipping");
+var d4 = Decide(Bot(1, 0, -0.3f), Player(0.6f, 0, vx: -1.5f), lastDirX: 0f, lastDirZ: 1f, lastDirAt: 2f);
+Check(d4.First.Z < 0f, "side memory expires after 6 s");
+var d3b = Decide(Bot(1, 0, -0.3f), Player(-0.6f, 0, vx: 1.5f), lastDirX: 0f, lastDirZ: 1f, lastDirAt: 8f);
+Check(d3b.First.Z > 0f, "RC165b: the remembered world direction holds even when the other body travels the opposite way");
 var d5 = Decide(Bot(1, 0, 0), Bot(2, 0.5f, 0, YieldPriority.Moving, 0, 0));
 Check(d5.Yield && d5.First.Side == Y.SideBack && d5.First.X < 0f, "other body standing still: step straight away first");
 Check(Decide(Bot(1, 0, 0), Player(0.6f, 0), now: 10f, lastYield: 9f).Yield == false, "cooldown: no new yield within 1.5 s");

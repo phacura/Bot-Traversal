@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 56,
+  "checks": 57,
   "cases": [
     "a stationary follower gives way to the player",
     "the player never gives way",
@@ -21,8 +21,9 @@
     "side step is perpendicular to the player\u0027s travel direction",
     "keeps the side the follower already stands on (\u002Bz)",
     "follower on the other side steps the other way (-z)",
-    "side memory: within 6 s the follower reuses its last side instead of flipping",
+    "side memory: within 6 s the follower steps the same world way again (\u002Bz) instead of flipping",
     "side memory expires after 6 s",
+    "RC165b: the remembered world direction holds even when the other body travels the opposite way",
     "other body standing still: step straight away first",
     "cooldown: no new yield within 1.5 s",
     "after 1.5 s a new yield is allowed",

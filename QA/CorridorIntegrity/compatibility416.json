@@ -40,9 +40,9 @@
     "read-only native posture capsule formula signature",
     "all direct game member references resolve against installed 4.1.6: "
   ],
-  "gameMembersResolved": 197,
+  "gameMembersResolved": 199,
   "unresolvedGameMembers": [],
-  "dllSha256": "736716A4A3286259DF7321532FC4718BDD3A962FAFA7BE4F6E733D1501B649D4",
+  "dllSha256": "7C5EC0E155E84DA563663395B73A7B2813863A9511382AD234539CCEF63B9DBC",
   "nativeGameSha256": "EE25CEE1259777B38ED8B3E7841FDC2DB3C98540B1469FA539B1FF183476E436",
   "pitSha256": "1FC038078F70BA8A8F5BF4FA1A2ADE3CBEAD20CE0BC391628721989D5DA47846",
   "pitMvid": "084ae5d2-4ba7-4f08-ad73-d22b300816e8",

@@ -305,7 +305,7 @@ Check ($meta.ConstructorArguments[2].Value.ToString() -eq '1.0.1') 'Beta BepInEx
 $fileVersion=$m.Assembly.CustomAttributes|Where-Object {$_.AttributeType.Name -eq 'AssemblyFileVersionAttribute'}
 Check ($fileVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1.0') 'Beta Windows DLL file version'
 $infoVersion=$m.Assembly.CustomAttributes|Where-Object {$_.AttributeType.Name -eq 'AssemblyInformationalVersionAttribute'}
-Check ($infoVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1+RC165.SPT416') 'Beta release identity retained in assembly metadata'
+Check ($infoVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1+RC165b.SPT416') 'Beta release identity retained in assembly metadata'
 
 $f=M 'TryDriveCapabilityObstacleEntry';Check ((C $f 'ObstacleNear').Count -eq 1 -and (C $f 'ObstacleNear')[0].Offset -lt (C $f 'ApplyCollisionActivePhysicalRouteMotion')[0].Offset) 'near entry selects precision before sprint flags and shared physical governor'
 
@@ -555,7 +555,7 @@ $f=M 'TrySelectCapabilityWalkingRescue';Check (@($f.Body.Instructions|Where-Obje
 $f=M 'TickCapabilityPortalWait';foreach($n in @('portalOwnedByOtherBot','oneSecondCompletionCooldown','nearerEligibleBot','admissionNotGranted')){Check (@($f.Body.Instructions|Where-Object{$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq $n}).Count -eq 1) ('queue diagnostics distinguish actual admission wait '+$n)}
 $f=M 'FinalizeActiveWalkThroughEpisode';Check ((C $f 'ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry').Count -eq 2) 'both finalized recorded WT branches publish current physical lane before alias selects old parent geometry'
 Check ((C $f 'RegisterTraversalEpisodeForEdge')[0].Offset -lt (C $f 'ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry')[0].Offset -and (C $f 'RegisterTraversalEpisodeForEdge')[-1].Offset -lt (C $f 'ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry')[-1].Offset) 'current lane binding consumes the actual registered episode identity'
-$f=($m.GetTypes()|Where-Object Name -eq 'BotTraversalPlugin').Methods|Where-Object Name -eq 'Awake';Check (@($f.Body.Instructions|Where-Object{$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq 'Bot Traversal 1.0.1 loaded: V2-RC165-SPT416'}).Count -eq 1) 'startup human Beta label matches release marker'
+$f=($m.GetTypes()|Where-Object Name -eq 'BotTraversalPlugin').Methods|Where-Object Name -eq 'Awake';Check (@($f.Body.Instructions|Where-Object{$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq 'Bot Traversal 1.0.1 loaded: V2-RC165b-SPT416'}).Count -eq 1) 'startup human Beta label matches release marker'
 $f=M 'TryGetCapabilityRouteSprint';Check ((C $f 'WalkingGaitCorrection').Count -eq 1) 'only entry precision can force Run; in-passage Sprint intent survives bends'
 $f=M 'TryPublishLearningV414PathlessNativeInputLease';foreach($n in @('WalkingTurnSpeed','NeedsCapabilityWalkThroughPrecision')){Check ((C $f $n).Count -eq 1 -and (C $f $n)[0].Offset -lt (C $f 'TryCommitV2ProbePhysicalMotion')[-1].Offset) ('predictive bend tapers existing native Sprint speed before same bound writer '+$n)}
 $f=M 'ApplyCollisionActivePhysicalRouteMotion';foreach($n in @('WalkingTurnSpeed','NeedsCapabilityWalkThroughPrecision')){Check ((C $f $n).Count -eq 1 -and (C $f $n)[0].Offset -gt (C $f 'TryGetCapabilityRouteSprint')[0].Offset -and (C $f $n)[0].Offset -lt (C $f 'BotOwnerSetTargetMoveSpeed')[0].Offset) ('central Sprint full-speed restoration cannot overwrite finite WT envelope '+$n)}
@@ -628,7 +628,7 @@ $f=M 'FinalizeCapabilityWalkThroughSnapshot';Check ((C $f 'IsCapabilityWalkThrou
 $f=M 'UpdateNaturalDropDownCandidate';Check ((C $f 'FinalizeCapabilityWalkThroughSnapshot').Count -eq 5) 'explicit action, timeout, known drop, new drop and rejected major drop all use guarded snapshot finalization'
 
 @{passed=$true;checks=$checks;dllSha256=(Get-FileHash $Dll -Algorithm SHA256).Hash;physicsSimulated=$false}|ConvertTo-Json|Set-Content -Encoding UTF8 $Output
-Write-Output "PASS $checks 1.0.1 RC165 actual DLL sequence checks"
+Write-Output "PASS $checks 1.0.1 RC165b actual DLL sequence checks"
 
 } finally {$m.Dispose()}
 

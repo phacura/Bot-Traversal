@@ -14,7 +14,7 @@ namespace BotTraversal.CoreV2.Crowd
     /// Who yields: the body with the lower right of way (higher <see cref="YieldPriority"/> value); ties
     /// are broken by id so two bots never yield to each other at the same time.
     /// Where: to the side of the other body's travel direction (keeping the side it already stands on, or
-    /// the side it used last time within 6 s), the other side, then straight away. A stationary other
+    /// the world direction it stepped last time within 6 s), the other side, then straight away. A stationary other
     /// body has no travel direction, so "away" is tried first. 0.8-1.5 m (0.5 m under a Hold command).
     /// The host validates every candidate (NavMesh, no drop, no traversal lane, not occupied).
     /// </summary>
@@ -43,8 +43,13 @@ namespace BotTraversal.CoreV2.Crowd
         internal struct Input
         {
             public Body Self, Other;
-            public float Now, LastYieldAt, LastSideAt;
-            public int LastSide;
+            public float Now, LastYieldAt, LastDirAt;
+            /// <summary>
+            /// RC165b: world direction of the previous step (unit, planar). "Left/right" is relative to the
+            /// other body's travel direction, so remembering the side label flipped the step whenever the
+            /// other body changed (RC165 raid: 17 flips within 3 s). The world direction does not.
+            /// </summary>
+            public float LastDirX, LastDirZ;
             public bool HoldCommand;
             public float Distance;
         }
@@ -152,7 +157,8 @@ namespace BotTraversal.CoreV2.Crowd
             // Left of the other body's travel direction m is (-mz, mx).
             float lx = -mz, lz = mx;
             int standing = ax * lx + az * lz >= 0f ? SideLeft : SideRight;
-            int preferred = input.LastSide != SideBack && input.Now - input.LastSideAt < SideMemorySeconds ? input.LastSide : standing;
+            bool remember = input.Now - input.LastDirAt < SideMemorySeconds && (input.LastDirX * input.LastDirX + input.LastDirZ * input.LastDirZ) > 0.25f;
+            int preferred = remember ? (input.LastDirX * lx + input.LastDirZ * lz >= 0f ? SideLeft : SideRight) : standing;
             Candidate Side(int s) => new Candidate { X = lx * s, Z = lz * s, Side = s };
             var back = new Candidate { X = ax, Z = az, Side = SideBack };
             if (otherMoving)

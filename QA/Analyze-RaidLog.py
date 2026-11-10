@@ -635,15 +635,26 @@ def yield_section(events, w, out):
         w('- Ended: %s; moved median %s m, duration median %s s' % (dict(er.most_common(8)), fmt(pct(moved, 0.5)), fmt(pct(secs, 0.5))))
     if nospot:
         w('- No valid spot: %d %s' % (len(nospot), dict(collections.Counter(x.get('lastRejection') for x in nospot).most_common(6))))
-    # Left-right oscillation: the same follower yields to opposite sides within 3 s.
+    # Oscillation: the same follower steps in opposite world directions within 3 s (RC165b logs carry
+    # the world step direction; older RC165 logs fall back to the relative side label).
     flips = 0
     last = {}
     for e in starts:
-        b, t, side = nick(e), e['raidTime'], e['payload'].get('side')
-        if b in last and side in ('left', 'right') and last[b][1] in ('left', 'right') and side != last[b][1] and t - last[b][0] <= 3.0:
-            flips += 1
-        last[b] = (t, side)
-    w('- Left/right flips within 3 s (target 0): %d' % flips)
+        b, t, p = nick(e), e['raidTime'], e['payload']
+        d = p.get('dir')
+        key = (d.get('x', 0), d.get('z', 0)) if isinstance(d, dict) else p.get('side')
+        if b in last and t - last[b][0] <= 3.0:
+            prev = last[b][1]
+            if isinstance(key, tuple) and isinstance(prev, tuple):
+                if key[0] * prev[0] + key[1] * prev[1] < -0.5:
+                    flips += 1
+            elif key in ('left', 'right') and prev in ('left', 'right') and key != prev:
+                flips += 1
+        last[b] = (t, key)
+    w('- Back-and-forth steps within 3 s (target 0): %d' % flips)
+    sp = [e['payload'].get('moverDestSpeed') for e in starts if e['payload'].get('moverDestSpeed') is not None]
+    if sp:
+        w('- Mover target speed at yield start: zero %d of %d (raised to walking speed while yielding since RC165b)' % (sum(1 for x in sp if x <= 0.01), len(sp)))
     long_blocks = [e for e in blocked if e['payload'].get('seconds', 0) >= 1.0]
     w('- Player blocked by a follower for >= 1 s (target 0): %d' % len(long_blocks))
     for e in long_blocks[:15]:
