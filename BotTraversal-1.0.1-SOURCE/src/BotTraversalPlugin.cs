@@ -24,6 +24,7 @@ namespace BotTraversal
         internal static ConfigEntry<global::BotTraversal.CoreV2.Crowd.YieldMode> CollisionYield;
         internal static ConfigEntry<float> CollisionYieldDistance;
         internal static ConfigEntry<bool> PrivateNavMeshLinks;
+        internal static readonly global::BotTraversal.CoreV2.TestTools.TestToolsOptions TestTools = new global::BotTraversal.CoreV2.TestTools.TestToolsOptions();
         internal static bool LegacyPITCompatibilityEnabled => true;
         internal static string DataRoot;
         private GenericSoftCollision collisions;
@@ -38,7 +39,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC166f-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC167-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -59,6 +60,7 @@ namespace BotTraversal
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
+            BindTestTools();
             Config.Remove(new ConfigDefinition("Bot Traversal", "04 Legacy PIT Compatibility"));
             DataRoot=Path.Combine(BepInEx.Paths.PluginPath,"BotTraversal","Data");
             Directory.CreateDirectory(Path.Combine(DataRoot,"Learning"));
@@ -80,6 +82,8 @@ namespace BotTraversal
                 global::BotTraversal.CoreV2.Topology.NavQueryObserver.Install(new HarmonyLib.Harmony("bottraversal.navquery"));
                 // RC166: leak check on every BotMover path (no bot may receive a path over a BT link).
                 global::BotTraversal.CoreV2.Host.CoreV2Host.InstallLeakPatch(new HarmonyLib.Harmony("bottraversal.linkleak"));
+                // RC167: friendly-neutral test bots (BotsGroup enemy checks) and the ABPS despawn guard.
+                global::BotTraversal.CoreV2.TestTools.TestBotHostility.Install(new HarmonyLib.Harmony("bottraversal.testbots"));
                 FollowerTraversalTestRuntime.Initialize();
             }
             catch(Exception e) { Logger.LogError("BotTraversal patches failed: "+e); }
@@ -91,6 +95,35 @@ namespace BotTraversal
             CollisionYield.SettingChanged+=SettingsChanged;
             PrivateNavMeshLinks.SettingChanged+=(s,e)=>global::BotTraversal.CoreV2.Host.CoreV2Host.SettingChanged();
             WriteOptions();
+        }
+        // RC167: F12 "Bot Traversal Test Tools" section (host or single player only).
+        private void BindTestTools()
+        {
+            const string section = "Bot Traversal Test Tools";
+            var t = TestTools;
+            t.Enabled = Config.Bind(section, "01 啟用測試工具", false,
+                F12("Enable the test hotkeys below (Fika host or single player only; nothing runs while this is off). Test bots are friendly-neutral to you, PIT followers and other bots, are not PIT followers, and are skipped by ABPS despawning.", "01 Enable Test Tools", -1));
+            var labels = global::BotTraversal.CoreV2.TestTools.TestToolsHost.RoleLabels();
+            t.Role = Config.Bind(section, "02 測試Bot種類", global::BotTraversal.CoreV2.TestTools.TestToolsHost.DefaultRoleLabel(),
+                new ConfigDescription("WildSpawnType of the test bot, including the custom roles of BlackDiv, RUAF and UNTAR when installed.",
+                    new AcceptableValueList<string>(labels.ToArray()), new ConfigurationManagerAttributes { DispName = "02 Test Bot Role", Order = -2 }));
+            t.Difficulty = Config.Bind(section, "03 測試Bot難度", BotDifficulty.normal,
+                F12("Difficulty of the generated profile.", "03 Test Bot Difficulty", -3));
+            t.OrbitTakeover = Config.Bind(section, "04 ORBIT接管", false,
+                F12("Control source of the spawned bot. Off: the bot is left to the vanilla brain. On: the spawn is logged as an ORBIT test and reports whether ORBIT took over the bot (ORBIT decides by its own role settings).", "04 ORBIT Takeover", -4));
+            t.SpawnKey = Config.Bind(section, "05 產生快捷鍵", new KeyboardShortcut(KeyCode.Keypad7),
+                F12("Spawns one test bot at the NavMesh point under the crosshair.", "05 Spawn Hotkey", -5));
+            t.TargetMode = Config.Bind(section, "06 目標模式", global::BotTraversal.CoreV2.TestTools.TestTargetMode.Native,
+                F12("How the test bot is sent to the target. Native: BotOwner.GoToPoint. QuestingBotsSim: CalculatePath + Mover.GoToByWay (QuestingBots' call, simulated - QuestingBots is not installed). LootingBotsSim: GoToPoint(dest, true, -1, false, false) (LootingBots' call, simulated). Orbit: ORBIT's MoveToByPath (only when ORBIT controls the bot).", "06 Target Mode", -6));
+            t.ApplyTo = Config.Bind(section, "07 套用對象", global::BotTraversal.CoreV2.TestTools.TestApplyTo.NearestToCrosshair,
+                F12("Which test bots the target hotkey sends: the one nearest to the crosshair, the last spawned one, or all test bots.", "07 Apply To", -7));
+            t.TargetKey = Config.Bind(section, "08 目標快捷鍵", new KeyboardShortcut(KeyCode.Keypad8),
+                F12("Sets the point under the crosshair as the target of the selected test bots.", "08 Target Hotkey", -8));
+            t.ClearKey = Config.Bind(section, "09 清除快捷鍵", new KeyboardShortcut(KeyCode.Keypad9),
+                F12("Removes every test bot.", "09 Clear Hotkey", -9));
+            t.InfectedFriendly = Config.Bind(section, "10 對感染者友好", true,
+                F12("Test bots and ABPS infected (Zombie Survival) do not treat each other as enemies. Turn off to let infected attack test bots.", "10 Friendly To Infected", -10));
+            global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)
         {
@@ -127,6 +160,9 @@ namespace BotTraversal
                     LegacyPITCompatibility.TryAttach();
                 LegacyPITCompatibility.DiagnosePhysicalF4();
                 var world=Singleton<GameWorld>.Instance;
+                // RC167: F12 test tools run with or without followers (inert until "01 Enable" is on).
+                if(world?.MainPlayer?.HealthController?.IsAlive==true)
+                    global::BotTraversal.CoreV2.TestTools.TestToolsHost.Tick(world);
                 if(world?.MainPlayer?.HealthController?.IsAlive!=true)
                 {
                     if(active) FollowerTraversalTestRuntime.EndRaid("worldGone");
@@ -138,6 +174,8 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();
                     ResetRc164RaidState();
+                    // RC167: test bots belong to the raid, not to the follower session; only a gone world clears them.
+                    global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();
                     FollowerTraversalTestRuntime.ResetCapabilityReleasedFollowGuards();return;
                 }
                 if(Time.unscaledTime>=nextScan)

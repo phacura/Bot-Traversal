@@ -26,5 +26,6 @@
   "QA/RC163/Tests/Tests.csproj",
   "QA/RC164/Tests/Tests.csproj",
   "QA/RC165/Tests/Tests.csproj",
-  "QA/RC166/Tests/Tests.csproj"
+  "QA/RC166/Tests/Tests.csproj",
+  "QA/RC167/Tests/Tests.csproj"
 ]

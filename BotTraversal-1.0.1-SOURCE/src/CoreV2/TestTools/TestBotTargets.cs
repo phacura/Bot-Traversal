@@ -1,0 +1,244 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Comfort.Common;
+using EFT;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace BotTraversal.CoreV2.TestTools
+{
+    /// <summary>ORBIT's own mover, reached by reflection (no hard dependency).</summary>
+    internal static class OrbitBridge
+    {
+        private static bool resolved;
+        private static Type managerType, urgencyType;
+        private static FieldInfo rosterField, movementField;
+        private static MethodInfo getAgent, moveToByPath;
+        private static PropertyInfo instanceProperty;
+        internal static string Status = "notResolved";
+
+        private static bool Resolve()
+        {
+            if (resolved) return Status == "ok";
+            resolved = true;
+            try
+            {
+                managerType = AccessTools.TypeByName("Orbit.Core.OrbitManager");
+                if (managerType == null) { Status = "orbitNotInstalled"; return false; }
+                instanceProperty = typeof(Singleton<>).MakeGenericType(managerType).GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
+                const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+                rosterField = managerType.GetField("_botRoster", all);
+                movementField = managerType.GetField("MovementSystem", all);
+                if (instanceProperty == null || rosterField == null || movementField == null) { Status = "orbitMembersMissing"; return false; }
+                getAgent = rosterField.FieldType.GetMethod("GetAgent", all, null, new[] { typeof(BotOwner) }, null);
+                moveToByPath = movementField.FieldType.GetMethod("MoveToByPath", all);
+                urgencyType = moveToByPath?.GetParameters().Length >= 7 ? moveToByPath.GetParameters()[6].ParameterType : null;
+                if (getAgent == null || moveToByPath == null || urgencyType == null) { Status = "orbitSignatureMismatch"; return false; }
+                Status = "ok";
+                return true;
+            }
+            catch (Exception e) { Status = "orbitResolveError:" + e.GetType().Name; return false; }
+        }
+
+        /// <summary>ORBIT has an agent for this bot (it controls the bot's movement).</summary>
+        internal static bool HasAgent(BotOwner bot)
+        {
+            if (!Resolve()) return false;
+            try
+            {
+                object manager = instanceProperty.GetValue(null, null);
+                return manager != null && getAgent.Invoke(rosterField.GetValue(manager), new object[] { bot }) != null;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>The real MovementSystem.MoveToByPath(agent, destination, ...). Null when sent, else the reason.</summary>
+        internal static string MoveTo(BotOwner bot, Vector3 destination)
+        {
+            if (!Resolve()) return Status;
+            try
+            {
+                object manager = instanceProperty.GetValue(null, null);
+                if (manager == null) return "orbitManagerNull";
+                object agent = getAgent.Invoke(rosterField.GetValue(manager), new object[] { bot });
+                if (agent == null) return "orbitNoAgentForBot";
+                object movement = movementField.GetValue(manager);
+                // (agent, destination, pose = 1, speed = 1, prone = false, sprint = false, urgency = Medium, styledTravel = false)
+                moveToByPath.Invoke(movement, new object[] { agent, destination, 1f, 1f, false, false, Enum.Parse(urgencyType, "Medium"), false });
+                return null;
+            }
+            catch (Exception e) { return "orbitInvokeError:" + (e.InnerException ?? e).GetType().Name; }
+        }
+    }
+
+    /// <summary>
+    /// RC167: sends test bots to a target the way the movers of other mods do, and records the outcome.
+    ///  - Native: BotOwner.GoToPoint(target) (the vanilla path request).
+    ///  - QB simulation: NavMesh.CalculatePath, then BotMover.GoToByWay(corners, reach) (SPTQuestingBots'
+    ///    BotPathingHelpers). QuestingBots is not installed: this reproduces the call, it is not QuestingBots.
+    ///  - LB simulation: BotOwner.GoToPoint(target, true, -1, false, false) (LootingBots' LootingLogic).
+    ///  - ORBIT: MovementSystem.MoveToByPath through ORBIT's own agent (only when ORBIT controls the bot).
+    /// A run that stops moving is re-issued every 3 s (what a quest or loot task would do) and counted.
+    /// </summary>
+    internal static class TestBotTargets
+    {
+        private sealed class Run
+        {
+            internal BotOwner Bot;
+            internal TestTargetMode Mode;
+            internal Vector3 Target;
+            internal TestToolsPolicy.RunTracker Tracker;
+            internal float NextResend;
+            internal int Resends;
+            internal string PathStatus;
+        }
+
+        private const float ResendSeconds = 3f;
+        private static readonly Dictionary<string, Run> Runs = new Dictionary<string, Run>(StringComparer.Ordinal);
+        private static readonly List<KeyValuePair<string, string>> Finished = new List<KeyValuePair<string, string>>();
+        private static readonly NavMeshPath ScratchPath = new NavMeshPath();
+        internal static int Started, Arrived, TimedOut;
+
+        internal static int Active => Runs.Count;
+
+        internal static void Reset() { Runs.Clear(); Started = 0; Arrived = 0; TimedOut = 0; }
+
+        internal static void Cancel(string profileId, string reason)
+        {
+            if (profileId == null || !Runs.TryGetValue(profileId, out Run r)) return;
+            Finish(profileId, r, reason, Time.time);
+            Runs.Remove(profileId);
+        }
+
+        /// <summary>Send a bot to the target. Null when sent, otherwise the reason it was not.</summary>
+        internal static string SetTarget(BotOwner bot, Vector3 target, TestTargetMode mode, float now)
+        {
+            if (bot == null || bot.IsDead) return "botUnavailable";
+            if (NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) target = hit.position;
+            else return "targetNotOnNavMesh";
+            string status = Issue(bot, target, mode, out string pathStatus);
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.target", bot, new
+            {
+                mode = mode.ToString(), ok = status == null, error = status, pathStatus,
+                from = V(bot.Position), to = V(target),
+                straight = Math.Round(Vector3.Distance(bot.Position, target), 1), orbitAgent = OrbitBridge.HasAgent(bot)
+            });
+            if (status != null) return status;
+            string id = bot.ProfileId;
+            if (Runs.TryGetValue(id, out Run old)) Finish(id, old, "replaced", now);
+            Vector3 p = bot.Position;
+            Runs[id] = new Run
+            {
+                Bot = bot, Mode = mode, Target = target, NextResend = now + ResendSeconds, PathStatus = pathStatus,
+                Tracker = new TestToolsPolicy.RunTracker(now, p.x, p.y, p.z, target.x, target.y, target.z)
+            };
+            Started++;
+            return null;
+        }
+
+        private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus)
+        {
+            pathStatus = null;
+            try
+            {
+                switch (mode)
+                {
+                    case TestTargetMode.Native:
+                        pathStatus = bot.GoToPoint(target, true, -1f, false, true, true, false, false).ToString();
+                        return pathStatus == NavMeshPathStatus.PathInvalid.ToString() ? "pathInvalid" : null;
+                    case TestTargetMode.LootingBotsSim:
+                        pathStatus = bot.GoToPoint(target, true, -1f, false, false, true, false, false).ToString();
+                        return pathStatus == NavMeshPathStatus.PathInvalid.ToString() ? "pathInvalid" : null;
+                    case TestTargetMode.QuestingBotsSim:
+                        if (!NavMesh.CalculatePath(bot.Position, target, NavMesh.AllAreas, ScratchPath)) { pathStatus = "calculateFailed"; return "calculateFailed"; }
+                        pathStatus = ScratchPath.status.ToString();
+                        if (ScratchPath.status == NavMeshPathStatus.PathInvalid || ScratchPath.corners.Length < 2) return "pathInvalid";
+                        bot.Mover.GoToByWay(ScratchPath.corners, 0.5f);
+                        return null;
+                    case TestTargetMode.Orbit:
+                        pathStatus = "orbit";
+                        return OrbitBridge.MoveTo(bot, target);
+                }
+                return "unknownMode";
+            }
+            catch (Exception e) { return "issueException:" + e.GetType().Name; }
+        }
+
+        internal static void Tick(float now)
+        {
+            if (Runs.Count == 0) return;
+            Finished.Clear();
+            foreach (var kv in Runs)
+            {
+                Run r = kv.Value;
+                if (r.Bot == null || r.Bot.IsDead || r.Bot.GetPlayer == null) { Finished.Add(new KeyValuePair<string, string>(kv.Key, "botGone")); continue; }
+                Vector3 p = r.Bot.Position;
+                string end = r.Tracker.Update(now, p.x, p.y, p.z);
+                if (end != null) { Finished.Add(new KeyValuePair<string, string>(kv.Key, end)); continue; }
+                if (now >= r.NextResend)
+                {
+                    r.NextResend = now + ResendSeconds;
+                    bool moving = r.Bot.Mover != null && r.Bot.Mover.IsMoving;
+                    if (!moving)
+                    {
+                        string again = Issue(r.Bot, r.Target, r.Mode, out _);
+                        if (again == null) r.Resends++;
+                    }
+                }
+            }
+            foreach (var done in Finished)
+            {
+                Run r = Runs[done.Key];
+                Finish(done.Key, r, done.Value, now);
+                Runs.Remove(done.Key);
+            }
+        }
+
+        private static void Finish(string id, Run r, string outcome, float now)
+        {
+            if (outcome == "arrived") Arrived++; else if (outcome == "timeout") TimedOut++;
+            Vector3 p = r.Bot != null ? r.Bot.Position : r.Target;
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.result", r.Bot, new
+            {
+                mode = r.Mode.ToString(), outcome,
+                seconds = Math.Round(now - r.Tracker.StartedAt, 1),
+                straight = Math.Round(r.Tracker.InitialDistance, 1), walked = Math.Round(r.Tracker.Walked, 1),
+                stalls = r.Tracker.Stalls, longestStall = Math.Round(r.Tracker.LongestStallAt(now), 1),
+                resends = r.Resends, endDistance = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(r.Target.x, r.Target.z)), 1),
+                timeoutSeconds = Math.Round(r.Tracker.TimeoutSeconds, 0), pathStatus = r.PathStatus,
+                edges = new string[0] // no private link is visible to any bot yet (RC168 adds Walk edges)
+            });
+            TestToolsHost.Notify("Test run " + outcome + ": " + r.Mode + ", " + Math.Round(now - r.Tracker.StartedAt, 0) + " s", outcome != "arrived");
+        }
+
+        /// <summary>Test bots nearest to the camera ray, or the last spawned one, or all.</summary>
+        internal static void Select(TestApplyTo apply, Camera camera, List<BotOwner> into)
+        {
+            into.Clear();
+            var all = new List<BotOwner>();
+            TestBotRoster.Snapshot(all);
+            if (all.Count == 0) return;
+            switch (apply)
+            {
+                case TestApplyTo.AllTestBots: into.AddRange(all); return;
+                case TestApplyTo.LastSpawned:
+                    BotOwner last = TestBotRoster.Get(TestBotRoster.LastSpawnedId);
+                    if (last != null && !last.IsDead) into.Add(last);
+                    return;
+                default:
+                    if (camera == null) return;
+                    Ray ray = camera.ScreenPointToRay(TestToolsHost.AimScreenPoint());
+                    var xs = new float[all.Count]; var ys = new float[all.Count]; var zs = new float[all.Count];
+                    for (int i = 0; i < all.Count; i++) { Vector3 p = all[i].Position + Vector3.up; xs[i] = p.x; ys[i] = p.y; zs[i] = p.z; }
+                    int pick = TestToolsPolicy.PickNearestToRay(xs, ys, zs, all.Count, ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z);
+                    if (pick >= 0) into.Add(all[pick]);
+                    return;
+            }
+        }
+
+        private static object V(Vector3 v) => new { x = Math.Round(v.x, 2), y = Math.Round(v.y, 2), z = Math.Round(v.z, 2) };
+    }
+}

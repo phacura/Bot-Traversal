@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC166f-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC166f.SPT416";
+        internal const string ReleaseMarker = "V2-RC167-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC167.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -193,6 +193,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             }
             return null;
         }
+
+        /// <summary>RC167: Fika's IsServer (null when Fika is not installed or not resolvable).</summary>
+        internal static object FikaIsServer() => ReadFikaIsServer();
 
         private static object ReadFikaIsServer()
         {

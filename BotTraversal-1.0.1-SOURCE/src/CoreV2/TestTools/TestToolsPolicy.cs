@@ -1,0 +1,217 @@
+#nullable disable
+using System;
+using System.Text;
+
+namespace BotTraversal.CoreV2.TestTools
+{
+    /// <summary>How a test bot is sent to its target (F12 "Target Mode").</summary>
+    internal enum TestTargetMode { Native, QuestingBotsSim, LootingBotsSim, Orbit }
+
+    /// <summary>Which test bots the target hotkey applies to (F12 "Apply To").</summary>
+    internal enum TestApplyTo { NearestToCrosshair, LastSpawned, AllTestBots }
+
+    /// <summary>
+    /// RC167 test tools, pure rules (offline-testable, no game types).
+    /// </summary>
+    internal static class TestToolsPolicy
+    {
+        // ---------------- hostility ----------------
+
+        /// <summary>
+        /// Is the relation between two parties forced to "not enemies"? Applies when at least one side is a
+        /// test bot: test bots are friendly-neutral to the player, PIT followers, other test bots and ordinary
+        /// bots in both directions. Infected (ABPS Zombie Survival) are excluded unless
+        /// <paramref name="infectedFriendly"/> is on.
+        /// </summary>
+        internal static bool ForceFriendly(bool aIsTest, bool bIsTest, bool aIsInfected, bool bIsInfected, bool infectedFriendly)
+        {
+            if (!aIsTest && !bIsTest) return false;
+            if (aIsTest && bIsTest) return true;
+            bool otherInfected = aIsTest ? bIsInfected : aIsInfected;
+            return !otherInfected || infectedFriendly;
+        }
+
+        /// <summary>Roles whose name starts with "infected" are ABPS / seasonal zombies.</summary>
+        internal static bool IsInfectedRole(string roleName)
+            => !string.IsNullOrEmpty(roleName) && roleName.StartsWith("infected", StringComparison.OrdinalIgnoreCase);
+
+        // ---------------- spawn point ----------------
+
+        internal const float SpawnNavMeshRadius = 2.0f, SpawnMaxHeightDifference = 2.0f;
+
+        /// <summary>
+        /// The physical hit point under the cursor is moved to the NavMesh. Accepted when the NavMesh point is
+        /// within 2 m of the hit (planar and vertical separately), so a click on a roof, a wall or the far side
+        /// of a fence does not put a bot somewhere unreachable.
+        /// </summary>
+        internal static bool AcceptSpawnPoint(float hitY, float navY, float planarDistance)
+            => planarDistance <= SpawnNavMeshRadius && Math.Abs(navY - hitY) <= SpawnMaxHeightDifference;
+
+        // ---------------- crosshair selection ----------------
+
+        internal const float PickMaxAlong = 200f, PickMaxPerpendicular = 8f;
+
+        /// <summary>
+        /// Perpendicular distance from a point to the camera ray. <paramref name="along"/> is the distance
+        /// along the ray (negative: behind the camera).
+        /// </summary>
+        internal static float RayDistance(float ox, float oy, float oz, float dx, float dy, float dz, float px, float py, float pz, out float along)
+        {
+            float dm = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (dm < 1e-6f) { along = 0f; return float.MaxValue; }
+            dx /= dm; dy /= dm; dz /= dm;
+            float rx = px - ox, ry = py - oy, rz = pz - oz;
+            along = rx * dx + ry * dy + rz * dz;
+            float cx = rx - dx * along, cy = ry - dy * along, cz = rz - dz * along;
+            return (float)Math.Sqrt(cx * cx + cy * cy + cz * cz);
+        }
+
+        /// <summary>
+        /// Index of the point nearest to the camera ray (in front of the camera, within 200 m along the ray and
+        /// 8 m off it), or -1. A closer perpendicular wins; ties go to the nearer one along the ray.
+        /// </summary>
+        internal static int PickNearestToRay(float[] xs, float[] ys, float[] zs, int count,
+            float ox, float oy, float oz, float dx, float dy, float dz)
+        {
+            int best = -1;
+            float bestPerp = float.MaxValue, bestAlong = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                float perp = RayDistance(ox, oy, oz, dx, dy, dz, xs[i], ys[i], zs[i], out float along);
+                if (along <= 0f || along > PickMaxAlong || perp > PickMaxPerpendicular) continue;
+                if (perp < bestPerp - 1e-3f || (Math.Abs(perp - bestPerp) <= 1e-3f && along < bestAlong))
+                {
+                    best = i; bestPerp = perp; bestAlong = along;
+                }
+            }
+            return best;
+        }
+
+        // ---------------- role names ----------------
+
+        /// <summary>
+        /// Friendly list label for a WildSpawnType name. Known roles get a readable name; anything else (the
+        /// custom values of BlackDiv, RUAF, UNTAR and other mods are enum values added at run time) keeps its
+        /// own name, split into words, and is marked as custom when its numeric value is above the vanilla range.
+        /// </summary>
+        internal static string RoleDisplayName(string enumName, long value, long lastVanillaValue)
+        {
+            if (string.IsNullOrEmpty(enumName)) return "?";
+            string known = KnownRoleName(enumName);
+            string text = known ?? Prettify(enumName);
+            return value > lastVanillaValue ? text + " (" + enumName + ", custom)" : text + " (" + enumName + ")";
+        }
+
+        private static string KnownRoleName(string name)
+        {
+            switch (name)
+            {
+                case "assault": return "Scav";
+                case "marksman": return "Scav Sniper";
+                case "cursedAssault": return "Cursed Scav";
+                case "assaultGroup": return "Scav Group";
+                case "pmcBEAR": return "PMC BEAR";
+                case "pmcUSEC": return "PMC USEC";
+                case "pmcBot": return "Raider";
+                case "exUsec": return "Rogue";
+                case "bossBully": return "Reshala";
+                case "bossGluhar": return "Gluhar";
+                case "bossKilla": return "Killa";
+                case "bossKojaniy": return "Shturman";
+                case "bossSanitar": return "Sanitar";
+                case "bossTagilla": return "Tagilla";
+                case "bossKnight": return "Goon Knight";
+                case "bossZryachiy": return "Zryachiy";
+                case "bossBoar": return "Kaban";
+                case "bossKolontay": return "Kolontay";
+                case "followerBully": return "Reshala Guard";
+                case "sectantWarrior": return "Cultist";
+                case "sectantPriest": return "Cultist Priest";
+                case "infectedAssault": return "Infected";
+                case "infectedPmc": return "Infected PMC";
+                case "infectedCivil": return "Infected Civilian";
+                case "infectedLaborant": return "Infected Laborant";
+                case "infectedTagilla": return "Infected Tagilla";
+                case "shooterBTR": return "BTR Gunner";
+                default: return null;
+            }
+        }
+
+        private static string Prettify(string name)
+        {
+            var sb = new StringBuilder(name.Length + 4);
+            for (int i = 0; i < name.Length; i++)
+            {
+                char c = name[i];
+                if (i == 0) sb.Append(char.ToUpperInvariant(c));
+                else
+                {
+                    if (char.IsUpper(c) && (char.IsLower(name[i - 1]) || (i + 1 < name.Length && char.IsLower(name[i + 1])))) sb.Append(' ');
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString();
+        }
+
+        // ---------------- run tracking ----------------
+
+        /// <summary>One send-to-target run of a test bot (arrival, time and stalls).</summary>
+        internal sealed class RunTracker
+        {
+            internal const float ArriveRadius = 2.0f, ArriveHeight = 2.5f;
+            internal const float StallWindowSeconds = 8f, StallProgressMetres = 1.0f;
+            internal const float MinTimeoutSeconds = 45f, TimeoutPerMetre = 4f, MaxTimeoutSeconds = 600f;
+
+            internal readonly float StartedAt;
+            internal readonly float TargetX, TargetY, TargetZ;
+            internal readonly float InitialDistance, TimeoutSeconds;
+            internal float Walked, LastX, LastZ, LongestStall;
+            internal int Stalls;
+            internal bool Stalled;
+            private float windowStart, windowX, windowZ, stallStart;
+
+            internal RunTracker(float now, float x, float y, float z, float tx, float ty, float tz)
+            {
+                StartedAt = now; LastX = x; LastZ = z; TargetX = tx; TargetY = ty; TargetZ = tz;
+                windowStart = now; windowX = x; windowZ = z;
+                InitialDistance = Planar(x, z, tx, tz);
+                TimeoutSeconds = Math.Min(MaxTimeoutSeconds, Math.Max(MinTimeoutSeconds, TimeoutPerMetre * InitialDistance));
+            }
+
+            /// <summary>Feed the bot's position; returns "arrived", "timeout" or null while the run continues.</summary>
+            internal string Update(float now, float x, float y, float z)
+            {
+                Walked += Planar(LastX, LastZ, x, z);
+                LastX = x; LastZ = z;
+                if (Planar(x, z, TargetX, TargetZ) <= ArriveRadius && Math.Abs(y - TargetY) <= ArriveHeight)
+                    return "arrived";
+                if (now - StartedAt > TimeoutSeconds) return "timeout";
+                if (Planar(x, z, windowX, windowZ) >= StallProgressMetres)
+                {
+                    if (Stalled)
+                    {
+                        Stalled = false;
+                        LongestStall = Math.Max(LongestStall, now - stallStart);
+                    }
+                    windowStart = now; windowX = x; windowZ = z;
+                }
+                else if (!Stalled && now - windowStart >= StallWindowSeconds)
+                {
+                    Stalled = true;
+                    stallStart = windowStart;
+                    Stalls++;
+                }
+                return null;
+            }
+
+            /// <summary>Longest stall including one still in progress.</summary>
+            internal float LongestStallAt(float now) => Stalled ? Math.Max(LongestStall, now - stallStart) : LongestStall;
+
+            private static float Planar(float ax, float az, float bx, float bz)
+            {
+                float dx = ax - bx, dz = az - bz;
+                return (float)Math.Sqrt(dx * dx + dz * dz);
+            }
+        }
+    }
+}

@@ -1,6 +1,116 @@
-# Bot Traversal 1.0.1 / RC166f：Core v2 骨架（觀察模式）＋團體讓位
+# Bot Traversal 1.0.1 / RC167：F12 測試工具（測試 Bot）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC165f 的全部內容（碰撞讓位的完整說明在 git 歷史的 `START_HERE_RC165_1.0.1_zh-TW.md`）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC166f 的全部內容（RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半；RC165 的完整說明在 git 歷史）。
+
+## RC166f 實機結果（`20261111-223007-091-bigmap-g2`）
+
+你回報沒有太大問題。log 確認：
+
+| 項目 | RC166e | RC166f |
+|---|---:|---:|
+| 8 秒以上卡住 | 0 | 0 |
+| 找不到位置 | 71 | 20 |
+| 和你接觸最長 | 3.9 秒 | 1.8 秒 |
+| 外洩 | 0 | 0 |
+
+- 讓位後停留 53 次，拒絕了 128 次 PIT 把隊友拉回你身邊的指令；BT 自己的跟隨路徑在停留中朝你走的次數是 **0**，所以不需要攔截 BT 自己的路徑。
+- 隊友之間最長的一次接觸是 5.1 秒（Ghost 和 Knight，168 秒），發生在你手動集合傳送之後，兩隻都不在讓位狀態，屬於傳送後落點重疊，沒有再追查。
+- 這一版沒有改動隊友的行為。
+
+## RC167：F12 測試工具
+
+**目的：** 讓不是 PIT 隊友的 Bot 可以在可控的情況下測試。之後 RC168 起的每一個 Traversal 動作都要靠它驗收。這一版**沒有改變任何 Bot 的行為**，所有工具預設關閉。
+
+### 安裝（三個東西，後兩個選用）
+
+1. **客戶端：** 關閉遊戲，用 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋 `BepInEx/plugins/BotTraversal/BotTraversal.dll`。
+2. **BT server 元件（產生測試 Bot 需要）：** 把整個 `BotTraversalServer/dist/BotTraversalServer` 資料夾複製到 `SPT_Runtime/user/mods/`，重新啟動 SPT server。啟動時 server 視窗會出現 `[Bot Traversal] Test bot route ready: /bottraversal/testbot/generate`。沒有看到這一行，產生測試 Bot 會失敗並顯示原因。
+3. **ABPS R5（選用）：** 用 `ABPS-2.1.0-SPT4.1.6-Source-Port-R5-BAT.zip` 重新建置並安裝 ABPS 客戶端。只新增一個公開的豁免 API，其他和 R4 相同；沒有安裝也可以用（見下方）。
+
+### F12「Bot Traversal Test Tools」
+
+| 選項 | 預設 | 說明 |
+|---|---|---|
+| 01 啟用測試工具 | 關 | 關閉時所有快捷鍵都不動作，也不會產生任何開銷。 |
+| 02 測試Bot種類 | Scav (assault) | 下拉列出遊戲內所有 `WildSpawnType`，附易讀名稱；BlackDiv、RUAF、UNTAR 等自訂角色會標示 `custom`。 |
+| 03 測試Bot難度 | normal | 產生的 profile 難度。 |
+| 04 ORBIT接管 | 關 | 開啟時這次產生記為 ORBIT 測試；ORBIT 是否接管這隻 Bot 由 ORBIT 自己的角色設定決定，`test.target` 事件的 `orbitAgent` 欄位會記錄結果。 |
+| 05 產生快捷鍵 | 小鍵盤 7 | 在準星所指的地面（移到 2m 內的 NavMesh 點）產生一隻測試 Bot。 |
+| 06 目標模式 | Native | Native：`BotOwner.GoToPoint`。QuestingBotsSim：`NavMesh.CalculatePath` 後呼叫 `Mover.GoToByWay(corners, 0.5)`（QuestingBots 的呼叫方式，只是模擬）。LootingBotsSim：`GoToPoint(目的地, true, -1, false, false)`（LootingBots 的呼叫方式，只是模擬）。Orbit：ORBIT 自己的 `MovementSystem.MoveToByPath`。 |
+| 07 套用對象 | 準星最近的 | 準星最近的測試 Bot／最後產生的／全部測試 Bot。 |
+| 08 目標快捷鍵 | 小鍵盤 8 | 把準星所指的地面設為選定測試 Bot 的目標。 |
+| 09 清除快捷鍵 | 小鍵盤 9 | 移除全部測試 Bot。 |
+| 10 對感染者友好 | 開 | 測試 Bot 和 ABPS 殭屍（infected）互不視為敵人；關閉後殭屍會攻擊測試 Bot。 |
+
+- 只在 Fika host（或沒有 Fika 的單機）啟用。Fika client 按快捷鍵只會看到一則提示。
+- 每個失敗都會顯示畫面通知，並寫成事件，不會靜默失敗。
+
+### 測試 Bot 怎麼產生（為什麼要 server 元件）
+
+- ABPS 殭屍模式在 server 端攔截 `BotController.Generate`，只留下 infected 角色；一般的產生請求會被濾掉。
+- BT server 元件另外提供 `/bottraversal/testbot/generate`，直接呼叫 `BotController.GenerateBotWaves`（`Generate` 裡真正產生 Bot 的那個受保護方法），ABPS 的攔截碰不到它。回傳格式和 `/client/game/bot/generate` 相同。
+- 客戶端用這個 profile 建立 `BotCreationData`，再用 `BotSpawner.SpawnBotsInZoneOnPositions` 在你指定的點位產生。所以殭屍模式開或關都一樣。
+- 這個產生路徑直接指定點位，不經過 ABPS 的 `TryToSpawnInZone` 上限判斷；遊戲本身的 Bot 總數上限是否還會擋住，要實機確認。
+
+### 友好中立
+
+- 測試 Bot 的 profile id 在產生當下就登記（敵我判斷在建立 Bot 的過程中就會執行）。
+- 對 `BotsGroup.IsPlayerEnemy`、`AddEnemy`、`CheckAndAddEnemy` 加上最高優先權的 prefix：只要任一方是測試 Bot，就回報「不是敵人」，也不加入敵人名單。雙向，對象包含你、PIT 隊友、其他測試 Bot 與一般 Bot。沒有測試 Bot 時，這些檢查完全不變。
+- 測試 Bot 不加入 PIT 小隊。
+
+### 防止被 ABPS 清掉
+
+- ABPS 的「遠距離清除」（Enable Despawning）會清掉距離玩家太遠的 Scav／PMC。
+- 有 R5：BT 呼叫 `AbpsExternalExemptions.Register(profileId)`（反射，沒有建置時相依）。
+- 沒有 R5：BT 自己在 ABPS 的 `AttemptToDespawnBot` 前加一個 prefix，同樣不清掉測試 Bot。
+- `test.spawn` 事件的 `abpsExemptionApi` 欄位記錄是哪一種。
+
+### 觀測事件
+
+| 事件 | 內容 |
+|---|---|
+| `test.spawn` | 是否成功、角色、位置、所在 zone、暱稱、失敗原因 |
+| `test.target` | 目標模式、起點、終點、直線距離、路徑狀態、ORBIT 是否有 agent、失敗原因 |
+| `test.result` | 是否抵達（arrived／timeout／botGone／replaced／cleared）、耗時、直線距離、實際走的距離、停頓次數與最長停頓（8 秒內不到 1m 算一次）、重新下達次數 |
+| `test.clear` | 移除數量 |
+
+- 抵達的判定：水平距離 2m 內、高度差 2.5m 內。逾時：每公尺 4 秒，最少 45 秒、最多 600 秒。
+- 測試 Bot 停下時，每 3 秒重新下達一次同樣的目標（任務或拾取邏輯會做的事），次數記在 `resends`。
+- 8 秒保證（看門狗）和傳送救援目前只套用在 PIT 隊友。測試 Bot 只記錄停頓，不會被傳送。
+- `edges` 欄位目前是空的：這一版沒有任何 Bot 看得到私有 link，RC168 才開始。
+
+### 離線驗證
+
+- 正式程式 0 錯誤。
+- 新增 `QA/RC167/Tests`，共 38 項：敵我規則的真值表（含感染者開關）、生成點接受條件、準星選取（射線距離、背後與過遠的排除、平手）、角色名稱（含自訂角色）、抵達／逾時／停頓的追蹤。
+- BT server 元件 `BotTraversalServer` 在這台機器上用 SPT 4.1.6 的 server DLL 編譯通過（0 錯誤）。
+- ABPS R5 客戶端用 SPT 4.1.6 的遊戲 DLL 編譯通過（0 錯誤）。
+- 完整 `QA/Run-CorridorQA.ps1` 的結果見提交訊息。
+- **沒有在遊戲或 server 中執行。**
+
+### 還沒有實機確認的項目
+
+1. server 元件的路由是否正常回應，以及 `GenerateBotWaves` 這個受保護方法在 SPT 4.1.6 上以反射呼叫的結果。
+2. 客戶端用 `ClientBackendSession.Send` 讀取回應、並用 `SpawnBotsInZoneOnPositions` 產生 Bot 的流程。
+3. SAIN 對測試 Bot 的敵人判斷是否被上面的三個 prefix 完全擋住（驗收：測試 Bot 10 分鐘內沒有攻擊你或隊友，也沒有被攻擊）。
+4. ORBIT 是否會接管測試 Bot（由 ORBIT 的角色設定決定）。
+5. Adaptive Bot Culling 會不會在遠距離時停用測試 Bot 的 AI（這個沒有豁免機制）。
+
+### 實機驗收
+
+1. 啟用後，在準星對準的地面按小鍵盤 7：畫面出現「Test bot spawned」，並有 `test.spawn ok=true`。
+2. 殭屍模式開與關，都能產生原生角色、BlackDiv、RUAF、UNTAR 各至少一種。
+3. 測試 Bot 10 分鐘內沒有攻擊你或隊友，也沒有被攻擊；離你很遠時沒有被 ABPS 清掉。
+4. 四種目標模式（Native、QuestingBotsSim、LootingBotsSim、Orbit）都能讓測試 Bot 走到 100m 外的目標（`test.result outcome=arrived`）。Orbit 需要 ORBIT 接管的 Bot，否則 `test.target` 會記錄 `orbitNoAgentForBot`。
+5. Fika client 按快捷鍵只會看到提示，沒有任何動作。
+6. 小鍵盤 9 能清除全部測試 Bot。
+7. 開「03 Debug Logging」跑一局，把 JSONL 和 `LogOutput.log` 給我。
+
+### 下一版
+
+**RC168：Agent、移動寫入、Walk 執行器。** 第一次讓測試 Bot 真的使用私有 link（只有測試 Bot、只有 WalkThrough 與 PhysicalCorridor）。建議使用 Opus 5.5、effort high。
+
+# 以下是 RC166 以前仍然有效的內容
 
 ## RC166f：整排同時後退，讓位後不再靠近
 
@@ -362,4 +472,4 @@
 
 關閉遊戲，用 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋 `BepInEx/plugins/BotTraversal/BotTraversal.dll`，保留設定與 `Data/Learning`。
 
-公開版本 **1.0.1**；組件／檔案版本 `1.0.1.0`；啟動標記 `V2-RC166f-SPT416`；詳細版本 `1.0.1+RC166f.SPT416`。
+公開版本 **1.0.1**；組件／檔案版本 `1.0.1.0`；啟動標記 `V2-RC167-SPT416`；詳細版本 `1.0.1+RC167.SPT416`。

@@ -1,0 +1,232 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using BepInEx.Configuration;
+using Comfort.Common;
+using EFT;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace BotTraversal.CoreV2.TestTools
+{
+    /// <summary>F12 "Test Tools" options (bound by the plugin).</summary>
+    internal sealed class TestToolsOptions
+    {
+        internal ConfigEntry<bool> Enabled;
+        internal ConfigEntry<string> Role;
+        internal ConfigEntry<BotDifficulty> Difficulty;
+        internal ConfigEntry<bool> OrbitTakeover;
+        internal ConfigEntry<KeyboardShortcut> SpawnKey, TargetKey, ClearKey;
+        internal ConfigEntry<TestTargetMode> TargetMode;
+        internal ConfigEntry<TestApplyTo> ApplyTo;
+        internal ConfigEntry<bool> InfectedFriendly;
+    }
+
+    /// <summary>
+    /// RC167: F12 test tools. Spawn a friendly-neutral test bot of any WildSpawnType under the crosshair, send test
+    /// bots to a target (native / QuestingBots simulation / LootingBots simulation / ORBIT), clear them.
+    /// Host or single player only; nothing runs unless "01 Enable" is on. Every failure is reported on screen and
+    /// as a test.spawn / test.target / test.result event; the tools never touch PIT followers.
+    /// </summary>
+    internal static class TestToolsHost
+    {
+        internal static TestToolsOptions Options;
+        private static bool hostChecked, isHost;
+        private static float nextHostCheck;
+        private static bool clientNoticeShown;
+        private static readonly List<BotOwner> Scratch = new List<BotOwner>();
+        private static readonly List<BotOwner> Selected = new List<BotOwner>();
+        private const long LastVanillaRole = 999;
+
+        // ---------------- options ----------------
+
+        /// <summary>Dropdown labels for every WildSpawnType (custom roles of BlackDiv, RUAF, UNTAR... included).</summary>
+        internal static List<string> RoleLabels()
+        {
+            var labels = new List<string>();
+            try
+            {
+                foreach (WildSpawnType value in Enum.GetValues(typeof(WildSpawnType)))
+                {
+                    string name = value.ToString();
+                    if (int.TryParse(name, out _)) continue; // unnamed value
+                    labels.Add(TestToolsPolicy.RoleDisplayName(name, (long)(int)value, LastVanillaRole));
+                }
+            }
+            catch { }
+            labels.Sort(StringComparer.OrdinalIgnoreCase);
+            if (labels.Count == 0) labels.Add(TestToolsPolicy.RoleDisplayName("assault", 0, LastVanillaRole));
+            return labels;
+        }
+
+        /// <summary>"Scav (assault)" -> assault.</summary>
+        internal static bool TryParseRole(string label, out WildSpawnType role)
+        {
+            role = WildSpawnType.assault;
+            if (string.IsNullOrEmpty(label)) return false;
+            int open = label.LastIndexOf('('), close = label.LastIndexOf(')');
+            if (open < 0 || close <= open) return Enum.TryParse(label, true, out role);
+            string name = label.Substring(open + 1, close - open - 1);
+            int comma = name.IndexOf(',');
+            if (comma >= 0) name = name.Substring(0, comma);
+            return Enum.TryParse(name.Trim(), true, out role);
+        }
+
+        internal static string DefaultRoleLabel() => TestToolsPolicy.RoleDisplayName("assault", (long)(int)WildSpawnType.assault, LastVanillaRole);
+
+        // ---------------- gating ----------------
+
+        /// <summary>Fika host, or no Fika at all (single player). Re-read every 5 s.</summary>
+        private static bool IsHostOrSingle()
+        {
+            float now = Time.unscaledTime;
+            if (hostChecked && now < nextHostCheck) return isHost;
+            hostChecked = true;
+            nextHostCheck = now + 5f;
+            object fika = global::BotTraversal.CoreV2.Diagnostics.DiagnosticsSession.FikaIsServer();
+            isHost = fika == null || (fika is bool b && b);
+            return isHost;
+        }
+
+        // ---------------- per-frame ----------------
+
+        internal static void Reset()
+        {
+            TestBotRoster.Clear();
+            TestBotSpawner.Reset();
+            TestBotTargets.Reset();
+            clientNoticeShown = false;
+        }
+
+        internal static void Tick(GameWorld world)
+        {
+            if (Options == null) return;
+            bool enabled = Options.Enabled.Value;
+            TestBotHostility.InfectedFriendly = Options.InfectedFriendly.Value;
+            if (!enabled)
+            {
+                if (TestBotRoster.Any || TestBotSpawner.Busy) Reset();
+                return;
+            }
+            if (!IsHostOrSingle())
+            {
+                if (!clientNoticeShown)
+                {
+                    clientNoticeShown = true;
+                    Notify("Bot Traversal test tools work only for the Fika host (or single player).", true);
+                }
+                return;
+            }
+            float now = Time.time;
+            try
+            {
+                if (Options.SpawnKey.Value.IsDown()) OnSpawnKey(world);
+                if (Options.TargetKey.Value.IsDown()) OnTargetKey(world);
+                if (Options.ClearKey.Value.IsDown()) OnClearKey();
+                TestBotSpawner.Tick(Time.unscaledTime);
+                TestBotTargets.Tick(now);
+            }
+            catch (Exception e) { Core.Logger.Instance?.LogError("[BT][TestTools] tick: " + e); }
+        }
+
+        // ---------------- keys ----------------
+
+        private static void OnSpawnKey(GameWorld world)
+        {
+            if (!TryParseRole(Options.Role.Value, out WildSpawnType role)) { Notify("Test bot: unknown role '" + Options.Role.Value + "'", true); return; }
+            Vector3? point = TestBotSpawner.PickSpawnPoint(CurrentCamera(), out string error);
+            if (point == null) { Notify("Test bot: no spawn point (" + error + "). Aim at the ground.", true); return; }
+            string source = Options.OrbitTakeover.Value ? "orbit" : "native";
+            string failed = TestBotSpawner.Request(role, Options.Difficulty.Value, point.Value, source);
+            if (failed != null) { Notify("Test bot request failed: " + failed, true); return; }
+            Notify("Requesting test bot: " + role + " ...", false);
+        }
+
+        private static void OnTargetKey(GameWorld world)
+        {
+            Camera camera = CurrentCamera();
+            if (camera == null) return;
+            Ray ray = camera.ScreenPointToRay(AimScreenPoint());
+            if (!Physics.Raycast(ray, out RaycastHit hit, 400f, LayersMaskController.HighPolyWithTerrainMask)) { Notify("Target: aim at the ground.", true); return; }
+            TestBotTargets.Select(Options.ApplyTo.Value, camera, Selected);
+            if (Selected.Count == 0) { Notify("Target: no test bot selected (" + Options.ApplyTo.Value + ").", true); return; }
+            int sent = 0; string firstError = null;
+            float now = Time.time;
+            foreach (BotOwner bot in Selected)
+            {
+                string error = TestBotTargets.SetTarget(bot, hit.point, Options.TargetMode.Value, now);
+                if (error == null) sent++; else if (firstError == null) firstError = error;
+            }
+            Notify("Target (" + Options.TargetMode.Value + "): " + sent + "/" + Selected.Count + " sent" + (firstError != null ? " - " + firstError : ""), sent == 0);
+        }
+
+        private static void OnClearKey()
+        {
+            TestBotRoster.Snapshot(Scratch);
+            int removed = 0;
+            BotsController controller = (Singleton<IBotGame>.Instance)?.BotsController;
+            foreach (BotOwner bot in Scratch)
+            {
+                TestBotTargets.Cancel(bot.ProfileId, "cleared");
+                if (Despawn(controller, bot)) removed++;
+                TestBotRoster.Remove(bot.ProfileId);
+            }
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.clear", null, new { removed, listed = Scratch.Count });
+            Notify("Test bots removed: " + removed, false);
+        }
+
+        /// <summary>The same sequence ABPS uses to despawn a bot.</summary>
+        private static bool Despawn(BotsController controller, BotOwner bot)
+        {
+            try
+            {
+                var gameWorld = Singleton<GameWorld>.Instance;
+                var effects = Singleton<Systems.Effects.Effects>.Instance?.EffectsCommutator;
+                Player player = bot.GetPlayer;
+                if (gameWorld == null || player == null) return false;
+                effects?.StopBleedingForPlayer(player);
+                gameWorld.UnregisterPlayer(bot);
+                gameWorld.UnregisterPlayer(player);
+                bot.Deactivate();
+                bot.Dispose();
+                controller?.BotDied(bot);
+                controller?.DestroyInfo(player);
+                UnityEngine.Object.DestroyImmediate(bot.gameObject);
+                UnityEngine.Object.Destroy(bot);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Core.Logger.Instance?.LogWarning("[BT][TestTools] despawn failed: " + e.Message);
+                return false;
+            }
+        }
+
+        // ---------------- helpers ----------------
+
+        internal static Camera CurrentCamera()
+        {
+            Camera main = Camera.main;
+            if (main != null && main.enabled) return main;
+            foreach (Camera c in Camera.allCameras)
+                if (c != null && c.enabled && c.name.IndexOf("FPS", StringComparison.OrdinalIgnoreCase) >= 0) return c;
+            return main;
+        }
+
+        /// <summary>Screen centre while the cursor is locked (in raid), the mouse position otherwise.</summary>
+        internal static Vector3 AimScreenPoint()
+            => Cursor.lockState == CursorLockMode.Locked ? new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 0f) : (Vector3)Input.mousePosition;
+
+        internal static void Notify(string message, bool warning)
+        {
+            try
+            {
+                Core.Logger.Instance?.LogInfo("[BT][TestTools] " + message);
+                if (warning) EFT.Communications.NotificationManager.DisplayWarningNotification("[BT] " + message);
+                else EFT.Communications.NotificationManager.DisplayMessageNotification("[BT] " + message);
+            }
+            catch { /* the log line above is enough when the notification UI is not available */ }
+        }
+    }
+}

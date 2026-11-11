@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC166f
+# Bot Traversal 1.0.1 / RC167
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC167：** F12 測試工具：在準星位置產生任何 `WildSpawnType` 的測試 Bot（含 BlackDiv、RUAF、UNTAR），指定目標（原生／QuestingBots 模擬／LootingBots 模擬／ORBIT），一鍵清除。測試 Bot 與玩家、隊友、一般 Bot 互不敵對，不被 ABPS 清掉。需要新的 BT server 元件（`BotTraversalServer`，繞過 ABPS 殭屍模式的產生過濾）；ABPS R5 提供豁免 API（選用）。只在 Fika host 啟用，預設關閉，沒有改變任何 Bot 的行為。
 
 **RC166f：** 團體讓位改成整體同時規劃：狹窄處整排隊友會同時往後退，不用互相等；還在讓位中的隊友也一起重新規劃。讓位後隊友會停在原地，不會被 PIT 的跟隨位置拉回你身邊，等你移動超過 2m 才恢復一般跟隨。
 
@@ -12,7 +14,7 @@
 
 **RC166b：** 團體讓位：所有需要移動的隊友一起規劃位置與路徑，最終位置彼此至少 0.9m，擋路的閒置隊友會先讓開，不會互相推擠，也不會推不能移動的隊友。新增隊友之間的接觸記錄。
 
-**RC166：** Core v2 骨架（觀察模式）。把學到的 Traversal edge 發布成私有 NavMesh link，但沒有任何 Bot 看得到，行為不變。BT 只量測隊友若能使用 link 時路徑會怎麼變，並監看外洩（一出現就撤銷全部 link）。F12 新增「08 私有 NavMesh Link」。詳見 `START_HERE_RC166_1.0.1_zh-TW.md`。
+**RC166：** Core v2 骨架（觀察模式）。把學到的 Traversal edge 發布成私有 NavMesh link，但沒有任何 Bot 看得到，行為不變。BT 只量測隊友若能使用 link 時路徑會怎麼變，並監看外洩（一出現就撤銷全部 link）。F12 新增「08 私有 NavMesh Link」。詳見 `START_HERE_RC167_1.0.1_zh-TW.md`。
 
 **RC165f：** 移動中的隊友在 1.3m 內仍朝你靠近時也會讓開；每次和你身體接觸都會記錄原因（`yield.contact`）。
 
@@ -48,4 +50,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC166f-SPT416；詳細版本 1.0.1+RC166f.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC167-SPT416；詳細版本 1.0.1+RC167.SPT416。

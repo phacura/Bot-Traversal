@@ -34,7 +34,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             "capabilityNoAttemptStaging", "capabilityNoAttemptReleasedToFollow", "capabilityWalkThroughWallSlide", "capabilityWalkThroughInitialOverlapIgnored",
             "capabilityPortalQueueHeadClearedEarly", "capabilityPortalQueueHeadBodyBlocked", "capabilityReleasedFollowStuckTeleport", "capabilityReleasedFollowRecovered", "motion.carry",
             "v2.watchdog", "v2.watchdog.cleared", "navlink.probe", "perf.frame", "link.gate.stats",
-            "yield.start", "yield.end", "yield.noSpot", "yield.playerBlocked", "yield.contact", "yield.contactFollowers", "yield.group", "yield.rest",
+            "yield.start", "yield.end", "yield.noSpot", "yield.playerBlocked", "yield.contact", "yield.contactFollowers", "yield.group", "yield.rest", "test.spawn", "test.target", "test.result", "test.clear",
             "link.import", "link.validate", "link.publish", "link.revoke", "link.leak", "link.shadow", "link.shadow.summary", "navmesh.agents"
         };
 
