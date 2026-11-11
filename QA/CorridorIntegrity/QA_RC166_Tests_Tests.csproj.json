@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 45,
+  "checks": 56,
   "cases": [
     "MiniJson numbers and arrays",
     "MiniJson strings, escapes, bool, null",
@@ -46,7 +46,18 @@
     "a busy teammate is never pushed: the path through it is refused and the side spot is used",
     "paths that would cross are avoided when a nearly as cheap option exists",
     "a stuck teammate is not run over: the only path through it is refused",
-    "no conflict: the group stays put"
+    "no conflict: the group stays put",
+    "RC166c: an idle teammate standing on the only spot is recruited, not a reason to refuse",
+    "RC166c: single-file lane - both the follower and the one behind it get spots",
+    "RC166c: the one behind moves further down the lane, spots stay 0.9 m apart",
+    "RC166c: overlapping pair - the teammate on the spot behind steps back first, the other stays",
+    "RC166c: a teammate without any option of its own is not recruited (spotNearFixed)",
+    "RC166c: no reason is reported for followers that got a spot or did not need one",
+    "RC166c: a long queue never ends with two final spots closer than 0.9 m",
+    "RC166c: walk-ahead must reach just past the player\u0027s sweep",
+    "RC166c: straight down the lane away from the player is accepted",
+    "RC166c: a walk-ahead path that turns back past the player is refused",
+    "RC166c: stopping inside the player\u0027s sweep is refused"
   ],
   "physicsSimulated": false,
   "scope": "RC166 importer, publishing rules, gate, visibility, matching, physical leak rule",

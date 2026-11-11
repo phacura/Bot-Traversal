@@ -128,6 +128,62 @@ Check(!LinkRules.IsPhysicalLeak(10f, 3f, float.PositiveInfinity), "no NavMesh co
     // 6. no conflict at all: nothing moves
     var plan6 = GroupYieldPlanner.Assign(new[] { Ag(0, 0, false, true, 3f) }, 1, Array.Empty<GroupYieldPlanner.Option>(), 0, Array.Empty<float>(), Array.Empty<float>());
     Check(!plan6.Moves[0] && plan6.Chosen[0] < 0, "no conflict: the group stays put");
+
+    // ---------- RC166c ----------
+    // 7. RC166b raid, counter 161-173 s: player at z=0.75, A touching it at 0, B idle 0.74 m behind A.
+    //    A's only spots (1.0 / 1.8 m down the lane) sit on B; RC166b refused them all (A stood 11 s).
+    //    B must be recruited and moved further down first.
+    px.Clear(); pz.Clear();
+    var agents7 = new[] { Ag(0, 0, true, true, 0.75f), Ag(0, -0.74f, false, true, 1.49f) };
+    var opts7 = new[] { Opt(0, 0, 0, 0, -1.0f, 1.0f), Opt(0, 0, 0, 0, -1.8f, 1.8f), Opt(1, 0, -0.74f, 0, -2.0f, 1.3f), Opt(1, 0, -0.74f, 0, -2.8f, 2.1f) };
+    var plan7 = GroupYieldPlanner.Assign(agents7, 2, opts7, 4, px.ToArray(), pz.ToArray());
+    Check(plan7.Moves[1] && plan7.BlockersAdded == 1, "RC166c: an idle teammate standing on the only spot is recruited, not a reason to refuse");
+    Check(plan7.Chosen[0] >= 0 && plan7.Chosen[1] >= 0, "RC166c: single-file lane - both the follower and the one behind it get spots");
+    var a7 = opts7[plan7.Chosen[0]]; var b7 = opts7[plan7.Chosen[1]];
+    Check(MathF.Abs(a7.Z - b7.Z) >= GroupYieldPlanner.SpotSeparation && b7.Z < a7.Z, "RC166c: the one behind moves further down the lane, spots stay 0.9 m apart");
+
+    // 8. RC166b raid 250-259 s: A and L overlapping (0.39 m), K 1.4 m away; A must move away from L.
+    px.Clear(); pz.Clear();
+    var agents8 = new[] { Ag(0, 0, true, true, 1.2f), Ag(0.07f, 0.38f, false, true, 1.0f), Ag(-0.18f, -1.37f, false, true, 2.9f) };
+    var opts8 = new[] { Opt(0, 0, 0, -0.1f, -1.0f, 1.0f), Opt(2, -0.18f, -1.37f, -0.4f, -2.8f, 1.5f) };
+    var plan8 = GroupYieldPlanner.Assign(agents8, 3, opts8, 2, px.ToArray(), pz.ToArray());
+    Check(plan8.Chosen[0] == 0 && plan8.Chosen[2] == 1 && !plan8.Moves[1], "RC166c: overlapping pair - the teammate on the spot behind steps back first, the other stays");
+
+    // 9. the teammate on the spot has nowhere to go: the option is refused and the reason is reported
+    px.Clear(); pz.Clear();
+    var agents9 = new[] { Ag(0, 0, true, true, 0.75f), Ag(0, -0.74f, false, true, 1.49f) };
+    var opts9 = new[] { Opt(0, 0, 0, 0, -1.0f, 1.0f) };
+    var plan9 = GroupYieldPlanner.Assign(agents9, 2, opts9, 1, px.ToArray(), pz.ToArray());
+    Check(plan9.Chosen[0] < 0 && !plan9.Moves[1] && plan9.Why[0] == "spotNearFixed", "RC166c: a teammate without any option of its own is not recruited (spotNearFixed)");
+    Check(plan1.Why[0] == null && plan6.Why[0] == null, "RC166c: no reason is reported for followers that got a spot or did not need one");
+
+    // 10. recruiting stops at the last round: every chosen option stays consistent with the final movers
+    px.Clear(); pz.Clear();
+    var agents10 = new GroupYieldPlanner.Agent[6];
+    var opts10 = new List<GroupYieldPlanner.Option>();
+    for (int i = 0; i < 6; i++) agents10[i] = Ag(0, -0.8f * i, i == 0, true, 0.8f + 0.8f * i);
+    for (int i = 0; i < 6; i++) opts10.Add(Opt(i, 0, -0.8f * i, 0, -0.8f * i - 1.0f, 1.0f));
+    var plan10 = GroupYieldPlanner.Assign(agents10, 6, opts10.ToArray(), opts10.Count, px.ToArray(), pz.ToArray());
+    bool consistent = true;
+    for (int i = 0; i < 6; i++)
+    {
+        if (plan10.Chosen[i] < 0) continue;
+        var o = opts10[plan10.Chosen[i]];
+        for (int q = 0; q < 6; q++)
+        {
+            if (q == i) continue;
+            float fx = plan10.Chosen[q] >= 0 ? opts10[plan10.Chosen[q]].X : agents10[q].X, fz = plan10.Chosen[q] >= 0 ? opts10[plan10.Chosen[q]].Z : agents10[q].Z;
+            if (MathF.Sqrt((o.X - fx) * (o.X - fx) + (o.Z - fz) * (o.Z - fz)) < GroupYieldPlanner.SpotSeparation) consistent = false;
+        }
+    }
+    Check(plan10.Rounds <= GroupYieldPlanner.MaxRounds && consistent, "RC166c: a long queue never ends with two final spots closer than 0.9 m");
+
+    // 11. walk-ahead path rule
+    float reach = YieldPolicy.LeadAheadReach(1.5f);
+    Check(MathF.Abs(reach - (YieldPolicy.SweepAheadFor(1.5f) + 0.8f)) < 1e-4f, "RC166c: walk-ahead must reach just past the player's sweep");
+    Check(YieldPolicy.LeadAheadPathOk(new[] { 0f, 0f }, new[] { -1f, -6f }, 2, 0f, 0f, reach, out _), "RC166c: straight down the lane away from the player is accepted");
+    Check(!YieldPolicy.LeadAheadPathOk(new[] { 0f, 0.8f, 0.8f }, new[] { -1f, 0.2f, -6f }, 3, 0f, 0f, reach, out string w1) && w1 == "leadTowardPlayer", "RC166c: a walk-ahead path that turns back past the player is refused");
+    Check(!YieldPolicy.LeadAheadPathOk(new[] { 0f, 0f }, new[] { -1f, -2f }, 2, 0f, 0f, reach, out string w2) && w2 == "leadNotFarEnough", "RC166c: stopping inside the player's sweep is refused");
 }
 
 Console.WriteLine("legacy import: read " + r.Read + ", imported " + r.Imported + ", by kind " + string.Join(", ", byKind.Select(kv => kv.Key + " " + kv.Value)));

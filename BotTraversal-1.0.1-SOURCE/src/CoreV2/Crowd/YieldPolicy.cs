@@ -310,5 +310,43 @@ namespace BotTraversal.CoreV2.Crowd
             }
             return minDistance >= required;
         }
+
+        // ---------------- RC166c: walk ahead in a single-file lane ----------------
+        // RC166b raid (counter): the player walking down a lane under 1 m wide toward a follower. Every spot
+        // to the side was off the NavMesh and every spot along the lane was inside the player's sweep, so
+        // the follower stood still and was bumped. When no ordinary spot exists the follower walks ahead
+        // along the lane, away from the player, to a spot beyond the sweep.
+
+        internal const float LeadAheadExtra = 0.8f, LeadAheadStep = 1.5f, LeadAheadMaxPath = 9f, LeadAheadSlack = 0.25f, LeadAheadCost = 6f;
+
+        /// <summary>Distance from the player a walk-ahead spot must reach (just past the player's sweep).</summary>
+        internal static float LeadAheadReach(float playerSpeed) => SweepAheadFor(playerSpeed) + LeadAheadExtra;
+
+        /// <summary>
+        /// A walk-ahead path never turns back toward the player (each 0.2 m sample stays no more than 0.25 m
+        /// closer to the player than the start) and ends at least <paramref name="reach"/> from the player.
+        /// </summary>
+        internal static bool LeadAheadPathOk(float[] xs, float[] zs, int count, float playerX, float playerZ, float reach, out string reject)
+        {
+            reject = null;
+            if (xs == null || zs == null || count < 2) { reject = "leadNoPath"; return false; }
+            float sx = xs[0] - playerX, sz = zs[0] - playerZ;
+            float floor = (float)Math.Sqrt(sx * sx + sz * sz) - LeadAheadSlack;
+            for (int i = 1; i < count; i++)
+            {
+                float ax = xs[i - 1], az = zs[i - 1], bx = xs[i], bz = zs[i];
+                float seg = (float)Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+                int steps = Math.Max(1, (int)Math.Ceiling(seg / PathSampleStep));
+                for (int k = 1; k <= steps; k++)
+                {
+                    float f = (float)k / steps;
+                    float px = ax + (bx - ax) * f - playerX, pz = az + (bz - az) * f - playerZ;
+                    if ((float)Math.Sqrt(px * px + pz * pz) < floor) { reject = "leadTowardPlayer"; return false; }
+                }
+            }
+            float ex = xs[count - 1] - playerX, ez = zs[count - 1] - playerZ;
+            if ((float)Math.Sqrt(ex * ex + ez * ez) < reach) { reject = "leadNotFarEnough"; return false; }
+            return true;
+        }
     }
 }

@@ -11,7 +11,8 @@ namespace BotTraversal.CoreV2.Crowd
     /// jammed each other. This assigns spots to the whole group at once:
     ///  - every final position (assigned spot, or current position of a follower that stays) is at least
     ///    0.9 m from every other final position;
-    ///  - a path that runs through a teammate who could move adds that teammate to the group (it is moved
+    ///  - a path or a spot that runs through a teammate who could move (and has a spot of its own) adds
+    ///    that teammate to the group (RC166c: also when the spot itself is where it stands; it is moved
     ///    out of the way instead of being pushed); through a teammate who cannot move, the option is refused;
     ///  - paths that come within 0.5 m of each other cost extra;
     ///  - agents are assigned farthest from the player first, so the end of a queue clears the way for the
@@ -54,56 +55,87 @@ namespace BotTraversal.CoreV2.Crowd
             public bool[] Moves;     // final need set
             public int Rounds;
             public int BlockersAdded;
+            /// <summary>RC166c: why an agent that had to move got no spot (null when it got one).</summary>
+            public string[] Why;
         }
 
         internal static Plan Assign(Agent[] agents, int agentCount, Option[] options, int optionCount, float[] px, float[] pz)
         {
             var need = new bool[agentCount];
             for (int i = 0; i < agentCount; i++) need[i] = agents[i].Need;
+            // RC166c: a teammate can only be recruited if it has somewhere to go.
+            var hasOptions = new bool[agentCount];
+            for (int o = 0; o < optionCount; o++) if (options[o].Agent >= 0 && options[o].Agent < agentCount) hasOptions[options[o].Agent] = true;
             var chosen = new int[agentCount];
             var processed = new bool[agentCount];
+            var stuck = new bool[agentCount];
+            var why = new string[agentCount];
+            var stuckWhy = new string[agentCount];
             int rounds = 0, added = 0;
             var order = new List<int>(agentCount);
             var blockers = new List<int>(4);
             var best = new List<int>(4);
+            var recruits = new List<int>(4);
             for (; rounds < MaxRounds; rounds++)
             {
-                for (int i = 0; i < agentCount; i++) { chosen[i] = -1; processed[i] = false; }
+                // RC166c: the last round may not recruit anyone new, so every chosen option is consistent
+                // with the final set of movers.
+                bool allowGrow = rounds < MaxRounds - 1;
                 order.Clear();
-                for (int i = 0; i < agentCount; i++) if (need[i]) order.Add(i);
-                order.Sort((a, b) => agents[b].PlayerDistance.CompareTo(agents[a].PlayerDistance));
-                bool grew = false;
-                foreach (int a in order)
+                for (int i = 0; i < agentCount; i++) { stuck[i] = false; if (need[i]) order.Add(i); }
+                order.Sort((x, y) => agents[y].PlayerDistance.CompareTo(agents[x].PlayerDistance));
+                // RC166c: a mover that ends up without a spot stays where it is. Options chosen earlier in the
+                // pass assumed it would leave, so the pass is repeated with it marked stuck until no new
+                // follower gets stuck (at most once per follower).
+                for (int pass = 0; pass <= agentCount; pass++)
                 {
-                    int bestOption = -1;
-                    float bestCost = float.MaxValue;
-                    best.Clear();
-                    for (int o = 0; o < optionCount; o++)
+                    for (int i = 0; i < agentCount; i++) { chosen[i] = -1; processed[i] = false; why[i] = null; }
+                    recruits.Clear();
+                    foreach (int a in order)
                     {
-                        if (options[o].Agent != a) continue;
-                        if (!Evaluate(a, o, agents, agentCount, need, chosen, processed, options, px, pz, blockers, out float cost)) continue;
-                        if (cost < bestCost)
+                        processed[a] = true;
+                        if (stuck[a]) { why[a] = stuckWhy[a]; continue; }
+                        int bestOption = -1;
+                        float bestCost = float.MaxValue;
+                        string lastReject = hasOptions[a] ? null : "noOptions";
+                        best.Clear();
+                        for (int o = 0; o < optionCount; o++)
                         {
-                            bestCost = cost;
-                            bestOption = o;
-                            best.Clear();
-                            best.AddRange(blockers);
+                            if (options[o].Agent != a) continue;
+                            if (!Evaluate(a, o, agents, agentCount, need, chosen, processed, stuck, hasOptions, options, px, pz, blockers, allowGrow, out float cost, out string reject))
+                            {
+                                lastReject = reject;
+                                continue;
+                            }
+                            if (cost < bestCost)
+                            {
+                                bestCost = cost;
+                                bestOption = o;
+                                best.Clear();
+                                best.AddRange(blockers);
+                            }
                         }
+                        chosen[a] = bestOption;
+                        if (bestOption < 0) why[a] = lastReject ?? "noOptions";
+                        foreach (int r in best) if (!recruits.Contains(r)) recruits.Add(r);
                     }
-                    chosen[a] = bestOption;
-                    processed[a] = true;
-                    foreach (int b in best)
-                        if (!need[b]) { need[b] = true; grew = true; added++; }
+                    bool newStuck = false;
+                    foreach (int a in order) if (chosen[a] < 0 && !stuck[a]) { stuck[a] = true; stuckWhy[a] = why[a]; newStuck = true; }
+                    if (!newStuck) break;
                 }
+                bool grew = false;
+                foreach (int r in recruits)
+                    if (!need[r]) { need[r] = true; grew = true; added++; }
                 if (!grew) { rounds++; break; }
             }
-            return new Plan { Chosen = chosen, Moves = need, Rounds = rounds, BlockersAdded = added };
+            return new Plan { Chosen = chosen, Moves = need, Rounds = rounds, BlockersAdded = added, Why = why };
         }
 
-        private static bool Evaluate(int a, int o, Agent[] agents, int agentCount, bool[] need, int[] chosen, bool[] processed,
-            Option[] options, float[] px, float[] pz, List<int> blockers, out float cost)
+        private static bool Evaluate(int a, int o, Agent[] agents, int agentCount, bool[] need, int[] chosen, bool[] processed, bool[] stuck, bool[] hasOptions,
+            Option[] options, float[] px, float[] pz, List<int> blockers, bool allowGrow, out float cost, out string reject)
         {
             blockers.Clear();
+            reject = null;
             Option opt = options[o];
             cost = opt.Cost;
             for (int b = 0; b < agentCount; b++)
@@ -111,11 +143,15 @@ namespace BotTraversal.CoreV2.Crowd
                 if (b == a) continue;
                 float fx = chosen[b] >= 0 ? options[chosen[b]].X : agents[b].X;
                 float fz = chosen[b] >= 0 ? options[chosen[b]].Z : agents[b].Z;
-                if (Dist(opt.X, opt.Z, fx, fz) < SpotSeparation)
-                {
-                    if (need[b] && !processed[b]) cost += PendingPenalty; // it is still to move away
-                    else return false;
-                }
+                if (Dist(opt.X, opt.Z, fx, fz) >= SpotSeparation) continue;
+                if (need[b] && !stuck[b] && !processed[b]) { cost += PendingPenalty; continue; } // it is still to move away
+                if (need[b]) { reject = chosen[b] >= 0 ? "spotTaken" : "spotNearStuck"; return false; }
+                // RC166c: an idle teammate standing on the spot is asked to move (RC166b refused the option,
+                // so in a single-file lane every spot behind a follower was "occupied" by the next one and
+                // nobody moved - 379 groupNoSpot in the RC166b raid).
+                if (agents[b].Movable && hasOptions[b] && allowGrow) { if (!blockers.Contains(b)) blockers.Add(b); continue; }
+                reject = "spotNearFixed";
+                return false;
             }
             for (int k = 0; k < opt.PathCount; k++)
             {
@@ -123,9 +159,10 @@ namespace BotTraversal.CoreV2.Crowd
                 for (int b = 0; b < agentCount; b++)
                 {
                     // A teammate that will move vacates its spot; one that found no spot stays in the way.
-                    if (b == a || (need[b] && (!processed[b] || chosen[b] >= 0))) continue;
+                    if (b == a || (need[b] && !stuck[b] && (!processed[b] || chosen[b] >= 0))) continue;
                     if (Dist(x, z, agents[b].X, agents[b].Z) >= PathBodyClear) continue;
-                    if (need[b] || !agents[b].Movable) return false; // stuck teammate or one that cannot move
+                    if (need[b]) { reject = "pathThroughStuck"; return false; }
+                    if (!agents[b].Movable || !hasOptions[b] || !allowGrow) { reject = "pathThroughFixed"; return false; }
                     if (!blockers.Contains(b)) blockers.Add(b);
                 }
             }

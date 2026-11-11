@@ -236,11 +236,25 @@ namespace BotTraversal.CoreV2.Crowd
             public Vector3 Point;
             public Vector3[] Corners;
             public float Length, Cost;
+            /// <summary>RC166c: walk-ahead spot down a single-file lane.</summary>
+            public bool LeadAhead;
         }
 
-        private const int GroupOptionsPerAgent = 4;
+        private static bool BodiesTouch(in YieldPolicy.Body a, in YieldPolicy.Body b)
+        {
+            float dx = a.X - b.X, dz = a.Z - b.Z;
+            return Mathf.Sqrt(dx * dx + dz * dz) < a.Radius + b.Radius + YieldPolicy.ContactMargin;
+        }
+
+        // RC166c: six options spread over the rings (at most two per ring), so the outer rings are reached
+        // even when the inner ring has valid but crowded spots (RC166b: the four nearest options all sat on
+        // the next teammate in a single-file lane).
+        private const int GroupOptionsPerAgent = 6;
+        private const int OptionsPerRing = 2;
         private const float GroupBlockerRadius = 3.0f;
-        private const int GroupPathCalculationsPerAgent = 8;
+        private const int GroupPathCalculationsPerAgent = 12;
+        private const int LeadAheadPathCalculations = 6;
+        private static readonly float[] LeadAheadAngles = { 0f, 22.5f, -22.5f, 45f, -45f };
         private const float PlannerSampleStep = 0.25f;
         private static readonly List<Conflict> Conflicts = new List<Conflict>(8);
         private static readonly HashSet<string> GroupMovable = new HashSet<string>(StringComparer.Ordinal);
@@ -264,7 +278,9 @@ namespace BotTraversal.CoreV2.Crowd
                     if (j == i) continue;
                     Participant other = Bodies[j];
                     if (mode == YieldMode.PlayerOnly && !other.Body.IsPlayer) continue;
-                    if (self.Body.Priority == YieldPriority.Moving && !other.Body.IsPlayer) continue;
+                    // RC166c: a moving follower gives way to a teammate only when the two actually touch
+                    // (RC166b raid: 4 moving+moving pushes); its catch-up path is not stopped otherwise.
+                    if (self.Body.Priority == YieldPriority.Moving && !other.Body.IsPlayer && !BodiesTouch(self.Body, other.Body)) continue;
                     if (Mathf.Abs(other.Position.y - self.Position.y) > 1.5f) continue;
                     var decision = YieldPolicy.Decide(new YieldPolicy.Input
                     {
@@ -316,6 +332,8 @@ namespace BotTraversal.CoreV2.Crowd
             var xs = new List<float>(); var zs = new List<float>();
             var threatOf = new int[n];
             var decisionOf = new YieldPolicy.Decision[n];
+            var rejectsOf = new Dictionary<string, int>[n];
+            var optionsOf = new int[n];
             for (int k = 0; k < n; k++)
             {
                 if (!agents[k].Movable) continue;
@@ -329,6 +347,7 @@ namespace BotTraversal.CoreV2.Crowd
                 RejectCounts.Clear();
                 foreach (var opt in SearchOptions(self, Bodies[threat], decision, GetMemory(self.Bot.ProfileId), now))
                 {
+                    optionsOf[k]++;
                     int startIndex = xs.Count;
                     SamplePath(opt.Corners, xs, zs);
                     optionList.Add(new GroupYieldPlanner.Option
@@ -337,6 +356,7 @@ namespace BotTraversal.CoreV2.Crowd
                     });
                     optionData.Add(opt);
                 }
+                rejectsOf[k] = new Dictionary<string, int>(RejectCounts);
             }
 
             var plan = GroupYieldPlanner.Assign(agents, n, optionList.ToArray(), optionList.Count, xs.ToArray(), zs.ToArray());
@@ -348,7 +368,11 @@ namespace BotTraversal.CoreV2.Crowd
                 Memory memory = GetMemory(self.Bot.ProfileId);
                 if (plan.Chosen[k] < 0)
                 {
-                    if (conflictOf[k] >= 0) { unassigned++; Skip(self, Bodies[threatOf[k]], decisionOf[k], "groupNoSpot", now, memory); }
+                    if (conflictOf[k] >= 0)
+                    {
+                        unassigned++;
+                        Skip(self, Bodies[threatOf[k]], decisionOf[k], "groupNoSpot", now, memory, rejectsOf[k], optionsOf[k], plan.Why?[k]);
+                    }
                     continue;
                 }
                 assigned++;
@@ -410,8 +434,10 @@ namespace BotTraversal.CoreV2.Crowd
             bool hasLastDir = now - memory.LastDirAt < YieldPolicy.SideMemorySeconds;
             int pathCalcs = 0;
             int rings = self.Hold ? 1 : 1 + YieldPolicy.OuterRings.Length;
+            int perRing = self.Hold ? GroupOptionsPerAgent : OptionsPerRing;
             for (int ring = 0; ring < rings && result.Count < GroupOptionsPerAgent; ring++)
             {
+                int ringOptions = 0;
                 float radius = ring == 0 ? decision.Distance : YieldPolicy.OuterRings[ring - 1];
                 if (ring > 0 && radius <= decision.Distance + 0.05f) continue;
                 RingCandidates.Clear();
@@ -432,7 +458,7 @@ namespace BotTraversal.CoreV2.Crowd
                 RingCandidates.Sort((a, b) => a.PreCost.CompareTo(b.PreCost));
                 foreach (var c in RingCandidates)
                 {
-                    if (pathCalcs >= GroupPathCalculationsPerAgent || result.Count >= GroupOptionsPerAgent) break;
+                    if (pathCalcs >= GroupPathCalculationsPerAgent || result.Count >= GroupOptionsPerAgent || ringOptions >= perRing) break;
                     pathCalcs++;
                     if (!NavMesh.CalculatePath(center, c.Point, NavMesh.AllAreas, SearchPath) || SearchPath.status != NavMeshPathStatus.PathComplete)
                     { Count("noPath"); continue; }
@@ -444,10 +470,65 @@ namespace BotTraversal.CoreV2.Crowd
                     var spot = Spot(from, threat, tdx, tdz, threatMoving, tSpeed, other.Body.IsPlayer, c.Point, length, NearestFixed(c.Point, self.Bot), memory, hasLastDir);
                     if (!YieldPolicy.ScoreSpot(spot, out float cost, out string reject)) { Count(reject); continue; }
                     result.Add(new SpotOption { Point = c.Point, Corners = (Vector3[])corners.Clone(), Length = length, Cost = cost });
+                    ringOptions++;
                 }
                 if (pathCalcs >= GroupPathCalculationsPerAgent) break;
             }
+            if (result.Count == 0 && !self.Hold) SearchLeadAhead(self, center, result);
             return result;
+        }
+
+        /// <summary>
+        /// RC166c: no ordinary spot (single-file lane): walk ahead along the lane, away from the player, to
+        /// a spot just past the player's sweep. The path may never turn back toward the player.
+        /// </summary>
+        private static void SearchLeadAhead(Participant self, Vector3 center, List<SpotOption> result)
+        {
+            if (Bodies.Count == 0) return;
+            Participant pl = Bodies[0];
+            Vector3 ppos = pl.Position;
+            if (Mathf.Abs(ppos.y - center.y) > 1.5f) return;
+            float pSpeed = Mathf.Sqrt(pl.Body.VX * pl.Body.VX + pl.Body.VZ * pl.Body.VZ);
+            Vector3 away = new Vector3(center.x - ppos.x, 0f, center.z - ppos.z);
+            float d0 = away.magnitude;
+            if (d0 > 1e-3f) away /= d0;
+            else if (pSpeed >= YieldPolicy.MovingSpeed) away = new Vector3(pl.Body.VX / pSpeed, 0f, pl.Body.VZ / pSpeed);
+            else return;
+            float reach = YieldPolicy.LeadAheadReach(pSpeed);
+            float first = Mathf.Max(1.5f, reach - d0 + 0.3f);
+            int calcs = 0;
+            for (int r = 0; r < 2; r++)
+            {
+                float radius = first + r * YieldPolicy.LeadAheadStep;
+                foreach (float angle in LeadAheadAngles)
+                {
+                    if (calcs >= LeadAheadPathCalculations || result.Count >= OptionsPerRing) return;
+                    Vector3 dir = Quaternion.Euler(0f, angle, 0f) * away;
+                    if (!NavMesh.SamplePosition(center + dir * radius, out NavMeshHit hit, 0.8f, NavMesh.AllAreas)) { Count("leadOffNavMesh"); continue; }
+                    Vector3 point = hit.position;
+                    if (Mathf.Abs(point.y - center.y) > MaxSpotHeight) { Count("leadHeightChange"); continue; }
+                    if (Runtime.IsInsideTraversalLane(point)) { Count("leadTraversalLane"); continue; }
+                    if (NearestFixed(point, self.Bot) < YieldPolicy.SpotOccupiedMetres) { Count("leadOccupied"); continue; }
+                    bool duplicate = false;
+                    foreach (var o in result) if (new Vector2(o.Point.x - point.x, o.Point.z - point.z).magnitude < 0.5f) duplicate = true;
+                    if (duplicate) continue;
+                    calcs++;
+                    if (!NavMesh.CalculatePath(center, point, NavMesh.AllAreas, SearchPath) || SearchPath.status != NavMeshPathStatus.PathComplete)
+                    { Count("leadNoPath"); continue; }
+                    Vector3[] corners = SearchPath.corners;
+                    float length = PathLength(corners);
+                    if (length > YieldPolicy.LeadAheadMaxPath) { Count("leadTooLong"); continue; }
+                    if (pathXs.Length < corners.Length) { pathXs = new float[corners.Length * 2]; pathZs = new float[corners.Length * 2]; }
+                    for (int i = 0; i < corners.Length; i++) { pathXs[i] = corners[i].x; pathZs[i] = corners[i].z; }
+                    if (!YieldPolicy.LeadAheadPathOk(pathXs, pathZs, corners.Length, ppos.x, ppos.z, reach, out string why)) { Count(why); continue; }
+                    if (!PathClear(corners, ppos)) { Count("pathCrossesPlayer"); continue; }
+                    result.Add(new SpotOption
+                    {
+                        Point = point, Corners = (Vector3[])corners.Clone(), Length = length,
+                        Cost = YieldPolicy.LeadAheadCost + length, LeadAhead = true
+                    });
+                }
+            }
         }
 
         /// <summary>A spot used by a follower that only makes way must also stay out of the player's path.</summary>
@@ -490,7 +571,7 @@ namespace BotTraversal.CoreV2.Crowd
                 other = active.Other,
                 otherPriority = other.Body.Priority.ToString(),
                 reason = decision.Reason,
-                side = "navMesh",
+                side = option.LeadAhead ? "leadAhead" : "navMesh",
                 group = Conflicts.Count > 1 || madeWay,
                 madeWay,
                 distance = decision.Distance,
@@ -621,7 +702,8 @@ namespace BotTraversal.CoreV2.Crowd
             return best;
         }
 
-        private static void Skip(Participant self, Participant other, YieldPolicy.Decision decision, string why, float now, Memory memory)
+        private static void Skip(Participant self, Participant other, YieldPolicy.Decision decision, string why, float now, Memory memory,
+            Dictionary<string, int> rejected = null, int options = 0, string plannerWhy = null)
         {
             // Rate-limit through the cooldown so an unresolvable contact is reported once per 1.5 s.
             memory.LastYieldAt = now;
@@ -630,7 +712,11 @@ namespace BotTraversal.CoreV2.Crowd
                 other = other.Body.IsPlayer ? "player" : other.Bot?.Profile?.Nickname ?? "follower",
                 reason = decision.Reason,
                 lastRejection = why,
-                rejected = new Dictionary<string, int>(RejectCounts),
+                // RC166c: this follower's own counts (RC166b reported the last follower searched), how many
+                // options it had and why the group planner could use none of them.
+                rejected = rejected ?? new Dictionary<string, int>(RejectCounts),
+                options,
+                planner = plannerWhy,
                 distance = decision.Distance
             });
         }

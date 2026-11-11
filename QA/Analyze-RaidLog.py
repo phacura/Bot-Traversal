@@ -645,6 +645,10 @@ def yield_section(events, w, out):
             total.update(x.get('rejected') or {})
         if total:
             w('  - all candidate rejections: %s' % dict(total.most_common(8)))
+        planner = collections.Counter(x.get('planner') for x in nospot if 'planner' in x)
+        if planner:
+            w('  - group planner reason (RC166c): %s; followers with no option at all %d' % (
+                dict(planner.most_common(8)), sum(1 for x in nospot if 'options' in x and not x.get('options'))))
     # Oscillation: the same follower steps in opposite world directions within 3 s (RC165b logs carry
     # the world step direction; older RC165 logs fall back to the relative side label).
     flips = 0
