@@ -66,7 +66,11 @@ namespace BotTraversal.CoreV2.Crowd
             internal float PathLength, MaxSeconds;
             internal bool FromPlayer, StoppedMover;
             internal float NextReplanCheckAt;
+            internal float BlockedSince = -1f;
+            internal int WaitFrames;
         }
+
+        private const float BodyAheadWaitSeconds = 0.6f;
 
         private struct Candidate
         {
@@ -497,6 +501,7 @@ namespace BotTraversal.CoreV2.Crowd
                     float length = PathLength(corners);
                     // RC165e: the whole path, not only the spot, must keep clear of the player (and the threat).
                     if (!PathClear(corners, PlayerPosition())) { Count("pathCrossesPlayer"); continue; }
+                    if (!OwnSide(corners)) { Count("pathPassesPlayer"); continue; }
                     if (!other.Body.IsPlayer && !PathClear(corners, threat)) { Count("pathCrossesThreat"); continue; }
                     var spot = Spot(from, threat, tdx, tdz, threatMoving, tSpeed, other.Body.IsPlayer, c.Point, length, NearestFixed(c.Point, self.Bot), memory, hasLastDir);
                     if (!YieldPolicy.ScoreSpot(spot, out float cost, out string reject)) { Count(reject); continue; }
@@ -505,7 +510,9 @@ namespace BotTraversal.CoreV2.Crowd
                 }
                 if (pathCalcs >= GroupPathCalculationsPerAgent) break;
             }
-            if (result.Count == 0 && !self.Hold) SearchLeadAhead(self, center, result);
+            // RC166e: while the player walks, walk-ahead spots are offered too (at a higher cost), so the
+            // planner can send a follower in front further down a lane to make room for the one behind it.
+            if (!self.Hold && (result.Count == 0 || PlayerMoving())) SearchLeadAhead(self, center, result);
             return result;
         }
 
@@ -527,13 +534,13 @@ namespace BotTraversal.CoreV2.Crowd
             else return;
             float reach = YieldPolicy.LeadAheadReach(pSpeed);
             float first = Mathf.Max(1.5f, reach - d0 + 0.3f);
-            int calcs = 0;
+            int calcs = 0, added = 0;
             for (int r = 0; r < 2; r++)
             {
                 float radius = first + r * YieldPolicy.LeadAheadStep;
                 foreach (float angle in LeadAheadAngles)
                 {
-                    if (calcs >= LeadAheadPathCalculations || result.Count >= OptionsPerRing) return;
+                    if (calcs >= LeadAheadPathCalculations || added >= OptionsPerRing) return;
                     Vector3 dir = Quaternion.Euler(0f, angle, 0f) * away;
                     if (!NavMesh.SamplePosition(center + dir * radius, out NavMeshHit hit, 0.8f, NavMesh.AllAreas)) { Count("leadOffNavMesh"); continue; }
                     Vector3 point = hit.position;
@@ -558,6 +565,7 @@ namespace BotTraversal.CoreV2.Crowd
                         Point = point, Corners = (Vector3[])corners.Clone(), Length = length,
                         Cost = YieldPolicy.LeadAheadCost + length, LeadAhead = true
                     });
+                    added++;
                 }
             }
         }
@@ -661,6 +669,35 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         private static Vector3 PlayerPosition() => Bodies.Count > 0 ? Bodies[0].Position : new Vector3(float.MaxValue, 0f, float.MaxValue);
+
+        private static bool PlayerMoving()
+        {
+            if (Bodies.Count == 0) return false;
+            var b = Bodies[0].Body;
+            return Mathf.Sqrt(b.VX * b.VX + b.VZ * b.VZ) >= YieldPolicy.MovingSpeed;
+        }
+
+        private static bool OwnSide(Vector3[] corners)
+        {
+            if (corners == null || corners.Length < 2 || Bodies.Count == 0) return true;
+            if (pathXs.Length < corners.Length) { pathXs = new float[corners.Length * 2]; pathZs = new float[corners.Length * 2]; }
+            for (int i = 0; i < corners.Length; i++) { pathXs[i] = corners[i].x; pathZs[i] = corners[i].z; }
+            Vector3 p = PlayerPosition();
+            return YieldPolicy.PathStaysOnOwnSide(pathXs, pathZs, corners.Length, p.x, p.z);
+        }
+
+        /// <summary>RC166e: someone stands right in front of a yielding follower's next step.</summary>
+        private static bool BodyInTheWay(BotOwner self, Vector3 pos, Vector3 dir)
+        {
+            for (int i = 0; i < Bodies.Count; i++)
+            {
+                var b = Bodies[i];
+                if (b.Bot != null && ReferenceEquals(b.Bot, self)) continue;
+                if (Mathf.Abs(b.Position.y - pos.y) > 1.5f) continue;
+                if (YieldPolicy.BodyAhead(pos.x, pos.z, dir.x, dir.z, b.Position.x, b.Position.z, b.Body.VX, b.Body.VZ, b.Body.IsPlayer)) return true;
+            }
+            return false;
+        }
 
         private static bool PathClear(Vector3[] corners, Vector3 body)
         {
@@ -803,6 +840,17 @@ namespace BotTraversal.CoreV2.Crowd
                 Vector3 to = corner - pos;
                 to.y = 0f;
                 if (to.sqrMagnitude < 1e-4f) to = toTarget;
+                // RC166e: never walk through a body. Wait (zero input) while someone stands right in front;
+                // after 0.6 s give up and let the group re-plan (RC166d raid: yielding followers walked
+                // through teammates that had stopped on their path, and past the player in a lane).
+                bool blocked = BodyInTheWay(bot, pos, to);
+                if (blocked)
+                {
+                    if (a.BlockedSince < 0f) a.BlockedSince = now;
+                    if (now - a.BlockedSince > BodyAheadWaitSeconds) return "bodyAhead";
+                    a.LastProgressAt = now;
+                }
+                else a.BlockedSince = -1f;
                 if ((pos - a.LastPos).sqrMagnitude >= MinProgressMetres * MinProgressMetres)
                 {
                     a.LastPos = pos;
@@ -825,8 +873,9 @@ namespace BotTraversal.CoreV2.Crowd
                     Vector3 local = Quaternion.Euler(0f, 0f, player.Rotation.x) * new Vector3(dir.x, dir.z, 0f);
                     Vector2 input = new Vector2(local.x, local.y);
                     if (input.sqrMagnitude < 1e-4f) return "degenerateInput";
-                    if (!FollowerMovementWriterAuthority.TryCommitNativePlayerMove(bot, player, input.normalized))
+                    if (!FollowerMovementWriterAuthority.TryCommitNativePlayerMove(bot, player, blocked ? Vector2.zero : input.normalized))
                         return "commitRejected";
+                    if (blocked) a.WaitFrames++;
                 }
                 a.Frames++;
                 return null;
@@ -854,6 +903,7 @@ namespace BotTraversal.CoreV2.Crowd
                 endReason = reason,
                 seconds = Math.Round(now - a.StartedAt, 2),
                 frames = a.Frames,
+                waitFrames = a.WaitFrames,
                 moved = Math.Round(Vector2.Distance(new Vector2(a.Start.x, a.Start.z), new Vector2(pos.x, pos.z)), 2),
                 remaining = Math.Round(Vector2.Distance(new Vector2(a.Target.x, a.Target.z), new Vector2(pos.x, pos.z)), 2),
                 pathLength = Math.Round(a.PathLength, 2),

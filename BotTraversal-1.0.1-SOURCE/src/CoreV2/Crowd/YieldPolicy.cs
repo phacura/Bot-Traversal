@@ -326,6 +326,66 @@ namespace BotTraversal.CoreV2.Crowd
         /// A walk-ahead path never turns back toward the player (each 0.2 m sample stays no more than 0.25 m
         /// closer to the player than the start) and ends at least <paramref name="reach"/> from the player.
         /// </summary>
+        // ---------------- RC166e ----------------
+        // RC166d raid 299.5 s: a follower 1.5 m in front of the player in a lane under 1 m wide yielded
+        // "away" along the lane, which was back past the player: PathKeepsClear only asks a path that
+        // starts closer than 0.9 m to never get closer than it started, so it slid past the player's
+        // shoulder (0.16 m). A path near the player must also stay on the follower's own side of the player.
+
+        internal const float OwnSideNear = 2.5f, OwnSideMargin = 0.25f;
+
+        /// <summary>
+        /// A follower within 2.5 m of the player: every sample of its path (every 0.2 m after the first
+        /// 0.3 m) stays at least 0.25 m on the follower's side of the player, measured along the line from
+        /// the player to the follower's start. Farther away the ordinary clearance rule is enough.
+        /// </summary>
+        internal static bool PathStaysOnOwnSide(float[] xs, float[] zs, int count, float playerX, float playerZ)
+        {
+            if (xs == null || zs == null || count < 2) return true;
+            float ux = xs[0] - playerX, uz = zs[0] - playerZ;
+            float d = (float)Math.Sqrt(ux * ux + uz * uz);
+            if (d > OwnSideNear || d < 1e-3f) return true;
+            ux /= d; uz /= d;
+            float walked = 0f;
+            for (int i = 1; i < count; i++)
+            {
+                float ax = xs[i - 1], az = zs[i - 1], bx = xs[i], bz = zs[i];
+                float seg = (float)Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+                int steps = Math.Max(1, (int)Math.Ceiling(seg / PathSampleStep));
+                for (int k = 1; k <= steps; k++)
+                {
+                    float f = (float)k / steps;
+                    if (walked + seg * f < PathIgnoreStart) continue;
+                    float px = ax + (bx - ax) * f - playerX, pz = az + (bz - az) * f - playerZ;
+                    if (px * ux + pz * uz < OwnSideMargin) return false;
+                }
+                walked += seg;
+            }
+            return true;
+        }
+
+        internal const float BodyAheadTeammate = 0.8f, BodyAheadPlayer = 0.95f, BodyAheadLateral = 0.55f, BodyAheadClearingSpeed = 0.3f;
+
+        /// <summary>
+        /// RC166e: is a body standing in the way of a yielding follower's next step? It is in front
+        /// (along the walking direction), within 0.8 m (0.95 m for the player), less than 0.55 m to the side,
+        /// and not itself moving away along the walking direction at 0.3 m/s or more.
+        /// The follower waits instead of walking through it.
+        /// </summary>
+        internal static bool BodyAhead(float x, float z, float dirX, float dirZ, float bodyX, float bodyZ, float bodyVX, float bodyVZ, bool isPlayer)
+        {
+            float dm = (float)Math.Sqrt(dirX * dirX + dirZ * dirZ);
+            if (dm < 1e-4f) return false;
+            dirX /= dm; dirZ /= dm;
+            float rx = bodyX - x, rz = bodyZ - z;
+            float d = (float)Math.Sqrt(rx * rx + rz * rz);
+            if (d >= (isPlayer ? BodyAheadPlayer : BodyAheadTeammate)) return false;
+            float along = rx * dirX + rz * dirZ;
+            if (along <= 0.05f) return false;
+            if (Math.Abs(rx * dirZ - rz * dirX) >= BodyAheadLateral) return false;
+            return bodyVX * dirX + bodyVZ * dirZ < BodyAheadClearingSpeed;
+        }
+
         internal static bool LeadAheadPathOk(float[] xs, float[] zs, int count, float playerX, float playerZ, float reach, out string reject)
         {
             reject = null;

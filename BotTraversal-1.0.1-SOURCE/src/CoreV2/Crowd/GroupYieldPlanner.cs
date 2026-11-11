@@ -28,6 +28,19 @@ namespace BotTraversal.CoreV2.Crowd
         internal const float CrossPenalty = 1.5f;
         internal const float PendingPenalty = 0.4f;
         internal const int MaxRounds = 4;
+        /// <summary>RC166e: a pushed follower's spot must keep this far from the pusher's path.</summary>
+        internal const float PushClear = 0.75f;
+        internal const int MaxPushes = 6;
+
+        /// <summary>
+        /// RC166e: follower <see cref="Agent"/> may not stop within <see cref="PushClear"/> of this path
+        /// (the path another follower needs to walk). RC166d raid 297 s: in a lane the follower in front got a
+        /// spot 0.9 m further on and the one behind it a walk-ahead path straight through that spot.
+        /// </summary>
+        private struct Zone
+        {
+            public int Agent, PathStart, PathCount, Option;
+        }
 
         internal struct Agent
         {
@@ -83,6 +96,11 @@ namespace BotTraversal.CoreV2.Crowd
             var blockers = new List<int>(4);
             var best = new List<int>(4);
             var recruits = new List<int>(4);
+            var pushes = new List<int>(4);
+            var bestPushes = new List<int>(4);
+            var zones = new List<Zone>(4);
+            var pushRequests = new List<KeyValuePair<int, int[]>>(4);
+            var triedPushes = new HashSet<long>();
             for (; rounds < MaxRounds; rounds++)
             {
                 // RC166c: the last round may not recruit anyone new, so every chosen option is consistent
@@ -94,24 +112,33 @@ namespace BotTraversal.CoreV2.Crowd
                 // RC166c: a mover that ends up without a spot stays where it is. Options chosen earlier in the
                 // pass assumed it would leave, so the pass is repeated with it marked stuck until no new
                 // follower gets stuck (at most once per follower).
-                for (int pass = 0; pass <= agentCount; pass++)
+                for (int pass = 0; pass <= agentCount + 2 * MaxPushes + 1; pass++)
                 {
                     for (int i = 0; i < agentCount; i++) { chosen[i] = -1; processed[i] = false; why[i] = null; }
                     recruits.Clear();
+                    pushRequests.Clear();
                     foreach (int a in order)
                     {
                         processed[a] = true;
                         if (stuck[a]) { why[a] = stuckWhy[a]; continue; }
-                        int bestOption = -1;
-                        float bestCost = float.MaxValue;
+                        int bestOption = -1, bestPush = -1;
+                        float bestCost = float.MaxValue, bestPushCost = float.MaxValue;
                         string lastReject = hasOptions[a] ? null : "noOptions";
                         best.Clear();
                         for (int o = 0; o < optionCount; o++)
                         {
                             if (options[o].Agent != a) continue;
-                            if (!Evaluate(a, o, agents, agentCount, need, chosen, processed, stuck, hasOptions, options, px, pz, blockers, allowGrow, out float cost, out string reject))
+                            if (!Evaluate(a, o, agents, agentCount, need, chosen, processed, stuck, hasOptions, options, px, pz, blockers, allowGrow,
+                                    zones, pushes, out float cost, out string reject))
                             {
                                 lastReject = reject;
+                                if (pushes.Count > 0 && cost < bestPushCost)
+                                {
+                                    bestPushCost = cost;
+                                    bestPush = o;
+                                    bestPushes.Clear();
+                                    bestPushes.AddRange(pushes);
+                                }
                                 continue;
                             }
                             if (cost < bestCost)
@@ -124,8 +151,23 @@ namespace BotTraversal.CoreV2.Crowd
                         }
                         chosen[a] = bestOption;
                         if (bestOption < 0) why[a] = lastReject ?? "noOptions";
+                        if (bestOption < 0 && bestPush >= 0) pushRequests.Add(new KeyValuePair<int, int[]>(bestPush, bestPushes.ToArray()));
                         foreach (int r in best) if (!recruits.Contains(r)) recruits.Add(r);
                     }
+                    // RC166e: a follower whose only way runs through a spot just given to another follower
+                    // pushes that follower on: its spot may no longer lie on that path, and the pass is redone.
+                    // A push that left the pushed follower without any spot is undone and never tried again.
+                    if (zones.RemoveAll(z => chosen[z.Agent] < 0) > 0) continue;
+                    bool pushed = false;
+                    foreach (var req in pushRequests)
+                        foreach (int b in req.Value)
+                        {
+                            if (triedPushes.Count >= MaxPushes) break;
+                            if (!triedPushes.Add(((long)b << 32) | (uint)req.Key)) continue;
+                            zones.Add(new Zone { Agent = b, Option = req.Key, PathStart = options[req.Key].PathStart, PathCount = options[req.Key].PathCount });
+                            pushed = true;
+                        }
+                    if (pushed) continue;
                     bool newStuck = false;
                     foreach (int a in order) if (chosen[a] < 0 && !stuck[a]) { stuck[a] = true; stuckWhy[a] = why[a]; newStuck = true; }
                     if (!newStuck) break;
@@ -139,12 +181,22 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         private static bool Evaluate(int a, int o, Agent[] agents, int agentCount, bool[] need, int[] chosen, bool[] processed, bool[] stuck, bool[] hasOptions,
-            Option[] options, float[] px, float[] pz, List<int> blockers, bool allowGrow, out float cost, out string reject)
+            Option[] options, float[] px, float[] pz, List<int> blockers, bool allowGrow, List<Zone> zones, List<int> pushes,
+            out float cost, out string reject)
         {
             blockers.Clear();
+            pushes.Clear();
             reject = null;
             Option opt = options[o];
             cost = opt.Cost;
+            // RC166e: pushed on - keep off the path another follower needs.
+            foreach (var zone in zones)
+            {
+                if (zone.Agent != a) continue;
+                for (int k = 0; k < zone.PathCount; k++)
+                    if (Dist(opt.X, opt.Z, px[zone.PathStart + k], pz[zone.PathStart + k]) < PushClear)
+                    { reject = "pushedOn"; return false; }
+            }
             for (int b = 0; b < agentCount; b++)
             {
                 if (b == a) continue;
@@ -195,7 +247,15 @@ namespace BotTraversal.CoreV2.Crowd
                 if (b == a || chosen[b] < 0) continue;
                 Option other = options[chosen[b]];
                 if (PathsClose(opt, other, px, pz)) cost += CrossPenalty;
+                // RC166e: never walk through the spot where another follower will be standing.
+                for (int k = 0; k < opt.PathCount; k++)
+                    if (Dist(px[opt.PathStart + k], pz[opt.PathStart + k], other.X, other.Z) < PathBodyClear)
+                    {
+                        if (!pushes.Contains(b)) pushes.Add(b);
+                        break;
+                    }
             }
+            if (pushes.Count > 0) { reject = "pathThroughSpot"; return false; }
             return true;
         }
 

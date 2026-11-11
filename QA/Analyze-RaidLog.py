@@ -635,6 +635,10 @@ def yield_section(events, w, out):
         moved = [x.get('moved', 0) for x in ends]
         secs = [x.get('seconds', 0) for x in ends]
         w('- Ended: %s; moved median %s m, duration median %s s' % (dict(er.most_common(8)), fmt(pct(moved, 0.5)), fmt(pct(secs, 0.5))))
+        waited = [x for x in ends if x.get('waitFrames')]
+        if any('waitFrames' in x for x in ends):
+            w('- Yields that paused for a body in front (RC166e): %d, gave up and re-planned (bodyAhead) %d' % (
+                len(waited), sum(1 for x in ends if x.get('endReason') == 'bodyAhead')))
     paths = [e['payload'].get('pathLength') for e in starts if e['payload'].get('pathLength') is not None]
     if paths:
         w('- NavMesh yield paths (RC165d): median %s m, p90 %s m, max %s m' % (fmt(pct(paths, 0.5)), fmt(pct(paths, 0.9)), fmt(max(paths))))

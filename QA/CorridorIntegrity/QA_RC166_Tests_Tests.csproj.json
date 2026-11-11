@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 58,
+  "checks": 67,
   "cases": [
     "MiniJson numbers and arrays",
     "MiniJson strings, escapes, bool, null",
@@ -56,6 +56,15 @@
     "RC166c: a long queue never ends with two final spots closer than 0.9 m",
     "RC166d: a new yield never parks on the path a teammate is still walking",
     "RC166d: a new yield path never runs through a teammate that is still yielding",
+    "RC166e: the follower in front is pushed further down the lane instead of being walked through",
+    "RC166e: a path never runs through the spot another follower will stand on",
+    "RC166e: a yield path may not slide past the player to its other side",
+    "RC166e: stepping sideways on its own side of the player is fine",
+    "RC166e: the own-side rule applies only within 2.5 m of the player",
+    "RC166e: a standing teammate 0.6 m in front blocks the step",
+    "RC166e: a teammate walking away in the same direction does not block",
+    "RC166e: bodies to the side or behind do not block",
+    "RC166e: the player is kept a little farther away (0.95 m) than a teammate (0.8 m)",
     "RC166c: walk-ahead must reach just past the player\u0027s sweep",
     "RC166c: straight down the lane away from the player is accepted",
     "RC166c: a walk-ahead path that turns back past the player is refused",

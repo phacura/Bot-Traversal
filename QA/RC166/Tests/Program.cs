@@ -200,6 +200,33 @@ Check(!LinkRules.IsPhysicalLeak(10f, 3f, float.PositiveInfinity), "no NavMesh co
     var plan13 = GroupYieldPlanner.Assign(agents13, 2, opts13, 1, px.ToArray(), pz.ToArray());
     Check(plan13.Chosen[0] < 0 && plan13.Why[0] == "pathThroughActive", "RC166d: a new yield path never runs through a teammate that is still yielding");
 
+    // ---------- RC166e ----------
+    // 14. RC166d raid 297 s, lane along z, player behind at z=0 walking forward. C (z=1.5, nearer) and
+    //     L (z=3.0, farther). L's cheap spot 0.9 m on (3.9) lies on C's only walk-ahead path (to 5.6).
+    //     L must be pushed on to its walk-ahead spot (7.0) instead of C walking through L.
+    px.Clear(); pz.Clear();
+    var agents14 = new[] { Ag(0, 1.5f, true, true, 1.5f), Ag(0, 3.0f, true, true, 3.0f) };
+    var opts14 = new[] { Opt(1, 0, 3.0f, 0, 3.9f, 0.9f), Opt(1, 0, 3.0f, 0, 7.0f, 10f), Opt(0, 0, 1.5f, 0, 5.6f, 10.1f) };
+    var plan14 = GroupYieldPlanner.Assign(agents14, 2, opts14, 3, px.ToArray(), pz.ToArray());
+    Check(plan14.Chosen[0] == 2 && plan14.Chosen[1] == 1, "RC166e: the follower in front is pushed further down the lane instead of being walked through");
+
+    // 15. without a further spot for L, C gets no spot rather than walking through L's spot
+    px.Clear(); pz.Clear();
+    var opts15 = new[] { Opt(1, 0, 3.0f, 0, 3.9f, 0.9f), Opt(0, 0, 1.5f, 0, 5.6f, 10.1f) };
+    var plan15 = GroupYieldPlanner.Assign(agents14, 2, opts15, 2, px.ToArray(), pz.ToArray());
+    Check(plan15.Chosen[1] == 0 && plan15.Chosen[0] < 0 && plan15.Why[0] == "pathThroughSpot", "RC166e: a path never runs through the spot another follower will stand on");
+
+    // 16. own side of the player: player at origin, follower 1.5 m north; a path back south past the player is refused
+    Check(!YieldPolicy.PathStaysOnOwnSide(new[] { 0f, 0.5f, 0.5f }, new[] { 1.5f, 0f, -1.5f }, 3, 0f, 0f), "RC166e: a yield path may not slide past the player to its other side");
+    Check(YieldPolicy.PathStaysOnOwnSide(new[] { 0f, 1.2f }, new[] { 1.5f, 1.6f }, 2, 0f, 0f), "RC166e: stepping sideways on its own side of the player is fine");
+    Check(YieldPolicy.PathStaysOnOwnSide(new[] { 0f, 0f }, new[] { 3.0f, -3f }, 2, 0f, 0f), "RC166e: the own-side rule applies only within 2.5 m of the player");
+
+    // 17. body ahead: wait for a standing teammate in front, not for one clearing the way or one to the side
+    Check(YieldPolicy.BodyAhead(0, 0, 0, 1, 0.1f, 0.6f, 0, 0, false), "RC166e: a standing teammate 0.6 m in front blocks the step");
+    Check(!YieldPolicy.BodyAhead(0, 0, 0, 1, 0.1f, 0.6f, 0, 1.0f, false), "RC166e: a teammate walking away in the same direction does not block");
+    Check(!YieldPolicy.BodyAhead(0, 0, 0, 1, 0.7f, 0.3f, 0, 0, false) && !YieldPolicy.BodyAhead(0, 0, 0, 1, 0, -0.5f, 0, 0, false), "RC166e: bodies to the side or behind do not block");
+    Check(YieldPolicy.BodyAhead(0, 0, 0, 1, 0, 0.9f, 0, 0, true) && !YieldPolicy.BodyAhead(0, 0, 0, 1, 0, 0.9f, 0, 0, false), "RC166e: the player is kept a little farther away (0.95 m) than a teammate (0.8 m)");
+
     // 11. walk-ahead path rule
     float reach = YieldPolicy.LeadAheadReach(1.5f);
     Check(MathF.Abs(reach - (YieldPolicy.SweepAheadFor(1.5f) + 0.8f)) < 1e-4f, "RC166c: walk-ahead must reach just past the player's sweep");
