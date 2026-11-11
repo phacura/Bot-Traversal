@@ -102,6 +102,19 @@ namespace BotTraversal.CoreV2.Crowd
         private static readonly List<Participant> Bodies = new List<Participant>();
         private static float nextEvaluateAt;
         private static float playerBlockedSince = -1f;
+
+        // RC165f: every body contact between a follower and the player is recorded with the reason the
+        // follower did not (or could not) yield, so each remaining bump has a cause in the log.
+        private const float ContactEnterMetres = 0.75f, ContactExitMetres = 0.85f, ContactReportSeconds = 0.2f;
+        private sealed class Contact
+        {
+            internal float Since, MinDistance = float.MaxValue, PlayerSpeedMax;
+            internal bool Yielded;
+            internal string FirstState, FirstPriority;
+            internal BotOwner Bot;
+        }
+        private static readonly Dictionary<string, Contact> Contacts = new Dictionary<string, Contact>(StringComparer.Ordinal);
+        private static readonly List<string> ContactEnded = new List<string>();
         private static string playerBlocker;
         private static bool playerBlockerYielded;
         private static string playerBlockerWhy;
@@ -116,6 +129,7 @@ namespace BotTraversal.CoreV2.Crowd
             Yielding.Clear();
             Memories.Clear();
             Bodies.Clear();
+            Contacts.Clear();
             nextEvaluateAt = 0f;
             playerBlockedSince = -1f;
             Starts = 0;
@@ -137,6 +151,7 @@ namespace BotTraversal.CoreV2.Crowd
                 CollectBodies(followers, player);
                 EvaluateNew(now, mode, distance);
                 TrackPlayerBlocked(player, now);
+                TrackContacts(now);
             }
         }
 
@@ -231,7 +246,7 @@ namespace BotTraversal.CoreV2.Crowd
                     // touches the player or the player is coming at it; its own approach to a standing player
                     // ends at PIT's follow distance and must not turn every catch-up into a stop-and-yield.
                     if (self.Body.Priority == YieldPriority.Moving && decision.Reason != "contact" &&
-                        !PlayerComingAt(self.Body, other.Body)) continue;
+                        !PlayerComingAt(self.Body, other.Body) && !YieldPolicy.AboutToBump(self.Body, other.Body)) continue;
                     if (TryStart(self, other, decision, memory, now)) break;
                 }
             }
@@ -640,6 +655,48 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         private const float PlayerApproachLimit = 0.9f;
+
+        private static void TrackContacts(float now)
+        {
+            if (Bodies.Count == 0) return;
+            Participant player = Bodies[0];
+            float playerSpeed = Mathf.Sqrt(player.Body.VX * player.Body.VX + player.Body.VZ * player.Body.VZ);
+            for (int i = 1; i < Bodies.Count; i++)
+            {
+                Participant f = Bodies[i];
+                string id = f.Bot.ProfileId;
+                bool level = Mathf.Abs(f.Position.y - player.Position.y) <= 1.5f;
+                float d = new Vector2(f.Position.x - player.Position.x, f.Position.z - player.Position.z).magnitude;
+                Contacts.TryGetValue(id, out Contact c);
+                if (c == null)
+                {
+                    if (!level || d >= ContactEnterMetres) continue;
+                    c = new Contact
+                    {
+                        Since = now, Bot = f.Bot,
+                        FirstState = IsYielding(f.Bot) ? "yielding" : f.Body.CanYield ? "eligible" : f.Why,
+                        FirstPriority = f.Body.Priority.ToString()
+                    };
+                    Contacts[id] = c;
+                }
+                if (d < c.MinDistance) c.MinDistance = d;
+                if (playerSpeed > c.PlayerSpeedMax) c.PlayerSpeedMax = playerSpeed;
+                if (IsYielding(f.Bot)) c.Yielded = true;
+                if (level && d < ContactExitMetres) continue;
+                Contacts.Remove(id);
+                float seconds = now - c.Since;
+                if (seconds >= ContactReportSeconds)
+                    Runtime.WriteDiagnosticsV2Event("yield.contact", f.Bot, new
+                    {
+                        seconds = Math.Round(seconds, 2),
+                        minDistance = Math.Round(c.MinDistance, 2),
+                        followerState = c.FirstState,
+                        followerPriority = c.FirstPriority,
+                        yieldedDuringContact = c.Yielded,
+                        playerSpeedMax = Math.Round(c.PlayerSpeedMax, 2)
+                    });
+            }
+        }
 
         /// <summary>World direction the player is pressing (inverse of BotMover.TurnMove).</summary>
         private static bool TryGetPlayerIntent(Player player, out Vector3 dir)

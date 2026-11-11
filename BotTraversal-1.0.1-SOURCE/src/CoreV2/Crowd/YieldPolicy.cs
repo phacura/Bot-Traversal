@@ -105,6 +105,22 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         /// <summary>Does <paramref name="self"/> have to give way to <paramref name="other"/>?</summary>
+        internal const float AboutToBumpMetres = 1.3f, AboutToBumpClosingSpeed = 0.5f;
+
+        /// <summary>
+        /// RC165f: a moving follower is about to run into the player - within 1.3 m and still closing
+        /// faster than 0.5 m/s. PIT stops a catching-up follower at its follow distance well before this,
+        /// so this does not fire on an ordinary catch-up.
+        /// </summary>
+        internal static bool AboutToBump(in Body self, in Body player)
+        {
+            float dx = player.X - self.X, dz = player.Z - self.Z;
+            float d = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (d > AboutToBumpMetres || d < 1e-3f) return false;
+            float closing = ((self.VX - player.VX) * dx + (self.VZ - player.VZ) * dz) / d;
+            return closing > AboutToBumpClosingSpeed;
+        }
+
         internal static bool MustGiveWay(in Body self, in Body other)
         {
             if (self.IsPlayer || !self.CanYield) return false;

@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 84,
+  "checks": 89,
   "cases": [
     "a stationary follower gives way to the player",
     "the player never gives way",
@@ -59,6 +59,11 @@
     "a path that bends around the player at 1 m is accepted",
     "already touching the player: a path straight away from it is accepted",
     "already close: a path that passes even closer is refused",
+    "RC165f: a follower 1 m from a standing player still closing at 2 m/s is about to bump",
+    "an ordinary catch-up at 2.5 m is left to PIT\u0027s follow distance",
+    "a follower drifting at 0.3 m/s is not about to bump",
+    "following a player who walks away at the same speed is not a bump",
+    "passing alongside (not closing) is not a bump",
     "point 2 m behind the entry, 0.5 m aside: inside the approach lane",
     "1.2 m to the side: outside",
     "3.5 m behind the entry (beyond the 0.9 m rounded end): outside",

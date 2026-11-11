@@ -680,6 +680,13 @@ def yield_section(events, w, out):
             close += 1
     if snaps:
         w('- Snapshots with a follower inside 0.6 m of the player (body overlap; target 0): %d of %d' % (close, snaps))
+    contacts = [e['payload'] for e in events if e.get('eventType') == 'yield.contact']
+    if contacts:
+        by_state = collections.Counter(c.get('followerState') for c in contacts)
+        secs = [c.get('seconds', 0) for c in contacts]
+        w('- Body contacts with the player (RC165f, >= 0.2 s inside 0.75 m): %d, median %s s, max %s s; follower state %s' % (
+            len(contacts), fmt(pct(secs, 0.5)), fmt(max(secs)), dict(by_state.most_common(8))))
+        w('  - contacts where the follower never yielded: %d' % sum(1 for c in contacts if not c.get('yieldedDuringContact')))
     long_blocks = [e for e in blocked if e['payload'].get('seconds', 0) >= 1.0]
     w('- Player blocked by a follower for >= 1 s (target 0): %d' % len(long_blocks))
     for e in long_blocks[:15]:

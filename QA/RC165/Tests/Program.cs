@@ -131,6 +131,13 @@ Check(Math.Abs(Y.SweepAheadFor(0f) - 2.5f) < 1e-4f && Math.Abs(Y.SweepAheadFor(1
     Check(!Y.PathKeepsClear(cx, cz, 3, 0.4f, 0.5f, out _), "already close: a path that passes even closer is refused");
 }
 
+// ---------- RC165f: moving follower about to bump ----------
+Check(Y.AboutToBump(Bot(1, 0, 0, YieldPriority.Moving, vx: 2f), Player(1.0f, 0)), "RC165f: a follower 1 m from a standing player still closing at 2 m/s is about to bump");
+Check(!Y.AboutToBump(Bot(1, 0, 0, YieldPriority.Moving, vx: 2f), Player(2.5f, 0)), "an ordinary catch-up at 2.5 m is left to PIT's follow distance");
+Check(!Y.AboutToBump(Bot(1, 0, 0, YieldPriority.Moving, vx: 0.3f), Player(1.0f, 0)), "a follower drifting at 0.3 m/s is not about to bump");
+Check(!Y.AboutToBump(Bot(1, 0, 0, YieldPriority.Moving, vx: 2f), Player(1.0f, 0, vx: 2f)), "following a player who walks away at the same speed is not a bump");
+Check(!Y.AboutToBump(Bot(1, 0, 0, YieldPriority.Moving, vz: 2f), Player(1.0f, 0)), "passing alongside (not closing) is not a bump");
+
 // ---------- traversal lane ----------
 // Entry (0,0,0) -> exit (0,0,2), axis +z: lane spans z -2.5 .. 3.0, |x| <= 0.9.
 Check(Y.InLane(0.5f, 0, -2f, 0, 0, 0, 0, 0, 2, 0, 1), "point 2 m behind the entry, 0.5 m aside: inside the approach lane");
