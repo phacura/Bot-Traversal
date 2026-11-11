@@ -22,9 +22,14 @@ namespace BotTraversal.CoreV2.Crowd
     {
         internal const float ContactMargin = 0.25f;
         internal const float PredictSeconds = 0.6f;
-        internal const float PlayerApproachMetres = 0.9f;
+        /// <summary>RC165e: the player is predicted further ahead and noticed earlier (RC165d raid: yields
+        /// started at 0.2-0.8 m separation, i.e. already touching).</summary>
+        internal const float PlayerPredictSeconds = 1.2f;
+        internal const float PlayerApproachMetres = 1.6f;
         internal const float MovingSpeed = 0.3f;
         internal const float CooldownSeconds = 1.5f;
+        /// <summary>RC165e: yielding to the player may repeat almost immediately (RC165d: 2 s gaps).</summary>
+        internal const float PlayerCooldownSeconds = 0.25f;
         internal const float SideMemorySeconds = 6f;
         internal const float HoldDistance = 0.5f;
         internal const float MinDistance = 0.8f, MaxDistance = 1.5f;
@@ -124,13 +129,14 @@ namespace BotTraversal.CoreV2.Crowd
             }
             float vx = self.VX - other.VX, vz = self.VZ - other.VZ;
             float vv = vx * vx + vz * vz;
+            float horizon = other.IsPlayer || self.IsPlayer ? PlayerPredictSeconds : PredictSeconds;
             if (vv > 1e-4f)
             {
-                // Closest separation within the next 0.6 s (the approach may still be closing at 0.6 s).
+                // Closest separation within the prediction horizon (still closing at its end is clamped).
                 float t = -(dx * vx + dz * vz) / vv;
                 if (t > 0f)
                 {
-                    if (t > PredictSeconds) t = PredictSeconds;
+                    if (t > horizon) t = horizon;
                     float cx = dx + vx * t, cz = dz + vz * t;
                     if (cx * cx + cz * cz < rr * rr) { reason = "predicted"; return true; }
                 }
@@ -145,7 +151,8 @@ namespace BotTraversal.CoreV2.Crowd
             if (!self.CanYield) { decision.Reason = "cannotYield"; return decision; }
             if (!MustGiveWay(self, other)) { decision.Reason = "hasRightOfWay"; return decision; }
             if (!Touching(self, other, out string touch)) { decision.Reason = "clear"; return decision; }
-            if (input.Now - input.LastYieldAt < CooldownSeconds) { decision.Reason = "cooldown"; return decision; }
+            float cooldown = other.IsPlayer ? PlayerCooldownSeconds : CooldownSeconds;
+            if (input.Now - input.LastYieldAt < cooldown) { decision.Reason = "cooldown"; return decision; }
 
             float ax = self.X - other.X, az = self.Z - other.Z;
             float am = (float)Math.Sqrt(ax * ax + az * az);
@@ -184,8 +191,15 @@ namespace BotTraversal.CoreV2.Crowd
         // 56 s. The host now samples rings around the follower (configured distance, then 1.2/1.8/2.5/3.5 m,
         // 16 directions each), keeps spots reachable by a NavMesh path of at most 5 m, and scores them here.
 
-        internal const float SweepAhead = 2.5f, SweepBehind = 0.5f, SweepHalfWidth = 0.8f;
-        internal const float StationaryClearance = 1.2f, AwayMargin = 0.4f;
+        internal const float SweepAhead = 2.5f, SweepBehind = 0.5f, SweepHalfWidth = 1.0f;
+        internal const float SweepAheadPerSpeed = 1.2f, SweepAheadMax = 7f;
+        internal const float StationaryClearance = 1.2f, PlayerClearance = 1.5f, AwayMargin = 0.4f;
+        /// <summary>RC165e: a yield path keeps at least this far from the threat once past its first 0.3 m.</summary>
+        internal const float PathClearance = 0.9f, PathSampleStep = 0.2f, PathIgnoreStart = 0.3f;
+
+        /// <summary>Length of the strip ahead of the threat that a yield spot must stay out of.</summary>
+        internal static float SweepAheadFor(float threatSpeed)
+            => Math.Max(SweepAhead, Math.Min(SweepAheadMax, 2.0f + SweepAheadPerSpeed * Math.Max(0f, threatSpeed)));
         internal const float SpotOccupiedMetres = 0.75f;
         internal const float MaxPathMetres = 5.0f, MaxDetourFactor = 2.5f;
         internal const float ReversalPenalty = 1.0f;
@@ -199,6 +213,8 @@ namespace BotTraversal.CoreV2.Crowd
             /// <summary>Unit travel (or intended travel) direction of the threat; ignored when not moving.</summary>
             public float ThreatDirX, ThreatDirZ;
             public bool ThreatMoving;
+            public float ThreatSpeed;
+            public bool ThreatIsPlayer;
             public float SpotX, SpotZ;
             /// <summary>NavMesh path length to the spot; pass the straight distance for a pre-check.</summary>
             public float PathLength;
@@ -228,12 +244,12 @@ namespace BotTraversal.CoreV2.Crowd
             if (s.NearestOther < SpotOccupiedMetres) { reject = "occupied"; return false; }
             float rx = s.SpotX - s.ThreatX, rz = s.SpotZ - s.ThreatZ;
             float toThreat = (float)Math.Sqrt(rx * rx + rz * rz);
-            if (toThreat < StationaryClearance) { reject = "tooCloseToThreat"; return false; }
+            if (toThreat < (s.ThreatIsPlayer ? PlayerClearance : StationaryClearance)) { reject = "tooCloseToThreat"; return false; }
             if (s.ThreatMoving)
             {
                 float along = rx * s.ThreatDirX + rz * s.ThreatDirZ;
                 float lateral = Math.Abs(rx * s.ThreatDirZ - rz * s.ThreatDirX);
-                if (along >= -SweepBehind && along <= SweepAhead && lateral < SweepHalfWidth) { reject = "inThreatPath"; return false; }
+                if (along >= -SweepBehind && along <= SweepAheadFor(s.ThreatSpeed) && lateral < SweepHalfWidth) { reject = "inThreatPath"; return false; }
             }
             else
             {
@@ -244,6 +260,39 @@ namespace BotTraversal.CoreV2.Crowd
             cost = s.PathLength;
             if (s.HasLastDir && straight > 0.05f && (dx * s.LastDirX + dz * s.LastDirZ) / straight < -0.3f) cost += ReversalPenalty;
             return true;
+        }
+
+        /// <summary>
+        /// RC165e: does a yield path (corner list) stay clear of a body? Samples every 0.2 m after the first
+        /// 0.3 m. Clear when it never comes closer than 0.9 m, or - when the follower already starts closer
+        /// than that - never closer than it started (it only moves away). RC165d checked only the endpoint,
+        /// so a path could run straight through the player.
+        /// </summary>
+        internal static bool PathKeepsClear(float[] xs, float[] zs, int count, float bodyX, float bodyZ, out float minDistance)
+        {
+            minDistance = float.MaxValue;
+            if (xs == null || zs == null || count < 2) return true;
+            float sx = xs[0] - bodyX, sz = zs[0] - bodyZ;
+            float start = (float)Math.Sqrt(sx * sx + sz * sz);
+            float required = Math.Min(PathClearance, start) - 0.05f;
+            float walked = 0f;
+            for (int i = 1; i < count; i++)
+            {
+                float ax = xs[i - 1], az = zs[i - 1], bx = xs[i], bz = zs[i];
+                float seg = (float)Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+                int steps = Math.Max(1, (int)Math.Ceiling(seg / PathSampleStep));
+                for (int k = 1; k <= steps; k++)
+                {
+                    float f = (float)k / steps;
+                    float along = walked + seg * f;
+                    if (along < PathIgnoreStart) continue;
+                    float px = ax + (bx - ax) * f, pz = az + (bz - az) * f;
+                    float d = (float)Math.Sqrt((px - bodyX) * (px - bodyX) + (pz - bodyZ) * (pz - bodyZ));
+                    if (d < minDistance) minDistance = d;
+                }
+                walked += seg;
+            }
+            return minDistance >= required;
         }
     }
 }

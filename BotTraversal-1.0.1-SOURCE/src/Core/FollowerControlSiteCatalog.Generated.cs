@@ -4,6 +4,7 @@ case "R121-121A00000001": return new ControlSite("BotMoverSprint", ControlSiteMo
 case "R121-121A00000002": return new ControlSite("BotMoverStop", ControlSiteMode.ExactScope);
 case "R121-121A00000003": return new ControlSite("BotOwnerStopMove", ControlSiteMode.ExactScope);
 case "R165-165A00000001": return new ControlSite("BotOwnerSetTargetMoveSpeed", ControlSiteMode.ExactScope);
+case "R165-165A00000002": return new ControlSite("BotMoverStop", ControlSiteMode.ExactScope);
 case "R116-116A00000001": return new ControlSite("BotMoverSprint", ControlSiteMode.ExactScope);
 case "R116-116A00000002": return new ControlSite("PlayerEnableSprint", ControlSiteMode.ExactScope);
 case "R116-116A00000003": return new ControlSite("BotOwnerSetTargetMoveSpeed", ControlSiteMode.ExactScope);

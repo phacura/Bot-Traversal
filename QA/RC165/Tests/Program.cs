@@ -45,7 +45,12 @@ Check(!Y.Touching(Bot(1, 0, 0), Player(1.2f, 0), out _), "bodies 1.2 m apart, no
 Check(Y.Touching(Bot(1, 0, 0), Player(0.88f, 0.2f, vx: -1.2f), out var r2) && (r2 == "playerApproach" || r2 == "contact"), "player walking at a follower 0.9 m ahead: yield");
 Check(!Y.Touching(Bot(1, 0, 0), Player(0.85f, 0.4f, vx: 1.2f), out var r3) || r3 == "contact", "player walking away: no approach trigger");
 Check(Y.Touching(Bot(1, 0, 0), Player(1.6f, 0, vx: -2.5f), out var r4) && r4 == "predicted", "player 1.6 m away running at 2.5 m/s toward the follower: predicted contact within 0.6 s");
-Check(!Y.Touching(Bot(1, 0, 0), Player(3.0f, 0, vx: -2.5f), out _), "player 3 m away: contact predicted beyond 0.6 s is ignored");
+// RC165e migration: the player is predicted 1.2 s ahead (was 0.6 s), so 3 m at 2.5 m/s now triggers.
+Check(Y.Touching(Bot(1, 0, 0), Player(3.0f, 0, vx: -2.5f), out var r5) && r5 == "predicted", "RC165e: player 3 m away running at 2.5 m/s is predicted within 1.2 s");
+Check(!Y.Touching(Bot(1, 0, 0), Player(4.5f, 0, vx: -2.5f), out _), "player 4.5 m away: contact beyond 1.2 s is ignored");
+Check(!Y.Touching(Bot(1, 0, 0), Bot(2, 2.5f, 0, YieldPriority.Moving, vx: -2.5f), out _) && Y.Touching(Bot(1, 0, 0), Player(2.5f, 0, vx: -2.5f), out _),
+      "a follower 2.5 m away at 2.5 m/s is not predicted (0.6 s horizon) while the player at the same range is (1.2 s)");
+Check(Y.Touching(Bot(1, 0, 0), Player(1.5f, 0.3f, vx: -1.0f), out var r7) && r7 == "playerApproach", "RC165e: the player walking at a follower 1.5 m away is noticed (approach range 1.6 m)");
 Check(!Y.Touching(Bot(1, 0, 0), Player(1.6f, 1.5f, vx: -2.5f), out _), "player passing 1.5 m to the side: no contact");
 
 // ---------- where to ----------
@@ -64,8 +69,11 @@ var d3b = Decide(Bot(1, 0, -0.3f), Player(-0.6f, 0, vx: 1.5f), lastDirX: 0f, las
 Check(d3b.First.Z > 0f, "RC165b: the remembered world direction holds even when the other body travels the opposite way");
 var d5 = Decide(Bot(1, 0, 0), Bot(2, 0.5f, 0, YieldPriority.Moving, 0, 0));
 Check(d5.Yield && d5.First.Side == Y.SideBack && d5.First.X < 0f, "other body standing still: step straight away first");
-Check(Decide(Bot(1, 0, 0), Player(0.6f, 0), now: 10f, lastYield: 9f).Yield == false, "cooldown: no new yield within 1.5 s");
-Check(Decide(Bot(1, 0, 0), Player(0.6f, 0), now: 10f, lastYield: 8.4f).Yield, "after 1.5 s a new yield is allowed");
+// RC165e migration: yielding to the player repeats after 0.25 s; between followers the 1.5 s cooldown stays.
+Check(Decide(Bot(1, 0, 0), Player(0.6f, 0), now: 10f, lastYield: 9.9f).Yield == false, "cooldown to the player: no new yield within 0.25 s");
+Check(Decide(Bot(1, 0, 0), Player(0.6f, 0), now: 10f, lastYield: 9.7f).Yield, "RC165e: after 0.25 s the follower yields to the player again");
+Check(Decide(Bot(1, 0, 0), Bot(2, 0.6f, 0, YieldPriority.Moving), now: 10f, lastYield: 9f).Yield == false, "cooldown between followers: no new yield within 1.5 s");
+Check(Decide(Bot(1, 0, 0), Bot(2, 0.6f, 0, YieldPriority.Moving), now: 10f, lastYield: 8.4f).Yield, "between followers a new yield is allowed after 1.5 s");
 Check(Math.Abs(Decide(Bot(1, 0, 0), Player(0.6f, 0), hold: true, dist: 1.5f).Distance - 0.5f) < 1e-4f, "Hold command: at most 0.5 m");
 Check(Math.Abs(Decide(Bot(1, 0, 0), Player(0.6f, 0), dist: 3f).Distance - 1.5f) < 1e-4f, "distance clamped to 1.5 m");
 Check(Math.Abs(Decide(Bot(1, 0, 0), Player(0.6f, 0), dist: 0.2f).Distance - 0.8f) < 1e-4f, "distance clamped to 0.8 m");
@@ -98,6 +106,30 @@ Check(Rej(Sp(0, 0, 0, 1.0f, 0, 0, false, 0, -1.2f, path: 3.9f)) == "ok", "a 3.9 
     Check(rev > same + 0.9f, "reversing the previous step direction costs 1 m extra (no back-and-forth)");
 }
 Check(Y.OuterRings.Length == 4 && Y.OuterRings[^1] >= 3.5f && Y.RingDirections == 16, "search rings reach 3.5 m with 16 directions each");
+
+// ---------- RC165e: speed-scaled sweep, player clearance, path clearance ----------
+Check(Math.Abs(Y.SweepAheadFor(0f) - 2.5f) < 1e-4f && Math.Abs(Y.SweepAheadFor(1.2f) - 3.44f) < 1e-3f && Math.Abs(Y.SweepAheadFor(6f) - 7f) < 1e-4f,
+      "sweep ahead of the player grows with speed: 2.5 m standing, 3.4 m walking, 7 m sprinting");
+{
+    var walk = Sp(0, 0, 0, -1.0f, 0, 1, true, 0, 2.0f, path: 2.0f); walk.ThreatSpeed = 1.2f; walk.ThreatIsPlayer = true;
+    Check(Rej(walk) == "inThreatPath", "RC165e: a spot 3 m ahead of a walking player is still in its path (sweep 3.4 m)");
+    var walk2 = Sp(0, 0, 0, -1.0f, 0, 1, true, 0, 2.6f, path: 2.6f); walk2.ThreatSpeed = 1.2f; walk2.ThreatIsPlayer = true;
+    Check(Rej(walk2) == "ok", "a spot 3.6 m ahead of a walking player is beyond its sweep");
+    var run = Sp(0, 0, 0, -1.0f, 0, 1, true, 1.2f, 0.2f, path: 1.3f); run.ThreatSpeed = 4f; run.ThreatIsPlayer = true;
+    Check(Rej(run) == "ok", "a spot 1.2 m to the side of a running player's line is accepted (outside the 1.0 m half-width)");
+    var close = Sp(0, 0, 0, 1.0f, 0, 0, false, 0, -0.3f); close.ThreatIsPlayer = true;
+    Check(Rej(close) == "tooCloseToThreat", "RC165e: a yield spot is at least 1.5 m from the player");
+}
+{
+    float[] xs = { 0f, 2f }, zs = { 0f, 0f };
+    Check(!Y.PathKeepsClear(xs, zs, 2, 1f, 0.2f, out float m1) && m1 < 0.3f, "RC165e: a straight path through the player is refused");
+    float[] ax = { 0f, 0f, 2f }, az = { 0f, 1.2f, 1.2f };
+    Check(Y.PathKeepsClear(ax, az, 3, 1f, 0f, out float m2) && m2 >= 0.85f, "a path that bends around the player at 1 m is accepted");
+    float[] bx = { 0f, -1.5f }, bz = { 0f, 0f };
+    Check(Y.PathKeepsClear(bx, bz, 2, 0.4f, 0f, out _), "already touching the player: a path straight away from it is accepted");
+    float[] cx = { 0f, 0.3f, 0.3f }, cz = { 0f, 0f, 2f };
+    Check(!Y.PathKeepsClear(cx, cz, 3, 0.4f, 0.5f, out _), "already close: a path that passes even closer is refused");
+}
 
 // ---------- traversal lane ----------
 // Entry (0,0,0) -> exit (0,0,2), axis +z: lane spans z -2.5 .. 3.0, |x| <= 0.9.

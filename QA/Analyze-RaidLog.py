@@ -663,6 +663,23 @@ def yield_section(events, w, out):
     sp = [e['payload'].get('moverDestSpeed') for e in starts if e['payload'].get('moverDestSpeed') is not None]
     if sp:
         w('- Mover target speed at yield start: zero %d of %d (raised to walking speed while yielding since RC165b)' % (sum(1 for x in sp if x <= 0.01), len(sp)))
+    moving = sum(1 for e in starts if e['payload'].get('selfMoving'))
+    if moving:
+        w('- Moving followers that stopped their path to yield to the player (RC165e): %d' % moving)
+    close = 0
+    snaps = 0
+    for e in events:
+        if e.get('eventType') != 'followerSnapshot':
+            continue
+        p = e['payload']
+        b, l = p.get('botPosition') or {}, p.get('leaderPosition') or {}
+        if not b or not l or abs(b.get('y', 0) - l.get('y', 0)) > 1.5:
+            continue
+        snaps += 1
+        if math.hypot(b.get('x', 0) - l.get('x', 0), b.get('z', 0) - l.get('z', 0)) < 0.6:
+            close += 1
+    if snaps:
+        w('- Snapshots with a follower inside 0.6 m of the player (body overlap; target 0): %d of %d' % (close, snaps))
     long_blocks = [e for e in blocked if e['payload'].get('seconds', 0) >= 1.0]
     w('- Player blocked by a follower for >= 1 s (target 0): %d' % len(long_blocks))
     for e in long_blocks[:15]:

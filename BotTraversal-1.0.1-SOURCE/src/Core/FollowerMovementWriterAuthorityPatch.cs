@@ -408,6 +408,13 @@ namespace BotTraversal.Core
 
             if (global::BotTraversal.LegacyPITCompatibility.PermitOriginalManualRegroup(bot, writeKind))
                 return true;
+            // RC165e: while a follower steps out of the player's way, an unscoped PIT/EFT destination write
+            // would send it straight back through the player. Scoped BT writers (traversal, recovery) are
+            // unaffected; the yield itself ends as soon as the follower becomes busy.
+            if (string.Equals(writeKind, "BotOwner.GoToPoint", StringComparison.Ordinal) &&
+                !FollowerMovementWriterAuthority.HasExplicitControlScope &&
+                global::BotTraversal.CoreV2.Crowd.YieldController.IsYielding(bot))
+                return false;
             // CF12: Before BT reaches the physical probe, the owner's domain may
             // still be Follow. The old fail-open rule otherwise lets beta PIT's
             // FollowAction silently replace an already accepted BT route. Gate
