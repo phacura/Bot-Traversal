@@ -72,6 +72,33 @@ Check(Math.Abs(Decide(Bot(1, 0, 0), Player(0.6f, 0), dist: 0.2f).Distance - 0.8f
 Check(!Decide(Bot(1, 0, 0, canYield: false), Player(0.6f, 0)).Yield, "busy follower: no yield even in contact");
 Check(!Decide(Bot(1, 0, 0), Player(2f, 0)).Yield, "no contact: no yield");
 
+// ---------- RC165d NavMesh spot scoring ----------
+Y.SpotInput Sp(float sx, float sz, float tx, float tz, float tdx, float tdz, bool moving, float px, float pz, float path = -1f, float nearest = 9f, float ldx = 0, float ldz = 0, bool hasLast = false)
+    => new Y.SpotInput { SelfX = sx, SelfZ = sz, ThreatX = tx, ThreatZ = tz, ThreatDirX = tdx, ThreatDirZ = tdz, ThreatMoving = moving,
+        SpotX = px, SpotZ = pz, PathLength = path >= 0 ? path : MathF.Sqrt((px - sx) * (px - sx) + (pz - sz) * (pz - sz)), NearestOther = nearest,
+        LastDirX = ldx, LastDirZ = ldz, HasLastDir = hasLast };
+string Rej(Y.SpotInput i) { Y.ScoreSpot(i, out _, out var r); return r ?? "ok"; }
+// RC165c raid, counter lane along z (x = 417.6..418.1): Leon 28.26, Chris 28.99, Ghost 29.70, player 31.0
+// pressing toward -z, Knight 31.88. Ghost must not stop 1 m behind itself (still in the player's path).
+Check(Rej(Sp(417.76f, 29.70f, 417.97f, 31.0f, 0, -1, true, 417.7f, 28.7f)) == "inThreatPath", "counter case: a spot 1 m down the lane is still in the player's path");
+Check(Rej(Sp(417.76f, 29.70f, 417.97f, 31.0f, 0, -1, true, 417.7f, 27.9f, nearest: 0.4f)) == "occupied", "counter case: a spot next to Chris is occupied");
+Check(Rej(Sp(417.76f, 29.70f, 417.97f, 31.0f, 0, -1, true, 419.6f, 29.4f, path: 2.6f)) == "ok", "counter case: an opening 1.9 m to the side reached by a 2.6 m NavMesh path is accepted");
+Check(Rej(Sp(417.76f, 29.70f, 417.97f, 31.0f, 0, -1, true, 417.7f, 28.6f, path: 1.1f)) == "inThreatPath", "a spot 2.4 m ahead of the player along the lane is inside its 2.5 m sweep");
+Check(Rej(Sp(417.76f, 29.70f, 417.97f, 31.0f, 0, -1, true, 417.7f, 27.0f, path: 2.8f, nearest: 1.0f)) == "ok",
+      "a spot 4 m down the lane, beyond the player's sweep and clear of the queue, is accepted (the queue is pushed along)");
+Check(Rej(Sp(0, 0, 0, 1.5f, 0, 0, false, 0, 0.6f)) == "tooCloseToThreat", "never closer than 1.2 m to the threat");
+Check(Rej(Sp(0, 0, 0, 1.0f, 0, 0, false, 1.3f, 0.6f)) == "notAway", "standing threat: a spot that is not at least 0.4 m farther away is refused");
+Check(Rej(Sp(0, 0, 0, 1.0f, 0, 0, false, 0, -1.0f)) == "ok", "standing threat: stepping straight away is accepted");
+Check(Rej(Sp(0, 0, 0, 1.0f, 0, 0, false, 0, -1.0f, path: 5.5f)) == "pathTooLong", "NavMesh path over 5 m is refused");
+Check(Rej(Sp(0, 0, 0, 1.0f, 0, 0, false, 0, -1.0f, path: 4.0f)) == "detour", "a 4 m path to a spot 1 m away (detour over 2.5x + 1 m) is refused");
+Check(Rej(Sp(0, 0, 0, 1.0f, 0, 0, false, 0, -1.2f, path: 3.9f)) == "ok", "a 3.9 m path around a counter to a spot 1.2 m away is accepted");
+{
+    Y.ScoreSpot(Sp(0, 0, 0, 1.0f, 0, 0, false, 0.9f, -0.9f, ldx: -0.7f, ldz: 0.7f, hasLast: true), out float rev, out _);
+    Y.ScoreSpot(Sp(0, 0, 0, 1.0f, 0, 0, false, -0.9f, -0.9f, ldx: -0.7f, ldz: 0.7f, hasLast: true), out float same, out _);
+    Check(rev > same + 0.9f, "reversing the previous step direction costs 1 m extra (no back-and-forth)");
+}
+Check(Y.OuterRings.Length == 4 && Y.OuterRings[^1] >= 3.5f && Y.RingDirections == 16, "search rings reach 3.5 m with 16 directions each");
+
 // ---------- traversal lane ----------
 // Entry (0,0,0) -> exit (0,0,2), axis +z: lane spans z -2.5 .. 3.0, |x| <= 0.9.
 Check(Y.InLane(0.5f, 0, -2f, 0, 0, 0, 0, 0, 2, 0, 1), "point 2 m behind the entry, 0.5 m aside: inside the approach lane");

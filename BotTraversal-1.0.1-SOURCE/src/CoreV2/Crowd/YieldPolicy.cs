@@ -177,5 +177,73 @@ namespace BotTraversal.CoreV2.Crowd
             decision.Distance = input.HoldCommand ? HoldDistance : Math.Max(MinDistance, Math.Min(MaxDistance, d));
             return decision;
         }
+
+        // ---------------- RC165d: NavMesh spot search ----------------
+        // RC165c raid (counter, 341-397 s): four followers and the player in a single-file lane under 1 m
+        // wide. The three fixed 1 m spots (left, right, back) were off the NavMesh, blocked or occupied for
+        // 56 s. The host now samples rings around the follower (configured distance, then 1.2/1.8/2.5/3.5 m,
+        // 16 directions each), keeps spots reachable by a NavMesh path of at most 5 m, and scores them here.
+
+        internal const float SweepAhead = 2.5f, SweepBehind = 0.5f, SweepHalfWidth = 0.8f;
+        internal const float StationaryClearance = 1.2f, AwayMargin = 0.4f;
+        internal const float SpotOccupiedMetres = 0.75f;
+        internal const float MaxPathMetres = 5.0f, MaxDetourFactor = 2.5f;
+        internal const float ReversalPenalty = 1.0f;
+        internal static readonly float[] OuterRings = { 1.2f, 1.8f, 2.5f, 3.5f };
+        internal const int RingDirections = 16;
+
+        internal struct SpotInput
+        {
+            public float SelfX, SelfZ;
+            public float ThreatX, ThreatZ;
+            /// <summary>Unit travel (or intended travel) direction of the threat; ignored when not moving.</summary>
+            public float ThreatDirX, ThreatDirZ;
+            public bool ThreatMoving;
+            public float SpotX, SpotZ;
+            /// <summary>NavMesh path length to the spot; pass the straight distance for a pre-check.</summary>
+            public float PathLength;
+            /// <summary>Distance from the spot to the nearest other body or reserved yield target.</summary>
+            public float NearestOther;
+            public float LastDirX, LastDirZ;
+            public bool HasLastDir;
+        }
+
+        /// <summary>
+        /// Accept or reject a candidate spot and give it a cost (lower is better).
+        ///  - Never inside the strip the threat is about to walk through (2.5 m ahead, 0.5 m behind, 0.8 m
+        ///    either side of its travel direction), and never closer than 1.2 m to it.
+        ///  - A threat standing still: the spot must be at least 0.4 m farther from it than the follower is.
+        ///  - Not within 0.75 m of another body or another follower's reserved spot.
+        ///  - NavMesh path at most 5 m and at most 2.5 times the straight distance (plus 1 m).
+        /// Cost = path length, plus 1 m when it reverses the follower's previous step direction.
+        /// </summary>
+        internal static bool ScoreSpot(in SpotInput s, out float cost, out string reject)
+        {
+            cost = float.MaxValue;
+            reject = null;
+            float dx = s.SpotX - s.SelfX, dz = s.SpotZ - s.SelfZ;
+            float straight = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (float.IsNaN(s.PathLength) || s.PathLength > MaxPathMetres) { reject = "pathTooLong"; return false; }
+            if (s.PathLength > straight * MaxDetourFactor + 1f) { reject = "detour"; return false; }
+            if (s.NearestOther < SpotOccupiedMetres) { reject = "occupied"; return false; }
+            float rx = s.SpotX - s.ThreatX, rz = s.SpotZ - s.ThreatZ;
+            float toThreat = (float)Math.Sqrt(rx * rx + rz * rz);
+            if (toThreat < StationaryClearance) { reject = "tooCloseToThreat"; return false; }
+            if (s.ThreatMoving)
+            {
+                float along = rx * s.ThreatDirX + rz * s.ThreatDirZ;
+                float lateral = Math.Abs(rx * s.ThreatDirZ - rz * s.ThreatDirX);
+                if (along >= -SweepBehind && along <= SweepAhead && lateral < SweepHalfWidth) { reject = "inThreatPath"; return false; }
+            }
+            else
+            {
+                float sx = s.SelfX - s.ThreatX, sz = s.SelfZ - s.ThreatZ;
+                float selfToThreat = (float)Math.Sqrt(sx * sx + sz * sz);
+                if (toThreat < selfToThreat + AwayMargin) { reject = "notAway"; return false; }
+            }
+            cost = s.PathLength;
+            if (s.HasLastDir && straight > 0.05f && (dx * s.LastDirX + dz * s.LastDirZ) / straight < -0.3f) cost += ReversalPenalty;
+            return true;
+        }
     }
 }

@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC165c
+# Bot Traversal 1.0.1 / RC165d
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC165d：** 讓位改成沿 NavMesh 搜尋位置（最遠 3.5m、路徑最長 5m），沿路徑移動；不讓到你要走的地方；狹窄通道中隊友會連鎖讓位；讓位點會預留，不會兩隻搶同一處。
 
 **RC165c：** 真正修正「過了第一個 Traversal 後讓位就失效」：舊核心在 Traversal 完成後，每次 PIT 跟隨更新都會把閒置隊友的輸入歸零，現在會跳過正在讓位的隊友。
 
@@ -30,4 +32,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC165c-SPT416；詳細版本 1.0.1+RC165c.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC165d-SPT416；詳細版本 1.0.1+RC165d.SPT416。

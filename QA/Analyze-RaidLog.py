@@ -633,8 +633,16 @@ def yield_section(events, w, out):
         moved = [x.get('moved', 0) for x in ends]
         secs = [x.get('seconds', 0) for x in ends]
         w('- Ended: %s; moved median %s m, duration median %s s' % (dict(er.most_common(8)), fmt(pct(moved, 0.5)), fmt(pct(secs, 0.5))))
+    paths = [e['payload'].get('pathLength') for e in starts if e['payload'].get('pathLength') is not None]
+    if paths:
+        w('- NavMesh yield paths (RC165d): median %s m, p90 %s m, max %s m' % (fmt(pct(paths, 0.5)), fmt(pct(paths, 0.9)), fmt(max(paths))))
     if nospot:
-        w('- No valid spot: %d %s' % (len(nospot), dict(collections.Counter(x.get('lastRejection') for x in nospot).most_common(6))))
+        w('- No valid spot: %d, top reason %s' % (len(nospot), dict(collections.Counter(x.get('lastRejection') for x in nospot).most_common(6))))
+        total = collections.Counter()
+        for x in nospot:
+            total.update(x.get('rejected') or {})
+        if total:
+            w('  - all candidate rejections: %s' % dict(total.most_common(8)))
     # Oscillation: the same follower steps in opposite world directions within 3 s (RC165b logs carry
     # the world step direction; older RC165 logs fall back to the relative side label).
     flips = 0
