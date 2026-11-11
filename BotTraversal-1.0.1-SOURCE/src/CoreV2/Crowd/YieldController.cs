@@ -128,6 +128,86 @@ namespace BotTraversal.CoreV2.Crowd
 
         internal static int Starts { get; private set; }
 
+        // ---------------- RC166f: rest after a yield ----------------
+        private sealed class Rest
+        {
+            internal BotOwner Bot;
+            internal Vector3 PlayerAt;
+            internal float Since;
+            internal int Refused, ScopedTowardPlayer;
+            internal string After;
+        }
+
+        private static readonly Dictionary<string, Rest> Rests = new Dictionary<string, Rest>(StringComparer.Ordinal);
+        private static readonly List<string> RestEnded = new List<string>();
+        private static Player restPlayer;
+
+        private static void BeginRest(BotOwner bot, string after, float now)
+        {
+            if (bot == null || string.IsNullOrEmpty(bot.ProfileId) || restPlayer == null) return;
+            if (Rests.TryGetValue(bot.ProfileId, out Rest r)) { r.After = after; return; } // keep the original anchor
+            Rests[bot.ProfileId] = new Rest { Bot = bot, PlayerAt = restPlayer.Position, Since = now, After = after };
+        }
+
+        private static void EndRest(string id, Rest r, string reason, float now)
+        {
+            Runtime.WriteDiagnosticsV2Event("yield.rest", r.Bot, new
+            {
+                endReason = reason, seconds = Math.Round(now - r.Since, 2), refused = r.Refused,
+                scopedFollowTowardPlayer = r.ScopedTowardPlayer, after = r.After
+            });
+        }
+
+        private static void TickRest(float now)
+        {
+            if (Rests.Count == 0) return;
+            RestEnded.Clear();
+            foreach (var kv in Rests)
+            {
+                Rest r = kv.Value;
+                string reason = null;
+                if (r.Bot == null || r.Bot.IsDead || restPlayer == null) reason = "botUnavailable";
+                else if (Yielding.ContainsKey(kv.Key)) continue; // a new yield is under way; rest resumes afterwards
+                else if (!Runtime.YieldEligibility(r.Bot, out _, out string why)) reason = "busy:" + why;
+                else
+                {
+                    Vector3 p = restPlayer.Position, b = r.Bot.Position;
+                    reason = YieldPolicy.RestRelease(new Vector2(p.x - r.PlayerAt.x, p.z - r.PlayerAt.z).magnitude,
+                        new Vector2(p.x - b.x, p.z - b.z).magnitude, now - r.Since);
+                }
+                if (reason == null) continue;
+                EndRest(kv.Key, r, reason, now);
+                RestEnded.Add(kv.Key);
+            }
+            foreach (string id in RestEnded) Rests.Remove(id);
+        }
+
+        /// <summary>
+        /// RC166f: an unscoped (PIT/EFT) destination write would send a resting follower back toward the
+        /// player. Refused when the destination is closer to the player than the follower now stands (and
+        /// closer than 3 m).
+        /// </summary>
+        internal static bool RefuseApproachWhileResting(BotOwner bot, Vector3 destination)
+        {
+            if (Rests.Count == 0 || bot == null || restPlayer == null) return false;
+            if (!Rests.TryGetValue(bot.ProfileId ?? string.Empty, out Rest r)) return false;
+            Vector3 p = restPlayer.Position, b = bot.Position;
+            if (!YieldPolicy.RestRefuses(new Vector2(p.x - b.x, p.z - b.z).magnitude, new Vector2(p.x - destination.x, p.z - destination.z).magnitude))
+                return false;
+            r.Refused++;
+            return true;
+        }
+
+        /// <summary>RC166f diagnostics: a BT follow path toward the player while resting (not refused yet).</summary>
+        internal static void NoteScopedFollowWhileResting(BotOwner bot, Vector3 destination)
+        {
+            if (Rests.Count == 0 || bot == null || restPlayer == null) return;
+            if (!Rests.TryGetValue(bot.ProfileId ?? string.Empty, out Rest r)) return;
+            Vector3 p = restPlayer.Position, b = bot.Position;
+            if (YieldPolicy.RestRefuses(new Vector2(p.x - b.x, p.z - b.z).magnitude, new Vector2(p.x - destination.x, p.z - destination.z).magnitude))
+                r.ScopedTowardPlayer++;
+        }
+
         internal static bool IsYielding(BotOwner bot) =>
             bot != null && Yielding.Count > 0 && Yielding.ContainsKey(bot.ProfileId ?? string.Empty);
 
@@ -138,6 +218,8 @@ namespace BotTraversal.CoreV2.Crowd
             Bodies.Clear();
             Contacts.Clear();
             PairContacts.Clear();
+            Rests.Clear();
+            restPlayer = null;
             nextEvaluateAt = 0f;
             playerBlockedSince = -1f;
             Starts = 0;
@@ -148,10 +230,12 @@ namespace BotTraversal.CoreV2.Crowd
             if (mode == YieldMode.Off || passThrough || player == null || player.HealthController?.IsAlive != true)
             {
                 EndAll(passThrough ? "passThroughOn" : "disabled");
+                Rests.Clear();
                 playerBlockedSince = -1f;
                 return;
             }
             float now = Time.time;
+            restPlayer = player;
             DriveActive(now);
             if (now >= nextEvaluateAt)
             {
@@ -161,6 +245,7 @@ namespace BotTraversal.CoreV2.Crowd
                 TrackPlayerBlocked(player, now);
                 TrackContacts(now);
                 TrackPairContacts(now);
+                TickRest(now);
             }
         }
 
@@ -242,6 +327,8 @@ namespace BotTraversal.CoreV2.Crowd
             public float Length, Cost;
             /// <summary>RC166c: walk-ahead spot down a single-file lane.</summary>
             public bool LeadAhead;
+            /// <summary>RC166f: keep walking the yield already under way.</summary>
+            public bool Continue;
         }
 
         private static bool BodiesTouch(in YieldPolicy.Body a, in YieldPolicy.Body b)
@@ -315,6 +402,7 @@ namespace BotTraversal.CoreV2.Crowd
             for (int c = 0; c < Conflicts.Count; c++) conflictOf[Conflicts[c].Self - 1] = c;
             Vector3 playerPos = PlayerPosition();
             var xs = new List<float>(); var zs = new List<float>();
+            var regroupActive = new Active[n];
             GroupMovable.Clear();
             for (int k = 0; k < n; k++)
             {
@@ -326,13 +414,19 @@ namespace BotTraversal.CoreV2.Crowd
                 bool movable = need || (f.Body.CanYield && !IsYielding(f.Bot) &&
                                         now >= GetMemory(f.Bot.ProfileId).BlockedUntil && NearAnyConflict(f.Position));
                 bool active = Yielding.TryGetValue(f.Bot.ProfileId, out Active walking);
-                Vector3 pos = active ? walking.Target : f.Position;
+                // RC166f: a follower still yielding next to a new conflict joins the new plan (it may keep its
+                // spot, get another or stop) instead of being an obstacle the others must wait for (RC166e
+                // raid: pathThroughActive 24, pathThroughStuck 18 - the follower at the front waited while the
+                // ones behind it were still walking).
+                bool regroup = active && f.Why == "ok" && NearAnyConflict(f.Position);
+                if (regroup) { need = true; movable = true; regroupActive[k] = walking; }
+                Vector3 pos = active && !regroup ? walking.Target : f.Position;
                 agents[k] = new GroupYieldPlanner.Agent
                 {
                     X = pos.x, Z = pos.z, Need = need, Movable = movable,
                     PlayerDistance = new Vector2(f.Position.x - playerPos.x, f.Position.z - playerPos.z).magnitude
                 };
-                if (active) SampleActive(ref agents[k], f.Position, walking, xs, zs);
+                if (active && !regroup) SampleActive(ref agents[k], f.Position, walking, xs, zs);
                 if (movable) GroupMovable.Add(f.Bot.ProfileId);
             }
 
@@ -354,7 +448,14 @@ namespace BotTraversal.CoreV2.Crowd
                 threatOf[k] = threat;
                 decisionOf[k] = decision;
                 RejectCounts.Clear();
-                foreach (var opt in SearchOptions(self, Bodies[threat], decision, GetMemory(self.Bot.ProfileId), now))
+                var found = SearchOptions(self, Bodies[threat], decision, GetMemory(self.Bot.ProfileId), now);
+                if (regroupActive[k] != null)
+                {
+                    decision.Reason = "groupReplan";
+                    decisionOf[k] = decision;
+                    found.Insert(0, ContinueOption(self.Position, regroupActive[k]));
+                }
+                foreach (var opt in found)
                 {
                     optionsOf[k]++;
                     int startIndex = xs.Count;
@@ -369,12 +470,20 @@ namespace BotTraversal.CoreV2.Crowd
             }
 
             var plan = GroupYieldPlanner.Assign(agents, n, optionList.ToArray(), optionList.Count, xs.ToArray(), zs.ToArray());
-            int assigned = 0, unassigned = 0;
+            int assigned = 0, unassigned = 0, kept = 0, regrouped = 0, stopped = 0;
             for (int k = 0; k < n; k++)
             {
                 if (!plan.Moves[k]) continue;
                 Participant self = Bodies[k + 1];
                 Memory memory = GetMemory(self.Bot.ProfileId);
+                if (regroupActive[k] != null)
+                {
+                    if (plan.Chosen[k] >= 0 && optionData[plan.Chosen[k]].Continue) { kept++; continue; }
+                    EmitEnd(regroupActive[k], plan.Chosen[k] >= 0 ? "regrouped" : "groupStop", now);
+                    Yielding.Remove(self.Bot.ProfileId);
+                    if (plan.Chosen[k] < 0) { stopped++; BeginRest(self.Bot, "groupStop", now); continue; }
+                    regrouped++;
+                }
                 if (plan.Chosen[k] < 0)
                 {
                     if (conflictOf[k] >= 0)
@@ -387,12 +496,23 @@ namespace BotTraversal.CoreV2.Crowd
                 assigned++;
                 StartYield(self, Bodies[threatOf[k]], decisionOf[k], optionData[plan.Chosen[k]], memory, now, conflictOf[k] < 0);
             }
-            if (assigned + unassigned > 1 || plan.BlockersAdded > 0)
+            if (assigned + unassigned > 1 || plan.BlockersAdded > 0 || kept + regrouped + stopped > 0)
                 Runtime.WriteDiagnosticsV2Event("yield.group", null, new
                 {
                     conflicts = Conflicts.Count, movers = assigned, withoutSpot = unassigned, madeWay = plan.BlockersAdded,
-                    rounds = plan.Rounds, options = optionList.Count
+                    rounds = plan.Rounds, options = optionList.Count, activeKept = kept, activeRegrouped = regrouped, activeStopped = stopped
                 });
+        }
+
+        /// <summary>RC166f: "keep walking to the current yield spot" as a planner option (cost 0).</summary>
+        private static SpotOption ContinueOption(Vector3 pos, Active walking)
+        {
+            var corners = new List<Vector3> { pos };
+            if (walking.Corners != null && walking.Corners.Length > 1)
+                for (int c = Mathf.Clamp(walking.CornerIndex, 1, walking.Corners.Length - 1); c < walking.Corners.Length; c++) corners.Add(walking.Corners[c]);
+            else corners.Add(walking.Target);
+            var array = corners.ToArray();
+            return new SpotOption { Point = walking.Target, Corners = array, Length = PathLength(array), Cost = 0f, Continue = true };
         }
 
         /// <summary>RC166d: the remaining path of a follower still yielding, starting where it stands.</summary>
@@ -804,6 +924,9 @@ namespace BotTraversal.CoreV2.Crowd
                         GetMemory(kv.Key).BlockedUntil = now + NoProgressBackoffSeconds;
                     if (end == "replan") GetMemory(kv.Key).LastYieldAt = -100f; // search again on the next evaluation
                     EmitEnd(kv.Value, end, now);
+                    // RC166f: after stepping aside the follower stays put while the player is still close.
+                    if (!end.StartsWith("busy", StringComparison.Ordinal) && end != "botUnavailable" && !end.StartsWith("error", StringComparison.Ordinal))
+                        BeginRest(kv.Value.Bot, end, now);
                     Ended.Add(kv.Key);
                 }
             }

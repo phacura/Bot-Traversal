@@ -635,6 +635,15 @@ def yield_section(events, w, out):
         moved = [x.get('moved', 0) for x in ends]
         secs = [x.get('seconds', 0) for x in ends]
         w('- Ended: %s; moved median %s m, duration median %s s' % (dict(er.most_common(8)), fmt(pct(moved, 0.5)), fmt(pct(secs, 0.5))))
+        rests = [e['payload'] for e in events if e.get('eventType') == 'yield.rest']
+        if rests:
+            w('- Rest after yield (RC166f): %d, median %s s, approach destinations refused %d, BT follow paths toward the player while resting %d, ended %s' % (
+                len(rests), fmt(pct([r.get('seconds', 0) for r in rests], 0.5)), sum(r.get('refused', 0) for r in rests),
+                sum(r.get('scopedFollowTowardPlayer', 0) for r in rests), dict(collections.Counter(str(r.get('endReason')).split(':')[0] for r in rests).most_common(5))))
+        grp = [e['payload'] for e in events if e.get('eventType') == 'yield.group' and 'activeKept' in e['payload']]
+        if grp:
+            w('- Yields re-planned with the group (RC166f): kept %d, new spot %d, stopped %d' % (
+                sum(g.get('activeKept', 0) for g in grp), sum(g.get('activeRegrouped', 0) for g in grp), sum(g.get('activeStopped', 0) for g in grp)))
         waited = [x for x in ends if x.get('waitFrames')]
         if any('waitFrames' in x for x in ends):
             w('- Yields that paused for a body in front (RC166e): %d, gave up and re-planned (bodyAhead) %d' % (

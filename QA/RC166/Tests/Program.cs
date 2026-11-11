@@ -227,6 +227,51 @@ Check(!LinkRules.IsPhysicalLeak(10f, 3f, float.PositiveInfinity), "no NavMesh co
     Check(!YieldPolicy.BodyAhead(0, 0, 0, 1, 0.7f, 0.3f, 0, 0, false) && !YieldPolicy.BodyAhead(0, 0, 0, 1, 0, -0.5f, 0, 0, false), "RC166e: bodies to the side or behind do not block");
     Check(YieldPolicy.BodyAhead(0, 0, 0, 1, 0, 0.9f, 0, 0, true) && !YieldPolicy.BodyAhead(0, 0, 0, 1, 0, 0.9f, 0, 0, false), "RC166e: the player is kept a little farther away (0.95 m) than a teammate (0.8 m)");
 
+    // ---------- RC166f ----------
+    // 18. rest after a yield: destinations that bring the follower back toward the player are refused
+    Check(YieldPolicy.RestRefuses(1.5f, 1.2f) && !YieldPolicy.RestRefuses(1.5f, 2.5f), "RC166f: resting 1.5 m from the player, PIT's 1.2 m formation spot is refused, a farther one is not");
+    Check(YieldPolicy.RestRefuses(5f, 1.2f) && !YieldPolicy.RestRefuses(5f, 2.9f), "RC166f: resting farther away, it may not come closer than 3 m");
+    Check(YieldPolicy.RestRelease(2.5f, 2f, 3f) == "playerMoved" && YieldPolicy.RestRelease(0.5f, 7.5f, 3f) == "far" &&
+          YieldPolicy.RestRelease(0.5f, 2f, 61f) == "timeout" && YieldPolicy.RestRelease(0.5f, 2f, 3f) == null, "RC166f: rest ends when the player relocates, the follower is far, or after 60 s");
+
+    // 19. four followers in a lane (0.8 m apart), the player touches A; B and C are still walking earlier
+    //     yields (their "keep going" options cost 0). All four must get spots in ONE plan, 0.9 m apart.
+    px.Clear(); pz.Clear();
+    var agents19 = new[] { Ag(0, 0, true, true, 0.75f), Ag(0, -0.8f, true, true, 1.55f), Ag(0, -1.6f, true, true, 2.35f), Ag(0, -2.4f, false, true, 3.15f) };
+    var opts19 = new List<GroupYieldPlanner.Option>();
+    float[] rings = { 1.0f, 1.2f, 1.8f, 2.5f, 3.5f };
+    for (int i = 0; i < 4; i++)
+        foreach (float r19 in rings) opts19.Add(Opt(i, 0, agents19[i].Z, 0, agents19[i].Z - r19, r19));
+    opts19.Add(Opt(1, 0, -0.8f, 0, -1.8f, 0f));   // B keeps going
+    opts19.Add(Opt(2, 0, -1.6f, 0, -2.6f, 0f));   // C keeps going
+    var plan19 = GroupYieldPlanner.Assign(agents19, 4, opts19.ToArray(), opts19.Count, px.ToArray(), pz.ToArray());
+    bool all19 = true, apart19 = true;
+    for (int i = 0; i < 4; i++) if (plan19.Chosen[i] < 0) all19 = false;
+    for (int i = 0; i < 4 && all19; i++)
+        for (int q = i + 1; q < 4; q++)
+            if (MathF.Abs(opts19[plan19.Chosen[i]].Z - opts19[plan19.Chosen[q]].Z) < GroupYieldPlanner.SpotSeparation) apart19 = false;
+    Check(all19 && plan19.Moves[3], "RC166f: four followers in a lane all back off together in one plan, including the idle one at the end");
+    Check(apart19, "RC166f: their final spots are all at least 0.9 m apart");
+
+    // 20. two followers swapping places head-on is refused even though both final spots are fine
+    px.Clear(); pz.Clear();
+    var agents20 = new[] { Ag(0, 0, true, true, 1.0f), Ag(0, -1.2f, true, true, 2.2f) };
+    var opts20 = new[] { Opt(0, 0, 0, 0, -2.4f, 1f), Opt(1, 0, -1.2f, 0, 1.2f, 1f) };
+    var plan20 = GroupYieldPlanner.Assign(agents20, 2, opts20, 2, px.ToArray(), pz.ToArray());
+    Check(!(plan20.Chosen[0] >= 0 && plan20.Chosen[1] >= 0), "RC166f: two followers never walk through each other head-on");
+
+    // 21. worst case: 6 followers with 9 options each stays within the search budget and is fast
+    px.Clear(); pz.Clear();
+    var agents21 = new GroupYieldPlanner.Agent[6];
+    var opts21 = new List<GroupYieldPlanner.Option>();
+    for (int i = 0; i < 6; i++) agents21[i] = Ag(0.3f * (i % 2), -0.8f * i, i < 3, true, 0.8f + 0.8f * i);
+    for (int i = 0; i < 6; i++) for (int k = 0; k < 9; k++) { float ang = k * 0.7f; opts21.Add(Opt(i, agents21[i].X, agents21[i].Z, agents21[i].X + MathF.Sin(ang) * (1f + 0.3f * k), agents21[i].Z - MathF.Cos(ang) * (1f + 0.3f * k), 1f + 0.3f * k)); }
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var plan21 = GroupYieldPlanner.Assign(agents21, 6, opts21.ToArray(), opts21.Count, px.ToArray(), pz.ToArray());
+    sw.Stop();
+    Console.WriteLine("worst-case group search: " + plan21.Nodes + " nodes, " + sw.Elapsed.TotalMilliseconds.ToString("0.0") + " ms");
+    Check(plan21.Nodes <= GroupYieldPlanner.NodeBudget && sw.Elapsed.TotalMilliseconds < 200, "RC166f: the joint search stays within its node budget");
+
     // 11. walk-ahead path rule
     float reach = YieldPolicy.LeadAheadReach(1.5f);
     Check(MathF.Abs(reach - (YieldPolicy.SweepAheadFor(1.5f) + 0.8f)) < 1e-4f, "RC166c: walk-ahead must reach just past the player's sweep");

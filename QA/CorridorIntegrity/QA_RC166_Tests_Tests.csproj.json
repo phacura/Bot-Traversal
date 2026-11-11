@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 67,
+  "checks": 74,
   "cases": [
     "MiniJson numbers and arrays",
     "MiniJson strings, escapes, bool, null",
@@ -65,6 +65,13 @@
     "RC166e: a teammate walking away in the same direction does not block",
     "RC166e: bodies to the side or behind do not block",
     "RC166e: the player is kept a little farther away (0.95 m) than a teammate (0.8 m)",
+    "RC166f: resting 1.5 m from the player, PIT\u0027s 1.2 m formation spot is refused, a farther one is not",
+    "RC166f: resting farther away, it may not come closer than 3 m",
+    "RC166f: rest ends when the player relocates, the follower is far, or after 60 s",
+    "RC166f: four followers in a lane all back off together in one plan, including the idle one at the end",
+    "RC166f: their final spots are all at least 0.9 m apart",
+    "RC166f: two followers never walk through each other head-on",
+    "RC166f: the joint search stays within its node budget",
     "RC166c: walk-ahead must reach just past the player\u0027s sweep",
     "RC166c: straight down the lane away from the player is accepted",
     "RC166c: a walk-ahead path that turns back past the player is refused",

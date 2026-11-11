@@ -415,6 +415,12 @@ namespace BotTraversal.Core
                 !FollowerMovementWriterAuthority.HasExplicitControlScope &&
                 global::BotTraversal.CoreV2.Crowd.YieldController.IsYielding(bot))
                 return false;
+            // RC166f: after a yield the follower rests; PIT's formation target (1-2 m from the player) would
+            // pull it straight back into the player or a teammate.
+            if (string.Equals(writeKind, "BotOwner.GoToPoint", StringComparison.Ordinal) &&
+                !FollowerMovementWriterAuthority.HasExplicitControlScope && candidate.HasValue &&
+                global::BotTraversal.CoreV2.Crowd.YieldController.RefuseApproachWhileResting(bot, candidate.Value))
+                return false;
             // CF12: Before BT reaches the physical probe, the owner's domain may
             // still be Follow. The old fail-open rule otherwise lets beta PIT's
             // FollowAction silently replace an already accepted BT route. Gate

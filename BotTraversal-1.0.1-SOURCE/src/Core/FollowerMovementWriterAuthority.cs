@@ -565,6 +565,7 @@ namespace BotTraversal.Core
             if (bot == null || scope == null || scope.Domain != WriterDomain.Follow ||
                 !CanCommitScopedPhysicalMotion(bot, out _))
                 return false;
+            global::BotTraversal.CoreV2.Crowd.YieldController.NoteScopedFollowWhileResting(bot, destination);
             status = bot.BotOwnerGoToPoint("R1-A2F5CF73F97F",@bot,destination,true,-1f,false,false);
             return true;
         }

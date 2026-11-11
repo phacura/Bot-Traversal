@@ -5,42 +5,39 @@ using System.Collections.Generic;
 namespace BotTraversal.CoreV2.Crowd
 {
     /// <summary>
-    /// RC166b group yield planner (pure, offline-tested). The RC165 controller let every follower pick its
-    /// own spot and path at the same moment (RC166 raid: 124 of 172 yields started within 0.6 s of another
-    /// follower's yield), so paths crossed, one follower's spot sat where another stood and they pushed and
-    /// jammed each other. This assigns spots to the whole group at once:
-    ///  - every final position (assigned spot, or current position of a follower that stays) is at least
-    ///    0.9 m from every other final position;
-    ///  - a path or a spot that runs through a teammate who could move (and has a spot of its own) adds
-    ///    that teammate to the group (RC166c: also when the spot itself is where it stands; it is moved
-    ///    out of the way instead of being pushed); through a teammate who cannot move, the option is refused;
-    ///  - paths that come within 0.5 m of each other cost extra;
-    ///  - agents are assigned farthest from the player first, so the end of a queue clears the way for the
-    ///    ones behind it; up to four rounds absorb the teammates found in the way.
-    /// The host prefilters options against the player (sweep, clearance, path through the player).
+    /// Group yield planner (pure, offline-tested).
+    ///
+    /// RC166b-e assigned spots greedily, one follower at a time (farthest from the player first). In a
+    /// single-file lane that cannot work: the follower in front takes the nearest spot and leaves none for
+    /// the ones behind it, so they waited and pushed (RC166e raid: pathThroughActive 24, pathThroughStuck 18).
+    ///
+    /// RC166f searches the whole group jointly: every follower that must or may move gets its options plus
+    /// "stay", and the cheapest combination in which nobody collides is chosen:
+    ///  - final positions (a spot, or where a follower stays) are at least 0.9 m apart;
+    ///  - a moving follower's path keeps 0.55 m from every follower that stays (after its first 0.3 m) and
+    ///    from followers that cannot move at all;
+    ///  - two moving followers are simulated walking their paths at the same speed from the same moment:
+    ///    they may never come closer than 0.5 m (or than they start, if already closer). Followers walking
+    ///    the same way down a lane pass; a head-on swap or walking into a spot another follower already
+    ///    reached does not;
+    ///  - a follower still walking an earlier yield (Active) is an obstacle: no spot on its remaining path,
+    ///    no path through where it stands;
+    ///  - cost = option costs + 1 per idle follower moved out of the way + 1.5 per pair of paths within 0.5 m
+    ///    + 100 per follower that had to move but stays.
+    /// The host prefilters options against the player (sweep, clearance, path through or past the player).
     /// </summary>
     internal static class GroupYieldPlanner
     {
         internal const float SpotSeparation = 0.9f;
         internal const float PathBodyClear = 0.55f;
         internal const float PathPathClear = 0.5f;
+        internal const float MoveClear = 0.5f;
         internal const float BlockerPenalty = 1.0f;
         internal const float CrossPenalty = 1.5f;
-        internal const float PendingPenalty = 0.4f;
+        internal const float UnresolvedPenalty = 100f;
         internal const int MaxRounds = 4;
-        /// <summary>RC166e: a pushed follower's spot must keep this far from the pusher's path.</summary>
-        internal const float PushClear = 0.75f;
-        internal const int MaxPushes = 6;
-
-        /// <summary>
-        /// RC166e: follower <see cref="Agent"/> may not stop within <see cref="PushClear"/> of this path
-        /// (the path another follower needs to walk). RC166d raid 297 s: in a lane the follower in front got a
-        /// spot 0.9 m further on and the one behind it a walk-ahead path straight through that spot.
-        /// </summary>
-        private struct Zone
-        {
-            public int Agent, PathStart, PathCount, Option;
-        }
+        internal const int NodeBudget = 20000;
+        private const float SimStep = 0.15f;
 
         internal struct Agent
         {
@@ -49,12 +46,11 @@ namespace BotTraversal.CoreV2.Crowd
             public bool Need;
             /// <summary>May be moved if it stands in someone's way.</summary>
             public bool Movable;
-            /// <summary>Distance to the player; agents are assigned farthest first.</summary>
+            /// <summary>Distance to the player (search order: farthest first).</summary>
             public float PlayerDistance;
             /// <summary>
             /// RC166d: a follower still walking an earlier yield. X/Z is its target; the sampled remaining
-            /// path (from where it stands now) is in the shared point arrays. RC166c planned new yields
-            /// through those paths (RC166c raid: 7 contacts between two yielding followers).
+            /// path (from where it stands now) is in the shared point arrays.
             /// </summary>
             public bool Active;
             public int ActiveStart, ActiveCount;
@@ -72,200 +68,278 @@ namespace BotTraversal.CoreV2.Crowd
         internal struct Plan
         {
             public int[] Chosen;     // option index per agent, -1 = stays
-            public bool[] Moves;     // final need set
+            public bool[] Moves;     // had to move, or was moved
             public int Rounds;
             public int BlockersAdded;
-            /// <summary>RC166c: why an agent that had to move got no spot (null when it got one).</summary>
+            /// <summary>Why a follower that had to move got no spot (null otherwise).</summary>
             public string[] Why;
+            /// <summary>Search nodes visited; equal to the budget when the search was cut short.</summary>
+            public int Nodes;
+        }
+
+        private sealed class Ctx
+        {
+            public Agent[] Agents;
+            public int N;
+            public Option[] Options;
+            public float[] Px, Pz;
+            public bool[] Searchable;          // need or movable (and not an active walker)
+            public List<int>[] Domain;         // option indices per agent, cheapest first (statically valid)
+            public string[] StaticWhy;         // last static rejection per agent
+            public float[][] Arc;              // per option: cumulative arc length of [start, samples...]
+            public int[] Order;
+            public int[] Current, Best;
+            public float BestCost;
+            public int Nodes;
+            public Dictionary<long, byte> Pair = new Dictionary<long, byte>();
         }
 
         internal static Plan Assign(Agent[] agents, int agentCount, Option[] options, int optionCount, float[] px, float[] pz)
         {
-            var need = new bool[agentCount];
-            for (int i = 0; i < agentCount; i++) need[i] = agents[i].Need;
-            // RC166c: a teammate can only be recruited if it has somewhere to go.
-            var hasOptions = new bool[agentCount];
-            for (int o = 0; o < optionCount; o++) if (options[o].Agent >= 0 && options[o].Agent < agentCount) hasOptions[options[o].Agent] = true;
-            var chosen = new int[agentCount];
-            var processed = new bool[agentCount];
-            var stuck = new bool[agentCount];
-            var why = new string[agentCount];
-            var stuckWhy = new string[agentCount];
-            int rounds = 0, added = 0;
-            var order = new List<int>(agentCount);
-            var blockers = new List<int>(4);
-            var best = new List<int>(4);
-            var recruits = new List<int>(4);
-            var pushes = new List<int>(4);
-            var bestPushes = new List<int>(4);
-            var zones = new List<Zone>(4);
-            var pushRequests = new List<KeyValuePair<int, int[]>>(4);
-            var triedPushes = new HashSet<long>();
-            for (; rounds < MaxRounds; rounds++)
+            var c = new Ctx { Agents = agents, N = agentCount, Options = options, Px = px, Pz = pz };
+            c.Searchable = new bool[agentCount];
+            c.Domain = new List<int>[agentCount];
+            c.StaticWhy = new string[agentCount];
+            c.Arc = new float[optionCount][];
+            for (int a = 0; a < agentCount; a++)
             {
-                // RC166c: the last round may not recruit anyone new, so every chosen option is consistent
-                // with the final set of movers.
-                bool allowGrow = rounds < MaxRounds - 1;
-                order.Clear();
-                for (int i = 0; i < agentCount; i++) { stuck[i] = false; if (need[i]) order.Add(i); }
-                order.Sort((x, y) => agents[y].PlayerDistance.CompareTo(agents[x].PlayerDistance));
-                // RC166c: a mover that ends up without a spot stays where it is. Options chosen earlier in the
-                // pass assumed it would leave, so the pass is repeated with it marked stuck until no new
-                // follower gets stuck (at most once per follower).
-                for (int pass = 0; pass <= agentCount + 2 * MaxPushes + 1; pass++)
-                {
-                    for (int i = 0; i < agentCount; i++) { chosen[i] = -1; processed[i] = false; why[i] = null; }
-                    recruits.Clear();
-                    pushRequests.Clear();
-                    foreach (int a in order)
-                    {
-                        processed[a] = true;
-                        if (stuck[a]) { why[a] = stuckWhy[a]; continue; }
-                        int bestOption = -1, bestPush = -1;
-                        float bestCost = float.MaxValue, bestPushCost = float.MaxValue;
-                        string lastReject = hasOptions[a] ? null : "noOptions";
-                        best.Clear();
-                        for (int o = 0; o < optionCount; o++)
-                        {
-                            if (options[o].Agent != a) continue;
-                            if (!Evaluate(a, o, agents, agentCount, need, chosen, processed, stuck, hasOptions, options, px, pz, blockers, allowGrow,
-                                    zones, pushes, out float cost, out string reject))
-                            {
-                                lastReject = reject;
-                                if (pushes.Count > 0 && cost < bestPushCost)
-                                {
-                                    bestPushCost = cost;
-                                    bestPush = o;
-                                    bestPushes.Clear();
-                                    bestPushes.AddRange(pushes);
-                                }
-                                continue;
-                            }
-                            if (cost < bestCost)
-                            {
-                                bestCost = cost;
-                                bestOption = o;
-                                best.Clear();
-                                best.AddRange(blockers);
-                            }
-                        }
-                        chosen[a] = bestOption;
-                        if (bestOption < 0) why[a] = lastReject ?? "noOptions";
-                        if (bestOption < 0 && bestPush >= 0) pushRequests.Add(new KeyValuePair<int, int[]>(bestPush, bestPushes.ToArray()));
-                        foreach (int r in best) if (!recruits.Contains(r)) recruits.Add(r);
-                    }
-                    // RC166e: a follower whose only way runs through a spot just given to another follower
-                    // pushes that follower on: its spot may no longer lie on that path, and the pass is redone.
-                    // A push that left the pushed follower without any spot is undone and never tried again.
-                    if (zones.RemoveAll(z => chosen[z.Agent] < 0) > 0) continue;
-                    bool pushed = false;
-                    foreach (var req in pushRequests)
-                        foreach (int b in req.Value)
-                        {
-                            if (triedPushes.Count >= MaxPushes) break;
-                            if (!triedPushes.Add(((long)b << 32) | (uint)req.Key)) continue;
-                            zones.Add(new Zone { Agent = b, Option = req.Key, PathStart = options[req.Key].PathStart, PathCount = options[req.Key].PathCount });
-                            pushed = true;
-                        }
-                    if (pushed) continue;
-                    bool newStuck = false;
-                    foreach (int a in order) if (chosen[a] < 0 && !stuck[a]) { stuck[a] = true; stuckWhy[a] = why[a]; newStuck = true; }
-                    if (!newStuck) break;
-                }
-                bool grew = false;
-                foreach (int r in recruits)
-                    if (!need[r]) { need[r] = true; grew = true; added++; }
-                if (!grew) { rounds++; break; }
+                c.Searchable[a] = (agents[a].Need || agents[a].Movable) && !agents[a].Active;
+                c.Domain[a] = new List<int>();
             }
-            return new Plan { Chosen = chosen, Moves = need, Rounds = rounds, BlockersAdded = added, Why = why };
+            for (int o = 0; o < optionCount; o++)
+            {
+                int a = options[o].Agent;
+                if (a < 0 || a >= agentCount || !c.Searchable[a]) continue;
+                if (!StaticOk(c, a, o, out string why)) { c.StaticWhy[a] = why; continue; }
+                c.Domain[a].Add(o);
+                c.Arc[o] = ArcOf(c, a, o);
+            }
+            for (int a = 0; a < agentCount; a++) c.Domain[a].Sort((x, y) => options[x].Cost.CompareTo(options[y].Cost));
+
+            var order = new List<int>();
+            for (int a = 0; a < agentCount; a++) if (c.Searchable[a] && agents[a].Need) order.Add(a);
+            order.Sort((x, y) => agents[y].PlayerDistance.CompareTo(agents[x].PlayerDistance));
+            var rest = new List<int>();
+            for (int a = 0; a < agentCount; a++) if (c.Searchable[a] && !agents[a].Need) rest.Add(a);
+            rest.Sort((x, y) => agents[y].PlayerDistance.CompareTo(agents[x].PlayerDistance));
+            order.AddRange(rest);
+            c.Order = order.ToArray();
+
+            c.Current = new int[agentCount];
+            c.Best = new int[agentCount];
+            for (int a = 0; a < agentCount; a++) { c.Current[a] = -1; c.Best[a] = -1; }
+            // Everyone staying is always consistent: start from it.
+            c.BestCost = 0f;
+            for (int a = 0; a < agentCount; a++) if (c.Searchable[a] && agents[a].Need) c.BestCost += UnresolvedPenalty;
+            Search(c, 0, 0f);
+
+            var plan = new Plan
+            {
+                Chosen = c.Best, Moves = new bool[agentCount], Why = new string[agentCount], Rounds = 1, Nodes = c.Nodes
+            };
+            for (int a = 0; a < agentCount; a++)
+            {
+                plan.Moves[a] = agents[a].Need || c.Best[a] >= 0;
+                if (!agents[a].Need && c.Best[a] >= 0) plan.BlockersAdded++;
+                if (agents[a].Need && c.Best[a] < 0) plan.Why[a] = Explain(c, a);
+            }
+            return plan;
         }
 
-        private static bool Evaluate(int a, int o, Agent[] agents, int agentCount, bool[] need, int[] chosen, bool[] processed, bool[] stuck, bool[] hasOptions,
-            Option[] options, float[] px, float[] pz, List<int> blockers, bool allowGrow, List<Zone> zones, List<int> pushes,
-            out float cost, out string reject)
+        private static void Search(Ctx c, int depth, float cost)
         {
-            blockers.Clear();
-            pushes.Clear();
-            reject = null;
-            Option opt = options[o];
-            cost = opt.Cost;
-            // RC166e: pushed on - keep off the path another follower needs.
-            foreach (var zone in zones)
+            if (cost >= c.BestCost) return;
+            if (depth == c.Order.Length)
             {
-                if (zone.Agent != a) continue;
-                for (int k = 0; k < zone.PathCount; k++)
-                    if (Dist(opt.X, opt.Z, px[zone.PathStart + k], pz[zone.PathStart + k]) < PushClear)
-                    { reject = "pushedOn"; return false; }
+                c.BestCost = cost;
+                Array.Copy(c.Current, c.Best, c.N);
+                return;
             }
-            for (int b = 0; b < agentCount; b++)
+            if (c.Nodes >= NodeBudget) return;
+            c.Nodes++;
+            int a = c.Order[depth];
+            foreach (int o in c.Domain[a])
             {
-                if (b == a) continue;
-                float fx = chosen[b] >= 0 ? options[chosen[b]].X : agents[b].X;
-                float fz = chosen[b] >= 0 ? options[chosen[b]].Z : agents[b].Z;
-                if (Dist(opt.X, opt.Z, fx, fz) >= SpotSeparation) continue;
-                if (need[b] && !stuck[b] && !processed[b]) { cost += PendingPenalty; continue; } // it is still to move away
-                if (need[b]) { reject = chosen[b] >= 0 ? "spotTaken" : "spotNearStuck"; return false; }
-                // RC166c: an idle teammate standing on the spot is asked to move (RC166b refused the option,
-                // so in a single-file lane every spot behind a follower was "occupied" by the next one and
-                // nobody moved - 379 groupNoSpot in the RC166b raid).
-                if (agents[b].Movable && hasOptions[b] && allowGrow) { if (!blockers.Contains(b)) blockers.Add(b); continue; }
-                reject = "spotNearFixed";
-                return false;
+                float add = c.Options[o].Cost + (c.Agents[a].Need ? 0f : BlockerPenalty);
+                if (cost + add >= c.BestCost) break;          // domain is sorted by cost
+                if (!Consistent(c, depth, a, o, ref add)) continue;
+                c.Current[a] = o;
+                Search(c, depth + 1, cost + add);
+                c.Current[a] = -1;
             }
-            // RC166d: never park on, or walk through the body of, a teammate still walking its yield path.
-            for (int b = 0; b < agentCount; b++)
+            // stay
+            float stay = c.Agents[a].Need ? UnresolvedPenalty : 0f;
+            if (Consistent(c, depth, a, -1, ref stay)) Search(c, depth + 1, cost + stay);
+        }
+
+        /// <summary>Is agent a (option o, or -1 = stay) compatible with every agent already decided?</summary>
+        private static bool Consistent(Ctx c, int depth, int a, int o, ref float cost)
+        {
+            for (int d = 0; d < depth; d++)
             {
-                if (b == a || !agents[b].Active) continue;
-                for (int k = 0; k < agents[b].ActiveCount; k++)
-                    if (Dist(opt.X, opt.Z, px[agents[b].ActiveStart + k], pz[agents[b].ActiveStart + k]) < SpotSeparation)
-                    { reject = "spotOnActivePath"; return false; }
-                if (agents[b].ActiveCount > 0)
-                {
-                    float cx = px[agents[b].ActiveStart], cz = pz[agents[b].ActiveStart];
-                    for (int k = 0; k < opt.PathCount; k++)
-                        if (Dist(px[opt.PathStart + k], pz[opt.PathStart + k], cx, cz) < PathBodyClear)
-                        { reject = "pathThroughActive"; return false; }
-                    if (PathsClose(opt, agents[b].ActiveStart, agents[b].ActiveCount, px, pz)) cost += CrossPenalty;
-                }
+                int b = c.Order[d];
+                if (PairWhy(c, a, o, b, c.Current[b], out bool close) != null) return false;
+                if (close) cost += CrossPenalty;
             }
-            for (int k = 0; k < opt.PathCount; k++)
-            {
-                float x = px[opt.PathStart + k], z = pz[opt.PathStart + k];
-                for (int b = 0; b < agentCount; b++)
-                {
-                    // A teammate that will move vacates its spot; one that found no spot stays in the way.
-                    if (b == a || (need[b] && !stuck[b] && (!processed[b] || chosen[b] >= 0))) continue;
-                    if (Dist(x, z, agents[b].X, agents[b].Z) >= PathBodyClear) continue;
-                    if (need[b]) { reject = "pathThroughStuck"; return false; }
-                    if (!agents[b].Movable || !hasOptions[b] || !allowGrow) { reject = "pathThroughFixed"; return false; }
-                    if (!blockers.Contains(b)) blockers.Add(b);
-                }
-            }
-            cost += BlockerPenalty * blockers.Count;
-            for (int b = 0; b < agentCount; b++)
-            {
-                if (b == a || chosen[b] < 0) continue;
-                Option other = options[chosen[b]];
-                if (PathsClose(opt, other, px, pz)) cost += CrossPenalty;
-                // RC166e: never walk through the spot where another follower will be standing.
-                for (int k = 0; k < opt.PathCount; k++)
-                    if (Dist(px[opt.PathStart + k], pz[opt.PathStart + k], other.X, other.Z) < PathBodyClear)
-                    {
-                        if (!pushes.Contains(b)) pushes.Add(b);
-                        break;
-                    }
-            }
-            if (pushes.Count > 0) { reject = "pathThroughSpot"; return false; }
+            // Followers outside the search (not involved, or an active walker) stay where they are / keep walking:
+            // they were checked statically for moving options; a staying searchable follower must not overlap
+            // nothing new, so nothing to check here.
             return true;
         }
 
-        private static bool PathsClose(Option a, Option b, float[] px, float[] pz) => PathsClose(a, b.PathStart, b.PathCount, px, pz);
-
-        private static bool PathsClose(Option a, int start, int count, float[] px, float[] pz)
+        /// <summary>Null when a (option oa / stay) and b (option ob / stay) can coexist; else the reason.</summary>
+        private static string PairWhy(Ctx c, int a, int oa, int b, int ob, out bool close)
         {
+            close = false;
+            if (oa < 0 && ob < 0) return null;
+            long key = ((long)(oa < 0 ? -1 - a : oa) << 32) ^ (uint)(ob < 0 ? -1 - b : ob);
+            if (c.Pair.TryGetValue(key, out byte cached))
+            {
+                close = cached == 2;
+                return cached == 0 || cached == 2 ? null : Reason(cached);
+            }
+            string why = PairWhyUncached(c, a, oa, b, ob, out close);
+            c.Pair[key] = why == null ? (byte)(close ? 2 : 0) : Code(why);
+            return why;
+        }
+
+        private static string PairWhyUncached(Ctx c, int a, int oa, int b, int ob, out bool close)
+        {
+            close = false;
+            var A = c.Agents; var O = c.Options;
+            float ax = oa >= 0 ? O[oa].X : A[a].X, az = oa >= 0 ? O[oa].Z : A[a].Z;
+            float bx = ob >= 0 ? O[ob].X : A[b].X, bz = ob >= 0 ? O[ob].Z : A[b].Z;
+            if (Dist(ax, az, bx, bz) < SpotSeparation)
+                return oa >= 0 && ob >= 0 ? "spotTaken" : SpotNear(c, oa < 0 ? a : b);
+            if (oa >= 0 && ob < 0) return PathPastStayer(c, oa, b) ? null : PathNear(c, b);
+            if (oa < 0 && ob >= 0) return PathPastStayer(c, ob, a) ? null : PathNear(c, a);
+            // both move: walk them together
+            if (!WalkTogether(c, a, oa, b, ob, out bool afterArrival)) return afterArrival ? "pathThroughSpot" : "pathsCollide";
+            close = PathsClose(c, oa, ob);
+            return null;
+        }
+
+        private static string SpotNear(Ctx c, int stayer) => c.Agents[stayer].Need ? "spotNearStuck" : "spotNearFixed";
+        private static string PathNear(Ctx c, int stayer) => c.Agents[stayer].Need ? "pathThroughStuck" : "pathThroughFixed";
+
+        private static readonly string[] Reasons = { null, null, null, "spotTaken", "spotNearStuck", "spotNearFixed", "pathThroughStuck", "pathThroughFixed", "pathThroughSpot", "pathsCollide" };
+        private static byte Code(string why) => (byte)Math.Max(3, Array.IndexOf(Reasons, why));
+        private static string Reason(byte code) => code < Reasons.Length ? Reasons[code] : "conflict";
+
+        private static bool PathPastStayer(Ctx c, int o, int stayer)
+        {
+            var opt = c.Options[o];
+            float sx = c.Agents[stayer].X, sz = c.Agents[stayer].Z;
+            for (int k = 0; k < opt.PathCount; k++)
+                if (Dist(c.Px[opt.PathStart + k], c.Pz[opt.PathStart + k], sx, sz) < PathBodyClear) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Both followers start together and walk at the same speed; they must keep 0.5 m apart (or not get
+        /// closer than they start). afterArrival: the clash happens where b (or a) already stands at its spot.
+        /// </summary>
+        private static bool WalkTogether(Ctx c, int a, int oa, int b, int ob, out bool afterArrival)
+        {
+            afterArrival = false;
+            float[] arcA = c.Arc[oa], arcB = c.Arc[ob];
+            float la = arcA[arcA.Length - 1], lb = arcB[arcB.Length - 1];
+            PointAt(c, a, oa, 0f, out float x0, out float z0);
+            PointAt(c, b, ob, 0f, out float x1, out float z1);
+            float d0 = Dist(x0, z0, x1, z1);
+            float limit = Math.Min(MoveClear, d0) - 0.05f;
+            float end = Math.Max(la, lb);
+            for (float s = SimStep; s <= end + 1e-3f; s += SimStep)
+            {
+                PointAt(c, a, oa, Math.Min(s, la), out float pxa, out float pza);
+                PointAt(c, b, ob, Math.Min(s, lb), out float pxb, out float pzb);
+                if (Dist(pxa, pza, pxb, pzb) < limit)
+                {
+                    afterArrival = s >= la || s >= lb;
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static float[] ArcOf(Ctx c, int a, int o)
+        {
+            var opt = c.Options[o];
+            var arc = new float[opt.PathCount + 1];
+            float px = c.Agents[a].X, pz = c.Agents[a].Z;
+            for (int k = 0; k < opt.PathCount; k++)
+            {
+                float x = c.Px[opt.PathStart + k], z = c.Pz[opt.PathStart + k];
+                arc[k + 1] = arc[k] + Dist(px, pz, x, z);
+                px = x; pz = z;
+            }
+            return arc;
+        }
+
+        private static void PointAt(Ctx c, int a, int o, float s, out float x, out float z)
+        {
+            var opt = c.Options[o];
+            float[] arc = c.Arc[o];
+            if (opt.PathCount == 0 || s <= 0f) { x = c.Agents[a].X; z = c.Agents[a].Z; if (opt.PathCount == 0) { x = opt.X; z = opt.Z; } return; }
+            int i = 1;
+            while (i < arc.Length - 1 && arc[i] < s) i++;
+            float s0 = arc[i - 1], s1 = arc[i];
+            float ax = i == 1 ? c.Agents[a].X : c.Px[opt.PathStart + i - 2], az = i == 1 ? c.Agents[a].Z : c.Pz[opt.PathStart + i - 2];
+            float bx = c.Px[opt.PathStart + i - 1], bz = c.Pz[opt.PathStart + i - 1];
+            float f = s1 - s0 > 1e-4f ? Math.Min(1f, (s - s0) / (s1 - s0)) : 1f;
+            x = ax + (bx - ax) * f;
+            z = az + (bz - az) * f;
+        }
+
+        /// <summary>Checks against followers outside the search: those that cannot move, and active walkers.</summary>
+        private static bool StaticOk(Ctx c, int a, int o, out string why)
+        {
+            why = null;
+            var opt = c.Options[o];
+            for (int b = 0; b < c.N; b++)
+            {
+                if (b == a || c.Searchable[b]) continue;
+                var ag = c.Agents[b];
+                if (ag.Active)
+                {
+                    for (int k = 0; k < ag.ActiveCount; k++)
+                        if (Dist(opt.X, opt.Z, c.Px[ag.ActiveStart + k], c.Pz[ag.ActiveStart + k]) < SpotSeparation) { why = "spotOnActivePath"; return false; }
+                    if (Dist(opt.X, opt.Z, ag.X, ag.Z) < SpotSeparation) { why = "spotOnActivePath"; return false; }
+                    if (ag.ActiveCount > 0)
+                    {
+                        float cx = c.Px[ag.ActiveStart], cz = c.Pz[ag.ActiveStart];
+                        for (int k = 0; k < opt.PathCount; k++)
+                            if (Dist(c.Px[opt.PathStart + k], c.Pz[opt.PathStart + k], cx, cz) < PathBodyClear) { why = "pathThroughActive"; return false; }
+                    }
+                    continue;
+                }
+                if (Dist(opt.X, opt.Z, ag.X, ag.Z) < SpotSeparation) { why = "spotNearFixed"; return false; }
+                for (int k = 0; k < opt.PathCount; k++)
+                    if (Dist(c.Px[opt.PathStart + k], c.Pz[opt.PathStart + k], ag.X, ag.Z) < PathBodyClear) { why = "pathThroughFixed"; return false; }
+            }
+            return true;
+        }
+
+        /// <summary>Why a follower that had to move got no spot: its cheapest option against the final plan.</summary>
+        private static string Explain(Ctx c, int a)
+        {
+            if (c.Domain[a].Count == 0) return c.StaticWhy[a] ?? "noOptions";
+            foreach (int o in c.Domain[a])
+                for (int b = 0; b < c.N; b++)
+                {
+                    if (b == a || !c.Searchable[b]) continue;
+                    string why = PairWhy(c, a, o, b, c.Best[b], out _);
+                    if (why != null) return why;
+                }
+            return "budget";
+        }
+
+        private static bool PathsClose(Ctx c, int oa, int ob)
+        {
+            var a = c.Options[oa]; var b = c.Options[ob];
             for (int i = 0; i < a.PathCount; i++)
-                for (int j = 0; j < count; j++)
-                    if (Dist(px[a.PathStart + i], pz[a.PathStart + i], px[start + j], pz[start + j]) < PathPathClear)
+                for (int j = 0; j < b.PathCount; j++)
+                    if (Dist(c.Px[a.PathStart + i], c.Pz[a.PathStart + i], c.Px[b.PathStart + j], c.Pz[b.PathStart + j]) < PathPathClear)
                         return true;
             return false;
         }

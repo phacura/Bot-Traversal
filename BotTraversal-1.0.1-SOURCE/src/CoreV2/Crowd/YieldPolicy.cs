@@ -386,6 +386,31 @@ namespace BotTraversal.CoreV2.Crowd
             return bodyVX * dirX + bodyVZ * dirZ < BodyAheadClearingSpeed;
         }
 
+        // ---------------- RC166f: rest after a yield ----------------
+        // RC166e raid: of 90 completed yields, 22 followers walked back toward a player who stood still
+        // (0.4-3.2 m) within 4 s - PIT's formation target sits 1-2 m from the player - and bumped into the
+        // player or a teammate again. After a yield the follower rests: destinations closer to the player
+        // than it now stands (and closer than 3 m) are refused until the player relocates.
+
+        internal const float RestKeepOut = 3.0f, RestKeepOutSlack = 0.2f;
+        internal const float RestPlayerMoved = 2.0f, RestFollowerFar = 7.0f, RestMaxSeconds = 60f;
+
+        /// <summary>A resting follower may not be sent to a destination this close to the player.</summary>
+        internal static bool RestRefuses(float followerToPlayer, float destinationToPlayer)
+            => destinationToPlayer < Math.Min(followerToPlayer, RestKeepOut) - RestKeepOutSlack;
+
+        /// <summary>
+        /// Rest ends when the player has moved more than 2 m since it began (ordinary following resumes),
+        /// the follower is more than 7 m from the player, or after 60 s. Null while it continues.
+        /// </summary>
+        internal static string RestRelease(float playerMoved, float followerToPlayer, float seconds)
+        {
+            if (playerMoved > RestPlayerMoved) return "playerMoved";
+            if (followerToPlayer > RestFollowerFar) return "far";
+            if (seconds > RestMaxSeconds) return "timeout";
+            return null;
+        }
+
         internal static bool LeadAheadPathOk(float[] xs, float[] zs, int count, float playerX, float playerZ, float reach, out string reject)
         {
             reject = null;
