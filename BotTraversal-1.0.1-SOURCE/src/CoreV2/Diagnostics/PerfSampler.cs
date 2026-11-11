@@ -15,8 +15,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class PerfSampler
     {
-        internal const int Legacy = 0, Watchdog = 1, Telemetry = 2, Probe = 3, Other = 4, Yield = 5;
-        private static readonly string[] Names = { "legacy", "watchdog", "telemetry", "probe", "other", "yield" };
+        internal const int Legacy = 0, Watchdog = 1, Telemetry = 2, Probe = 3, Other = 4, Yield = 5, CoreV2 = 6;
+        private static readonly string[] Names = { "legacy", "watchdog", "telemetry", "probe", "other", "yield", "coreV2" };
         private const float FlushSeconds = 5f;
         private const float GateFlushSeconds = 10f;
         private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
@@ -110,8 +110,11 @@ namespace BotTraversal.CoreV2.Diagnostics
                     perSecond = Math.Round((calls - gateCallsAtFlush) / GateFlushSeconds, 1),
                     sampledCallers = callers,
                     sampleEvery = 64,
-                    publishedLinks = 0,
-                    mode = "observeOnly"
+                    publishedLinks = BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Count,
+                    gateMask = NavQueryObserver.BtAreaMask,
+                    strippedQueries = NavQueryObserver.StrippedQueries,
+                    scopedQueries = NavQueryObserver.ScopedQueries,
+                    mode = NavQueryObserver.BtAreaMask != 0 ? "gate:observation" : "observeOnly"
                 });
             }
             gateCallsAtFlush = calls;

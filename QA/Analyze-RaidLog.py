@@ -254,6 +254,8 @@ def analyze(parts, source):
     liveness_section(events, by_type, w, out)
     # RC165 collision yield
     yield_section(events, w, out)
+    # RC166 private links (observation mode)
+    links_section(events, w, out)
 
     # RC159 stalls
     stalls = [e for e in events if e.get('eventType') == 'motion.stall']
@@ -695,6 +697,59 @@ def yield_section(events, w, out):
                                                                      p.get('blockerYielded'), p.get('blockerState')))
     out['yield'] = {'starts': len(starts), 'toPlayer': by_other.get('player', 0), 'noSpot': len(nospot),
                     'flips': flips, 'playerBlockedOver1s': len(long_blocks)}
+    w('')
+
+
+def links_section(events, w, out):
+    imp = next((e['payload'] for e in events if e.get('eventType') == 'link.import'), None)
+    val = next((e['payload'] for e in events if e.get('eventType') == 'link.validate'), None)
+    pub = next((e['payload'] for e in events if e.get('eventType') == 'link.publish'), None)
+    if not (imp or val or pub):
+        return
+    w('## Private NavMesh links (RC166 observation mode)')
+    if imp:
+        w('- Import: %s read %s, imported %s (skipped: no settled points %s, disabled %s, unknown kind %s)' % (
+            imp.get('file'), imp.get('read'), imp.get('imported'), imp.get('skippedNoSettledPoints'),
+            imp.get('skippedDisabled'), imp.get('skippedUnknownKind')))
+    if val:
+        w('')
+        w('| kind | publishable | not publishable (reasons) |')
+        w('|---|---:|---|')
+        for kind, reasons in sorted((val.get('byKind') or {}).items()):
+            ok = reasons.get('ok', 0)
+            rest = {k: v for k, v in reasons.items() if k != 'ok'}
+            w('| %s | %d | %s |' % (kind, ok, ', '.join('%s %d' % kv for kv in sorted(rest.items(), key=lambda kv: -kv[1])) or '-'))
+        w('')
+    if pub:
+        w('- Published: %s %s, failures %s, gate mask %s, visible to bots: %s' % (
+            pub.get('published'), pub.get('byClass'), pub.get('failures'), pub.get('gateMask'), pub.get('visibleToBots')))
+    agents = [e['payload'] for e in events if e.get('eventType') == 'navmesh.agents']
+    if agents:
+        a = agents[0]
+        w('- NavMeshAgents: %s (%s), BT areas stripped %d times' % (a.get('count'), ', '.join(a.get('names') or []),
+                                                                   sum(x.get('strippedBtAreas', 0) for x in agents)))
+    leaks = [e for e in events if e.get('eventType') == 'link.leak']
+    revokes = [e['payload'] for e in events if e.get('eventType') == 'link.revoke']
+    w('- Leaks (target 0): %d%s' % (len(leaks), ''.join(' | %.1f s %s %s edge %s (%s)' % (
+        e['raidTime'], e['payload'].get('source'), nick(e), e['payload'].get('edgeId'), e['payload'].get('kind')) for e in leaks[:5])))
+    w('- Revokes: %s' % (', '.join('%s (%s)' % (r.get('reason'), r.get('revoked')) for r in revokes) or 'none'))
+    sums = [e['payload'] for e in events if e.get('eventType') == 'link.shadow.summary']
+    if sums:
+        samples = sum(s.get('samples', 0) for s in sums)
+        base_inc = sum(s.get('baselineIncomplete', 0) for s in sums)
+        rescued = sum(s.get('rescuedByLinks', 0) for s in sums)
+        shorter = sum(s.get('shorterByLinks', 0) for s in sums)
+        worse = sum(s.get('linksMadeItWorse', 0) for s in sums)
+        saved = sum(s.get('metresSaved', 0) for s in sums)
+        w('- Shadow queries (follower -> player): %d samples; plain NavMesh incomplete %d, of which complete with links %d (%s); '
+          'shorter with links %d (%.0f m saved); worse with links %d' % (
+              samples, base_inc, rescued, ('%.0f%%' % (100.0 * rescued / base_inc)) if base_inc else '-', shorter, saved, worse))
+        out['links'] = {'samples': samples, 'baselineIncomplete': base_inc, 'rescued': rescued, 'shorter': shorter,
+                        'worse': worse, 'leaks': len(leaks), 'published': pub.get('published') if pub else None}
+    gate = [e['payload'] for e in events if e.get('eventType') == 'link.gate.stats']
+    if gate:
+        w('- Gate: %d stripped queries, %d BT scoped queries' % (max(g.get('strippedQueries', 0) for g in gate),
+                                                                max(g.get('scopedQueries', 0) for g in gate)))
     w('')
 
 

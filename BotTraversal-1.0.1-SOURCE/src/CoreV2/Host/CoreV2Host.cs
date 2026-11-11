@@ -1,0 +1,399 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Comfort.Common;
+using EFT;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.AI;
+using BotTraversal.Core;
+using BotTraversal.CoreV2.Knowledge;
+using BotTraversal.CoreV2.Topology;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Host
+{
+    /// <summary>
+    /// RC166 Core v2 skeleton in observation mode. Per raid: import the legacy learning file (read only),
+    /// hide BT areas from NavMeshAgents, validate edges a few per frame, arm the gate and publish private
+    /// links, then watch for leaks and run shadow queries. No bot behaviour changes: the gate hides every
+    /// BT area from every bot query, and only BT's scoped shadow and self-check queries can see links.
+    /// </summary>
+    internal static class CoreV2Host
+    {
+        private enum Phase { Idle, AgentsFirstScan, Validating, Publishing, Running, Off }
+
+        private const int ValidatePerFrame = 6;
+        private const int PublishPerFrame = 20;
+        private const float AgentScanInterval = 2f;
+        private const float ShadowInterval = 1.0f;
+        private const float ShadowSummaryInterval = 30f;
+        private const float PhysicalScanInterval = 0.5f;
+        private const float PhysicalRangeMetres = 150f;
+
+        private static Phase phase = Phase.Idle;
+        private static string map;
+        private static List<TraversalEdge> edges = new List<TraversalEdge>();
+        private static int cursor;
+        private static float nextAgentScanAt, nextShadowAt, nextShadowSummaryAt, nextPhysicalAt;
+        private static bool agentsReported;
+        private static int shadowIndex;
+        private static readonly NavMeshPath ShadowBase = new NavMeshPath();
+        private static readonly NavMeshPath ShadowLink = new NavMeshPath();
+        private static readonly List<int> Scratch = new List<int>(8);
+        private static int shadowSamples, shadowBaseIncomplete, shadowRescued, shadowShorter, shadowLinkWorse;
+        private static float shadowSavedMetres;
+
+        private sealed class PhysicalTrack { internal int Edge; internal float At; }
+        private static readonly Dictionary<int, PhysicalTrack> PhysicalTracks = new Dictionary<int, PhysicalTrack>();
+
+        internal static bool Enabled => BotTraversalPlugin.PrivateNavMeshLinks == null || BotTraversalPlugin.PrivateNavMeshLinks.Value;
+
+        // ---------------- lifecycle ----------------
+
+        internal static void RaidStarted(string mapId)
+        {
+            Shutdown("raidStart");
+            map = mapId;
+            PrivateLinkPublisher.ResetRaid();
+            PhysicalTracks.Clear();
+            ResetShadowStats();
+            agentsReported = false;
+            edges = new List<TraversalEdge>();
+            cursor = 0;
+            if (!Enabled) { phase = Phase.Off; return; }
+            try
+            {
+                string path = Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "Learning", mapId + ".nativeproven.json");
+                if (!File.Exists(path))
+                {
+                    Runtime.WriteDiagnosticsV2Event("link.import", null, new { map = mapId, file = Path.GetFileName(path), found = false });
+                    phase = Phase.Off;
+                    return;
+                }
+                ImportResult r = LegacyLearningImporter.Import(File.ReadAllText(path));
+                edges = r.Edges;
+                Runtime.WriteDiagnosticsV2Event("link.import", null, new
+                {
+                    map = mapId, file = Path.GetFileName(path), found = true, read = r.Read, imported = r.Imported,
+                    skippedNoSettledPoints = r.SkippedNoSettledPoints, skippedDisabled = r.SkippedDisabled,
+                    skippedUnknownKind = r.SkippedUnknownKind, readOnly = true
+                });
+                phase = Phase.AgentsFirstScan;
+            }
+            catch (Exception ex)
+            {
+                Core.Logger.LogWarning("[BT] Core v2 import failed: " + ex.Message);
+                Runtime.WriteDiagnosticsV2Event("link.import", null, new { map = mapId, error = ex.GetType().Name + ": " + ex.Message });
+                phase = Phase.Off;
+            }
+        }
+
+        internal static void Shutdown(string reason)
+        {
+            PrivateLinkPublisher.RevokeAll(reason);
+            phase = Phase.Idle;
+        }
+
+        internal static void SettingChanged()
+        {
+            if (!Enabled && phase != Phase.Idle && phase != Phase.Off)
+            {
+                PrivateLinkPublisher.RevokeAll("disabledInF12");
+                phase = Phase.Off;
+            }
+            else if (Enabled && phase == Phase.Off && map != null && edges.Count > 0 && !PrivateLinkPublisher.Disabled)
+            {
+                cursor = 0;
+                phase = Phase.Publishing;
+                PrivateLinkPublisher.ArmGate();
+            }
+        }
+
+        internal static void Tick(List<BotOwner> followers, Player leader)
+        {
+            try
+            {
+                float now = Time.time;
+                switch (phase)
+                {
+                    case Phase.AgentsFirstScan:
+                        ScanAgents();
+                        nextAgentScanAt = now + AgentScanInterval;
+                        phase = Phase.Validating;
+                        break;
+                    case Phase.Validating:
+                        for (int n = 0; n < ValidatePerFrame && cursor < edges.Count; n++) EdgeValidator.Validate(edges[cursor++]);
+                        if (cursor >= edges.Count) { ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }
+                        break;
+                    case Phase.Publishing:
+                        PublishSome();
+                        break;
+                    case Phase.Running:
+                        if (PrivateLinkPublisher.Disabled || PrivateLinkPublisher.Count == 0) { phase = Phase.Off; break; }
+                        if (now >= nextAgentScanAt) { nextAgentScanAt = now + AgentScanInterval; ScanAgents(); }
+                        if (now >= nextPhysicalAt) { nextPhysicalAt = now + PhysicalScanInterval; PhysicalLeakScan(leader, now); }
+                        if (now >= nextShadowAt) { nextShadowAt = now + ShadowInterval; Shadow(followers, leader, now); }
+                        if (now >= nextShadowSummaryAt) { nextShadowSummaryAt = now + ShadowSummaryInterval; ShadowSummary(); }
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Core.Logger.LogWarning("[BT] Core v2 tick: " + ex.Message);
+                PrivateLinkPublisher.DisableForRaid("exception:" + ex.GetType().Name);
+                phase = Phase.Off;
+            }
+        }
+
+        // ---------------- validation and publishing ----------------
+
+        private static void ReportValidation()
+        {
+            var byKind = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+            foreach (var e in edges)
+            {
+                string k = e.Kind.ToString();
+                if (!byKind.TryGetValue(k, out var reasons)) byKind[k] = reasons = new Dictionary<string, int>(StringComparer.Ordinal);
+                reasons.TryGetValue(e.Reason, out int n);
+                reasons[e.Reason] = n + 1;
+            }
+            Runtime.WriteDiagnosticsV2Event("link.validate", null, new { map, edges = edges.Count, byKind });
+        }
+
+        private static void PublishSome()
+        {
+            var failures = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int n = 0; n < PublishPerFrame && cursor < edges.Count; cursor++)
+            {
+                var e = edges[cursor];
+                if (!e.Publishable) continue;
+                n++;
+                if (!PrivateLinkPublisher.TryPublish(e, out string reason))
+                {
+                    e.Reason = reason;
+                    e.Publishable = false;
+                }
+            }
+            if (cursor < edges.Count) return;
+            var byClass = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var e in edges)
+            {
+                if (PrivateLinkPublisher.TryGetEdge(e.Id, out _))
+                {
+                    byClass.TryGetValue(e.Class.ToString(), out int c);
+                    byClass[e.Class.ToString()] = c + 1;
+                }
+                else if (e.Reason == "selfCheckFailed" || e.Reason == "addLinkInvalid")
+                {
+                    failures.TryGetValue(e.Reason, out int f);
+                    failures[e.Reason] = f + 1;
+                }
+            }
+            Runtime.WriteDiagnosticsV2Event("link.publish", null, new
+            {
+                map, published = PrivateLinkPublisher.Count, byClass, failures,
+                areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump },
+                gateMask = NavQueryObserver.BtAreaMask, mode = "observation", visibleToBots = 0
+            });
+            Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count + " (observation mode, hidden from all bots)");
+            float now = Time.time;
+            nextShadowAt = now + ShadowInterval;
+            nextShadowSummaryAt = now + ShadowSummaryInterval;
+            nextPhysicalAt = now + PhysicalScanInterval;
+            phase = PrivateLinkPublisher.Count > 0 ? Phase.Running : Phase.Off;
+            if (PrivateLinkPublisher.Count == 0) NavQueryObserver.BtAreaMask = 0;
+        }
+
+        // ---------------- NavMeshAgents ----------------
+
+        private static void ScanAgents()
+        {
+            NavMeshAgent[] agents = UnityEngine.Object.FindObjectsOfType<NavMeshAgent>();
+            int stripped = 0;
+            int mask = LinkRules.AllAreasMask;
+            var names = new List<string>();
+            foreach (var a in agents)
+            {
+                if (a == null) continue;
+                if (names.Count < 12) names.Add(a.gameObject != null ? a.gameObject.name : "?");
+                if ((a.areaMask & mask) != 0) { a.areaMask &= ~mask; stripped++; }
+            }
+            if (!agentsReported || stripped > 0)
+            {
+                agentsReported = true;
+                Runtime.WriteDiagnosticsV2Event("navmesh.agents", null, new { count = agents.Length, strippedBtAreas = stripped, names,
+                    agentPrefixes = NavQueryObserver.AgentPrefixesInstalled });
+            }
+        }
+
+        // ---------------- leak detection ----------------
+
+        private static readonly AccessTools.FieldRef<BotPathController, BotOwner> PathOwner = TryOwnerRef();
+        private static readonly System.Reflection.FieldInfo PathCorners = AccessTools.Field(typeof(AbstractBotPath), "_path");
+
+        private static AccessTools.FieldRef<BotPathController, BotOwner> TryOwnerRef()
+        {
+            try { return AccessTools.FieldRefAccess<BotPathController, BotOwner>("_owner"); }
+            catch { return null; }
+        }
+
+        internal static void InstallLeakPatch(Harmony harmony)
+        {
+            try
+            {
+                var target = AccessTools.Method(typeof(BotPathController), "SetCurPath", new[] { typeof(VectorTargetBotPath) });
+                if (target == null || PathCorners == null) return;
+                harmony.Patch(target, postfix: new HarmonyMethod(AccessTools.Method(typeof(CoreV2Host), nameof(SetCurPathPostfix))));
+            }
+            catch (Exception ex)
+            {
+                Core.Logger.LogWarning("[BT] Core v2 leak patch not installed: " + ex.Message);
+            }
+        }
+
+        /// <summary>Any path handed to a BotMover that runs over a BT link is a leak (no bot may see one in RC166).</summary>
+        private static void SetCurPathPostfix(BotPathController __instance, VectorTargetBotPath combineBotPath)
+        {
+            if (combineBotPath == null || PrivateLinkPublisher.Count == 0) return;
+            try
+            {
+                var corners = PathCorners.GetValue(combineBotPath) as Vector3[];
+                PrivateLinkPublisher.LinksUsed(corners, Scratch);
+                if (Scratch.Count == 0) return;
+                BotOwner bot = PathOwner != null ? PathOwner(__instance) : null;
+                Leak("moverPath", bot, Scratch[0], new { corners = corners.Length });
+            }
+            catch
+            {
+                // observation only
+            }
+        }
+
+        private static void PhysicalLeakScan(Player leader, float now)
+        {
+            var world = Singleton<GameWorld>.Instance;
+            if (world == null || leader == null) return;
+            var players = world.AllAlivePlayersList;
+            if (players == null) return;
+            Vector3 origin = leader.Position;
+            for (int i = 0; i < players.Count; i++)
+            {
+                Player p = players[i];
+                BotOwner bot = p?.AIData?.BotOwner;
+                if (bot == null || bot.IsDead) continue;
+                if (BossPlayers.IsFollower(bot)) continue; // the legacy core executes followers' traversals
+                Vector3 pos = p.Position;
+                if ((pos - origin).sqrMagnitude > PhysicalRangeMetres * PhysicalRangeMetres) continue;
+                int key = p.Id;
+                if (PhysicalTracks.TryGetValue(key, out var track))
+                {
+                    Scratch.Clear();
+                    PrivateLinkPublisher.NearEnds(pos, Scratch);
+                    if (Scratch.Contains(track.Edge) && PrivateLinkPublisher.TryGetEdge(track.Edge, out var e))
+                    {
+                        float straight = Vector3.Distance(PrivateLinkPublisher.U(e.StagingIn), PrivateLinkPublisher.U(e.SettleOut));
+                        float elapsed = now - track.At;
+                        PhysicalTracks.Remove(key);
+                        if (LinkRules.IsPhysicalLeak(elapsed, straight, e.BaselinePathLength))
+                        {
+                            Leak("physical", bot, e.Id, new { elapsed, straight, baseline = e.BaselinePathLength });
+                            return;
+                        }
+                    }
+                    else if (now - track.At > 30f) PhysicalTracks.Remove(key);
+                }
+                Scratch.Clear();
+                PrivateLinkPublisher.NearStarts(pos, Scratch);
+                if (Scratch.Count > 0) PhysicalTracks[key] = new PhysicalTrack { Edge = Scratch[0], At = now };
+            }
+        }
+
+        private static void Leak(string source, BotOwner bot, int edgeId, object detail)
+        {
+            PrivateLinkPublisher.TryGetEdge(edgeId, out var e);
+            Runtime.WriteDiagnosticsV2Event("link.leak", bot, new
+            {
+                source, edgeId, kind = e?.Kind.ToString(), role = bot?.Profile?.Info?.Settings?.Role.ToString(),
+                isFollower = bot != null && BossPlayers.IsFollower(bot), detail, action = "disableAllLinksForRaid"
+            });
+            PrivateLinkPublisher.DisableForRaid("leak:" + source);
+            phase = Phase.Off;
+        }
+
+        // ---------------- shadow queries ----------------
+
+        private static void Shadow(List<BotOwner> followers, Player leader, float now)
+        {
+            if (followers == null || followers.Count == 0 || leader == null) return;
+            BotOwner bot = followers[shadowIndex++ % followers.Count];
+            if (bot?.GetPlayer == null || bot.IsDead) return;
+            if (!NavMesh.SamplePosition(bot.Position, out NavMeshHit from, 1.5f, NavMesh.AllAreas)) return;
+            if (!NavMesh.SamplePosition(leader.Position, out NavMeshHit to, 2.5f, NavMesh.AllAreas)) return;
+            bool baseOk, linkOk;
+            using (NavQueryObserver.Scope(0))
+                baseOk = NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, ShadowBase);
+            using (NavQueryObserver.Scope(LinkRules.AllAreasMask))
+                linkOk = NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, ShadowLink);
+            bool baseComplete = baseOk && ShadowBase.status == NavMeshPathStatus.PathComplete;
+            bool linkComplete = linkOk && ShadowLink.status == NavMeshPathStatus.PathComplete;
+            float baseLen = baseComplete ? Length(ShadowBase.corners) : float.PositiveInfinity;
+            float linkLen = linkComplete ? Length(ShadowLink.corners) : float.PositiveInfinity;
+            PrivateLinkPublisher.LinksUsed(linkComplete ? ShadowLink.corners : null, Scratch);
+            shadowSamples++;
+            if (!baseComplete) shadowBaseIncomplete++;
+            bool rescued = !baseComplete && linkComplete;
+            bool shorter = baseComplete && linkComplete && linkLen < baseLen - 2f;
+            if (rescued) shadowRescued++;
+            if (shorter) { shadowShorter++; shadowSavedMetres += baseLen - linkLen; }
+            if (baseComplete && !linkComplete) shadowLinkWorse++;
+            if (rescued || shorter || (baseComplete && !linkComplete))
+            {
+                var used = new List<object>();
+                foreach (int id in Scratch)
+                    if (PrivateLinkPublisher.TryGetEdge(id, out var e)) used.Add(new { id, kind = e.Kind.ToString() });
+                Runtime.WriteDiagnosticsV2Event("link.shadow", bot, new
+                {
+                    baseline = baseComplete ? "complete" : ShadowBase.status.ToString(),
+                    baselineLength = baseComplete ? Math.Round(baseLen, 1) : -1,
+                    withLinks = linkComplete ? "complete" : ShadowLink.status.ToString(),
+                    withLinksLength = linkComplete ? Math.Round(linkLen, 1) : -1,
+                    leaderDistance = Math.Round(Vector3.Distance(bot.Position, leader.Position), 1),
+                    edgesUsed = used
+                });
+            }
+        }
+
+        private static void ShadowSummary()
+        {
+            if (shadowSamples == 0) return;
+            Runtime.WriteDiagnosticsV2Event("link.shadow.summary", null, new
+            {
+                samples = shadowSamples,
+                baselineIncomplete = shadowBaseIncomplete,
+                rescuedByLinks = shadowRescued,
+                shorterByLinks = shadowShorter,
+                linksMadeItWorse = shadowLinkWorse,
+                metresSaved = Math.Round(shadowSavedMetres, 1),
+                published = PrivateLinkPublisher.Count,
+                gateStripped = NavQueryObserver.StrippedQueries,
+                gateScoped = NavQueryObserver.ScopedQueries
+            });
+            ResetShadowStats();
+        }
+
+        private static void ResetShadowStats()
+        {
+            shadowSamples = shadowBaseIncomplete = shadowRescued = shadowShorter = shadowLinkWorse = 0;
+            shadowSavedMetres = 0f;
+        }
+
+        private static float Length(Vector3[] c)
+        {
+            float l = 0f;
+            for (int i = 1; i < c.Length; i++) l += Vector3.Distance(c[i - 1], c[i]);
+            return l;
+        }
+    }
+}

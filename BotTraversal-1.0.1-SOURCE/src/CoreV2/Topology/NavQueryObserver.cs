@@ -9,10 +9,11 @@ using UnityEngine.AI;
 namespace BotTraversal.CoreV2.Topology
 {
     /// <summary>
-    /// RC164 observation-only prefix on UnityEngine.AI.NavMesh.CalculatePath. It proves (live) that a
-    /// prefix on this Unity entry point sees the path queries of EFT, SAIN, ORBIT and PIT, and that it
-    /// can rewrite areaMask. Outside the one-frame link probe it never changes anything: it counts calls
-    /// and samples the calling assembly of 1 in 64 calls.
+    /// RC164 prefix on UnityEngine.AI.NavMesh.CalculatePath (both overloads); RC166 makes it the private
+    /// link gate. While BT links are published (<see cref="BtAreaMask"/> non-zero) every query has the BT
+    /// areas removed from its areaMask, except BT's own scoped queries (<see cref="Scope"/>), which keep only
+    /// the areas the scope names. RC166 runs in observation mode: no bot query is ever given a BT area.
+    /// It also counts calls and samples the calling assembly of 1 in 64 calls.
     /// </summary>
     internal static class NavQueryObserver
     {
@@ -29,6 +30,32 @@ namespace BotTraversal.CoreV2.Topology
 
         internal static long Calls;
         internal static long FilterCalls;
+
+        /// <summary>RC166: union of the NavMesh areas that carry BT private links (0 = nothing published).</summary>
+        internal static int BtAreaMask;
+        internal static long StrippedQueries, ScopedQueries;
+        private static readonly int[] scopeStack = new int[8];
+        private static int scopeDepth;
+
+        /// <summary>Pure gate rule: keep non-BT areas as requested, keep a BT area only if visible.</summary>
+        internal static int GateMask(int requested, int btMask, int visible) => (requested & ~btMask) | (requested & btMask & visible);
+
+        internal struct ScopeToken : IDisposable
+        {
+            private readonly bool active;
+            internal ScopeToken(bool active) { this.active = active; }
+            public void Dispose() { if (active && scopeDepth > 0) scopeDepth--; }
+        }
+
+        /// <summary>BT's own query scope: inside it the named BT areas are visible. Main thread only.</summary>
+        internal static ScopeToken Scope(int visibleAreas)
+        {
+            if (scopeDepth >= scopeStack.Length) return new ScopeToken(false);
+            scopeStack[scopeDepth++] = visibleAreas;
+            return new ScopeToken(true);
+        }
+
+        private static int CurrentVisible => scopeDepth > 0 ? scopeStack[scopeDepth - 1] : 0;
         private static int callerSamplesThisFlush;
         internal static readonly Dictionary<string, int> CallerSamples = new Dictionary<string, int>(StringComparer.Ordinal);
 
@@ -48,6 +75,20 @@ namespace BotTraversal.CoreV2.Topology
                     harmony.Patch(filtered, prefix: new HarmonyMethod(AccessTools.Method(typeof(NavQueryObserver), nameof(PrefixFilter))));
                     FilterOverloadInstalled = true;
                 }
+                // RC166: a NavMeshAgent pathfinds natively with its own areaMask; strip BT areas right before
+                // it plans (the host also rescans all agents every 2 s, in case a short wrapper was inlined).
+                var agentPrefix = new HarmonyMethod(AccessTools.Method(typeof(NavQueryObserver), nameof(PrefixAgent)));
+                foreach (var m in new[]
+                {
+                    AccessTools.Method(typeof(NavMeshAgent), nameof(NavMeshAgent.SetDestination), new[] { typeof(Vector3) }),
+                    AccessTools.PropertySetter(typeof(NavMeshAgent), nameof(NavMeshAgent.destination)),
+                    AccessTools.Method(typeof(NavMeshAgent), nameof(NavMeshAgent.CalculatePath), new[] { typeof(Vector3), typeof(NavMeshPath) })
+                })
+                {
+                    if (m == null) continue;
+                    harmony.Patch(m, prefix: agentPrefix);
+                    AgentPrefixesInstalled++;
+                }
             }
             catch (Exception ex)
             {
@@ -59,6 +100,13 @@ namespace BotTraversal.CoreV2.Topology
         private static void PrefixMask(ref int areaMask)
         {
             Calls++;
+            if (BtAreaMask != 0)
+            {
+                int before = areaMask;
+                areaMask = GateMask(areaMask, BtAreaMask, CurrentVisible);
+                if (scopeDepth > 0) ScopedQueries++;
+                else if (before != areaMask) StrippedQueries++;
+            }
             if (ForceStripMask != 0)
             {
                 areaMask &= ~ForceStripMask;
@@ -68,9 +116,19 @@ namespace BotTraversal.CoreV2.Topology
                 SampleCaller();
         }
 
-        private static void PrefixFilter()
+        private static void PrefixFilter(ref NavMeshQueryFilter filter)
         {
             FilterCalls++;
+            if (BtAreaMask != 0) filter.areaMask = GateMask(filter.areaMask, BtAreaMask, CurrentVisible);
+        }
+
+        internal static int AgentPrefixesInstalled { get; private set; }
+
+        private static void PrefixAgent(NavMeshAgent __instance)
+        {
+            if (BtAreaMask == 0 || __instance == null) return;
+            int mask = __instance.areaMask;
+            if ((mask & BtAreaMask) != 0) __instance.areaMask = mask & ~BtAreaMask;
         }
 
         private static void SampleCaller()
@@ -112,6 +170,9 @@ namespace BotTraversal.CoreV2.Topology
             FilterCalls = 0;
             ForcedStrips = 0;
             ForceStripMask = 0;
+            StrippedQueries = 0;
+            ScopedQueries = 0;
+            scopeDepth = 0;
             CallerSamples.Clear();
             callerSamplesThisFlush = 0;
         }

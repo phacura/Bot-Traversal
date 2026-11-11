@@ -1,0 +1,179 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using BotTraversal.CoreV2.Knowledge;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Topology
+{
+    /// <summary>
+    /// RC166 the only owner of BT's NavMesh.AddLink calls (QA pins this). Each validated edge becomes one
+    /// one-way, zero-width link from its staging point to its settle point in its class area (27-30). The
+    /// gate is armed before the first link exists, so in observation mode no bot ever sees a link. Each link
+    /// is self-checked with a scoped query and revoked if the path does not use it.
+    /// </summary>
+    internal static class PrivateLinkPublisher
+    {
+        private sealed class Published
+        {
+            internal TraversalEdge Edge;
+            internal NavMeshLinkInstance Instance;
+            internal V3 Start, End;
+        }
+
+        private static readonly Dictionary<int, Published> Links = new Dictionary<int, Published>();
+        private static readonly Dictionary<long, List<int>> StartCells = new Dictionary<long, List<int>>();
+        private static readonly Dictionary<long, List<int>> EndCells = new Dictionary<long, List<int>>();
+        private static readonly NavMeshPath CheckPath = new NavMeshPath();
+        private const float Cell = 2f;
+
+        internal static bool Disabled { get; private set; }
+        internal static string DisabledReason { get; private set; } = string.Empty;
+        internal static int Count => Links.Count;
+        internal static int SelfCheckFailures { get; private set; }
+
+        internal static void ResetRaid()
+        {
+            RevokeAll("raidReset", log: false);
+            Disabled = false;
+            DisabledReason = string.Empty;
+            SelfCheckFailures = 0;
+        }
+
+        /// <summary>Arm the gate. Must run before the first AddLink.</summary>
+        internal static void ArmGate() => NavQueryObserver.BtAreaMask = LinkRules.AllAreasMask;
+
+        internal static bool TryPublish(TraversalEdge e, out string reason)
+        {
+            reason = "ok";
+            if (Disabled) { reason = "disabled:" + DisabledReason; return false; }
+            if (NavQueryObserver.BtAreaMask == 0) { reason = "gateNotArmed"; return false; }
+            if (Links.ContainsKey(e.Id)) { reason = "alreadyPublished"; return false; }
+            int area = LinkRules.AreaOf(e.Class);
+            Vector3 start = U(e.StagingIn), end = U(e.SettleOut);
+            float length = Vector3.Distance(start, end);
+            float costMetres = PublishPolicy.CostMetres(e.Class, e.LearnedDuration, e.NativeSuccesses, e.Failures);
+            var data = new NavMeshLinkData
+            {
+                startPosition = start,
+                endPosition = end,
+                width = 0f,
+                costModifier = PublishPolicy.CostModifier(costMetres, length),
+                bidirectional = false,
+                area = area,
+                agentTypeID = 0
+            };
+            NavMeshLinkInstance instance = NavMesh.AddLink(data);
+            if (!instance.valid) { reason = "addLinkInvalid"; return false; }
+            // Self-check with a scoped query that may see exactly this area.
+            bool used;
+            using (NavQueryObserver.Scope(1 << area))
+                used = NavMesh.CalculatePath(start, end, NavMesh.AllAreas, CheckPath) && UsesLink(CheckPath.corners, e.StagingIn, e.SettleOut);
+            if (!used)
+            {
+                NavMesh.RemoveLink(instance);
+                SelfCheckFailures++;
+                reason = "selfCheckFailed";
+                return false;
+            }
+            var p = new Published { Edge = e, Instance = instance, Start = e.StagingIn, End = e.SettleOut };
+            Links[e.Id] = p;
+            AddCell(StartCells, p.Start, e.Id);
+            AddCell(EndCells, p.End, e.Id);
+            return true;
+        }
+
+        internal static void RevokeAll(string reason, bool log = true)
+        {
+            int n = Links.Count;
+            foreach (var p in Links.Values)
+            {
+                try { NavMesh.RemoveLink(p.Instance); } catch { }
+            }
+            Links.Clear();
+            StartCells.Clear();
+            EndCells.Clear();
+            NavQueryObserver.BtAreaMask = 0;
+            if (log && n > 0)
+                Runtime.WriteDiagnosticsV2Event("link.revoke", null, new { scope = "all", reason, revoked = n });
+        }
+
+        internal static void DisableForRaid(string reason)
+        {
+            if (Disabled) return;
+            Disabled = true;
+            DisabledReason = reason;
+            RevokeAll(reason);
+            Core.Logger.LogWarning("[BT] private links disabled for this raid: " + reason);
+        }
+
+        internal static bool TryGetEdge(int id, out TraversalEdge edge)
+        {
+            edge = Links.TryGetValue(id, out var p) ? p.Edge : null;
+            return edge != null;
+        }
+
+        /// <summary>Published link ids whose start is near the point (1 m).</summary>
+        internal static void NearStarts(Vector3 point, List<int> into) => Near(StartCells, point, true, into);
+        internal static void NearEnds(Vector3 point, List<int> into) => Near(EndCells, point, false, into);
+
+        /// <summary>Which published links does this corner list use?</summary>
+        internal static void LinksUsed(Vector3[] corners, List<int> into)
+        {
+            into.Clear();
+            if (corners == null || corners.Length < 2 || Links.Count == 0) return;
+            var near = new List<int>(4);
+            for (int i = 0; i + 1 < corners.Length; i++)
+            {
+                near.Clear();
+                Near(StartCells, corners[i], true, near, LinkRules.MatchXZ);
+                foreach (int id in near)
+                {
+                    var p = Links[id];
+                    if (LinkRules.Near(corners[i + 1].x, corners[i + 1].y, corners[i + 1].z, p.End.X, p.End.Y, p.End.Z) && !into.Contains(id))
+                        into.Add(id);
+                }
+            }
+        }
+
+        private static bool UsesLink(Vector3[] corners, V3 start, V3 end)
+        {
+            if (corners == null) return false;
+            int n = corners.Length;
+            var xs = new float[n]; var ys = new float[n]; var zs = new float[n];
+            for (int i = 0; i < n; i++) { xs[i] = corners[i].x; ys[i] = corners[i].y; zs[i] = corners[i].z; }
+            return LinkRules.PathUsesLink(xs, ys, zs, n, start, end);
+        }
+
+        private static void Near(Dictionary<long, List<int>> cells, Vector3 point, bool start, List<int> into, float radius = LinkRules.PhysicalNearMetres)
+        {
+            int cx = Mathf.FloorToInt(point.x / Cell), cz = Mathf.FloorToInt(point.z / Cell);
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    if (!cells.TryGetValue(Key(cx + dx, cz + dz), out var list)) continue;
+                    foreach (int id in list)
+                    {
+                        var p = Links[id];
+                        V3 q = start ? p.Start : p.End;
+                        float ddx = q.X - point.x, ddz = q.Z - point.z;
+                        if (ddx * ddx + ddz * ddz <= radius * radius && Mathf.Abs(q.Y - point.y) <= LinkRules.MatchY && !into.Contains(id))
+                            into.Add(id);
+                    }
+                }
+        }
+
+        private static void AddCell(Dictionary<long, List<int>> cells, V3 p, int id)
+        {
+            long k = Key(Mathf.FloorToInt(p.X / Cell), Mathf.FloorToInt(p.Z / Cell));
+            if (!cells.TryGetValue(k, out var list)) { list = new List<int>(2); cells[k] = list; }
+            list.Add(id);
+        }
+
+        private static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
+
+        internal static Vector3 U(V3 v) => new Vector3(v.X, v.Y, v.Z);
+    }
+}

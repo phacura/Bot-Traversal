@@ -23,6 +23,7 @@ namespace BotTraversal
         internal static ConfigEntry<float> MovingFollowDistance;
         internal static ConfigEntry<global::BotTraversal.CoreV2.Crowd.YieldMode> CollisionYield;
         internal static ConfigEntry<float> CollisionYieldDistance;
+        internal static ConfigEntry<bool> PrivateNavMeshLinks;
         internal static bool LegacyPITCompatibilityEnabled => true;
         internal static string DataRoot;
         private GenericSoftCollision collisions;
@@ -37,7 +38,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC165f-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC166-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -53,6 +54,8 @@ namespace BotTraversal
                     new AcceptableValueRange<float>(0f, 12f), new ConfigurationManagerAttributes { DispName = "06 Moving Follow Distance", Order = -6 }));
             CollisionYield = Config.Bind("Bot Traversal", "09 碰撞讓位", global::BotTraversal.CoreV2.Crowd.YieldMode.PlayerAndFollowers,
                 F12("Only when 02 Friendly Pass-Through is off. An idle follower that you (or another follower) bump into, or are about to walk into, steps 0.8-1.5 m aside or back. Off / PlayerOnly / PlayerAndFollowers. Followers that are traversing, queued, recovering, in combat or under a command other than Hold never step aside.", "09 Collision Yield", -9));
+            PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
+                F12("Core v2 private NavMesh links (RC166 observation mode): learned traversal edges are published as NavMesh links that no bot can see; BT only measures how follower paths would change and watches for leaks. Turning this off removes every link at once.", "08 Private NavMesh Links", -8));
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
@@ -75,6 +78,8 @@ namespace BotTraversal
                 FollowerFriendlyAvoidancePatch.Apply(new HarmonyLib.Harmony("bottraversal.friendlyAvoidance"));
                 // RC164: observation-only CalculatePath prefix (counts calls; rewrites nothing outside the probe).
                 global::BotTraversal.CoreV2.Topology.NavQueryObserver.Install(new HarmonyLib.Harmony("bottraversal.navquery"));
+                // RC166: leak check on every BotMover path (no bot may receive a path over a BT link).
+                global::BotTraversal.CoreV2.Host.CoreV2Host.InstallLeakPatch(new HarmonyLib.Harmony("bottraversal.linkleak"));
                 FollowerTraversalTestRuntime.Initialize();
             }
             catch(Exception e) { Logger.LogError("BotTraversal patches failed: "+e); }
@@ -84,12 +89,13 @@ namespace BotTraversal
             DebugOverlayEnabled.SettingChanged+=SettingsChanged;
             PassThroughEnabled.SettingChanged+=SettingsChanged;
             CollisionYield.SettingChanged+=SettingsChanged;
+            PrivateNavMeshLinks.SettingChanged+=(s,e)=>global::BotTraversal.CoreV2.Host.CoreV2Host.SettingChanged();
             WriteOptions();
         }
         private void SettingsChanged(object sender,EventArgs e)
         {
             WriteOptions();
-            if(!TraversalEnabled.Value && active) { FollowerTraversalTestRuntime.EndRaid("toggleOff");active=false; }
+            if(!TraversalEnabled.Value && active) { FollowerTraversalTestRuntime.EndRaid("toggleOff");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("toggleOff");active=false; }
             // Runtime diagnostic logging must be independently gated by the migrated diagnostics code.
         }
         private void WriteOptions()
@@ -146,7 +152,7 @@ namespace BotTraversal
                 }
                 if(!TraversalEnabled.Value)
                 {
-                    if(active){FollowerTraversalTestRuntime.EndRaid("traversalDisabled");active=false;}
+                    if(active){FollowerTraversalTestRuntime.EndRaid("traversalDisabled");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("traversalDisabled");active=false;}
                     missingFollowersSince=-1f;
                     return;
                 }
@@ -156,7 +162,7 @@ namespace BotTraversal
                     // Pause processing and keep the current raid's diagnostics generation.
                     if(missingFollowersSince<0f) missingFollowersSince=Time.unscaledTime;
                     if(active && Time.unscaledTime-missingFollowersSince>=MissingFollowerGraceSeconds)
-                    { FollowerTraversalTestRuntime.EndRaid("noFollowersSustained");active=false; }
+                    { FollowerTraversalTestRuntime.EndRaid("noFollowersSustained");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("noFollowersSustained");active=false; }
                     return;
                 }
                 missingFollowersSince=-1f;
@@ -165,6 +171,7 @@ namespace BotTraversal
                     map=world.LocationId;
                     FollowerTraversalTestRuntime.StartRaid(map);
                     ResetRc164RaidState();
+                    global::BotTraversal.CoreV2.Host.CoreV2Host.RaidStarted(map); // RC166
                     active=true;
                 }
                 using(PerfSampler.Measure(PerfSampler.Legacy))
@@ -190,6 +197,9 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.Crowd.YieldController.Tick(followers,world.MainPlayer,CollisionYield.Value,
                         CollisionYieldDistance.Value,PassThroughEnabled.Value);
                 // RC164: one-frame private NavMesh link feasibility probe (once per raid, observation only).
+                // RC166: Core v2 skeleton (observation mode: links hidden from every bot).
+                using(PerfSampler.Measure(PerfSampler.CoreV2))
+                    global::BotTraversal.CoreV2.Host.CoreV2Host.Tick(followers,world.MainPlayer);
                 using(PerfSampler.Measure(PerfSampler.Probe))
                     global::BotTraversal.CoreV2.Topology.NavLinkProbe.Tick(world.MainPlayer);
                 // RC159: observation-only 20Hz black box (no movement writes).
@@ -203,6 +213,7 @@ namespace BotTraversal
         // RC164: per-raid state of the watchdog, link probe, query observer counters and perf sampler.
         private static void ResetRc164RaidState()
         {
+            global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("raidReset");
             global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Reset();
             global::BotTraversal.CoreV2.Crowd.YieldController.Reset();
             global::BotTraversal.CoreV2.Topology.NavLinkProbe.ResetRaid();
@@ -225,6 +236,7 @@ namespace BotTraversal
         private void OnDestroy()
         {
             try { if(active)FollowerTraversalTestRuntime.EndRaid("pluginDestroyed");
+                global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("pluginDestroyed");
                 FollowerTraversalTestRuntime.Shutdown();BotOwnerUpdateHub.Clear();
                 collisions?.SetParticipants(null,null); }
             catch(Exception e) { Logger.LogError(e); }

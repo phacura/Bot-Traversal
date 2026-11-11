@@ -27,7 +27,8 @@ namespace BotTraversal.CoreV2.Topology
         private const float DelaySeconds = 30f;
         private const float StartMatchXZ = 0.35f;
         private const float MatchY = 0.8f;
-        private static readonly int[] CandidateAreas = { 31, 30, 29, 28, 27, 26 };
+        // RC166: areas 27-30 belong to published private links; the one-frame probe keeps to 31, then 25-24.
+        private static readonly int[] CandidateAreas = { 31, 25, 24 };
 
         private static float armedAt = -1f;
         private static bool done;

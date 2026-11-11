@@ -1,0 +1,63 @@
+{
+  "passed": true,
+  "checks": 37,
+  "cases": [
+    "MiniJson numbers and arrays",
+    "MiniJson strings, escapes, bool, null",
+    "MiniJson rejects malformed input",
+    "imports a real bigmap learning file (read 240, imported 181)",
+    "every record is accounted for",
+    "records without settled start and end are skipped",
+    "imported edges all have settled entry and exit",
+    "axis is a planar unit vector (or empty)",
+    "edge ids are unique",
+    "import is read only",
+    "WalkThrough: one native success is enough",
+    "DropDown needs 2 native successes",
+    "Jump needs 3 native successes",
+    "Vault with 2 of 6 failed (33%) is not published",
+    "a 350 m WalkThrough record is rejected",
+    "a DropDown that goes up is rejected",
+    "a 1.2 m climb with 3 successes is eligible",
+    "link cost = duration x 4.5 \u002B class bonus \u002B 10 x failure rate",
+    "Unity costModifier = cost / link length (min 0.1 m)",
+    "a short climb uses its learned approach direction as the axis",
+    "gate: an all-areas query loses every BT area",
+    "gate: a scoped query keeps exactly its visible BT area",
+    "gate never adds an area the caller did not ask for",
+    "gate with nothing published leaves queries untouched",
+    "BT link areas avoid the probe area (31) and the walkable area (0)",
+    "observation mode: no bot sees any BT area",
+    "later RCs: eligible bots see only executor-ready classes",
+    "an ineligible bot sees nothing",
+    "consecutive corners at the link ends: path uses the link",
+    "direction matters (links are one-way)",
+    "non-consecutive corners do not match",
+    "a link on another floor does not match",
+    "crossing in 1 s where the NavMesh needs 40 m is a leak",
+    "taking 8 s over a 40 m NavMesh path is legitimate",
+    "plain NavMesh nearly as short: no evidence of a leak",
+    "no NavMesh connection at all and arrived in 2.5 s: leak",
+    "no NavMesh connection but 10 s later: walked around some other way"
+  ],
+  "physicsSimulated": false,
+  "scope": "RC166 importer, publishing rules, gate, visibility, matching, physical leak rule",
+  "import": {
+    "Read": 240,
+    "Imported": 181,
+    "SkippedNoSettledPoints": 59,
+    "SkippedDisabled": 0,
+    "byKind": {
+      "Climb": 34,
+      "DropDown": 43,
+      "Jump": 16,
+      "Vault": 41,
+      "WalkThrough": 47
+    },
+    "eligibility": {
+      "ok": 109,
+      "tooFewNativeSuccesses": 68,
+      "spanImplausible": 4
+    }
+  }
+}
