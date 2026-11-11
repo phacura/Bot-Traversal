@@ -178,6 +178,28 @@ Check(!LinkRules.IsPhysicalLeak(10f, 3f, float.PositiveInfinity), "no NavMesh co
     }
     Check(plan10.Rounds <= GroupYieldPlanner.MaxRounds && consistent, "RC166c: a long queue never ends with two final spots closer than 0.9 m");
 
+    // ---------- RC166d ----------
+    // 12. B is still walking an earlier yield from (0,-1) to (0,-3). A's spot on that path is refused,
+    //     the side spot is used instead.
+    px.Clear(); pz.Clear();
+    var agents12 = new[] { Ag(0, 0, true, true, 0.8f), Ag(0, -3f, false, false, 2.0f) };
+    agents12[1].Active = true; agents12[1].ActiveStart = px.Count;
+    for (int k = 0; k <= 8; k++) { px.Add(0); pz.Add(-1f - 0.25f * k); }
+    agents12[1].ActiveCount = px.Count - agents12[1].ActiveStart;
+    var opts12 = new[] { Opt(0, 0, 0, 0, -1.8f, 1.8f), Opt(0, 0, 0, 1.4f, 0.4f, 2.4f) };
+    var plan12 = GroupYieldPlanner.Assign(agents12, 2, opts12, 2, px.ToArray(), pz.ToArray());
+    Check(plan12.Chosen[0] == 1, "RC166d: a new yield never parks on the path a teammate is still walking");
+
+    // 13. a path straight through where the yielding teammate stands now is refused (pathThroughActive)
+    px.Clear(); pz.Clear();
+    var agents13 = new[] { Ag(0, 0, true, true, 0.8f), Ag(2.0f, -1.0f, false, false, 2.0f) };
+    agents13[1].Active = true; agents13[1].ActiveStart = px.Count;
+    px.Add(0); pz.Add(-1.0f); px.Add(1.0f); pz.Add(-1.0f); px.Add(2.0f); pz.Add(-1.0f);
+    agents13[1].ActiveCount = 3;
+    var opts13 = new[] { Opt(0, 0, 0, 0, -2.2f, 2.2f) };
+    var plan13 = GroupYieldPlanner.Assign(agents13, 2, opts13, 1, px.ToArray(), pz.ToArray());
+    Check(plan13.Chosen[0] < 0 && plan13.Why[0] == "pathThroughActive", "RC166d: a new yield path never runs through a teammate that is still yielding");
+
     // 11. walk-ahead path rule
     float reach = YieldPolicy.LeadAheadReach(1.5f);
     Check(MathF.Abs(reach - (YieldPolicy.SweepAheadFor(1.5f) + 0.8f)) < 1e-4f, "RC166c: walk-ahead must reach just past the player's sweep");

@@ -1,5 +1,5 @@
 {
-  "dllSha256": "6F826F52521B3D69D326B5F84A512D73EC29DA5A83B5F0BD2AA551D9B0E4F514",
+  "dllSha256": "A16639BC3E1CFD7456077AD7197070F0A3A64DB65E93712F2ED79ECFD4CCFEFD",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[edgeId,kind,completionMode,nativeVerified,successes,nativeSuccesses,assistedSuccesses,teleportFallbacks,disabled,a,b]\u006011::get_a()": {
       "hash": "5F782680B7B2D3F5CDF2453B47110921C435ADF9535ADA3622B2FA66048DCF7E",
@@ -117926,7 +117926,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.Core.FollowerTraversalTestRuntime::YieldEligibility(EFT.BotOwner,System.Boolean\u0026,System.String\u0026)": {
-      "hash": "D3E7F60012871579671B28594F44D24D16D802CD7AEAF1A2A2EB6C662D81BB3F",
+      "hash": "3C4CC2347B2583A31C506DDB947E8D6F1DD437B41A1743F9CA541DB8D83F72E8",
       "calls": null,
       "strings": [],
       "il": null
@@ -118845,13 +118845,19 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Crowd.GroupYieldPlanner::Evaluate(System.Int32,System.Int32,BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Agent[],System.Int32,System.Boolean[],System.Int32[],System.Boolean[],System.Boolean[],System.Boolean[],BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Option[],System.Single[],System.Single[],System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E,System.Boolean,System.Single\u0026,System.String\u0026)": {
-      "hash": "4C05F989636236109E6D0DC5853D5862043743542734660B3ABD87E7831B408A",
+      "hash": "B699D90DEC87862808F1F3F319F146088D596DD4799EC0362E40BD6A00D28187",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Crowd.GroupYieldPlanner::PathsClose(BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Option,BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Option,System.Single[],System.Single[])": {
-      "hash": "4BEE77FA698E87C743230D6698B812EC2AC1F12899F1F62A0D4CA85FB6E55F14",
+      "hash": "D81EB4F2D2685157B4D13F2F3696E9F32F1EB7DB3279A584715FEF0E586C1AD9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Crowd.GroupYieldPlanner::PathsClose(BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Option,System.Int32,System.Int32,System.Single[],System.Single[])": {
+      "hash": "7FBFE727F439A38E1B5742283A0CF700AF026775C42FA48592354536F219FCD6",
       "calls": null,
       "strings": [],
       "il": null
@@ -156345,7 +156351,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Awake()": {
-      "hash": "E148EE471996DF48540848B686B375F46F48C65C090B97BBEE7938BA3F242AD7",
+      "hash": "23664C3DA8025F593AE6F0CC97F29F1EBF9B415FF3A1687028830A61A55DCC60",
       "calls": null,
       "strings": [],
       "il": null
@@ -157529,7 +157535,7 @@
       "il": null
     },
     "System.Void BotTraversal.Core.FollowerTraversalTestRuntime::.cctor()": {
-      "hash": "BEDEF5A46E1A85918796A20EB1B167B9A0D83911B5A12408E9C54E9D00F5030D",
+      "hash": "023C13A7D797216DF34C616DE328C952EEEF4106492B5DDD19AFBE7F4869E87D",
       "calls": null,
       "strings": [],
       "il": null
@@ -160718,13 +160724,19 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Crowd.YieldController::PlanGroup(System.Single,System.Single)": {
-      "hash": "F05100A84AADEB57DA297A66411D2D00C626DE20ED6727BCBA621D3AD29E992B",
+      "hash": "B73CA9648C4B9A1ACE58908636F5D14D1F4BF97130491FB3803C3B53CDC3D18E",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Crowd.YieldController::Reset()": {
       "hash": "6200BDD6BFE9B3A8184AC02F8C843542C3A10A4FF1A8AC5CAABF31CEE8B6EEED",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Crowd.YieldController::SampleActive(BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Agent\u0026,UnityEngine.Vector3,BotTraversal.CoreV2.Crowd.YieldController/Active,System.Collections.Generic.List\u00601\u003CSystem.Single\u003E,System.Collections.Generic.List\u00601\u003CSystem.Single\u003E)": {
+      "hash": "EC54B815FA0FCF69D6ACEDBFFB98BDFACC4B023B727575C668EE636680608657",
       "calls": null,
       "strings": [],
       "il": null
@@ -160876,7 +160888,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "C98BED0778DA562C84271AFF2A09EF2D4C095C6B75E9F87460266F4A8895A7C6",
+      "hash": "9EA4BAF5819C6D5D47B1A6BF7F88334656BEDB46035182C04236AA8D9BA2897C",
       "calls": null,
       "strings": [],
       "il": null
@@ -180971,6 +180983,7 @@
     "System.Boolean BotTraversal.Core.UnconsumedRecoveryPlan::TryAssist": "Assembly, InitOnly|",
     "System.Boolean BotTraversal.CoreV2.Arbitration.LivenessPolicy/Sample::HasDir": "Public|",
     "System.Boolean BotTraversal.CoreV2.Arbitration.LivenessPolicy/Sample::HasDir2": "Public|",
+    "System.Boolean BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Agent::Active": "Public|",
     "System.Boolean BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Agent::Movable": "Public|",
     "System.Boolean BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Agent::Need": "Public|",
     "System.Boolean BotTraversal.CoreV2.Crowd.YieldController::playerBlockerYielded": "Private, Static|",
@@ -181134,6 +181147,7 @@
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Single\u003E BotTraversal.Core.FollowerTraversalTestRuntime::LearningV319ZeroShotTemplateRetryAfter": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Single\u003E BotTraversal.Core.FollowerTraversalTestRuntime::LearningV374NearSideForwardReapproachUntil": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Single\u003E BotTraversal.Core.FollowerTraversalTestRuntime::Rc161NoAttemptStagingAt": "Private, Static, InitOnly|",
+    "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Single\u003E BotTraversal.Core.FollowerTraversalTestRuntime::YieldLastGroundedAt": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Single\u003E BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::StageSeconds": "Assembly, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Single\u003E BotTraversal.CoreV2.Diagnostics.MotionTelemetry/RejoinWatch::ZeroWriters": "Assembly, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Single\u003E BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Track::EpisodeZeroWriters": "Assembly, InitOnly|",
@@ -182228,6 +182242,8 @@
     "System.Int32 BotTraversal.CoreV2.Arbitration.LivenessWatchdog/Track::Finals": "Assembly|",
     "System.Int32 BotTraversal.CoreV2.Arbitration.LivenessWatchdog/Track::Kicks": "Assembly|",
     "System.Int32 BotTraversal.CoreV2.Crowd.GroupYieldPlanner::MaxRounds": "Assembly, Static, Literal, HasDefault|4",
+    "System.Int32 BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Agent::ActiveCount": "Public|",
+    "System.Int32 BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Agent::ActiveStart": "Public|",
     "System.Int32 BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Option::Agent": "Public|",
     "System.Int32 BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Option::PathCount": "Public|",
     "System.Int32 BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Option::PathStart": "Public|",
@@ -183298,6 +183314,7 @@
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::WorldSafetyRecoveryCooldownSeconds": "Private, Static, Literal, HasDefault|2",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::WorldSafetySafeAnchorMaxAgeSeconds": "Private, Static, Literal, HasDefault|30",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::WorldSafetySafeNavVertical": "Private, Static, Literal, HasDefault|0.8",
+    "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::YieldAirborneGraceSeconds": "Private, Static, Literal, HasDefault|0.6",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime/BreadcrumbFollowCommitment::ExpiresAt": "Public|",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime/BreadcrumbFollowCommitment::LastDistance": "Public|",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime/BreadcrumbFollowCommitment::LastProgressAt": "Public|",
@@ -184223,9 +184240,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Contact::FirstState": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Participant::Why": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC166c.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC166d.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC166c-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC166d-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",

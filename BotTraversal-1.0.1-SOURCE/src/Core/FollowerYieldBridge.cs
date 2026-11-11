@@ -15,6 +15,15 @@ namespace BotTraversal.Core
         private static readonly List<FollowerPortalAdmission.Ticket> YieldPortalScratch = new List<FollowerPortalAdmission.Ticket>();
 
         /// <summary>
+        /// RC166d: MovementContext.IsGrounded drops for single frames while a bot walks over small steps or
+        /// is nudged (RC166c raid: 35 of 198 yields ended "busy:airborne", 15 of them in their first frame,
+        /// and briefly ungrounded teammates became immovable obstacles for the group planner). A bot counts
+        /// as airborne only after 0.6 s without ground.
+        /// </summary>
+        private const float YieldAirborneGraceSeconds = 0.6f;
+        private static readonly Dictionary<string, float> YieldLastGroundedAt = new Dictionary<string, float>(StringComparer.Ordinal);
+
+        /// <summary>
         /// A follower may step aside only while idle under ordinary Follow: no traversal probe, route
         /// mission, portal wait, legacy recovery, teleport, combat, medical, hands interaction or
         /// player command other than Hold (Hold allows a 0.5 m shuffle).
@@ -26,7 +35,10 @@ namespace BotTraversal.Core
             Player player = bot?.GetPlayer;
             MovementContext context = player?.MovementContext;
             if (!IsLiveBot(bot) || context == null) { why = "notAlive"; return false; }
-            if (!context.IsGrounded) { why = "airborne"; return false; }
+            float now = Time.time;
+            if (context.IsGrounded) YieldLastGroundedAt[bot.ProfileId] = now;
+            else if (!YieldLastGroundedAt.TryGetValue(bot.ProfileId, out float groundedAt) || now - groundedAt > YieldAirborneGraceSeconds)
+            { why = "airborne"; return false; }
             if (HasActiveTraversalProbe(bot)) { why = "traversalProbe"; return false; }
             if (TryGetActiveFollowerRouteMission(bot, out _)) { why = "routeMission"; return false; }
             if (IsCapabilityPortalWaiting(bot)) { why = "portalQueue"; return false; }

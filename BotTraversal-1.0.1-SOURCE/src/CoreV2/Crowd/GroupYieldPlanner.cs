@@ -38,6 +38,13 @@ namespace BotTraversal.CoreV2.Crowd
             public bool Movable;
             /// <summary>Distance to the player; agents are assigned farthest first.</summary>
             public float PlayerDistance;
+            /// <summary>
+            /// RC166d: a follower still walking an earlier yield. X/Z is its target; the sampled remaining
+            /// path (from where it stands now) is in the shared point arrays. RC166c planned new yields
+            /// through those paths (RC166c raid: 7 contacts between two yielding followers).
+            /// </summary>
+            public bool Active;
+            public int ActiveStart, ActiveCount;
         }
 
         internal struct Option
@@ -153,6 +160,22 @@ namespace BotTraversal.CoreV2.Crowd
                 reject = "spotNearFixed";
                 return false;
             }
+            // RC166d: never park on, or walk through the body of, a teammate still walking its yield path.
+            for (int b = 0; b < agentCount; b++)
+            {
+                if (b == a || !agents[b].Active) continue;
+                for (int k = 0; k < agents[b].ActiveCount; k++)
+                    if (Dist(opt.X, opt.Z, px[agents[b].ActiveStart + k], pz[agents[b].ActiveStart + k]) < SpotSeparation)
+                    { reject = "spotOnActivePath"; return false; }
+                if (agents[b].ActiveCount > 0)
+                {
+                    float cx = px[agents[b].ActiveStart], cz = pz[agents[b].ActiveStart];
+                    for (int k = 0; k < opt.PathCount; k++)
+                        if (Dist(px[opt.PathStart + k], pz[opt.PathStart + k], cx, cz) < PathBodyClear)
+                        { reject = "pathThroughActive"; return false; }
+                    if (PathsClose(opt, agents[b].ActiveStart, agents[b].ActiveCount, px, pz)) cost += CrossPenalty;
+                }
+            }
             for (int k = 0; k < opt.PathCount; k++)
             {
                 float x = px[opt.PathStart + k], z = pz[opt.PathStart + k];
@@ -176,11 +199,13 @@ namespace BotTraversal.CoreV2.Crowd
             return true;
         }
 
-        private static bool PathsClose(Option a, Option b, float[] px, float[] pz)
+        private static bool PathsClose(Option a, Option b, float[] px, float[] pz) => PathsClose(a, b.PathStart, b.PathCount, px, pz);
+
+        private static bool PathsClose(Option a, int start, int count, float[] px, float[] pz)
         {
             for (int i = 0; i < a.PathCount; i++)
-                for (int j = 0; j < b.PathCount; j++)
-                    if (Dist(px[a.PathStart + i], pz[a.PathStart + i], px[b.PathStart + j], pz[b.PathStart + j]) < PathPathClear)
+                for (int j = 0; j < count; j++)
+                    if (Dist(px[a.PathStart + i], pz[a.PathStart + i], px[start + j], pz[start + j]) < PathPathClear)
                         return true;
             return false;
         }

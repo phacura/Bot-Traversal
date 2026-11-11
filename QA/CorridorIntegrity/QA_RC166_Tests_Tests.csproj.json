@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 56,
+  "checks": 58,
   "cases": [
     "MiniJson numbers and arrays",
     "MiniJson strings, escapes, bool, null",
@@ -54,6 +54,8 @@
     "RC166c: a teammate without any option of its own is not recruited (spotNearFixed)",
     "RC166c: no reason is reported for followers that got a spot or did not need one",
     "RC166c: a long queue never ends with two final spots closer than 0.9 m",
+    "RC166d: a new yield never parks on the path a teammate is still walking",
+    "RC166d: a new yield path never runs through a teammate that is still yielding",
     "RC166c: walk-ahead must reach just past the player\u0027s sweep",
     "RC166c: straight down the lane away from the player is accepted",
     "RC166c: a walk-ahead path that turns back past the player is refused",

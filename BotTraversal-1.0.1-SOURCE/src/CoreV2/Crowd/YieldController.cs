@@ -310,26 +310,31 @@ namespace BotTraversal.CoreV2.Crowd
             for (int k = 0; k < n; k++) conflictOf[k] = -1;
             for (int c = 0; c < Conflicts.Count; c++) conflictOf[Conflicts[c].Self - 1] = c;
             Vector3 playerPos = PlayerPosition();
+            var xs = new List<float>(); var zs = new List<float>();
             GroupMovable.Clear();
             for (int k = 0; k < n; k++)
             {
                 Participant f = Bodies[k + 1];
                 bool need = conflictOf[k] >= 0;
-                bool movable = need || (f.Body.CanYield && f.Body.Priority == YieldPriority.Stationary && !IsYielding(f.Bot) &&
+                // RC166d: a teammate walking under ordinary Follow may be recruited too (its path is stopped
+                // in StartYield). RC166c only recruited standing ones, so with 3-4 followers the one walking
+                // up behind was an immovable obstacle (RC166c raid: pathThroughFixed 80, spotNearFixed 25).
+                bool movable = need || (f.Body.CanYield && !IsYielding(f.Bot) &&
                                         now >= GetMemory(f.Bot.ProfileId).BlockedUntil && NearAnyConflict(f.Position));
-                Vector3 pos = Yielding.TryGetValue(f.Bot.ProfileId, out Active walking) ? walking.Target : f.Position;
+                bool active = Yielding.TryGetValue(f.Bot.ProfileId, out Active walking);
+                Vector3 pos = active ? walking.Target : f.Position;
                 agents[k] = new GroupYieldPlanner.Agent
                 {
                     X = pos.x, Z = pos.z, Need = need, Movable = movable,
                     PlayerDistance = new Vector2(f.Position.x - playerPos.x, f.Position.z - playerPos.z).magnitude
                 };
+                if (active) SampleActive(ref agents[k], f.Position, walking, xs, zs);
                 if (movable) GroupMovable.Add(f.Bot.ProfileId);
             }
 
             // Options for every follower that may move this tick.
             var optionList = new List<GroupYieldPlanner.Option>();
             var optionData = new List<SpotOption>();
-            var xs = new List<float>(); var zs = new List<float>();
             var threatOf = new int[n];
             var decisionOf = new YieldPolicy.Decision[n];
             var rejectsOf = new Dictionary<string, int>[n];
@@ -384,6 +389,32 @@ namespace BotTraversal.CoreV2.Crowd
                     conflicts = Conflicts.Count, movers = assigned, withoutSpot = unassigned, madeWay = plan.BlockersAdded,
                     rounds = plan.Rounds, options = optionList.Count
                 });
+        }
+
+        /// <summary>RC166d: the remaining path of a follower still yielding, starting where it stands.</summary>
+        private static void SampleActive(ref GroupYieldPlanner.Agent agent, Vector3 pos, Active walking, List<float> xs, List<float> zs)
+        {
+            int start = xs.Count;
+            xs.Add(pos.x); zs.Add(pos.z);
+            Vector3 prev = pos;
+            int from = walking.Corners != null && walking.Corners.Length > 1 ? Mathf.Clamp(walking.CornerIndex, 1, walking.Corners.Length - 1) : -1;
+            int count = from < 0 ? 1 : walking.Corners.Length - from;
+            for (int c = 0; c < count; c++)
+            {
+                Vector3 next = from < 0 ? walking.Target : walking.Corners[from + c];
+                float seg = new Vector2(next.x - prev.x, next.z - prev.z).magnitude;
+                int steps = Mathf.Max(1, Mathf.CeilToInt(seg / PlannerSampleStep));
+                for (int s = 1; s <= steps; s++)
+                {
+                    float f = (float)s / steps;
+                    xs.Add(prev.x + (next.x - prev.x) * f);
+                    zs.Add(prev.z + (next.z - prev.z) * f);
+                }
+                prev = next;
+            }
+            agent.Active = true;
+            agent.ActiveStart = start;
+            agent.ActiveCount = xs.Count - start;
         }
 
         private static bool NearAnyConflict(Vector3 p)
