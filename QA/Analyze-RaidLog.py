@@ -689,6 +689,16 @@ def yield_section(events, w, out):
         w('- Body contacts with the player (RC165f, >= 0.2 s inside 0.75 m): %d, median %s s, max %s s; follower state %s' % (
             len(contacts), fmt(pct(secs, 0.5)), fmt(max(secs)), dict(by_state.most_common(8))))
         w('  - contacts where the follower never yielded: %d' % sum(1 for c in contacts if not c.get('yieldedDuringContact')))
+    pairs = [e['payload'] for e in events if e.get('eventType') == 'yield.contactFollowers']
+    if pairs:
+        secs = [c.get('seconds', 0) for c in pairs]
+        w('- Follower-follower body contacts (RC166b, >= 0.2 s inside 0.65 m): %d, median %s s, max %s s; states %s' % (
+            len(pairs), fmt(pct(secs, 0.5)), fmt(max(secs)), dict(collections.Counter(c.get('states') for c in pairs).most_common(6))))
+    groups = [e['payload'] for e in events if e.get('eventType') == 'yield.group']
+    if groups:
+        w('- Group plans (RC166b): %d, movers per plan median %s, teammates moved to make way %d, followers left without a spot %d' % (
+            len(groups), fmt(pct([g.get('movers', 0) for g in groups], 0.5)), sum(g.get('madeWay', 0) for g in groups),
+            sum(g.get('withoutSpot', 0) for g in groups)))
     long_blocks = [e for e in blocked if e['payload'].get('seconds', 0) >= 1.0]
     w('- Player blocked by a follower for >= 1 s (target 0): %d' % len(long_blocks))
     for e in long_blocks[:15]:

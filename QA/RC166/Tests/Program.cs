@@ -1,6 +1,7 @@
 using System.Text.Json;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Topology;
+using BotTraversal.CoreV2.Crowd;
 
 // RC166: Core v2 skeleton (observation mode). Importer, publishing rules, gate mask, visibility, link
 // matching and the physical leak rule.
@@ -70,6 +71,64 @@ Check(!LinkRules.IsPhysicalLeak(8f, 3f, 40f), "taking 8 s over a 40 m NavMesh pa
 Check(!LinkRules.IsPhysicalLeak(0.5f, 3f, 5f), "plain NavMesh nearly as short: no evidence of a leak");
 Check(LinkRules.IsPhysicalLeak(2.5f, 3f, float.PositiveInfinity), "no NavMesh connection at all and arrived in 2.5 s: leak");
 Check(!LinkRules.IsPhysicalLeak(10f, 3f, float.PositiveInfinity), "no NavMesh connection but 10 s later: walked around some other way");
+
+// ---------- RC166b group yield planner ----------
+{
+    // helper: build options with straight sampled paths from the agent to the spot
+    var px = new List<float>(); var pz = new List<float>();
+    GroupYieldPlanner.Option Opt(int agent, float ax, float az, float x, float z, float cost)
+    {
+        int start = px.Count;
+        float len = MathF.Sqrt((x - ax) * (x - ax) + (z - az) * (z - az));
+        int steps = Math.Max(1, (int)MathF.Ceiling(len / 0.25f));
+        for (int k = 1; k <= steps; k++) { float f = (float)k / steps; if (len * f < 0.3f) continue; px.Add(ax + (x - ax) * f); pz.Add(az + (z - az) * f); }
+        return new GroupYieldPlanner.Option { Agent = agent, X = x, Z = z, Cost = cost, PathStart = start, PathCount = px.Count - start };
+    }
+    GroupYieldPlanner.Agent Ag(float x, float z, bool need, bool movable, float pd) => new GroupYieldPlanner.Agent { X = x, Z = z, Need = need, Movable = movable, PlayerDistance = pd };
+
+    // 1. two followers both want the same nice spot: they get different spots >= 0.9 m apart
+    px.Clear(); pz.Clear();
+    var agents1 = new[] { Ag(0, 0, true, true, 1.0f), Ag(0.8f, 0, true, true, 1.2f) };
+    var opts1 = new[] { Opt(0, 0, 0, 2, 2, 2.8f), Opt(0, 0, 0, -2, 2, 3.0f), Opt(1, 0.8f, 0, 2.2f, 2.1f, 2.0f), Opt(1, 0.8f, 0, 3, -1, 3.5f) };
+    var plan1 = GroupYieldPlanner.Assign(agents1, 2, opts1, 4, px.ToArray(), pz.ToArray());
+    Check(plan1.Chosen[0] >= 0 && plan1.Chosen[1] >= 0, "group: both followers get a spot");
+    var s0 = opts1[plan1.Chosen[0]]; var s1 = opts1[plan1.Chosen[1]];
+    Check(MathF.Sqrt((s0.X - s1.X) * (s0.X - s1.X) + (s0.Z - s1.Z) * (s0.Z - s1.Z)) >= GroupYieldPlanner.SpotSeparation, "group: their final spots are at least 0.9 m apart");
+
+    // 2. single-file lane: A (next to the player) can only go down the lane, through B who is idle.
+    //    B is added to the group and moved further down first; A takes the spot B vacated.
+    px.Clear(); pz.Clear();
+    var agents2 = new[] { Ag(0, 0, true, true, 0.8f), Ag(0, -1.0f, false, true, 1.8f) };
+    var opts2 = new[] { Opt(0, 0, 0, 0, -2.0f, 2.0f), Opt(1, 0, -1.0f, 0, -3.2f, 2.2f) };
+    var plan2 = GroupYieldPlanner.Assign(agents2, 2, opts2, 2, px.ToArray(), pz.ToArray());
+    Check(plan2.BlockersAdded == 1 && plan2.Moves[1], "lane: the idle teammate in the way is added to the group instead of being pushed");
+    Check(plan2.Chosen[0] == 0 && plan2.Chosen[1] == 1, "lane: both move - the one at the end first, then the one next to the player");
+
+    // 3. the only path runs through a busy teammate (cannot move): refused, A takes the side option
+    px.Clear(); pz.Clear();
+    var agents3 = new[] { Ag(0, 0, true, true, 0.8f), Ag(0, -1.0f, false, false, 1.8f) };
+    var opts3 = new[] { Opt(0, 0, 0, 0, -2.0f, 2.0f), Opt(0, 0, 0, 1.6f, 0.2f, 2.6f) };
+    var plan3 = GroupYieldPlanner.Assign(agents3, 2, opts3, 2, px.ToArray(), pz.ToArray());
+    Check(plan3.Chosen[0] == 1 && !plan3.Moves[1], "a busy teammate is never pushed: the path through it is refused and the side spot is used");
+
+    // 4. crossing paths cost extra: A prefers a slightly longer spot that does not cross B's path
+    px.Clear(); pz.Clear();
+    var agents4 = new[] { Ag(0, 0, true, true, 1.0f), Ag(2.0f, 0, true, true, 2.0f) };
+    var opts4 = new[] { Opt(1, 2.0f, 0, 0.0f, 2.0f, 2.0f), Opt(0, 0, 0, 2.0f, 2.2f, 2.5f), Opt(0, 0, 0, -1.6f, 1.2f, 2.9f) };
+    var plan4 = GroupYieldPlanner.Assign(agents4, 2, opts4, 3, px.ToArray(), pz.ToArray());
+    Check(plan4.Chosen[1] == 0 && plan4.Chosen[0] == 2, "paths that would cross are avoided when a nearly as cheap option exists");
+
+    // 5. a teammate that found no spot stays where it is: nobody's path or spot may go through it
+    px.Clear(); pz.Clear();
+    var agents5 = new[] { Ag(0, 0, true, true, 0.8f), Ag(0, -1.0f, true, true, 1.8f) };
+    var opts5 = new[] { Opt(0, 0, 0, 0, -2.0f, 2.0f) };
+    var plan5 = GroupYieldPlanner.Assign(agents5, 2, opts5, 1, px.ToArray(), pz.ToArray());
+    Check(plan5.Chosen[1] < 0 && plan5.Chosen[0] < 0, "a stuck teammate is not run over: the only path through it is refused");
+
+    // 6. no conflict at all: nothing moves
+    var plan6 = GroupYieldPlanner.Assign(new[] { Ag(0, 0, false, true, 3f) }, 1, Array.Empty<GroupYieldPlanner.Option>(), 0, Array.Empty<float>(), Array.Empty<float>());
+    Check(!plan6.Moves[0] && plan6.Chosen[0] < 0, "no conflict: the group stays put");
+}
 
 Console.WriteLine("legacy import: read " + r.Read + ", imported " + r.Imported + ", by kind " + string.Join(", ", byKind.Select(kv => kv.Key + " " + kv.Value)));
 Console.WriteLine("learning eligibility: " + string.Join(", ", eligible.Select(kv => kv.Key + " " + kv.Value)));

@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC166
+# Bot Traversal 1.0.1 / RC166b
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC166b：** 團體讓位：所有需要移動的隊友一起規劃位置與路徑，最終位置彼此至少 0.9m，擋路的閒置隊友會先讓開，不會互相推擠，也不會推不能移動的隊友。新增隊友之間的接觸記錄。
 
 **RC166：** Core v2 骨架（觀察模式）。把學到的 Traversal edge 發布成私有 NavMesh link，但沒有任何 Bot 看得到，行為不變。BT 只量測隊友若能使用 link 時路徑會怎麼變，並監看外洩（一出現就撤銷全部 link）。F12 新增「08 私有 NavMesh Link」。詳見 `START_HERE_RC166_1.0.1_zh-TW.md`。
 
@@ -38,4 +40,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC166-SPT416；詳細版本 1.0.1+RC166.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC166b-SPT416；詳細版本 1.0.1+RC166b.SPT416。

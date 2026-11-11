@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 37,
+  "checks": 45,
   "cases": [
     "MiniJson numbers and arrays",
     "MiniJson strings, escapes, bool, null",
@@ -38,7 +38,15 @@
     "taking 8 s over a 40 m NavMesh path is legitimate",
     "plain NavMesh nearly as short: no evidence of a leak",
     "no NavMesh connection at all and arrived in 2.5 s: leak",
-    "no NavMesh connection but 10 s later: walked around some other way"
+    "no NavMesh connection but 10 s later: walked around some other way",
+    "group: both followers get a spot",
+    "group: their final spots are at least 0.9 m apart",
+    "lane: the idle teammate in the way is added to the group instead of being pushed",
+    "lane: both move - the one at the end first, then the one next to the player",
+    "a busy teammate is never pushed: the path through it is refused and the side spot is used",
+    "paths that would cross are avoided when a nearly as cheap option exists",
+    "a stuck teammate is not run over: the only path through it is refused",
+    "no conflict: the group stays put"
   ],
   "physicsSimulated": false,
   "scope": "RC166 importer, publishing rules, gate, visibility, matching, physical leak rule",
