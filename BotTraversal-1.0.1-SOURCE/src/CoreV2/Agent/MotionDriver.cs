@@ -148,6 +148,19 @@ namespace BotTraversal.CoreV2.Agent
             Carries.Clear();
         }
 
+        /// <summary>RC168b: a soft reset keeps the leases of agents that still finish their crossing.</summary>
+        internal static void ReleaseAllExcept(HashSet<int> keepBotInstanceIds)
+        {
+            if (keepBotInstanceIds == null || keepBotInstanceIds.Count == 0) { ReleaseAll(); return; }
+            Ended.Clear();
+            foreach (int id in Leases.Keys) if (!keepBotInstanceIds.Contains(id)) Ended.Add(id);
+            foreach (int id in Ended) Leases.Remove(id);
+            Ended.Clear();
+            foreach (int id in Carries.Keys) if (!keepBotInstanceIds.Contains(id)) Ended.Add(id);
+            foreach (int id in Ended) Carries.Remove(id);
+            Ended.Clear();
+        }
+
         internal static void ResetRaid()
         {
             ReleaseAll();

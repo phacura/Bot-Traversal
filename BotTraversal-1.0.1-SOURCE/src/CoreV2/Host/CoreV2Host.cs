@@ -304,8 +304,9 @@ namespace BotTraversal.CoreV2.Host
                     PrivateLinkPublisher.NearEnds(pos, Scratch);
                     if (Scratch.Contains(track.Edge) && PrivateLinkPublisher.TryGetEdge(track.Edge, out var e))
                     {
-                        // RC168: the bot's own Core v2 agent walked this link.
-                        if (global::BotTraversal.CoreV2.Agent.AgentHost.CrossedByAgent(bot, track.Edge, now)) { PhysicalTracks.Remove(key); AgentCrossings++; continue; }
+                        // RC168: the bot's own Core v2 agent walked this link. RC168b: or any Walk link, for a Core v2
+                        // test bot (it may see them all; neighbouring links share their ends).
+                        if (global::BotTraversal.CoreV2.Agent.AgentHost.PhysicalExempt(bot, track.Edge, now)) { PhysicalTracks.Remove(key); AgentCrossings++; continue; }
                         float straight = Vector3.Distance(PrivateLinkPublisher.U(e.StagingIn), PrivateLinkPublisher.U(e.SettleOut));
                         float elapsed = now - track.At;
                         PhysicalTracks.Remove(key);

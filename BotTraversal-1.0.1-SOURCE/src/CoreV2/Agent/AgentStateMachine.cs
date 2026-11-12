@@ -53,7 +53,10 @@ namespace BotTraversal.CoreV2.Agent
         internal static Decision Decide(in Input i)
         {
             float elapsed = i.Now - i.StateEnteredAt;
-            if (i.Suspend != SuspendReason.None && i.State != AgentState.Idle)
+            // RC168b: a bot in the corridor (Execute, Exit, Approach) is off the NavMesh; giving it back there left
+            // it stuck in the ground (RC168 raid). Only death releases it at once; any other suspension waits until
+            // the crossing ends (every one of these states is bounded by its budget).
+            if (i.Suspend != SuspendReason.None && i.State != AgentState.Idle && SuspendReleasesNow(i.State, i.Suspend))
                 return Go(AgentState.Idle, "suspended:" + i.Suspend);
             switch (i.State)
             {
@@ -70,7 +73,8 @@ namespace BotTraversal.CoreV2.Agent
                     return Stay(i.State);
 
                 case AgentState.Approach:
-                    if (i.DistanceToStaging <= ApproachArriveMetres) return Go(AgentState.Execute, "reapproached");
+                    if (i.DistanceToStaging <= ApproachArriveMetres)
+                        return i.Suspend != SuspendReason.None ? Go(AgentState.Idle, "suspended:" + i.Suspend) : Go(AgentState.Execute, "reapproached");
                     if (elapsed > Budget(AgentState.Approach, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
                         return Fail(AgentState.Recover, "approachTimeout");
                     return Stay(i.State);
@@ -104,6 +108,13 @@ namespace BotTraversal.CoreV2.Agent
                     return Go(AgentState.Idle, "unsupportedState");
             }
         }
+
+        /// <summary>RC168b: the agent drives the body between the corridor ends (it may stand off the NavMesh).</summary>
+        internal static bool HoldsBody(AgentState s) => s == AgentState.Execute || s == AgentState.Exit || s == AgentState.Approach;
+
+        /// <summary>RC168b: a suspension gives the bot back at once, unless that would leave it in the corridor.</summary>
+        internal static bool SuspendReleasesNow(AgentState s, SuspendReason why)
+            => why != SuspendReason.None && (why == SuspendReason.Dead || !HoldsBody(s));
 
         /// <summary>Time limit of each state in seconds (offline-tested table).</summary>
         internal static float Budget(AgentState state, EdgeClass edgeClass, float learnedDuration, float corridorLength, float distance)

@@ -40,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC168b-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC168c-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -197,6 +197,7 @@ namespace BotTraversal
                 }
                 if(!TraversalEnabled.Value)
                 {
+                    global::BotTraversal.CoreV2.Agent.AgentHost.TickDetached(Time.time); // RC168b: finish a held crossing
                     if(active){FollowerTraversalTestRuntime.EndRaid("traversalDisabled");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("traversalDisabled");active=false;}
                     missingFollowersSince=-1f;
                     return;
@@ -206,6 +207,7 @@ namespace BotTraversal
                     // A short Fika spawn/despawn or registration gap is not a raid boundary.
                     // Pause processing and keep the current raid's diagnostics generation.
                     if(missingFollowersSince<0f) missingFollowersSince=Time.unscaledTime;
+                    global::BotTraversal.CoreV2.Agent.AgentHost.TickDetached(Time.time); // RC168b: finish a held crossing
                     if(active && Time.unscaledTime-missingFollowersSince>=MissingFollowerGraceSeconds)
                     { FollowerTraversalTestRuntime.EndRaid("noFollowersSustained");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("noFollowersSustained");active=false; }
                     return;

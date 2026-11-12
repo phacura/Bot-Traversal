@@ -51,8 +51,27 @@ AgentStateMachine.Decision D(AgentStateMachine.Input i) => AgentStateMachine.Dec
     Check(D(i).FailureReason == "executorFailed", "a failure without a reason is still named");
     i = Base(AgentState.Execute, now: 10f + 6.01f); i.Executor = ExecutorStatus.Running;
     Check(D(i).Next == AgentState.Recover && D(i).FailureReason == "executeTimeout", "Execute times out after max(length / 1 m/s + 2, learned x 2 + 1) = 6 s for a 4 m corridor");
-    i.Suspend = SuspendReason.Combat;
-    Check(D(i).Next == AgentState.Idle && !D(i).Failure && D(i).Reason == "suspended:Combat", "combat during a crossing gives the bot back at once, without a failure");
+    // RC168 pin migrated in RC168c: giving the bot back mid-corridor left it off the NavMesh, stuck in the ground
+    // (raid 20261112-155559 bigmap). Combat now waits until the crossing ends; only death releases at once.
+    i = Base(AgentState.Execute); i.Executor = ExecutorStatus.Running; i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Execute && !D(i).Failure, "combat during a crossing waits until the bot is out of the corridor (RC168c)");
+    i.Executor = ExecutorStatus.Completed;
+    Check(D(i).Next == AgentState.Exit, "a suspended crossing still completes to the settle point");
+    i = Base(AgentState.Execute); i.Executor = ExecutorStatus.Running; i.Suspend = SuspendReason.Dead;
+    Check(D(i).Next == AgentState.Idle && !D(i).Failure && D(i).Reason == "suspended:Dead", "death during a crossing releases at once, without a failure");
+    i = Base(AgentState.Tracking); i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Idle && !D(i).Failure && D(i).Reason == "suspended:Combat", "combat while tracking (bot still on the NavMesh) gives the bot back at once");
+    i = Base(AgentState.Exit); i.GroundedStableFor = 0.12f; i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Rejoin, "combat during Exit lets the bot settle first");
+    i = Base(AgentState.Rejoin); i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "suspended:Combat", "combat during Rejoin (bot on the NavMesh) ends at once");
+    i = Base(AgentState.Approach); i.DistanceToStaging = 0.4f; i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "suspended:Combat", "a suspended re-approach stops at the staging point instead of walking the link again");
+    i = Base(AgentState.Approach); i.DistanceToStaging = 3f; i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Approach, "a suspended re-approach still walks back to the staging point");
+    Check(AgentStateMachine.HoldsBody(AgentState.Execute) && AgentStateMachine.HoldsBody(AgentState.Exit) && AgentStateMachine.HoldsBody(AgentState.Approach) &&
+          !AgentStateMachine.HoldsBody(AgentState.Tracking) && !AgentStateMachine.HoldsBody(AgentState.Rejoin) && !AgentStateMachine.HoldsBody(AgentState.Idle),
+        "the corridor states are exactly Execute, Exit and Approach");
 }
 {
     var i = Base(AgentState.Exit); i.GroundedStableFor = 0.12f;
@@ -102,6 +121,15 @@ Check(float.IsPositiveInfinity(AgentStateMachine.Budget(AgentState.Idle, EdgeCla
         AgentState next = s;
         while (next == s && t < 200f) { t += 0.05f; i.Now = t; next = D(i).Next; }
         Check(next != s && t <= limit + 0.05f + 1e-3f, "simulated clock: " + s + " is left within its " + limit + " s budget");
+    }
+    // RC168c: a suspension that waits for the corridor end can never extend a state past its budget.
+    foreach (var s in new[] { AgentState.Approach, AgentState.Execute, AgentState.Exit })
+    {
+        float t = 0f, limit = AgentStateMachine.Budget(s, EdgeClass.Walk, 1f, 4f, 6f);
+        var i = Base(s, 0f, 0f); i.Executor = ExecutorStatus.Running; i.Grounded = false; i.GroundedStableFor = 0f; i.Suspend = SuspendReason.Combat;
+        AgentState next = s;
+        while (next == s && t < 200f) { t += 0.05f; i.Now = t; next = D(i).Next; }
+        Check(next != s && t <= limit + 0.05f + 1e-3f, "simulated clock, in combat: " + s + " is still left within its " + limit + " s budget");
     }
 }
 
@@ -249,6 +277,29 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     Check(targets.Contains("orbitNotEnabledAtSpawn"), "ORBIT target mode on a bot spawned without ORBIT takeover names the cause");
     string levels = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Diagnostics", "DiagnosticLevels.cs"));
     Check(levels.Contains("\"test.hostility\""), "test.hostility is a summary event");
+}
+
+// ---------- RC168c: the first real crossing (raid 20261112-155559 bigmap) ----------
+{
+    // Link #157 was walked by its agent; the body passed the ends of neighbouring link #155 (same slope), the
+    // physical leak scan revoked every link, the agent let go mid-corridor and the bot stayed stuck in the ground.
+    string host = File.ReadAllText(Path.Combine(agentDir, "AgentHost.cs"));
+    string v2host = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Host", "CoreV2Host.cs"));
+    string plugin = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "BotTraversalPlugin.cs"));
+    Check(v2host.Contains("AgentHost.PhysicalExempt(bot, track.Edge, now)") && !v2host.Contains("AgentHost.CrossedByAgent("),
+        "physical leak scan exempts a Core v2 test bot on any Walk link, not only the agent's own edge");
+    Check(Regex.IsMatch(host, @"PhysicalExempt\(BotOwner bot, int edgeId, float now\)[\s\S]{0,200}CrossedByAgent\(bot, edgeId, now\)[\s\S]{0,200}CoreSelector\.IsV2\(bot\)[\s\S]{0,120}EdgeClass\.Walk"),
+        "the exemption is limited to Core v2 bots and Walk links (every other bot is still checked)");
+    Check(host.Contains("(a.FinishOnly || a.HoldsBody)") && host.Contains("a.BeginFinish(reason, now)") && host.Contains("MotionDriver.ReleaseAllExcept(KeepLeases)"),
+        "a soft reset keeps an agent that holds a bot in a corridor, with its lease, until the crossing ends");
+    Check(host.Contains("ResetAll(\"raidReset\", true)") && Regex.Matches(host, @"ResetAll\(""exception:"" \+ ex\.GetType\(\)\.Name, true\)").Count == 2,
+        "raid end and exceptions are hard resets (release at once)");
+    Check(host.Contains("a.FinishOnly || Time.time < a.WalkCooldownUntil"), "a finishing agent's re-issued route never sees links");
+    Check(host.Contains("bool reapproach = !FinishOnly &&"), "a finishing agent never walks the link a second time");
+    Check(host.Contains("(!a.FinishOnly && !CoreSelector.IsV2(a.Bot))"), "switching the scope off does not drop a bot mid-corridor");
+    Check(Regex.Matches(plugin, @"AgentHost\.TickDetached\(Time\.time\)").Count == 2,
+        "with no followers or traversal off, a held crossing is still walked to its end");
+    Check(host.Contains("navMesh = NavGap(Bot.Position)"), "release and result events record the body's offset from the NavMesh");
 }
 
 Console.WriteLine("RC168 agent: " + checks.Count + " checks");

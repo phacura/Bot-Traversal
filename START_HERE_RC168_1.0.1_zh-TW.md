@@ -2,6 +2,21 @@
 
 適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC167b 的全部內容（RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
 
+## RC168c：Bot 走 link 時停在通道中間、卡進地面
+
+**RC168b 實機（`20261112-155559-259-bigmap-g2`）：**
+- 友好保護有效：4 隻測試 Bot 沒有被隊友攻擊（`test.hostility` 攔下 PIT 的 `MakeEnemy` 8 次、寫入 42 次，清掉群組敵人紀錄 17 次）。
+- 第一次真的走 link：Agent 在 #157（WalkThrough，碎石坡，2.5 m 上升 2.1 m）起點接手。1.1 秒後，外洩偵測認為 Bot「走過」旁邊的 #155（起訖點與 #157 幾乎重疊），判定外洩，撤銷全部 97 條 link。
+- Agent 因此在通道中間放手（`v2.agent.release` held=true，state=Execute）。Bot 停在 NavMesh 外，被移動器拉進地面，卡了 41.6 秒，直到你清除它。之後這局沒有 link 可測。
+
+**修正：**
+1. **外洩判定：** Core v2 測試 Bot 本來就看得到所有 Walk link，它的身體走過任何 Walk link 都不算外洩。其他所有 Bot 照舊檢查。
+2. **不在通道中間放手：** 撤銷 link、外洩、範圍關閉、沒有隊友、BT Traversal 關閉時，正在通道裡（Execute、Exit、Approach）的 Agent 會先把 Bot 走到通道端點再交還（`v2.agent.finishing`）。交還時重新送出的路徑不使用 link，也不會再走同一條 link。只有離開 raid 或程式例外才立刻放手。
+3. **戰鬥：** 在通道裡遇到敵人時，等走出通道才交還（每個狀態仍有時間上限）；只有死亡會立刻放手。追蹤中（Bot 還在 NavMesh 上）遇到敵人則照舊立刻交還。
+4. **記錄：** `v2.agent.release`、`v2.agent.result`、`v2.agent.finishing` 加上身體位置與最近 NavMesh 的高度差（`navMesh.dy`，正值表示身體在 NavMesh 上方）。`Analyze-RaidLog.py` 會列出「抓著身體時放手」（目標 0）、「重設後走完」與外洩次數。
+
+**實測：** 方法同下面的 RC168。你這局的位置正好可以測：#157 起點 (-39.8, -5.3, -13.2) → 終點 (-38.9, -3.2, -10.8)，以及 #155（起點 (-39.5, -5.5, -13.6)）。#154 是 #155 的反向。請在碎石坡下方產生 Bot，目標設在坡頂後方，正反方向各測 10 次以上，並看 Bot 走完後是否站在地面上。
+
 ## RC168b：測試 Bot 一產生就被 PIT 隊友射殺
 
 **RC168 實機（`20261112-150329-344-bigmap-g2`）：** 測試 Scav 產生後 2～6 秒就被 PIT 隊友打死（ORBIT 記錄 `SPAWN DEATH`，兇手是 Ghost、Leon），雙方互相敵對。Bot 產生在離隊友較遠的地方，又沒辦法測試 link。這一局沒有任何一次 Walk link 測試。

@@ -44,7 +44,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int VisibleAreas(BotOwner bot, bool orbitDriven)
         {
             if (orbitDriven || !LinksLive || !CoreSelector.IsV2(bot)) return 0;
-            if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && Time.time < a.WalkCooldownUntil) return 0;
+            if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && (a.FinishOnly || Time.time < a.WalkCooldownUntil)) return 0;
             return 1 << LinkRules.AreaWalk;
         }
 
@@ -76,6 +76,19 @@ namespace BotTraversal.CoreV2.Agent
             return a.LastCrossedEdge == edgeId && now - a.LastCrossedAt < 30f;
         }
 
+        /// <summary>
+        /// RC168b physical-leak exemption. A Core v2 test bot may see every Walk link in BT's queries for it, so its
+        /// body passing between the ends of any Walk link is not a leak - links sharing nearly the same ends (#155
+        /// and #157 on bigmap) made the agent's own crossing of #157 look like a leak of #155 and revoked all links.
+        /// Leaks are about bots that must not see links; every other bot is still checked.
+        /// </summary>
+        internal static bool PhysicalExempt(BotOwner bot, int edgeId, float now)
+        {
+            if (bot == null) return false;
+            if (CrossedByAgent(bot, edgeId, now)) return true;
+            return CoreSelector.IsV2(bot) && PrivateLinkPublisher.TryGetEdge(edgeId, out TraversalEdge e) && e.Class == EdgeClass.Walk;
+        }
+
         internal static bool IsBusy(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle;
 
@@ -85,7 +98,8 @@ namespace BotTraversal.CoreV2.Agent
             {
                 if (CoreSelector.Scope == CoreScope.Off || PrivateLinkPublisher.Count == 0 || PrivateLinkPublisher.Disabled || NavQueryObserver.BtAreaMask == 0)
                 {
-                    if (Agents.Count > 0) ResetAll(CoreSelector.Scope == CoreScope.Off ? "scopeOff" : "linksOff");
+                    // RC168b: no new crossings, but a bot in a corridor is walked to its end first (soft reset).
+                    if (Agents.Count > 0) { ResetAll(CoreSelector.Scope == CoreScope.Off ? "scopeOff" : "linksOff"); TickAgents(now, false); }
                     MotionDriver.Tick();
                     lastTickAt = -10f;
                     return;
@@ -98,22 +112,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (!CoreSelector.IsV2(bot) || string.IsNullOrEmpty(bot.ProfileId)) continue;
                     if (!Agents.ContainsKey(bot.ProfileId)) Agents[bot.ProfileId] = new TraversalAgent(bot);
                 }
-                Gone.Clear();
-                ticking = true;
-                foreach (var kv in Agents)
-                {
-                    TraversalAgent a = kv.Value;
-                    if (a.Bot == null || a.Bot.IsDead || a.Bot.GetPlayer == null || !CoreSelector.IsV2(a.Bot))
-                    {
-                        a.Reset("botGone", now);
-                        Gone.Add(kv.Key);
-                        continue;
-                    }
-                    a.Tick(now);
-                }
-                ticking = false;
-                foreach (string id in Gone) Agents.Remove(id);
-                if (pendingReset != null) { string why = pendingReset; pendingReset = null; ResetAll(why); }
+                TickAgents(now, true);
                 MotionDriver.Tick();
                 if (now >= nextSummaryAt) { nextSummaryAt = now + 60f; Summary(); }
             }
@@ -122,23 +121,102 @@ namespace BotTraversal.CoreV2.Agent
                 ticking = false;
                 pendingReset = null;
                 Core.Logger.LogWarning("[BT] Core v2 agents: " + ex);
-                ResetAll("exception:" + ex.GetType().Name);
+                ResetAll("exception:" + ex.GetType().Name, true);
             }
         }
 
-        internal static void ResetAll(string reason)
+        /// <summary>
+        /// RC168b: called every frame the follower branch does not run (no followers, traversal off). Agents can
+        /// no longer start crossings; one that holds a bot in a corridor still walks it to the end.
+        /// </summary>
+        internal static void TickDetached(float now)
         {
-            if (ticking) { pendingReset = pendingReset ?? reason; return; } // a leak found inside an agent's own call
+            if (Agents.Count == 0) { MotionDriver.Tick(); return; }
+            try
+            {
+                ResetAll("coreDetached");
+                TickAgents(now, false);
+                MotionDriver.Tick();
+            }
+            catch (Exception ex)
+            {
+                ticking = false;
+                pendingReset = null;
+                Core.Logger.LogWarning("[BT] Core v2 agents (detached): " + ex);
+                ResetAll("exception:" + ex.GetType().Name, true);
+            }
+            lastTickAt = -10f;
+        }
+
+        private static void TickAgents(float now, bool live)
+        {
+            Gone.Clear();
+            ticking = true;
+            foreach (var kv in Agents)
+            {
+                TraversalAgent a = kv.Value;
+                // A finishing agent keeps its bot even after the scope was switched off (it is no longer "v2").
+                if (a.Bot == null || a.Bot.IsDead || a.Bot.GetPlayer == null || (!a.FinishOnly && !CoreSelector.IsV2(a.Bot)))
+                {
+                    a.Reset("botGone", now);
+                    Gone.Add(kv.Key);
+                    continue;
+                }
+                if (!live && !a.FinishOnly) continue;
+                a.Tick(now);
+                if (a.FinishOnly && a.State == AgentState.Idle) { a.Reset("finished", now); Gone.Add(kv.Key); FinishedAfterReset++; }
+            }
+            ticking = false;
+            foreach (string id in Gone) Agents.Remove(id);
+            if (pendingReset != null) { string why = pendingReset; bool hard = pendingHard; pendingReset = null; pendingHard = false; ResetAll(why, hard); }
+        }
+
+        private static readonly List<KeyValuePair<string, TraversalAgent>> Keep = new List<KeyValuePair<string, TraversalAgent>>();
+        private static readonly HashSet<int> KeepLeases = new HashSet<int>();
+        private static bool pendingHard;
+        internal static int FinishedAfterReset;
+
+        /// <summary>
+        /// Soft reset (leak, links off, scope change, tick gap): agents that hold a bot in a corridor finish the
+        /// crossing (RC168b - releasing there left the bot off the NavMesh, stuck in the ground); all others
+        /// release now. Hard reset (raid end, exception): every agent releases now.
+        /// </summary>
+        internal static void ResetAll(string reason) => ResetAll(reason, false);
+
+        internal static void ResetAll(string reason, bool hard)
+        {
+            if (ticking) { pendingReset = pendingReset ?? reason; pendingHard |= hard; return; } // a leak found inside an agent's own call
             float now = Time.time;
-            foreach (var a in Agents.Values) a.Reset(reason, now);
+            Keep.Clear();
+            KeepLeases.Clear();
+            foreach (var kv in Agents)
+            {
+                TraversalAgent a = kv.Value;
+                bool alive = a.Bot != null && !a.Bot.IsDead && a.Bot.GetPlayer != null;
+                if (!hard && alive && (a.FinishOnly || a.HoldsBody))
+                {
+                    if (!a.FinishOnly) a.BeginFinish(reason, now);
+                    Keep.Add(kv);
+                    if (a.LeaseBotId != 0) KeepLeases.Add(a.LeaseBotId);
+                    continue;
+                }
+                a.Reset(reason, now);
+            }
             Agents.Clear();
             Suppressed.Clear();
-            MotionDriver.ReleaseAll();
+            MotionDriver.ReleaseAllExcept(KeepLeases);
+            foreach (var kv in Keep)
+            {
+                Agents[kv.Key] = kv.Value;
+                if (kv.Value.HoldsBody) Suppress(kv.Value.Bot, true);
+            }
+            Keep.Clear();
         }
 
         internal static void ResetRaid()
         {
-            ResetAll("raidReset");
+            ResetAll("raidReset", true);
+            FinishedAfterReset = 0;
             MotionDriver.ResetRaid();
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
             RejoinLatencies.Clear();
@@ -156,6 +234,7 @@ namespace BotTraversal.CoreV2.Agent
                 resumes = new { advanceCorner = AdvanceCornerResumes, reissue = ReissueResumes },
                 rejoinP90 = Math.Round(P90(RejoinLatencies), 3), rejoinSamples = RejoinLatencies.Count,
                 zeroInputViolations = MotionDriver.ZeroInputViolations, carryFrames = MotionDriver.CarryFrames,
+                finishedAfterReset = FinishedAfterReset,
                 guardRefused = TestBotMotionGuard.Refused
             });
         }
@@ -207,6 +286,21 @@ namespace BotTraversal.CoreV2.Agent
         private int lastScannedIndex = -2;
 
         internal TraversalAgent(BotOwner bot) { Bot = bot; }
+
+        // RC168b: after a soft reset the agent only finishes the crossing it holds, then leaves.
+        internal bool FinishOnly { get; private set; }
+        internal bool HoldsBody => lease.Valid && AgentStateMachine.HoldsBody(State);
+        internal int LeaseBotId => lease.Valid ? lease.BotInstanceId : 0;
+
+        internal void BeginFinish(string reason, float now)
+        {
+            FinishOnly = true;
+            Runtime.WriteDiagnosticsV2Event("v2.agent.finishing", Bot, new
+            {
+                edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, state = State.ToString(),
+                along = Math.Round(exec.Along, 2), corridor = Math.Round(exec.Length, 2), body = V(Bot.Position), navMesh = NavGap(Bot.Position)
+            });
+        }
 
         internal void Tick(float now)
         {
@@ -435,7 +529,8 @@ namespace BotTraversal.CoreV2.Agent
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), outcome = "crossed", attempts,
                 seconds = Math.Round(rejoinStartedAt - executeStartedAt, 2), trigger,
                 rejoin = new { reason, strategies = strategiesTried, latency = Math.Round(latency, 3), speedBefore = Math.Round(speedBefore, 2), minSpeed = Math.Round(minSpeed, 2), brake },
-                walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips }
+                walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips },
+                finishOnly = FinishOnly, body = V(Bot.Position), navMesh = NavGap(Bot.Position)
             });
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "crossed");
             ClearCrossing();
@@ -454,7 +549,8 @@ namespace BotTraversal.CoreV2.Agent
             failuresByEdge.TryGetValue(EdgeId, out int n);
             failuresByEdge[EdgeId] = ++n;
             lastFailure = reason;
-            bool reapproach = WalkPolicy.Ladder(n) == LadderStep.Reapproach;
+            // RC168b: an agent that only finishes after a reset never walks the link again: back to staging, detour.
+            bool reapproach = !FinishOnly && WalkPolicy.Ladder(n) == LadderStep.Reapproach;
             bool returnFirst = !reapproach && lease.Valid && Planar(Bot.Position, staging) > AgentStateMachine.ApproachArriveMetres;
             Runtime.WriteDiagnosticsV2Event("v2.agent.failure", Bot, new
             {
@@ -504,7 +600,7 @@ namespace BotTraversal.CoreV2.Agent
             if (lease.Valid) MotionDriver.Release(lease, carry);
             lease = default(MotionLease);
             if (EdgeId >= 0 || held)
-                Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason, state = State.ToString(), held });
+                Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason, state = State.ToString(), held, body = V(Bot.Position), navMesh = NavGap(Bot.Position) });
             ClearCrossing();
             Enter(AgentState.Idle, now, 0f);
         }
@@ -541,5 +637,16 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         private static object V(Vector3 v) => new { x = Math.Round(v.x, 2), y = Math.Round(v.y, 2), z = Math.Round(v.z, 2) };
+
+        /// <summary>RC168b diagnostics: where the nearest NavMesh is relative to the body (dy &gt; 0: body above it).</summary>
+        private static object NavGap(Vector3 body)
+        {
+            try
+            {
+                if (!UnityEngine.AI.NavMesh.SamplePosition(body, out UnityEngine.AI.NavMeshHit hit, 3f, UnityEngine.AI.NavMesh.AllAreas)) return null;
+                return new { dy = Math.Round(body.y - hit.position.y, 2), planar = Math.Round(Planar(body, hit.position), 2) };
+            }
+            catch { return null; }
+        }
     }
 }

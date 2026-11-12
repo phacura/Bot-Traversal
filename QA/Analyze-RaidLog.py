@@ -859,6 +859,15 @@ def agents_section(events, w, out):
         for r in releases:
             rel[r['payload'].get('reason')] += 1
         w('- Releases without a crossing: %s' % (', '.join('%s %d' % kv for kv in sorted(rel.items(), key=lambda kv: -kv[1])) or 'none'))
+        held = [r['payload'] for r in releases if r['payload'].get('held')]
+        if held:
+            w('- Released while holding the body (target 0 except death): %s' % '; '.join(
+                '#%s %s in %s navMesh %s' % (h.get('edgeId'), h.get('reason'), h.get('state'), h.get('navMesh')) for h in held[:6]))
+        finishing = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.finishing']
+        if finishing:
+            w('- Finished after a reset (RC168c): %d (%s)' % (len(finishing), ', '.join(sorted(set(str(f.get('reason')) for f in finishing)))))
+        leaks = [e['payload'] for e in events if e.get('eventType') == 'link.leak']
+        w('- Link leaks (target 0): %d%s' % (len(leaks), ''.join(' | %s #%s %s' % (l.get('source'), l.get('edgeId'), l.get('role')) for l in leaks[:3])))
         per_edge = collections.defaultdict(lambda: [0, 0])
         for d in done:
             per_edge[d.get('edgeId')][0] += 1
