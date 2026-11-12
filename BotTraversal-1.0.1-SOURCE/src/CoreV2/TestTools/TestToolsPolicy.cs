@@ -15,6 +15,17 @@ namespace BotTraversal.CoreV2.TestTools
     /// </summary>
     internal static class TestToolsPolicy
     {
+        /// <summary>RC168: a signed view angle (degrees, right positive) as one of eight words.</summary>
+        internal static string Bearing(float angle)
+        {
+            if (float.IsNaN(angle)) return "here";
+            while (angle > 180f) angle -= 360f;
+            while (angle < -180f) angle += 360f;
+            string[] names = { "behind", "behind-left", "left", "ahead-left", "ahead", "ahead-right", "right", "behind-right", "behind" };
+            int i = (int)Math.Floor((angle + 180f + 22.5f) / 45f);
+            return names[Math.Max(0, Math.Min(8, i))];
+        }
+
         // ---------------- hostility ----------------
 
         /// <summary>

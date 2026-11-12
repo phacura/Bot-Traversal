@@ -28,6 +28,8 @@ namespace BotTraversal.Core
             try
             {
                 __state = FollowerTraversalTestRuntime.CaptureLearningV338WriterBodyStart(__instance);
+                // RC168: a Core v2 agent drives this bot (Execute / Exit): the mover's output is paused.
+                if (global::BotTraversal.CoreV2.Agent.AgentHost.OwnsMover(__instance)) return false;
                 return !FollowerTraversalTestRuntime.ShouldSkipManualFixedUpdate(__instance);
             }
             catch (Exception ex)
@@ -70,6 +72,7 @@ namespace BotTraversal.Core
         {
             try
             {
+                if (global::BotTraversal.CoreV2.Agent.AgentHost.OwnsMover(__instance)) return false; // RC168
                 return !FollowerTraversalTestRuntime.ShouldSkipNavMeshRelink(__instance);
             }
             catch (Exception ex)
@@ -108,6 +111,7 @@ namespace BotTraversal.Core
             try
             {
                 __state = FollowerTraversalTestRuntime.CaptureLearningV338WriterBodyStart(__instance);
+                if (global::BotTraversal.CoreV2.Agent.AgentHost.OwnsMover(__instance)) return false; // RC168
                 return !FollowerTraversalTestRuntime.ShouldSkipMotionAppliedRelink(__instance);
             }
             catch (Exception ex)
@@ -153,7 +157,8 @@ namespace BotTraversal.Core
             try
             {
                 __state = FollowerTraversalTestRuntime.CaptureLearningV338WriterBodyStart(__instance);
-                if (!FollowerTraversalTestRuntime.ShouldSuppressSetPlayerToNavMesh(__instance))
+                if (!global::BotTraversal.CoreV2.Agent.AgentHost.OwnsMover(__instance) && // RC168
+                    !FollowerTraversalTestRuntime.ShouldSuppressSetPlayerToNavMesh(__instance))
                 {
                     return true;
                 }
@@ -205,7 +210,8 @@ namespace BotTraversal.Core
             try
             {
                 __state = FollowerTraversalTestRuntime.CaptureLearningV338WriterBodyStart(__instance);
-                if (!FollowerTraversalTestRuntime.ShouldSuppressNativeNavMeshBodyRelink(__instance, __0, __1))
+                if (!global::BotTraversal.CoreV2.Agent.AgentHost.OwnsMover(__instance) && // RC168
+                    !FollowerTraversalTestRuntime.ShouldSuppressNativeNavMeshBodyRelink(__instance, __0, __1))
                 {
                     return true;
                 }

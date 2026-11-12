@@ -59,6 +59,8 @@ namespace BotTraversal.CoreV2.Host
             PrivateLinkPublisher.ResetRaid();
             PhysicalTracks.Clear();
             ResetShadowStats();
+            AgentPaths = 0; AgentCrossings = 0;
+            global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
             agentsReported = false;
             edges = new List<TraversalEdge>();
             cursor = 0;
@@ -92,6 +94,7 @@ namespace BotTraversal.CoreV2.Host
 
         internal static void Shutdown(string reason)
         {
+            global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links
             PrivateLinkPublisher.RevokeAll(reason);
             phase = Phase.Idle;
         }
@@ -195,9 +198,12 @@ namespace BotTraversal.CoreV2.Host
             {
                 map, published = PrivateLinkPublisher.Count, byClass, failures,
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump },
-                gateMask = NavQueryObserver.BtAreaMask, mode = "observation", visibleToBots = 0
+                gateMask = NavQueryObserver.BtAreaMask,
+                mode = CoreSelector.Scope == CoreScope.Off ? "observation" : "testBotsWalk", // RC168
+                visibleToBots = CoreSelector.Scope == CoreScope.Off ? "none" : "F12 test bots (Walk links, in BT's own queries for them)"
             });
-            Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count + " (observation mode, hidden from all bots)");
+            Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
+                (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)" : " (Walk links visible to F12 test bots only)"));
             float now = Time.time;
             nextShadowAt = now + ShadowInterval;
             nextShadowSummaryAt = now + ShadowSummaryInterval;
@@ -229,6 +235,9 @@ namespace BotTraversal.CoreV2.Host
         }
 
         // ---------------- leak detection ----------------
+
+        /// <summary>RC168: mover paths over links handed to Core v2 test bots, and agent crossings seen by the physical scan.</summary>
+        internal static int AgentPaths, AgentCrossings;
 
         private static readonly AccessTools.FieldRef<BotPathController, BotOwner> PathOwner = TryOwnerRef();
         private static readonly System.Reflection.FieldInfo PathCorners = AccessTools.Field(typeof(AbstractBotPath), "_path");
@@ -263,7 +272,9 @@ namespace BotTraversal.CoreV2.Host
                 PrivateLinkPublisher.LinksUsed(corners, Scratch);
                 if (Scratch.Count == 0) return;
                 BotOwner bot = PathOwner != null ? PathOwner(__instance) : null;
-                Leak("moverPath", bot, Scratch[0], new { corners = corners.Length });
+                // RC168: a Core v2 test bot may receive a path over the links it can see; its agent executes them.
+                if (global::BotTraversal.CoreV2.Agent.AgentHost.MayFollow(bot, Scratch)) { AgentPaths++; return; }
+                Leak("moverPath", bot, Scratch[0], new { corners = corners.Length, coreV2 = CoreSelector.IsV2(bot) });
             }
             catch
             {
@@ -293,6 +304,8 @@ namespace BotTraversal.CoreV2.Host
                     PrivateLinkPublisher.NearEnds(pos, Scratch);
                     if (Scratch.Contains(track.Edge) && PrivateLinkPublisher.TryGetEdge(track.Edge, out var e))
                     {
+                        // RC168: the bot's own Core v2 agent walked this link.
+                        if (global::BotTraversal.CoreV2.Agent.AgentHost.CrossedByAgent(bot, track.Edge, now)) { PhysicalTracks.Remove(key); AgentCrossings++; continue; }
                         float straight = Vector3.Distance(PrivateLinkPublisher.U(e.StagingIn), PrivateLinkPublisher.U(e.SettleOut));
                         float elapsed = now - track.At;
                         PhysicalTracks.Remove(key);
@@ -312,6 +325,7 @@ namespace BotTraversal.CoreV2.Host
 
         private static void Leak(string source, BotOwner bot, int edgeId, object detail)
         {
+            global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll("leak:" + source); // RC168
             PrivateLinkPublisher.TryGetEdge(edgeId, out var e);
             Runtime.WriteDiagnosticsV2Event("link.leak", bot, new
             {

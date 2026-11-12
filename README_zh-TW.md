@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC167b
+# Bot Traversal 1.0.1 / RC168
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC168：** Core v2 Agent 與 Walk 執行器：F12 測試 Bot 第一次真的使用學到的 Walk 類 link（WalkThrough、PhysicalCorridor）。它的 Agent 在 link 起點接手，沿通道走過去，再交還給 BotMover（推進轉角或重新送出目標，交還時延續輸入避免急煞）。失敗時先回到起點重走一次，再改走一般路徑。F12 新增「07 Core v2 範圍」（預設 TestBotsOnly）與測試工具「11 Walk Link提示快捷鍵」。PIT 隊友與其他 Bot 不受影響。同時修正 RC167b 的測試工具問題：Native／LB 目標全部失敗（產生時沒有 AI core point）、ORBIT 接管了所有測試 Bot、Bot 自己的大腦改寫測試目標。詳見 `START_HERE_RC168_1.0.1_zh-TW.md`。
 
 **RC167b：** 修正測試 Bot 產生後沒有身體、不能動：改用遊戲的「指定 profile」產生方式，並先載入 Bot 的外觀與裝備資源；產生失敗或沒有完成會在畫面和記錄中顯示。
 
@@ -16,7 +18,7 @@
 
 **RC166b：** 團體讓位：所有需要移動的隊友一起規劃位置與路徑，最終位置彼此至少 0.9m，擋路的閒置隊友會先讓開，不會互相推擠，也不會推不能移動的隊友。新增隊友之間的接觸記錄。
 
-**RC166：** Core v2 骨架（觀察模式）。把學到的 Traversal edge 發布成私有 NavMesh link，但沒有任何 Bot 看得到，行為不變。BT 只量測隊友若能使用 link 時路徑會怎麼變，並監看外洩（一出現就撤銷全部 link）。F12 新增「08 私有 NavMesh Link」。詳見 `START_HERE_RC167_1.0.1_zh-TW.md`。
+**RC166：** Core v2 骨架（觀察模式）。把學到的 Traversal edge 發布成私有 NavMesh link，但沒有任何 Bot 看得到，行為不變。BT 只量測隊友若能使用 link 時路徑會怎麼變，並監看外洩（一出現就撤銷全部 link）。F12 新增「08 私有 NavMesh Link」。詳見 `START_HERE_RC168_1.0.1_zh-TW.md`。
 
 **RC165f：** 移動中的隊友在 1.3m 內仍朝你靠近時也會讓開；每次和你身體接觸都會記錄原因（`yield.contact`）。
 
@@ -52,4 +54,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC167b-SPT416；詳細版本 1.0.1+RC167b.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC168-SPT416；詳細版本 1.0.1+RC168.SPT416。

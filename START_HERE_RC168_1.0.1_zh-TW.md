@@ -1,6 +1,92 @@
-# Bot Traversal 1.0.1 / RC167b：F12 測試工具（測試 Bot）
+# Bot Traversal 1.0.1 / RC168：Core v2 Agent 與 Walk 執行器（測試 Bot）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC166f 的全部內容（RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半；RC165 的完整說明在 git 歷史）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC167b 的全部內容（RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC167b 實機結果（`20261112-125423-215-bigmap-g2`）
+
+| 項目 | 結果 |
+|---|---|
+| 產生測試 Bot | 6 次全部成功 |
+| ORBIT 目標 | 4 次送出，1 次抵達，其餘你按了清除或換目標 |
+| QB 模擬目標 | 2 次送出，都在抵達前清除 |
+| Native、LB 模擬目標 | 25 次**全部失敗**：`issueException:NullReferenceException` |
+
+**Native／LB 失敗的原因：** 測試 Bot 產生時，AI core point 是 -1（沒有指定）。遊戲的 `BotOwner.GoToPoint` 會讀 `StartCorePoint.ConnectionGroupId`，所以每次都丟出 NullReferenceException。QB 模擬和 ORBIT 不經過這段，所以正常。
+
+**另一個問題：** 每一隻測試 Bot 都被 ORBIT 接管了（即使「04 ORBIT接管」是關閉的），Bot 自己的大腦也會一直改寫目的地。例如第二次 QB 模擬走了 40.7 m，結束時卻離目標 79.6 m。
+
+**修正（併入 RC168）：**
+
+1. 產生時選一個 core point，和遊戲相同：先找 NavMesh 雙向可到達的，找不到就用最近的。`test.spawn` 會記錄 `corePointId`。
+2. 「04 ORBIT接管」關閉時，ORBIT 不會接管測試 Bot（BT 修補 ORBIT 自己的角色排除判斷）。開啟時才交給 ORBIT。
+3. Native／QB／LB 測試進行中，測試工具和 Core v2 以外的來源（Bot 自己的大腦、巡邏、SAIN 等）給的目的地與 `StopMove` 一律丟棄。ORBIT 模式不攔。
+4. 測試 Bot 關閉 StandBy，離你很遠也會繼續動。
+5. 送出目標失敗時，`LogOutput.log` 會記錄完整的例外堆疊。
+
+## RC168：Core v2 Agent、Walk 執行器
+
+**目的：** 第一次讓 Bot 真的使用私有 link。這一版只有 F12 測試 Bot 會用，種類只有 Walk 類（WalkThrough、PhysicalCorridor）。**PIT 隊友、ORBIT 接管的 Bot、其他所有 Bot 都不受影響**，它們仍然看不到任何 link。
+
+### F12 新增
+
+| 位置 | 選項 | 預設 | 說明 |
+|---|---|---|---|
+| Bot Traversal | 07 Core v2 範圍 | TestBotsOnly | Off：沒有 Bot 使用 link（回到 RC166 觀察模式）。TestBotsOnly：F12 測試 Bot 可以使用 Walk link。 |
+| Bot Traversal Test Tools | 11 Walk Link提示快捷鍵 | 小鍵盤 5 | 在畫面上顯示離你最近的 3 條 Walk link：距離、相對你視線的方向、高度差、link 往哪個方向走。 |
+
+### 運作方式
+
+1. 你用目標快捷鍵送出 Native、QB 模擬或 LB 模擬目標時，BT 在這次路徑查詢中讓這隻測試 Bot 看得到 Walk link。
+2. 如果 Bot 的路徑經過 link，它的 Agent 開始追蹤。Bot 走到 link 起點（助跑點）約 1 m 內時，Agent 接手。
+3. 接手後，BotMover 暫停輸出，也暫停把 Bot 拉回 NavMesh（舊核心既有的 5 個 patch 多一個條件）。Agent 沿 link 走到終點（站穩點），碰到牆時沿牆滑動（RC161 的規則移植過來）。
+4. 到達後交還給 BotMover：
+   - 優先把 BotMover 原本路徑的轉角推進到 link 之後，不重算路徑；
+   - 不行就重新送出原本的目標；
+   - 都不行才放手。
+   交還時最多延續最後的移動輸入 0.25 秒，避免急煞。
+5. 失敗時：第一次回到助跑點重走一次；第二次先走回助跑點（在 NavMesh 上），再讓這隻 Bot 60 秒內看不到 Walk link，改走一般路徑。先走回去，是因為從 link 中間（NavMesh 外）要求路徑時，遊戲的 `GoToPoint` 可能直接把 Bot 傳送走。所有狀態都有時間上限，Agent 不會一直卡住 Bot。
+
+**外洩偵測：** Core v2 測試 Bot 拿到經過它看得到的 link 的路徑，不算外洩。它的 Agent 自己走過的 link，也不算實體外洩。其他任何 Bot 只要碰到 link，仍然立刻全域停用。
+
+### 實機測試方式
+
+**需要：**
+- 這局有 PIT 隊友。Core v2 只在有隊友時發布 link。
+- F12：「Test Tools 01 啟用」開、「04 ORBIT接管」關、「06 目標模式」Native（之後也可以試 QB 模擬、LB 模擬）、「Bot Traversal 07 Core v2 範圍」TestBotsOnly。
+
+**步驟：**
+1. 按 **小鍵盤 5** 找最近的 Walk link。
+2. 在 link 起點前幾公尺產生測試 Bot（小鍵盤 7）。
+3. 把目標設在 link 終點之後、繞路明顯較遠的位置（小鍵盤 8）。
+4. 重複 20 次以上，正反方向都要測（有反向 link 的地方）。
+
+**bigmap 上適合測試的位置（取自學習資料）：**
+- 你上次測試的位置旁邊就有一條：起點約 (471.0, 4.3, -142.3)，往西到 (465.9, 6.2, -142.2)，上升約 1.9 m，學習資料記錄 518 次成功。附近還有 4 條起點不同、終點相同的 link。
+- 雙向都有的：(350.8, 0.8, -104.3) ↔ (352.9, 4.3, -110.8)；(-39.8, -5.1, -12.8) ↔ (-39.1, -3.5, -11.2)。
+
+**驗收：**
+- Walk 類通過 ≥ 20 次，成功率 ≥ 95%。
+- 動作結束到 BotMover 重新移動：p90 ≤ 0.3 秒；交接急煞 ≤ 5%；沒有原因的零輸入：0 次。
+- 外洩 0 次；PIT 隊友的行為與 KPI 和 RC167 相同。
+
+`QA/Analyze-RaidLog.py` 新增「Test bots and Core v2 agents」一節，會直接算出上面這些數字。
+
+**JSONL 事件：**
+- `v2.agent.crossing`：接手，含觸發原因、距離、速度。
+- `v2.agent.result`：結果。`crossed` 會附交還策略、延遲與是否急煞；`failed` 會附原因。
+- `v2.agent.failure`、`v2.agent.release`：失敗階梯與沒有走完的放手。
+- `v2.agent.summary`：每 60 秒一筆統計。
+- `test.result` 的 `edges`：這次測試經過的 link。
+
+### 已知限制
+
+- **只有 BT 替測試 Bot 發出的路徑查詢看得到 link：** 送出目標時，以及 Agent 交還時重新送出目標時。遊戲之後自己重算路徑（例如卡住後重算）看不到 link，會改走一般路徑；這是安全的方向。讓其他移動器自己的查詢也看得到 link，是 RC173 轉接器的工作。
+- link 是從助跑點到站穩點的直線通道。學習資料裡彎曲的 WalkThrough 只能靠沿牆滑動。
+- 寫入權限 patch 的 4 處 `IsFollower` 判斷沒有改：RC168 的 v2 Bot 都不是隊友，這些判斷本來就直接放行。測試 Bot 改由新的 `TestBotMotionGuard` 處理；RC172 切換 PIT 隊友時再改這 4 處。
+- `MotionDriver` 直接呼叫遊戲的 `Player.Move`，沒有登記進 control catalog（和 RC167 的測試工具相同）：backend 的授權只認 PIT 隊友的寫入範圍。
+- 沒有實機確認。離線只有編譯、90 項狀態機與政策測試，以及完整 QA。
+
+---
 
 ## RC167b：測試 Bot 產生後沒有身體、不能動
 
@@ -492,4 +578,4 @@
 
 關閉遊戲，用 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋 `BepInEx/plugins/BotTraversal/BotTraversal.dll`，保留設定與 `Data/Learning`。
 
-公開版本 **1.0.1**；組件／檔案版本 `1.0.1.0`；啟動標記 `V2-RC167b-SPT416`；詳細版本 `1.0.1+RC167b.SPT416`。
+公開版本 **1.0.1**；組件／檔案版本 `1.0.1.0`；啟動標記 `V2-RC168-SPT416`；詳細版本 `1.0.1+RC168.SPT416`。

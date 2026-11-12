@@ -94,6 +94,29 @@ namespace BotTraversal.CoreV2.TestTools
             internal float NextResend;
             internal int Resends;
             internal string PathStatus;
+            internal int LinkAreas;                              // RC168: link areas visible when issued
+            internal readonly List<object> Edges = new List<object>(2);
+        }
+
+        /// <summary>RC168: a run in this mode is driven by BT's own call, so the bot's other writers are refused.</summary>
+        internal static bool GuardsRun(string profileId)
+            => profileId != null && Runs.Count > 0 && Runs.TryGetValue(profileId, out Run r) && r.Mode != TestTargetMode.Orbit;
+
+        /// <summary>RC168: the Core v2 agent asks for the run's destination again after a link (rejoin / detour).</summary>
+        internal static bool Reissue(BotOwner bot)
+        {
+            if (bot == null || !Runs.TryGetValue(bot.ProfileId ?? string.Empty, out Run r) || r.Mode == TestTargetMode.Orbit) return false;
+            string error = Issue(bot, r.Target, r.Mode, out _, out int areas);
+            if (error != null) return false;
+            r.LinkAreas = areas;
+            return true;
+        }
+
+        /// <summary>RC168: links the agent crossed (or failed) during the run, for test.result.</summary>
+        internal static void NoteCrossing(BotOwner bot, int edgeId, string kind, string outcome)
+        {
+            if (bot == null || !Runs.TryGetValue(bot.ProfileId ?? string.Empty, out Run r)) return;
+            if (r.Edges.Count < 32) r.Edges.Add(new { edgeId, kind, outcome, at = Math.Round(Time.time - r.Tracker.StartedAt, 1) });
         }
 
         private const float ResendSeconds = 3f;
@@ -119,12 +142,13 @@ namespace BotTraversal.CoreV2.TestTools
             if (bot == null || bot.IsDead) return "botUnavailable";
             if (NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) target = hit.position;
             else return "targetNotOnNavMesh";
-            string status = Issue(bot, target, mode, out string pathStatus);
+            string status = Issue(bot, target, mode, out string pathStatus, out int areas);
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.target", bot, new
             {
                 mode = mode.ToString(), ok = status == null, error = status, pathStatus,
                 from = V(bot.Position), to = V(target),
-                straight = Math.Round(Vector3.Distance(bot.Position, target), 1), orbitAgent = OrbitBridge.HasAgent(bot)
+                straight = Math.Round(Vector3.Distance(bot.Position, target), 1), orbitAgent = OrbitBridge.HasAgent(bot),
+                coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), linkAreas = areas
             });
             if (status != null) return status;
             string id = bot.ProfileId;
@@ -132,14 +156,28 @@ namespace BotTraversal.CoreV2.TestTools
             Vector3 p = bot.Position;
             Runs[id] = new Run
             {
-                Bot = bot, Mode = mode, Target = target, NextResend = now + ResendSeconds, PathStatus = pathStatus,
+                Bot = bot, Mode = mode, Target = target, NextResend = now + ResendSeconds, PathStatus = pathStatus, LinkAreas = areas,
                 Tracker = new TestToolsPolicy.RunTracker(now, p.x, p.y, p.z, target.x, target.y, target.z)
             };
             Started++;
             return null;
         }
 
-        private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus)
+        private static string lastIssueStack;
+
+        /// <summary>
+        /// The mode's own call, inside the motion guard's issue scope (never refused) and, for Core v2 test bots,
+        /// inside a query scope where the bot's link areas are visible (RC168: Walk links).
+        /// </summary>
+        private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas)
+        {
+            areas = global::BotTraversal.CoreV2.Agent.AgentHost.VisibleAreas(bot, mode == TestTargetMode.Orbit);
+            using (TestBotMotionGuard.Issue())
+            using (global::BotTraversal.CoreV2.Topology.NavQueryObserver.Scope(areas))
+                return IssueCore(bot, target, mode, out pathStatus);
+        }
+
+        private static string IssueCore(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus)
         {
             pathStatus = null;
             try
@@ -164,7 +202,13 @@ namespace BotTraversal.CoreV2.TestTools
                 }
                 return "unknownMode";
             }
-            catch (Exception e) { return "issueException:" + e.GetType().Name; }
+            catch (Exception e)
+            {
+                // RC168: the RC167b raid only showed "NullReferenceException"; log the stack once per distinct one.
+                string stack = e.ToString();
+                if (stack != lastIssueStack) { lastIssueStack = stack; Core.Logger.Instance?.LogWarning("[BT][TestTools] issue " + mode + " failed: " + stack); }
+                return "issueException:" + e.GetType().Name;
+            }
         }
 
         internal static void Tick(float now)
@@ -182,10 +226,11 @@ namespace BotTraversal.CoreV2.TestTools
                 {
                     r.NextResend = now + ResendSeconds;
                     bool moving = r.Bot.Mover != null && r.Bot.Mover.IsMoving;
-                    if (!moving)
+                    // RC168: never re-issue while a Core v2 agent holds the bot (it re-issues itself when done).
+                    if (!moving && !global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot))
                     {
-                        string again = Issue(r.Bot, r.Target, r.Mode, out _);
-                        if (again == null) r.Resends++;
+                        string again = Issue(r.Bot, r.Target, r.Mode, out _, out int areas);
+                        if (again == null) { r.Resends++; r.LinkAreas = areas; }
                     }
                 }
             }
@@ -209,7 +254,7 @@ namespace BotTraversal.CoreV2.TestTools
                 stalls = r.Tracker.Stalls, longestStall = Math.Round(r.Tracker.LongestStallAt(now), 1),
                 resends = r.Resends, endDistance = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(r.Target.x, r.Target.z)), 1),
                 timeoutSeconds = Math.Round(r.Tracker.TimeoutSeconds, 0), pathStatus = r.PathStatus,
-                edges = new string[0] // no private link is visible to any bot yet (RC168 adds Walk edges)
+                linkAreas = r.LinkAreas, edges = r.Edges // RC168: Walk links crossed or failed by the Core v2 agent
             });
             TestToolsHost.Notify("Test run " + outcome + ": " + r.Mode + ", " + Math.Round(now - r.Tracker.StartedAt, 0) + " s", outcome != "arrived");
         }

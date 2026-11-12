@@ -1,0 +1,227 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using BotTraversal.CoreV2.Agent;
+using BotTraversal.CoreV2.Host;
+using BotTraversal.CoreV2.Knowledge;
+
+// RC168: Core v2 agent (state machine, time budgets), Walk executor rules, resume order, failure ladder,
+// core selection, and the static "one zero-input writer" pin.
+var checks = new List<string>();
+void Check(bool ok, string label) { if (!ok) throw new Exception("FAIL " + label); checks.Add(label); }
+
+AgentStateMachine.Input Base(AgentState s, float now = 10f, float entered = 10f) => new AgentStateMachine.Input
+{
+    State = s, Now = now, StateEnteredAt = entered, EdgeClass = EdgeClass.Walk, LearnedDuration = 1f, CorridorLength = 4f,
+    DistanceAtStateEntry = 6f, DistanceToStaging = 6f, TakeoverRadius = 1.0f, HasCrossing = true, PathStillContainsCrossing = true,
+    Grounded = true, GroundedStableFor = 1f
+};
+AgentStateMachine.Decision D(AgentStateMachine.Input i) => AgentStateMachine.Decide(i);
+
+// ---------- state transitions ----------
+{
+    var i = Base(AgentState.Idle); i.HasCrossing = false;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == null, "Idle without a crossing stays Idle");
+    i.HasCrossing = true;
+    Check(D(i).Next == AgentState.Tracking && D(i).Reason == "crossingFound", "Idle -> Tracking when the mover's path runs over a link");
+    i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Idle && !D(i).Failure && D(i).Reason == null, "a suspended Idle agent never starts tracking, even with a link on its path");
+}
+{
+    var i = Base(AgentState.Tracking);
+    Check(D(i).Next == AgentState.Tracking, "Tracking far from the staging point keeps tracking");
+    i.PathStillContainsCrossing = false;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "pathChanged" && !D(i).Failure, "Tracking -> Idle when the mover re-paths away from the link (not a failure)");
+    i = Base(AgentState.Tracking); i.DistanceToStaging = 0.95f;
+    Check(D(i).Next == AgentState.Execute && D(i).Reason == "enteredTakeoverRadius", "Tracking -> Execute inside the takeover radius");
+    i = Base(AgentState.Tracking); i.MoverPastStaging = true;
+    Check(D(i).Next == AgentState.Execute && D(i).Reason == "moverPassedStaging", "Tracking -> Execute when the mover already steers to the link end");
+    i = Base(AgentState.Tracking, now: 10f + 15.1f); i.DistanceAtStateEntry = 6f;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "trackingTimeout", "Tracking gives the bot back after 10 s + distance / 1.2 m/s");
+    i = Base(AgentState.Tracking); i.DistanceToStaging = float.PositiveInfinity;
+    Check(D(i).Next == AgentState.Tracking, "a staging point on another floor (infinite distance) never triggers a takeover");
+}
+{
+    var i = Base(AgentState.Execute); i.Executor = ExecutorStatus.Running;
+    Check(D(i).Next == AgentState.Execute, "Execute while the executor runs");
+    i.Executor = ExecutorStatus.Completed;
+    Check(D(i).Next == AgentState.Exit && !D(i).Failure, "Execute -> Exit when the executor completes");
+    i.Executor = ExecutorStatus.Failed; i.ExecutorFailure = "noProgress";
+    Check(D(i).Next == AgentState.Recover && D(i).Failure && D(i).FailureReason == "noProgress", "Execute -> Recover with the executor's failure reason");
+    i.ExecutorFailure = null;
+    Check(D(i).FailureReason == "executorFailed", "a failure without a reason is still named");
+    i = Base(AgentState.Execute, now: 10f + 6.01f); i.Executor = ExecutorStatus.Running;
+    Check(D(i).Next == AgentState.Recover && D(i).FailureReason == "executeTimeout", "Execute times out after max(length / 1 m/s + 2, learned x 2 + 1) = 6 s for a 4 m corridor");
+    i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Idle && !D(i).Failure && D(i).Reason == "suspended:Combat", "combat during a crossing gives the bot back at once, without a failure");
+}
+{
+    var i = Base(AgentState.Exit); i.GroundedStableFor = 0.12f;
+    Check(D(i).Next == AgentState.Rejoin && D(i).Reason == "settled", "Exit -> Rejoin once grounded for 0.1 s");
+    i.GroundedStableFor = 0.05f;
+    Check(D(i).Next == AgentState.Exit, "Exit waits for a stable landing");
+    i = Base(AgentState.Exit, now: 11.01f); i.Grounded = false; i.GroundedStableFor = 0f;
+    Check(D(i).Next == AgentState.Rejoin && D(i).Reason == "exitTimeout", "Exit never holds the bot more than 1 s");
+}
+{
+    var i = Base(AgentState.Rejoin);
+    Check(D(i).Next == AgentState.Rejoin, "Rejoin waits for the mover");
+    i.ConsumerWroteInput = true;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "rejoined", "Rejoin -> Idle when the mover writes again");
+    i = Base(AgentState.Rejoin); i.RejoinExhausted = true;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "rejoinExhausted", "Rejoin ends when every resume strategy was tried");
+    i = Base(AgentState.Rejoin, now: 11.01f);
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "rejoinTimeout", "Rejoin gives up after 1 s");
+}
+{
+    var i = Base(AgentState.Approach); i.DistanceToStaging = 0.4f;
+    Check(D(i).Next == AgentState.Execute && D(i).Reason == "reapproached", "Approach -> Execute back at the staging point");
+    i = Base(AgentState.Approach, now: 10f + 8.01f); i.DistanceAtStateEntry = 20f; i.DistanceToStaging = 3f;
+    Check(D(i).Failure && D(i).FailureReason == "approachTimeout", "Approach fails after at most 8 s");
+    foreach (var s in new[] { AgentState.Queue, AgentState.Align, AgentState.Suspended })
+        Check(D(Base(s)).Next == AgentState.Idle, "unused state " + s + " never holds a bot (RC168)");
+    Check(D(Base(AgentState.Recover)).Next == AgentState.Idle, "Recover hands back after the ladder");
+}
+
+// ---------- budgets ----------
+Check(AgentStateMachine.Budget(AgentState.Tracking, EdgeClass.Walk, 1, 4, 0) == 10f && Math.Abs(AgentStateMachine.Budget(AgentState.Tracking, EdgeClass.Walk, 1, 4, 24) - 30f) < 1e-3 &&
+      AgentStateMachine.Budget(AgentState.Tracking, EdgeClass.Walk, 1, 4, 500) == 90f, "budget: Tracking 10 s + distance / 1.2, capped at 90 s");
+Check(AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1, 4, 0) == 6f && AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 5, 2, 0) == 11f &&
+      AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1, 60, 0) == 25f && AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 0.3f, 0.2f, 0) == 3f,
+      "budget: Walk Execute = max(length + 2, learned x 2 + 1), 3..25 s");
+Check(AgentStateMachine.Budget(AgentState.Exit, EdgeClass.Walk, 1, 4, 0) == 1f && AgentStateMachine.Budget(AgentState.Rejoin, EdgeClass.Walk, 1, 4, 0) == 1f &&
+      AgentStateMachine.Budget(AgentState.Approach, EdgeClass.Walk, 1, 4, 0.5f) == 3f && AgentStateMachine.Budget(AgentState.Approach, EdgeClass.Walk, 1, 4, 20f) == 8f,
+      "budget: Exit 1 s, Rejoin 1 s, Approach 3..8 s");
+Check(float.IsPositiveInfinity(AgentStateMachine.Budget(AgentState.Idle, EdgeClass.Walk, 1, 4, 0)) &&
+      AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, float.NaN, float.NaN, float.NaN) == 3f, "budget: only Idle is unbounded; NaN inputs give the minimum");
+{
+    // Exhaustive: with no progress signal at all, every holding state is left within its budget (simulated clock).
+    foreach (var s in new[] { AgentState.Tracking, AgentState.Approach, AgentState.Execute, AgentState.Exit, AgentState.Rejoin })
+    {
+        float t = 0f, limit = AgentStateMachine.Budget(s, EdgeClass.Walk, 1f, 4f, 6f);
+        var i = Base(s, 0f, 0f); i.Executor = ExecutorStatus.Running; i.Grounded = false; i.GroundedStableFor = 0f;
+        AgentState next = s;
+        while (next == s && t < 200f) { t += 0.05f; i.Now = t; next = D(i).Next; }
+        Check(next != s && t <= limit + 0.05f + 1e-3f, "simulated clock: " + s + " is left within its " + limit + " s budget");
+    }
+}
+
+// ---------- Walk policy ----------
+{
+    WalkPolicy.Project(3f, 2f, 0f, 0f, 10f, 0f, out float along, out float lateral, out float length);
+    Check(Math.Abs(along - 3f) < 1e-4 && Math.Abs(Math.Abs(lateral) - 2f) < 1e-4 && Math.Abs(length - 10f) < 1e-4, "project: along and lateral on the corridor");
+    WalkPolicy.Project(3f, 4f, 0f, 0f, 0f, 0f, out along, out lateral, out length);
+    Check(length < 1e-3 && along == 0f && Math.Abs(lateral - 5f) < 1e-4, "project: a degenerate corridor gives the distance as lateral");
+    Check(WalkPolicy.PursuitAlong(3f, 10f) == 4f && Math.Abs(WalkPolicy.PursuitAlong(9.8f, 10f) - 10.3f) < 1e-4 && WalkPolicy.PursuitAlong(-2f, 10f) == 1f && WalkPolicy.PursuitAlong(float.NaN, 10f) == 1f,
+        "pursuit: 1 m ahead, at most 0.3 m past the end, never behind the start");
+    Check(WalkPolicy.IsComplete(0.5f, 5f, 10f, 3f) && WalkPolicy.IsComplete(5f, 9.85f, 10f, 0.5f) && !WalkPolicy.IsComplete(5f, 9.85f, 10f, 1.2f) && !WalkPolicy.IsComplete(5f, 5f, 10f, 0f),
+        "complete: within 0.55 m of the settle point, or at the end of the corridor and inside it");
+    Check(WalkPolicy.TakeoverRadius(0f) == 0.9f && Math.Abs(WalkPolicy.TakeoverRadius(2f) - 1.3f) < 1e-4 && WalkPolicy.TakeoverRadius(6f) == 1.6f && WalkPolicy.TakeoverRadius(float.NaN) == 0.9f,
+        "takeover radius: 0.7 + 0.3 x speed, 0.9..1.6 m");
+    Check(float.IsPositiveInfinity(WalkPolicy.StagingDistance(0.5f, 2f)) && WalkPolicy.StagingDistance(0.5f, -0.5f) == 0.5f, "staging distance: another floor never counts");
+    Check(WalkPolicy.Failure(10f, 9.5f, 2.1f, 0f) == "lateralDrift" && WalkPolicy.Failure(10f, 9.5f, 0.2f, 1.6f) == "fellBelowCorridor" &&
+          WalkPolicy.Failure(10f, 8.4f, 0.2f, 0f) == "noProgress" && WalkPolicy.Failure(10f, 9f, 1.9f, 1.4f) == null, "walk failures: drift 2 m, 1.5 m below, 1.5 s without progress");
+    Check(!WalkPolicy.Advanced(1f, 1.05f) && WalkPolicy.Advanced(1f, 1.1f), "progress counts in 0.1 m steps");
+}
+{
+    // Simulated walks: a clean 5 m corridor completes inside the Execute budget; a blocked one fails by noProgress.
+    float budget = AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1f, 5f, 0f);
+    float t = 0f, x = -0.8f, best = x, last = 0f; string end = null;
+    while (end == null && t < 60f)
+    {
+        t += 0.02f; x += 1.5f * 0.02f;
+        WalkPolicy.Project(x, 0.1f, 0f, 0f, 5f, 0f, out float along, out float lat, out float len);
+        if (WalkPolicy.IsComplete(Math.Abs(5f - x), along, len, Math.Abs(lat))) { end = "complete"; break; }
+        if (WalkPolicy.Advanced(best, along)) { best = along; last = t; }
+        end = WalkPolicy.Failure(t, last, Math.Abs(lat), 0f);
+    }
+    Check(end == "complete" && t < budget, "simulated walk: 5 m at 1.5 m/s completes (" + Math.Round(t, 2) + " s) inside the " + budget + " s budget");
+    t = 0f; x = 1f; best = 1f; last = 0f; end = null;
+    while (end == null && t < 60f)
+    {
+        t += 0.02f; x = 1.03f; // pressed against a wall
+        WalkPolicy.Project(x, 0f, 0f, 0f, 5f, 0f, out float along, out float lat, out float len);
+        if (WalkPolicy.Advanced(best, along)) { best = along; last = t; }
+        end = WalkPolicy.Failure(t, last, Math.Abs(lat), 0f);
+    }
+    Check(end == "noProgress" && t <= 1.53f, "simulated walk: a blocked body fails by noProgress after 1.5 s");
+    // Worst case ladder: stall, re-approach (budget), stall, walk back to staging (budget), detour - always ends.
+    float approach = AgentStateMachine.Budget(AgentState.Approach, EdgeClass.Walk, 1f, 5f, 15f);
+    float worst = 1.5f + approach + 1.5f + approach;
+    Check(approach == 8f && worst <= 19f, "ladder: the worst case (stall, re-approach, stall, return, detour) ends within " + worst + " s");
+}
+
+// ---------- resume and ladder ----------
+Check(WalkPolicy.FirstResume(true, true, 5, 2) == ResumeStrategy.AdvanceCorner, "resume: same path with corners after the link -> advance the corner index");
+Check(WalkPolicy.FirstResume(true, true, 5, 4) == ResumeStrategy.ReissueDestination, "resume: the link ends the path -> re-issue the destination");
+Check(WalkPolicy.FirstResume(false, true, 5, 2) == ResumeStrategy.ReissueDestination && WalkPolicy.FirstResume(true, false, 5, 2) == ResumeStrategy.ReissueDestination,
+    "resume: the mover re-pathed or lost its path -> re-issue the destination");
+Check(WalkPolicy.NextResume(ResumeStrategy.AdvanceCorner) == ResumeStrategy.ReissueDestination && WalkPolicy.NextResume(ResumeStrategy.ReissueDestination) == ResumeStrategy.None &&
+      WalkPolicy.NextResume(ResumeStrategy.None) == ResumeStrategy.None, "resume order: advance corner -> re-issue -> let go");
+Check(WalkPolicy.Ladder(1) == LadderStep.Reapproach && WalkPolicy.Ladder(2) == LadderStep.Detour && WalkPolicy.Ladder(7) == LadderStep.Detour, "ladder: re-approach once, then detour");
+Check(WalkPolicy.IsBrake(3f, 1.4f) && !WalkPolicy.IsBrake(3f, 1.6f) && !WalkPolicy.IsBrake(0.8f, 0f), "handoff brake: losing more than half of a running speed");
+{
+    float[] xs = { 0, 5, 10, 10.4f, 20 }, ys = { 0, 0, 0, 0, 0 }, zs = { 0, 0, 0, 2.5f, 2.5f };
+    Check(WalkPolicy.FindLinkPair(xs, ys, zs, 5, 0, 10, 0, 0, 10.4f, 0, 2.5f, 0.35f, 0.8f) == 2, "link pair found on the path");
+    Check(WalkPolicy.FindLinkPair(xs, ys, zs, 5, 3, 10, 0, 0, 10.4f, 0, 2.5f, 0.35f, 0.8f) == 2, "link pair still found while the mover steers to the link end");
+    Check(WalkPolicy.FindLinkPair(xs, ys, zs, 5, 4, 10, 0, 0, 10.4f, 0, 2.5f, 0.35f, 0.8f) == -1, "a link the mover has passed is ignored");
+    Check(WalkPolicy.FindLinkPair(xs, ys, zs, 5, 0, 10, 2, 0, 10.4f, 0, 2.5f, 0.35f, 0.8f) == -1, "a link 2 m higher does not match");
+    Check(WalkPolicy.FindLinkPair(xs, ys, zs, 5, 0, 10.4f, 0, 2.5f, 10, 0, 0, 0.35f, 0.8f) == -1, "a one-way link is not matched backwards");
+}
+
+// ---------- Walk link hint (test tools) ----------
+Check(BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(0f) == "ahead" && BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(90f) == "right" &&
+      BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(-90f) == "left" && BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(180f) == "behind" &&
+      BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(-180f) == "behind", "hint bearing: ahead, right, left, behind");
+Check(BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(40f) == "ahead-right" && BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(-130f) == "behind-left" &&
+      BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(22f) == "ahead" && BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(23f) == "ahead-right" &&
+      BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(370f) == "ahead" && BotTraversal.CoreV2.TestTools.TestToolsPolicy.Bearing(float.NaN) == "here",
+      "hint bearing: 45-degree sectors, wrapped angles, NaN");
+
+// ---------- core selection ----------
+Check(!CoreSelector.Decide(CoreScope.Off, false, true), "scope Off: no bot belongs to Core v2");
+Check(CoreSelector.Decide(CoreScope.TestBotsOnly, false, true), "scope TestBotsOnly: a test bot belongs to Core v2");
+Check(!CoreSelector.Decide(CoreScope.TestBotsOnly, true, true) && !CoreSelector.Decide(CoreScope.TestBotsOnly, true, false), "a PIT follower never belongs to Core v2 in RC168");
+Check(!CoreSelector.Decide(CoreScope.TestBotsOnly, false, false), "an ordinary bot never belongs to Core v2 in RC168");
+Check(Enum.GetNames(typeof(CoreScope)).Length == 2, "F12 offers only the implemented scopes (Off, TestBotsOnly)");
+
+// ---------- static pins ----------
+string root = AppContext.BaseDirectory;
+while (root != null && !Directory.Exists(Path.Combine(root, "BotTraversal-1.0.1-SOURCE"))) root = Path.GetDirectoryName(root);
+Check(root != null, "repository root found");
+string agentDir = Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Agent");
+string routingDir = Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Routing");
+var files = Directory.GetFiles(agentDir, "*.cs").Concat(Directory.GetFiles(routingDir, "*.cs")).ToArray();
+Check(files.Length >= 6, "agent and routing sources present (" + files.Length + ")");
+int zeroWriters = 0, rawMoves = 0; string zeroFile = "";
+foreach (string f in files)
+{
+    string src = File.ReadAllText(f);
+    string name = Path.GetFileName(f);
+    zeroWriters += Regex.Matches(src, @"\.Move\(\s*Vector2\.zero\s*\)").Count;
+    if (Regex.IsMatch(src, @"\.Move\(\s*Vector2\.zero\s*\)")) zeroFile = name;
+    int raw = Regex.Matches(src, @"\b(player|p|Player)\s*\.\s*Move\s*\(").Count;
+    if (name != "MotionDriver.cs") Check(raw == 0, "no raw Player.Move outside MotionDriver (" + name + ")");
+    rawMoves += raw;
+    Check(!src.Contains("TryCommitNativePlayerMove") && !Regex.IsMatch(src, @"\.StopMove\s*\(") && !Regex.IsMatch(src, @"Mover\s*\.\s*Stop\s*\("),
+        "agent code never stops the mover or uses the legacy writer (" + name + ")");
+    Check(!src.Contains("NavMesh.AddLink"), "agent code never publishes links (" + name + ")");
+}
+Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input write, in MotionDriver");
+{
+    string md = File.ReadAllText(Path.Combine(agentDir, "MotionDriver.cs"));
+    int stopAt = md.IndexOf("internal static bool Stop(", StringComparison.Ordinal);
+    int releaseAt = md.IndexOf("internal static void Release(", StringComparison.Ordinal);
+    int zeroAt = md.IndexOf("Move(Vector2.zero)", StringComparison.Ordinal);
+    Check(stopAt > 0 && zeroAt > stopAt && zeroAt < releaseAt, "the zero-input write lives inside MotionDriver.Stop");
+    Check(md.Contains("intent == StopIntent.None") && md.Contains("v2.zeroInput.violation"), "Stop refuses (and records) a zero input without a reason");
+    Check(md.Contains("BossPlayers.IsFollower(bot)) return false"), "MotionDriver refuses PIT followers in RC168");
+    Check(rawMoves == 3, "MotionDriver has exactly three raw Player.Move writers: Move, Stop and the release carry (" + rawMoves + ")");
+}
+
+Console.WriteLine("RC168 agent: " + checks.Count + " checks");
+File.WriteAllText(args[0], JsonSerializer.Serialize(new
+{
+    passed = true, checks = checks.Count, cases = checks, physicsSimulated = false,
+    scope = "RC168 Core v2 agent: state machine and budgets, Walk executor rules, resume order, failure ladder, core selection, one zero-input writer"
+}, new JsonSerializerOptions { WriteIndented = true }));
+Console.WriteLine($"PASS {checks.Count} RC168 agent checks");

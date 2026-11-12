@@ -138,6 +138,43 @@ namespace BotTraversal.CoreV2.Topology
             }
         }
 
+        /// <summary>
+        /// RC168: first corner pair (i, i+1) at or after fromIndex - 1 that runs over a published link of the
+        /// given class. Returns the corner index of the link start, or -1.
+        /// </summary>
+        internal static int FindPair(Vector3[] corners, int fromIndex, EdgeClass edgeClass, out int edgeId)
+        {
+            edgeId = -1;
+            if (corners == null || corners.Length < 2 || Links.Count == 0) return -1;
+            var near = new List<int>(4);
+            for (int i = Math.Max(0, fromIndex - 1); i + 1 < corners.Length; i++)
+            {
+                near.Clear();
+                Near(StartCells, corners[i], true, near, LinkRules.MatchXZ);
+                foreach (int id in near)
+                {
+                    var p = Links[id];
+                    if (p.Edge.Class != edgeClass) continue;
+                    if (LinkRules.Near(corners[i + 1].x, corners[i + 1].y, corners[i + 1].z, p.End.X, p.End.Y, p.End.Z)) { edgeId = id; return i; }
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>RC168: the n published links of a class nearest to a point (start point distance).</summary>
+        internal static void Nearest(Vector3 point, EdgeClass edgeClass, int n, List<KeyValuePair<float, TraversalEdge>> into)
+        {
+            into.Clear();
+            foreach (var p in Links.Values)
+            {
+                if (p.Edge.Class != edgeClass) continue;
+                float d = Vector3.Distance(point, U(p.Start));
+                into.Add(new KeyValuePair<float, TraversalEdge>(d, p.Edge));
+            }
+            into.Sort((a, b) => a.Key.CompareTo(b.Key));
+            if (into.Count > n) into.RemoveRange(n, into.Count - n);
+        }
+
         private static bool UsesLink(Vector3[] corners, V3 start, V3 end)
         {
             if (corners == null) return false;

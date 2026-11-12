@@ -1,0 +1,121 @@
+#nullable disable
+using System;
+
+namespace BotTraversal.CoreV2.Agent
+{
+    internal enum ResumeStrategy { None, AdvanceCorner, ReissueDestination, ConsumerRepath }
+
+    internal enum LadderStep { Reapproach, Detour }
+
+    /// <summary>
+    /// RC168 pure rules of the Walk executor and the agent around it (offline-tested): corridor geometry,
+    /// takeover radius, completion, progress and drift, resume (rejoin) strategy order, the simple failure
+    /// ladder and the handoff-brake measure. No Unity types.
+    /// </summary>
+    internal static class WalkPolicy
+    {
+        internal const float LookaheadMetres = 1.0f;
+        internal const float CompleteMetres = 0.55f;
+        internal const float CompleteLateral = 0.9f;
+        internal const float ProgressStepMetres = 0.1f;
+        internal const float NoProgressSeconds = 1.5f;
+        internal const float MaxLateralMetres = 2.0f;
+        internal const float MaxDropBelowMetres = 1.5f;
+        internal const float StagingMatchVertical = 1.2f;
+        internal const float CooldownSeconds = 60f;
+        internal const float ReleaseCooldownSeconds = 600f;
+        internal const float AdvanceCornerWaitSeconds = 0.3f;
+        internal const float CarrySeconds = 0.25f;
+
+        /// <summary>Planar projection of (px,pz) on the corridor start -> end.</summary>
+        internal static void Project(float px, float pz, float sx, float sz, float ex, float ez, out float along, out float lateral, out float length)
+        {
+            float dx = ex - sx, dz = ez - sz;
+            length = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (length < 1e-4f) { along = 0f; lateral = (float)Math.Sqrt((px - sx) * (px - sx) + (pz - sz) * (pz - sz)); return; }
+            float ux = dx / length, uz = dz / length;
+            float rx = px - sx, rz = pz - sz;
+            along = rx * ux + rz * uz;
+            lateral = rx * -uz + rz * ux;                // signed: left of the corridor is positive
+        }
+
+        /// <summary>Distance along the corridor to steer toward (pure pursuit), past the end by a little.</summary>
+        internal static float PursuitAlong(float along, float length, float lookahead = LookaheadMetres)
+        {
+            if (float.IsNaN(along)) along = 0f;
+            float target = Math.Max(0f, along) + lookahead;
+            return Math.Min(target, length + 0.3f);
+        }
+
+        internal static bool IsComplete(float distanceToEnd, float along, float length, float absLateral)
+            => distanceToEnd <= CompleteMetres || (along >= length - 0.2f && absLateral <= CompleteLateral);
+
+        /// <summary>Take over this far from the staging point (faster bots a little earlier).</summary>
+        internal static float TakeoverRadius(float planarSpeed)
+        {
+            if (float.IsNaN(planarSpeed) || planarSpeed < 0f) planarSpeed = 0f;
+            float r = 0.7f + 0.3f * planarSpeed;
+            return r < 0.9f ? 0.9f : r > 1.6f ? 1.6f : r;
+        }
+
+        /// <summary>Staging is "reached" only on about the same floor.</summary>
+        internal static float StagingDistance(float planar, float dy) => Math.Abs(dy) <= StagingMatchVertical ? planar : float.PositiveInfinity;
+
+        /// <summary>Why the walk failed, or null while it may continue.</summary>
+        internal static string Failure(float now, float lastAdvanceAt, float absLateral, float belowCorridor)
+        {
+            if (absLateral > MaxLateralMetres) return "lateralDrift";
+            if (belowCorridor > MaxDropBelowMetres) return "fellBelowCorridor";
+            if (now - lastAdvanceAt > NoProgressSeconds) return "noProgress";
+            return null;
+        }
+
+        /// <summary>Progress bookkeeping: true when "along" improved by a step (the caller stores the new best).</summary>
+        internal static bool Advanced(float bestAlong, float along) => along >= bestAlong + ProgressStepMetres;
+
+        /// <summary>
+        /// First resume strategy after a crossing: keep the mover's own path (advance its corner index past the
+        /// link) when it is the same path the agent took over and something follows the link; otherwise ask the
+        /// consumer for the destination again.
+        /// </summary>
+        internal static ResumeStrategy FirstResume(bool samePath, bool moverHasPath, int cornerCount, int linkEndIndex)
+        {
+            if (samePath && moverHasPath && linkEndIndex >= 0 && linkEndIndex + 1 < cornerCount) return ResumeStrategy.AdvanceCorner;
+            return ResumeStrategy.ReissueDestination;
+        }
+
+        internal static ResumeStrategy NextResume(ResumeStrategy current)
+        {
+            switch (current)
+            {
+                case ResumeStrategy.AdvanceCorner: return ResumeStrategy.ReissueDestination;
+                default: return ResumeStrategy.None;
+            }
+        }
+
+        /// <summary>RC168 ladder: the first failure on an edge re-approaches it once, the next one detours.</summary>
+        internal static LadderStep Ladder(int failuresOnEdge) => failuresOnEdge <= 1 ? LadderStep.Reapproach : LadderStep.Detour;
+
+        /// <summary>Handoff brake: the bot lost more than half its speed while control went back to its mover.</summary>
+        internal static bool IsBrake(float speedBefore, float minSpeedDuringRejoin)
+            => speedBefore >= 1.0f && minSpeedDuringRejoin < 0.5f * speedBefore;
+
+        /// <summary>Corner index pair (i, i+1) at or after fromIndex - 1 matching the link, or -1.</summary>
+        internal static int FindLinkPair(float[] xs, float[] ys, float[] zs, int count, int fromIndex,
+            float sx, float sy, float sz, float ex, float ey, float ez, float matchXZ, float matchY)
+        {
+            if (xs == null || count < 2) return -1;
+            int start = Math.Max(0, fromIndex - 1);
+            for (int i = start; i + 1 < count; i++)
+                if (Near(xs[i], ys[i], zs[i], sx, sy, sz, matchXZ, matchY) && Near(xs[i + 1], ys[i + 1], zs[i + 1], ex, ey, ez, matchXZ, matchY))
+                    return i;
+            return -1;
+        }
+
+        private static bool Near(float ax, float ay, float az, float bx, float by, float bz, float xz, float y)
+        {
+            float dx = ax - bx, dz = az - bz;
+            return dx * dx + dz * dz <= xz * xz && Math.Abs(ay - by) <= y;
+        }
+    }
+}

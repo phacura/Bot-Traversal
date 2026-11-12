@@ -1,0 +1,137 @@
+#nullable disable
+using System;
+using BotTraversal.CoreV2.Knowledge;
+
+namespace BotTraversal.CoreV2.Agent
+{
+    internal enum AgentState { Idle, Tracking, Queue, Approach, Align, Execute, Exit, Rejoin, Recover, Suspended }
+
+    internal enum SuspendReason { None, Combat, Medical, PlayerCommand, Hold, Dead, CoreDisabled }
+
+    internal enum ExecutorStatus { NotStarted, Running, Completed, Failed }
+
+    internal enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead }
+
+    /// <summary>
+    /// RC168 pure state machine of one traversal agent (interfaces doc 5). The host gathers the input each frame;
+    /// this only decides the next state, why, and whether the step is a failure for the ladder. Every state but
+    /// Idle has a time limit (<see cref="Budget"/>), so an agent can never hold a bot forever.
+    /// RC168 uses Idle -> Tracking -> Execute -> Exit -> Rejoin -> Idle; Recover and Approach carry the simple
+    /// failure ladder (re-approach once, then detour). Queue and Align arrive with RC169/RC170.
+    /// </summary>
+    internal static class AgentStateMachine
+    {
+        internal struct Input
+        {
+            public AgentState State;
+            public float Now, StateEnteredAt;
+            public EdgeClass EdgeClass;
+            public float LearnedDuration, CorridorLength;
+            public float DistanceAtStateEntry;      // to the staging point, when the state began
+            public float DistanceToStaging, TakeoverRadius;
+            public bool HasCrossing, PathStillContainsCrossing, MoverPastStaging;
+            public ExecutorStatus Executor;
+            public string ExecutorFailure;
+            public bool Grounded;
+            public float GroundedStableFor;
+            public bool ConsumerWroteInput;
+            public bool RejoinExhausted;            // every resume strategy was tried
+            public SuspendReason Suspend;
+        }
+
+        internal struct Decision
+        {
+            public AgentState Next;
+            public string Reason;
+            public bool Failure;                    // hand to the failure ladder
+            public string FailureReason;
+        }
+
+        internal const float ExitSettleSeconds = 0.1f;
+        internal const float ApproachArriveMetres = 0.45f;
+
+        internal static Decision Decide(in Input i)
+        {
+            float elapsed = i.Now - i.StateEnteredAt;
+            if (i.Suspend != SuspendReason.None && i.State != AgentState.Idle)
+                return Go(AgentState.Idle, "suspended:" + i.Suspend);
+            switch (i.State)
+            {
+                case AgentState.Idle:
+                    // A suspended bot (combat, medical...) never starts tracking a link.
+                    return i.HasCrossing && i.Suspend == SuspendReason.None ? Go(AgentState.Tracking, "crossingFound") : Stay(i.State);
+
+                case AgentState.Tracking:
+                    if (!i.HasCrossing || !i.PathStillContainsCrossing) return Go(AgentState.Idle, "pathChanged");
+                    if (i.MoverPastStaging) return Go(AgentState.Execute, "moverPassedStaging");
+                    if (i.DistanceToStaging <= i.TakeoverRadius) return Go(AgentState.Execute, "enteredTakeoverRadius");
+                    if (elapsed > Budget(AgentState.Tracking, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
+                        return Go(AgentState.Idle, "trackingTimeout");
+                    return Stay(i.State);
+
+                case AgentState.Approach:
+                    if (i.DistanceToStaging <= ApproachArriveMetres) return Go(AgentState.Execute, "reapproached");
+                    if (elapsed > Budget(AgentState.Approach, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
+                        return Fail(AgentState.Recover, "approachTimeout");
+                    return Stay(i.State);
+
+                case AgentState.Execute:
+                    if (i.Executor == ExecutorStatus.Completed) return Go(AgentState.Exit, "executorCompleted");
+                    if (i.Executor == ExecutorStatus.Failed) return Fail(AgentState.Recover, string.IsNullOrEmpty(i.ExecutorFailure) ? "executorFailed" : i.ExecutorFailure);
+                    if (elapsed > Budget(AgentState.Execute, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
+                        return Fail(AgentState.Recover, "executeTimeout");
+                    return Stay(i.State);
+
+                case AgentState.Exit:
+                    if (i.Grounded && i.GroundedStableFor >= ExitSettleSeconds) return Go(AgentState.Rejoin, "settled");
+                    if (elapsed > Budget(AgentState.Exit, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
+                        return Go(AgentState.Rejoin, "exitTimeout");
+                    return Stay(i.State);
+
+                case AgentState.Rejoin:
+                    if (i.ConsumerWroteInput) return Go(AgentState.Idle, "rejoined");
+                    if (i.RejoinExhausted) return Go(AgentState.Idle, "rejoinExhausted");
+                    if (elapsed > Budget(AgentState.Rejoin, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
+                        return Go(AgentState.Idle, "rejoinTimeout");
+                    return Stay(i.State);
+
+                case AgentState.Recover:
+                    // The host applies the ladder when it enters Recover; Recover itself only hands back.
+                    return Go(AgentState.Idle, "ladderApplied");
+
+                default:
+                    // Queue, Align, Suspended are not used in RC168: never hold a bot in them.
+                    return Go(AgentState.Idle, "unsupportedState");
+            }
+        }
+
+        /// <summary>Time limit of each state in seconds (offline-tested table).</summary>
+        internal static float Budget(AgentState state, EdgeClass edgeClass, float learnedDuration, float corridorLength, float distance)
+        {
+            float d = Finite(distance) ? Math.Max(0f, distance) : 0f;
+            float len = Finite(corridorLength) ? Math.Max(0f, corridorLength) : 0f;
+            float learned = Finite(learnedDuration) && learnedDuration > 0f ? learnedDuration : 1f;
+            switch (state)
+            {
+                case AgentState.Idle: return float.PositiveInfinity;
+                case AgentState.Tracking: return Clamp(10f + d / 1.2f, 10f, 90f);
+                case AgentState.Queue: return 30f;
+                case AgentState.Approach: return Clamp(2f + d / 1.0f, 3f, 8f);
+                case AgentState.Align: return 2f;
+                case AgentState.Execute:
+                    if (edgeClass == EdgeClass.Walk) return Clamp(Math.Max(len / 1.0f + 2f, learned * 2f + 1f), 3f, 25f);
+                    return Clamp(learned * 2f + 2f, 3f, 12f);
+                case AgentState.Exit: return 1.0f;
+                case AgentState.Rejoin: return 1.0f;
+                case AgentState.Recover: return 0.5f;
+                default: return 1.0f;
+            }
+        }
+
+        private static Decision Stay(AgentState s) => new Decision { Next = s, Reason = null };
+        private static Decision Go(AgentState s, string why) => new Decision { Next = s, Reason = why };
+        private static Decision Fail(AgentState s, string why) => new Decision { Next = s, Reason = why, Failure = true, FailureReason = why };
+        private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+        private static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
+    }
+}

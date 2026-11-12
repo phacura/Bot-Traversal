@@ -256,6 +256,7 @@ def analyze(parts, source):
     yield_section(events, w, out)
     # RC166 private links (observation mode)
     links_section(events, w, out)
+    agents_section(events, w, out)
 
     # RC159 stalls
     stalls = [e for e in events if e.get('eventType') == 'motion.stall']
@@ -777,6 +778,90 @@ def links_section(events, w, out):
     if gate:
         w('- Gate: %d stripped queries, %d BT scoped queries' % (max(g.get('strippedQueries', 0) for g in gate),
                                                                 max(g.get('scopedQueries', 0) for g in gate)))
+    w('')
+
+
+def agents_section(events, w, out):
+    """RC167 test runs and RC168 Core v2 agents (test bots only)."""
+    spawns = [e for e in events if e.get('eventType') == 'test.spawn']
+    targets = [e for e in events if e.get('eventType') == 'test.target']
+    results = [e for e in events if e.get('eventType') == 'test.result']
+    crossings = [e for e in events if e.get('eventType') == 'v2.agent.crossing']
+    agent_results = [e for e in events if e.get('eventType') == 'v2.agent.result']
+    failures = [e for e in events if e.get('eventType') == 'v2.agent.failure']
+    releases = [e for e in events if e.get('eventType') == 'v2.agent.release']
+    violations = [e for e in events if e.get('eventType') == 'v2.zeroInput.violation']
+    if not (spawns or targets or results or crossings):
+        return
+    w('## Test bots and Core v2 agents (RC167 / RC168)')
+    ok_spawns = [e for e in spawns if e['payload'].get('ok')]
+    w('- Spawns: %d ok, %d failed%s' % (len(ok_spawns), len(spawns) - len(ok_spawns), ''.join(
+        ' | %s' % e['payload'].get('error') for e in spawns if not e['payload'].get('ok'))[:300]))
+    if ok_spawns:
+        w('- Spawn details: core point set %d/%d, StandBy off %d/%d, ORBIT agent %d/%d' % (
+            sum(1 for e in ok_spawns if (e['payload'].get('corePointId') or -1) >= 0), len(ok_spawns),
+            sum(1 for e in ok_spawns if e['payload'].get('standByOff')), len(ok_spawns),
+            sum(1 for e in ok_spawns if e['payload'].get('orbitAgent')), len(ok_spawns)))
+    by_mode = collections.defaultdict(lambda: [0, 0])
+    errors = collections.defaultdict(int)
+    for e in targets:
+        p = e['payload']
+        by_mode[p.get('mode')][0 if p.get('ok') else 1] += 1
+        if not p.get('ok'):
+            errors[p.get('error')] += 1
+    if targets:
+        w('- Targets sent: %s; errors: %s' % (', '.join('%s %d ok / %d failed' % (m, v[0], v[1]) for m, v in sorted(by_mode.items())),
+                                            ', '.join('%s %d' % kv for kv in sorted(errors.items(), key=lambda kv: -kv[1])) or 'none'))
+    if results:
+        w('')
+        w('| mode | runs | arrived | timeout | cleared/replaced | median s | links crossed | link failures |')
+        w('|---|---:|---:|---:|---:|---:|---:|---:|')
+        modes = collections.defaultdict(list)
+        for e in results:
+            modes[e['payload'].get('mode')].append(e['payload'])
+        for m, rs in sorted(modes.items()):
+            crossed = sum(1 for r in rs for x in (r.get('edges') or []) if (x.get('outcome') or '') == 'crossed')
+            failed = sum(1 for r in rs for x in (r.get('edges') or []) if (x.get('outcome') or '').startswith('failed'))
+            secs = sorted(r.get('seconds', 0) for r in rs if r.get('outcome') == 'arrived')
+            w('| %s | %d | %d | %d | %d | %s | %d | %d |' % (m, len(rs), sum(1 for r in rs if r.get('outcome') == 'arrived'),
+                sum(1 for r in rs if r.get('outcome') == 'timeout'),
+                sum(1 for r in rs if r.get('outcome') in ('cleared', 'replaced')),
+                fmt(secs[len(secs) // 2], 1) if secs else '-', crossed, failed))
+        w('')
+    if crossings or agent_results:
+        done = [e['payload'] for e in agent_results if e['payload'].get('outcome') == 'crossed']
+        lost = [e['payload'] for e in agent_results if e['payload'].get('outcome') == 'failed']
+        lat = [d['rejoin']['latency'] for d in done if d.get('rejoin') and d['rejoin'].get('latency', -1) >= 0]
+        brakes = sum(1 for d in done if d.get('rejoin') and d['rejoin'].get('brake'))
+        attempts = len(done) + len(lost)
+        w('- Walk crossings (target >= 20, success >= 95%%): %d crossed, %d failed (detour)%s; first-try %d' % (
+            len(done), len(lost), (' = %.0f%% success' % (100.0 * len(done) / attempts)) if attempts else '',
+            sum(1 for d in done if d.get('attempts') == 1)))
+        w('- Rejoin (p90 <= 0.3 s): p50 %s s, p90 %s s over %d; no mover input within 1 s: %d; handoff brakes (<= 5%%): %d%s' % (
+            fmt(pct(lat, 50), 3), fmt(pct(lat, 90), 3), len(lat), len(done) - len(lat), brakes,
+            (' (%.0f%%)' % (100.0 * brakes / len(done))) if done else ''))
+        strategies = collections.defaultdict(int)
+        for d in done:
+            strategies[(d.get('rejoin') or {}).get('strategies')] += 1
+        if strategies:
+            w('- Resume strategies: %s' % ', '.join('%s %d' % kv for kv in sorted(strategies.items(), key=lambda kv: -kv[1])))
+        reasons = collections.defaultdict(int)
+        for f in failures:
+            reasons['%s->%s' % (f['payload'].get('reason'), f['payload'].get('ladder'))] += 1
+        w('- Failures: %s' % (', '.join('%s %d' % kv for kv in sorted(reasons.items(), key=lambda kv: -kv[1])) or 'none'))
+        rel = collections.defaultdict(int)
+        for r in releases:
+            rel[r['payload'].get('reason')] += 1
+        w('- Releases without a crossing: %s' % (', '.join('%s %d' % kv for kv in sorted(rel.items(), key=lambda kv: -kv[1])) or 'none'))
+        per_edge = collections.defaultdict(lambda: [0, 0])
+        for d in done:
+            per_edge[d.get('edgeId')][0] += 1
+        for d in lost:
+            per_edge[d.get('edgeId')][1] += 1
+        w('- Per edge (crossed/failed): %s' % ', '.join('#%s %d/%d' % (k, v[0], v[1]) for k, v in sorted(per_edge.items(), key=lambda kv: str(kv[0]))))
+        w('- Zero-input violations (target 0): %d' % len(violations))
+        out['agents'] = {'crossed': len(done), 'failed': len(lost), 'rejoinP90': pct(lat, 90), 'brakes': brakes,
+                         'zeroInputViolations': len(violations)}
     w('')
 
 

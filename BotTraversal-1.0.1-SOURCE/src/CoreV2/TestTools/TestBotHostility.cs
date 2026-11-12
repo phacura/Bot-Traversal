@@ -29,6 +29,29 @@ namespace BotTraversal.CoreV2.TestTools
             Patch(harmony, AccessTools.Method(typeof(BotsGroup), "CheckAndAddEnemy", new[] { typeof(IPlayer), typeof(bool) }), nameof(CheckAndAddEnemyPrefix));
             MethodBase despawn = AccessTools.Method("BotPlacementSystemClient.Patches.NonWavesSpawnSystemPatch:AttemptToDespawnBot");
             if (despawn != null) Patch(harmony, despawn, nameof(AbpsDespawnPrefix));
+            // RC168: ORBIT takes over every bot its role settings allow, test bots included (RC167b raid: every
+            // test bot had an ORBIT agent and walked away from Native / QB targets). Only a test bot spawned with
+            // "04 ORBIT Takeover" on stays eligible.
+            Type orbitLayer = AccessTools.TypeByName("Orbit.Brain.OrbitBrainLayer");
+            MethodBase excluded = orbitLayer != null ? AccessTools.Method(orbitLayer, "IsExcludedRole", new[] { typeof(BotOwner) }) : null;
+            if (excluded != null)
+            {
+                try
+                {
+                    harmony.Patch(excluded, postfix: new HarmonyMethod(typeof(TestBotHostility), nameof(OrbitExcludedPostfix)));
+                    OrbitExclusionInstalled = true;
+                }
+                catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] ORBIT exclusion patch failed: " + e.Message); }
+            }
+            TestBotMotionGuard.Install(harmony);
+        }
+
+        internal static bool OrbitExclusionInstalled;
+
+        private static void OrbitExcludedPostfix(BotOwner botOwner, ref bool __result)
+        {
+            if (__result || botOwner == null || !TestBotRoster.IsTest(botOwner.ProfileId)) return;
+            if (!TestBotRoster.OrbitMayTakeOver(botOwner.ProfileId)) __result = true;
         }
 
         private static void Patch(Harmony harmony, MethodBase target, string prefixName)

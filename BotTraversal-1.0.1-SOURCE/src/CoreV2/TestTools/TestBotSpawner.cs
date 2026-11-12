@@ -76,6 +76,7 @@ namespace BotTraversal.CoreV2.TestTools
             internal string Role, Source, ProfileId;
             internal Vector3 Point;
             internal float CalledAt;
+            internal int CorePointId = -1;
         }
 
         private const float LoadTimeoutSeconds = 90f, CallbackTimeoutSeconds = 25f;
@@ -204,7 +205,7 @@ namespace BotTraversal.CoreV2.TestTools
             if (spawner == null) { Fail(p, "noBotSpawner"); return; }
             BotZone zone = spawner.GetClosestZone(p.Point, out float zoneDistance);
             if (zone == null) { Fail(p, "noBotZone"); return; }
-            TestBotRoster.Reserve(profile.Id);
+            TestBotRoster.Reserve(profile.Id, p.Source == "orbit");
             var profileData = new GetProfileDataParams(profile.Side, p.Role, p.Difficulty, Time.time, new BotSpawnParams(), false);
             BotCreationData data = BotCreationData.CreateWithoutProfile(profileData);
             string role = p.Role.ToString(), source = p.Source;
@@ -222,9 +223,13 @@ namespace BotTraversal.CoreV2.TestTools
                     WaitingForCallback.Remove(waiting);
                     TestBotRoster.Attach(bot);
                     Spawned++;
+                    // RC168: a test bot must keep running far from the player (ORBIT does the same for its bots).
+                    bool standByOff = false;
+                    try { bot.StandBy.CanDoStandBy = false; bot.StandBy.Activate(); standByOff = true; } catch { }
                     Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn", bot, new
                     {
                         ok = true, role, source, abpsExemptionApi = TestBotRoster.AbpsApiPresent,
+                        corePointId = waiting.CorePointId, standByOff, orbitAgent = OrbitBridge.HasAgent(bot),
                         zone = zone.name, zoneDistance = Math.Round(zoneDistance, 1),
                         point = new { x = Math.Round(point.x, 2), y = Math.Round(point.y, 2), z = Math.Round(point.z, 2) },
                         spawnedAt = new { x = Math.Round(bot.Position.x, 2), y = Math.Round(bot.Position.y, 2), z = Math.Round(bot.Position.z, 2) },
@@ -234,7 +239,8 @@ namespace BotTraversal.CoreV2.TestTools
                 }
                 catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn callback: " + e.Message); }
             };
-            if (!ProfileSpawn(spawner, profile, data, zone, point, userCallback, out string startError))
+            waiting.CorePointId = ResolveCorePoint(point);
+            if (!ProfileSpawn(spawner, profile, data, zone, point, waiting.CorePointId, userCallback, out string startError))
             {
                 WaitingForCallback.Remove(waiting);
                 Fail(p, startError);
@@ -243,9 +249,29 @@ namespace BotTraversal.CoreV2.TestTools
 
         private static FieldInfo inSpawnProcess;
 
+        /// <summary>
+        /// RC168: the AI core point the bot starts from. BotPathFinderCorePoints.GoToPosition reads
+        /// StartCorePoint.ConnectionGroupId, so a bot created with core point -1 throws a NullReferenceException
+        /// on every BotOwner.GoToPoint (RC167b raid: every Native and LootingBotsSim target failed). Same choice
+        /// as the game: a core point with a NavMesh path both ways, else the closest one.
+        /// </summary>
+        private static int ResolveCorePoint(Vector3 point)
+        {
+            try
+            {
+                AICorePoint core = AICorePointHolder.GetAnyPointToConnect(point) ?? AICorePointHolder.GetClosest(point);
+                return core != null ? core.Id : -1;
+            }
+            catch (Exception e)
+            {
+                Core.Logger.Instance?.LogWarning("[BT][TestTools] core point lookup failed: " + e.Message);
+                return -1;
+            }
+        }
+
         /// <summary>IBotCreator.ActivateBot(profile, position, zone, ...) plus BotSpawner.ActivateBotCallback.</summary>
         private static bool ProfileSpawn(BotSpawner spawner, Profile profile, BotCreationData data, BotZone zone, Vector3 point,
-            Action<BotOwner> userCallback, out string error)
+            int corePointId, Action<BotOwner> userCallback, out string error)
         {
             error = null;
             try
@@ -255,7 +281,7 @@ namespace BotTraversal.CoreV2.TestTools
                 inSpawnProcess = inSpawnProcess ?? typeof(BotSpawner).GetField("_inSpawnProcess", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 if (inSpawnProcess != null) inSpawnProcess.SetValue(spawner, (int)inSpawnProcess.GetValue(spawner) + 1);
                 var stopWatch = Stopwatch.StartNew();
-                Task task = creator.ActivateBot(profile, new PositionNote(point, -1, false), zone, false,
+                Task task = creator.ActivateBot(profile, new PositionNote(point, corePointId, false), zone, false,
                     new Func<BotOwner, BotZone, BotsGroup>(spawner.GetGroupAndSetEnemies),
                     bot => spawner.ActivateBotCallback(bot, data, userCallback, false, stopWatch), CancellationToken.None);
                 task.ContinueWith(t => Core.Logger.Instance?.LogWarning("[BT][TestTools] ActivateBot faulted: " + t.Exception?.GetBaseException().Message),

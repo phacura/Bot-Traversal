@@ -21,6 +21,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal ConfigEntry<TestTargetMode> TargetMode;
         internal ConfigEntry<TestApplyTo> ApplyTo;
         internal ConfigEntry<bool> InfectedFriendly;
+        internal ConfigEntry<KeyboardShortcut> LinkKey;   // RC168
     }
 
     /// <summary>
@@ -124,6 +125,7 @@ namespace BotTraversal.CoreV2.TestTools
                 if (Options.SpawnKey.Value.IsDown()) OnSpawnKey(world);
                 if (Options.TargetKey.Value.IsDown()) OnTargetKey(world);
                 if (Options.ClearKey.Value.IsDown()) OnClearKey();
+                if (Options.LinkKey != null && Options.LinkKey.Value.IsDown()) OnLinkKey(world);
                 TestBotSpawner.Tick(Time.unscaledTime);
                 TestBotTargets.Tick(now);
             }
@@ -174,6 +176,55 @@ namespace BotTraversal.CoreV2.TestTools
             }
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.clear", null, new { removed, listed = Scratch.Count });
             Notify("Test bots removed: " + removed, false);
+        }
+
+        private static readonly List<KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>> NearLinks =
+            new List<KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>>();
+
+        /// <summary>RC168: where are the Walk links a test bot can use? The three nearest, relative to your view.</summary>
+        private static void OnLinkKey(GameWorld world)
+        {
+            Player me = world?.MainPlayer;
+            if (me == null) return;
+            if (global::BotTraversal.CoreV2.Host.CoreSelector.Scope == global::BotTraversal.CoreV2.Host.CoreScope.Off)
+            { Notify("Walk links: F12 Bot Traversal '07 Core v2 Scope' is Off.", true); return; }
+            if (!global::BotTraversal.CoreV2.Agent.AgentHost.LinksLive)
+            {
+                Notify("Walk links: not published (" + (global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Disabled
+                    ? "disabled: " + global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.DisabledReason
+                    : "Core v2 links need PIT followers in the raid") + ").", true);
+                return;
+            }
+            global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Nearest(me.Position, global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, 3, NearLinks);
+            if (NearLinks.Count == 0) { Notify("Walk links: none published on this map.", true); return; }
+            Camera cam = CurrentCamera();
+            Vector3 fwd = cam != null ? cam.transform.forward : me.LookDirection;
+            fwd.y = 0f;
+            var listed = new List<object>();
+            foreach (var kv in NearLinks)
+            {
+                var e = kv.Value;
+                Vector3 start = global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.U(e.StagingIn);
+                Vector3 end = global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.U(e.SettleOut);
+                string where = Relative(fwd, start - me.Position);
+                string heads = Relative(fwd, end - start);
+                Notify("Walk link #" + e.Id + " (" + e.Kind + "): " + Math.Round(kv.Key, 0) + " m " + where +
+                       ", height " + Math.Round(start.y - me.Position.y, 1) + " m; runs " + heads + " for " +
+                       Math.Round(Vector3.Distance(start, end), 1) + " m", false);
+                listed.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(kv.Key, 1), where, heads,
+                    start = new { x = Math.Round(start.x, 1), y = Math.Round(start.y, 1), z = Math.Round(start.z, 1) },
+                    end = new { x = Math.Round(end.x, 1), y = Math.Round(end.y, 1), z = Math.Round(end.z, 1) } });
+            }
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.linkHint", null, new { links = listed });
+        }
+
+        /// <summary>"ahead", "right", "behind-left"... of a direction relative to the view.</summary>
+        internal static string Relative(Vector3 forward, Vector3 to)
+        {
+            to.y = 0f;
+            if (to.sqrMagnitude < 0.25f || forward.sqrMagnitude < 1e-4f) return "here";
+            float angle = Vector3.SignedAngle(forward, to, Vector3.up);
+            return TestToolsPolicy.Bearing(angle);
         }
 
         /// <summary>The same sequence ABPS uses to despawn a bot.</summary>

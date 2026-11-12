@@ -25,12 +25,19 @@ namespace BotTraversal.CoreV2.TestTools
         internal static bool IsTest(IPlayer player) => Ids.Count > 0 && player != null && IsTest(player.ProfileId);
         internal static bool IsTest(BotOwner bot) => Ids.Count > 0 && bot != null && IsTest(bot.ProfileId);
 
+        // RC168: test bots ORBIT may take over (F12 "04 ORBIT Takeover" at spawn time). The others are excluded
+        // from ORBIT's brain layer so a native / QB / LB test run is not driven by ORBIT's own mover.
+        private static readonly HashSet<string> OrbitAllowed = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>Called when the spawn is requested, before the bot exists.</summary>
-        internal static void Reserve(string profileId)
+        internal static void Reserve(string profileId, bool orbitTakeover = false)
         {
             if (string.IsNullOrEmpty(profileId)) return;
             Ids.Add(profileId);
+            if (orbitTakeover) OrbitAllowed.Add(profileId); else OrbitAllowed.Remove(profileId);
         }
+
+        internal static bool OrbitMayTakeOver(string profileId) => profileId != null && OrbitAllowed.Contains(profileId);
 
         internal static void Attach(BotOwner bot)
         {
@@ -67,7 +74,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static void Clear()
         {
-            Ids.Clear(); Bots.Clear(); Order.Clear();
+            Ids.Clear(); Bots.Clear(); Order.Clear(); OrbitAllowed.Clear();
             LastSpawnedId = null;
         }
 

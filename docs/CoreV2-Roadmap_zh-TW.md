@@ -150,6 +150,16 @@
 
 **實機測試方式：** 在已知的 WalkThrough edge 一側產生測試 Bot，把目標設在另一側且繞路明顯較遠的位置。重複 20 次以上，包含正向與反向。
 
+**實作備註（RC168 完成後補記）：**
+
+- 可見範圍：只在 BT 替測試 Bot 發出的查詢中可見（測試工具送出目標、Agent 交還與繞路時重新送出），以 `NavQueryObserver.Scope` 實作。`IQueryOriginResolver`（以查詢起點判斷是哪一隻 Bot）延到 RC173，屆時其他移動器自己的查詢才需要它。
+- `AgentStateMachine` 用到 Idle、Tracking、Execute、Exit、Rejoin，以及失敗階梯的 Approach、Recover；Queue、Align 在 RC169／RC170。Approach（Bot 走到助跑點）由 BotMover 自己完成，Agent 在接手半徑（0.9～1.6 m，依速度）內，或 BotMover 已經轉向 link 終點時接手。
+- BotMover 的暫停：5 個防止拉回 NavMesh 的 patch 加上 `AgentHost.OwnsMover`（`ManualFixedUpdate` 整個跳過，所以 BotMover 不寫 `Player.Move`），不呼叫 Stop、不清路徑。接回：`AdvanceCorner`（`_curIndex` 推到 link 之後、`PositionOnWayInner` 設為目前位置）→ `ReissueDestination` → 放手。
+- `MotionDriver` 直接呼叫遊戲方法，沒有登記進 control catalog；`LocomotionCarry` 的延續邏輯在 `MotionDriver.Release(carry)` 重寫給 v2 使用，舊的 `LocomotionCarry` 仍服務舊核心的隊友。
+- 失敗階梯：第一次失敗回到助跑點重走；第二次先走回助跑點，再隱藏 Walk link 60 秒並重新送出目標（從 NavMesh 外要求路徑時，遊戲的 `GoToPoint` 可能傳送 Bot）。最壞情況約 19 秒內有結果；8 秒保證由 RC169 的仲裁者處理。
+- 寫入權限 patch 的 4 處 `IsFollower` 沒有改（v2 Bot 都不是隊友）；測試 Bot 的保護改由 `TestBotMotionGuard`（RC172 再改這 4 處）。
+- 測試工具修正（RC167b 實機）：產生時指定 AI core point（否則 `GoToPoint` 丟 NullReferenceException）、ORBIT 不接管未選「ORBIT接管」的測試 Bot、測試進行中丟棄其他來源的目的地、關閉 StandBy。
+
 **驗收：**
 - Walk 類通過 ≥ 20 次，成功率 ≥ 95%。
 - 動作結束到重新移動 p90 ≤ 0.3 秒；交接急煞 ≤ 5%；沒有原因的零輸入 0 次。

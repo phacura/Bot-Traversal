@@ -24,6 +24,7 @@ namespace BotTraversal
         internal static ConfigEntry<global::BotTraversal.CoreV2.Crowd.YieldMode> CollisionYield;
         internal static ConfigEntry<float> CollisionYieldDistance;
         internal static ConfigEntry<bool> PrivateNavMeshLinks;
+        internal static ConfigEntry<global::BotTraversal.CoreV2.Host.CoreScope> CoreV2Scope;
         internal static readonly global::BotTraversal.CoreV2.TestTools.TestToolsOptions TestTools = new global::BotTraversal.CoreV2.TestTools.TestToolsOptions();
         internal static bool LegacyPITCompatibilityEnabled => true;
         internal static string DataRoot;
@@ -39,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC167b-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC168-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -57,6 +58,8 @@ namespace BotTraversal
                 F12("Only when 02 Friendly Pass-Through is off. An idle follower that you (or another follower) bump into, or are about to walk into, steps 0.8-1.5 m aside or back. Off / PlayerOnly / PlayerAndFollowers. Followers that are traversing, queued, recovering, in combat or under a command other than Hold never step aside.", "09 Collision Yield", -9));
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
                 F12("Core v2 private NavMesh links (RC166 observation mode): learned traversal edges are published as NavMesh links that no bot can see; BT only measures how follower paths would change and watches for leaks. Turning this off removes every link at once.", "08 Private NavMesh Links", -8));
+            CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.TestBotsOnly,
+                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) - their agent walks the link and hands the bot back. PIT followers, ORBIT-driven bots and all other bots are never affected.", "07 Core v2 Scope", -7));
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
@@ -94,6 +97,7 @@ namespace BotTraversal
             PassThroughEnabled.SettingChanged+=SettingsChanged;
             CollisionYield.SettingChanged+=SettingsChanged;
             PrivateNavMeshLinks.SettingChanged+=(s,e)=>global::BotTraversal.CoreV2.Host.CoreV2Host.SettingChanged();
+            CoreV2Scope.SettingChanged+=(s,e)=>global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll("scopeChanged");
             WriteOptions();
         }
         // RC167: F12 "Bot Traversal Test Tools" section (host or single player only).
@@ -123,6 +127,8 @@ namespace BotTraversal
                 F12("Removes every test bot.", "09 Clear Hotkey", -9));
             t.InfectedFriendly = Config.Bind(section, "10 對感染者友好", true,
                 F12("Test bots and ABPS infected (Zombie Survival) do not treat each other as enemies. Turn off to let infected attack test bots.", "10 Friendly To Infected", -10));
+            t.LinkKey = Config.Bind(section, "11 Walk Link提示快捷鍵", new KeyboardShortcut(KeyCode.Keypad5),
+                F12("RC168: shows the three published Walk links (WalkThrough, PhysicalCorridor) nearest to you: distance, direction relative to your view, height and which way each link runs. Spawn a test bot a few metres before the start and target a point past the end.", "11 Walk Link Hint Hotkey", -11));
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)
@@ -173,6 +179,7 @@ namespace BotTraversal
                     MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();
+                    global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
                     ResetRc164RaidState();
                     // RC167: test bots belong to the raid, not to the follower session; only a gone world clears them.
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();
@@ -237,7 +244,11 @@ namespace BotTraversal
                 // RC164: one-frame private NavMesh link feasibility probe (once per raid, observation only).
                 // RC166: Core v2 skeleton (observation mode: links hidden from every bot).
                 using(PerfSampler.Measure(PerfSampler.CoreV2))
+                {
                     global::BotTraversal.CoreV2.Host.CoreV2Host.Tick(followers,world.MainPlayer);
+                    // RC168: Core v2 agents (F12 test bots only) walk the Walk links their movers' paths use.
+                    global::BotTraversal.CoreV2.Agent.AgentHost.Tick(Time.time);
+                }
                 using(PerfSampler.Measure(PerfSampler.Probe))
                     global::BotTraversal.CoreV2.Topology.NavLinkProbe.Tick(world.MainPlayer);
                 // RC159: observation-only 20Hz black box (no movement writes).
