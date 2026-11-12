@@ -1,0 +1,666 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using BotTraversal.CoreV2.Agent;
+using BotTraversal.CoreV2.Arbitration;
+using BotTraversal.CoreV2.Crowd;
+using BotTraversal.CoreV2.Knowledge;
+using BotTraversal.CoreV2.TestTools;
+
+// RC169: failure arbiter (pure ladder, tickets, episodes), portal admission with 2-6 simulated bots, wait spots,
+// the Drop executor rules, Queue / Approach / Recover in the state machine, the forced-failure test tool, static pins.
+var checks = new List<string>();
+void Check(bool ok, string label) { if (!ok) throw new Exception("FAIL " + label); checks.Add(label); }
+const float Eps = 1e-3f;
+// hot-loop assertion: throws, never adds to the checks list
+void Must(bool ok, Func<string> label) { if (!ok) throw new Exception("FAIL " + label()); }
+
+// =====================================================================================================
+// 1. Failure ladder: exhaustive, simulated clock
+// =====================================================================================================
+var noAttemptCauses = Enum.GetValues<FailureCause>().Where(c => FailureLadder.ClassOf(c) == FailureClass.NoAttempt).ToArray();
+var attemptedCauses = Enum.GetValues<FailureCause>().Where(c => FailureLadder.ClassOf(c) == FailureClass.Attempted).ToArray();
+Check(noAttemptCauses.Length == 6 && attemptedCauses.Length == 5, "causes: 6 without an attempt, 5 attempted (architecture 5.1)");
+
+var knownReasons = new HashSet<string> { "alreadyRestaged", "noRoomBehindStaging", "entryInvalid", "alreadyRetried", "notTransient", "noPathWithoutEdge",
+                                         "rescueNotAllowed", "noRescueCandidate", "noAlternateEdge", "classNotRescuable", "rescueEstimateLow", "settleUnreachable" };
+int sequences = 0, finals = 0, resolvedRuns = 0, immediateEnds = 0, deadlineEnds = 0;
+float worst = 0f;
+string worstPath = "";
+
+// One run of the ladder through the arbiter with a simulated clock.
+// stepOutcome(k, step) -> (ok, durationFraction): fraction 1 = the step used its whole budget, 0 = it failed at once.
+(bool definite, float seconds, string path, bool final) RunLadder(FailureReport report, FailureLadder.Input pre, Func<int, RecoveryStep, (bool ok, float fraction)> stepOutcome)
+{
+    FailureArbiter.Reset();
+    var goal = new V3(0, 0, 0);
+    RecoveryTicket t = FailureArbiter.Report("bot", report, pre, goal);
+    float now = report.At;
+    string path = "";
+    for (int k = 0; k < 20; k++)
+    {
+        if (!t.Valid) return (true, now - report.At, path, false);                       // resolved (a step succeeded)
+        path += (path.Length > 0 ? ">" : "") + t.Step;
+        Must(t.FinalDeadline - report.At == FailureLadder.GuaranteeSeconds, () => "ticket deadline is the failure + 8 s");
+        Must(t.StepDeadline <= t.FinalDeadline + Eps, () => "a step budget never runs past the final deadline (" + path + ")");
+        if (t.SkippedBecause != null)
+            foreach (string part in t.SkippedBecause.Split(','))
+            {
+                string[] kv = part.Split(':');
+                bool known = part == "deadline" || kv.Length == 2 && (knownReasons.Contains(kv[1]) || kv[1] == "failed");
+                Must(known, () => "every skipped step names its precondition: " + part);
+            }
+        if (t.Final) return (true, now - report.At, path, true);                           // teleport / release: a result by itself
+        var (ok, fraction) = stepOutcome(k, t.Step);
+        float budget = t.StepDeadline - now;
+        now += FailureLadder.IsImmediate(t.Step) ? 0f : budget * fraction;
+        if (FailureLadder.IsImmediate(t.Step) && ok) return (true, now - report.At, path, false); // route around / detour applied
+        t = FailureArbiter.Advance("bot", t, ok, pre, goal, now);
+    }
+    return (false, now - report.At, path, false);
+}
+
+{
+    var sides = Enum.GetValues<BodySide>();
+    var classes = new[] { EdgeClass.Walk, EdgeClass.Drop };
+    // outcome policies: every step fails using its full budget / fails at once / fails half-way; or the k-th step succeeds
+    var policies = new List<(string name, Func<int, RecoveryStep, (bool, float)> f)>
+    {
+        ("allFailFull", (k, s) => (false, 1f)),
+        ("allFailAtOnce", (k, s) => (false, 0f)),
+        ("allFailHalf", (k, s) => (false, 0.5f)),
+        ("firstSucceeds", (k, s) => (k == 0, k == 0 ? 0.3f : 1f)),
+        ("secondSucceeds", (k, s) => (k == 1, k == 1 ? 0.6f : 1f)),
+        ("thirdSucceeds", (k, s) => (k == 2, k == 2 ? 0.9f : 1f)),
+    };
+    foreach (var cls in new[] { FailureClass.NoAttempt, FailureClass.Attempted })
+    foreach (var cause in cls == FailureClass.NoAttempt ? noAttemptCauses : attemptedCauses)
+    foreach (var side in cls == FailureClass.NoAttempt ? new[] { BodySide.EntrySide } : sides)
+    foreach (var ec in classes)
+    for (int mask = 0; mask < (1 << 10); mask++)
+    foreach (var (pname, policy) in policies)
+    {
+        bool B(int bit) => (mask & (1 << bit)) != 0;
+        var pre = new FailureLadder.Input
+        {
+            HasRoomToRestage = B(0), EntryStillValid = B(1), PathExistsWithoutEdge = B(2), HasAlternateTemplate = B(3),
+            CauseIsTransient = B(4), SettleReachableOnNavMesh = B(5), IsFollower = B(6), MayTeleport = B(7), BodyOffNavMesh = B(8),
+            RescueAllowed = B(9), HasRescueCandidate = false, RescueSuccessEstimate = 0f, EdgeClass = ec
+        };
+        var report = new FailureReport { Class = cls, Cause = cause, EdgeId = 7, Side = side, At = 100f };
+        var (definite, seconds, path, final) = RunLadder(report, pre, policy);
+        sequences++;
+        Must(definite, () => "every ladder ends in a definite result: " + cls + "/" + cause + "/" + side + "/" + ec + "/" + mask + "/" + pname + " -> " + path);
+        if (seconds > FailureLadder.GuaranteeSeconds + Eps)
+            Must(false, () => "definite result within 8 s: " + cls + "/" + cause + "/" + side + "/" + mask + "/" + pname + " took " + seconds + " s (" + path + ")");
+        if (seconds > worst) { worst = seconds; worstPath = cls + "/" + side + ": " + path; }
+        if (final) finals++; else if (path.EndsWith("RouteAround") || path.EndsWith("ReturnAndRouteAround")) immediateEnds++; else resolvedRuns++;
+        if (Math.Abs(seconds - FailureLadder.GuaranteeSeconds) < Eps) deadlineEnds++;
+        // the rescue search is not part of RC169: never chosen
+        Must(!path.Contains("RescueSearch") && !path.Contains("ZeroShotRescue"), () => "no rescue step without a rescue candidate (RC169)");
+        // the last step is the one the bot may take
+        if (final)
+        {
+            var expected = FailureLadder.LastStep(pre.IsFollower, pre.MayTeleport, pre.BodyOffNavMesh);
+            Must(path.EndsWith(expected.ToString()), () => "the final step is " + expected + " for follower=" + pre.IsFollower + " mayTeleport=" + pre.MayTeleport + " off=" + pre.BodyOffNavMesh);
+        }
+        // a step is never used twice in one ladder
+        var used = path.Split('>');
+        Must(used.Distinct().Count() == used.Length, () => "no step repeats within one failure (" + path + ")");
+    }
+    Check(sequences == (6 * 1 + 5 * 3) * 2 * 1024 * policies.Count, "exhaustive: " + sequences + " failure sequences simulated (11 causes x body sides x Walk/Drop x 1024 precondition sets x 6 outcome policies)");
+    Check(true, "every one of them reached a definite result, named every skipped step, never repeated a step, never chose a rescue, ended with the bot's own last step");
+    Check(worst <= FailureLadder.GuaranteeSeconds + Eps, "worst case " + Math.Round(worst, 3) + " s (" + worstPath + ") within the 8 s guarantee");
+    Check(finals > 0 && resolvedRuns > 0 && immediateEnds > 0, "the simulation covers final steps (" + finals + "), resolved steps (" + resolvedRuns + ") and route-arounds (" + immediateEnds + ")");
+}
+
+// Hand-picked ladders (architecture 5.1 order)
+{
+    FailureLadder.Input All() => new FailureLadder.Input
+    {
+        HasRoomToRestage = true, EntryStillValid = true, PathExistsWithoutEdge = true, HasAlternateTemplate = true, CauseIsTransient = true,
+        SettleReachableOnNavMesh = true, EdgeClass = EdgeClass.Walk, Now = 0f, FinalDeadline = 8f
+    };
+    FailureLadder.Decision N(FailureLadder.Input i) => FailureLadder.Next(i);
+    var i = All(); i.Failure = new FailureReport { Class = FailureClass.NoAttempt, Cause = FailureCause.ApproachStalled };
+    Check(N(i).Step == RecoveryStep.Restage && N(i).BudgetSeconds == 2f, "no attempt: Restage first (2 s)");
+    i.Previous = RecoveryStep.Restage; i.Now = 2f;
+    Check(N(i).Step == RecoveryStep.RetrySame && N(i).BudgetSeconds == 3f, "no attempt: then RetrySame (3 s)");
+    i.Previous = RecoveryStep.RetrySame; i.Now = 5f;
+    Check(N(i).Step == RecoveryStep.RouteAround && N(i).BudgetSeconds == 0f && FailureLadder.CooldownSeconds(RecoveryStep.RouteAround) == 30f,
+        "no attempt: then RouteAround (immediate, 30 s cooldown)");
+    i.Previous = RecoveryStep.RouteAround;
+    Check(N(i).Final && N(i).Step == RecoveryStep.ReleaseUnreachable && N(i).SkippedBecause.Contains("RescueSearch:rescueNotAllowed"),
+        "no attempt: rescue search skipped (named), then release unreachable");
+    i = All(); i.Failure = new FailureReport { Class = FailureClass.NoAttempt }; i.HasRoomToRestage = false;
+    Check(N(i).Step == RecoveryStep.RetrySame && N(i).SkippedBecause == "Restage:noRoomBehindStaging", "no room behind the staging point: Restage skipped and named");
+    i.EntryStillValid = false;
+    Check(N(i).Step == RecoveryStep.RouteAround && N(i).SkippedBecause == "Restage:noRoomBehindStaging,RetrySame:entryInvalid", "an invalid entry skips both retries");
+    i.PathExistsWithoutEdge = false;
+    Check(N(i).Final && N(i).Step == RecoveryStep.ReleaseUnreachable, "no way around: released as unreachable");
+    i.IsFollower = true;
+    Check(N(i).Step == RecoveryStep.Teleport && FailureLadder.CooldownSeconds(RecoveryStep.ReleaseUnreachable) == 120f, "a PIT follower is teleported instead (Recovery); release cooldown 120 s");
+    i.IsFollower = false; i.MayTeleport = true;
+    Check(N(i).Step == RecoveryStep.ReleaseUnreachable, "a test bot on the NavMesh is released, not teleported");
+    i.BodyOffNavMesh = true;
+    Check(N(i).Step == RecoveryStep.Teleport, "a test bot stranded off the NavMesh is put back (teleport, assisted)");
+
+    i = All(); i.Failure = new FailureReport { Class = FailureClass.Attempted, Cause = FailureCause.FellShort, Side = BodySide.ExitSide };
+    Check(N(i).Step == RecoveryStep.TreatAsPartial && N(i).BudgetSeconds == 1.5f, "attempted, exit side: treat as partial (1.5 s)");
+    i.SettleReachableOnNavMesh = false;
+    Check(N(i).Step == RecoveryStep.UnstickToNearestEnd && N(i).SkippedBecause == "TreatAsPartial:settleUnreachable", "exit side but settle unreachable: unstick to the nearer end");
+    i.Previous = RecoveryStep.UnstickToNearestEnd; i.Now = 2f;
+    Check(N(i).Final && N(i).SkippedBecause == "UnstickToNearestEnd:failed", "an unstick that fails goes straight to the last step");
+    i = All(); i.Failure = new FailureReport { Class = FailureClass.Attempted, Cause = FailureCause.OffCourse, Side = BodySide.Middle };
+    Check(N(i).Step == RecoveryStep.UnstickToNearestEnd && N(i).BudgetSeconds == 2f, "attempted, middle: unstick to the nearer end (2 s)");
+    i = All(); i.Failure = new FailureReport { Class = FailureClass.Attempted, Cause = FailureCause.EngineRejected, Side = BodySide.EntrySide };
+    Check(N(i).Step == RecoveryStep.RetryTransient, "attempted, entry side, transient cause: retry once");
+    i.CauseIsTransient = false;
+    Check(N(i).Step == RecoveryStep.AlternateTemplate && N(i).SkippedBecause == "RetryTransient:notTransient", "not transient: alternate edge");
+    i.HasAlternateTemplate = false;
+    Check(N(i).Step == RecoveryStep.ReturnAndRouteAround && N(i).SkippedBecause.Contains("ZeroShotRescue:rescueNotAllowed") && FailureLadder.CooldownSeconds(RecoveryStep.ReturnAndRouteAround) == 120f,
+        "no alternate: zero-shot rescue skipped (named), return and route around (120 s cooldown)");
+    i = All(); i.Failure = new FailureReport { Class = FailureClass.Attempted, Side = BodySide.EntrySide }; i.Now = 8f;
+    Check(N(i).Final && N(i).SkippedBecause == "deadline", "at the final deadline the last step is chosen at once");
+    i.Now = 7.2f;
+    Check(N(i).BudgetSeconds <= 0.8f + Eps, "a step budget is cut to the time left (0.8 s)");
+    i = All(); i.Failure = new FailureReport { Class = FailureClass.Attempted }; i.Previous = RecoveryStep.RetryTransient; i.PreviousSucceeded = true;
+    Check(N(i).Resolved && N(i).Step == RecoveryStep.None, "a step that succeeded closes the ticket");
+    i.PreviousSucceeded = false; i.Previous = RecoveryStep.Teleport;
+    Check(N(i).Resolved, "a last step is a result by itself");
+    i = All(); i.Failure = new FailureReport { Class = FailureClass.Attempted, Side = BodySide.EntrySide }; i.RescueAllowed = true; i.HasRescueCandidate = true;
+    i.CauseIsTransient = false; i.HasAlternateTemplate = false; i.RescueSuccessEstimate = 0.5f;
+    Check(N(i).SkippedBecause.Contains("ZeroShotRescue:rescueEstimateLow"), "a rescue under 60 % estimate is skipped");
+    i.EdgeClass = EdgeClass.Drop; i.RescueSuccessEstimate = 0.9f;
+    Check(N(i).SkippedBecause.Contains("ZeroShotRescue:classNotRescuable"), "a Drop is never rescued zero-shot");
+    i.EdgeClass = EdgeClass.Walk;
+    Check(N(i).Step == RecoveryStep.ZeroShotRescue, "a likely Walk rescue is tried when a candidate exists");
+}
+
+// Body side, cause names, transient causes
+{
+    Check(FailureLadder.SideOf(EdgeClass.Walk, 0.1f, false, false) == BodySide.EntrySide && FailureLadder.SideOf(EdgeClass.Walk, 0.5f, false, false) == BodySide.Middle &&
+          FailureLadder.SideOf(EdgeClass.Walk, 0.9f, false, false) == BodySide.ExitSide && FailureLadder.SideOf(EdgeClass.Walk, float.NaN, false, false) == BodySide.EntrySide,
+        "Walk side: <= 15 % entry, >= 85 % exit, middle between");
+    Check(FailureLadder.SideOf(EdgeClass.Drop, 0.1f, false, false) == BodySide.EntrySide && FailureLadder.SideOf(EdgeClass.Drop, 0.2f, true, false) == BodySide.ExitSide &&
+          FailureLadder.SideOf(EdgeClass.Drop, 0.9f, false, true) == BodySide.Middle, "Drop side: not descended = entry, descended = exit, airborne = middle");
+    var map = new Dictionary<string, FailureCause>
+    {
+        ["approachTimeout"] = FailureCause.ApproachStalled, ["approachStalled"] = FailureCause.ApproachStalled, ["queueTimeout"] = FailureCause.QueueTimeout,
+        ["queueStalled"] = FailureCause.QueueTimeout, ["entryInvalid"] = FailureCause.EntryInvalid, ["leaseRefused"] = FailureCause.EntryInvalid,
+        ["bodyBlocked"] = FailureCause.BodyBlocked, ["motionRejected"] = FailureCause.EngineRejected, ["lateralDrift"] = FailureCause.OffCourse,
+        ["fellBelowCorridor"] = FailureCause.LandingInvalid, ["landingInvalid"] = FailureCause.LandingInvalid, ["airborneTimeout"] = FailureCause.LandingInvalid,
+        ["fellShort"] = FailureCause.FellShort, ["noProgress"] = FailureCause.ExecuteStalled, ["executeTimeout"] = FailureCause.ExecuteStalled,
+        ["executorFailed"] = FailureCause.ExecuteStalled, ["forced:OffCourse"] = FailureCause.OffCourse, ["forced:QueueTimeout"] = FailureCause.QueueTimeout,
+    };
+    foreach (var kv in map) Check(FailureLadder.CauseOf(kv.Key) == kv.Value, "cause: " + kv.Key + " -> " + kv.Value);
+    Check(FailureLadder.CauseOf(null) == FailureCause.ExecuteStalled && FailureLadder.CauseOf("forced:Nonsense") == FailureCause.ExecuteStalled, "unknown names are an execute stall");
+    Check(FailureLadder.ClassOf(FailureLadder.CauseOf("queueStalled")) == FailureClass.NoAttempt && FailureLadder.ClassOf(FailureLadder.CauseOf("noProgress")) == FailureClass.Attempted,
+        "a stalled queue is a failure without an attempt; an execute stall is attempted");
+    Check(FailureLadder.IsTransient(FailureCause.BodyBlocked, false) && FailureLadder.IsTransient(FailureCause.EngineRejected, false) &&
+          FailureLadder.IsTransient(FailureCause.ExecuteStalled, true) && !FailureLadder.IsTransient(FailureCause.ExecuteStalled, false) &&
+          !FailureLadder.IsTransient(FailureCause.LandingInvalid, true), "transient: blocked, engine refused, or a stall behind a body");
+}
+
+// =====================================================================================================
+// 2. Arbiter tickets: generations, episodes, staleness
+// =====================================================================================================
+{
+    FailureArbiter.Reset();
+    var pre = new FailureLadder.Input { HasRoomToRestage = true, EntryStillValid = true, PathExistsWithoutEdge = true, EdgeClass = EdgeClass.Walk };
+    var goal = new V3(10, 0, 0);
+    var r1 = new FailureReport { Class = FailureClass.NoAttempt, Cause = FailureCause.ApproachStalled, EdgeId = 3, At = 50f };
+    var t1 = FailureArbiter.Report("a", r1, pre, goal);
+    Check(t1.Valid && t1.Step == RecoveryStep.Restage && FailureArbiter.IsCurrent("a", t1), "first failure: a Restage ticket");
+    var t2 = FailureArbiter.Advance("a", t1, true, pre, goal, 51f);
+    Check(!t2.Valid && t2.Step == RecoveryStep.None && !FailureArbiter.TryGet("a", out _), "a step that worked closes the ticket");
+    var r2 = r1; r2.At = 60f;
+    var t3 = FailureArbiter.Report("a", r2, pre, goal);
+    Check(t3.Step == RecoveryStep.RetrySame, "a second failure on the same edge within 20 s continues the ladder (no second Restage)");
+    Check(FailureArbiter.StepsOf("a") == "Restage>RetrySame", "the episode keeps the ladder path");
+    var t3b = FailureArbiter.Advance("a", t3, true, pre, goal, 61f);
+    var r3 = r1; r3.At = 70f;
+    var t4 = FailureArbiter.Report("a", r3, pre, goal);
+    Check(t4.Step == RecoveryStep.RouteAround, "the third failure routes around (repeated failures cannot loop)");
+    var r4 = r1; r4.At = 71f;
+    var t5 = FailureArbiter.Report("a", r4, pre, goal);
+    Check(t5.Final, "a fourth failure in the same episode ends with the last step");
+    Check(!FailureArbiter.IsCurrent("a", t4) && FailureArbiter.IsCurrent("a", t5) && t5.Generation > t4.Generation, "a new ticket voids the old one (generation)");
+    Check(!FailureArbiter.Advance("a", t4, false, pre, goal, 72f).Valid, "an outcome for a voided ticket is ignored");
+    var far = r1; far.At = 71f + FailureArbiter.EpisodeSeconds + 0.1f;
+    Check(FailureArbiter.Report("a", far, pre, goal).Step == RecoveryStep.Restage, "after 20 s quiet the ladder starts fresh");
+    var other = r1; other.EdgeId = 4; other.At = far.At + 1f;
+    Check(FailureArbiter.Report("a", other, pre, goal).Step == RecoveryStep.Restage, "a failure on another edge starts its own ladder");
+    FailureArbiter.EndEpisode("a");
+    Check(FailureArbiter.StepsOf("a") == "" && !FailureArbiter.TryGet("a", out _), "crossing the edge ends the episode");
+
+    // class change inside one episode
+    FailureArbiter.Reset();
+    var na = new FailureReport { Class = FailureClass.NoAttempt, EdgeId = 9, At = 0f };
+    var tA = FailureArbiter.Report("b", na, pre, goal);
+    FailureArbiter.Advance("b", tA, true, pre, goal, 1f);
+    var at = new FailureReport { Class = FailureClass.Attempted, Cause = FailureCause.ExecuteStalled, Side = BodySide.EntrySide, EdgeId = 9, At = 3f };
+    var preAt = pre; preAt.CauseIsTransient = true;
+    var tB = FailureArbiter.Report("b", at, preAt, goal);
+    Check(tB.Step == RecoveryStep.RetryTransient, "an attempted failure after a no-attempt step starts the attempted ladder");
+    FailureArbiter.Advance("b", tB, true, preAt, goal, 4f);
+    var na2 = na; na2.At = 6f;
+    var tC = FailureArbiter.Report("b", na2, pre, goal);
+    Check(tC.Step == RecoveryStep.RouteAround && tC.SkippedBecause.Contains("Restage:alreadyRestaged") && tC.SkippedBecause.Contains("RetrySame:alreadyRetried"),
+        "steps already used in the episode stay used across classes (named as skipped)");
+
+    // staleness: 5 s or a goal 5 m away
+    Check(!TicketPolicy.IsStale(0f, 4.9f, goal, goal) && TicketPolicy.IsStale(0f, 5.1f, goal, goal), "a ticket is valid for 5 s");
+    Check(TicketPolicy.IsStale(0f, 1f, goal, new V3(16, 0, 0)) && !TicketPolicy.IsStale(0f, 1f, goal, new V3(14, 0, 0)), "a goal that moved more than 5 m makes the ticket stale");
+    Check(!TicketPolicy.IsStale(0f, 1f, new V3(float.NaN, 0, 0), goal), "an unknown goal never makes a ticket stale by distance");
+    FailureArbiter.Reset();
+    var tS = FailureArbiter.Report("c", new FailureReport { Class = FailureClass.NoAttempt, EdgeId = 1, At = 0f }, pre, goal);
+    var same = FailureArbiter.Refresh("c", tS, goal, 1f);
+    Check(same.Generation == tS.Generation, "a fresh ticket is not re-issued");
+    var re = FailureArbiter.Refresh("c", tS, new V3(30, 0, 0), 1f);
+    Check(re.Generation > tS.Generation && re.Step == tS.Step && re.FinalDeadline == tS.FinalDeadline && re.GoalAtIssue.X == 30f && FailureArbiter.StaleReissues == 1,
+        "a stale ticket is re-issued from the current goal: same step, same 8 s deadline");
+    Check(!FailureArbiter.IsCurrent("c", tS) && FailureArbiter.IsCurrent("c", re), "the re-issued ticket replaces the stale one");
+    FailureArbiter.Cancel("c", "test");
+    Check(!FailureArbiter.TryGet("c", out _), "cancel removes the ticket");
+}
+
+// =====================================================================================================
+// 3. Portal admission: 2-6 simulated bots
+// =====================================================================================================
+{
+    // pure rule
+    var occ = new List<PortalAdmissionPolicy.Occupant>
+    {
+        new() { BotId = "x", Zone = PortalZone.Exit, PastSettleMetres = 0.5f, Order = 1 },
+        new() { BotId = "y", Zone = PortalZone.Entry, Order = 2 },
+        new() { BotId = "z", Zone = PortalZone.Entry, Order = 3 },
+    };
+    var inp = new PortalAdmissionPolicy.Input { Class = EdgeClass.Drop, Occupants = occ, RequesterId = "y", RequestCrossing = true, BlockingBodyMetres = float.PositiveInfinity };
+    Check(PortalAdmissionPolicy.Decide(inp, out int q) == AdmissionResult.WaitForExitClear && q == 0, "the first in line waits while the previous body is under 1 m past the settle point");
+    occ[0] = occ[0] with { PastSettleMetres = 1.0f };
+    Check(PortalAdmissionPolicy.Decide(inp, out q) == AdmissionResult.Granted, "1 m past the settle point clears the link (RC163 rule)");
+    inp.RequesterId = "z";
+    Check(PortalAdmissionPolicy.Decide(inp, out q) == AdmissionResult.WaitForEntryZone && q == 1, "the second in line waits for the entry zone (index 1)");
+    inp.RequesterId = "y"; inp.BlockingBodyMetres = 1.0f;
+    Check(PortalAdmissionPolicy.Decide(inp, out q) == AdmissionResult.WaitBodyBlocked, "a body within 1.2 m in front extends the wait (blocked is not a failure)");
+    inp.BlockingBodyMetres = float.PositiveInfinity;
+    occ[0] = new() { BotId = "x", Zone = PortalZone.Crossing, AlongCorridor = 2f, Order = 1 };
+    Check(PortalAdmissionPolicy.Decide(inp, out q) == AdmissionResult.WaitForExitClear, "Drop: never two bots in the crossing at once");
+    inp.Class = EdgeClass.Walk; inp.AllowsFollowSpacing = true;
+    Check(PortalAdmissionPolicy.Decide(inp, out q) == AdmissionResult.Granted, "Walk corridor: the next one may follow 1.5 m behind");
+    occ[0] = occ[0] with { AlongCorridor = 1.2f };
+    Check(PortalAdmissionPolicy.Decide(inp, out q) == AdmissionResult.WaitForExitClear, "Walk corridor: closer than 1.5 m waits");
+    inp.RequestCrossing = false;
+    Check(PortalAdmissionPolicy.Decide(inp, out q) == AdmissionResult.Granted && q == 0, "entry is granted to the first in line while another crosses");
+    Check(PortalAdmissionPolicy.QueueIndex(null, "y") == 0 && PortalAdmissionPolicy.QueueIndex(occ, "nobody") == 0, "queue index of an unknown bot is 0");
+    Check(PortalAdmissionPolicy.Cleared(PortalZone.Exit, 1f) && !PortalAdmissionPolicy.Cleared(PortalZone.Exit, 0.99f) && !PortalAdmissionPolicy.Cleared(PortalZone.Crossing, 5f),
+        "cleared only in the exit zone, 1 m past the settle point");
+}
+
+(int grants, bool fifo, float p90, int maxShared, float minSpacing, bool monotone, float finishedAt) Simulate(int bots, EdgeClass cls, bool follow, float arrivalGap, int seed)
+{
+    PortalAdmission.Reset();
+    const float L = 3f, dt = 0.05f, v = 1.5f;
+    const int edge = 42;
+    var rng = new Random(seed);
+    var state = new int[bots];            // 0 not arrived, 1 waiting, 2 crossing, 3 done
+    var along = new float[bots];
+    var lastIndex = Enumerable.Repeat(int.MaxValue, bots).ToArray();
+    var grantOrder = new List<int>();
+    bool monotone = true;
+    int maxShared = 0; float minSpacing = float.PositiveInfinity;
+    float now = 0f;
+    while (now < 120f && state.Any(s => s != 3))
+    {
+        now += dt;
+        var order = Enumerable.Range(0, bots).OrderBy(_ => rng.Next()).ToArray();   // tick order must not matter
+        foreach (int b in order)
+        {
+            string id = "bot" + b;
+            if (state[b] == 0 && now >= b * arrivalGap + dt) state[b] = 1;
+            if (state[b] == 1)
+            {
+                var e = PortalAdmission.RequestEntry(edge, id, now, out int idx);
+                if (idx > lastIndex[b]) monotone = false;
+                lastIndex[b] = idx;
+                if (e == AdmissionResult.Granted &&
+                    PortalAdmission.RequestCrossing(edge, id, cls, follow, float.PositiveInfinity, now, out idx) == AdmissionResult.Granted)
+                { state[b] = 2; along[b] = 0f; grantOrder.Add(b); }
+            }
+            else if (state[b] == 2)
+            {
+                along[b] += v * dt;
+                PortalAdmission.ReportZone(edge, id, along[b] < L ? PortalZone.Crossing : PortalZone.Exit, along[b] - L, along[b], now);
+                if (!PortalAdmission.Holds(edge, id)) state[b] = 3;
+            }
+        }
+        PortalAdmission.Tick(now);
+        // invariants: bodies between the staging point and 1 m past the settle point
+        var inside = Enumerable.Range(0, bots).Where(b => state[b] == 2 && along[b] < L + PortalAdmissionPolicy.ExitClearanceMetres).ToList();
+        var inCorridor = Enumerable.Range(0, bots).Where(b => state[b] == 2 && along[b] < L).Select(b => along[b]).OrderBy(x => x).ToList();
+        maxShared = Math.Max(maxShared, follow ? inCorridor.Count : inside.Count);
+        for (int k = 1; k < inCorridor.Count; k++) minSpacing = Math.Min(minSpacing, inCorridor[k] - inCorridor[k - 1]);
+    }
+    bool fifo = grantOrder.SequenceEqual(Enumerable.Range(0, bots));
+    return (grantOrder.Count, fifo, PortalAdmission.WaitP90(), maxShared, minSpacing, monotone, now);
+}
+{
+    for (int n = 2; n <= 6; n++)
+        for (int seed = 1; seed <= 5; seed++)
+        {
+            var s = Simulate(n, EdgeClass.Drop, false, 0.1f, seed * 31 + n);
+            Check(s.grants == n && s.fifo, n + " bots on a Drop link (seed " + seed + "): every bot crosses, in arrival order");
+            Check(s.maxShared == 1, n + " bots on a Drop link (seed " + seed + "): the crossing zone (staging to 1 m past settle) is never shared");
+            Check(s.monotone, n + " bots (seed " + seed + "): a place in line never gets worse (no back and forth)");
+            Check(PortalAdmission.Dropped == 0 && PortalAdmission.HolderCount(42) == 0, n + " bots (seed " + seed + "): every holder left by clearing the exit, none dropped");
+            var w = Simulate(n, EdgeClass.Walk, true, 0.1f, seed * 17 + n);
+            Check(w.grants == n && w.fifo && w.monotone, n + " bots on a Walk corridor (seed " + seed + "): every bot crosses in order");
+            Check(n == 1 || w.minSpacing >= PortalAdmissionPolicy.CorridorFollowSpacing - 0.1f, n + " bots on a Walk corridor: at least 1.5 m between followers (" + Math.Round(w.minSpacing, 2) + ")");
+            Check(w.finishedAt < s.finishedAt, n + " bots: following in a Walk corridor is faster than one at a time");
+        }
+    // acceptance shape: four bots arriving one after another (3 s apart) wait p90 <= 3 s
+    var seq = Simulate(4, EdgeClass.Drop, false, 3f, 7);
+    Check(seq.fifo && seq.p90 <= 3f, "4 bots in sequence on a Drop: wait p90 " + Math.Round(seq.p90, 2) + " s <= 3 s");
+    var close = Simulate(4, EdgeClass.Drop, false, 2f, 7);
+    Check(close.fifo && close.p90 > 0.3f && close.p90 <= 3f, "4 bots 2 s apart on a Drop (each crossing ~2.7 s): they do wait, p90 " + Math.Round(close.p90, 2) + " s <= 3 s");
+    var seqWalk = Simulate(4, EdgeClass.Walk, true, 3f, 7);
+    Check(seqWalk.fifo && seqWalk.p90 <= 3f, "4 bots in sequence in a Walk corridor: wait p90 " + Math.Round(seqWalk.p90, 2) + " s <= 3 s");
+    // stale holders
+    PortalAdmission.Reset();
+    PortalAdmission.RequestEntry(5, "gone", 0f, out _);
+    PortalAdmission.RequestEntry(5, "next", 0.1f, out int idxNext);
+    Check(idxNext == 1, "the second bot is index 1");
+    PortalAdmission.RequestEntry(5, "next", 1.0f, out _);
+    PortalAdmission.Tick(1.95f); PortalAdmission.RequestEntry(5, "next", 1.95f, out idxNext);
+    Check(PortalAdmission.Holds(5, "gone") && idxNext == 1, "a holder is kept for 2 s without a report");
+    PortalAdmission.Tick(2.2f); PortalAdmission.RequestEntry(5, "next", 2.2f, out idxNext);
+    Check(!PortalAdmission.Holds(5, "gone") && idxNext == 0 && PortalAdmission.Dropped == 1, "a holder silent for 2 s is dropped; the next one moves up");
+    PortalAdmission.LeaveAll("next");
+    Check(PortalAdmission.HolderCount(5) == 0, "LeaveAll empties the line");
+    PortalAdmission.RequestCrossing(6, "w", EdgeClass.Drop, false, float.PositiveInfinity, 0f, out _);
+    PortalAdmission.RequestCrossing(6, "w", EdgeClass.Drop, false, float.PositiveInfinity, 0.5f, out _);
+    Check(PortalAdmission.Granted == 1 && PortalAdmission.WaitSeconds.Count == 1, "a crossing is granted (and its wait sampled) once");
+}
+
+// =====================================================================================================
+// 4. Wait spots
+// =====================================================================================================
+{
+    var staging = new V3(0, 0, 0); var settle = new V3(0, -2, 3); var axis = new V3(0, 0, 1);
+    for (int k = 0; k < 6; k++)
+    {
+        V3 s = WaitSpotPolicy.Spot(staging, axis, k);
+        float back = -s.Z, side = s.X;
+        Check(Math.Abs(back - (1.2f + k)) < Eps && Math.Abs(Math.Abs(side) - 0.45f) < Eps, "wait spot " + k + ": " + (1.2f + k) + " m behind the staging point, 0.45 m to the side");
+        Check(!WaitSpotPolicy.InsideLane(s, staging, settle), "wait spot " + k + " is outside the link lane");
+        if (k > 0)
+        {
+            V3 p = WaitSpotPolicy.Spot(staging, axis, k - 1);
+            Check(Math.Sign(p.X) != Math.Sign(s.X), "neighbouring wait spots alternate sides");
+            Check(Math.Sqrt((s.X - p.X) * (s.X - p.X) + (s.Z - p.Z) * (s.Z - p.Z)) >= 1.0, "neighbouring wait spots are at least 1 m apart");
+        }
+    }
+    Check(WaitSpotPolicy.Spot(staging, axis, -3).Z == WaitSpotPolicy.Spot(staging, axis, 0).Z, "a negative index is the first spot");
+    Check(WaitSpotPolicy.InsideLane(new V3(0.3f, 0, 1.5f), staging, settle) && WaitSpotPolicy.InsideLane(new V3(0, -2, 3.9f), staging, settle) &&
+          !WaitSpotPolicy.InsideLane(new V3(0, -2, 4.1f), staging, settle) && !WaitSpotPolicy.InsideLane(new V3(1.0f, 0, 1.5f), staging, settle),
+        "lane: staging to 1 m past settle, 0.8 m to each side");
+    Check(!WaitSpotPolicy.InsideLane(new V3(0, 6, 1.5f), staging, settle), "a point on another floor is not in the lane");
+    var diag = WaitSpotPolicy.Spot(new V3(5, 1, 5), new V3(3, 0, 4), 0);
+    Check(Math.Abs(Math.Sqrt((diag.X - 5) * (diag.X - 5) + (diag.Z - 5) * (diag.Z - 5)) - Math.Sqrt(1.2 * 1.2 + 0.45 * 0.45)) < 1e-3 && diag.Y == 1f,
+        "wait spots follow any axis and keep the staging height");
+}
+
+// =====================================================================================================
+// 5. Drop executor rules (simulated falls)
+// =====================================================================================================
+(string? failure, ExecutorStatus status, float t, bool bounceSeen) Fall(float dropH, float length, float speed, float lateral, float ledgeY = float.NaN,
+    bool blocked = false, float stopAt = float.NaN, float bounceAt = float.NaN, bool neverLands = false)
+{
+    var s = DropPolicy.Begin(0f, 0f, 0f);
+    float t = 0f, x = 0f, y = 0f, vy = 0f, settleY = -dropH;
+    bool bounceSeen = false;
+    const float dt = 0.02f, edgeAt = 0.4f;
+    while (t < 30f)
+    {
+        t += dt;
+        if (float.IsNaN(stopAt) || x < stopAt) x += speed * dt;
+        float floor = x < edgeAt ? 0f : (float.IsNaN(ledgeY) ? settleY : ledgeY);
+        bool grounded;
+        if (neverLands || y > floor + 1e-4f)
+        {
+            vy -= 9.81f * dt; y += vy * dt; grounded = false;
+            if (!neverLands && y <= floor) { y = floor; vy = 0f; grounded = true; }
+        }
+        else { y = floor; vy = 0f; grounded = true; }
+        bool reportGrounded = grounded;
+        float reportVy = vy;
+        if (!float.IsNaN(bounceAt) && Math.Abs(t - bounceAt) < dt / 2) { reportGrounded = true; reportVy = -4f; bounceSeen = true; }   // a one-frame "grounded" mid-fall
+        var r = DropPolicy.Step(ref s, new DropPolicy.Input
+        {
+            Now = t, Along = x, Lateral = lateral, Length = length, BodyY = y, StagingY = 0f, SettleY = settleY,
+            Grounded = reportGrounded, VerticalSpeed = reportVy, BlockedByBody = blocked
+        });
+        if (r.Status != ExecutorStatus.Running) return (r.Failure, r.Status, t, bounceSeen);
+    }
+    return ("none", ExecutorStatus.Running, t, bounceSeen);
+}
+{
+    Check(DropPolicy.MinDescentMetres == 0.14f && DropPolicy.MinAirborneSeconds == 0.06f && DropPolicy.LandingStableSeconds == 0.30f &&
+          DropPolicy.LandingMaxVerticalSpeed == 0.40f && DropPolicy.NoProgressSeconds == 1.2f && DropPolicy.FarSideRatio == 0.58f,
+        "Drop constants are the legacy DropDown values the learning data was recorded with");
+    Check(Math.Abs(DropPolicy.LandingLateral(1f) - 1.25f) < Eps && Math.Abs(DropPolicy.LandingLateral(3f) - 2.7f) < Eps, "landing corridor max(1.25, 0.9 x span)");
+    Check(DropPolicy.HasDescended(0f, -0.9f, -1.6f) && !DropPolicy.HasDescended(0f, -0.7f, -1.6f) && DropPolicy.HasDescended(0f, -0.14f, -0.1f) && !DropPolicy.HasDescended(0f, -0.13f, -0.1f),
+        "descended: half the expected drop, at least 0.14 m");
+    Check(DropPolicy.NoProgress(false) == 1.2f && DropPolicy.NoProgress(true) == 3f, "no progress: 1.2 s, 3 s when blocked by a body (RC163)");
+
+    float budget = AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Drop, 1f, 2f, 0f);
+    var clean = Fall(1.8f, 2f, 1.5f, 0.1f);
+    Check(clean.status == ExecutorStatus.Completed && clean.t < budget, "simulated drop 1.8 m over a 2 m span completes (" + Math.Round(clean.t, 2) + " s) inside the " + budget + " s budget");
+    var small = Fall(0.3f, 1.2f, 1.2f, 0f);
+    Check(small.status == ExecutorStatus.Completed, "a 0.3 m step down completes");
+    var bounce = Fall(3f, 2f, 1.5f, 0f, bounceAt: 0.45f);
+    Check(bounce.bounceSeen && bounce.status == ExecutorStatus.Completed && bounce.t > 0.45f + DropPolicy.LandingStableSeconds,
+        "a one-frame grounded flag while still falling fast is not a landing");
+    var wide = Fall(1.8f, 2f, 1.5f, 2.5f);
+    Check(wide.failure == "lateralDrift" || wide.failure == "landingInvalid", "a body far off the axis fails (" + wide.failure + ")");
+    var off = Fall(1.8f, 1f, 1.5f, 1.6f);
+    Check(off.failure == "landingInvalid", "a landing beyond max(1.25, 0.9 x span) to the side is invalid");
+    var ledge = Fall(3f, 2f, 1.5f, 0f, ledgeY: -0.6f, stopAt: 0.9f);
+    Check(ledge.failure == "fellShort" && ledge.t < budget + 2f, "stuck on a ledge above the settle point fails as fellShort");
+    var never = Fall(0f, 2f, 1.5f, 0f);
+    Check(never.failure == "fellShort", "walking past the end without ever dropping is fellShort (the edge is not where the link says)");
+    var wall = Fall(1.8f, 2f, 1.5f, 0f, stopAt: 0.2f);
+    Check(wall.failure == "noProgress" && wall.t <= 0.2f / 1.5f + 1.2f + 0.1f, "pressed against something before the edge: noProgress after 1.2 s");
+    var queued = Fall(1.8f, 2f, 1.5f, 0f, stopAt: 0.2f, blocked: true);
+    Check(queued.failure == "noProgress" && queued.t >= 3f && queued.t <= 0.2f / 1.5f + 3f + 0.1f, "behind a body: the wait is extended to 3 s");
+    var hang = Fall(1.8f, 2f, 1.5f, 0f, neverLands: true);
+    Check(hang.failure == "airborneTimeout" && hang.t <= 3.5f, "airborne for more than 3 s fails (fell through the world)");
+    // budgets
+    Check(AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Drop, 0.5f, 0.5f, 0f) == 2.5f && AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Drop, 2f, 1f, 0f) == 4f &&
+          AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Drop, 1f, 5f, 0f) == 6f && AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Drop, 10f, 1f, 0f) == 12f,
+        "budget: Drop Execute = clamp(max(2 x learned, length + 1, 2.5), 2.5, 12)");
+    Check(AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1, 4, 0) == 6f, "the Walk Execute budget is unchanged (RC168)");
+}
+
+// =====================================================================================================
+// 6. State machine: Queue, Approach, Recover
+// =====================================================================================================
+{
+    AgentStateMachine.Input Base(AgentState s, float now = 10f, float entered = 10f) => new AgentStateMachine.Input
+    {
+        State = s, Now = now, StateEnteredAt = entered, EdgeClass = EdgeClass.Drop, LearnedDuration = 1f, CorridorLength = 2f,
+        DistanceAtStateEntry = 6f, DistanceToStaging = 6f, TakeoverRadius = 1.0f, HasCrossing = true, PathStillContainsCrossing = true,
+        Grounded = true, GroundedStableFor = 1f
+    };
+    AgentStateMachine.Decision D(AgentStateMachine.Input i) => AgentStateMachine.Decide(i);
+    var i = Base(AgentState.Tracking); i.EntryDenied = true;
+    Check(D(i).Next == AgentState.Queue && D(i).Reason == "queued" && !D(i).Failure, "Tracking -> Queue when another bot is ahead in line");
+    i = Base(AgentState.Tracking); i.DistanceToStaging = 0.8f; i.CrossingDenied = true;
+    Check(D(i).Next == AgentState.Queue && D(i).Reason == "waitForCrossing", "at the takeover a link still crossed sends the bot to Queue, not Execute");
+    i = Base(AgentState.Tracking); i.MoverPastStaging = true; i.CrossingDenied = true;
+    Check(D(i).Next == AgentState.Queue, "a mover already past the staging point waits too");
+    i = Base(AgentState.Tracking); i.DistanceToStaging = 0.8f;
+    Check(D(i).Next == AgentState.Execute, "admitted at the takeover: Execute");
+    i = Base(AgentState.Queue); i.EntryDenied = true;
+    Check(D(i).Next == AgentState.Queue && !D(i).Failure, "Queue waits while the line is ahead");
+    i.EntryDenied = false; i.CrossingDenied = false;
+    Check(D(i).Next == AgentState.Approach && D(i).Reason == "admitted", "Queue -> Approach once admitted");
+    i = Base(AgentState.Queue, now: 10f + 9.9f); i.CrossingDenied = true; i.SinceQueueProgress = 1f;
+    Check(D(i).Next == AgentState.Queue, "a line that moves may wait up to 10 s");
+    i.Now = 10f + 10.01f;
+    Check(D(i).Failure && D(i).FailureReason == "queueTimeout" && D(i).Next == AgentState.Recover, "Queue fails to the arbiter after 10 s");
+    i = Base(AgentState.Queue, now: 10f + 6.5f); i.CrossingDenied = true; i.SinceQueueProgress = 6.1f;
+    Check(D(i).Failure && D(i).FailureReason == "queueStalled", "a line that has not moved for 6 s goes to the arbiter (route around)");
+    i = Base(AgentState.Queue); i.HasCrossing = false; i.EntryDenied = true;
+    Check(D(i).Next == AgentState.Idle && !D(i).Failure, "Queue gives the bot back when its path no longer crosses the link");
+    i = Base(AgentState.Approach); i.DistanceToStaging = 0.4f; i.CrossingDenied = true;
+    Check(D(i).Next == AgentState.Queue && D(i).Reason == "waitForCrossing", "an approach that arrives while the link is crossed waits in Queue");
+    i = Base(AgentState.Approach); i.DistanceToStaging = 0.6f; i.ArriveMetres = 0.675f;
+    Check(D(i).Next == AgentState.Execute, "a restage arrives within 1.5 x the tolerance");
+    i = Base(AgentState.Approach, now: 11f); i.SinceApproachProgress = 0.8f; i.DistanceToStaging = 3f;
+    Check(D(i).Failure && D(i).FailureReason == "approachStalled", "no 0.3 m progress for 0.75 s during an approach is a stall");
+    i.SinceApproachProgress = 0.7f;
+    Check(!D(i).Failure, "an approach still making progress keeps going");
+    i = Base(AgentState.Recover); i.RecoverActive = true;
+    Check(D(i).Next == AgentState.Recover, "Recover stays while an arbiter step drives the body");
+    i.Now = 10f + 8.01f;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "recoverTimeout", "an active Recover never holds the bot past 8 s");
+    i = Base(AgentState.Recover);
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "ladderApplied", "Recover without an active step hands back");
+    Check(AgentStateMachine.HoldsBody(AgentState.Recover) && !AgentStateMachine.HoldsBody(AgentState.Queue), "Recover holds the body (between the ends); Queue does not");
+    i = Base(AgentState.Recover); i.RecoverActive = true; i.Suspend = SuspendReason.Combat;
+    Check(D(i).Next == AgentState.Recover, "combat during an unstick waits until the body is out of the corridor");
+    i = Base(AgentState.Queue); i.Suspend = SuspendReason.Combat; i.EntryDenied = true;
+    Check(D(i).Next == AgentState.Idle && D(i).Reason == "suspended:Combat", "combat while waiting in line gives the bot back at once");
+    Check(AgentStateMachine.Budget(AgentState.Queue, EdgeClass.Drop, 1, 2, 0) == 10f && AgentStateMachine.Budget(AgentState.Recover, EdgeClass.Drop, 1, 2, 0) == 8f,
+        "budget: Queue 10 s, Recover 8 s");
+    // simulated clock: a line that never moves is left within its budget
+    foreach (var stalled in new[] { true, false })
+    {
+        float t = 0f; var q = Base(AgentState.Queue, 0f, 0f); q.CrossingDenied = true;
+        AgentState next = AgentState.Queue;
+        while (next == AgentState.Queue && t < 100f) { t += 0.05f; q.Now = t; q.SinceQueueProgress = stalled ? t : 0f; next = D(q).Next; }
+        Check(next == AgentState.Recover && t <= (stalled ? 6.05f : 10.05f) + Eps, "simulated clock: Queue (" + (stalled ? "stalled" : "moving") + ") is left after " + Math.Round(t, 2) + " s");
+    }
+}
+
+// =====================================================================================================
+// 7. Forced-failure test tool
+// =====================================================================================================
+{
+    TestFailureInjector.Reset();
+    var seen = new HashSet<FailureCause>();
+    for (int k = 0; k < TestFailureInjector.CycleOrder.Length; k++) seen.Add(TestFailureInjector.Arm(ForcedFailureType.Cycle));
+    Check(seen.Count == 8 && seen.Any(c => FailureLadder.ClassOf(c) == FailureClass.NoAttempt) && seen.Any(c => FailureLadder.ClassOf(c) == FailureClass.Attempted),
+        "Cycle walks through all 8 forced failures, both classes");
+    Check(TestFailureInjector.Pending == 8 && TestFailureInjector.ArmedTotal == 8, "every press arms one failure");
+    Check(TestFailureInjector.TryTake(out var first) && first == TestFailureInjector.CycleOrder[0] && TestFailureInjector.Consumed == 1, "armed failures are consumed in order");
+    for (int k = 0; k < 30; k++) TestFailureInjector.Arm(ForcedFailureType.OffCourse);
+    Check(TestFailureInjector.Pending == 16, "at most 16 failures wait");
+    TestFailureInjector.Reset();
+    Check(TestFailureInjector.Pending == 0 && !TestFailureInjector.TryTake(out _), "reset clears the armed failures");
+    foreach (ForcedFailureType ft in Enum.GetValues<ForcedFailureType>())
+        if (ft != ForcedFailureType.Cycle) Check(TestFailureInjector.ToCause(ft).ToString() == ft.ToString(), "forced type " + ft + " is the cause of the same name");
+    Check(!TestFailureInjector.ShouldFire(FailureCause.ExecuteStalled, false, 0.3f, 0.1f, false, false, false) &&
+          TestFailureInjector.ShouldFire(FailureCause.ExecuteStalled, false, 0.4f, 0.1f, false, false, false), "ExecuteStalled fires 0.4 s into Execute (entry side)");
+    Check(!TestFailureInjector.ShouldFire(FailureCause.OffCourse, false, 1f, 0.4f, false, false, false) && TestFailureInjector.ShouldFire(FailureCause.OffCourse, false, 1f, 0.5f, false, false, false) &&
+          TestFailureInjector.ShouldFire(FailureCause.OffCourse, true, 1f, 0.1f, true, false, false), "OffCourse fires half-way (Drop: after the descent) - the middle");
+    Check(!TestFailureInjector.ShouldFire(FailureCause.FellShort, false, 1f, 0.8f, false, false, false) && TestFailureInjector.ShouldFire(FailureCause.FellShort, false, 1f, 0.9f, false, false, false) &&
+          !TestFailureInjector.ShouldFire(FailureCause.LandingInvalid, true, 1f, 0.9f, true, false, false) && TestFailureInjector.ShouldFire(FailureCause.LandingInvalid, true, 1f, 0.5f, true, true, false),
+        "FellShort / LandingInvalid fire on the exit side (Drop: after landing)");
+    Check(TestFailureInjector.ShouldFire(FailureCause.FellShort, false, 0f, 0f, false, false, true), "a crossing that ends first fires at completion");
+    Check(FailureLadder.SideOf(EdgeClass.Walk, 0.9f, false, false) == BodySide.ExitSide && FailureLadder.SideOf(EdgeClass.Walk, 0.5f, false, false) == BodySide.Middle,
+        "the firing points give the intended body sides");
+}
+
+// =====================================================================================================
+// 8. Static pins
+// =====================================================================================================
+string root = AppContext.BaseDirectory;
+while (root != null && !Directory.Exists(Path.Combine(root, "BotTraversal-1.0.1-SOURCE"))) root = Path.GetDirectoryName(root);
+Check(root != null, "repository root found");
+string src = Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src");
+string Read(params string[] parts) => File.ReadAllText(Path.Combine(new[] { src }.Concat(parts).ToArray()));
+string Method(string text, string signature)
+{
+    int at = text.IndexOf(signature, StringComparison.Ordinal);
+    if (at < 0) throw new Exception("FAIL method not found: " + signature);
+    int open = text.IndexOf('{', at), depth = 0;
+    for (int k = open; k < text.Length; k++)
+    {
+        if (text[k] == '{') depth++;
+        else if (text[k] == '}' && --depth == 0) return text.Substring(at, k - at + 1);
+    }
+    throw new Exception("FAIL unbalanced: " + signature);
+}
+{
+    string host = Read("CoreV2", "Agent", "AgentHost.cs");
+    string recovery = Read("CoreV2", "Agent", "AgentRecovery.cs");
+    string crowd = Read("CoreV2", "Agent", "AgentCrowd.cs");
+    string md = Read("CoreV2", "Agent", "MotionDriver.cs");
+    string levels = Read("CoreV2", "Diagnostics", "DiagnosticLevels.cs");
+    string tools = Read("CoreV2", "TestTools", "TestToolsHost.cs");
+    string targets = Read("CoreV2", "TestTools", "TestBotTargets.cs");
+    string plugin = Read("BotTraversalPlugin.cs");
+    string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+
+    // the one zero-input reason
+    var agentFiles = Directory.GetFiles(Path.Combine(src, "CoreV2", "Agent"), "*.cs");
+    int stops = 0;
+    foreach (string f in agentFiles)
+    {
+        string t = File.ReadAllText(f);
+        if (Path.GetFileName(f) == "MotionDriver.cs") continue;
+        stops += Regex.Matches(t, @"MotionDriver\.Stop\(").Count;
+        Check(!Regex.IsMatch(t, @"MotionDriver\.Stop\([^)]*StopIntent\.(None|PlayerCommand|Combat|Medical|Dead)"), "agents stop a body only on arrival at a wait spot (" + Path.GetFileName(f) + ")");
+    }
+    Check(stops == 1 && crowd.Contains("MotionDriver.Stop(lease, StopIntent.ArrivedAtWaitSpot)"), "the only zero input an agent writes is ArrivedAtWaitSpot, in the queue");
+    Check(md.Contains("intent == StopIntent.None") && Regex.Matches(md, @"\.Move\(\s*Vector2\.zero\s*\)").Count == 1, "MotionDriver.Stop still owns the one zero write and refuses a reason-less stop");
+
+    // link visibility: Walk and Drop, per-class cooldown
+    Check(host.Contains("LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, cooling)") &&
+          host.Contains("internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop);"),
+        "test bots see Walk and Drop links (the classes with an executor), a class cooling down hidden");
+    Check(host.Contains("if (!TestBotTargets.Holds(bot)) return 0;"), "links stay bound to the bot's own F12 target run (RC168e)");
+
+    // every failure goes to the arbiter, every decision and result is logged
+    string failure = Method(recovery, "private void Failure(string reason, float now)");
+    Check(failure.Contains("FailureArbiter.Report(Id, report, pre, Goal())") && failure.Contains("v2.agent.failure"), "every agent failure is reported to the arbiter");
+    Check(recovery.Contains("\"v2.arbiter.decision\"") && recovery.Contains("\"v2.arbiter.result\"") && recovery.Contains("withinGuarantee"),
+        "v2.arbiter.decision for every step, v2.arbiter.result with the 8 s check");
+    foreach (string e in new[] { "v2.arbiter.decision", "v2.arbiter.result", "v2.arbiter.refresh", "v2.agent.queue", "v2.agent.admitted", "v2.agent.waitSpot", "v2.agent.alternate", "v2.agent.teleport", "test.forceFailure" })
+        Check(levels.Contains("\"" + e + "\""), e + " is a summary event");
+    Check(recovery.Contains("pre.HasRescueCandidate = false;"), "the rescue search is not part of RC169 (documented gap)");
+    Check(recovery.Contains("AgentHost.Teleports++") && recovery.Contains("\"teleported\""), "a teleport is counted apart (assisted, never a native crossing)");
+    Check(!host.Contains("WalkCooldownUntil") && !host.Contains("failuresByEdge"), "the RC168 per-agent ladder is gone: the arbiter is the only decision maker");
+
+    // crowd
+    Check(crowd.Contains("PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, out queueIndex)") &&
+          crowd.Contains("private bool FollowSpacing => edgeClass == EdgeClass.Walk;"), "a crossing starts only when admitted; only Walk corridors allow following");
+    Check(crowd.Contains("PortalAdmission.ReportZone(portalEdge, Id, PortalZone.Exit, past, along, now)"), "after the crossing the body reports the exit zone until it is 1 m past the settle point");
+    Check(host.Contains("PortalAdmission.Tick(now);") && host.Contains("PortalAdmission.Reset();") && host.Contains("FailureArbiter.Reset();"), "admission ticks with the agents and resets with the raid");
+
+    // test tools
+    Check(Method(tools, "private static void OnForceFailureKey()").Contains("TestFailureInjector.Arm(type)") && tools.Contains("\"test.forceFailure\""), "the forced-failure hotkey arms one failure and logs it");
+    Check(Method(tools, "internal static void Reset()").Contains("TestFailureInjector.Reset();"), "test tools reset clears armed failures");
+    Check(plugin.Contains("\"12 強制失敗類型\"") && plugin.Contains("\"13 強制失敗快捷鍵\"") && plugin.Contains("KeyCode.Keypad4"), "F12 12 / 13: forced failure type and hotkey (Keypad4)");
+    Check(Method(targets, "private static void WatchStuck(Run r, Vector3 p, float now)").Contains("AgentHost.Waits(r.Bot)"), "a bot waiting in line is not stuck");
+    Check(Method(tools, "internal static string RouteText(BotOwner bot)").Contains("\"route: no link\""), "the route text covers Drop links too");
+    Check(Method(tools, "private static void OnLinkKey(GameWorld world)").Contains("EdgeClass.Drop"), "the link hint lists Drop links too");
+
+    // no feature logic in the runtime
+    foreach (string word in new[] { "FailureArbiter", "PortalAdmission", "DropExecutor", "TestFailureInjector", "WaitSpotPlanner" })
+        Check(!runtime.Contains(word), "FollowerTraversalTestRuntime has no " + word + " logic");
+    // followers untouched
+    Check(md.Contains("BossPlayers.IsFollower(bot)) return false"), "MotionDriver still refuses PIT followers");
+}
+
+Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
+File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
+{
+    passed = true, checks = checks.Count, ladderSequences = sequences, ladderWorstSeconds = Math.Round(worst, 3), ladderWorstPath = worstPath,
+    ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
+    cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
+    scope = "RC169: failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+}, new JsonSerializerOptions { WriteIndented = true }));
+Console.WriteLine($"PASS {checks.Count} RC169 checks");

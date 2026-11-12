@@ -94,7 +94,7 @@
 |---|---|---|---|
 | PIT 1.1.1 | `NavMesh.AllAreas`／`-1` | `BotOwner.GoToPoint`、`Mover.GoToByWay`（BotMover） | `FollowAction.cs:880, 1021`、`FollowerWireMoveAction.cs:33` |
 | SAIN 4.5.1 | 13 處，全部是 `int` 版本 | **自己的移動器**：`BotPathDataManual` 逐轉角前進，`PlayerMovementController.SetTargetMoveDirection` 直接呼叫 `Player.Move`；只對 `BotMover` 呼叫 `Stop()` | 已安裝的 `SAIN.dll`（以 Mono.Cecil 掃描呼叫關係） |
-| ORBIT 3.1.0 | 45 處，全部 `NavMesh.AllAreas` | **自己的移動器**：`NavJobExecutor.Update` 在主執行緒批次算路徑 → `AssignPath` → `UpdateMovement` 用 `player.Move`；開始移動時 `Mover.Stop()` 並 `Pause = true` | `NavJobExecutor.cs:56`、`MovementSystem.cs:312, 1470` |
+| ORBIT 3.1.1 | 45 處，全部 `NavMesh.AllAreas` | **自己的移動器**：`NavJobExecutor.Update` 在主執行緒批次算路徑 → `AssignPath` → `UpdateMovement` 用 `player.Move`；開始移動時 `Mover.Stop()` 並 `Pause = true` | `NavJobExecutor.cs:56`、`MovementSystem.cs:312, 1470` |
 | QuestingBots 1.2.0 | `-1`／`AllAreas` | 自己算路徑後 `Mover.GoToByWay(corners, reach)`（BotMover） | `BotPathingHelpers.cs:33, 62` |
 | LootingBots 1.8.0 | 不自己算 | `BotOwner.GoToPoint`（BotMover） | `LootingLogic.cs:178` |
 | BlackDiv／RUAF／UNTAR | 不自己算 | 原生腦加 BigBrain layer（BotMover） | 原始碼中沒有任何尋路呼叫 |

@@ -1,6 +1,32 @@
-# Bot Traversal 1.0.1 / RC168：Core v2 Agent 與 Walk 執行器（測試 Bot）
+# Bot Traversal 1.0.1 / RC169：DropDown、失敗仲裁、排隊（測試 Bot）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC167b 的全部內容（RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC168f 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC169：DropDown 執行器、失敗仲裁、入口排隊
+
+**這版做了什麼（只影響 F12 測試 Bot，PIT 隊友、ORBIT 與其他 Bot 不受影響）：**
+1. **DropDown：** 測試 Bot 現在也會走學到的 DropDown link。Agent 在起點接手，全速走出邊緣、落下，落地穩定 0.3 秒後確認位置（不能比終點低 1.5 m、不能偏離通道太遠），再交還給 BotMover。數值沿用舊核心 DropDown（學習資料錄製時的值）。
+2. **失敗仲裁（8 秒保證）：** 每一次失敗都交給仲裁者決定下一步，每一步都寫 `v2.arbiter.decision`（哪一階、預算幾秒、哪些階被跳過以及原因），結束寫 `v2.arbiter.result`（幾秒後有結果、是否在 8 秒內）。
+   - 沒開始動作就失敗（走不到起點、排隊太久、被擋）：退後 1 m 重走 → 再試一次 → 改走一般路徑（30 秒內不再用這一類 link）→ 放手。
+   - 動作中失敗：身體已經在出口側就當作走完；在中間就先走到較近的一端；還在入口側則再試一次（只有暫時性原因）→ 3 m 內同方向的另一條 link → 走回起點改走一般路徑（120 秒冷卻）→ 放手。
+   - 最後一階：測試 Bot 身體卡在 NavMesh 外時傳送回較近的一端（算「輔助」，不算原生通過）；否則以 unreachable 放手（120 秒冷卻）。
+   - 同一隻 Bot 在同一條 link 20 秒內又失敗，會接著上次的階梯走（用過的不再用），不會無限重試。
+3. **入口排隊：** 多隻 Bot 要走同一條 link 時依到達順序排隊。後面的 Bot 走到起點後方的等待位置（每隔 1 m、左右交錯）停下，前一隻越過出口 1 m 才放行下一隻（DropDown 一次一隻；Walk 走廊可以間隔 1.5 m 跟著走）。前方有身體擋住只會延長等待，不算失敗。排隊超過 10 秒、或隊伍 6 秒沒前進，交給仲裁者改走一般路徑。
+4. **測試工具：** F12「12 強制失敗類型」（預設 Cycle，輪流 8 種）與「13 強制失敗快捷鍵」（num4）。每按一次，下一次嘗試就會以該類型失敗：ApproachStalled／QueueTimeout／BodyBlocked 在接手時觸發；ExecuteStalled／EngineRejected 在動作開始 0.4 秒；OffCourse 在中段；FellShort／LandingInvalid 在出口側。畫面會顯示「Forced failure armed: …」。
+5. num8 的路線提示與 num5 的 link 提示都包含 DropDown，例如「route: link #166 (WalkThrough) > #48 (DropDown)」。排隊中的 Bot 不會被「卡住偵測」誤判。
+
+**實測（目標模式用 Native；ORBIT 模式的 Bot 還不會用 link）：**
+1. **DropDown ≥ 20 次：** 按 num5 找附近的 DropDown，在上方產生測試 Bot（num7），目標設在下方、而且繞路明顯較遠的位置（num8）。確認畫面的 route 有 DropDown。重複 20 次以上。
+2. **4 隻排隊：** 在同一條 link 起點附近產生 4 隻測試 Bot，F12「07 套用對象」改成 AllTestBots，按一次 num8 讓 4 隻去同一個目標。預期：依序通過、後面的在起點後方停下等，不會來回走。DropDown 和 Walk 各測幾輪。
+3. **強制失敗 10 次：** 「12 強制失敗類型」維持 Cycle。每次先按 num4，再按 num8 讓 Bot 走有 link 的路線，共 10 次（Cycle 會輪到全部 8 種）。預期每次都在 8 秒內：重新走成功、改走一般路徑、或放手／傳送，Bot 不會一直卡在原地。
+
+把 LogOutput.log 和 jsonl 給我。`QA/Analyze-RaidLog.py` 的「RC169: Drop, failure arbiter, admission」段會列出：Drop 成功率、仲裁結果秒數（late 目標 0）、每條階梯、被跳過的階與原因、強制失敗次數與 8 秒內比例、排隊等待 p90。
+
+**驗收：** DropDown ≥ 20 次、成功率 ≥ 95%；4 隻排隊等待 p90 ≤ 3 秒、沒有來回走動；強制失敗 10 次每次 8 秒內有結果，`v2.arbiter.decision` 完整。
+
+**已知限制：** 救援搜尋（零樣本救援）不在這版，這兩階一定被跳過並記錄原因；等待位置與重新接近是直線移動；失敗冷卻以 link 類別為單位（NavMesh 只能整類隱藏），一條 DropDown 失敗會讓這隻 Bot 30～120 秒內不走任何 DropDown。
+
+**離線測試：** QA/RC169 新增 390 項：以模擬時鐘窮舉 258,048 條失敗序列，全部 8 秒內有確定結果（最壞剛好 8 秒），每個被跳過的階都有原因；2～6 隻模擬 Bot 在 DropDown 上從未同時佔用通過區、放行順序等於到達順序、排隊名次只會前進；DropDown 落下模擬（乾淨落地、半空中誤報著地、卡在中間平台、偏離通道、被擋住）。RC168 的 5 個釘選測試因設計變更而遷移（Queue 開始使用、冷卻改為類別、Detour 新簽名、路線文字）。
 
 ## RC168f：下坡後卡死、不能再下目標；num8 合併 num5
 

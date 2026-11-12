@@ -181,6 +181,19 @@
 - 4 隻測試 Bot 同時前往同一個目標：依序通過，等待 p90 ≤ 3 秒，沒有來回走動。
 - 強制失敗 10 次（各種類型）：每一次都在 8 秒內有確定結果，`v2.arbiter.decision` 完整記錄每一階。
 
+**實作備註（RC169 完成後補記）：**
+
+- 可見範圍：測試 Bot 現在看得到 Walk 與 Drop 兩類 link（有執行器的類別，`AgentHost.ExecutorAreasMask`）。NavMesh area 只能整類隱藏，所以失敗後的冷卻以「類別」為單位（`TraversalAgent.CooldownUntil[類別]`），不是單一 edge。RC168 的 `WalkCooldownUntil` 與每個 Agent 自己的失敗計數已移除，仲裁者是唯一的決策者。
+- `DropExecutor`／`DropPolicy`：走出邊緣（全速輸入）→ 空中 → 落地確認。數值沿用舊核心 DropDown（學習資料錄製時的值）：最小下降 0.14 m、最短空中 0.06 秒、落地穩定 0.30 秒且 |vy| ≤ 0.4、沒有前進 1.2 秒（被身體擋住時 3 秒）、空中最長 3 秒、遠側 58%、落點橫向 max(1.25, 0.9×跨距)。Execute 時間上限 clamp(max(2×學到的時間, 長度+1, 2.5), 2.5, 12)。
+- 失敗階梯（`FailureLadder`）：沒嘗試的失敗為 Restage（退 1 m 重走，2 秒）→ RetrySame（3 秒）→ RouteAround（立即，冷卻 30 秒）→ RescueSearch；有嘗試的失敗先看身體位置：出口側 → TreatAsPartial（1.5 秒），中間 → UnstickToNearestEnd（2 秒），兩者再失敗直接最後一階；入口側 → RetryTransient → AlternateTemplate（3 m 內同方向的另一條 link）→ ZeroShotRescue → ReturnAndRouteAround（冷卻 120 秒）。最後一階：PIT 隊友傳送；測試 Bot 身體離開 NavMesh 時傳送回較近的一端（輔助，不算原生通過），否則以 unreachable 放手（冷卻 120 秒）。每一階的預算都截到「失敗 + 8 秒」，時間到直接選最後一階。
+- 仲裁票（`FailureArbiter`）：每隻 Bot 一張票，新票作廢舊票（generation）；同一 Bot 在同一 edge 20 秒內再失敗時延續同一條階梯（用過的階不再用），所以重複失敗不會無限循環；票 5 秒或目標移動 5 m 後重新簽發（同一階、同一個 8 秒期限）。
+- 入口許可（`PortalAdmission`）：以身體位置決定，不用計時器。排隊順序 = 到達順序；有 Bot 正在通過時不放行（Walk 走廊允許間隔 1.5 m 跟隨）；前一隻越過出口 1 m 才放行下一隻（RC163 值，Walk 走廊例外）；前方 1.2 m 內有身體時延長等待（被擋不是失敗）。持有者 2 秒沒有回報就移除。
+- 等待位置（`WaitSpotPlanner`）：第 k 個位置在助跑點後方 1.2 + 1.0k m，左右交錯 0.45 m；必須在一般 NavMesh 上、不在任何 link 通道內、不靠近落差。排第一且已在助跑點 2.5 m 內時原地等。只往前移動，不會來回走。抵達後寫入唯一允許的零輸入 `StopIntent.ArrivedAtWaitSpot`。
+- `AgentStateMachine`：Queue 開始使用（排隊 10 秒、隊伍 6 秒沒前進 → 交給仲裁者繞路）；Approach 0.75 秒沒有前進 0.3 m 視為卡住；Recover 在仲裁者驅動身體時最多 8 秒。Align 與 Suspended 仍未使用（RC170）。
+- 測試工具：F12「12 強制失敗類型」（預設 Cycle 輪流）與「13 強制失敗快捷鍵」（Keypad4）。沒嘗試的類型在接手時觸發，有嘗試的類型在 Execute 中觸發（ExecuteStalled／EngineRejected 0.4 秒、OffCourse 中段、FellShort／LandingInvalid 出口側）。
+- 尚未實作（文件化的缺口）：救援搜尋（架構 8，RescueSearch／ZeroShotRescue）前置條件固定為不成立，所以這兩階一定被跳過並記錄原因；等待位置與 Approach 的移動是直線，沒有 NavMesh 路徑。
+- 離線測試 QA/RC169：258,048 條失敗序列（11 種原因 × 身體位置 × Walk/Drop × 1024 組前置條件 × 6 種結果模式）全部在 8 秒內有確定結果，最壞剛好 8 秒；2～6 隻模擬 Bot 在 Drop 上從未同時佔用通過區、放行順序等於到達順序、排隊名次只會前進。
+
 ---
 
 ## RC170：Vault／Climb 執行器

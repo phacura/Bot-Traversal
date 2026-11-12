@@ -377,7 +377,8 @@ namespace BotTraversal.CoreV2.TestTools
         /// </summary>
         private static void WatchStuck(Run r, Vector3 p, float now)
         {
-            if (Vector3.Distance(p, r.StillAnchor) >= StuckMoveMetres || global::BotTraversal.CoreV2.Agent.AgentHost.HoldsBody(r.Bot))
+            if (Vector3.Distance(p, r.StillAnchor) >= StuckMoveMetres || global::BotTraversal.CoreV2.Agent.AgentHost.HoldsBody(r.Bot) ||
+                global::BotTraversal.CoreV2.Agent.AgentHost.Waits(r.Bot)) // RC169: waiting in line or in a recovery step is not stuck
             {
                 r.StillAnchor = p; r.StillSince = now; r.UnstickStage = 0;
                 r.NavComplete = r.NavExtra = r.NavFail = r.NavSuperFail = 0;

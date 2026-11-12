@@ -63,12 +63,18 @@ namespace BotTraversal.CoreV2.Agent
 
         /// <summary>Why the walk failed, or null while it may continue.</summary>
         internal static string Failure(float now, float lastAdvanceAt, float absLateral, float belowCorridor)
+            => Failure(now, lastAdvanceAt, absLateral, belowCorridor, NoProgressSeconds);
+
+        /// <summary>RC169: a body blocked by another bot waits up to BlockedNoProgressSeconds (RC163: blocked is not a failure).</summary>
+        internal static string Failure(float now, float lastAdvanceAt, float absLateral, float belowCorridor, float noProgressSeconds)
         {
             if (absLateral > MaxLateralMetres) return "lateralDrift";
             if (belowCorridor > MaxDropBelowMetres) return "fellBelowCorridor";
-            if (now - lastAdvanceAt > NoProgressSeconds) return "noProgress";
+            if (now - lastAdvanceAt > noProgressSeconds) return "noProgress";
             return null;
         }
+
+        internal const float BlockedNoProgressSeconds = 3.0f;
 
         /// <summary>Progress bookkeeping: true when "along" improved by a step (the caller stores the new best).</summary>
         internal static bool Advanced(float bestAlong, float along) => along >= bestAlong + ProgressStepMetres;
@@ -93,7 +99,8 @@ namespace BotTraversal.CoreV2.Agent
             }
         }
 
-        /// <summary>RC168 ladder: the first failure on an edge re-approaches it once, the next one detours.</summary>
+        /// <summary>RC168 ladder: the first failure on an edge re-approaches it once, the next one detours.
+        /// Superseded in RC169 by Arbitration.FailureLadder (kept for the RC168 offline pins).</summary>
         internal static LadderStep Ladder(int failuresOnEdge) => failuresOnEdge <= 1 ? LadderStep.Reapproach : LadderStep.Detour;
 
         /// <summary>Handoff brake: the bot lost more than half its speed while control went back to its mover.</summary>

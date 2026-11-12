@@ -40,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC168f-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC169-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -59,7 +59,7 @@ namespace BotTraversal
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
                 F12("Core v2 private NavMesh links (RC166 observation mode): learned traversal edges are published as NavMesh links that no bot can see; BT only measures how follower paths would change and watches for leaks. Turning this off removes every link at once.", "08 Private NavMesh Links", -8));
             CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.TestBotsOnly,
-                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) - their agent walks the link and hands the bot back. PIT followers, ORBIT-driven bots and all other bots are never affected.", "07 Core v2 Scope", -7));
+                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) - their agent crosses the link, queues when another bot holds it, and hands the bot back. PIT followers, ORBIT-driven bots and all other bots are never affected.", "07 Core v2 Scope", -7));
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
@@ -122,13 +122,17 @@ namespace BotTraversal
             t.ApplyTo = Config.Bind(section, "07 套用對象", global::BotTraversal.CoreV2.TestTools.TestApplyTo.NearestToCrosshair,
                 F12("Which test bots the target hotkey sends: the one nearest to the crosshair, the last spawned one, or all test bots.", "07 Apply To", -7));
             t.TargetKey = Config.Bind(section, "08 目標快捷鍵", new KeyboardShortcut(KeyCode.Keypad8),
-                F12("Sets the point under the crosshair as the target of the selected test bots, and shows which Walk links the route uses (or why links are off). RC168f: the 11 hint is no longer needed first.", "08 Target Hotkey", -8));
+                F12("Sets the point under the crosshair as the target of the selected test bots, and shows which links the route uses (Walk and, RC169, Drop; or why links are off). RC168f: the 11 hint is no longer needed first.", "08 Target Hotkey", -8));
             t.ClearKey = Config.Bind(section, "09 清除快捷鍵", new KeyboardShortcut(KeyCode.Keypad9),
                 F12("Removes every test bot.", "09 Clear Hotkey", -9));
             t.InfectedFriendly = Config.Bind(section, "10 對感染者友好", true,
                 F12("Test bots and ABPS infected (Zombie Survival) do not treat each other as enemies. Turn off to let infected attack test bots.", "10 Friendly To Infected", -10));
             t.LinkKey = Config.Bind(section, "11 Walk Link提示快捷鍵", new KeyboardShortcut(KeyCode.Keypad5),
-                F12("Optional (08 already reports the route's links). Shows the three published Walk links (WalkThrough, PhysicalCorridor) nearest to you: distance, direction relative to your view, height and which way each link runs. Spawn a test bot a few metres before the start and target a point past the end.", "11 Walk Link Hint Hotkey", -11));
+                F12("Optional (08 already reports the route's links). Shows the three published links a test bot can use (Walk: WalkThrough, PhysicalCorridor; RC169 Drop: DropDown) nearest to you: distance, direction relative to your view, height and which way each link runs. Spawn a test bot a few metres before the start and target a point past the end.", "11 Walk Link Hint Hotkey", -11));
+            t.ForceFailureType = Config.Bind(section, "12 強制失敗類型", global::BotTraversal.CoreV2.TestTools.ForcedFailureType.Cycle,
+                F12("RC169: the failure the 13 hotkey arms. Cycle walks through every type. Attempted types (ExecuteStalled, EngineRejected, OffCourse, FellShort, LandingInvalid) fire during the crossing; no-attempt types (ApproachStalled, QueueTimeout, BodyBlocked) fire at the takeover. The failure arbiter then handles it like a real failure (v2.arbiter.decision / v2.arbiter.result).", "12 Forced Failure Type", -12));
+            t.ForceFailureKey = Config.Bind(section, "13 強制失敗快捷鍵", new KeyboardShortcut(KeyCode.Keypad4),
+                F12("RC169: each press arms one forced failure (12) for the next Core v2 test-bot attempt. Used to check that every failure reaches a definite result within 8 s.", "13 Forced Failure Hotkey", -13));
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)

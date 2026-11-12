@@ -96,8 +96,10 @@ AgentStateMachine.Decision D(AgentStateMachine.Input i) => AgentStateMachine.Dec
     Check(D(i).Next == AgentState.Execute && D(i).Reason == "reapproached", "Approach -> Execute back at the staging point");
     i = Base(AgentState.Approach, now: 10f + 8.01f); i.DistanceAtStateEntry = 20f; i.DistanceToStaging = 3f;
     Check(D(i).Failure && D(i).FailureReason == "approachTimeout", "Approach fails after at most 8 s");
-    foreach (var s in new[] { AgentState.Queue, AgentState.Align, AgentState.Suspended })
+    // RC168 pin migrated in RC169: Queue is used now (PortalAdmission, QA/RC169); Align and Suspended stay unused.
+    foreach (var s in new[] { AgentState.Align, AgentState.Suspended })
         Check(D(Base(s)).Next == AgentState.Idle, "unused state " + s + " never holds a bot (RC168)");
+    { var q = Base(AgentState.Queue); q.HasCrossing = false; Check(D(q).Next == AgentState.Idle, "Queue without a crossing gives the bot back (RC169)"); }
     Check(D(Base(AgentState.Recover)).Next == AgentState.Idle, "Recover hands back after the ladder");
 }
 
@@ -298,8 +300,9 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     Check(host.Contains("ResetAll(\"raidReset\", true)") && Regex.Matches(host, @"ResetAll\(""exception:"" \+ ex\.GetType\(\)\.Name, true\)").Count == 1 &&
           Regex.Matches(host, @"Fault\(""\[BT\] Core v2 agents[^""]*"", ex\)").Count == 2,
         "raid end and exceptions are hard resets (release at once)");
-    Check(host.Contains("a.FinishOnly || Time.time < a.WalkCooldownUntil"), "a finishing agent's re-issued route never sees links");
-    Check(host.Contains("bool reapproach = !FinishOnly &&"), "a finishing agent never walks the link a second time");
+    // Pins migrated in RC169: per-class cooldowns (UsableClassMask) and the arbiter's EntryStillValid precondition (AgentRecovery.cs).
+    Check(host.Contains("if (a.FinishOnly) return 0;") && host.Contains("a.UsableClassMask(Time.time)"), "a finishing agent's re-issued route never sees links");
+    Check(File.ReadAllText(Path.Combine(agentDir, "AgentRecovery.cs")).Contains("pre.EntryStillValid = !FinishOnly &&"), "a finishing agent never walks the link a second time");
     Check(host.Contains("(!a.FinishOnly && !CoreSelector.IsV2(a.Bot))"), "switching the scope off does not drop a bot mid-corridor");
     Check(Regex.Matches(plugin, @"AgentHost\.TickDetached\(Time\.time\)").Count == 2,
         "with no followers or traversal off, a held crossing is still walked to its end");
@@ -342,7 +345,7 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
         "the new link is the nearest NavMesh point within 2 m of the body (a failed cast can only teleport next to the body)");
     Check(Regex.IsMatch(Method(host, "private void Release(string reason, float now, bool carry)"), @"if \(held && AgentHost\.Alive\(Bot\)\) BotMoverAdapter\.Relink\(Bot, out _\);"),
         "a release that held the body also re-anchors BotMover");
-    Check(Regex.IsMatch(Method(host, "private void Detour(string reason, float now)"), @"if \(lease\.Valid && AgentHost\.Alive\(Bot\)\) BotMoverAdapter\.Relink\(Bot, out _\);"),
+    Check(Regex.IsMatch(Method(host, "private bool Detour(string reason, float now, float cooldownSeconds)") /* RC169 signature */, @"if \(lease\.Valid && AgentHost\.Alive\(Bot\)\) BotMoverAdapter\.Relink\(Bot, out _\);"),
         "a detour from the staging point re-anchors BotMover before the re-issued route");
     Check(relink.Contains("if (m == null || !TryPosition(bot, out Vector3 body)) return false;") && relink.Contains("catch { return false; }"),
         "Relink does nothing for a missing or destroyed bot");
@@ -506,7 +509,8 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     Check(key.Contains("RouteText(firstSent)") && key.Contains("Options.TargetMode.Value != TestTargetMode.Orbit"),
         "the target key reports the Walk links on the route of the first bot sent");
     string text = Body(tools, "internal static string RouteText(BotOwner bot)");
-    Check(text.Contains("LinksOffReason()") && text.Contains("\"route: no Walk link\"") && text.Contains("TestBotTargets.RouteLinks(bot, RouteScratch)"),
+    // Pin migrated in RC169: the route also lists Drop links, so the text no longer says "Walk".
+    Check(text.Contains("LinksOffReason()") && text.Contains("\"route: no link\"") && text.Contains("TestBotTargets.RouteLinks(bot, RouteScratch)"),
         "route text: the links in order, none, or why links are off");
     Check(Body(tools, "private static void OnLinkKey(GameWorld world)").Contains("string off = LinksOffReason();"), "the hint key and the target key share the off reason");
     Check(targets.Contains("routeLinks = route"), "test.target records the route's links");

@@ -19,9 +19,11 @@ namespace BotTraversal.CoreV2.Agent
         private float bestAlong, lastAdvanceAt, length;
         internal int Slides, OverlapsIgnored, WallClips;
         internal float Along, Lateral;
+        internal bool BlockedByBody;      // RC169: set by the agent each tick (another bot in front)
         internal string FailureReason;
 
         internal float Length => length;
+        internal float Fraction => length > 1e-3f ? Mathf.Clamp01(Along / length) : 1f;
 
         internal void Begin(Vector3 staging, Vector3 settle, Vector3 position, float now)
         {
@@ -45,7 +47,8 @@ namespace BotTraversal.CoreV2.Agent
             if (WalkPolicy.Advanced(bestAlong, along)) { bestAlong = along; lastAdvanceAt = now; }
             float t = length > 1e-3f ? Mathf.Clamp01(along / length) : 1f;
             float corridorY = Mathf.Lerp(start.y, end.y, t);
-            string failure = WalkPolicy.Failure(now, lastAdvanceAt, Mathf.Abs(lateral), corridorY - pos.y);
+            string failure = WalkPolicy.Failure(now, lastAdvanceAt, Mathf.Abs(lateral), corridorY - pos.y,
+                BlockedByBody ? WalkPolicy.BlockedNoProgressSeconds : WalkPolicy.NoProgressSeconds);
             if (failure != null) { FailureReason = failure; return ExecutorStatus.Failed; }
 
             float pursuit = WalkPolicy.PursuitAlong(along, length);

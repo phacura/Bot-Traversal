@@ -17,7 +17,9 @@ namespace BotTraversal.CoreV2.Agent
     /// this only decides the next state, why, and whether the step is a failure for the ladder. Every state but
     /// Idle has a time limit (<see cref="Budget"/>), so an agent can never hold a bot forever.
     /// RC168 uses Idle -> Tracking -> Execute -> Exit -> Rejoin -> Idle; Recover and Approach carry the simple
-    /// failure ladder (re-approach once, then detour). Queue and Align arrive with RC169/RC170.
+    /// failure ladder (re-approach once, then detour). RC169 adds Queue (the link is held by another bot: wait at
+    /// a wait spot, Approach when admitted), the Approach progress check (0.3 m every 0.75 s) and the Drop budget;
+    /// failures go to the FailureArbiter. Align arrives with RC170.
     /// </summary>
     internal static class AgentStateMachine
     {
@@ -37,6 +39,13 @@ namespace BotTraversal.CoreV2.Agent
             public bool ConsumerWroteInput;
             public bool RejoinExhausted;            // every resume strategy was tried
             public SuspendReason Suspend;
+            // RC169
+            public bool EntryDenied;                // another bot is ahead in the link's line (PortalAdmission)
+            public bool CrossingDenied;             // the link is still crossed / not clear (wait, never a failure)
+            public float SinceQueueProgress;        // seconds since the place in line last improved
+            public float SinceApproachProgress;     // seconds since the distance to staging last fell by 0.3 m
+            public float ArriveMetres;              // 0: ApproachArriveMetres (Restage widens it 1.5x)
+            public bool RecoverActive;              // an arbiter step drives the body (unstick to the nearer end)
         }
 
         internal struct Decision
@@ -49,6 +58,10 @@ namespace BotTraversal.CoreV2.Agent
 
         internal const float ExitSettleSeconds = 0.1f;
         internal const float ApproachArriveMetres = 0.45f;
+        internal const float QueueSoftSeconds = 6f;           // no progress in line: route around (arbiter)
+        internal const float QueueHardSeconds = 10f;
+        internal const float ApproachProgressMetres = 0.3f;
+        internal const float ApproachProgressSeconds = 0.75f;
 
         internal static Decision Decide(in Input i)
         {
@@ -66,17 +79,32 @@ namespace BotTraversal.CoreV2.Agent
 
                 case AgentState.Tracking:
                     if (!i.HasCrossing || !i.PathStillContainsCrossing) return Go(AgentState.Idle, "pathChanged");
-                    if (i.MoverPastStaging) return Go(AgentState.Execute, "moverPassedStaging");
-                    if (i.DistanceToStaging <= i.TakeoverRadius) return Go(AgentState.Execute, "enteredTakeoverRadius");
+                    if (i.EntryDenied) return Go(AgentState.Queue, "queued");
+                    if (i.MoverPastStaging) return i.CrossingDenied ? Go(AgentState.Queue, "waitForCrossing") : Go(AgentState.Execute, "moverPassedStaging");
+                    if (i.DistanceToStaging <= i.TakeoverRadius) return i.CrossingDenied ? Go(AgentState.Queue, "waitForCrossing") : Go(AgentState.Execute, "enteredTakeoverRadius");
                     if (elapsed > Budget(AgentState.Tracking, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
                         return Go(AgentState.Idle, "trackingTimeout");
                     return Stay(i.State);
 
+                case AgentState.Queue:
+                    // RC169: wait for the line; admitted -> Approach. Blocked or still crossed is never a failure;
+                    // only a line that does not move (soft) or a wait that is too long (hard) goes to the arbiter.
+                    if (!i.HasCrossing) return Go(AgentState.Idle, "pathChanged");
+                    if (!i.EntryDenied && !i.CrossingDenied) return Go(AgentState.Approach, "admitted");
+                    if (elapsed > QueueHardSeconds) return Fail(AgentState.Recover, "queueTimeout");
+                    if (i.SinceQueueProgress > QueueSoftSeconds) return Fail(AgentState.Recover, "queueStalled");
+                    return Stay(i.State);
+
                 case AgentState.Approach:
-                    if (i.DistanceToStaging <= ApproachArriveMetres)
-                        return i.Suspend != SuspendReason.None ? Go(AgentState.Idle, "suspended:" + i.Suspend) : Go(AgentState.Execute, "reapproached");
+                    if (i.DistanceToStaging <= (i.ArriveMetres > 0f ? i.ArriveMetres : ApproachArriveMetres))
+                    {
+                        if (i.Suspend != SuspendReason.None) return Go(AgentState.Idle, "suspended:" + i.Suspend);
+                        if (i.EntryDenied || i.CrossingDenied) return Go(AgentState.Queue, "waitForCrossing");
+                        return Go(AgentState.Execute, "reapproached");
+                    }
                     if (elapsed > Budget(AgentState.Approach, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
                         return Fail(AgentState.Recover, "approachTimeout");
+                    if (i.SinceApproachProgress > ApproachProgressSeconds) return Fail(AgentState.Recover, "approachStalled");
                     return Stay(i.State);
 
                 case AgentState.Execute:
@@ -100,17 +128,22 @@ namespace BotTraversal.CoreV2.Agent
                     return Stay(i.State);
 
                 case AgentState.Recover:
-                    // The host applies the ladder when it enters Recover; Recover itself only hands back.
+                    // RC169: the arbiter's step that drives the body (unstick) stays here within the 8 s guarantee;
+                    // the host ends it earlier by the step's own deadline. Otherwise Recover only hands back.
+                    if (i.RecoverActive)
+                        return elapsed > Budget(AgentState.Recover, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry)
+                            ? Go(AgentState.Idle, "recoverTimeout") : Stay(i.State);
                     return Go(AgentState.Idle, "ladderApplied");
 
                 default:
-                    // Queue, Align, Suspended are not used in RC168: never hold a bot in them.
+                    // Align and Suspended are not used yet (RC170): never hold a bot in them.
                     return Go(AgentState.Idle, "unsupportedState");
             }
         }
 
         /// <summary>RC168b: the agent drives the body between the corridor ends (it may stand off the NavMesh).</summary>
-        internal static bool HoldsBody(AgentState s) => s == AgentState.Execute || s == AgentState.Exit || s == AgentState.Approach;
+        // RC169: Recover too (an unstick walks a body that may stand off the NavMesh between the link ends).
+        internal static bool HoldsBody(AgentState s) => s == AgentState.Execute || s == AgentState.Exit || s == AgentState.Approach || s == AgentState.Recover;
 
         /// <summary>RC168b: a suspension gives the bot back at once, unless that would leave it in the corridor.</summary>
         internal static bool SuspendReleasesNow(AgentState s, SuspendReason why)
@@ -126,15 +159,17 @@ namespace BotTraversal.CoreV2.Agent
             {
                 case AgentState.Idle: return float.PositiveInfinity;
                 case AgentState.Tracking: return Clamp(10f + d / 1.2f, 10f, 90f);
-                case AgentState.Queue: return 30f;
+                case AgentState.Queue: return QueueHardSeconds;
                 case AgentState.Approach: return Clamp(2f + d / 1.0f, 3f, 8f);
                 case AgentState.Align: return 2f;
                 case AgentState.Execute:
                     if (edgeClass == EdgeClass.Walk) return Clamp(Math.Max(len / 1.0f + 2f, learned * 2f + 1f), 3f, 25f);
+                    // RC169: Drop = max(2 x learned, walk the span at 1 m/s + 1 s, class minimum 2.5 s).
+                    if (edgeClass == EdgeClass.Drop) return Clamp(Math.Max(Math.Max(learned * 2f, len / 1.0f + 1f), DropPolicy.MinimumExecuteSeconds), DropPolicy.MinimumExecuteSeconds, 12f);
                     return Clamp(learned * 2f + 2f, 3f, 12f);
                 case AgentState.Exit: return 1.0f;
                 case AgentState.Rejoin: return 1.0f;
-                case AgentState.Recover: return 0.5f;
+                case AgentState.Recover: return Arbitration.FailureLadder.GuaranteeSeconds;
                 default: return 1.0f;
             }
         }

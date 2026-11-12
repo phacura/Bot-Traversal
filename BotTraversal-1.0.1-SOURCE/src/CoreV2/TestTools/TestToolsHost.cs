@@ -22,6 +22,8 @@ namespace BotTraversal.CoreV2.TestTools
         internal ConfigEntry<TestApplyTo> ApplyTo;
         internal ConfigEntry<bool> InfectedFriendly;
         internal ConfigEntry<KeyboardShortcut> LinkKey;   // RC168
+        internal ConfigEntry<ForcedFailureType> ForceFailureType;   // RC169
+        internal ConfigEntry<KeyboardShortcut> ForceFailureKey;     // RC169
     }
 
     /// <summary>
@@ -98,6 +100,7 @@ namespace BotTraversal.CoreV2.TestTools
             TestBotSpawner.Reset();
             TestBotTargets.Reset();
             TestBotHostility.ResetRaid();
+            TestFailureInjector.Reset();
             clientNoticeShown = false;
         }
 
@@ -127,6 +130,7 @@ namespace BotTraversal.CoreV2.TestTools
                 if (Options.TargetKey.Value.IsDown()) OnTargetKey(world);
                 if (Options.ClearKey.Value.IsDown()) OnClearKey();
                 if (Options.LinkKey != null && Options.LinkKey.Value.IsDown()) OnLinkKey(world);
+                if (Options.ForceFailureKey != null && Options.ForceFailureKey.Value.IsDown()) OnForceFailureKey();
                 TestBotSpawner.Tick(Time.unscaledTime);
                 TestBotTargets.Tick(now);
                 TestBotHostility.Sweep(world, now);   // RC168b: PIT writes enemy records around AddEnemy
@@ -163,7 +167,7 @@ namespace BotTraversal.CoreV2.TestTools
                 string error = TestBotTargets.SetTarget(bot, hit.point, Options.TargetMode.Value, now);
                 if (error == null) { sent++; if (firstSent == null) firstSent = bot; } else if (firstError == null) firstError = error;
             }
-            // RC168f: the target key also says which Walk links the route uses (the num5 hint is no longer needed).
+            // RC168f: the target key also says which links the route uses (the num5 hint is no longer needed; RC169: Drop too).
             string route = sent > 0 && Options.TargetMode.Value != TestTargetMode.Orbit ? RouteText(firstSent) : null;
             Notify("Target (" + Options.TargetMode.Value + "): " + sent + "/" + Selected.Count + " sent" + (firstError != null ? " - " + firstError : "") +
                    (route != null ? "; " + route : ""), sent == 0);
@@ -171,20 +175,20 @@ namespace BotTraversal.CoreV2.TestTools
 
         private static readonly List<int> RouteScratch = new List<int>();
 
-        /// <summary>RC168f: "route: Walk link #166 (WalkThrough) > #154 (WalkThrough)", "route: no Walk link", or why links are off.</summary>
+        /// <summary>RC168f: "route: link #166 (WalkThrough) > #48 (DropDown)", "route: no link", or why links are off (RC169: Drop links too).</summary>
         internal static string RouteText(BotOwner bot)
         {
             string off = LinksOffReason();
-            if (off != null) return "Walk links off (" + off + ")";
+            if (off != null) return "links off (" + off + ")";
             TestBotTargets.RouteLinks(bot, RouteScratch);
-            if (RouteScratch.Count == 0) return "route: no Walk link";
+            if (RouteScratch.Count == 0) return "route: no link";
             var parts = new List<string>();
             foreach (int id in RouteScratch)
                 parts.Add(global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.TryGetEdge(id, out var e) ? "#" + id + " (" + e.Kind + ")" : "#" + id);
-            return "route: Walk link " + string.Join(" > ", parts.ToArray());
+            return "route: link " + string.Join(" > ", parts.ToArray());
         }
 
-        /// <summary>Null while test bots may see Walk links, otherwise the reason.</summary>
+        /// <summary>Null while test bots may see the links, otherwise the reason.</summary>
         internal static string LinksOffReason()
         {
             if (global::BotTraversal.CoreV2.Host.CoreSelector.Scope == global::BotTraversal.CoreV2.Host.CoreScope.Off)
@@ -213,15 +217,16 @@ namespace BotTraversal.CoreV2.TestTools
         private static readonly List<KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>> NearLinks =
             new List<KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>>();
 
-        /// <summary>RC168: where are the Walk links a test bot can use? The three nearest, relative to your view.</summary>
+        /// <summary>RC168: where are the links a test bot can use (RC169: Walk and Drop)? The three nearest, relative to your view.</summary>
         private static void OnLinkKey(GameWorld world)
         {
             Player me = world?.MainPlayer;
             if (me == null) return;
             string off = LinksOffReason();
-            if (off != null) { Notify("Walk links: not available (" + off + ").", true); return; }
-            global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Nearest(me.Position, global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, 3, NearLinks);
-            if (NearLinks.Count == 0) { Notify("Walk links: none published on this map.", true); return; }
+            if (off != null) { Notify("Links: not available (" + off + ").", true); return; }
+            global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Nearest(me.Position,
+                (1 << (int)global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk) | (1 << (int)global::BotTraversal.CoreV2.Knowledge.EdgeClass.Drop), 3, NearLinks);
+            if (NearLinks.Count == 0) { Notify("Links: none published on this map.", true); return; }
             Camera cam = CurrentCamera();
             Vector3 fwd = cam != null ? cam.transform.forward : me.LookDirection;
             fwd.y = 0f;
@@ -233,7 +238,7 @@ namespace BotTraversal.CoreV2.TestTools
                 Vector3 end = global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.U(e.SettleOut);
                 string where = Relative(fwd, start - me.Position);
                 string heads = Relative(fwd, end - start);
-                Notify("Walk link #" + e.Id + " (" + e.Kind + "): " + Math.Round(kv.Key, 0) + " m " + where +
+                Notify("Link #" + e.Id + " (" + e.Kind + "): " + Math.Round(kv.Key, 0) + " m " + where +
                        ", height " + Math.Round(start.y - me.Position.y, 1) + " m; runs " + heads + " for " +
                        Math.Round(Vector3.Distance(start, end), 1) + " m", false);
                 listed.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(kv.Key, 1), where, heads,
@@ -241,6 +246,22 @@ namespace BotTraversal.CoreV2.TestTools
                     end = new { x = Math.Round(end.x, 1), y = Math.Round(end.y, 1), z = Math.Round(end.z, 1) } });
             }
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.linkHint", null, new { links = listed });
+        }
+
+        /// <summary>
+        /// RC169: arm one forced failure for the next Core v2 test-bot attempt (F12 "12" type; Cycle walks through all
+        /// of them). The arbiter handles it like a real failure: v2.arbiter.decision for every step, v2.arbiter.result
+        /// with the seconds to a definite result.
+        /// </summary>
+        private static void OnForceFailureKey()
+        {
+            ForcedFailureType type = Options.ForceFailureType != null ? Options.ForceFailureType.Value : ForcedFailureType.Cycle;
+            var cause = TestFailureInjector.Arm(type);
+            bool noAttempt = global::BotTraversal.CoreV2.Arbitration.FailureLadder.ClassOf(cause) == global::BotTraversal.CoreV2.Arbitration.FailureClass.NoAttempt;
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.forceFailure", null,
+                new { type = type.ToString(), cause = cause.ToString(), noAttempt, pending = TestFailureInjector.Pending, armed = TestFailureInjector.ArmedTotal });
+            Notify("Forced failure armed: " + cause + " (" + (noAttempt ? "at the next takeover" : "during the next crossing") + "; " +
+                   TestFailureInjector.Pending + " pending)", false);
         }
 
         /// <summary>"ahead", "right", "behind-left"... of a direction relative to the view.</summary>

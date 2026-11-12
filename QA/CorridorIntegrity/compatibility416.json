@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 37,
+  "checks": 43,
   "cases": [
     "PIT assembly 1.1.1.0",
     "reviewed PIT module identity",
@@ -38,14 +38,21 @@
     "motion integrator retains BotMover ownership",
     "motion integrator still contains guarded NavMesh projection",
     "read-only native posture capsule formula signature",
+    "ORBIT plugin version 3.1.1",
+    "ORBIT OrbitManager._botRoster (BotRoster)",
+    "ORBIT OrbitManager.MovementSystem",
+    "ORBIT BotRoster.GetAgent(BotOwner)",
+    "ORBIT MovementSystem.MoveToByPath(agent, destination, pose, speed, prone, sprint, urgency.Medium, styledTravel)",
+    "ORBIT OrbitBrainLayer.IsExcludedRole(BotOwner) static bool (test-bot exclusion postfix)",
     "all direct game member references resolve against installed 4.1.6: "
   ],
   "gameMembersResolved": 260,
   "unresolvedGameMembers": [],
-  "dllSha256": "776A61229B6DE92F08C3F34990FB7D94D60A022CA361F733AAD7780BA130C063",
+  "dllSha256": "08D1F235CF95C90B2724678D0E734C251CF8D38D32DED9E5D67C18F628FFF366",
   "nativeGameSha256": "EE25CEE1259777B38ED8B3E7841FDC2DB3C98540B1469FA539B1FF183476E436",
   "pitSha256": "1FC038078F70BA8A8F5BF4FA1A2ADE3CBEAD20CE0BC391628721989D5DA47846",
   "pitMvid": "084ae5d2-4ba7-4f08-ad73-d22b300816e8",
+  "orbitSha256": "008EFDB871A5696740E57A5CD5E32E6063591454E7EEDA78A16E0A4656735EDA",
   "gameExecuted": false,
   "physicsSimulated": false
 }

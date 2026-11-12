@@ -1,0 +1,350 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+using BotTraversal.CoreV2.Arbitration;
+using BotTraversal.CoreV2.Knowledge;
+using BotTraversal.CoreV2.Routing;
+using BotTraversal.CoreV2.TestTools;
+using BotTraversal.CoreV2.Topology;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Agent
+{
+    /// <summary>
+    /// RC169: the agent side of the FailureArbiter. A failure is reported with the preconditions measured here (room
+    /// behind the staging point, entry still valid, a plain-NavMesh route without the link, an alternate edge, the
+    /// settle point on the NavMesh...). The arbiter's ticket names the step; this file applies it and reports its
+    /// outcome. Every decision is written as v2.arbiter.decision, every end as v2.arbiter.result (seconds since the
+    /// failure; the guarantee is 8 s).
+    /// </summary>
+    internal sealed partial class TraversalAgent
+    {
+        private RecoveryTicket ticket;
+        private Vector3? recoverTarget;
+        private bool recoverToSettle;
+        private float recoverBest, recoverProgressAt;
+        private static readonly NavMeshPath ScratchPath = new NavMeshPath();
+        private static readonly List<KeyValuePair<float, TraversalEdge>> Alternates = new List<KeyValuePair<float, TraversalEdge>>();
+        private const float AlternateMetres = 3f;
+        private const float RecoverArriveMetres = 0.6f;
+
+        private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+
+        /// <summary>A failure of the current crossing: report it and apply the arbiter's first step.</summary>
+        private void Failure(string reason, float now)
+        {
+            FailureCause cause = FailureLadder.CauseOf(reason);
+            bool inside = State == AgentState.Execute || State == AgentState.Exit;
+            FailureClass cls = reason != null && reason.StartsWith("forced:", StringComparison.Ordinal)
+                ? FailureLadder.ClassOf(cause)
+                : inside ? FailureClass.Attempted : FailureClass.NoAttempt;
+            BodySide side = cls == FailureClass.NoAttempt ? BodySide.EntrySide
+                : FailureLadder.SideOf(edgeClass, Fraction, edgeClass == EdgeClass.Drop && drop.Descended, edgeClass == EdgeClass.Drop && drop.Airborne);
+            var report = new FailureReport { Class = cls, Cause = cause, EdgeId = EdgeId, Side = side, At = now, Detail = reason };
+            Runtime.WriteDiagnosticsV2Event("v2.agent.failure", Bot, new
+            {
+                edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), reason, failure = cls.ToString(), cause = cause.ToString(),
+                side = side.ToString(), attempt = attempts, state = State.ToString(), blocked = blockedNow, step = ticket.Valid ? ticket.Step.ToString() : null,
+                along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), body = Body()
+            });
+            // A failure while a recovery step runs (the restage approach stalled, the retry waited too long...) is
+            // that step failing: the same ticket goes on, under the first failure's 8-second deadline.
+            if (ticket.Valid && ticket.EdgeId == EdgeId) { StepOutcome(false, reason, now); return; }
+            if (ticket.Valid) FinishTicket("superseded:" + reason, now);
+            FailureLadder.Input pre = Preconditions(report, now);
+            ticket = FailureArbiter.Report(Id, report, pre, Goal());
+            LogDecision(RecoveryStep.None, false, reason, now);
+            ApplyStep(now);
+        }
+
+        /// <summary>The current step ended: the next one, or the end of the ticket.</summary>
+        private void StepOutcome(bool ok, string why, float now)
+        {
+            if (!ticket.Valid) return;
+            RecoveryTicket old = ticket;
+            RecoveryTicket next = FailureArbiter.Advance(Id, old, ok, Preconditions(old.Failure, now), Goal(), now);
+            if (!next.Valid) { FinishTicket((ok ? "" : "failed:") + why, now); return; }
+            ticket = next;
+            LogDecision(old.Step, ok, why, now);
+            ApplyStep(now);
+        }
+
+        /// <summary>A definite result (re-executing, crossed, routed around, teleported, released): the ticket ends.</summary>
+        private void FinishTicket(string outcome, float now)
+        {
+            if (!ticket.Valid) return;
+            float seconds = now - ticket.FailedAt;
+            bool within = seconds <= FailureLadder.GuaranteeSeconds + 0.05f;
+            AgentHost.ArbiterResults++;
+            if (!within) AgentHost.ArbiterLate++;
+            Runtime.WriteDiagnosticsV2Event("v2.arbiter.result", Bot, new
+            {
+                edgeId = ticket.EdgeId, outcome, step = ticket.Step.ToString(), seconds = Math.Round(seconds, 2), withinGuarantee = within,
+                failure = new { cls = ticket.Failure.Class.ToString(), cause = ticket.Failure.Cause.ToString(), detail = ticket.Failure.Detail },
+                ladder = FailureArbiter.StepsOf(Id), body = Body()
+            });
+            FailureArbiter.Cancel(Id, outcome);
+            ticket = default(RecoveryTicket);
+        }
+
+        /// <summary>A step past its own deadline failed; a stale ticket (5 s, goal moved 5 m) is re-issued.</summary>
+        private bool TickTicket(float now)
+        {
+            if (!ticket.Valid) return false;
+            if (!FailureArbiter.IsCurrent(Id, ticket)) { ticket = default(RecoveryTicket); return false; }
+            if (State == AgentState.Idle) { FinishTicket("idle", now); return false; }
+            if (now >= ticket.StepDeadline && !FailureLadder.IsImmediate(ticket.Step))
+            {
+                StepOutcome(false, "stepTimeout", now);
+                return true;
+            }
+            RecoveryTicket refreshed = FailureArbiter.Refresh(Id, ticket, Goal(), now);
+            if (refreshed.Generation != ticket.Generation)
+            {
+                ticket = refreshed;
+                Runtime.WriteDiagnosticsV2Event("v2.arbiter.refresh", Bot, new { edgeId = ticket.EdgeId, step = ticket.Step.ToString(), generation = ticket.Generation });
+            }
+            return false;
+        }
+
+        private void ApplyStep(float now)
+        {
+            if (!ticket.Valid) return;
+            switch (ticket.Step)
+            {
+                case RecoveryStep.Restage:
+                {
+                    // Back 1 m behind the staging point (on the NavMesh), then approach again with a 1.5x tolerance.
+                    if (!RestagePoint(out Vector3 back) || !EnsureLease(now)) { StepOutcome(false, "restageUnavailable", now); return; }
+                    AgentHost.Reapproaches++;
+                    EnterApproach(now, back, AgentStateMachine.ApproachArriveMetres * FailureLadder.RestageToleranceScale);
+                    return;
+                }
+                case RecoveryStep.RetrySame:
+                case RecoveryStep.RetryTransient:
+                    if (!EnsureLease(now)) { StepOutcome(false, "leaseRefused", now); return; }
+                    AgentHost.Reapproaches++;
+                    EnterApproach(now, null, 0f);
+                    return;
+                case RecoveryStep.AlternateTemplate:
+                {
+                    TraversalEdge alt = FindAlternate();
+                    if (alt == null || !EnsureLease(now)) { StepOutcome(false, "alternateGone", now); return; }
+                    int from = EdgeId;
+                    LeavePortal("alternate");
+                    EdgeId = alt.Id; edge = alt; edgeClass = alt.Class;
+                    staging = PrivateLinkPublisher.U(alt.StagingIn); settle = PrivateLinkPublisher.U(alt.SettleOut);
+                    pathCorners = null;     // the mover's path ran over the other link: rejoin re-issues the destination
+                    AgentHost.Alternates++;
+                    Runtime.WriteDiagnosticsV2Event("v2.agent.alternate", Bot, new { from, to = alt.Id, kind = alt.Kind.ToString(), staging = V(staging) });
+                    EnterApproach(now, null, 0f);
+                    return;
+                }
+                case RecoveryStep.RouteAround:
+                {
+                    bool routed = Detour("routeAround:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.RouteAround));
+                    if (routed) FinishTicket("routedAround", now); else StepOutcome(false, "reissueFailed", now);
+                    return;
+                }
+                case RecoveryStep.ReturnAndRouteAround:
+                {
+                    float cooldown = FailureLadder.CooldownSeconds(RecoveryStep.ReturnAndRouteAround);
+                    if (CooldownUntil[(int)edgeClass] < now + cooldown) CooldownUntil[(int)edgeClass] = now + cooldown;
+                    // Walk back to the staging point first (still on the NavMesh), then route around from there.
+                    if (lease.Valid && AgentHost.Alive(Bot) && Planar(Bot.Position, staging) > AgentStateMachine.ApproachArriveMetres)
+                    {
+                        detourAfterApproach = true;
+                        EnterApproach(now, null, 0f);
+                        return;
+                    }
+                    ReturnDetour(now);
+                    return;
+                }
+                case RecoveryStep.TreatAsPartial:
+                    partial = true;
+                    if (!EnsureLease(now)) { StepOutcome(false, "leaseRefused", now); return; }
+                    Enter(AgentState.Exit, now, 0f);
+                    return;
+                case RecoveryStep.UnstickToNearestEnd:
+                {
+                    if (!EnsureLease(now)) { StepOutcome(false, "leaseRefused", now); return; }
+                    recoverToSettle = NearerEndIsSettle();
+                    recoverTarget = recoverToSettle ? settle : staging;
+                    recoverBest = Planar(Bot.Position, recoverTarget.Value);
+                    recoverProgressAt = now;
+                    Enter(AgentState.Recover, now, recoverBest);
+                    return;
+                }
+                case RecoveryStep.Teleport:
+                {
+                    bool moved = TeleportToNearerEnd(out Vector3 to);
+                    AgentHost.Teleports++;
+                    Runtime.WriteDiagnosticsV2Event("v2.agent.teleport", Bot, new { edgeId = EdgeId, moved, to = moved ? V(to) : null });
+                    Detour("teleport:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.Teleport));
+                    FinishTicket(moved ? "teleported" : "teleportFailedReleased", now);
+                    return;
+                }
+                case RecoveryStep.ReleaseUnreachable:
+                    AgentHost.Unreachable++;
+                    Detour("unreachable:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.ReleaseUnreachable));
+                    FinishTicket("releasedUnreachable", now);
+                    return;
+                default:
+                    // RescueSearch / ZeroShotRescue are skipped by their preconditions until the rescue search exists.
+                    StepOutcome(false, "notImplemented", now);
+                    return;
+            }
+        }
+
+        /// <summary>ReturnAndRouteAround reached the staging point (or had nothing to walk back): route around now.</summary>
+        private void ReturnDetour(float now)
+        {
+            bool routed = Detour((lastDetourReason ?? "returnedToStaging"), now, FailureLadder.CooldownSeconds(RecoveryStep.ReturnAndRouteAround));
+            if (!ticket.Valid) return;
+            if (routed) FinishTicket("returnedAndRoutedAround", now); else StepOutcome(false, "reissueFailed", now);
+        }
+
+        private string lastDetourReason => ticket.Valid ? "returnAndRouteAround:" + ticket.Failure.Detail : null;
+
+        /// <summary>Unstick: walk toward the nearer end; true while the step still drives the body.</summary>
+        private bool TickRecover(float now)
+        {
+            if (!recoverTarget.HasValue || !lease.Valid) return false;
+            Vector3 target = recoverTarget.Value;
+            if (!BotMoverAdapter.TryPosition(Bot, out Vector3 p)) return false;
+            float d = Planar(p, target);
+            bool grounded = Bot.GetPlayer?.MovementContext != null && Bot.GetPlayer.MovementContext.IsGrounded;
+            if (d <= RecoverArriveMetres && grounded)
+            {
+                recoverTarget = null;
+                if (recoverToSettle)
+                {
+                    partial = true;
+                    Enter(AgentState.Exit, now, 0f);
+                    StepOutcome(true, "unstuckToExit", now);
+                }
+                else
+                {
+                    // Back on the entry side: route around from the NavMesh (the link stays cooled down).
+                    bool routed = Detour("unstuckToEntry:" + (ticket.Valid ? ticket.Failure.Detail : ""), now, FailureLadder.ReturnRouteCooldownSeconds);
+                    if (ticket.Valid) { if (routed) FinishTicket("unstuckAndRoutedAround", now); else StepOutcome(false, "reissueFailed", now); }
+                }
+                return false;
+            }
+            if (d < recoverBest - 0.1f) { recoverBest = d; recoverProgressAt = now; }
+            Vector3 to = target - p;
+            if (to.sqrMagnitude > 1e-4f) { MotionDriver.Move(lease, to); MotionDriver.Face(lease, to); }
+            return true;
+        }
+
+        // ---------------- preconditions (main thread, Unity) ----------------
+
+        private FailureLadder.Input Preconditions(FailureReport report, float now)
+        {
+            var pre = new FailureLadder.Input { EdgeClass = edgeClass };
+            bool alive = AgentHost.Alive(Bot);
+            Vector3 body = alive && BotMoverAdapter.TryPosition(Bot, out Vector3 b) ? b : staging;
+            pre.IsFollower = Core.BossPlayers.IsFollower(Bot);
+            pre.MayTeleport = TestBotRoster.IsTest(Bot);
+            pre.BodyOffNavMesh = !OnPlainNavMesh(body, 0.35f, 0.4f);
+            pre.HasRoomToRestage = edge != null && RestagePoint(out _);
+            // RC168b: a finishing agent never walks the link again.
+            pre.EntryStillValid = !FinishOnly && EdgeId >= 0 && PrivateLinkPublisher.TryGetEdge(EdgeId, out _) && now >= CooldownUntil[(int)edgeClass];
+            pre.PathExistsWithoutEdge = PathWithoutLinks(body);
+            pre.HasAlternateTemplate = !FinishOnly && edge != null && FindAlternate() != null;
+            pre.RescueAllowed = pre.IsFollower || pre.MayTeleport;
+            pre.HasRescueCandidate = false;          // the rescue search (architecture 8) is not part of RC169
+            pre.RescueSuccessEstimate = 0f;
+            pre.CauseIsTransient = FailureLadder.IsTransient(report.Cause, blockedNow);
+            pre.AlreadyRestaged = FailureArbiter.AlreadyRestaged(Id, report.EdgeId, now);
+            pre.AlreadyRetried = FailureArbiter.AlreadyRetried(Id, report.EdgeId, now);
+            pre.SettleReachableOnNavMesh = edge != null && OnPlainNavMesh(settle, 0.6f, 1.0f) && Planar(body, settle) <= 3f;
+            return pre;
+        }
+
+        private static bool OnPlainNavMesh(Vector3 p, float radius, float maxDy)
+        {
+            try { return NavMesh.SamplePosition(p, out NavMeshHit hit, radius, PlainAreas) && Mathf.Abs(hit.position.y - p.y) <= maxDy; }
+            catch { return false; }
+        }
+
+        /// <summary>1 m behind the staging point along the link axis, on the plain NavMesh.</summary>
+        private bool RestagePoint(out Vector3 point)
+        {
+            point = staging;
+            Vector3 axis = settle - staging; axis.y = 0f;
+            if (axis.sqrMagnitude < 1e-4f) return false;
+            Vector3 back = staging - axis.normalized * FailureLadder.RestageBackMetres;
+            if (!NavMesh.SamplePosition(back, out NavMeshHit hit, 0.5f, PlainAreas) || Mathf.Abs(hit.position.y - staging.y) > 1f) return false;
+            point = hit.position;
+            return true;
+        }
+
+        /// <summary>A plain-NavMesh route from the body to the destination (the link not used).</summary>
+        private bool PathWithoutLinks(Vector3 body)
+        {
+            if (!destination.HasValue) return false;
+            try
+            {
+                Vector3 from = NavMesh.SamplePosition(body, out NavMeshHit hit, 2f, PlainAreas) ? hit.position : staging;
+                return NavMesh.CalculatePath(from, destination.Value, PlainAreas, ScratchPath) && ScratchPath.status == NavMeshPathStatus.PathComplete;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Another published edge of the same class over the same obstacle: start and end within 3 m.</summary>
+        private TraversalEdge FindAlternate()
+        {
+            if (edge == null) return null;
+            PrivateLinkPublisher.Nearest(staging, edgeClass, 6, Alternates);
+            foreach (var kv in Alternates)
+            {
+                TraversalEdge e = kv.Value;
+                if (e.Id == EdgeId || kv.Key > AlternateMetres) continue;
+                if (Planar(PrivateLinkPublisher.U(e.SettleOut), settle) > AlternateMetres) continue;
+                return e;
+            }
+            return null;
+        }
+
+        private bool NearerEndIsSettle()
+        {
+            if (edgeClass == EdgeClass.Drop) return drop.Descended;
+            return BotMoverAdapter.TryPosition(Bot, out Vector3 p) && Planar(p, settle) < Planar(p, staging);
+        }
+
+        /// <summary>The last step for a stranded test bot: back onto the NavMesh at the nearer end (assisted, never native).</summary>
+        private bool TeleportToNearerEnd(out Vector3 to)
+        {
+            to = default(Vector3);
+            try
+            {
+                Vector3 end = NearerEndIsSettle() ? settle : staging;
+                if (!NavMesh.SamplePosition(end, out NavMeshHit hit, 1.5f, PlainAreas)) return false;
+                to = hit.position;
+                Bot.Mover.Teleport(to);
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private V3 Goal() => destination.HasValue ? new V3(destination.Value.x, destination.Value.y, destination.Value.z) : new V3(float.NaN, float.NaN, float.NaN);
+
+        private void LogDecision(RecoveryStep previous, bool previousSucceeded, string why, float now)
+        {
+            if (!ticket.Valid) return;
+            AgentHost.ArbiterDecisions++;
+            Runtime.WriteDiagnosticsV2Event("v2.arbiter.decision", Bot, new
+            {
+                edgeId = ticket.EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), generation = ticket.Generation,
+                failure = new { cls = ticket.Failure.Class.ToString(), cause = ticket.Failure.Cause.ToString(), side = ticket.Failure.Side.ToString(), detail = ticket.Failure.Detail },
+                previous = previous.ToString(), previousSucceeded, why,
+                step = ticket.Step.ToString(), budget = Math.Round(ticket.StepDeadline - now, 2), skipped = ticket.SkippedBecause, final = ticket.Final,
+                sinceFailure = Math.Round(now - ticket.FailedAt, 2), deadlineIn = Math.Round(ticket.FinalDeadline - now, 2),
+                ladder = FailureArbiter.StepsOf(Id), body = Body()
+            });
+        }
+    }
+}

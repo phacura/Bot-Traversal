@@ -1,0 +1,261 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using BotTraversal.CoreV2.Knowledge;
+
+namespace BotTraversal.CoreV2.Crowd
+{
+    internal enum PortalZone { None, Entry, Crossing, Exit }
+
+    internal enum AdmissionResult { Granted, WaitForEntryZone, WaitForExitClear, WaitBodyBlocked }
+
+    /// <summary>
+    /// RC169 pure admission rule of one link (architecture 6.1, interfaces doc 6). Admission is decided by where the
+    /// bodies are, never by a timer:
+    ///  - entry: the first bot in line may enter the entry zone (staging run-up); the others queue behind it;
+    ///  - crossing: a bot may start Execute only when no other bot is crossing and every bot that crossed is
+    ///    <see cref="ExitClearanceMetres"/> past the settle point (the RC163 rule, same value); a Walk corridor lets
+    ///    the next one follow at <see cref="CorridorFollowSpacing"/> behind the previous one;
+    ///  - a bot body within <see cref="BlockedMetres"/> in front of the first in line extends the wait (RC163:
+    ///    blocked is not a failure).
+    /// </summary>
+    internal static class PortalAdmissionPolicy
+    {
+        internal const float ExitClearanceMetres = 1.0f;     // RC163 verified value
+        internal const float CorridorFollowSpacing = 1.5f;
+        internal const float BlockedMetres = 1.2f;
+
+        internal struct Occupant
+        {
+            public string BotId;
+            public PortalZone Zone;
+            public float PastSettleMetres;      // along the axis beyond the settle point (Exit)
+            public float AlongCorridor;         // along the axis from the staging point (Crossing)
+            public int Order;                   // arrival order in the line (lower = earlier)
+        }
+
+        internal struct Input
+        {
+            public EdgeClass Class;
+            public bool AllowsFollowSpacing;    // a Walk corridor (WalkThrough / PhysicalCorridor)
+            public List<Occupant> Occupants;    // every bot holding this link, the requester included
+            public string RequesterId;
+            public bool RequestCrossing;
+            public float BlockingBodyMetres;    // nearest other body ahead of the requester on the axis (inf: none)
+        }
+
+        internal static AdmissionResult Decide(in Input i, out int queueIndex)
+        {
+            queueIndex = QueueIndex(i.Occupants, i.RequesterId);
+            if (queueIndex > 0) return AdmissionResult.WaitForEntryZone;
+            if (!i.RequestCrossing) return AdmissionResult.Granted;
+            if (i.Occupants != null)
+                foreach (Occupant o in i.Occupants)
+                {
+                    if (o.BotId == i.RequesterId) continue;
+                    if (o.Zone == PortalZone.Crossing && !(i.AllowsFollowSpacing && o.AlongCorridor >= CorridorFollowSpacing))
+                        return AdmissionResult.WaitForExitClear;
+                    if (o.Zone == PortalZone.Exit && o.PastSettleMetres < ExitClearanceMetres && !i.AllowsFollowSpacing)
+                        return AdmissionResult.WaitForExitClear;
+                }
+            if (i.BlockingBodyMetres <= BlockedMetres) return AdmissionResult.WaitBodyBlocked;
+            return AdmissionResult.Granted;
+        }
+
+        /// <summary>Place in line among the bots still waiting to cross (Entry / None), by arrival order.</summary>
+        internal static int QueueIndex(List<Occupant> occupants, string requesterId)
+        {
+            if (occupants == null) return 0;
+            int mine = int.MaxValue;
+            foreach (Occupant o in occupants) if (o.BotId == requesterId) { mine = o.Order; break; }
+            if (mine == int.MaxValue) return 0;
+            int ahead = 0;
+            foreach (Occupant o in occupants)
+                if (o.BotId != requesterId && (o.Zone == PortalZone.Entry || o.Zone == PortalZone.None) && o.Order < mine) ahead++;
+            return ahead;
+        }
+
+        /// <summary>The body is clear of the link: this far past the settle point (then the holder leaves).</summary>
+        internal static bool Cleared(PortalZone zone, float pastSettleMetres) => zone == PortalZone.Exit && pastSettleMetres >= ExitClearanceMetres;
+    }
+
+    /// <summary>
+    /// RC169 per-link admission (interfaces doc 6, IPortalAdmission). Holds who is in line for each link and where
+    /// their bodies are; decisions are <see cref="PortalAdmissionPolicy"/>'s. Holders that stop reporting (bot gone,
+    /// agent reset) are dropped after <see cref="StaleSeconds"/>. Pure (string ids, no Unity), so the offline tests
+    /// drive it with 2-6 simulated bots.
+    /// </summary>
+    internal static class PortalAdmission
+    {
+        internal const float StaleSeconds = 2f;
+
+        private sealed class Holder
+        {
+            internal string BotId;
+            internal PortalZone Zone;
+            internal float Past, Along, LastReportAt, EnteredAt;
+            internal int Order;
+        }
+
+        private static readonly Dictionary<int, List<Holder>> Lines = new Dictionary<int, List<Holder>>();
+        private static readonly List<PortalAdmissionPolicy.Occupant> Scratch = new List<PortalAdmissionPolicy.Occupant>(8);
+        private static readonly List<int> Empty = new List<int>();
+        private static int order;
+        internal static int Granted, Waits, Dropped;
+        internal static readonly List<float> WaitSeconds = new List<float>();
+
+        internal static void Reset()
+        {
+            Lines.Clear();
+            order = 0;
+            Granted = Waits = Dropped = 0;
+            WaitSeconds.Clear();
+        }
+
+        internal static int HolderCount(int edgeId) => Lines.TryGetValue(edgeId, out var l) ? l.Count : 0;
+
+        /// <summary>Join (or stay in) the line of a link and ask to enter its entry zone.</summary>
+        internal static AdmissionResult RequestEntry(int edgeId, string botId, float now, out int queueIndex)
+        {
+            Holder h = Join(edgeId, botId, now);
+            var r = Decide(edgeId, botId, false, float.PositiveInfinity, EdgeClass.Walk, false, out queueIndex);
+            if (r != AdmissionResult.Granted) Waits++;
+            return r;
+        }
+
+        /// <summary>Ask to start Execute. Granted marks the holder as crossing at once (the next one waits).</summary>
+        internal static AdmissionResult RequestCrossing(int edgeId, string botId, EdgeClass edgeClass, bool followSpacing, float blockingBodyMetres, float now, out int queueIndex)
+        {
+            Holder h = Join(edgeId, botId, now);
+            var r = Decide(edgeId, botId, true, blockingBodyMetres, edgeClass, followSpacing, out queueIndex);
+            if (r == AdmissionResult.Granted)
+            {
+                if (h.Zone != PortalZone.Crossing) { Granted++; WaitSeconds.Add(Math.Max(0f, now - h.EnteredAt)); }
+                h.Zone = PortalZone.Crossing; h.Along = 0f; h.LastReportAt = now;
+            }
+            else Waits++;
+            return r;
+        }
+
+        /// <summary>Where the holder's body is now. A body 1 m past the settle point leaves the line.</summary>
+        internal static void ReportZone(int edgeId, string botId, PortalZone zone, float pastSettleMetres, float alongCorridor, float now)
+        {
+            if (!Lines.TryGetValue(edgeId, out var line)) return;
+            foreach (Holder h in line)
+            {
+                if (h.BotId != botId) continue;
+                if (zone != PortalZone.None) h.Zone = zone;
+                h.Past = pastSettleMetres; h.Along = alongCorridor; h.LastReportAt = now;
+                if (PortalAdmissionPolicy.Cleared(h.Zone, pastSettleMetres)) Leave(edgeId, botId, "cleared");
+                return;
+            }
+        }
+
+        internal static void Leave(int edgeId, string botId, string reason)
+        {
+            if (!Lines.TryGetValue(edgeId, out var line)) return;
+            line.RemoveAll(h => h.BotId == botId);
+            if (line.Count == 0) Lines.Remove(edgeId);
+        }
+
+        /// <summary>Leave every line this bot is in (agent reset, bot gone).</summary>
+        internal static void LeaveAll(string botId)
+        {
+            if (Lines.Count == 0) return;
+            Empty.Clear();
+            foreach (var kv in Lines) { kv.Value.RemoveAll(h => h.BotId == botId); if (kv.Value.Count == 0) Empty.Add(kv.Key); }
+            foreach (int id in Empty) Lines.Remove(id);
+        }
+
+        internal static bool Holds(int edgeId, string botId)
+        {
+            if (!Lines.TryGetValue(edgeId, out var line)) return false;
+            foreach (Holder h in line) if (h.BotId == botId) return true;
+            return false;
+        }
+
+        /// <summary>Drop holders that stopped reporting.</summary>
+        internal static void Tick(float now)
+        {
+            if (Lines.Count == 0) return;
+            Empty.Clear();
+            foreach (var kv in Lines)
+            {
+                int before = kv.Value.Count;
+                kv.Value.RemoveAll(h => now - h.LastReportAt > StaleSeconds);
+                Dropped += before - kv.Value.Count;
+                if (kv.Value.Count == 0) Empty.Add(kv.Key);
+            }
+            foreach (int id in Empty) Lines.Remove(id);
+        }
+
+        internal static float WaitP90()
+        {
+            if (WaitSeconds.Count == 0) return -1f;
+            var copy = new List<float>(WaitSeconds);
+            copy.Sort();
+            int i = (int)Math.Ceiling(0.9 * copy.Count) - 1;
+            return copy[Math.Max(0, Math.Min(copy.Count - 1, i))];
+        }
+
+        private static Holder Join(int edgeId, string botId, float now)
+        {
+            if (!Lines.TryGetValue(edgeId, out var line)) { line = new List<Holder>(4); Lines[edgeId] = line; }
+            foreach (Holder h in line) if (h.BotId == botId) { h.LastReportAt = now; return h; }
+            var n = new Holder { BotId = botId, Zone = PortalZone.Entry, LastReportAt = now, EnteredAt = now, Order = ++order };
+            line.Add(n);
+            return n;
+        }
+
+        private static AdmissionResult Decide(int edgeId, string botId, bool crossing, float blocking, EdgeClass c, bool followSpacing, out int queueIndex)
+        {
+            Scratch.Clear();
+            if (Lines.TryGetValue(edgeId, out var line))
+                foreach (Holder h in line)
+                    Scratch.Add(new PortalAdmissionPolicy.Occupant { BotId = h.BotId, Zone = h.Zone, PastSettleMetres = h.Past, AlongCorridor = h.Along, Order = h.Order });
+            var input = new PortalAdmissionPolicy.Input
+            {
+                Class = c, AllowsFollowSpacing = followSpacing, Occupants = Scratch, RequesterId = botId,
+                RequestCrossing = crossing, BlockingBodyMetres = blocking
+            };
+            return PortalAdmissionPolicy.Decide(input, out queueIndex);
+        }
+    }
+
+    /// <summary>
+    /// RC169 pure wait-spot geometry (architecture 6.2): the k-th spot is staging - axis x (1.2 + 1.0 k), staggered
+    /// left and right by 0.45 m (0.9 m between neighbours). The host checks each candidate (NavMesh, not in a link
+    /// lane, not near a drop) and tries a few more along the line before giving up.
+    /// </summary>
+    internal static class WaitSpotPolicy
+    {
+        internal const float FirstBackMetres = 1.2f;
+        internal const float SpacingMetres = 1.0f;
+        internal const float StaggerMetres = 0.45f;
+        internal const float LaneHalfWidth = 0.8f;
+        internal const float ArriveMetres = 0.5f;
+
+        internal static V3 Spot(V3 staging, V3 axisUnit, int k)
+        {
+            if (k < 0) k = 0;
+            V3 a = axisUnit.PlanarUnit;
+            float back = FirstBackMetres + SpacingMetres * k;
+            float side = (k % 2 == 0 ? 1f : -1f) * StaggerMetres;
+            var left = new V3(-a.Z, 0f, a.X);
+            return new V3(staging.X - a.X * back + left.X * side, staging.Y, staging.Z - a.Z * back + left.Z * side);
+        }
+
+        /// <summary>Is a point inside a link's lane: staging to 1 m past settle, within LaneHalfWidth of the axis?</summary>
+        internal static bool InsideLane(V3 p, V3 staging, V3 settle)
+        {
+            float dx = settle.X - staging.X, dz = settle.Z - staging.Z;
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-3f) return Math.Sqrt((p.X - staging.X) * (p.X - staging.X) + (p.Z - staging.Z) * (p.Z - staging.Z)) < LaneHalfWidth;
+            float ux = dx / len, uz = dz / len;
+            float rx = p.X - staging.X, rz = p.Z - staging.Z;
+            float along = rx * ux + rz * uz, lateral = Math.Abs(rx * -uz + rz * ux);
+            if (Math.Abs(p.Y - staging.Y) > 2.5f && Math.Abs(p.Y - settle.Y) > 2.5f) return false;
+            return along >= -0.2f && along <= len + PortalAdmissionPolicy.ExitClearanceMetres && lateral <= LaneHalfWidth;
+        }
+    }
+}

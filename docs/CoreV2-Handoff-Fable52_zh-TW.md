@@ -77,7 +77,7 @@
 ---
 
 ## 3. 環境與硬性限制
-- **遊戲與模組：** SPT AKI 4.1.6、PIT Fireteam 1.1.1（含 SAIN addon、Going Rogue）、SAIN 4.5.1、BigBrain 1.5.0、DrakiaXYZ-Waypoints 1.9.0（**會修改 NavMesh**）、ORBIT 3.1.0（Ghost Mode：遠距 Bot 不跑物理）、Fika 2.4.6（只做 host）、ABPS 2.1.0 SPT4.1.6 Port R4（使用者自行維護，含殭屍模式）、BlackDiv 1.3.1、RUAFComeHome 1.2.1、TacticalToaster UNTARGH 3.2.1、LootNet。QuestingBots 與 LootingBots **沒有安裝**。
+- **遊戲與模組：** SPT AKI 4.1.6、PIT Fireteam 1.1.1（含 SAIN addon、Going Rogue）、SAIN 4.5.1、BigBrain 1.5.0、DrakiaXYZ-Waypoints 1.9.0（**會修改 NavMesh**）、ORBIT 3.1.1（Ghost Mode：遠距 Bot 不跑物理）、Fika 2.4.6（只做 host）、ABPS 2.1.0 SPT4.1.6 Port R4（使用者自行維護，含殭屍模式）、BlackDiv 1.3.1、RUAFComeHome 1.2.1、TacticalToaster UNTARGH 3.2.1、LootNet。QuestingBots 與 LootingBots **沒有安裝**。
 - **ABPS R4 殭屍模式：**
   - server 端的 `ZombieSurvivalBotGenerateFilter_Patch`（`BotController.Generate` 的 prefix，`Priority.First`）會刪掉所有非 `infected*` 的生成請求；client 端有 despawn 和上限守衛。
   - 已和使用者確認：在 ABPS R4 新增小型豁免 API（`AbpsExternalExemptions.Register(profileId)`），讓 despawn 和上限跳過測試 Bot；生成則走 BT 自己的 server 路由（直接呼叫 SPT bot 產生服務，不經過 `BotController.Generate`）。
@@ -174,7 +174,7 @@
   - `QA/Analyze-RaidLog.py`：每局報告；`python -I QA/Analyze-RaidLog.py <log.jsonl>`
   - `src/CoreV2/`：MotionTelemetry、DiagnosticLevels、DiagnosticsSession、DebugOverlay、MovingLeaderFollow(Policy)、LocomotionCarry、TraversalRecoveryPolicy
 - **原始總體規劃：** `D:\Games\SIT_DIR\mod or addon builds\Claude\BotTraversal-RC159-分析與總體規劃_zh-TW.md`（第 6 節是修訂版；請審核並更新）
-- **第三方原始碼（zip）：** `D:\Games\SIT_DIR\mod or addon builds\Claude\`：`Assembly.zip`（Assembly-CSharp 反編譯碼）、`SPT-PitFireTeam-1.1.1.zip`、`ORBIT-3.1.0.zip`、`SPTQuestingBots-1.2.0.zip`、`SPT-LootingBots-1.8.0-spt-4.1.zip`、`botplacementsystem-csharp-2.1.0.zip`、`BlackDiv-1.3.1.zip`、`RUAFComeHome-1.2.1.zip`、`TacticalToasterUNTARGH-3.2.1.zip`、`spt-reflection.zip`；ABPS R4：`D:\Games\SIT_DIR\mod or addon builds\原檔\ABPS-2.1.0-SPT4.1.6-Source-Port-R4-BAT.zip`。解壓到暫存資料夾後再讀，不要在 repo 內解壓。
+- **第三方原始碼（zip）：** `D:\Games\SIT_DIR\mod or addon builds\Claude\`：`Assembly.zip`（Assembly-CSharp 反編譯碼）、`SPT-PitFireTeam-1.1.1.zip`、`ORBIT-3.1.1.zip`、`SPTQuestingBots-1.2.0.zip`、`SPT-LootingBots-1.8.0-spt-4.1.zip`、`botplacementsystem-csharp-2.1.0.zip`、`BlackDiv-1.3.1.zip`、`RUAFComeHome-1.2.1.zip`、`TacticalToasterUNTARGH-3.2.1.zip`、`spt-reflection.zip`；ABPS R4：`D:\Games\SIT_DIR\mod or addon builds\原檔\ABPS-2.1.0-SPT4.1.6-Source-Port-R4-BAT.zip`。解壓到暫存資料夾後再讀，不要在 repo 內解壓。
 - **實機 log：** `D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\plugins\BotTraversal\Data\Logs\`（RC163 局：`20261110-161227-926-bigmap-g2.jsonl`），以及 `BepInEx\LogOutput.log`
 - **學習資料：** 同資料夾下的 `Data\Learning\`（`bigmap.nativeproven.json` 等）
 

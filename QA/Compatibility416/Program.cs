@@ -34,6 +34,20 @@ foreach(var x in new[]{("BotData","_owner"),("BotMover","_allowTeleport"),("BotM
 Check(T(g,"BotMoverImpostor").BaseType.FullName=="BotMover","motion integrator retains BotMover ownership");
 Check(M(T(g,"BotMoverImpostor"),"OnMotionApplied","UnityEngine.CollisionFlags","UnityEngine.Vector3").Body.Instructions.Any(i=>i.Operand is IMethod m&&m.Name=="SetPlayerToNavMesh"),"motion integrator still contains guarded NavMesh projection");
 M(T(g,"EFT.MovementContext"),"CalculatePoseLevelValues","System.Single","UnityEngine.Vector3","System.Single","System.Boolean","System.Single&","UnityEngine.Vector3&");checks.Add("read-only native posture capsule formula signature");
+// RC169: installed ORBIT 3.1.1 - every member BT reaches by reflection (RC167 ORBIT target mode, RC168 test-bot exclusion).
+resolver.PreSearchPaths.Add(plugins+"/ORBIT");
+using var orbit=ModuleDefMD.Load(plugins+"/ORBIT/ORBIT.dll",new ModuleCreationOptions(ctx));
+var orbitPlugin=orbit.GetTypes().Single(t=>t.CustomAttributes.Any(a=>a.AttributeType.FullName=="BepInEx.BepInPlugin"));
+Check(orbitPlugin.CustomAttributes.Single(a=>a.AttributeType.FullName=="BepInEx.BepInPlugin").ConstructorArguments[2].Value.ToString()=="3.1.1","ORBIT plugin version 3.1.1");
+var orbitManager=T(orbit,"Orbit.Core.OrbitManager");
+Check(orbitManager.Fields.Any(f=>f.Name=="_botRoster"&&!f.IsStatic&&f.FieldType.FullName=="Orbit.Core.BotRoster"),"ORBIT OrbitManager._botRoster (BotRoster)");
+Check(orbitManager.Fields.Any(f=>f.Name=="MovementSystem"&&!f.IsStatic&&f.FieldType.FullName=="Orbit.Systems.MovementSystem"),"ORBIT OrbitManager.MovementSystem");
+Check(M(T(orbit,"Orbit.Core.BotRoster"),"GetAgent","EFT.BotOwner").ReturnType.FullName!="System.Void","ORBIT BotRoster.GetAgent(BotOwner)");
+var moveToByPath=T(orbit,"Orbit.Systems.MovementSystem").Methods.Single(m=>m.Name=="MoveToByPath");
+var urgency=moveToByPath.MethodSig.Params.Count==8?moveToByPath.MethodSig.Params[6].ToTypeDefOrRef().ResolveTypeDef():null;
+Check(!moveToByPath.IsStatic&&urgency!=null&&urgency.IsEnum&&urgency.Fields.Any(f=>f.Name=="Medium"),"ORBIT MovementSystem.MoveToByPath(agent, destination, pose, speed, prone, sprint, urgency.Medium, styledTravel)");
+var excludedRole=M(T(orbit,"Orbit.Brain.OrbitBrainLayer"),"IsExcludedRole","EFT.BotOwner");
+Check(excludedRole.IsStatic&&excludedRole.ReturnType.FullName=="System.Boolean","ORBIT OrbitBrainLayer.IsExcludedRole(BotOwner) static bool (test-bot exclusion postfix)");
 var missing=new List<string>();int resolved=0;
 foreach(var mr in module.GetMemberRefs()){
  string assembly=mr.DeclaringType.DefinitionAssembly?.Name??"";
@@ -43,5 +57,5 @@ foreach(var mr in module.GetMemberRefs()){
 }
 Check(missing.Count==0,"all direct game member references resolve against installed 4.1.6: "+string.Join(";",missing.Take(5)));
 string Hash(string p)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p)));
-File.WriteAllText(output,JsonSerializer.Serialize(new{passed=true,checks=checks.Count,cases=checks,gameMembersResolved=resolved,unresolvedGameMembers=missing,dllSha256=Hash(dll),nativeGameSha256=Hash(game+"/Assembly-CSharp.dll"),pitSha256=Hash(plugins+"/pitFireTeam/pitFireTeam.dll"),pitMvid=pit.Mvid,gameExecuted=false,physicsSimulated=false},new JsonSerializerOptions{WriteIndented=true}));
-Console.WriteLine($"PASS {checks.Count} installed SPT4.1.6/PIT1.1.1 metadata contracts; {resolved} game members resolved; no game method executed");
+File.WriteAllText(output,JsonSerializer.Serialize(new{passed=true,checks=checks.Count,cases=checks,gameMembersResolved=resolved,unresolvedGameMembers=missing,dllSha256=Hash(dll),nativeGameSha256=Hash(game+"/Assembly-CSharp.dll"),pitSha256=Hash(plugins+"/pitFireTeam/pitFireTeam.dll"),pitMvid=pit.Mvid,orbitSha256=Hash(plugins+"/ORBIT/ORBIT.dll"),gameExecuted=false,physicsSimulated=false},new JsonSerializerOptions{WriteIndented=true}));
+Console.WriteLine($"PASS {checks.Count} installed SPT4.1.6/PIT1.1.1/ORBIT3.1.1 metadata contracts; {resolved} game members resolved; no game method executed");

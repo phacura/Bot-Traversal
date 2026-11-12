@@ -1,0 +1,293 @@
+#nullable disable
+using System;
+using BotTraversal.CoreV2.Knowledge;
+
+namespace BotTraversal.CoreV2.Arbitration
+{
+    /// <summary>RC169: did the bot enter Execute before it failed (architecture 5.1 A / B)?</summary>
+    internal enum FailureClass { NoAttempt, Attempted }
+
+    internal enum FailureCause
+    {
+        // NoAttempt
+        ApproachStalled, AlignTimeout, QueueTimeout, EntryInvalid, BodyBlocked, ExecutorRefusedBegin,
+        // Attempted
+        ExecuteStalled, EngineRejected, FellShort, OffCourse, LandingInvalid
+    }
+
+    /// <summary>Where the body was when an attempted crossing failed.</summary>
+    internal enum BodySide { EntrySide, Middle, ExitSide }
+
+    internal enum RecoveryStep
+    {
+        None,
+        // NoAttempt
+        Restage, RetrySame, RouteAround, RescueSearch,
+        // Attempted
+        TreatAsPartial, UnstickToNearestEnd, RetryTransient, AlternateTemplate, ZeroShotRescue, ReturnAndRouteAround,
+        // last step
+        Teleport, ReleaseUnreachable
+    }
+
+    internal struct FailureReport
+    {
+        public FailureClass Class;
+        public FailureCause Cause;
+        public int EdgeId;
+        public BodySide Side;
+        public float At;
+        public string Detail;
+    }
+
+    /// <summary>
+    /// RC169 pure failure ladder (architecture 5.1, interfaces doc 7). Decides the next recovery step from the failure,
+    /// the step that just failed and preconditions the host measured. Every step whose precondition does not hold is
+    /// skipped (and named in SkippedBecause); every step's budget is cut to the time left before the final deadline
+    /// (failure + 8 s), and at the deadline the last step is chosen, so a ladder always ends in a definite result
+    /// (moving on a valid path again, teleported, or released with a cooldown) within 8 s. Offline-tested with a
+    /// simulated clock over every failure sequence.
+    /// </summary>
+    internal static class FailureLadder
+    {
+        internal const float GuaranteeSeconds = 8f;
+        internal const float RestageBackMetres = 1.0f;
+        internal const float RestageToleranceScale = 1.5f;
+        internal const float RouteAroundCooldownSeconds = 30f;
+        internal const float ReturnRouteCooldownSeconds = 120f;
+        internal const float UnreachableCooldownSeconds = 120f;
+        internal const float RescueMinSuccessEstimate = 0.6f;
+
+        internal struct Input
+        {
+            public FailureReport Failure;
+            public RecoveryStep Previous;
+            public bool PreviousSucceeded;
+            public float Now, FinalDeadline;
+            public bool IsFollower;                 // PIT follower: the last step teleports (Recovery)
+            public bool MayTeleport;                // RC169: test bots too - assisted, never a native success
+            public bool BodyOffNavMesh;             // the last step puts a stranded body back on the NavMesh
+            // preconditions (measured by the host)
+            public bool HasRoomToRestage, EntryStillValid, PathExistsWithoutEdge;
+            public bool HasAlternateTemplate, HasRescueCandidate, RescueAllowed;
+            public float RescueSuccessEstimate;
+            public bool CauseIsTransient, AlreadyRetried, AlreadyRestaged;
+            public bool SettleReachableOnNavMesh;
+            public EdgeClass EdgeClass;
+        }
+
+        internal struct Decision
+        {
+            public RecoveryStep Step;
+            public float BudgetSeconds;
+            public string SkippedBecause;          // "Restage:noRoom,RetrySame:alreadyRetried" ...
+            public bool Final;                      // the step is a definite result by itself
+            public bool Resolved;                   // the previous step succeeded: the ticket closes
+        }
+
+        private static readonly RecoveryStep[] NoAttemptOrder = { RecoveryStep.Restage, RecoveryStep.RetrySame, RecoveryStep.RouteAround, RecoveryStep.RescueSearch };
+        private static readonly RecoveryStep[] AttemptedOrder = { RecoveryStep.RetryTransient, RecoveryStep.AlternateTemplate, RecoveryStep.ZeroShotRescue, RecoveryStep.ReturnAndRouteAround };
+
+        internal static Decision Next(in Input i)
+        {
+            if (i.Previous != RecoveryStep.None && i.PreviousSucceeded)
+                return new Decision { Step = RecoveryStep.None, Resolved = true };
+            if (IsFinal(i.Previous))
+                return new Decision { Step = RecoveryStep.None, Resolved = true }; // a last step is a result by itself
+            float left = i.FinalDeadline - i.Now;
+            if (!(left > 0f)) return Last(i, "deadline");
+
+            string skipped = null;
+            if (i.Failure.Class == FailureClass.Attempted)
+            {
+                // Where the body is decides first (only for the first decision of the failure).
+                if (i.Previous == RecoveryStep.None)
+                {
+                    if (i.Failure.Side == BodySide.ExitSide)
+                    {
+                        if (i.SettleReachableOnNavMesh) return Step(RecoveryStep.TreatAsPartial, left, skipped);
+                        skipped = Add(skipped, RecoveryStep.TreatAsPartial, "settleUnreachable");
+                        return Step(RecoveryStep.UnstickToNearestEnd, left, skipped);
+                    }
+                    if (i.Failure.Side == BodySide.Middle) return Step(RecoveryStep.UnstickToNearestEnd, left, skipped);
+                }
+                else if (i.Previous == RecoveryStep.TreatAsPartial || i.Previous == RecoveryStep.UnstickToNearestEnd)
+                {
+                    // Still stranded between the ends after walking toward one: the last step puts it back.
+                    return Last(i, i.Previous + ":failed");
+                }
+                return Walk(i, AttemptedOrder, left, skipped);
+            }
+            return Walk(i, NoAttemptOrder, left, skipped);
+        }
+
+        private static Decision Walk(in Input i, RecoveryStep[] order, float left, string skipped)
+        {
+            int from = 0;
+            int at = Array.IndexOf(order, i.Previous);
+            if (at >= 0) from = at + 1;
+            for (int k = from; k < order.Length; k++)
+            {
+                string why = Precondition(i, order[k]);
+                if (why == null) return Step(order[k], left, skipped);
+                skipped = Add(skipped, order[k], why);
+            }
+            return Last(i, skipped);
+        }
+
+        /// <summary>Null when the step may run, otherwise why it is skipped.</summary>
+        internal static string Precondition(in Input i, RecoveryStep s)
+        {
+            switch (s)
+            {
+                case RecoveryStep.Restage:
+                    if (i.AlreadyRestaged) return "alreadyRestaged";
+                    if (!i.HasRoomToRestage) return "noRoomBehindStaging";
+                    if (!i.EntryStillValid) return "entryInvalid";
+                    return null;
+                case RecoveryStep.RetrySame:
+                case RecoveryStep.RetryTransient:
+                    if (i.AlreadyRetried) return "alreadyRetried";
+                    if (!i.EntryStillValid) return "entryInvalid";
+                    if (s == RecoveryStep.RetryTransient && !i.CauseIsTransient) return "notTransient";
+                    return null;
+                case RecoveryStep.RouteAround:
+                case RecoveryStep.ReturnAndRouteAround:
+                    return i.PathExistsWithoutEdge ? null : "noPathWithoutEdge";
+                case RecoveryStep.RescueSearch:
+                    if (!i.RescueAllowed) return "rescueNotAllowed";
+                    return i.HasRescueCandidate ? null : "noRescueCandidate";
+                case RecoveryStep.AlternateTemplate:
+                    return i.HasAlternateTemplate ? null : "noAlternateEdge";
+                case RecoveryStep.ZeroShotRescue:
+                    if (!i.RescueAllowed) return "rescueNotAllowed";
+                    if (i.EdgeClass != EdgeClass.Walk && i.EdgeClass != EdgeClass.VaultClimb) return "classNotRescuable";
+                    if (!i.HasRescueCandidate) return "noRescueCandidate";
+                    return i.RescueSuccessEstimate >= RescueMinSuccessEstimate ? null : "rescueEstimateLow";
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>Seconds a step may take (architecture 5.1); 0 = immediate.</summary>
+        internal static float StepBudget(RecoveryStep s)
+        {
+            switch (s)
+            {
+                case RecoveryStep.Restage: return 2f;
+                case RecoveryStep.RetrySame: return 3f;
+                case RecoveryStep.RescueSearch: return 2f;
+                case RecoveryStep.TreatAsPartial: return 1.5f;
+                case RecoveryStep.UnstickToNearestEnd: return 2f;
+                case RecoveryStep.RetryTransient: return 3f;
+                case RecoveryStep.AlternateTemplate: return 3f;
+                case RecoveryStep.ZeroShotRescue: return 3f;
+                case RecoveryStep.ReturnAndRouteAround: return 2f;
+                default: return 0f;     // RouteAround, Teleport, ReleaseUnreachable: immediate
+            }
+        }
+
+        /// <summary>Per-class link cooldown the step leaves behind for the bot (seconds).</summary>
+        internal static float CooldownSeconds(RecoveryStep s)
+        {
+            switch (s)
+            {
+                case RecoveryStep.RouteAround: return RouteAroundCooldownSeconds;
+                case RecoveryStep.ReturnAndRouteAround: return ReturnRouteCooldownSeconds;
+                case RecoveryStep.ReleaseUnreachable: return UnreachableCooldownSeconds;
+                case RecoveryStep.Teleport: return RouteAroundCooldownSeconds;
+                default: return 0f;
+            }
+        }
+
+        internal static bool IsFinal(RecoveryStep s) => s == RecoveryStep.Teleport || s == RecoveryStep.ReleaseUnreachable;
+
+        /// <summary>Steps that are a definite result as soon as they are applied (no budget to wait for).</summary>
+        internal static bool IsImmediate(RecoveryStep s) => StepBudget(s) <= 0f;
+
+        /// <summary>
+        /// The last step: a PIT follower is teleported (Recovery). Any other bot is released with "unreachable" and a
+        /// cooldown - unless its body is stranded off the NavMesh and it may be teleported (test bots), then it is put
+        /// back at the nearer end first.
+        /// </summary>
+        internal static RecoveryStep LastStep(bool isFollower, bool mayTeleport, bool bodyOffNavMesh)
+            => isFollower || (mayTeleport && bodyOffNavMesh) ? RecoveryStep.Teleport : RecoveryStep.ReleaseUnreachable;
+
+        /// <summary>Body side from the progress along the link (fraction 0..1) and, for a drop, whether it descended.</summary>
+        internal static BodySide SideOf(EdgeClass c, float fraction, bool descended, bool airborne)
+        {
+            if (float.IsNaN(fraction)) fraction = 0f;
+            if (c == EdgeClass.Drop)
+            {
+                if (airborne) return BodySide.Middle;
+                return descended ? BodySide.ExitSide : BodySide.EntrySide;
+            }
+            if (fraction <= 0.15f) return BodySide.EntrySide;
+            if (fraction >= 0.85f) return BodySide.ExitSide;
+            return BodySide.Middle;
+        }
+
+        internal static FailureClass ClassOf(FailureCause c)
+            => c == FailureCause.ApproachStalled || c == FailureCause.AlignTimeout || c == FailureCause.QueueTimeout ||
+               c == FailureCause.EntryInvalid || c == FailureCause.BodyBlocked || c == FailureCause.ExecutorRefusedBegin
+                ? FailureClass.NoAttempt : FailureClass.Attempted;
+
+        /// <summary>Executor / state-machine failure names to causes.</summary>
+        internal static FailureCause CauseOf(string reason)
+        {
+            string r = reason ?? string.Empty;
+            if (r.StartsWith("forced:", StringComparison.Ordinal) &&
+                Enum.TryParse(r.Substring(7), false, out FailureCause forced)) return forced;
+            switch (r)
+            {
+                case "approachTimeout":
+                case "approachStalled": return FailureCause.ApproachStalled;
+                case "queueTimeout":
+                case "queueStalled": return FailureCause.QueueTimeout;
+                case "entryInvalid":
+                case "leaseRefused": return FailureCause.EntryInvalid;
+                case "bodyBlocked": return FailureCause.BodyBlocked;
+                case "motionRejected": return FailureCause.EngineRejected;
+                case "lateralDrift": return FailureCause.OffCourse;
+                case "fellBelowCorridor":
+                case "landingInvalid":
+                case "airborneTimeout": return FailureCause.LandingInvalid;
+                case "fellShort": return FailureCause.FellShort;
+                default: return FailureCause.ExecuteStalled; // noProgress, executeTimeout, executorFailed
+            }
+        }
+
+        /// <summary>Causes worth one more try with the same action (blocked, engine refused the input).</summary>
+        internal static bool IsTransient(FailureCause c, bool blockedByBody)
+            => c == FailureCause.BodyBlocked || c == FailureCause.EngineRejected || (c == FailureCause.ExecuteStalled && blockedByBody);
+
+        private static Decision Step(RecoveryStep s, float left, string skipped)
+            => new Decision { Step = s, BudgetSeconds = Math.Min(StepBudget(s), left), SkippedBecause = skipped };
+
+        private static Decision Last(in Input i, string skipped)
+        {
+            RecoveryStep s = LastStep(i.IsFollower, i.MayTeleport, i.BodyOffNavMesh);
+            return new Decision { Step = s, BudgetSeconds = 0f, SkippedBecause = skipped, Final = true };
+        }
+
+        private static string Add(string list, RecoveryStep s, string why) => (list == null ? "" : list + ",") + s + ":" + why;
+    }
+
+    /// <summary>
+    /// RC169 recovery tickets (architecture 5.2): one ticket per bot; a new ticket voids the old one (generation).
+    /// A ticket is valid for 5 s from its issue and only while the goal it was computed for has not moved 5 m;
+    /// a stale ticket is re-issued from the current goal (never an old target). Pure - no Unity types.
+    /// </summary>
+    internal static class TicketPolicy
+    {
+        internal const float ValiditySeconds = 5f;
+        internal const float GoalMoveMetres = 5f;
+
+        internal static bool IsStale(float issuedAt, float now, V3 goalAtIssue, V3 goalNow)
+        {
+            if (now - issuedAt > ValiditySeconds) return true;
+            if (float.IsNaN(goalAtIssue.X) || float.IsNaN(goalNow.X)) return false;
+            V3 d = goalNow - goalAtIssue;
+            return Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z) > GoalMoveMetres;
+        }
+    }
+}

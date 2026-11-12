@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using EFT;
 using UnityEngine;
+using BotTraversal.CoreV2.Arbitration;
+using BotTraversal.CoreV2.Crowd;
 using BotTraversal.CoreV2.Host;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
@@ -19,6 +21,8 @@ namespace BotTraversal.CoreV2.Agent
     /// walks the corridor (WalkExecutor through MotionDriver, BotMover paused by the anti-snap patches), and
     /// hands the bot back by advancing the mover's corner index (or re-issuing the destination).
     /// PIT followers, ORBIT-driven bots and every other bot are untouched.
+    /// RC169: test bots also see the Drop links (DropDown, DropExecutor); a link held by another bot is queued for
+    /// (PortalAdmission, wait spots); every failure goes to the FailureArbiter (8-second guarantee).
     /// </summary>
     internal static class AgentHost
     {
@@ -32,6 +36,11 @@ namespace BotTraversal.CoreV2.Agent
 
         internal static int Started, Crossed, Failed, Detours, Reapproaches, RejoinTimeouts, Brakes, AdvanceCornerResumes, ReissueResumes;
         internal static int Relinks, RelinkMisses, SnapBacks;   // RC168d
+        internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
+        internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
+
+        /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas.</summary>
+        internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop);
         internal static readonly List<float> RejoinLatencies = new List<float>();
 
         internal static int Count => Agents.Count;
@@ -46,8 +55,22 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (orbitDriven || !LinksLive || !CoreSelector.IsV2(bot)) return 0;
             if (!TestBotTargets.Holds(bot)) return 0; // RC168e: links are bound to the bot's own F12 target run
-            if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && (a.FinishOnly || Time.time < a.WalkCooldownUntil)) return 0;
-            return 1 << LinkRules.AreaWalk;
+            int cooling = 0;
+            if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a))
+            {
+                if (a.FinishOnly) return 0;
+                cooling = ExecutorAreasMask & ~AreasOfClasses(a.UsableClassMask(Time.time));
+            }
+            // RC169: Walk and Drop (the classes with an executor), a class cooling down after a failure hidden.
+            return LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, cooling);
+        }
+
+        internal static int AreasOfClasses(int classMask)
+        {
+            int areas = 0;
+            foreach (EdgeClass c in new[] { EdgeClass.Walk, EdgeClass.Drop, EdgeClass.VaultClimb, EdgeClass.Jump })
+                if ((classMask & (1 << (int)c)) != 0) areas |= 1 << LinkRules.AreaOf(c);
+            return areas;
         }
 
         /// <summary>BotMover output is paused while an agent drives this bot (the five anti-snap patches).</summary>
@@ -64,9 +87,10 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool MayFollow(BotOwner bot, List<int> linkIds)
         {
             if (bot == null || linkIds == null || linkIds.Count == 0) return false;
-            if ((VisibleAreas(bot, false) & (1 << LinkRules.AreaWalk)) == 0) return false;
+            int visible = VisibleAreas(bot, false);
+            if (visible == 0) return false;
             foreach (int id in linkIds)
-                if (!PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e) || e.Class != EdgeClass.Walk) return false;
+                if (!PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e) || (visible & (1 << LinkRules.AreaOf(e.Class))) == 0) return false;
             return true;
         }
 
@@ -74,7 +98,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool CrossedByAgent(BotOwner bot, int edgeId, float now)
         {
             if (bot == null || Agents.Count == 0 || !Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a)) return false;
-            if (a.EdgeId == edgeId && (a.State == AgentState.Execute || a.State == AgentState.Exit || a.State == AgentState.Approach || a.State == AgentState.Rejoin)) return true;
+            if (a.EdgeId == edgeId && (a.State == AgentState.Execute || a.State == AgentState.Exit || a.State == AgentState.Approach || a.State == AgentState.Rejoin || a.State == AgentState.Recover)) return true;
             return a.LastCrossedEdge == edgeId && now - a.LastCrossedAt < 30f;
         }
 
@@ -142,6 +166,11 @@ namespace BotTraversal.CoreV2.Agent
         internal static string StateOf(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.State + (a.EdgeId >= 0 ? " #" + a.EdgeId : "") : null;
 
+        /// <summary>RC169: the agent holds this bot still on purpose (waiting in line, or a recovery step).</summary>
+        internal static bool Waits(BotOwner bot)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) &&
+               (a.State == AgentState.Queue || a.State == AgentState.Recover);
+
         internal static bool IsBusy(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle;
 
@@ -166,6 +195,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (!Agents.ContainsKey(bot.ProfileId)) Agents[bot.ProfileId] = new TraversalAgent(bot);
                 }
                 TickAgents(now, true);
+                PortalAdmission.Tick(now);     // RC169: holders that stopped reporting leave their lines
                 MotionDriver.Tick();
                 if (now >= nextSummaryAt) { nextSummaryAt = now + 60f; Summary(); }
             }
@@ -319,6 +349,11 @@ namespace BotTraversal.CoreV2.Agent
             MotionDriver.ResetRaid();
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
+            Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = 0;
+            ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
+            PortalAdmission.Reset();
+            FailureArbiter.Reset();
+            WaitSpotPlanner.ResetRaid();
             RejoinLatencies.Clear();
             lastTickAt = -10f;
             nextSummaryAt = 0f;
@@ -326,7 +361,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private static void Summary()
         {
-            if (Started == 0 && Failed == 0 && Faults == 0 && AgentFaults == 0) return;
+            if (Started == 0 && Failed == 0 && Faults == 0 && AgentFaults == 0 && Queued == 0 && ArbiterDecisions == 0) return;
             Runtime.WriteDiagnosticsV2Event("v2.agent.summary", null, new
             {
                 scope = CoreSelector.Scope.ToString(), agents = Agents.Count, started = Started, crossed = Crossed, failed = Failed,
@@ -336,8 +371,68 @@ namespace BotTraversal.CoreV2.Agent
                 zeroInputViolations = MotionDriver.ZeroInputViolations, carryFrames = MotionDriver.CarryFrames,
                 finishedAfterReset = FinishedAfterReset,
                 relinks = Relinks, relinkMisses = RelinkMisses, snapBacks = SnapBacks, faults = Faults, agentFaults = AgentFaults,
-                guardRefused = TestBotMotionGuard.Refused
+                guardRefused = TestBotMotionGuard.Refused,
+                // RC169
+                drops = DropsCrossed, partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
+                arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
+                admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
+                                  waitStops = WaitStops, cleared = LinesCleared, dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused }
             });
+        }
+
+        /// <summary>
+        /// RC169: the nearest other body in front of <paramref name="from"/> along <paramref name="direction"/> (planar,
+        /// within 0.7 m of the line, about the same floor), up to <paramref name="maxMetres"/>; +inf when none.
+        /// Every alive player counts (the player, PIT followers, bots).
+        /// </summary>
+        internal static float BodyAhead(BotOwner self, Vector3 from, Vector3 direction, float maxMetres)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 1e-4f) return float.PositiveInfinity;
+            direction.Normalize();
+            float best = float.PositiveInfinity;
+            try
+            {
+                var players = Comfort.Common.Singleton<GameWorld>.Instance?.AllAlivePlayersList;
+                if (players == null) return best;
+                Player me = self?.GetPlayer;
+                foreach (Player other in players)
+                {
+                    if (other == null || ReferenceEquals(other, me)) continue;
+                    Vector3 rel = other.Position - from;
+                    if (Mathf.Abs(rel.y) > 1.5f) continue;
+                    rel.y = 0f;
+                    float along = Vector3.Dot(rel, direction);
+                    if (along <= 0f || along > maxMetres) continue;
+                    float lateral = (rel - direction * along).magnitude;
+                    if (lateral <= 0.7f && along < best) best = along;
+                }
+            }
+            catch { }
+            return best;
+        }
+
+        /// <summary>RC169: planar distance of the nearest other body within <paramref name="radius"/> of a point; +inf when none.</summary>
+        internal static float BodyNear(BotOwner self, Vector3 point, float radius)
+        {
+            float best = float.PositiveInfinity;
+            try
+            {
+                var players = Comfort.Common.Singleton<GameWorld>.Instance?.AllAlivePlayersList;
+                if (players == null) return best;
+                Player me = self?.GetPlayer;
+                foreach (Player other in players)
+                {
+                    if (other == null || ReferenceEquals(other, me)) continue;
+                    Vector3 rel = other.Position - point;
+                    if (Mathf.Abs(rel.y) > 1.5f) continue;
+                    rel.y = 0f;
+                    float d = rel.magnitude;
+                    if (d <= radius && d < best) best = d;
+                }
+            }
+            catch { }
+            return best;
         }
 
         internal static float P90(List<float> values)
@@ -351,30 +446,35 @@ namespace BotTraversal.CoreV2.Agent
     }
 
     /// <summary>One agent per Core v2 bot. The decisions are AgentStateMachine's; this only wires them.</summary>
-    internal sealed class TraversalAgent
+    internal sealed partial class TraversalAgent
     {
         internal readonly BotOwner Bot;
         internal AgentState State = AgentState.Idle;
         internal float StateEnteredAt, DistanceAtStateEntry;
-        internal float WalkCooldownUntil;
+        /// <summary>RC169: per-class link cooldown (a link area can only be hidden from a bot as a whole class).</summary>
+        internal readonly float[] CooldownUntil = new float[4];
         internal int LastCrossedEdge = -1;
         internal float LastCrossedAt = -100f;
 
         // the crossing
         internal int EdgeId = -1;
         private TraversalEdge edge;
+        private EdgeClass edgeClass = EdgeClass.Walk;
         private AbstractBotPath path;
         private Vector3[] pathCorners;
         private int startIndex = -1;
         private Vector3 staging, settle;
         private Vector3? destination;
-        private float executeStartedAt = -1f, crossingStartedAt;
+        private float executeStartedAt = -1f, attemptStartedAt, crossingStartedAt;
         private int attempts;
         private string trigger;
         private readonly WalkExecutor exec = new WalkExecutor();
+        private readonly DropExecutor drop = new DropExecutor();      // RC169
         private MotionLease lease;
-        private readonly Dictionary<int, int> failuresByEdge = new Dictionary<int, int>();
         private bool detourAfterApproach;
+        private bool partial;                                         // RC169: finished by TreatAsPartial / unstick
+        private bool blockedNow;                                      // RC169: another body in front during Execute
+        private FailureCause? forced;                                 // RC169 test tool
 
         // rejoin
         private ResumeStrategy strategy;
@@ -394,6 +494,16 @@ namespace BotTraversal.CoreV2.Agent
         internal bool FinishOnly { get; private set; }
         internal bool HoldsBody => lease.Valid && AgentStateMachine.HoldsBody(State);
         internal int LeaseBotId => lease.Valid ? lease.BotInstanceId : 0;
+        private string Id => Bot.ProfileId ?? string.Empty;
+
+        /// <summary>RC169: link classes this agent may use now (executors exist for Walk and Drop), cooldowns removed.</summary>
+        internal int UsableClassMask(float now)
+        {
+            int mask = 0;
+            if (now >= CooldownUntil[(int)EdgeClass.Walk]) mask |= 1 << (int)EdgeClass.Walk;
+            if (now >= CooldownUntil[(int)EdgeClass.Drop]) mask |= 1 << (int)EdgeClass.Drop;
+            return mask;
+        }
 
         internal void BeginFinish(string reason, float now)
         {
@@ -401,9 +511,13 @@ namespace BotTraversal.CoreV2.Agent
             Runtime.WriteDiagnosticsV2Event("v2.agent.finishing", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, state = State.ToString(),
-                along = Math.Round(exec.Along, 2), corridor = Math.Round(exec.Length, 2), body = Body(), navMesh = Gap()
+                along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), body = Body(), navMesh = Gap()
             });
         }
+
+        private float Along => edgeClass == EdgeClass.Drop ? drop.Along : exec.Along;
+        private float Length => edgeClass == EdgeClass.Drop ? drop.Length : exec.Length;
+        private float Fraction => edgeClass == EdgeClass.Drop ? drop.Fraction : exec.Fraction;
 
         internal void Tick(float now)
         {
@@ -411,7 +525,7 @@ namespace BotTraversal.CoreV2.Agent
             Player player = Bot.GetPlayer;
             var input = new AgentStateMachine.Input
             {
-                State = State, Now = now, StateEnteredAt = StateEnteredAt, EdgeClass = EdgeClass.Walk,
+                State = State, Now = now, StateEnteredAt = StateEnteredAt, EdgeClass = edge != null ? edgeClass : EdgeClass.Walk,
                 LearnedDuration = edge != null ? edge.LearnedDuration : 1f,
                 CorridorLength = edge != null ? Planar(staging, settle) : 0f,
                 DistanceAtStateEntry = DistanceAtStateEntry,
@@ -422,6 +536,8 @@ namespace BotTraversal.CoreV2.Agent
             input.Grounded = grounded;
             input.GroundedStableFor = grounded ? now - groundedSince : 0f;
             float speed = PlanarSpeed(player);
+            TickPortal(now);                       // RC169: the body is reported to the link's line until 1 m past settle
+            if (TickTicket(now)) return;           // RC169: a recovery step ran out of time; the arbiter chose the next one
 
             switch (State)
             {
@@ -434,30 +550,56 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     break;
                 case AgentState.Tracking:
+                {
                     input.HasCrossing = EdgeId >= 0;
                     input.PathStillContainsCrossing = StillOnPath(out bool pastStaging);
                     input.MoverPastStaging = pastStaging;
                     input.DistanceToStaging = WalkPolicy.StagingDistance(Planar(Bot.Position, staging), Bot.Position.y - staging.y);
                     input.TakeoverRadius = WalkPolicy.TakeoverRadius(speed);
-                    break;
-                case AgentState.Approach:
-                {
-                    input.DistanceToStaging = Planar(Bot.Position, staging);
-                    Vector3 to = staging - Bot.Position;
-                    if (to.sqrMagnitude > 1e-4f) { MotionDriver.Move(lease, to); MotionDriver.Face(lease, to); }
+                    if (input.HasCrossing && input.PathStillContainsCrossing)
+                        AdmitTracking(ref input, now, pastStaging || input.DistanceToStaging <= input.TakeoverRadius);
                     break;
                 }
+                case AgentState.Queue:
+                    TickQueue(ref input, now);
+                    break;
+                case AgentState.Approach:
+                    TickApproach(ref input, now);
+                    break;
                 case AgentState.Execute:
                 {
-                    ExecutorStatus status = exec.Tick(player, now, out Vector3 dir);
+                    blockedNow = AgentHost.BodyAhead(Bot, Bot.Position, settle - staging, PortalAdmissionPolicy.BlockedMetres) <= PortalAdmissionPolicy.BlockedMetres;
+                    ExecutorStatus status;
+                    Vector3 dir;
+                    if (edgeClass == EdgeClass.Drop)
+                    {
+                        status = drop.Tick(player, now, blockedNow, out dir);
+                        input.ExecutorFailure = drop.FailureReason;
+                    }
+                    else
+                    {
+                        exec.BlockedByBody = blockedNow;
+                        status = exec.Tick(player, now, out dir);
+                        input.ExecutorFailure = exec.FailureReason;
+                    }
+                    // RC169 test tool: an armed attempted failure fires at its point of the crossing.
+                    if (forced.HasValue && status != ExecutorStatus.Failed &&
+                        TestFailureInjector.ShouldFire(forced.Value, edgeClass == EdgeClass.Drop, now - attemptStartedAt, Fraction,
+                            drop.Descended, drop.Phase == DropPhase.Landed, status == ExecutorStatus.Completed))
+                    {
+                        status = ExecutorStatus.Failed;
+                        input.ExecutorFailure = "forced:" + forced.Value;
+                        forced = null;
+                    }
                     input.Executor = status;
-                    input.ExecutorFailure = exec.FailureReason;
-                    if (status == ExecutorStatus.Running && !MotionDriver.Move(lease, dir))
+                    float minWalk = edgeClass == EdgeClass.Drop && grounded ? DropPolicy.WalkOffMinSpeed : 0.7f;
+                    if (status == ExecutorStatus.Running && !MotionDriver.Move(lease, dir, minWalk))
                     {
                         input.Executor = ExecutorStatus.Failed;
                         input.ExecutorFailure = "motionRejected";
                     }
                     else if (status == ExecutorStatus.Running) MotionDriver.Face(lease, dir);
+                    if (EdgeId >= 0) PortalAdmission.ReportZone(EdgeId, Id, PortalZone.Crossing, -Length, Along, now);
                     break;
                 }
                 case AgentState.Exit:
@@ -473,6 +615,9 @@ namespace BotTraversal.CoreV2.Agent
                         ApplyStrategy(WalkPolicy.NextResume(strategy), now);
                     input.ConsumerWroteInput = consumerWrote;
                     input.RejoinExhausted = rejoinExhausted;
+                    break;
+                case AgentState.Recover:
+                    input.RecoverActive = TickRecover(now);
                     break;
             }
 
@@ -495,14 +640,14 @@ namespace BotTraversal.CoreV2.Agent
 
         private bool Scan(float now)
         {
-            if (now < WalkCooldownUntil) return false;
+            int usable = UsableClassMask(now);
+            if (usable == 0) return false;
             if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) { lastScannedPath = null; return false; }
             if (ReferenceEquals(p, lastScannedPath) && index == lastScannedIndex) return false;
             lastScannedPath = p; lastScannedIndex = index;
-            int at = PrivateLinkPublisher.FindPair(corners, index, EdgeClass.Walk, out int id);
+            int at = PrivateLinkPublisher.FindPair(corners, index, usable, out int id);
             if (at < 0 || !PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e)) return false;
-            if (failuresByEdge.TryGetValue(id, out int n) && n >= 2 && now < WalkCooldownUntil) return false;
-            EdgeId = id; edge = e; path = p; pathCorners = corners; startIndex = at;
+            EdgeId = id; edge = e; edgeClass = e.Class; path = p; pathCorners = corners; startIndex = at;
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
             destination = BotMoverAdapter.Destination(Bot);
             attempts = 0; trigger = null; executeStartedAt = -1f; detourAfterApproach = false;
@@ -516,7 +661,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) return false;
             if (!ReferenceEquals(p, path) || !ReferenceEquals(corners, pathCorners))
             {
-                int at = PrivateLinkPublisher.FindPair(corners, index, EdgeClass.Walk, out int id);
+                int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
                 if (at < 0 || id != EdgeId) return false;
                 path = p; pathCorners = corners; startIndex = at;
                 destination = BotMoverAdapter.Destination(Bot) ?? destination;
@@ -538,24 +683,48 @@ namespace BotTraversal.CoreV2.Agent
                     crossingStartedAt = now;
                     Enter(AgentState.Tracking, now, Planar(Bot.Position, staging));
                     return;
+                case AgentState.Queue:
+                    EnterQueue(d.Reason, now);
+                    return;
+                case AgentState.Approach:
+                    // RC169: admitted from the line (the crossing is reserved for this bot).
+                    if (!EnsureLease(now)) return;
+                    Runtime.WriteDiagnosticsV2Event("v2.agent.admitted", Bot, new
+                    {
+                        edgeId = EdgeId, kind = edge?.Kind.ToString(), waited = Math.Round(now - queueEnteredAt, 2),
+                        distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2)
+                    });
+                    EnterApproach(now, null, 0f);
+                    return;
                 case AgentState.Execute:
-                    // Back at the staging point after a second failure: detour from the NavMesh, not mid-corridor.
-                    if (detourAfterApproach) { Detour(lastFailure ?? "returnedToStaging", now); return; }
-                    if (!lease.Valid && !MotionDriver.TryAcquire(Bot, this, out lease)) { Release("leaseRefused", now, false); return; }
-                    AgentHost.Suppress(Bot, true);
+                {
+                    // Back at the staging point after a failure: route around from the NavMesh, not mid-corridor.
+                    if (detourAfterApproach) { ReturnDetour(now); return; }
+                    if (!EnsureLease(now)) return;
+                    // RC169 test tool: an armed failure is taken at the takeover; a no-attempt one fires here.
+                    if (!forced.HasValue && TestBotRoster.IsTest(Bot) && TestFailureInjector.TryTake(out FailureCause f))
+                    {
+                        if (FailureLadder.ClassOf(f) == FailureClass.NoAttempt) { Failure("forced:" + f, now); return; }
+                        forced = f;
+                    }
                     attempts++;
                     trigger = d.Reason;
+                    attemptStartedAt = now;
                     if (executeStartedAt < 0f) { executeStartedAt = now; AgentHost.Started++; }
-                    exec.Begin(staging, settle, Bot.Position, now);
+                    if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, Bot.Position, now);
+                    else exec.Begin(staging, settle, Bot.Position, now);
+                    if (ticket.Valid) StepOutcome(true, "reExecuting", now);
                     Runtime.WriteDiagnosticsV2Event("v2.agent.crossing", Bot, new
                     {
-                        edgeId = EdgeId, kind = edge?.Kind.ToString(), attempt = attempts, trigger = d.Reason,
+                        edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), attempt = attempts, trigger = d.Reason,
                         distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), speed = Math.Round(speed, 2),
-                        corridor = Math.Round(exec.Length, 2), trackedSeconds = Math.Round(now - crossingStartedAt, 2),
+                        corridor = Math.Round(Length, 2), drop = edgeClass == EdgeClass.Drop ? Math.Round(staging.y - settle.y, 2) : 0,
+                        trackedSeconds = Math.Round(now - crossingStartedAt, 2), forced = forced?.ToString(),
                         staging = V(staging), settle = V(settle)
                     });
                     Enter(AgentState.Execute, now, Planar(Bot.Position, staging));
                     return;
+                }
                 case AgentState.Exit:
                     Enter(AgentState.Exit, now, 0f);
                     return;
@@ -573,12 +742,13 @@ namespace BotTraversal.CoreV2.Agent
                     rejoinStartedAt = now; consumerWrote = false; consumerWroteAt = -1f; rejoinExhausted = false; strategiesTried = string.Empty;
                     bool samePath = BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out _) &&
                                     ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners);
+                    if (ticket.Valid) StepOutcome(true, partial ? "partialSettled" : "settled", now);
                     Enter(AgentState.Rejoin, now, 0f);
                     ApplyStrategy(WalkPolicy.FirstResume(samePath, samePath, corners != null ? corners.Length : 0, startIndex + 1), now);
                     return;
                 case AgentState.Idle:
                     if (from == AgentState.Rejoin) { Crossed(d.Reason, now); return; }
-                    if (from == AgentState.Tracking && d.Reason == "pathChanged") { ClearCrossing(); Enter(AgentState.Idle, now, 0f); return; }
+                    if (from == AgentState.Tracking && d.Reason == "pathChanged") { LeavePortal("pathChanged"); ClearCrossing(); Enter(AgentState.Idle, now, 0f); return; }
                     Release(d.Reason, now, false);
                     return;
                 default:
@@ -630,89 +800,71 @@ namespace BotTraversal.CoreV2.Agent
         {
             float latency = consumerWrote ? consumerWroteAt - rejoinStartedAt : -1f;
             bool brake = WalkPolicy.IsBrake(speedBefore, minSpeed);
-            AgentHost.Crossed++;
+            if (partial) AgentHost.Partials++; else AgentHost.Crossed++;
+            if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (latency >= 0f) AgentHost.RejoinLatencies.Add(latency); else AgentHost.RejoinTimeouts++;
             if (brake) AgentHost.Brakes++;
             Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
             {
-                edgeId = EdgeId, kind = edge?.Kind.ToString(), outcome = "crossed", attempts,
+                edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = partial ? "partial" : "crossed", attempts,
                 seconds = Math.Round(rejoinStartedAt - executeStartedAt, 2), trigger,
                 rejoin = new { reason, strategies = strategiesTried, latency = Math.Round(latency, 3), speedBefore = Math.Round(speedBefore, 2), minSpeed = Math.Round(minSpeed, 2), brake },
                 walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips },
+                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2) } : null,
+                ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(),
                 relink = new { ok = relinked, gap = Math.Round(relinkGap, 2) }
             });
-            TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "crossed");
+            TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), partial ? "partial" : "crossed");
+            FailureArbiter.EndEpisode(Id);
+            portalLeaveBy = now + PortalHoldAfterCrossingSeconds;   // the line is held until the body is 1 m past settle
             ClearCrossing();
             Enter(AgentState.Idle, now, 0f);
         }
 
-        private string lastFailure;
-
         /// <summary>
-        /// RC168 ladder: the first failure re-approaches the staging point and walks the link again; the next one
-        /// walks back to the staging point (still on the NavMesh) and detours from there with the Walk links hidden.
+        /// RC169 route around (the arbiter's RouteAround / ReturnAndRouteAround / ReleaseUnreachable, and the last step
+        /// after a teleport): the link's class is hidden from this bot for the cooldown and the destination is issued
+        /// again on the plain NavMesh. Returns whether the bot has a route again.
         /// </summary>
-        private void Failure(string reason, float now)
+        private bool Detour(string reason, float now, float cooldownSeconds)
         {
-            if (reason == "approachTimeout") { Detour(lastFailure != null ? lastFailure + "+approachTimeout" : reason, now); return; }
-            failuresByEdge.TryGetValue(EdgeId, out int n);
-            failuresByEdge[EdgeId] = ++n;
-            lastFailure = reason;
-            // RC168b: an agent that only finishes after a reset never walks the link again: back to staging, detour.
-            bool reapproach = !FinishOnly && WalkPolicy.Ladder(n) == LadderStep.Reapproach;
-            bool returnFirst = !reapproach && lease.Valid && Planar(Bot.Position, staging) > AgentStateMachine.ApproachArriveMetres;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.failure", Bot, new
-            {
-                edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, attempt = attempts, failuresOnEdge = n,
-                ladder = reapproach && lease.Valid ? "reapproach" : returnFirst ? "returnThenDetour" : "detour",
-                along = Math.Round(exec.Along, 2), lateral = Math.Round(exec.Lateral, 2),
-                corridor = Math.Round(exec.Length, 2), body = Body()
-            });
-            if (lease.Valid && (reapproach || returnFirst))
-            {
-                if (reapproach) AgentHost.Reapproaches++;
-                detourAfterApproach = !reapproach;
-                Enter(AgentState.Approach, now, Planar(Bot.Position, staging));
-                return;
-            }
-            Detour(reason, now);
-        }
-
-        private void Detour(string reason, float now)
-        {
-            failuresByEdge.TryGetValue(EdgeId, out int n);
             AgentHost.Failed++;
             AgentHost.Detours++;
-            WalkCooldownUntil = now + (n >= 3 ? WalkPolicy.ReleaseCooldownSeconds : WalkPolicy.CooldownSeconds);
+            float until = now + cooldownSeconds;
+            if (CooldownUntil[(int)edgeClass] < until) CooldownUntil[(int)edgeClass] = until;
             if (lease.Valid && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d
             AgentHost.Suppress(Bot, false);
             if (lease.Valid) MotionDriver.Release(lease, false);
             lease = default(MotionLease);
+            LeavePortal("detour");
             Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
             {
-                edgeId = EdgeId, kind = edge?.Kind.ToString(), outcome = "failed", reason, attempts,
+                edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = "failed", reason, attempts,
                 seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1,
-                ladder = "detour", cooldownSeconds = Math.Round(WalkCooldownUntil - now, 0),
+                ladder = FailureArbiter.StepsOf(Id), cooldownSeconds = Math.Round(cooldownSeconds, 0),
                 walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips }
             });
-            TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "failed:" + reason);
+            if (EdgeId >= 0) TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "failed:" + reason);
             BotMoverAdapter.MarkNotMoving(Bot);
-            bool reissued = Reissue();   // Walk links are hidden now: a plain NavMesh route
+            bool reissued = Reissue();   // the link class is hidden now: a plain NavMesh route
             if (!reissued) Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason = "detourReissueFailed" });
             ClearCrossing();
             Enter(AgentState.Idle, now, 0f);
+            return reissued;
         }
 
         private void Release(string reason, float now, bool carry)
         {
-            bool held = lease.Valid || State == AgentState.Execute || State == AgentState.Exit || State == AgentState.Approach;
+            bool held = lease.Valid || State == AgentState.Execute || State == AgentState.Exit || State == AgentState.Approach || State == AgentState.Recover || State == AgentState.Queue;
             if (held && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d: no pull back to the pre-corridor link
             AgentHost.Suppress(Bot, false);
             if (lease.Valid) MotionDriver.Release(lease, carry);
             lease = default(MotionLease);
             if (EdgeId >= 0 || held)
                 Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason, state = State.ToString(), held, body = Body(), navMesh = Gap() });
+            if (ticket.Valid) FinishTicket("released:" + reason, now);
+            LeavePortal(reason);
             ClearCrossing();
             Enter(AgentState.Idle, now, 0f);
         }
@@ -721,6 +873,10 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (State != AgentState.Idle || lease.Valid) Release(reason, now, false);
             AgentHost.Suppress(Bot, false);
+            PortalAdmission.LeaveAll(Id);
+            portalEdge = -1;
+            FailureArbiter.EndEpisode(Id);
+            ticket = default(RecoveryTicket);
         }
 
         /// <summary>RC168d: after an exception: give back the lease and the suppression, nothing that reads the body.</summary>
@@ -730,6 +886,9 @@ namespace BotTraversal.CoreV2.Agent
             try { if (lease.Valid) MotionDriver.Release(lease, false); } catch { }
             lease = default(MotionLease);
             try { Runtime.WriteDiagnosticsV2Event("v2.agent.release", null, new { edgeId = EdgeId, reason, state = State.ToString(), held = true, dropped = true }); } catch { }
+            try { PortalAdmission.LeaveAll(Id); FailureArbiter.EndEpisode(Id); } catch { }
+            portalEdge = -1;
+            ticket = default(RecoveryTicket);
             ClearCrossing();
             snapWatchUntil = -1f;
             Enter(AgentState.Idle, now, 0f);
@@ -781,8 +940,12 @@ namespace BotTraversal.CoreV2.Agent
         private void ClearCrossing()
         {
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;
-            executeStartedAt = -1f; attempts = 0; detourAfterApproach = false; lastFailure = null;
+            executeStartedAt = -1f; attempts = 0; detourAfterApproach = false;
             lastScannedPath = null; lastScannedIndex = -2;
+            partial = false; forced = null; blockedNow = false;
+            approachVia = null; arriveMetres = 0f;
+            waitSpot = null; spotIndex = -1;
+            recoverTarget = null;
         }
 
         private void Enter(AgentState s, float now, float distance)
@@ -790,6 +953,14 @@ namespace BotTraversal.CoreV2.Agent
             State = s;
             StateEnteredAt = now;
             DistanceAtStateEntry = distance;
+        }
+
+        /// <summary>RC169: the agent holds the bot (lease, BotMover paused) - for Queue, Approach and recovery.</summary>
+        private bool EnsureLease(float now)
+        {
+            if (!lease.Valid && !MotionDriver.TryAcquire(Bot, this, out lease)) { Release("leaseRefused", now, false); return false; }
+            AgentHost.Suppress(Bot, true);
+            return true;
         }
 
         // ---------------- helpers ----------------

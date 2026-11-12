@@ -907,7 +907,67 @@ def agents_section(events, w, out):
         w('- Zero-input violations (target 0): %d' % len(violations))
         out['agents'] = {'crossed': len(done), 'failed': len(lost), 'rejoinP90': pct(lat, 0.9), 'brakes': brakes,
                          'zeroInputViolations': len(violations)}
+    rc169_section(events, w, out)
     w('')
+
+
+def rc169_section(events, w, out):
+    """RC169: DropDown crossings, the failure arbiter (8 s guarantee) and portal admission (queues)."""
+    agent_results = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.result']
+    decisions = [e['payload'] for e in events if e.get('eventType') == 'v2.arbiter.decision']
+    arbiter = [e['payload'] for e in events if e.get('eventType') == 'v2.arbiter.result']
+    queues = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.queue']
+    forced = [e['payload'] for e in events if e.get('eventType') == 'test.forceFailure']
+    if not (agent_results or decisions or arbiter or queues or forced):
+        return
+    w('')
+    w('### RC169: Drop, failure arbiter, admission')
+    by_cls = collections.defaultdict(lambda: collections.Counter())
+    for r in agent_results:
+        by_cls[r.get('cls') or 'Walk'][r.get('outcome')] += 1
+    for cls, c in sorted(by_cls.items()):
+        ok = c['crossed'] + c['partial']
+        n = ok + c['failed']
+        w('- %s crossings (target >= 20 at >= 95%%): %d crossed + %d partial, %d failed%s' % (
+            cls, c['crossed'], c['partial'], c['failed'], (' = %.0f%% success' % (100.0 * ok / n)) if n else ''))
+    drops = [r.get('drop') for r in agent_results if r.get('cls') == 'Drop' and r.get('drop')]
+    if drops:
+        w('- Drop falls: median %s m, airborne median %s s' % (fmt(pct([d.get('fall', 0) for d in drops], 0.5)), fmt(pct([d.get('airborne', 0) for d in drops], 0.5))))
+    if decisions or arbiter:
+        secs = [a.get('seconds', 0) for a in arbiter]
+        late = [a for a in arbiter if not a.get('withinGuarantee')]
+        w('- Arbiter: %d decisions, %d results; seconds to a result median %s, p90 %s, max %s; late (> 8 s, target 0): %d' % (
+            len(decisions), len(arbiter), fmt(pct(secs, 0.5)), fmt(pct(secs, 0.9)), fmt(max(secs) if secs else None), len(late)))
+        w('- Arbiter outcomes: %s' % ', '.join('%s %d' % kv for kv in collections.Counter(a.get('outcome') for a in arbiter).most_common(10)))
+        w('- Ladders: %s' % ', '.join('%s %d' % kv for kv in collections.Counter(a.get('ladder') for a in arbiter).most_common(8)))
+        skipped = collections.Counter()
+        for d in decisions:
+            for part in (d.get('skipped') or '').split(','):
+                if part:
+                    skipped[part] += 1
+        if skipped:
+            w('- Skipped steps: %s' % ', '.join('%s %d' % kv for kv in skipped.most_common(8)))
+        no_decision = [a for a in arbiter if not a.get('ladder')]
+        if no_decision:
+            w('- Results without a logged ladder (target 0): %d' % len(no_decision))
+    if forced:
+        forced_results = [a for a in arbiter if str((a.get('failure') or {}).get('detail') or '').startswith('forced')]
+        w('- Forced failures (target 10, each a result within 8 s): armed %d (%s); results %d, within 8 s %d' % (
+            len(forced), ', '.join('%s %d' % kv for kv in collections.Counter(f.get('cause') for f in forced).most_common()),
+            len(forced_results), sum(1 for a in forced_results if a.get('withinGuarantee'))))
+    summaries = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.summary']
+    adm = (summaries[-1].get('admission') if summaries else None) or {}
+    if queues or adm:
+        w('- Admission (4 bots in a row: wait p90 <= 3 s): queued %d, granted %s, wait p90 %s s over %s, wait stops %s, wait spots %s (refused %s), lines cleared %s, dropped %s' % (
+            len(queues), adm.get('granted'), adm.get('waitP90'), adm.get('waitSamples'), adm.get('waitStops'), adm.get('waitSpots'),
+            adm.get('waitSpotsRefused'), adm.get('cleared'), adm.get('dropped')))
+        w('- Queue reasons: %s' % ', '.join('%s %d' % kv for kv in collections.Counter(q.get('reason') for q in queues).most_common(6)))
+    out['rc169'] = {
+        'byClass': {k: dict(v) for k, v in by_cls.items()},
+        'arbiterDecisions': len(decisions), 'arbiterResults': len(arbiter),
+        'arbiterLate': sum(1 for a in arbiter if not a.get('withinGuarantee')),
+        'forcedArmed': len(forced), 'queued': len(queues), 'waitP90': adm.get('waitP90'),
+    }
 
 
 def attribution_key(a):
