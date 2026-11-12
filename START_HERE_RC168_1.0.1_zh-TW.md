@@ -2,6 +2,23 @@
 
 適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC167b 的全部內容（RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
 
+## RC168d：上坡走完又被拉回坡底；移除 Bot 後每幀例外
+
+**RC168c 實機（`20261112-163934-158-bigmap-g2`）：**
+- 上坡（#157，碎石坡）：Agent 接手並走完（`v2.agent.result` crossed，AdvanceCorner，交還 0.02 秒）。但同一筆記錄裡，身體已經在 (-39.04, -5.91, -14.47)，比起點還低、還後面，離終點 3.7 m。之後 Bot 在坡底來回 35 秒（走了 165 m，直線只有 10 m），也就是你看到的「一直鬼拉腳上不去」。
+- 原因：BotMover 會記住「上一次成功貼合 NavMesh 的位置」（`_prevSuccessLinkedFrom`）。Agent 走 link 時，BT 讓 BotMover 暫停，所以這個位置停在接手前的坡底。交還後的第一幀，`BotMover.method_12` 看到身體離那個位置超過 0.3 m，就把 Bot 放回那裡；貼合失敗時的傳送（`FindBetterPosition`）也以那個位置為準。之後 Bot 每次往坡上走，都又被拉回去。
+- 下坡：這幾次的路線都沒有經過 link（`test.result` 的 `edges` 是空的），全程是 BotMover 原生移動，Agent 沒有參與。最後的瞬移是原生移動器把身體貼回 NavMesh（`CastFromPos` 直接設定位置，或貼合失敗時傳送）。這版先加記錄量化，還沒有改原生移動。
+- 第一隻測試 Bot 被清除後，Agent 放手時讀了已經被銷毀的身體位置（RC168c 新增的記錄），丟出 NullReferenceException；例外處理的重設又讀同一個位置，Agent 永遠移除不掉，每幀重複 19,750 次，link 也被撤銷（`exception:NullReferenceException`）。
+
+**修正：**
+1. **交還前重新貼合（`BotMoverAdapter.Relink`）：** 交還的那一刻，把 BotMover 的「上一次成功貼合位置」設成身體旁最近的 NavMesh 點（2 m 內），同時更新貼合時間、`_linkedToNavmeshInitially`、`_lastGoodCastPoint`、`PositionOnWayInner`，清掉避讓偏移。寫入的欄位和 BotMover 自己成功貼合後寫的一樣。抓著身體時放手（`Release`）、從起點改走一般路徑（`Detour`）時也一樣做。
+2. **拉回偵測：** 交還後 2 秒內，身體一幀移動超過 1 m 就記錄 `v2.agent.snapBack`（從哪裡、到哪裡、是否往起點方向、有沒有重新貼合、BotMover 的貼合狀態）。目標 0。
+3. **所有測試 Bot 的瞬移記錄：** 測試目標執行期間，身體一幀移動超過 1 m 就記錄 `test.jump`（最多 8 筆，含高度差、BotMover 貼合狀態、與 NavMesh 的距離），`test.result` 加上 `jumps` 次數。沒有 Agent 的下坡也會記錄，下一局可以確認瞬移的來源。
+4. **例外不再擴散：** 記錄只透過安全讀取取得身體位置（Bot 或身體已銷毀就略過）。每個 Agent 的更新和重設各自包在 try 中，出錯只移除那一個 Agent（`v2.agent.release` dropped=true），其他照常；重設一定清空 Agent 表；同一個例外只記錄一次。`v2.agent.summary` 加上 `relinks`、`snapBacks`、`faults`、`agentFaults`。
+5. `Analyze-RaidLog.py` 會列出重新貼合比例、拉回次數、Agent 例外次數、一幀瞬移。
+
+**實測：** 同 RC168c 的位置。#157 上坡（坡下產生 Bot，目標設在坡頂後方）10 次以上，確認 Bot 走完後留在坡頂並繼續往目標走；再測反方向下坡 10 次。中途用清除鍵移除 Bot 一次，確認 LogOutput 沒有連續的例外。把 LogOutput.log 和 jsonl 給我，看 `v2.agent.snapBack`（目標 0）和 `test.jump` 的位置。
+
 ## RC168c：Bot 走 link 時停在通道中間、卡進地面
 
 **RC168b 實機（`20261112-155559-259-bigmap-g2`）：**

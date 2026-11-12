@@ -31,6 +31,7 @@ namespace BotTraversal.CoreV2.Agent
         private static string pendingReset;
 
         internal static int Started, Crossed, Failed, Detours, Reapproaches, RejoinTimeouts, Brakes, AdvanceCornerResumes, ReissueResumes;
+        internal static int Relinks, RelinkMisses, SnapBacks;   // RC168d
         internal static readonly List<float> RejoinLatencies = new List<float>();
 
         internal static int Count => Agents.Count;
@@ -118,11 +119,28 @@ namespace BotTraversal.CoreV2.Agent
             }
             catch (Exception ex)
             {
-                ticking = false;
-                pendingReset = null;
-                Core.Logger.LogWarning("[BT] Core v2 agents: " + ex);
-                ResetAll("exception:" + ex.GetType().Name, true);
+                Fault("[BT] Core v2 agents: ", ex);
             }
+        }
+
+        internal static int Faults;
+        private static string lastFaultStack;
+
+        /// <summary>
+        /// RC168d: an exception outside one agent's own tick. Hard reset, which can no longer throw (each agent
+        /// is released inside its own try and the table is cleared regardless), and the stack is logged once
+        /// per distinct one (RC168c raid: the same NullReferenceException 19,750 times, every frame).
+        /// </summary>
+        private static void Fault(string where, Exception ex)
+        {
+            ticking = false;
+            pendingReset = null;
+            pendingHard = false;
+            Faults++;
+            string stack = ex.ToString();
+            if (stack != lastFaultStack) { lastFaultStack = stack; Core.Logger.LogWarning(where + stack); }
+            try { ResetAll("exception:" + ex.GetType().Name, true); }
+            catch { Agents.Clear(); Suppressed.Clear(); }
         }
 
         /// <summary>
@@ -140,10 +158,7 @@ namespace BotTraversal.CoreV2.Agent
             }
             catch (Exception ex)
             {
-                ticking = false;
-                pendingReset = null;
-                Core.Logger.LogWarning("[BT] Core v2 agents (detached): " + ex);
-                ResetAll("exception:" + ex.GetType().Name, true);
+                Fault("[BT] Core v2 agents (detached): ", ex);
             }
             lastTickAt = -10f;
         }
@@ -155,16 +170,25 @@ namespace BotTraversal.CoreV2.Agent
             foreach (var kv in Agents)
             {
                 TraversalAgent a = kv.Value;
-                // A finishing agent keeps its bot even after the scope was switched off (it is no longer "v2").
-                if (a.Bot == null || a.Bot.IsDead || a.Bot.GetPlayer == null || (!a.FinishOnly && !CoreSelector.IsV2(a.Bot)))
+                // RC168d: one agent's exception removes that agent only (released in its own try); the rest tick on.
+                try
                 {
-                    a.Reset("botGone", now);
-                    Gone.Add(kv.Key);
-                    continue;
+                    // A finishing agent keeps its bot even after the scope was switched off (it is no longer "v2").
+                    if (!Alive(a.Bot) || (!a.FinishOnly && !CoreSelector.IsV2(a.Bot)))
+                    {
+                        a.Reset("botGone", now);
+                        Gone.Add(kv.Key);
+                        continue;
+                    }
+                    if (!live && !a.FinishOnly) continue;
+                    a.Tick(now);
+                    if (a.FinishOnly && a.State == AgentState.Idle) { a.Reset("finished", now); Gone.Add(kv.Key); FinishedAfterReset++; }
                 }
-                if (!live && !a.FinishOnly) continue;
-                a.Tick(now);
-                if (a.FinishOnly && a.State == AgentState.Idle) { a.Reset("finished", now); Gone.Add(kv.Key); FinishedAfterReset++; }
+                catch (Exception ex)
+                {
+                    AgentFault(a, ex, now);
+                    Gone.Add(kv.Key);
+                }
             }
             ticking = false;
             foreach (string id in Gone) Agents.Remove(id);
@@ -192,15 +216,18 @@ namespace BotTraversal.CoreV2.Agent
             foreach (var kv in Agents)
             {
                 TraversalAgent a = kv.Value;
-                bool alive = a.Bot != null && !a.Bot.IsDead && a.Bot.GetPlayer != null;
-                if (!hard && alive && (a.FinishOnly || a.HoldsBody))
+                try
                 {
-                    if (!a.FinishOnly) a.BeginFinish(reason, now);
-                    Keep.Add(kv);
-                    if (a.LeaseBotId != 0) KeepLeases.Add(a.LeaseBotId);
-                    continue;
+                    if (!hard && Alive(a.Bot) && (a.FinishOnly || a.HoldsBody))
+                    {
+                        if (!a.FinishOnly) a.BeginFinish(reason, now);
+                        Keep.Add(kv);
+                        if (a.LeaseBotId != 0) KeepLeases.Add(a.LeaseBotId);
+                        continue;
+                    }
+                    a.Reset(reason, now);
                 }
-                a.Reset(reason, now);
+                catch (Exception ex) { AgentFault(a, ex, now); } // RC168d: dropped, never kept
             }
             Agents.Clear();
             Suppressed.Clear();
@@ -213,12 +240,31 @@ namespace BotTraversal.CoreV2.Agent
             Keep.Clear();
         }
 
+        /// <summary>RC168d: alive and with a body (a removed bot's BotOwner can outlive its transform).</summary>
+        internal static bool Alive(BotOwner bot)
+        {
+            try { return bot != null && !bot.IsDead && bot.GetPlayer != null && bot.Transform != null && bot.Transform.Original != null; }
+            catch { return false; }
+        }
+
+        internal static int AgentFaults;
+
+        /// <summary>RC168d: one agent threw. Release what it holds without touching the body, log the stack once.</summary>
+        private static void AgentFault(TraversalAgent a, Exception ex, float now)
+        {
+            AgentFaults++;
+            string stack = ex.ToString();
+            if (stack != lastFaultStack) { lastFaultStack = stack; Core.Logger.LogWarning("[BT] Core v2 agent dropped: " + stack); }
+            try { a.Drop("exception:" + ex.GetType().Name, now); } catch { }
+        }
+
         internal static void ResetRaid()
         {
             ResetAll("raidReset", true);
             FinishedAfterReset = 0;
             MotionDriver.ResetRaid();
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
+            Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             RejoinLatencies.Clear();
             lastTickAt = -10f;
             nextSummaryAt = 0f;
@@ -226,7 +272,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private static void Summary()
         {
-            if (Started == 0 && Failed == 0) return;
+            if (Started == 0 && Failed == 0 && Faults == 0 && AgentFaults == 0) return;
             Runtime.WriteDiagnosticsV2Event("v2.agent.summary", null, new
             {
                 scope = CoreSelector.Scope.ToString(), agents = Agents.Count, started = Started, crossed = Crossed, failed = Failed,
@@ -235,6 +281,7 @@ namespace BotTraversal.CoreV2.Agent
                 rejoinP90 = Math.Round(P90(RejoinLatencies), 3), rejoinSamples = RejoinLatencies.Count,
                 zeroInputViolations = MotionDriver.ZeroInputViolations, carryFrames = MotionDriver.CarryFrames,
                 finishedAfterReset = FinishedAfterReset,
+                relinks = Relinks, relinkMisses = RelinkMisses, snapBacks = SnapBacks, faults = Faults, agentFaults = AgentFaults,
                 guardRefused = TestBotMotionGuard.Refused
             });
         }
@@ -279,6 +326,8 @@ namespace BotTraversal.CoreV2.Agent
         private ResumeStrategy strategy;
         private float rejoinStartedAt, strategyStartedAt, speedBefore, minSpeed, consumerWroteAt;
         private bool consumerWrote, rejoinExhausted;
+        private bool relinked;          // RC168d
+        private float relinkGap = -1f;
         private string strategiesTried;
 
         private float groundedSince = -1f, nextScanAt;
@@ -298,12 +347,13 @@ namespace BotTraversal.CoreV2.Agent
             Runtime.WriteDiagnosticsV2Event("v2.agent.finishing", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, state = State.ToString(),
-                along = Math.Round(exec.Along, 2), corridor = Math.Round(exec.Length, 2), body = V(Bot.Position), navMesh = NavGap(Bot.Position)
+                along = Math.Round(exec.Along, 2), corridor = Math.Round(exec.Length, 2), body = Body(), navMesh = Gap()
             });
         }
 
         internal void Tick(float now)
         {
+            WatchSnap(now);
             Player player = Bot.GetPlayer;
             var input = new AgentStateMachine.Input
             {
@@ -458,9 +508,14 @@ namespace BotTraversal.CoreV2.Agent
                 case AgentState.Rejoin:
                     speedBefore = speed; minSpeed = speed;
                     LastCrossedEdge = EdgeId; LastCrossedAt = now;
+                    // RC168d: re-anchor BotMover at the body first, or its first frame back pulls the bot to the
+                    // point before the corridor (method_12 / FindBetterPosition use the stale link).
+                    relinked = BotMoverAdapter.Relink(Bot, out relinkGap);
+                    if (relinked) AgentHost.Relinks++; else AgentHost.RelinkMisses++;
                     AgentHost.Suppress(Bot, false);
                     MotionDriver.Release(lease, true);
                     lease = default(MotionLease);
+                    BeginSnapWatch(now, relinked, relinkGap);
                     rejoinStartedAt = now; consumerWrote = false; consumerWroteAt = -1f; rejoinExhausted = false; strategiesTried = string.Empty;
                     bool samePath = BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out _) &&
                                     ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners);
@@ -530,7 +585,8 @@ namespace BotTraversal.CoreV2.Agent
                 seconds = Math.Round(rejoinStartedAt - executeStartedAt, 2), trigger,
                 rejoin = new { reason, strategies = strategiesTried, latency = Math.Round(latency, 3), speedBefore = Math.Round(speedBefore, 2), minSpeed = Math.Round(minSpeed, 2), brake },
                 walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips },
-                finishOnly = FinishOnly, body = V(Bot.Position), navMesh = NavGap(Bot.Position)
+                finishOnly = FinishOnly, body = Body(), navMesh = Gap(),
+                relink = new { ok = relinked, gap = Math.Round(relinkGap, 2) }
             });
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "crossed");
             ClearCrossing();
@@ -557,7 +613,7 @@ namespace BotTraversal.CoreV2.Agent
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, attempt = attempts, failuresOnEdge = n,
                 ladder = reapproach && lease.Valid ? "reapproach" : returnFirst ? "returnThenDetour" : "detour",
                 along = Math.Round(exec.Along, 2), lateral = Math.Round(exec.Lateral, 2),
-                corridor = Math.Round(exec.Length, 2), body = V(Bot.Position)
+                corridor = Math.Round(exec.Length, 2), body = Body()
             });
             if (lease.Valid && (reapproach || returnFirst))
             {
@@ -575,6 +631,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentHost.Failed++;
             AgentHost.Detours++;
             WalkCooldownUntil = now + (n >= 3 ? WalkPolicy.ReleaseCooldownSeconds : WalkPolicy.CooldownSeconds);
+            if (lease.Valid && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d
             AgentHost.Suppress(Bot, false);
             if (lease.Valid) MotionDriver.Release(lease, false);
             lease = default(MotionLease);
@@ -596,11 +653,12 @@ namespace BotTraversal.CoreV2.Agent
         private void Release(string reason, float now, bool carry)
         {
             bool held = lease.Valid || State == AgentState.Execute || State == AgentState.Exit || State == AgentState.Approach;
+            if (held && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d: no pull back to the pre-corridor link
             AgentHost.Suppress(Bot, false);
             if (lease.Valid) MotionDriver.Release(lease, carry);
             lease = default(MotionLease);
             if (EdgeId >= 0 || held)
-                Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason, state = State.ToString(), held, body = V(Bot.Position), navMesh = NavGap(Bot.Position) });
+                Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason, state = State.ToString(), held, body = Body(), navMesh = Gap() });
             ClearCrossing();
             Enter(AgentState.Idle, now, 0f);
         }
@@ -609,6 +667,61 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (State != AgentState.Idle || lease.Valid) Release(reason, now, false);
             AgentHost.Suppress(Bot, false);
+        }
+
+        /// <summary>RC168d: after an exception: give back the lease and the suppression, nothing that reads the body.</summary>
+        internal void Drop(string reason, float now)
+        {
+            try { AgentHost.Suppress(Bot, false); } catch { }
+            try { if (lease.Valid) MotionDriver.Release(lease, false); } catch { }
+            lease = default(MotionLease);
+            try { Runtime.WriteDiagnosticsV2Event("v2.agent.release", null, new { edgeId = EdgeId, reason, state = State.ToString(), held = true, dropped = true }); } catch { }
+            ClearCrossing();
+            snapWatchUntil = -1f;
+            Enter(AgentState.Idle, now, 0f);
+        }
+
+        // ---------------- RC168d: snap-back watch ----------------
+
+        internal const float SnapWatchSeconds = 2f;
+        internal const float SnapJumpMetres = 1f;
+        private float snapWatchUntil = -1f, handoverAt;
+        private Vector3 snapLast, snapSettle, snapStaging;
+        private int snapEdge = -1;
+        private bool snapRelinked;
+        private float snapRelinkGap;
+
+        /// <summary>
+        /// For SnapWatchSeconds after a handover, a one-tick jump of more than SnapJumpMetres (no bot walks 1 m
+        /// in a frame) is a snap by BotMover; logged with where it went and BotMover's link state.
+        /// </summary>
+        internal void WatchSnap(float now)
+        {
+            if (snapWatchUntil < 0f) return;
+            if (now > snapWatchUntil || !BotMoverAdapter.TryPosition(Bot, out Vector3 p)) { snapWatchUntil = -1f; return; }
+            float jump = Vector3.Distance(p, snapLast);
+            if (jump > SnapJumpMetres)
+            {
+                AgentHost.SnapBacks++;
+                bool backToStaging = Planar(p, snapStaging) < Planar(snapLast, snapStaging) && Planar(p, snapSettle) > Planar(snapLast, snapSettle);
+                Runtime.WriteDiagnosticsV2Event("v2.agent.snapBack", Bot, new
+                {
+                    edgeId = snapEdge, from = V(snapLast), to = V(p), jump = Math.Round(jump, 2), towardStaging = backToStaging,
+                    sinceHandover = Math.Round(now - handoverAt, 2), relinked = snapRelinked, relinkGap = Math.Round(snapRelinkGap, 2),
+                    mover = BotMoverAdapter.LinkState(Bot), navMesh = NavGap(p)
+                });
+                snapWatchUntil = -1f;
+                return;
+            }
+            snapLast = p;
+        }
+
+        private void BeginSnapWatch(float now, bool relinked, float gap)
+        {
+            if (!BotMoverAdapter.TryPosition(Bot, out Vector3 p)) return;
+            snapLast = p; snapSettle = settle; snapStaging = staging; snapEdge = EdgeId;
+            snapRelinked = relinked; snapRelinkGap = gap; handoverAt = now;
+            snapWatchUntil = now + SnapWatchSeconds;
         }
 
         private void ClearCrossing()
@@ -638,6 +751,9 @@ namespace BotTraversal.CoreV2.Agent
 
         private static object V(Vector3 v) => new { x = Math.Round(v.x, 2), y = Math.Round(v.y, 2), z = Math.Round(v.z, 2) };
 
+        // RC168d: diagnostics never read a destroyed body (RC168c: Release threw on a removed bot every frame).
+        private object Body() => BotMoverAdapter.TryPosition(Bot, out Vector3 p) ? V(p) : null;
+        private object Gap() => BotMoverAdapter.TryPosition(Bot, out Vector3 p) ? NavGap(p) : null;
         /// <summary>RC168b diagnostics: where the nearest NavMesh is relative to the body (dy &gt; 0: body above it).</summary>
         private static object NavGap(Vector3 body)
         {

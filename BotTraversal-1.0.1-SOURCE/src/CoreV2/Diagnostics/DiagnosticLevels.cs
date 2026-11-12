@@ -34,9 +34,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             "capabilityNoAttemptStaging", "capabilityNoAttemptReleasedToFollow", "capabilityWalkThroughWallSlide", "capabilityWalkThroughInitialOverlapIgnored",
             "capabilityPortalQueueHeadClearedEarly", "capabilityPortalQueueHeadBodyBlocked", "capabilityReleasedFollowStuckTeleport", "capabilityReleasedFollowRecovered", "motion.carry",
             "v2.watchdog", "v2.watchdog.cleared", "navlink.probe", "perf.frame", "link.gate.stats",
-            "yield.start", "yield.end", "yield.noSpot", "yield.playerBlocked", "yield.contact", "yield.contactFollowers", "yield.group", "yield.rest", "test.spawn", "test.target", "test.result", "test.clear", "test.linkHint", "test.hostility",
+            "yield.start", "yield.end", "yield.noSpot", "yield.playerBlocked", "yield.contact", "yield.contactFollowers", "yield.group", "yield.rest", "test.spawn", "test.target", "test.result", "test.clear", "test.linkHint", "test.hostility", "test.jump",
             "link.import", "link.validate", "link.publish", "link.revoke", "link.leak", "link.shadow", "link.shadow.summary", "navmesh.agents",
-            "v2.agent.crossing", "v2.agent.result", "v2.agent.failure", "v2.agent.release", "v2.agent.finishing", "v2.agent.summary", "v2.zeroInput.violation"
+            "v2.agent.crossing", "v2.agent.result", "v2.agent.failure", "v2.agent.release", "v2.agent.finishing", "v2.agent.snapBack", "v2.agent.summary", "v2.zeroInput.violation"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

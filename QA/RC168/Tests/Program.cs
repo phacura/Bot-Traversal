@@ -292,14 +292,89 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
         "the exemption is limited to Core v2 bots and Walk links (every other bot is still checked)");
     Check(host.Contains("(a.FinishOnly || a.HoldsBody)") && host.Contains("a.BeginFinish(reason, now)") && host.Contains("MotionDriver.ReleaseAllExcept(KeepLeases)"),
         "a soft reset keeps an agent that holds a bot in a corridor, with its lease, until the crossing ends");
-    Check(host.Contains("ResetAll(\"raidReset\", true)") && Regex.Matches(host, @"ResetAll\(""exception:"" \+ ex\.GetType\(\)\.Name, true\)").Count == 2,
+    // Pin migrated in RC168d: both exception paths go through Fault(), which does the one hard reset.
+    Check(host.Contains("ResetAll(\"raidReset\", true)") && Regex.Matches(host, @"ResetAll\(""exception:"" \+ ex\.GetType\(\)\.Name, true\)").Count == 1 &&
+          Regex.Matches(host, @"Fault\(""\[BT\] Core v2 agents[^""]*"", ex\)").Count == 2,
         "raid end and exceptions are hard resets (release at once)");
     Check(host.Contains("a.FinishOnly || Time.time < a.WalkCooldownUntil"), "a finishing agent's re-issued route never sees links");
     Check(host.Contains("bool reapproach = !FinishOnly &&"), "a finishing agent never walks the link a second time");
     Check(host.Contains("(!a.FinishOnly && !CoreSelector.IsV2(a.Bot))"), "switching the scope off does not drop a bot mid-corridor");
     Check(Regex.Matches(plugin, @"AgentHost\.TickDetached\(Time\.time\)").Count == 2,
         "with no followers or traversal off, a held crossing is still walked to its end");
-    Check(host.Contains("navMesh = NavGap(Bot.Position)"), "release and result events record the body's offset from the NavMesh");
+    // Pin migrated in RC168d: the same offset, read through the guarded Gap() (never a destroyed body).
+    Check(Regex.Matches(host, @"body = Body\(\), navMesh = Gap\(\)").Count >= 3 && host.Contains("private object Gap() => BotMoverAdapter.TryPosition(Bot, out Vector3 p) ? NavGap(p) : null;"),
+        "release and result events record the body's offset from the NavMesh");
+}
+
+// ---------- RC168d: uphill snap-back and the NullReferenceException flood (raid 20261112-163934 bigmap) ----------
+{
+    // #157 was crossed uphill (result "crossed", AdvanceCorner, 0.02 s) but the body was already 3.7 m back below
+    // the staging point: BotMover.method_12 restored its pre-corridor link (_prevSuccessLinkedFrom). Later a removed
+    // test bot's Release read Bot.Position on a destroyed transform: 19,750 exceptions, every frame, links revoked.
+    string host = File.ReadAllText(Path.Combine(agentDir, "AgentHost.cs"));
+    string adapter = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Routing", "BotMoverAdapter.cs"));
+    string targets = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "TestTools", "TestBotTargets.cs"));
+    string levels = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Diagnostics", "DiagnosticLevels.cs"));
+
+    string Method(string src, string signature)
+    {
+        int at = src.IndexOf(signature, StringComparison.Ordinal);
+        if (at < 0) throw new Exception("FAIL method not found: " + signature);
+        int open = src.IndexOf('{', at), depth = 0;
+        for (int k = open; k < src.Length; k++)
+        {
+            if (src[k] == '{') depth++;
+            else if (src[k] == '}' && --depth == 0) return src.Substring(at, k - at + 1);
+        }
+        throw new Exception("FAIL unbalanced: " + signature);
+    }
+
+    // relink on handover
+    Check(Regex.IsMatch(host, @"relinked = BotMoverAdapter\.Relink\(Bot, out relinkGap\);[\s\S]{0,200}AgentHost\.Suppress\(Bot, false\);\s*MotionDriver\.Release\(lease, true\);"),
+        "Rejoin re-anchors BotMover at the body before the anti-snap patches stop skipping it");
+    string relink = Method(adapter, "internal static bool Relink(BotOwner bot, out float gap)");
+    foreach (string write in new[] { "m._prevSuccessLinkedFrom = hit.position;", "m._prevPosLinkedTime = now;", "m._linkedToNavmeshInitially = true;",
+                                     "m._lastGoodCastPoint = hit.position;", "m._lastGoodCastPointTime = now;", "m._allowTeleport = false;", "m.PositionOnWayInner = body;" })
+        Check(relink.Contains(write), "Relink writes " + write + " (what BotMover writes after a good SetPlayerToNavMesh)");
+    Check(relink.Contains("NavMesh.SamplePosition(body, out UnityEngine.AI.NavMeshHit hit, RelinkRadius,") && BotTraversal.CoreV2.Routing.BotMoverAdapter.RelinkRadius <= 2f,
+        "the new link is the nearest NavMesh point within 2 m of the body (a failed cast can only teleport next to the body)");
+    Check(Regex.IsMatch(Method(host, "private void Release(string reason, float now, bool carry)"), @"if \(held && AgentHost\.Alive\(Bot\)\) BotMoverAdapter\.Relink\(Bot, out _\);"),
+        "a release that held the body also re-anchors BotMover");
+    Check(Regex.IsMatch(Method(host, "private void Detour(string reason, float now)"), @"if \(lease\.Valid && AgentHost\.Alive\(Bot\)\) BotMoverAdapter\.Relink\(Bot, out _\);"),
+        "a detour from the staging point re-anchors BotMover before the re-issued route");
+    Check(relink.Contains("if (m == null || !TryPosition(bot, out Vector3 body)) return false;") && relink.Contains("catch { return false; }"),
+        "Relink does nothing for a missing or destroyed bot");
+
+    // snap-back watch
+    Check(TraversalAgent.SnapJumpMetres == 1f && TraversalAgent.SnapWatchSeconds >= 1.5f, "a one-tick jump over 1 m within 2 s of a handover is logged as v2.agent.snapBack");
+    Check(Method(host, "internal void Tick(float now)").Contains("WatchSnap(now);") && host.Contains("BeginSnapWatch(now, relinked, relinkGap);"),
+        "the watch starts at the handover and runs in every agent tick");
+    Check(levels.Contains("\"v2.agent.snapBack\"") && levels.Contains("\"test.jump\""), "snapBack and test.jump are summary events");
+    Check(targets.Contains("WatchJump(r, p, now);") && BotTraversal.CoreV2.TestTools.TestBotTargets.JumpMetres == 1f &&
+          BotTraversal.CoreV2.TestTools.TestBotTargets.JumpMaxTickSeconds <= 0.25f && targets.Contains("jumps = r.Jumps"),
+        "every test run logs one-tick jumps (BotMover snaps) with BotMover's link state, also without an agent");
+
+    // never read a destroyed body
+    Check(!host.Contains("V(Bot.Position)") && !host.Contains("NavGap(Bot.Position)"), "agent diagnostics never read Bot.Position directly");
+    foreach (string sig in new[] { "private void Release(string reason, float now, bool carry)", "internal void BeginFinish(string reason, float now)",
+                                   "private void Crossed(string reason, float now)", "internal void Drop(string reason, float now)", "internal void Reset(string reason, float now)" })
+        Check(!Method(host, sig).Contains("Bot.Position"), sig + " never reads Bot.Position");
+    Check(Method(host, "internal static bool Alive(BotOwner bot)").Contains("bot.Transform.Original != null"), "a bot whose transform is destroyed is not alive");
+    Check(Method(adapter, "internal static bool TryPosition(BotOwner bot, out Vector3 position)").Contains("catch { return false; }"), "TryPosition swallows a destroyed transform");
+    Check(!Method(targets, "private static void Finish(string id, Run r, string outcome, float now)").Contains("r.Bot.Position"), "test.result never reads a destroyed body");
+
+    // one agent cannot take the loop down
+    string tick = Method(host, "private static void TickAgents(float now, bool live)");
+    Check(Regex.IsMatch(tick, @"try\s*\{[\s\S]*a\.Tick\(now\);[\s\S]*\}\s*catch \(Exception ex\)\s*\{\s*AgentFault\(a, ex, now\);\s*Gone\.Add\(kv\.Key\);"),
+        "an agent that throws is dropped alone; the others keep ticking");
+    string reset = Method(host, "internal static void ResetAll(string reason, bool hard)");
+    Check(Regex.IsMatch(reset, @"catch \(Exception ex\) \{ AgentFault\(a, ex, now\); \}") && reset.IndexOf("Agents.Clear();") > reset.IndexOf("AgentFault"),
+        "a reset always clears the agent table, even when an agent throws");
+    string fault = Method(host, "private static void Fault(string where, Exception ex)");
+    Check(fault.Contains("if (stack != lastFaultStack)") && fault.Contains("catch { Agents.Clear(); Suppressed.Clear(); }"),
+        "an exception is logged once per distinct stack and the hard reset itself can never throw");
+    string drop = Method(host, "internal void Drop(string reason, float now)");
+    Check(drop.Contains("MotionDriver.Release(lease, false)") && drop.Contains("AgentHost.Suppress(Bot, false)"), "a dropped agent still gives back its lease and suppression");
 }
 
 Console.WriteLine("RC168 agent: " + checks.Count + " checks");

@@ -97,7 +97,17 @@ namespace BotTraversal.CoreV2.TestTools
             internal string PathStatus;
             internal int LinkAreas;                              // RC168: link areas visible when issued
             internal readonly List<object> Edges = new List<object>(2);
+            internal bool HasLast;                               // RC168d: one-tick jump watch
+            internal Vector3 LastPos;
+            internal float LastAt;
+            internal int Jumps;
         }
+
+        /// <summary>RC168d: a test bot moved more than this in one tick (under JumpMaxTickSeconds): BotMover snapped it.</summary>
+        internal const float JumpMetres = 1f;
+        internal const float JumpMaxTickSeconds = 0.25f;
+        private const int JumpEventsPerRun = 8;
+        internal static int JumpsTotal;
 
         /// <summary>RC168: a run in this mode is driven by BT's own call, so the bot's other writers are refused.</summary>
         internal static bool GuardsRun(string profileId)
@@ -128,7 +138,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static int Active => Runs.Count;
 
-        internal static void Reset() { Runs.Clear(); Started = 0; Arrived = 0; TimedOut = 0; }
+        internal static void Reset() { Runs.Clear(); Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; }
 
         internal static void Cancel(string profileId, string reason)
         {
@@ -219,8 +229,12 @@ namespace BotTraversal.CoreV2.TestTools
             foreach (var kv in Runs)
             {
                 Run r = kv.Value;
-                if (r.Bot == null || r.Bot.IsDead || r.Bot.GetPlayer == null) { Finished.Add(new KeyValuePair<string, string>(kv.Key, "botGone")); continue; }
-                Vector3 p = r.Bot.Position;
+                if (r.Bot == null || r.Bot.IsDead || !global::BotTraversal.CoreV2.Routing.BotMoverAdapter.TryPosition(r.Bot, out Vector3 p))
+                {
+                    Finished.Add(new KeyValuePair<string, string>(kv.Key, "botGone"));
+                    continue;
+                }
+                WatchJump(r, p, now);
                 string end = r.Tracker.Update(now, p.x, p.y, p.z);
                 if (end != null) { Finished.Add(new KeyValuePair<string, string>(kv.Key, end)); continue; }
                 if (now >= r.NextResend)
@@ -243,10 +257,37 @@ namespace BotTraversal.CoreV2.TestTools
             }
         }
 
+        private static void WatchJump(Run r, Vector3 p, float now)
+        {
+            if (r.HasLast && now - r.LastAt <= JumpMaxTickSeconds)
+            {
+                float jump = Vector3.Distance(p, r.LastPos);
+                if (jump > JumpMetres)
+                {
+                    r.Jumps++;
+                    JumpsTotal++;
+                    if (r.Jumps <= JumpEventsPerRun)
+                    {
+                        object gap = null;
+                        if (NavMesh.SamplePosition(p, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+                            gap = new { dy = Math.Round(p.y - hit.position.y, 2), planar = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(hit.position.x, hit.position.z)), 2) };
+                        Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.jump", r.Bot, new
+                        {
+                            mode = r.Mode.ToString(), from = V(r.LastPos), to = V(p), jump = Math.Round(jump, 2), dy = Math.Round(p.y - r.LastPos.y, 2),
+                            dt = Math.Round(now - r.LastAt, 3), at = Math.Round(now - r.Tracker.StartedAt, 1),
+                            agentBusy = global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot),
+                            mover = global::BotTraversal.CoreV2.Routing.BotMoverAdapter.LinkState(r.Bot), navMesh = gap
+                        });
+                    }
+                }
+            }
+            r.HasLast = true; r.LastPos = p; r.LastAt = now;
+        }
+
         private static void Finish(string id, Run r, string outcome, float now)
         {
             if (outcome == "arrived") Arrived++; else if (outcome == "timeout") TimedOut++;
-            Vector3 p = r.Bot != null ? r.Bot.Position : r.Target;
+            Vector3 p = global::BotTraversal.CoreV2.Routing.BotMoverAdapter.TryPosition(r.Bot, out Vector3 body) ? body : r.Target;
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.result", r.Bot, new
             {
                 mode = r.Mode.ToString(), outcome,
@@ -255,7 +296,8 @@ namespace BotTraversal.CoreV2.TestTools
                 stalls = r.Tracker.Stalls, longestStall = Math.Round(r.Tracker.LongestStallAt(now), 1),
                 resends = r.Resends, endDistance = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(r.Target.x, r.Target.z)), 1),
                 timeoutSeconds = Math.Round(r.Tracker.TimeoutSeconds, 0), pathStatus = r.PathStatus,
-                linkAreas = r.LinkAreas, edges = r.Edges // RC168: Walk links crossed or failed by the Core v2 agent
+                linkAreas = r.LinkAreas, edges = r.Edges, // RC168: Walk links crossed or failed by the Core v2 agent
+                jumps = r.Jumps                           // RC168d: one-tick jumps over JumpMetres (BotMover snaps)
             });
             TestToolsHost.Notify("Test run " + outcome + ": " + r.Mode + ", " + Math.Round(now - r.Tracker.StartedAt, 0) + " s", outcome != "arrived");
         }

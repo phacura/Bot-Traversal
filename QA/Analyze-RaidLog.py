@@ -808,6 +808,11 @@ def agents_section(events, w, out):
         w('- Hostility guard (RC168b): group records purged %s, memory records purged %s, memory adds blocked %s, PIT MakeEnemy blocked %s; last %s' % (
             t.get('groupPurged', 0), t.get('memoryPurged', 0), t.get('memoryAddBlocked', 0), t.get('pitMakeEnemyBlocked', 0),
             hostility[-1].get('last') or '-'))
+    jumps = [e['payload'] for e in events if e.get('eventType') == 'test.jump']
+    if jumps or any('jumps' in e['payload'] for e in results):
+        w('- One-tick jumps > 1 m (RC168d, BotMover snaps): %d%s' % (len(jumps), ''.join(
+            ' | %sm dy %s at %ss agent=%s link %sm' % (j.get('jump'), j.get('dy'), j.get('at'), j.get('agentBusy'),
+                                                    (j.get('mover') or {}).get('distance')) for j in jumps[:5])))
     by_mode = collections.defaultdict(lambda: [0, 0])
     errors = collections.defaultdict(int)
     for e in targets:
@@ -866,6 +871,16 @@ def agents_section(events, w, out):
         finishing = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.finishing']
         if finishing:
             w('- Finished after a reset (RC168c): %d (%s)' % (len(finishing), ', '.join(sorted(set(str(f.get('reason')) for f in finishing)))))
+        relinked = [d for d in done if (d.get('relink') or {}).get('ok')]
+        if any('relink' in d for d in done):
+            w('- BotMover relinked at handover (RC168d, target all): %d/%d' % (len(relinked), len(done)))
+        snaps = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.snapBack']
+        w('- Snap-backs after a handover (RC168d, target 0): %d%s' % (len(snaps), ''.join(
+            ' | #%s %sm %s+%ss relinked=%s' % (s.get('edgeId'), s.get('jump'), 'toStaging ' if s.get('towardStaging') else '',
+                                               s.get('sinceHandover'), s.get('relinked')) for s in snaps[:4])))
+        summaries = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.summary']
+        if summaries and ('faults' in summaries[-1]):
+            w('- Agent exceptions (RC168d, target 0): host %s, per agent %s' % (summaries[-1].get('faults'), summaries[-1].get('agentFaults')))
         leaks = [e['payload'] for e in events if e.get('eventType') == 'link.leak']
         w('- Link leaks (target 0): %d%s' % (len(leaks), ''.join(' | %s #%s %s' % (l.get('source'), l.get('edgeId'), l.get('role')) for l in leaks[:3])))
         per_edge = collections.defaultdict(lambda: [0, 0])
