@@ -157,12 +157,42 @@ namespace BotTraversal.CoreV2.TestTools
             if (Selected.Count == 0) { Notify("Target: no test bot selected (" + Options.ApplyTo.Value + ").", true); return; }
             int sent = 0; string firstError = null;
             float now = Time.time;
+            BotOwner firstSent = null;
             foreach (BotOwner bot in Selected)
             {
                 string error = TestBotTargets.SetTarget(bot, hit.point, Options.TargetMode.Value, now);
-                if (error == null) sent++; else if (firstError == null) firstError = error;
+                if (error == null) { sent++; if (firstSent == null) firstSent = bot; } else if (firstError == null) firstError = error;
             }
-            Notify("Target (" + Options.TargetMode.Value + "): " + sent + "/" + Selected.Count + " sent" + (firstError != null ? " - " + firstError : ""), sent == 0);
+            // RC168f: the target key also says which Walk links the route uses (the num5 hint is no longer needed).
+            string route = sent > 0 && Options.TargetMode.Value != TestTargetMode.Orbit ? RouteText(firstSent) : null;
+            Notify("Target (" + Options.TargetMode.Value + "): " + sent + "/" + Selected.Count + " sent" + (firstError != null ? " - " + firstError : "") +
+                   (route != null ? "; " + route : ""), sent == 0);
+        }
+
+        private static readonly List<int> RouteScratch = new List<int>();
+
+        /// <summary>RC168f: "route: Walk link #166 (WalkThrough) > #154 (WalkThrough)", "route: no Walk link", or why links are off.</summary>
+        internal static string RouteText(BotOwner bot)
+        {
+            string off = LinksOffReason();
+            if (off != null) return "Walk links off (" + off + ")";
+            TestBotTargets.RouteLinks(bot, RouteScratch);
+            if (RouteScratch.Count == 0) return "route: no Walk link";
+            var parts = new List<string>();
+            foreach (int id in RouteScratch)
+                parts.Add(global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.TryGetEdge(id, out var e) ? "#" + id + " (" + e.Kind + ")" : "#" + id);
+            return "route: Walk link " + string.Join(" > ", parts.ToArray());
+        }
+
+        /// <summary>Null while test bots may see Walk links, otherwise the reason.</summary>
+        internal static string LinksOffReason()
+        {
+            if (global::BotTraversal.CoreV2.Host.CoreSelector.Scope == global::BotTraversal.CoreV2.Host.CoreScope.Off)
+                return "F12 Bot Traversal '07 Core v2 Scope' is Off";
+            if (global::BotTraversal.CoreV2.Agent.AgentHost.LinksLive) return null;
+            return global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Disabled
+                ? "disabled: " + global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.DisabledReason
+                : "Core v2 links need PIT followers in the raid";
         }
 
         private static void OnClearKey()
@@ -188,15 +218,8 @@ namespace BotTraversal.CoreV2.TestTools
         {
             Player me = world?.MainPlayer;
             if (me == null) return;
-            if (global::BotTraversal.CoreV2.Host.CoreSelector.Scope == global::BotTraversal.CoreV2.Host.CoreScope.Off)
-            { Notify("Walk links: F12 Bot Traversal '07 Core v2 Scope' is Off.", true); return; }
-            if (!global::BotTraversal.CoreV2.Agent.AgentHost.LinksLive)
-            {
-                Notify("Walk links: not published (" + (global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Disabled
-                    ? "disabled: " + global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.DisabledReason
-                    : "Core v2 links need PIT followers in the raid") + ").", true);
-                return;
-            }
+            string off = LinksOffReason();
+            if (off != null) { Notify("Walk links: not available (" + off + ").", true); return; }
             global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Nearest(me.Position, global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, 3, NearLinks);
             if (NearLinks.Count == 0) { Notify("Walk links: none published on this map.", true); return; }
             Camera cam = CurrentCamera();

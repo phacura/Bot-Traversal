@@ -814,6 +814,17 @@ def agents_section(events, w, out):
         w('- One-tick jumps > 1 m (RC168d, BotMover snaps): %d%s' % (len(jumps), ''.join(
             ' | %sm dy %s at %ss agent=%s link %sm' % (j.get('jump'), j.get('dy'), j.get('at'), j.get('agentBusy'),
                                                     (j.get('mover') or {}).get('distance')) for j in jumps[:5])))
+    stuck = [e['payload'] for e in events if e.get('eventType') == 'test.stuck']
+    if stuck or any('unsticks' in e['payload'] for e in results):
+        w('- Stuck runs unstuck (RC168f, target 0): %d (teleports %d)%s' % (len(stuck), sum(1 for x in stuck if x.get('action') == 'teleport'), ''.join(
+            ' | stage %s %ss still at %s: agent=%s moving=%s owns=%s legacySkip=%s nav=%s link %sm' % (
+                x.get('stage'), x.get('stillSeconds'), x.get('body'), (x.get('probe') or {}).get('agent'), (x.get('probe') or {}).get('moving'),
+                (x.get('probe') or {}).get('ownsMover'), (x.get('probe') or {}).get('legacySkip'), (x.get('probe') or {}).get('navLinks'),
+                ((x.get('probe') or {}).get('mover') or {}).get('distance')) for x in stuck[:4])))
+    routes = [e['payload'].get('routeLinks') for e in targets if 'routeLinks' in e['payload']]
+    if routes:
+        w('- Target routes over Walk links (RC168f): %d/%d %s' % (sum(1 for r in routes if r), len(routes),
+                                                               collections.Counter(tuple(r) for r in routes if r).most_common(5)))
     by_mode = collections.defaultdict(lambda: [0, 0])
     errors = collections.defaultdict(int)
     for e in targets:

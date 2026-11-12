@@ -180,10 +180,12 @@ namespace BotTraversal.Core
         }
 
         [PatchPostfix]
-        private static void PatchPostfix(BotMover __instance, Vector3 __state)
+        private static void PatchPostfix(BotMover __instance, Vector3 __state, EBotLinkResult __result)
         {
             FollowerTraversalTestRuntime.ReportLearningV338WriterBodyEnd(
                 __instance, __state, "BotMover.SetPlayerToNavMesh");
+            // RC168f: test runs count BotMover's NavMesh link results (a failing link pins or teleports the bot).
+            try { global::BotTraversal.CoreV2.TestTools.TestBotTargets.NoteNavLink(__instance, __result); } catch { }
         }
     }
 

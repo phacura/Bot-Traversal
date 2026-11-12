@@ -2,6 +2,21 @@
 
 適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC167b 的全部內容（RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
 
+## RC168f：下坡後卡死、不能再下目標；num8 合併 num5
+
+**RC168e 實機（`20261112-220104-822-bigmap-g2`）：**
+- 正反向都正常：6 次 crossing 全部成功（#157、#187、#166、#154），交還都重新貼合（6/6），拉回 0 次、瞬移 0 次、外洩 0 次、例外 0 次。
+- 最後一趟下坡走完 #166、#154（487.4 秒交還正常），再走約 1.5 m 就停在 (-40.41, -6.28, -13.87)。之後 60 秒裡你又下了 6 次目標，每次路徑都是 PathComplete，但身體一公分都沒動（每次記錄的起點完全相同），BotMover 也一直認為自己「正在移動」，所以 3 秒重送也沒觸發。
+- 這局的記錄不足以確定是哪一層擋住：可能是 BotMover 的 NavMesh 貼合在那個陡坡上一直失敗（`method_12` 每幀把身體放回上一次貼合的位置），也可能是身體卡在碎石的碰撞體裡。這版先讓測試能繼續，並把能擋住身體的每一層都記下來。
+
+**修正：**
+1. **卡住偵測（只限測試 Bot）：** 測試目標執行中，身體 3 秒內移動不到 0.3 m（而且 Agent 沒有抓著身體）就算卡住，記錄 `test.stuck`：BotMover 的貼合狀態、是否被暫停（OwnsMover / 舊版閘門）、動作租約、Agent 狀態、路徑索引與下一個轉角、是否著地、移動狀態、腳下碰撞體、與 NavMesh 的距離，以及這段時間 BotMover `SetPlayerToNavMesh` 的成功／失敗／superFail 次數。
+2. **自動脫困：** 第 1 段（3 秒）把 BotMover 重新貼合到身體並重新送出目標；第 2 段（6 秒）沿路徑往前移到 1.5 m 內的 NavMesh 點（會看到小跳一下，畫面提示「moved 1.5 m along its path」），再重新送出。每趟最多 4 次，`test.result` 加上 `unsticks` 和 `navLinkFails`。這是測試工具的保底，不是正式修正；下一局的 `test.stuck` 會告訴我們真正的原因。
+3. **num8 合併 num5：** num8 本來就不需要先按 num5（num5 只是顯示你附近的 link）。現在 num8 送出目標後，畫面直接顯示這條路線會走哪些 Walk link，例如「route: Walk link #166 (WalkThrough) > #154 (WalkThrough)」，沒有就顯示「route: no Walk link」，link 被關閉時顯示原因。num5 保留為選用。`test.target` 加上 `routeLinks`。
+4. `Analyze-RaidLog.py` 列出卡住與脫困次數、各目標路線用到的 link。
+
+**實測：** 同一條路線上下坡各 10 次以上，只用 num7（產生）和 num8（目標），看畫面上的 route 提示。如果出現「Test bot stuck」，記下位置，等它自己脫困後繼續測。把 LogOutput.log 和 jsonl 給我，主要看 `test.stuck` 的 probe。
+
 ## RC168e：第一次成功後就變成 physical leak；Link 綁定到 Target
 
 **RC168d 實機（`20261112-211018-662-bigmap-g2`）：**

@@ -134,6 +134,14 @@ namespace BotTraversal.CoreV2.Agent
             Agents.Remove(id);
         }
 
+        /// <summary>RC168f: this bot's agent holds its body (lease in Approach..Rejoin).</summary>
+        internal static bool HoldsBody(BotOwner bot)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody;
+
+        /// <summary>RC168f diagnostics: the agent's state for this bot, or null without an agent.</summary>
+        internal static string StateOf(BotOwner bot)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.State + (a.EdgeId >= 0 ? " #" + a.EdgeId : "") : null;
+
         internal static bool IsBusy(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle;
 

@@ -2,6 +2,8 @@
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
 
+**RC168f：** 測試 Bot 下坡走完 link 後卡住不動、之後的目標都沒反應：測試目標執行中身體 3 秒不動就記錄 `test.stuck`（BotMover 貼合狀態、暫停閘門、NavMesh 貼合成功／失敗次數等），並自動脫困（重新貼合並重送目標，6 秒時沿路徑前移 1.5 m）。num8 送出目標時直接顯示路線會走的 Walk link，不需要先按 num5。
+
 **RC168e：** 修正第一次成功走完 link 後就被判定 physical leak、全部 link 撤銷而無法繼續測：Agent 走 WalkThrough 時身體經過了相鄰 DropDown 的兩端。現在 Agent 自己帶著走的身體不算外洩；測試 Bot 只在自己的 F12 Target 執行期間看得到 link，測試 Bot 的外洩只結束那一趟，link 保持開啟（同一局超過 5 次或其他 Bot 外洩仍會全部撤銷）。
 
 **RC168d：** 修正上坡走完 link 後又被拉回坡底、反覆上不去：BotMover 記住的「上一次貼合 NavMesh 的位置」還停在接手前的坡底，交還後第一幀就把 Bot 放回那裡。現在交還前先把它重新貼合到 Bot 腳下的 NavMesh。修正測試 Bot 被清除後每幀丟出例外、link 被撤銷。新增交還後拉回（`v2.agent.snapBack`）與一幀瞬移（`test.jump`）的記錄；下坡時的瞬移是原生移動器造成的，這版先記錄。
@@ -62,4 +64,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC168e-SPT416；詳細版本 1.0.1+RC168e.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC168f-SPT416；詳細版本 1.0.1+RC168f.SPT416。

@@ -101,6 +101,48 @@ namespace BotTraversal.CoreV2.TestTools
             internal Vector3 LastPos;
             internal float LastAt;
             internal int Jumps;
+            internal Vector3 StillAnchor;                        // RC168f: stuck watch
+            internal float StillSince;
+            internal int UnstickStage, Unsticks;
+            internal int NavComplete, NavExtra, NavFail, NavSuperFail; // since the body last moved
+            internal int NavFailTotal, NavSuperFailTotal;
+            internal string LastNav;
+        }
+
+        /// <summary>RC168f: a run whose body moved less than this ...</summary>
+        internal const float StuckMoveMetres = 0.3f;
+        /// <summary>... for this long (the agent not holding it) is stuck: stage 1 at 1x, stage 2 at 2x.</summary>
+        internal const float StuckSeconds = 3f;
+        internal const int UnsticksPerRun = 4;
+        internal static int StuckTotal, TeleportUnsticks;
+
+        /// <summary>
+        /// RC168f: BotMover's SetPlayerToNavMesh results for a bot in a test run (patch postfix). Raid
+        /// 20261112-220104 bigmap: after #154 downhill the body never moved again (same position to 1 cm for 60 s,
+        /// every new target PathComplete, mover "moving"). A link that keeps failing pins the body (method_12 puts it
+        /// back on _prevSuccessLinkedFrom) or teleports it (superFail, FindBetterPosition).
+        /// </summary>
+        internal static void NoteNavLink(BotMover mover, EBotLinkResult result)
+        {
+            if (Runs.Count == 0 || mover == null) return;
+            string id = mover._owner?.ProfileId;
+            if (id == null || !Runs.TryGetValue(id, out Run r)) return;
+            switch (result)
+            {
+                case EBotLinkResult.complete: r.NavComplete++; break;
+                case EBotLinkResult.extraConnect: r.NavExtra++; break;
+                case EBotLinkResult.superFail: r.NavSuperFail++; r.NavSuperFailTotal++; break;
+                default: r.NavFail++; r.NavFailTotal++; break;
+            }
+            r.LastNav = result.ToString();
+        }
+
+        /// <summary>RC168f: the Walk links on the bot's current mover path, in order.</summary>
+        internal static void RouteLinks(BotOwner bot, List<int> into)
+        {
+            into.Clear();
+            if (global::BotTraversal.CoreV2.Routing.BotMoverAdapter.TryGetPath(bot, out _, out Vector3[] corners, out _))
+                global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.LinksUsed(corners, into);
         }
 
         /// <summary>RC168d: a test bot moved more than this in one tick (under JumpMaxTickSeconds): BotMover snapped it.</summary>
@@ -163,7 +205,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static int Active => Runs.Count;
 
-        internal static void Reset() { Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; }
+        internal static void Reset() { Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; }
 
         internal static void Cancel(string profileId, string reason)
         {
@@ -179,12 +221,15 @@ namespace BotTraversal.CoreV2.TestTools
             if (NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) target = hit.position;
             else return "targetNotOnNavMesh";
             string status = Issue(bot, target, mode, out string pathStatus, out int areas);
+            var route = new List<int>();
+            if (status == null && mode != TestTargetMode.Orbit) RouteLinks(bot, route);
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.target", bot, new
             {
                 mode = mode.ToString(), ok = status == null, error = status, pathStatus,
                 from = V(bot.Position), to = V(target),
                 straight = Math.Round(Vector3.Distance(bot.Position, target), 1), orbitAgent = OrbitBridge.HasAgent(bot),
-                coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), linkAreas = areas
+                coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), linkAreas = areas,
+                routeLinks = route // RC168f: the Walk links on the issued path (what the num5 hint used to be needed for)
             });
             if (status != null) return status;
             string id = bot.ProfileId;
@@ -193,6 +238,7 @@ namespace BotTraversal.CoreV2.TestTools
             Runs[id] = new Run
             {
                 Bot = bot, Mode = mode, Target = target, NextResend = now + ResendSeconds, PathStatus = pathStatus, LinkAreas = areas,
+                StillAnchor = p, StillSince = now,
                 Tracker = new TestToolsPolicy.RunTracker(now, p.x, p.y, p.z, target.x, target.y, target.z)
             };
             Started++;
@@ -274,6 +320,7 @@ namespace BotTraversal.CoreV2.TestTools
                 WatchJump(r, p, now);
                 string end = r.Tracker.Update(now, p.x, p.y, p.z);
                 if (end != null) { Finished.Add(new KeyValuePair<string, string>(kv.Key, end)); continue; }
+                if (r.Mode != TestTargetMode.Orbit) WatchStuck(r, p, now); // RC168f
                 if (now >= r.NextResend)
                 {
                     r.NextResend = now + ResendSeconds;
@@ -321,6 +368,115 @@ namespace BotTraversal.CoreV2.TestTools
             r.HasLast = true; r.LastPos = p; r.LastAt = now;
         }
 
+        /// <summary>
+        /// RC168f: a run whose body has not moved StuckMoveMetres for StuckSeconds (and no agent holds it) is logged
+        /// as test.stuck with BotMover's state, then unstuck - test bots only:
+        ///  stage 1: re-anchor BotMover at the body (Relink) and issue the target again (a stale link or path);
+        ///  stage 2: teleport to the NavMesh 1.5 m along the path (a body wedged where BotMover's link keeps failing).
+        /// At most UnsticksPerRun per run; the run otherwise ends by its own timeout.
+        /// </summary>
+        private static void WatchStuck(Run r, Vector3 p, float now)
+        {
+            if (Vector3.Distance(p, r.StillAnchor) >= StuckMoveMetres || global::BotTraversal.CoreV2.Agent.AgentHost.HoldsBody(r.Bot))
+            {
+                r.StillAnchor = p; r.StillSince = now; r.UnstickStage = 0;
+                r.NavComplete = r.NavExtra = r.NavFail = r.NavSuperFail = 0;
+                return;
+            }
+            float still = now - r.StillSince;
+            if (r.Unsticks >= UnsticksPerRun || still < StuckSeconds * (r.UnstickStage + 1)) return;
+            int stage = Math.Min(r.UnstickStage + 1, 2);
+            object probe = Probe(r, p);
+            bool relinked = false, teleported = false;
+            Vector3? to = null;
+            if (stage == 2 && TeleportPoint(r, p, out Vector3 point))
+            {
+                try { r.Bot.Mover.Teleport(point); teleported = true; to = point; TeleportUnsticks++; } catch { }
+            }
+            relinked = global::BotTraversal.CoreV2.Routing.BotMoverAdapter.Relink(r.Bot, out _);
+            global::BotTraversal.CoreV2.Routing.BotMoverAdapter.MarkNotMoving(r.Bot);
+            string again = Issue(r.Bot, r.Target, r.Mode, out _, out int areas);
+            if (again == null) r.LinkAreas = areas;
+            r.Unsticks++; StuckTotal++;
+            r.UnstickStage = stage;
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.stuck", r.Bot, new
+            {
+                mode = r.Mode.ToString(), stage, stillSeconds = Math.Round(still, 1), at = Math.Round(now - r.Tracker.StartedAt, 1),
+                body = V(p), action = teleported ? "teleport" : "relinkReissue", teleportTo = to.HasValue ? V(to.Value) : null,
+                relinked, reissue = again ?? "ok", probe
+            });
+            if (stage == 2 || r.Unsticks == 1)
+                TestToolsHost.Notify("Test bot stuck " + Math.Round(still, 0) + " s: " + (teleported ? "moved 1.5 m along its path" : "re-anchored and re-sent"), true);
+        }
+
+        /// <summary>RC168f: a NavMesh point about 1.5 m along the bot's path (or toward the target).</summary>
+        private static bool TeleportPoint(Run r, Vector3 p, out Vector3 point)
+        {
+            point = default(Vector3);
+            Vector3 toward = r.Target;
+            if (global::BotTraversal.CoreV2.Routing.BotMoverAdapter.TryGetPath(r.Bot, out _, out Vector3[] corners, out int index))
+            {
+                for (int i = Math.Max(index, 0); i < corners.Length; i++)
+                    if (Vector2.Distance(new Vector2(corners[i].x, corners[i].z), new Vector2(p.x, p.z)) > 1f) { toward = corners[i]; break; }
+            }
+            Vector3 dir = toward - p;
+            if (dir.magnitude < 0.5f) return false;
+            Vector3 probe = p + dir.normalized * Math.Min(1.5f, dir.magnitude);
+            if (!NavMesh.SamplePosition(probe, out NavMeshHit hit, 1f, NavMesh.AllAreas)) return false;
+            if (Vector3.Distance(hit.position, p) < 0.5f) return false;
+            point = hit.position;
+            return true;
+        }
+
+        /// <summary>RC168f: everything that can hold a test bot still, for test.stuck.</summary>
+        private static object Probe(Run r, Vector3 p)
+        {
+            BotOwner b = r.Bot;
+            object path = null, player = null, ground = null, gap = null;
+            bool? moving = null, owns = null, legacySkip = null;
+            try
+            {
+                BotMover m = b.Mover;
+                moving = m?.IsMoving;
+                owns = global::BotTraversal.CoreV2.Agent.AgentHost.OwnsMover(m);
+                legacySkip = Core.FollowerTraversalTestRuntime.ShouldSkipManualFixedUpdate(m);
+            }
+            catch { }
+            try
+            {
+                if (global::BotTraversal.CoreV2.Routing.BotMoverAdapter.TryGetPath(b, out _, out Vector3[] corners, out int index))
+                {
+                    Vector3? next = index >= 0 && index < corners.Length ? corners[index] : (Vector3?)null;
+                    path = new { index, corners = corners.Length, next = next.HasValue ? V(next.Value) : null,
+                                 nextDistance = next.HasValue ? Math.Round(Vector3.Distance(next.Value, p), 2) : -1 };
+                }
+            }
+            catch { }
+            try
+            {
+                Player pl = b.GetPlayer;
+                var mc = pl?.MovementContext;
+                player = new { grounded = mc?.IsGrounded, state = mc?.CurrentState?.GetType().Name, speed = Math.Round(pl.Speed, 2),
+                               input = Math.Round(pl.InputDirection.magnitude, 2), controller = pl.CharacterController != null };
+            }
+            catch { }
+            try
+            {
+                if (Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out RaycastHit hit, 3f, LayersMaskController.HighPolyWithTerrainMask))
+                    ground = new { below = Math.Round(hit.distance - 0.5f, 2), collider = hit.collider != null ? hit.collider.name : null };
+                if (NavMesh.SamplePosition(p, out NavMeshHit nav, 3f, NavMesh.AllAreas))
+                    gap = new { dy = Math.Round(p.y - nav.position.y, 2), planar = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(nav.position.x, nav.position.z)), 2) };
+            }
+            catch { }
+            return new
+            {
+                mover = global::BotTraversal.CoreV2.Routing.BotMoverAdapter.LinkState(b), moving, ownsMover = owns, legacySkip,
+                leased = global::BotTraversal.CoreV2.Agent.MotionDriver.IsLeased(b), agent = global::BotTraversal.CoreV2.Agent.AgentHost.StateOf(b),
+                navLinks = new { complete = r.NavComplete, extraConnect = r.NavExtra, fail = r.NavFail, superFail = r.NavSuperFail, last = r.LastNav },
+                path, player, ground, navMesh = gap
+            };
+        }
+
         private static void Finish(string id, Run r, string outcome, float now)
         {
             if (outcome == "arrived") Arrived++; else if (outcome == "timeout") TimedOut++;
@@ -334,7 +490,9 @@ namespace BotTraversal.CoreV2.TestTools
                 resends = r.Resends, endDistance = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(r.Target.x, r.Target.z)), 1),
                 timeoutSeconds = Math.Round(r.Tracker.TimeoutSeconds, 0), pathStatus = r.PathStatus,
                 linkAreas = r.LinkAreas, edges = r.Edges, // RC168: Walk links crossed or failed by the Core v2 agent
-                jumps = r.Jumps                           // RC168d: one-tick jumps over JumpMetres (BotMover snaps)
+                jumps = r.Jumps,                          // RC168d: one-tick jumps over JumpMetres (BotMover snaps)
+                unsticks = r.Unsticks,                    // RC168f: stuck watch
+                navLinkFails = new { fail = r.NavFailTotal, superFail = r.NavSuperFailTotal }
             });
             TestToolsHost.Notify("Test run " + outcome + ": " + r.Mode + ", " + Math.Round(now - r.Tracker.StartedAt, 0) + " s", outcome != "arrived");
         }

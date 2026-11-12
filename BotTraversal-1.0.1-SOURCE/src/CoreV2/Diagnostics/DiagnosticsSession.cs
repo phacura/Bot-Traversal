@@ -19,7 +19,7 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC168e-SPT416";
+        internal const string ReleaseMarker = "V2-RC168f-SPT416";
         internal const string DetailedVersion = "1.0.1+RC168d.SPT416";
         internal const int TelemetrySchema = 2;
 

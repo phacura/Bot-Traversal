@@ -40,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC168e-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC168f-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -122,13 +122,13 @@ namespace BotTraversal
             t.ApplyTo = Config.Bind(section, "07 套用對象", global::BotTraversal.CoreV2.TestTools.TestApplyTo.NearestToCrosshair,
                 F12("Which test bots the target hotkey sends: the one nearest to the crosshair, the last spawned one, or all test bots.", "07 Apply To", -7));
             t.TargetKey = Config.Bind(section, "08 目標快捷鍵", new KeyboardShortcut(KeyCode.Keypad8),
-                F12("Sets the point under the crosshair as the target of the selected test bots.", "08 Target Hotkey", -8));
+                F12("Sets the point under the crosshair as the target of the selected test bots, and shows which Walk links the route uses (or why links are off). RC168f: the 11 hint is no longer needed first.", "08 Target Hotkey", -8));
             t.ClearKey = Config.Bind(section, "09 清除快捷鍵", new KeyboardShortcut(KeyCode.Keypad9),
                 F12("Removes every test bot.", "09 Clear Hotkey", -9));
             t.InfectedFriendly = Config.Bind(section, "10 對感染者友好", true,
                 F12("Test bots and ABPS infected (Zombie Survival) do not treat each other as enemies. Turn off to let infected attack test bots.", "10 Friendly To Infected", -10));
             t.LinkKey = Config.Bind(section, "11 Walk Link提示快捷鍵", new KeyboardShortcut(KeyCode.Keypad5),
-                F12("RC168: shows the three published Walk links (WalkThrough, PhysicalCorridor) nearest to you: distance, direction relative to your view, height and which way each link runs. Spawn a test bot a few metres before the start and target a point past the end.", "11 Walk Link Hint Hotkey", -11));
+                F12("Optional (08 already reports the route's links). Shows the three published Walk links (WalkThrough, PhysicalCorridor) nearest to you: distance, direction relative to your view, height and which way each link runs. Spawn a test bot a few metres before the start and target a point past the end.", "11 Walk Link Hint Hotkey", -11));
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)

@@ -447,6 +447,71 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
         "pending ends run after the agent loop");
 }
 
+// ---------- RC168f: frozen after a downhill crossing; the target key reports the route (raid 20261112-220104 bigmap) ----------
+{
+    // After #154 downhill (crossed, relinked) the body never moved again: the same position to 1 cm for 60 s, every
+    // new target PathComplete, the mover "moving", no resend. The test runs now detect this and unstick.
+    string targets = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "TestTools", "TestBotTargets.cs"));
+    string tools = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "TestTools", "TestToolsHost.cs"));
+    string patch = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "Core", "FollowerTraversalTestPatch.cs"));
+    string host = File.ReadAllText(Path.Combine(agentDir, "AgentHost.cs"));
+    string levels = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Diagnostics", "DiagnosticLevels.cs"));
+
+    string Body(string src, string signature)
+    {
+        int at = src.IndexOf(signature, StringComparison.Ordinal);
+        if (at < 0) throw new Exception("FAIL method not found: " + signature);
+        int open = src.IndexOf('{', at), depth = 0;
+        for (int k = open; k < src.Length; k++)
+        {
+            if (src[k] == '{') depth++;
+            else if (src[k] == '}' && --depth == 0) return src.Substring(at, k - at + 1);
+        }
+        throw new Exception("FAIL unbalanced: " + signature);
+    }
+
+    // stuck watch
+    Check(BotTraversal.CoreV2.TestTools.TestBotTargets.StuckMoveMetres <= 0.5f && BotTraversal.CoreV2.TestTools.TestBotTargets.StuckSeconds >= 2f &&
+          BotTraversal.CoreV2.TestTools.TestBotTargets.StuckSeconds <= 5f && BotTraversal.CoreV2.TestTools.TestBotTargets.UnsticksPerRun <= 5,
+        "a run still for 2-5 s (under 0.5 m) is stuck; few unsticks per run");
+    string watch = Body(targets, "private static void WatchStuck(Run r, Vector3 p, float now)");
+    Check(watch.Contains("AgentHost.HoldsBody(r.Bot)") && watch.Contains("r.StillAnchor = p; r.StillSince = now; r.UnstickStage = 0;"),
+        "a body the agent holds, or one that moved, is never stuck");
+    Check(watch.Contains("r.Unsticks >= UnsticksPerRun || still < StuckSeconds * (r.UnstickStage + 1)") && watch.Contains("Math.Min(r.UnstickStage + 1, 2)"),
+        "stage 1 at 1x, stage 2 at 2x the stuck time, capped per run");
+    Check(Regex.IsMatch(watch, @"stage == 2 && TeleportPoint\(r, p, out Vector3 point\)[\s\S]*Mover\.Teleport\(point\)[\s\S]*BotMoverAdapter\.Relink\(r\.Bot, out _\)[\s\S]*Issue\(r\.Bot, r\.Target, r\.Mode"),
+        "stage 2 teleports along the path; every stage re-anchors BotMover and issues the target again");
+    Check(watch.Contains("\"test.stuck\"") && watch.Contains("probe"), "every unstick is logged as test.stuck with the probe");
+    Check(Body(targets, "internal static void Tick(float now)").Contains("if (r.Mode != TestTargetMode.Orbit) WatchStuck(r, p, now);"),
+        "the watch runs for every non-ORBIT run after the arrival check");
+    string tp = Body(targets, "private static bool TeleportPoint(Run r, Vector3 p, out Vector3 point)");
+    Check(tp.Contains("Math.Min(1.5f, dir.magnitude)") && tp.Contains("NavMesh.SamplePosition(probe, out NavMeshHit hit, 1f,") && tp.Contains("< 0.5f) return false;"),
+        "the teleport goes at most 1.5 m, onto the NavMesh, and only if it really moves the bot");
+    string probe = Body(targets, "private static object Probe(Run r, Vector3 p)");
+    foreach (string f in new[] { "LinkState(b)", "OwnsMover(m)", "ShouldSkipManualFixedUpdate(m)", "MotionDriver.IsLeased(b)", "AgentHost.StateOf(b)", "navLinks", "IsGrounded", "Physics.Raycast" })
+        Check(probe.Contains(f), "test.stuck probe records " + f);
+
+    // SetPlayerToNavMesh results
+    Check(Regex.IsMatch(patch, @"PatchPostfix\(BotMover __instance, Vector3 __state, EBotLinkResult __result\)[\s\S]{0,400}TestBotTargets\.NoteNavLink\(__instance, __result\); \} catch \{ \}"),
+        "the SetPlayerToNavMesh postfix counts the result for test runs (never throws)");
+    string note = Body(targets, "internal static void NoteNavLink(BotMover mover, EBotLinkResult result)");
+    Check(note.Contains("if (Runs.Count == 0 || mover == null) return;") && note.Contains("EBotLinkResult.superFail"), "no cost without test runs; superFail counted apart");
+    Check(targets.Contains("navLinkFails = new { fail = r.NavFailTotal, superFail = r.NavSuperFailTotal }") && targets.Contains("unsticks = r.Unsticks"),
+        "test.result records unsticks and BotMover link failures");
+    Check(levels.Contains("\"test.stuck\""), "test.stuck is a summary event");
+    Check(host.Contains("internal static bool HoldsBody(BotOwner bot)") && host.Contains("internal static string StateOf(BotOwner bot)"), "agent helpers for the watch");
+
+    // num8 reports the route (num5 merged into it)
+    string key = Body(tools, "private static void OnTargetKey(GameWorld world)");
+    Check(key.Contains("RouteText(firstSent)") && key.Contains("Options.TargetMode.Value != TestTargetMode.Orbit"),
+        "the target key reports the Walk links on the route of the first bot sent");
+    string text = Body(tools, "internal static string RouteText(BotOwner bot)");
+    Check(text.Contains("LinksOffReason()") && text.Contains("\"route: no Walk link\"") && text.Contains("TestBotTargets.RouteLinks(bot, RouteScratch)"),
+        "route text: the links in order, none, or why links are off");
+    Check(Body(tools, "private static void OnLinkKey(GameWorld world)").Contains("string off = LinksOffReason();"), "the hint key and the target key share the off reason");
+    Check(targets.Contains("routeLinks = route"), "test.target records the route's links");
+}
+
 Console.WriteLine("RC168 agent: " + checks.Count + " checks");
 File.WriteAllText(args[0], JsonSerializer.Serialize(new
 {
