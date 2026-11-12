@@ -59,7 +59,7 @@ namespace BotTraversal.CoreV2.Host
             PrivateLinkPublisher.ResetRaid();
             PhysicalTracks.Clear();
             ResetShadowStats();
-            AgentPaths = 0; AgentCrossings = 0;
+            AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0;
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
             agentsReported = false;
             edges = new List<TraversalEdge>();
@@ -306,7 +306,7 @@ namespace BotTraversal.CoreV2.Host
                     {
                         // RC168: the bot's own Core v2 agent walked this link. RC168b: or any Walk link, for a Core v2
                         // test bot (it may see them all; neighbouring links share their ends).
-                        if (global::BotTraversal.CoreV2.Agent.AgentHost.PhysicalExempt(bot, track.Edge, now)) { PhysicalTracks.Remove(key); AgentCrossings++; continue; }
+                        if (global::BotTraversal.CoreV2.Agent.AgentHost.PhysicalExempt(bot, track.Edge, track.At, now)) { PhysicalTracks.Remove(key); AgentCrossings++; continue; }
                         float straight = Vector3.Distance(PrivateLinkPublisher.U(e.StagingIn), PrivateLinkPublisher.U(e.SettleOut));
                         float elapsed = now - track.At;
                         PhysicalTracks.Remove(key);
@@ -324,16 +324,39 @@ namespace BotTraversal.CoreV2.Host
             }
         }
 
+        /// <summary>RC168e: leaks by F12 test bots end their own test run instead of the raid's links, this many times.</summary>
+        internal const int TestRunLeakLimit = 5;
+        internal static int TestRunLeaks;
+
         private static void Leak(string source, BotOwner bot, int edgeId, object detail)
         {
-            global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll("leak:" + source); // RC168
+            string reason = "leak:" + source;
+            // RC168e: a test bot sees links only inside its own F12 target run, so its leak is bound to that run: the
+            // run ends (its agent finishes a corridor first), the links stay on for the next target. Every other bot,
+            // or a test bot past the limit, still revokes every link for the raid.
+            bool testRun = bot != null && global::BotTraversal.CoreV2.TestTools.TestBotRoster.IsTest(bot) &&
+                           !BossPlayers.IsFollower(bot) && TestRunLeaks < TestRunLeakLimit;
+            if (testRun)
+            {
+                TestRunLeaks++;
+                global::BotTraversal.CoreV2.Agent.AgentHost.EndFor(bot, reason);
+                global::BotTraversal.CoreV2.TestTools.TestBotTargets.End(bot.ProfileId, reason);
+            }
+            else global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168
             PrivateLinkPublisher.TryGetEdge(edgeId, out var e);
             Runtime.WriteDiagnosticsV2Event("link.leak", bot, new
             {
                 source, edgeId, kind = e?.Kind.ToString(), role = bot?.Profile?.Info?.Settings?.Role.ToString(),
-                isFollower = bot != null && BossPlayers.IsFollower(bot), detail, action = "disableAllLinksForRaid"
+                isFollower = bot != null && BossPlayers.IsFollower(bot), detail,
+                action = testRun ? "endTestRun" : "disableAllLinksForRaid", testRunLeaks = TestRunLeaks, testRunLeakLimit = TestRunLeakLimit
             });
-            PrivateLinkPublisher.DisableForRaid("leak:" + source);
+            if (testRun)
+            {
+                global::BotTraversal.CoreV2.TestTools.TestToolsHost.Notify("Link leak by test bot (#" + edgeId + " " + e?.Kind +
+                    ", " + source + "): this run ended, links stay on (" + TestRunLeaks + "/" + TestRunLeakLimit + ").", true);
+                return;
+            }
+            PrivateLinkPublisher.DisableForRaid(reason);
             phase = Phase.Off;
         }
 

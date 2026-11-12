@@ -113,6 +113,31 @@ namespace BotTraversal.CoreV2.TestTools
         internal static bool GuardsRun(string profileId)
             => profileId != null && Runs.Count > 0 && Runs.TryGetValue(profileId, out Run r) && r.Mode != TestTargetMode.Orbit;
 
+        private static string issuingId;
+        private static readonly List<KeyValuePair<string, string>> PendingEnds = new List<KeyValuePair<string, string>>();
+
+        /// <summary>
+        /// RC168e: a test bot sees the links only for its own F12 target run (while the run is issued, and until it
+        /// arrives, times out, is replaced or ends). Outside a run it sees none, so a leak can only belong to a run.
+        /// </summary>
+        internal static bool Holds(BotOwner bot)
+        {
+            string id = bot?.ProfileId;
+            if (id == null) return false;
+            if (id == issuingId) return true;
+            if (!GuardsRun(id)) return false;
+            foreach (var kv in PendingEnds) if (kv.Key == id) return false;
+            return true;
+        }
+
+        /// <summary>RC168e: end this bot's run at the next tick (safe inside the run's own issue or the tick loop).</summary>
+        internal static bool End(string profileId, string outcome)
+        {
+            if (profileId == null || (profileId != issuingId && !Runs.ContainsKey(profileId))) return false;
+            PendingEnds.Add(new KeyValuePair<string, string>(profileId, outcome));
+            return true;
+        }
+
         /// <summary>RC168: the Core v2 agent asks for the run's destination again after a link (rejoin / detour).</summary>
         internal static bool Reissue(BotOwner bot)
         {
@@ -138,7 +163,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static int Active => Runs.Count;
 
-        internal static void Reset() { Runs.Clear(); Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; }
+        internal static void Reset() { Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; }
 
         internal static void Cancel(string profileId, string reason)
         {
@@ -182,10 +207,16 @@ namespace BotTraversal.CoreV2.TestTools
         /// </summary>
         private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas)
         {
-            areas = global::BotTraversal.CoreV2.Agent.AgentHost.VisibleAreas(bot, mode == TestTargetMode.Orbit);
-            using (TestBotMotionGuard.Issue())
-            using (global::BotTraversal.CoreV2.Topology.NavQueryObserver.Scope(areas))
-                return IssueCore(bot, target, mode, out pathStatus);
+            string outer = issuingId;
+            issuingId = bot?.ProfileId; // RC168e: the run being issued holds its links
+            try
+            {
+                areas = global::BotTraversal.CoreV2.Agent.AgentHost.VisibleAreas(bot, mode == TestTargetMode.Orbit);
+                using (TestBotMotionGuard.Issue())
+                using (global::BotTraversal.CoreV2.Topology.NavQueryObserver.Scope(areas))
+                    return IssueCore(bot, target, mode, out pathStatus);
+            }
+            finally { issuingId = outer; }
         }
 
         private static string IssueCore(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus)
@@ -224,6 +255,12 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static void Tick(float now)
         {
+            if (PendingEnds.Count > 0) // RC168e: runs ended by a leak of their own bot
+            {
+                foreach (var kv in PendingEnds)
+                    if (Runs.TryGetValue(kv.Key, out Run ended)) { Finish(kv.Key, ended, kv.Value, now); Runs.Remove(kv.Key); }
+                PendingEnds.Clear();
+            }
             if (Runs.Count == 0) return;
             Finished.Clear();
             foreach (var kv in Runs)

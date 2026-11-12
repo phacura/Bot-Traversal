@@ -758,8 +758,9 @@ def links_section(events, w, out):
                                                                    sum(x.get('strippedBtAreas', 0) for x in agents)))
     leaks = [e for e in events if e.get('eventType') == 'link.leak']
     revokes = [e['payload'] for e in events if e.get('eventType') == 'link.revoke']
-    w('- Leaks (target 0): %d%s' % (len(leaks), ''.join(' | %.1f s %s %s edge %s (%s)' % (
-        e['raidTime'], e['payload'].get('source'), nick(e), e['payload'].get('edgeId'), e['payload'].get('kind')) for e in leaks[:5])))
+    w('- Leaks (target 0): %d%s' % (len(leaks), ''.join(' | %.1f s %s %s edge %s (%s) -> %s' % (
+        e['raidTime'], e['payload'].get('source'), nick(e), e['payload'].get('edgeId'), e['payload'].get('kind'),
+        e['payload'].get('action', 'disableAllLinksForRaid')) for e in leaks[:5])))
     w('- Revokes: %s' % (', '.join('%s (%s)' % (r.get('reason'), r.get('revoked')) for r in revokes) or 'none'))
     sums = [e['payload'] for e in events if e.get('eventType') == 'link.shadow.summary']
     if sums:
@@ -849,7 +850,7 @@ def agents_section(events, w, out):
             len(done), len(lost), (' = %.0f%% success' % (100.0 * len(done) / attempts)) if attempts else '',
             sum(1 for d in done if d.get('attempts') == 1)))
         w('- Rejoin (p90 <= 0.3 s): p50 %s s, p90 %s s over %d; no mover input within 1 s: %d; handoff brakes (<= 5%%): %d%s' % (
-            fmt(pct(lat, 50), 3), fmt(pct(lat, 90), 3), len(lat), len(done) - len(lat), brakes,
+            fmt(pct(lat, 0.5), 3), fmt(pct(lat, 0.9), 3), len(lat), len(done) - len(lat), brakes,
             (' (%.0f%%)' % (100.0 * brakes / len(done))) if done else ''))
         strategies = collections.defaultdict(int)
         for d in done:
@@ -883,6 +884,9 @@ def agents_section(events, w, out):
             w('- Agent exceptions (RC168d, target 0): host %s, per agent %s' % (summaries[-1].get('faults'), summaries[-1].get('agentFaults')))
         leaks = [e['payload'] for e in events if e.get('eventType') == 'link.leak']
         w('- Link leaks (target 0): %d%s' % (len(leaks), ''.join(' | %s #%s %s' % (l.get('source'), l.get('edgeId'), l.get('role')) for l in leaks[:3])))
+        scoped = [l for l in leaks if l.get('action') == 'endTestRun']
+        if scoped:
+            w('- Leaks bound to a test run (RC168e, links stayed on): %d/%d' % (len(scoped), len(leaks)))
         per_edge = collections.defaultdict(lambda: [0, 0])
         for d in done:
             per_edge[d.get('edgeId')][0] += 1
@@ -890,7 +894,7 @@ def agents_section(events, w, out):
             per_edge[d.get('edgeId')][1] += 1
         w('- Per edge (crossed/failed): %s' % ', '.join('#%s %d/%d' % (k, v[0], v[1]) for k, v in sorted(per_edge.items(), key=lambda kv: str(kv[0]))))
         w('- Zero-input violations (target 0): %d' % len(violations))
-        out['agents'] = {'crossed': len(done), 'failed': len(lost), 'rejoinP90': pct(lat, 90), 'brakes': brakes,
+        out['agents'] = {'crossed': len(done), 'failed': len(lost), 'rejoinP90': pct(lat, 0.9), 'brakes': brakes,
                          'zeroInputViolations': len(violations)}
     w('')
 

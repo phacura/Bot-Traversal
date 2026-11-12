@@ -2,6 +2,8 @@
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
 
+**RC168e：** 修正第一次成功走完 link 後就被判定 physical leak、全部 link 撤銷而無法繼續測：Agent 走 WalkThrough 時身體經過了相鄰 DropDown 的兩端。現在 Agent 自己帶著走的身體不算外洩；測試 Bot 只在自己的 F12 Target 執行期間看得到 link，測試 Bot 的外洩只結束那一趟，link 保持開啟（同一局超過 5 次或其他 Bot 外洩仍會全部撤銷）。
+
 **RC168d：** 修正上坡走完 link 後又被拉回坡底、反覆上不去：BotMover 記住的「上一次貼合 NavMesh 的位置」還停在接手前的坡底，交還後第一幀就把 Bot 放回那裡。現在交還前先把它重新貼合到 Bot 腳下的 NavMesh。修正測試 Bot 被清除後每幀丟出例外、link 被撤銷。新增交還後拉回（`v2.agent.snapBack`）與一幀瞬移（`test.jump`）的記錄；下坡時的瞬移是原生移動器造成的，這版先記錄。
 
 **RC168c：** 修正第一次實際走 link 時，Bot 停在通道中間、卡進地面。原因有兩個：相鄰的 link 起訖點幾乎重疊，Agent 自己走過的路被誤判為外洩，於是全部 link 被撤銷；Agent 也因此在通道中間（NavMesh 外）放手。現在 Core v2 測試 Bot 走過任何 Walk link 都不算外洩；撤銷、範圍關閉、沒有隊友等情況下，Agent 會先把 Bot 走到通道端點再交還；戰鬥中也要等走出通道才交還（只有死亡會立刻放手）。
@@ -60,4 +62,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC168d-SPT416；詳細版本 1.0.1+RC168d.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC168e-SPT416；詳細版本 1.0.1+RC168e.SPT416。

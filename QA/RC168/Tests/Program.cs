@@ -286,9 +286,11 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     string host = File.ReadAllText(Path.Combine(agentDir, "AgentHost.cs"));
     string v2host = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Host", "CoreV2Host.cs"));
     string plugin = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "BotTraversalPlugin.cs"));
-    Check(v2host.Contains("AgentHost.PhysicalExempt(bot, track.Edge, now)") && !v2host.Contains("AgentHost.CrossedByAgent("),
+    // Pin migrated in RC168e: the scan also passes the window start (track.At) for the agent-drove exemption.
+    Check(v2host.Contains("AgentHost.PhysicalExempt(bot, track.Edge, track.At, now)") && !v2host.Contains("AgentHost.CrossedByAgent("),
         "physical leak scan exempts a Core v2 test bot on any Walk link, not only the agent's own edge");
-    Check(Regex.IsMatch(host, @"PhysicalExempt\(BotOwner bot, int edgeId, float now\)[\s\S]{0,200}CrossedByAgent\(bot, edgeId, now\)[\s\S]{0,200}CoreSelector\.IsV2\(bot\)[\s\S]{0,120}EdgeClass\.Walk"),
+    // Pin migrated in RC168e: same order, with the window start and DroveSince between the two checks.
+    Check(Regex.IsMatch(host, @"PhysicalExempt\(BotOwner bot, int edgeId, float since, float now\)[\s\S]{0,200}CrossedByAgent\(bot, edgeId, now\)[\s\S]{0,200}CoreSelector\.IsV2\(bot\)[\s\S]{0,120}EdgeClass\.Walk"),
         "the exemption is limited to Core v2 bots and Walk links (every other bot is still checked)");
     Check(host.Contains("(a.FinishOnly || a.HoldsBody)") && host.Contains("a.BeginFinish(reason, now)") && host.Contains("MotionDriver.ReleaseAllExcept(KeepLeases)"),
         "a soft reset keeps an agent that holds a bot in a corridor, with its lease, until the crossing ends");
@@ -375,6 +377,74 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
         "an exception is logged once per distinct stack and the hard reset itself can never throw");
     string drop = Method(host, "internal void Drop(string reason, float now)");
     Check(drop.Contains("MotionDriver.Release(lease, false)") && drop.Contains("AgentHost.Suppress(Bot, false)"), "a dropped agent still gives back its lease and suppression");
+}
+
+// ---------- RC168e: a physical "leak" ended testing for the raid (raid 20261112-211018 bigmap) ----------
+{
+    // The agent walked WalkThrough #154; its body passed both ends of DropDown #48 in 0.5 s (no NavMesh path between
+    // them): link.leak physical, every link revoked after the first successful run. Links are now bound to the run.
+    string host = File.ReadAllText(Path.Combine(agentDir, "AgentHost.cs"));
+    string v2host = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Host", "CoreV2Host.cs"));
+    string targets = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "TestTools", "TestBotTargets.cs"));
+
+    string Body(string src, string signature)
+    {
+        int at = src.IndexOf(signature, StringComparison.Ordinal);
+        if (at < 0) throw new Exception("FAIL method not found: " + signature);
+        int open = src.IndexOf('{', at), depth = 0;
+        for (int k = open; k < src.Length; k++)
+        {
+            if (src[k] == '{') depth++;
+            else if (src[k] == '}' && --depth == 0) return src.Substring(at, k - at + 1);
+        }
+        throw new Exception("FAIL unbalanced: " + signature);
+    }
+
+    // the false positive
+    string drove = Body(host, "internal static bool DroveSince(BotOwner bot, float since)");
+    Check(drove.Contains("a.State != AgentState.Idle && a.State != AgentState.Tracking") && drove.Contains("a.LastCrossedAt >= since - DroveGraceSeconds"),
+        "a body the agent drove (or finished driving) during the scan window is no leak, whichever link's ends it passed");
+    Check(AgentHost.DroveGraceSeconds >= 1f && AgentHost.DroveGraceSeconds <= 5f,
+        "the grace after a crossing is short (1-5 s)");
+    Check(Regex.IsMatch(Body(host, "internal static bool PhysicalExempt(BotOwner bot, int edgeId, float since, float now)"), @"CrossedByAgent[\s\S]*DroveSince\(bot, since\)[\s\S]*EdgeClass\.Walk"),
+        "the physical exemption asks whether the bot's own agent drove it");
+
+    // a test bot's leak is bound to its run
+    string leak = Body(v2host, "private static void Leak(string source, BotOwner bot, int edgeId, object detail)");
+    Check(leak.Contains("TestBotRoster.IsTest(bot)") && leak.Contains("!BossPlayers.IsFollower(bot)") && leak.Contains("TestRunLeaks < TestRunLeakLimit"),
+        "only an F12 test bot (never a PIT follower), and only up to the limit, has its leak bound to its run");
+    Check(Regex.IsMatch(leak, @"if \(testRun\)\s*\{\s*TestRunLeaks\+\+;\s*global::BotTraversal\.CoreV2\.Agent\.AgentHost\.EndFor\(bot, reason\);\s*global::BotTraversal\.CoreV2\.TestTools\.TestBotTargets\.End\(bot\.ProfileId, reason\);"),
+        "a test-run leak ends that bot's agent and its run");
+    Check(Regex.IsMatch(leak, @"else global::BotTraversal\.CoreV2\.Agent\.AgentHost\.ResetAll\(reason\);") &&
+          Regex.IsMatch(leak, @"return;\s*\}\s*PrivateLinkPublisher\.DisableForRaid\(reason\);\s*phase = Phase\.Off;"),
+        "every other leak still resets all agents and revokes every link for the raid");
+    Check(leak.Contains("action = testRun ? \"endTestRun\" : \"disableAllLinksForRaid\""), "link.leak records which action was taken");
+    Check(BotTraversal.CoreV2.Host.CoreV2Host.TestRunLeakLimit >= 1 && BotTraversal.CoreV2.Host.CoreV2Host.TestRunLeakLimit <= 10 &&
+          v2host.Contains("AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0;"),
+        "the limit is small and resets each raid");
+
+    // links bound to the target run
+    string visible = Body(host, "internal static int VisibleAreas(BotOwner bot, bool orbitDriven)");
+    Check(visible.Contains("if (!TestBotTargets.Holds(bot)) return 0;"), "a test bot sees the Walk links only inside its own F12 target run");
+    string holds = Body(targets, "internal static bool Holds(BotOwner bot)");
+    Check(holds.Contains("if (id == issuingId) return true;") && holds.Contains("if (!GuardsRun(id)) return false;") && holds.Contains("if (kv.Key == id) return false;"),
+        "the run holds the links while issued, while running (not ORBIT) and not once it was ended");
+    string issue = Body(targets, "private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas)");
+    Check(Regex.IsMatch(issue, @"issuingId = bot\?\.ProfileId;[\s\S]*VisibleAreas[\s\S]*finally \{ issuingId = outer; \}"),
+        "the first issue of a new target already sees the links (the run is created after it)");
+    string tick = Body(targets, "internal static void Tick(float now)");
+    Check(tick.IndexOf("PendingEnds") >= 0 && tick.IndexOf("PendingEnds") < tick.IndexOf("foreach (var kv in Runs)"),
+        "ended runs are finished at the start of the next tick, never inside the run loop");
+    Check(targets.Contains("Runs.Clear(); PendingEnds.Clear(); issuingId = null;"), "a raid reset forgets ended runs");
+
+    // one agent ends alone
+    string endFor = Body(host, "internal static void EndFor(BotOwner bot, string reason)");
+    Check(endFor.Contains("if (ticking) { PendingEnds.Add("), "a leak found inside an agent's own call waits for the tick");
+    string end = Body(host, "private static void End(string id, string reason, float now)");
+    Check(end.Contains("(a.FinishOnly || a.HoldsBody)") && end.Contains("a.BeginFinish(reason, now); return;") && end.Contains("Agents.Remove(id);"),
+        "an agent in a corridor finishes it first; an idle one is removed at once");
+    Check(Body(host, "private static void TickAgents(float now, bool live)").Contains("foreach (var kv in PendingEnds) End(kv.Key, kv.Value, now); PendingEnds.Clear();"),
+        "pending ends run after the agent loop");
 }
 
 Console.WriteLine("RC168 agent: " + checks.Count + " checks");

@@ -45,6 +45,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int VisibleAreas(BotOwner bot, bool orbitDriven)
         {
             if (orbitDriven || !LinksLive || !CoreSelector.IsV2(bot)) return 0;
+            if (!TestBotTargets.Holds(bot)) return 0; // RC168e: links are bound to the bot's own F12 target run
             if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && (a.FinishOnly || Time.time < a.WalkCooldownUntil)) return 0;
             return 1 << LinkRules.AreaWalk;
         }
@@ -83,11 +84,54 @@ namespace BotTraversal.CoreV2.Agent
         /// and #157 on bigmap) made the agent's own crossing of #157 look like a leak of #155 and revoked all links.
         /// Leaks are about bots that must not see links; every other bot is still checked.
         /// </summary>
-        internal static bool PhysicalExempt(BotOwner bot, int edgeId, float now)
+        internal static bool PhysicalExempt(BotOwner bot, int edgeId, float since, float now)
         {
             if (bot == null) return false;
             if (CrossedByAgent(bot, edgeId, now)) return true;
+            if (DroveSince(bot, since)) return true; // RC168e
             return CoreSelector.IsV2(bot) && PrivateLinkPublisher.TryGetEdge(edgeId, out TraversalEdge e) && e.Class == EdgeClass.Walk;
+        }
+
+        /// <summary>RC168e: grace after a crossing ended, for a physical-scan window that began just before it.</summary>
+        internal const float DroveGraceSeconds = 2f;
+
+        /// <summary>
+        /// RC168e: this bot's agent drove its body at some time since <paramref name="since"/> (any link, any class).
+        /// Raid 20261112-211018 bigmap: the agent walked WalkThrough #154; on the way the body passed both ends of
+        /// DropDown #48 (no NavMesh path between them) in 0.5 s, the scan called it a physical leak and revoked every
+        /// link. The body's move is explained by the agent's own crossing, whichever link's ends it passes.
+        /// </summary>
+        internal static bool DroveSince(BotOwner bot, float since)
+        {
+            if (bot == null || Agents.Count == 0 || !Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a)) return false;
+            if (a.State != AgentState.Idle && a.State != AgentState.Tracking) return true;
+            return a.LastCrossedAt >= since - DroveGraceSeconds;
+        }
+
+        private static readonly List<KeyValuePair<string, string>> PendingEnds = new List<KeyValuePair<string, string>>();
+
+        /// <summary>
+        /// RC168e: end one bot's agent (a leak by that test bot ends its test run, not the raid's links). A bot in a
+        /// corridor finishes it first; the other agents are untouched. Inside an agent's own call it waits for the tick.
+        /// </summary>
+        internal static void EndFor(BotOwner bot, string reason)
+        {
+            string id = bot?.ProfileId;
+            if (id == null || !Agents.ContainsKey(id)) return;
+            if (ticking) { PendingEnds.Add(new KeyValuePair<string, string>(id, reason)); return; }
+            End(id, reason, Time.time);
+        }
+
+        private static void End(string id, string reason, float now)
+        {
+            if (!Agents.TryGetValue(id, out TraversalAgent a)) return;
+            try
+            {
+                if (Alive(a.Bot) && (a.FinishOnly || a.HoldsBody)) { if (!a.FinishOnly) a.BeginFinish(reason, now); return; }
+                a.Reset(reason, now);
+            }
+            catch (Exception ex) { AgentFault(a, ex, now); }
+            Agents.Remove(id);
         }
 
         internal static bool IsBusy(BotOwner bot)
@@ -192,6 +236,7 @@ namespace BotTraversal.CoreV2.Agent
             }
             ticking = false;
             foreach (string id in Gone) Agents.Remove(id);
+            if (PendingEnds.Count > 0) { foreach (var kv in PendingEnds) End(kv.Key, kv.Value, now); PendingEnds.Clear(); } // RC168e
             if (pendingReset != null) { string why = pendingReset; bool hard = pendingHard; pendingReset = null; pendingHard = false; ResetAll(why, hard); }
         }
 
@@ -261,6 +306,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static void ResetRaid()
         {
             ResetAll("raidReset", true);
+            PendingEnds.Clear();
             FinishedAfterReset = 0;
             MotionDriver.ResetRaid();
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;

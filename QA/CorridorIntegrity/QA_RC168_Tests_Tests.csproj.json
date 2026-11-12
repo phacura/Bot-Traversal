@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 150,
+  "checks": 166,
   "cases": [
     "Idle without a crossing stays Idle",
     "Idle -\u003E Tracking when the mover\u0027s path runs over a link",
@@ -151,7 +151,23 @@
     "an agent that throws is dropped alone; the others keep ticking",
     "a reset always clears the agent table, even when an agent throws",
     "an exception is logged once per distinct stack and the hard reset itself can never throw",
-    "a dropped agent still gives back its lease and suppression"
+    "a dropped agent still gives back its lease and suppression",
+    "a body the agent drove (or finished driving) during the scan window is no leak, whichever link\u0027s ends it passed",
+    "the grace after a crossing is short (1-5 s)",
+    "the physical exemption asks whether the bot\u0027s own agent drove it",
+    "only an F12 test bot (never a PIT follower), and only up to the limit, has its leak bound to its run",
+    "a test-run leak ends that bot\u0027s agent and its run",
+    "every other leak still resets all agents and revokes every link for the raid",
+    "link.leak records which action was taken",
+    "the limit is small and resets each raid",
+    "a test bot sees the Walk links only inside its own F12 target run",
+    "the run holds the links while issued, while running (not ORBIT) and not once it was ended",
+    "the first issue of a new target already sees the links (the run is created after it)",
+    "ended runs are finished at the start of the next tick, never inside the run loop",
+    "a raid reset forgets ended runs",
+    "a leak found inside an agent\u0027s own call waits for the tick",
+    "an agent in a corridor finishes it first; an idle one is removed at once",
+    "pending ends run after the agent loop"
   ],
   "physicsSimulated": false,
   "scope": "RC168 Core v2 agent: state machine and budgets, Walk executor rules, resume order, failure ladder, core selection, one zero-input writer"

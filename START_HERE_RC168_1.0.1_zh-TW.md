@@ -2,6 +2,22 @@
 
 適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC167b 的全部內容（RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
 
+## RC168e：第一次成功後就變成 physical leak；Link 綁定到 Target
+
+**RC168d 實機（`20261112-211018-662-bigmap-g2`）：**
+- 第一趟（坡下 → 坡頂後方）Agent 走了 #166 和 #154，兩次都 crossed，交還都重新貼合（2/2），拉回 0 次，瞬移 0 次，沒有任何例外。RC168d 的修正有效。
+- 但走 #154 的出口時，身體在 0.5 秒內經過了 DropDown #48 的兩端。#48 兩端之間沒有 NavMesh 路徑（baseline 無限大），physical 掃描就判定「沒經過 BT 執行器卻穿過了 link」，`link.leak physical`，全部 97 條 link 被撤銷。之後再按 Target，畫面只會顯示「Walk links: not published (disabled: leak:physical)」，無法繼續測。
+- RC168c 只豁免了 Walk 類 link，#48 是 DropDown，所以沒被豁免。
+
+**修正：**
+1. **Agent 自己帶著走的身體不算外洩：** physical 掃描在兩端之間的時間窗內，只要這隻 Bot 的 Agent 正在接手（Idle、Tracking 以外的狀態），或在窗開始前 2 秒內才走完 link，就不算外洩，不管經過的是哪一類 link 的端點（`AgentHost.DroveSince`）。
+2. **Link 綁定到 Target：** 測試 Bot 只有在自己的 F12 Target 執行期間看得到 Walk link：按下 Target 送出的那一次，到抵達、逾時、被新 Target 取代或結束為止。沒有 Target 時完全看不到 link（自己亂走不會碰到）。
+3. **測試 Bot 的外洩只結束那一趟：** 外洩如果是測試 Bot 造成的（不是 PIT 隊友），只結束那隻 Bot 的這一趟（`test.result` outcome `leak:physical` 或 `leak:moverPath`），它的 Agent 若正在通道裡會先走完再交還，其他 Agent 不受影響，link 保持開啟，直接再按 Target 就能繼續測。畫面會顯示「Link leak by test bot (#… ): this run ended, links stay on (n/5)」。
+4. **保險：** 同一局測試 Bot 外洩超過 5 次，或外洩的是其他 Bot，仍然照舊撤銷全部 link。`link.leak` 加上 `action`（`endTestRun` / `disableAllLinksForRaid`）和次數。
+5. `Analyze-RaidLog.py`：外洩列出採取的動作；修正 Agent 段的百分位數在 crossing 少時會當掉。
+
+**實測：** 同 RC168d 的路線，坡下 → 坡頂後方、坡頂 → 坡下各 10 次以上，連續測、不重開 raid。看到「this run ended, links stay on」就直接再按 Target。把 LogOutput.log 和 jsonl 給我，看 `link.leak`（目標 0，有的話看 action）、`v2.agent.snapBack`（目標 0）和 `test.jump`。
+
 ## RC168d：上坡走完又被拉回坡底；移除 Bot 後每幀例外
 
 **RC168c 實機（`20261112-163934-158-bigmap-g2`）：**
