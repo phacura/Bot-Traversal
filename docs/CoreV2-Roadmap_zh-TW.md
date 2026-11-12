@@ -126,7 +126,7 @@
 **實作備註（RC167 完成後補記）：**
 
 - server 讀過原始碼後確認：`BotController.Generate` 只是 `GetPmcProfile` 加上受保護的 `GenerateBotWaves`；ABPS 殭屍模式的濾網只攔 `Generate`。BT server 元件（`BotTraversalServer/`，路由 `/bottraversal/testbot/generate`）以反射直接呼叫 `GenerateBotWaves`，不需要修改 ABPS server。
-- 客戶端：`BotCreationData.CreateWithoutProfile` + `AddProfile` + `BotSpawner.SpawnBotsInZoneOnPositions`；`BotSpawner` 只讀生成點的 `Position` 與 `CorePointId`，所以自訂的 `ISpawnPoint` 只需要提供座標。profile 由 `ClientBackendSession.Send<ProfileDescriptor[]>` 取得，在主執行緒輪詢，不跨執行緒碰 Unity。
+- 客戶端（RC167b 修正）：RC167 用 `BotCreationData.AddProfile` + `SpawnBotsInZoneOnPositions`，實機證實 `ActivateBot(BotCreationData)` 會忽略加進去的 profile（從共用池挑或向 backend 另外要），Bot 沒有身體。改為先 `ObjectsFactory.LoadBundlesAndCreatePools` 載入該 profile 的資源，再用 `IBotCreator.ActivateBot(profile, PositionNote, zone, ...)` 加上 `BotSpawner.ActivateBotCallback`。profile 由 `ClientBackendSession.Send<ProfileDescriptor[]>` 取得，在主執行緒輪詢，不跨執行緒碰 Unity；三個階段都有逾時並回報 `test.spawn`。
 - 自訂角色（BlackDiv 848420～、RUAF 848400～、UNTAR 1170～）是 SPT prepatcher 加進 `WildSpawnType` 的具名值，下拉直接用 `Enum.GetValues`。
 - 「控制來源：ORBIT 接管」無法強制 ORBIT 接管，只能記錄 ORBIT 有沒有該 Bot 的 agent（由 ORBIT 的角色設定決定）；目標模式 Orbit 以反射呼叫 `OrbitManager.MovementSystem.MoveToByPath`。
 - ABPS：只有 R5 新增 `AbpsExternalExemptions`（客戶端）；BT 找不到時改用自己的 prefix 擋 `AttemptToDespawnBot`。

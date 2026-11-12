@@ -1,8 +1,13 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using Comfort.Common;
+using Diz.Jobs;
 using EFT;
 using EFT.Game.Spawning;
 using UnityEngine;
@@ -59,16 +64,44 @@ namespace BotTraversal.CoreV2.TestTools
             internal Vector3 Point;
             internal float RequestedAt;
             internal string Source;
+            // RC167b: the bot's body and gear must be in the raid pools before the bot is created.
+            internal Profile Profile;
+            internal Task Load;
+            internal float LoadStartedAt;
         }
+
+        /// <summary>A bot handed to BotSpawner whose spawn callback has not arrived yet.</summary>
+        private sealed class Awaiting
+        {
+            internal string Role, Source, ProfileId;
+            internal Vector3 Point;
+            internal float CalledAt;
+        }
+
+        private const float LoadTimeoutSeconds = 90f, CallbackTimeoutSeconds = 25f;
+        private static readonly List<Awaiting> WaitingForCallback = new List<Awaiting>(2);
 
         private const string Route = "/bottraversal/testbot/generate";
         private const float RequestTimeoutSeconds = 30f;
         private static readonly List<Pending> Queue = new List<Pending>(2);
         internal static int Spawned, Failed;
 
-        internal static bool Busy => Queue.Count > 0;
+        internal static bool Busy => Queue.Count > 0 || WaitingForCallback.Count > 0;
 
-        internal static void Reset() { Queue.Clear(); Spawned = 0; Failed = 0; }
+        internal static void Reset() { Queue.Clear(); WaitingForCallback.Clear(); Spawned = 0; Failed = 0; }
+
+        /// <summary>
+        /// What the game does before it creates a bot (BotProfileClient.CreateProfile): load the bundles of every
+        /// prefab of the profile (body, clothes, weapon, gear) into the raid pools. Skipping it spawned a bot without
+        /// a body (RC167 raid: a vest hanging on a wall, the bot never completed its spawn).
+        /// </summary>
+        private static Task StartLoad(Profile profile)
+        {
+            ObjectsFactory factory = Singleton<ObjectsFactory>.Instance;
+            if (factory == null) return Task.CompletedTask;
+            return factory.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local,
+                profile.GetAllPrefabPaths(false).ToArray(), JobYieldPriority.General, null, ObjectsFactory.DefaultCancellationToken);
+        }
 
         /// <summary>Ask the server for a profile; returns an error name or null when the request was sent.</summary>
         internal static string Request(WildSpawnType role, BotDifficulty difficulty, Vector3 point, string source)
@@ -105,17 +138,50 @@ namespace BotTraversal.CoreV2.TestTools
             for (int i = Queue.Count - 1; i >= 0; i--)
             {
                 Pending p = Queue[i];
-                if (!p.Task.IsCompleted)
+                if (p.Load == null)
                 {
-                    if (now - p.RequestedAt > RequestTimeoutSeconds) { Queue.RemoveAt(i); Fail(p, "timeout"); }
+                    // stage 1: the profile from the server
+                    if (!p.Task.IsCompleted)
+                    {
+                        if (now - p.RequestedAt > RequestTimeoutSeconds) { Queue.RemoveAt(i); Fail(p, "timeout"); }
+                        continue;
+                    }
+                    if (p.Task.IsFaulted || p.Task.IsCanceled) { Queue.RemoveAt(i); Fail(p, "serverError:" + (p.Task.Exception?.GetBaseException().Message ?? "cancelled")); continue; }
+                    ProfileDescriptor[] descriptors = p.Task.Result;
+                    if (descriptors == null || descriptors.Length == 0) { Queue.RemoveAt(i); Fail(p, "serverReturnedNoBot"); continue; }
+                    try
+                    {
+                        p.Profile = new Profile(descriptors[0]);
+                        p.Load = StartLoad(p.Profile);
+                        p.LoadStartedAt = now;
+                    }
+                    catch (Exception e) { Queue.RemoveAt(i); Fail(p, "profileException:" + e.GetType().Name + ":" + e.Message); continue; }
+                }
+                // stage 2: the bot's prefabs in the raid pools
+                if (!p.Load.IsCompleted)
+                {
+                    if (now - p.LoadStartedAt > LoadTimeoutSeconds) { Queue.RemoveAt(i); Fail(p, "bundleLoadTimeout"); }
                     continue;
                 }
                 Queue.RemoveAt(i);
-                if (p.Task.IsFaulted || p.Task.IsCanceled) { Fail(p, "serverError:" + (p.Task.Exception?.GetBaseException().Message ?? "cancelled")); continue; }
-                ProfileDescriptor[] descriptors = p.Task.Result;
-                if (descriptors == null || descriptors.Length == 0) { Fail(p, "serverReturnedNoBot"); continue; }
-                try { Spawn(p, new Profile(descriptors[0])); }
+                if (p.Load.IsFaulted || p.Load.IsCanceled) { Fail(p, "bundleLoadFailed:" + (p.Load.Exception?.GetBaseException().Message ?? "cancelled")); continue; }
+                try { BotsGlobalStaistics.UseProfile(p.Profile); Spawn(p, p.Profile); }
                 catch (Exception e) { Fail(p, "spawnException:" + e.GetType().Name + ":" + e.Message); }
+            }
+            // stage 3: the bot has to report back; a silent spawn is a failure the user must see
+            for (int i = WaitingForCallback.Count - 1; i >= 0; i--)
+            {
+                Awaiting a = WaitingForCallback[i];
+                if (now - a.CalledAt <= CallbackTimeoutSeconds) continue;
+                WaitingForCallback.RemoveAt(i);
+                Failed++;
+                Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn never completed (" + a.Role + ")");
+                Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn", null, new
+                {
+                    ok = false, role = a.Role, source = a.Source, error = "spawnCallbackTimeout", profileId = a.ProfileId,
+                    point = new { x = Math.Round(a.Point.x, 2), y = Math.Round(a.Point.y, 2), z = Math.Round(a.Point.z, 2) }
+                });
+                TestToolsHost.Notify("Test bot never finished spawning: " + a.Role + " (see test.spawn spawnCallbackTimeout)", true);
             }
         }
 
@@ -141,13 +207,19 @@ namespace BotTraversal.CoreV2.TestTools
             TestBotRoster.Reserve(profile.Id);
             var profileData = new GetProfileDataParams(profile.Side, p.Role, p.Difficulty, Time.time, new BotSpawnParams(), false);
             BotCreationData data = BotCreationData.CreateWithoutProfile(profileData);
-            data.AddProfile(profile);
             string role = p.Role.ToString(), source = p.Source;
             Vector3 point = p.Point;
-            spawner.SpawnBotsInZoneOnPositions(new List<ISpawnPoint> { new TestSpawnPoint(point) }, zone, data, bot =>
+            var waiting = new Awaiting { Role = role, Source = source, ProfileId = profile.Id, Point = point, CalledAt = Time.unscaledTime };
+            WaitingForCallback.Add(waiting);
+            // RC167c: BotSpawner.SpawnBotsInZoneOnPositions -> IBotCreator.ActivateBot(BotCreationData) ignores a profile added
+            // to the creation data: it takes one from the client's shared profile pool or asks the backend for a new one (which
+            // ABPS Zombie Survival filters). The profile overload creates exactly the bot of the given profile, so the
+            // bundles are preloaded above and the spawner's own bookkeeping (ActivateBotCallback) is called by hand.
+            Action<BotOwner> userCallback = bot =>
             {
                 try
                 {
+                    WaitingForCallback.Remove(waiting);
                     TestBotRoster.Attach(bot);
                     Spawned++;
                     Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn", bot, new
@@ -161,7 +233,36 @@ namespace BotTraversal.CoreV2.TestTools
                     TestToolsHost.Notify("Test bot spawned: " + role + " (" + bot.Profile?.Info?.Nickname + ")", false);
                 }
                 catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn callback: " + e.Message); }
-            });
+            };
+            if (!ProfileSpawn(spawner, profile, data, zone, point, userCallback, out string startError))
+            {
+                WaitingForCallback.Remove(waiting);
+                Fail(p, startError);
+            }
+        }
+
+        private static FieldInfo inSpawnProcess;
+
+        /// <summary>IBotCreator.ActivateBot(profile, position, zone, ...) plus BotSpawner.ActivateBotCallback.</summary>
+        private static bool ProfileSpawn(BotSpawner spawner, Profile profile, BotCreationData data, BotZone zone, Vector3 point,
+            Action<BotOwner> userCallback, out string error)
+        {
+            error = null;
+            try
+            {
+                IBotCreator creator = spawner._botCreator;
+                if (creator == null) { error = "noBotCreator"; return false; }
+                inSpawnProcess = inSpawnProcess ?? typeof(BotSpawner).GetField("_inSpawnProcess", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (inSpawnProcess != null) inSpawnProcess.SetValue(spawner, (int)inSpawnProcess.GetValue(spawner) + 1);
+                var stopWatch = Stopwatch.StartNew();
+                Task task = creator.ActivateBot(profile, new PositionNote(point, -1, false), zone, false,
+                    new Func<BotOwner, BotZone, BotsGroup>(spawner.GetGroupAndSetEnemies),
+                    bot => spawner.ActivateBotCallback(bot, data, userCallback, false, stopWatch), CancellationToken.None);
+                task.ContinueWith(t => Core.Logger.Instance?.LogWarning("[BT][TestTools] ActivateBot faulted: " + t.Exception?.GetBaseException().Message),
+                    TaskContinuationOptions.OnlyOnFaulted);
+                return true;
+            }
+            catch (Exception e) { error = "activateException:" + e.GetType().Name + ":" + e.Message; return false; }
         }
 
         /// <summary>The physical point under the cursor moved to the NavMesh (null when it is not usable).</summary>

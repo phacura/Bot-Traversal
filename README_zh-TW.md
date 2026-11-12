@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC167
+# Bot Traversal 1.0.1 / RC167b
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC167b：** 修正測試 Bot 產生後沒有身體、不能動：改用遊戲的「指定 profile」產生方式，並先載入 Bot 的外觀與裝備資源；產生失敗或沒有完成會在畫面和記錄中顯示。
 
 **RC167：** F12 測試工具：在準星位置產生任何 `WildSpawnType` 的測試 Bot（含 BlackDiv、RUAF、UNTAR），指定目標（原生／QuestingBots 模擬／LootingBots 模擬／ORBIT），一鍵清除。測試 Bot 與玩家、隊友、一般 Bot 互不敵對，不被 ABPS 清掉。需要新的 BT server 元件（`BotTraversalServer`，繞過 ABPS 殭屍模式的產生過濾）；ABPS R5 提供豁免 API（選用）。只在 Fika host 啟用，預設關閉，沒有改變任何 Bot 的行為。
 
@@ -50,4 +52,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC167-SPT416；詳細版本 1.0.1+RC167.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC167b-SPT416；詳細版本 1.0.1+RC167b.SPT416。

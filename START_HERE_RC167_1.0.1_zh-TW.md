@@ -1,6 +1,25 @@
-# Bot Traversal 1.0.1 / RC167：F12 測試工具（測試 Bot）
+# Bot Traversal 1.0.1 / RC167b：F12 測試工具（測試 Bot）
 
 適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC166f 的全部內容（RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半；RC165 的完整說明在 git 歷史）。
+
+## RC167b：測試 Bot 產生後沒有身體、不能動
+
+你回報（`20261112-110740-479-bigmap-g2`）：測試 Bot 產生後沒有正確的實體，不能移動也不能做任何事。截圖只看到一件背心掛在牆上，沒有身體。
+
+**log 顯示：** 兩次「Requesting test bot」都送出了，但沒有任何「Test bot spawned」，也沒有失敗訊息：產生流程在中途就消失了，而且沒有被偵測到。
+
+**原因：** 遊戲的 `BotSpawner.SpawnBotsInZoneOnPositions` 最後會呼叫 `IBotCreator.ActivateBot(BotCreationData, ...)`，它會**忽略**我放進 `BotCreationData` 的 profile：它從客戶端共用的 profile 池挑一個，池裡沒有就向 backend 另外要（殭屍模式下正好被 ABPS 濾掉）。我的 profile 沒有被使用，也沒有載入它的外觀與裝備資源，Bot 就產生不完整。
+
+**修正：**
+
+1. 改用遊戲本來就有的「指定 profile」產生方式：`IBotCreator.ActivateBot(profile, position, zone, ...)`，只產生我指定的那個 profile；`BotSpawner` 自己的登記（Bot 清單、數量、區域）由 `ActivateBotCallback` 照原本流程完成。
+2. 產生前先載入這個 profile 的所有外觀與裝備資源（和遊戲正常流程一樣的 `LoadBundlesAndCreatePools`），載入完成才建立 Bot。
+3. 產生流程分三個階段，每個階段都有時間上限，失敗一定會出現在畫面和 `test.spawn` 事件：
+   - 向 server 要 profile（30 秒，`timeout`／`serverError`）；
+   - 載入資源（90 秒，`bundleLoadTimeout`／`bundleLoadFailed`）；
+   - 建立 Bot 後等它回報完成（25 秒，`spawnCallbackTimeout`）。
+
+**沒有實機確認。** 離線只能確認編譯通過；要看實機是否產生出完整的 Bot。如果還是失敗，請把 `LogOutput.log` 和 JSONL 給我，這一版會有明確的失敗原因。
 
 ## RC166f 實機結果（`20261111-223007-091-bigmap-g2`）
 
@@ -49,8 +68,9 @@
 
 - ABPS 殭屍模式在 server 端攔截 `BotController.Generate`，只留下 infected 角色；一般的產生請求會被濾掉。
 - BT server 元件另外提供 `/bottraversal/testbot/generate`，直接呼叫 `BotController.GenerateBotWaves`（`Generate` 裡真正產生 Bot 的那個受保護方法），ABPS 的攔截碰不到它。回傳格式和 `/client/game/bot/generate` 相同。
-- 客戶端用這個 profile 建立 `BotCreationData`，再用 `BotSpawner.SpawnBotsInZoneOnPositions` 在你指定的點位產生。所以殭屍模式開或關都一樣。
+- 客戶端先載入這個 profile 的外觀與裝備資源，再用 `IBotCreator.ActivateBot(profile, position, zone, ...)` 在你指定的點位產生（RC167 用的 `SpawnBotsInZoneOnPositions` 會忽略指定的 profile，RC167b 起不再使用）。所以殭屍模式開或關都一樣。
 - 這個產生路徑直接指定點位，不經過 ABPS 的 `TryToSpawnInZone` 上限判斷；遊戲本身的 Bot 總數上限是否還會擋住，要實機確認。
+- `test.spawn` 的失敗原因：`serverError`、`timeout`、`serverReturnedNoBot`、`bundleLoadTimeout`、`bundleLoadFailed`、`noBotSpawner`、`noBotZone`、`noBotCreator`、`activateException`、`spawnCallbackTimeout`。
 
 ### 友好中立
 
@@ -472,4 +492,4 @@
 
 關閉遊戲，用 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋 `BepInEx/plugins/BotTraversal/BotTraversal.dll`，保留設定與 `Data/Learning`。
 
-公開版本 **1.0.1**；組件／檔案版本 `1.0.1.0`；啟動標記 `V2-RC167-SPT416`；詳細版本 `1.0.1+RC167.SPT416`。
+公開版本 **1.0.1**；組件／檔案版本 `1.0.1.0`；啟動標記 `V2-RC167b-SPT416`；詳細版本 `1.0.1+RC167b.SPT416`。

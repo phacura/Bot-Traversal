@@ -1,5 +1,5 @@
 {
-  "dllSha256": "50898C6E1457A3ECAFD5A6BBF8382957940DB47BEC652B3A121EE6ED6BD64489",
+  "dllSha256": "12595A0289D2C4308480DBFE9D9C4E8726B78BD34F0ECE44E502BC7F94DBEE07",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[edgeId,kind,completionMode,nativeVerified,successes,nativeSuccesses,assistedSuccesses,teleportFallbacks,disabled,a,b]\u006011::get_a()": {
       "hash": "5F782680B7B2D3F5CDF2453B47110921C435ADF9535ADA3622B2FA66048DCF7E",
@@ -31867,6 +31867,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cerror\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::get_error()": {
+      "hash": "B8C71C5866BAC0780FB0F169D2CF89AF7DDDAEB72CB3A9A4340CE92241A2CAD9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cerror\u003Ej__TPar anon[phase,error]\u00602::get_error()": {
       "hash": "4D7965F152B7088A1B1F8BA7B996FDF11A91FF2ABD41D134927D147CC8DF3878",
       "calls": null,
@@ -57757,6 +57763,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cok\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::get_ok()": {
+      "hash": "460C26032DDADA9617428187BE5F87775E9D164072707F45957C2B564F627D5C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003ColdChainId\u003Ej__TPar anon[missionId,oldEdgeId,oldEpisodeId,oldChainId,newEpisodeId,newEdgeId,newChainId,newKind,body,freshConsumerPathSource,staleMoverScrubbed,scrubDetail,traversalSuccessRecorded,persistentLearningChanged,action]\u006015::get_oldChainId()": {
       "hash": "815F9AB38A928678E6D89C46EED9EA80F674F7B5B8CB440C7656110D4FB9311C",
       "calls": null,
@@ -64117,6 +64129,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cpoint\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::get_point()": {
+      "hash": "79F46F825E92D40736805D94A0617C134F9579D3AED7D18ADFA4F8796CBA4F8C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CpointCount\u003Ej__TPar anon[edgeId,kind,reason,downstreamSource,downstreamSequence,downstreamTarget,pointCount,attempt,maxAttempts,position,directDrive]\u006011::get_pointCount()": {
       "hash": "75C7BD4FAB86908B81900DBF58370330D06B2BF707DF2EB538A76ACF5D9BA2E4",
       "calls": null,
@@ -68907,6 +68925,12 @@
     },
     "\u003CprofileId\u003Ej__TPar anon[breadcrumbSequence,profileId,position,direction,state,sprinting,grounded,pose,navMesh]\u00609::get_profileId()": {
       "hash": "B1AA3F9D2392CF9B0E3E3D7CF8F455D5D4566D91E3818ECF828985A34FD1AA96",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CprofileId\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::get_profileId()": {
+      "hash": "65BC1B4A13B71F1BCB1D060774012E0CA859DAC5BC8BCA7CF8DE3B9ADF895215",
       "calls": null,
       "strings": [],
       "il": null
@@ -77659,6 +77683,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Crole\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::get_role()": {
+      "hash": "80A7EF7CBBF9FB9B3762EB83ECFF3CED230B154969F2584720F12CD214A7AA02",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Crole\u003Ej__TPar anon[source,edgeId,kind,role,isFollower,detail,action]\u00607::get_role()": {
       "hash": "268810238DCD4233B55B1FD1805D97C72C1773DFE96E502F12272FCBA2DD141F",
       "calls": null,
@@ -81945,6 +81975,12 @@
     },
     "\u003Csource\u003Ej__TPar anon[ok,role,source,error,point]\u00605::get_source()": {
       "hash": "FA80DC89835843C99669CDF9E9BCBD5B26A6FFFED1C7B42124798E91F4CEF8FF",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Csource\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::get_source()": {
+      "hash": "C830E7BBFAE31FEBA6E383404DDFF5BA0997D81BFD34C449BFB744C3177612D0",
       "calls": null,
       "strings": [],
       "il": null
@@ -107042,6 +107078,12 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean anon[ok,role,source,error,profileId,point]\u00606::Equals(System.Object)": {
+      "hash": "3E8C7FD609DBC5DBF96EDACA971922A501B7B4DE27ACBF50128B20AF3EB54F5F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean anon[operation,elapsedMs,thresholdMs,edgeId,kind]\u00605::Equals(System.Object)": {
       "hash": "A02B0D9F2B76F54EF37BA837CC0D8CB1CE66C500CFE43BC0074626A58B2C8D37",
       "calls": null,
@@ -119511,7 +119553,13 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotSpawner::get_Busy()": {
-      "hash": "5D29DF7B532127B19564E1FBE29F280EEE74C74E5F016E8EAB7D2D73B18FF1C9",
+      "hash": "87F5355C585D0D865EBC432A663CFBC104295157B7AAA21F11FD12C1FE38D18B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotSpawner::ProfileSpawn(EFT.BotSpawner,EFT.Profile,BotCreationData,BotZone,UnityEngine.Vector3,System.Action\u00601\u003CEFT.BotOwner\u003E,System.String\u0026)": {
+      "hash": "13A2DF22B182D17E96FA20F4CCDB6F4E96D59F1134C4E285AA70A27798CDF8E9",
       "calls": null,
       "strings": [],
       "il": null
@@ -130396,6 +130444,12 @@
     },
     "System.Int32 anon[ok,role,source,error,point]\u00605::GetHashCode()": {
       "hash": "D32C12AF661DE57FC126EEFBB29D68DF187B44B6AF77A7B73A90450DA72797B5",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[ok,role,source,error,profileId,point]\u00606::GetHashCode()": {
+      "hash": "4F382CEF9AF64513806D102DBE3623900FEF754E1C16D23BC0BFCF63A592C22F",
       "calls": null,
       "strings": [],
       "il": null
@@ -144120,6 +144174,12 @@
       "strings": [],
       "il": null
     },
+    "System.String anon[ok,role,source,error,profileId,point]\u00606::ToString()": {
+      "hash": "5CF8B4B85613283F6042B14F598FC103E78CD44E934865EB690B11E0308BCEFD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String anon[operation,elapsedMs,thresholdMs,edgeId,kind]\u00605::ToString()": {
       "hash": "6F77A676E5E958524CEEAF1403BEFC3E54E67639249B0ADD84FA4C2D43B06385",
       "calls": null,
@@ -146776,6 +146836,12 @@
     },
     "System.String BotTraversal.GenericSoftCollision::Key(EFT.Player,EFT.Player)": {
       "hash": "0DDECAA89400B2BAF91EF23AAE8AEE77FE5A005D5E4C4EA8CBBED7F3AFDA0D9E",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Threading.Tasks.Task BotTraversal.CoreV2.TestTools.TestBotSpawner::StartLoad(EFT.Profile)": {
+      "hash": "B2BAD67EE3D351DEED8DE51649C01CDFB0AA36996433ED901EE01229D7666CD0",
       "calls": null,
       "strings": [],
       "il": null
@@ -155168,6 +155234,12 @@
       "strings": [],
       "il": null
     },
+    "System.Void anon[ok,role,source,error,profileId,point]\u00606::.ctor(\u003Cok\u003Ej__TPar,\u003Crole\u003Ej__TPar,\u003Csource\u003Ej__TPar,\u003Cerror\u003Ej__TPar,\u003CprofileId\u003Ej__TPar,\u003Cpoint\u003Ej__TPar)": {
+      "hash": "328BC2497A97CE05713B5CCEFAD8969813C90CE6C7F3721E8C866118D9AEA3B3",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void anon[operation,elapsedMs,thresholdMs,edgeId,kind]\u00605::.ctor(\u003Coperation\u003Ej__TPar,\u003CelapsedMs\u003Ej__TPar,\u003CthresholdMs\u003Ej__TPar,\u003CedgeId\u003Ej__TPar,\u003Ckind\u003Ej__TPar)": {
       "hash": "D74F251C18AA47BE00962391CCB3D22B0D4E4094302FA4504698C8B65C16DD89",
       "calls": null,
@@ -157251,7 +157323,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Awake()": {
-      "hash": "2B40F577A2E9A4FC777F8E2F69B511423665D08147A051D2A5FC98E25E336B6F",
+      "hash": "156CDE07139EDFE930C1019C84433F1B92E209D8058A53F08679DA558AAF83BB",
       "calls": null,
       "strings": [],
       "il": null
@@ -161848,7 +161920,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "382F059077ED0A7206A897614B49078A9405884EF6179F86118FF7A950B2BBBB",
+      "hash": "7E014D0A9289EF39A8068A8B27815A37EEA6948E6879A5E5E1267A2AAE8A45D0",
       "calls": null,
       "strings": [],
       "il": null
@@ -162436,7 +162508,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestBotSpawner::.cctor()": {
-      "hash": "6B08C58AB7914466A18FC9B8A49AD07571DDCB78104E8528E1FA808632F2DE90",
+      "hash": "D4E120363C6801125EB21A3E2425961CFE6426842AF79F12FBE994661892B0B0",
       "calls": null,
       "strings": [],
       "il": null
@@ -162448,19 +162520,43 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestBotSpawner::Reset()": {
-      "hash": "CB63F14F486F244AD83F0E509254D88C4EC2041B67E263DA44DE2571339BF0F1",
+      "hash": "EEB364250C3CF7F438AE3E18C1546ADDA13B64101C00D8E0618C2163FD71AE09",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestBotSpawner::Spawn(BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending,EFT.Profile)": {
-      "hash": "6A13D04FA659FAC1FA9778A29FBFC11E1BAEAE9F08BF0A301A7CA9C006AEA350",
+      "hash": "1AE0C52FC630838E171CC5EA7BC1342C1AF583FFAEECFF3C72AD25CB8711F2E2",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestBotSpawner::Tick(System.Single)": {
-      "hash": "D47D6C01DF4AA36AA45856A2E05123C77D0BE9EDAAE50C1179117EFCA3EDEE86",
+      "hash": "0281C023B8AEF4F452632AAB8FE705E2291490808E94774F513D6B42F608A8A0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotSpawner/\u003C\u003Ec::.cctor()": {
+      "hash": "FC8F5310C7DD7ADD0F84B9EF08025B81A74043D274AD2218EEF39DCFEF7DA2FF",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotSpawner/\u003C\u003Ec::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotSpawner/\u003C\u003Ec::\u003CProfileSpawn\u003Eb__owner_1(System.Threading.Tasks.Task)": {
+      "hash": "CBBA292F852F49178FA138E901530BEB85A7AB6203DF12248551F115628CEB38",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
       "calls": null,
       "strings": [],
       "il": null
@@ -163585,6 +163681,18 @@
       "strings": [],
       "il": null
     },
+    "System.Void closure[ProfileSpawn|spawner:EFT.BotSpawner,data:BotCreationData,userCallback:System.Action\u00601\u003CEFT.BotOwner\u003E,stopWatch:System.Diagnostics.Stopwatch]::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void closure[ProfileSpawn|spawner:EFT.BotSpawner,data:BotCreationData,userCallback:System.Action\u00601\u003CEFT.BotOwner\u003E,stopWatch:System.Diagnostics.Stopwatch]::\u003CProfileSpawn\u003Eb__0(EFT.BotOwner)": {
+      "hash": "BFE0E3F975776ABBD78EA0865969AAC2070F927922FEE8CD1E0199DE1819B5F9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void closure[PruneBreadcrumbRoute|now:System.Single,\u003C\u003E9__0:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/BreadcrumbFollowCommitment\u003E,System.Boolean\u003E,\u003C\u003E9__2:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/BreadcrumbGapQuarantine\u003E,System.Boolean\u003E,\u003C\u003E9__4:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/PostTraversalEntryQuarantine\u003E,System.Boolean\u003E,\u003C\u003E9__6:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/RecentTraversalCompletion\u003E,System.Boolean\u003E,\u003C\u003E9__8:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/FollowPathBaseline\u003E,System.Boolean\u003E,\u003C\u003E9__10:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/FollowPathSanitySample\u003E,System.Boolean\u003E]::.ctor()": {
       "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
       "calls": null,
@@ -163777,14 +163885,14 @@
       "strings": [],
       "il": null
     },
-    "System.Void closure[Spawn|role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::.ctor()": {
+    "System.Void closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::.ctor()": {
       "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "System.Void closure[Spawn|role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::\u003CSpawn\u003Eb__0(EFT.BotOwner)": {
-      "hash": "6189E8EC7482145134AE9816A08CADB58F16F42D7857464D1B9F0F7A26F10844",
+    "System.Void closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::\u003CSpawn\u003Eb__0(EFT.BotOwner)": {
+      "hash": "48E74DCB61CD67D4F23963E76E9EFB7A956B2065C52DB96FFA518C79AA2B0E3E",
       "calls": null,
       "strings": [],
       "il": null
@@ -170170,6 +170278,7 @@
     "\u003Cerror\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,straight,orbitAgent]\u00608::\u003Cerror\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerror\u003Ej__TPar anon[nextEdgeId,nextEpisodeId,error]\u00603::\u003Cerror\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerror\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Cerror\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cerror\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::\u003Cerror\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerror\u003Ej__TPar anon[phase,error]\u00602::\u003Cerror\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerror\u003Ej__TPar anon[reason,error,position]\u00603::\u003Cerror\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerror\u003Ej__TPar anon[reason,phase,error,position,desired]\u00605::\u003Cerror\u003Ei__Field": "Private, InitOnly|",
@@ -174485,6 +174594,7 @@
     "\u003Cok\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,straight,orbitAgent]\u00608::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003Cok\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,zone,zoneDistance,point,spawnedAt,nickname,count]\u006010::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003Cok\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Cok\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cok\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003ColdChainId\u003Ej__TPar anon[missionId,oldEdgeId,oldEpisodeId,oldChainId,newEpisodeId,newEdgeId,newChainId,newKind,body,freshConsumerPathSource,staleMoverScrubbed,scrubDetail,traversalSuccessRecorded,persistentLearningChanged,action]\u006015::\u003ColdChainId\u003Ei__Field": "Private, InitOnly|",
     "\u003ColdCorner\u003Ej__TPar anon[followGeneration,terminalSince,leaderDistance,oldCorner,previousTraversalAnchor,body,pathAccepted,pathLength,detourRatio,pathStatus,detail,oneShotPerFollowGeneration,traversalSuccessRecorded,persistentLearningChanged,movementGenerationChanged,bodyRelocated,forwardInputInjected,action]\u006018::\u003ColdCorner\u003Ei__Field": "Private, InitOnly|",
     "\u003ColdDistance\u003Ej__TPar anon[reason,edgeId,experienceKey,rawExit,previousSettledEnd,settledEnd,oldDistance,candidateDistance]\u00608::\u003ColdDistance\u003Ei__Field": "Private, InitOnly|",
@@ -175545,6 +175655,7 @@
     "\u003Cplugins\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Cplugins\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpoint\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,zone,zoneDistance,point,spawnedAt,nickname,count]\u006010::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpoint\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpoint\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
     "\u003CpointCount\u003Ej__TPar anon[edgeId,kind,reason,downstreamSource,downstreamSequence,downstreamTarget,pointCount,attempt,maxAttempts,position,directDrive]\u006011::\u003CpointCount\u003Ei__Field": "Private, InitOnly|",
     "\u003CpointCount\u003Ej__TPar anon[learnedEdgeId,routeMissionId,currentStepIndex,appendedEdges,appendedEpisodes,pointCount,totalLength,target]\u00608::\u003CpointCount\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpoints\u003Ej__TPar anon[missionId,rootEdge,points,arc,body,target,source,nativeSuccessRecorded]\u00608::\u003Cpoints\u003Ei__Field": "Private, InitOnly|",
@@ -176356,6 +176467,7 @@
     "\u003CproducerTargetAvailable\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,laneAnchorSequence,laneSource,forwardEntryProjection,lateralEntryOffset,maxLateral,actuatorAlignmentAngle,actuatorHeadingReady,actuatorReady,producerTargetAvailable,learningV425OrientationOnlyAdmission,target,traversalSuccessRecorded,persistentLearningChanged,action]\u006018::\u003CproducerTargetAvailable\u003Ei__Field": "Private, InitOnly|",
     "\u003CproducerTargetAvailable\u003Ej__TPar anon[missionId,stepIndex,originalEdgeId,originalKind,substituteEdgeId,substituteKind,substituteEntry,substituteExit,entryDistance,actuatorReady,producerTargetAvailable,movementOwner,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006016::\u003CproducerTargetAvailable\u003Ei__Field": "Private, InitOnly|",
     "\u003CprofileId\u003Ej__TPar anon[breadcrumbSequence,profileId,position,direction,state,sprinting,grounded,pose,navMesh]\u00609::\u003CprofileId\u003Ei__Field": "Private, InitOnly|",
+    "\u003CprofileId\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::\u003CprofileId\u003Ei__Field": "Private, InitOnly|",
     "\u003CprofileId\u003Ej__TPar anon[profileId,edgeId,episodeId,chainId,start,end,duration,horizontalDistance,verticalDelta,breadcrumbSamples,runtimeOnly,persistentLearningChanged,traversalSuccessRecorded,action]\u006014::\u003CprofileId\u003Ei__Field": "Private, InitOnly|",
     "\u003CprofileId\u003Ej__TPar anon[profileId,edgeId,experienceKey,episodeId,start,end,elapsed,measuredVerticalDrop,minVerticalDrop,horizontalDistance,portalMatchScore,nativeSuccessCount,strictPath,persistentLearningChanged,traversalSuccessRecorded,action]\u006016::\u003CprofileId\u003Ei__Field": "Private, InitOnly|",
     "\u003CprofileId\u003Ej__TPar anon[profileId,episodeId,chainId,edgeId,forward,demonstratedWholeStart,demonstratedWholeEnd,observedSubtrajectoryStart,observedSubtrajectoryEnd,portalStart,portalEnd,startDistance,endDistance,directionDot,persistentGeometryCreated,persistentSuccessCredited,action]\u006017::\u003CprofileId\u003Ei__Field": "Private, InitOnly|",
@@ -177814,6 +177926,7 @@
     "\u003CriseHeight\u003Ej__TPar anon[edgeId,takeoff,apexY,riseHeight,maxLateralDeviation,landingTransitionPosition,landingMoverRebased]\u00607::\u003CriseHeight\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,zone,zoneDistance,point,spawnedAt,nickname,count]\u006010::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Crole\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crole\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[source,edgeId,kind,role,isFollower,detail,action]\u00607::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003CrollbackType\u003Ej__TPar anon[edgeId,kind,attempt,anchor,current,anchorDisplacement,anchorVerticalDisplacement,anchorThreeDimensionalDisplacement,entryDistance,exitDistance,rollbackType,moverValidationActive]\u006012::\u003CrollbackType\u003Ei__Field": "Private, InitOnly|",
     "\u003Crolling\u003Ej__TPar anon[target,obstaclePoint,obstacleCollider,distance,rolling,previousSprinting,arrivalAngle]\u00607::\u003Crolling\u003Ei__Field": "Private, InitOnly|",
@@ -178529,6 +178642,7 @@
     "\u003Csource\u003Ej__TPar anon[missionId,stepIndex,semanticEdgeId,semanticKind,source,semanticDebtPreserved,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006010::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,zone,zoneDistance,point,spawnedAt,nickname,count]\u006010::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Csource\u003Ei__Field": "Private, InitOnly|",
+    "\u003Csource\u003Ej__TPar anon[ok,role,source,error,profileId,point]\u00606::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[phase,kind,played,source,state,animator,layer]\u00607::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[profileId,kind,start,end,source,displacement,endNavMesh]\u00607::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[profileId,source,directDistance,horizontalDistance,verticalDelta,jumpSubtype,rampApproachEdgeId]\u00607::\u003Csource\u003Ei__Field": "Private, InitOnly|",
@@ -181167,6 +181281,7 @@
     "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.Single\u003E BotTraversal.BotTraversalPlugin::MovingFollowDistance": "Assembly, Static|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.String\u003E BotTraversal.CoreV2.TestTools.TestToolsOptions::Role": "Assembly|",
     "BepInEx.Logging.ManualLogSource BotTraversal.Core.Logger::Instance": "Assembly, Static|",
+    "BotCreationData closure[ProfileSpawn|spawner:EFT.BotSpawner,data:BotCreationData,userCallback:System.Action\u00601\u003CEFT.BotOwner\u003E,stopWatch:System.Diagnostics.Stopwatch]::data": "Public|",
     "BotDifficulty BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Difficulty": "Assembly|",
     "BotTraversal.BotTraversalPlugin/\u003C\u003Ec BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9": "Public, Static, InitOnly|",
     "BotTraversal.Core.AdjacentLandingGeometry BotTraversal.Core.AdjacentLandingSnapshot::Geometry": "Assembly, InitOnly|",
@@ -181829,6 +181944,8 @@
     "BotTraversal.CoreV2.TestTools.TestApplyTo BotTraversal.CoreV2.TestTools.TestApplyTo::AllTestBots": "Public, Static, Literal, HasDefault|2",
     "BotTraversal.CoreV2.TestTools.TestApplyTo BotTraversal.CoreV2.TestTools.TestApplyTo::LastSpawned": "Public, Static, Literal, HasDefault|1",
     "BotTraversal.CoreV2.TestTools.TestApplyTo BotTraversal.CoreV2.TestTools.TestApplyTo::NearestToCrosshair": "Public, Static, Literal, HasDefault|0",
+    "BotTraversal.CoreV2.TestTools.TestBotSpawner/\u003C\u003Ec BotTraversal.CoreV2.TestTools.TestBotSpawner/\u003C\u003Ec::\u003C\u003E9": "Public, Static, InitOnly|",
+    "BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::waiting": "Public|",
     "BotTraversal.CoreV2.TestTools.TestTargetMode BotTraversal.CoreV2.TestTools.TestBotTargets/Run::Mode": "Assembly|",
     "BotTraversal.CoreV2.TestTools.TestTargetMode BotTraversal.CoreV2.TestTools.TestTargetMode::LootingBotsSim": "Public, Static, Literal, HasDefault|2",
     "BotTraversal.CoreV2.TestTools.TestTargetMode BotTraversal.CoreV2.TestTools.TestTargetMode::Native": "Public, Static, Literal, HasDefault|0",
@@ -181839,7 +181956,7 @@
     "BotTraversal.CoreV2.TestTools.TestToolsPolicy/RunTracker BotTraversal.CoreV2.TestTools.TestBotTargets/Run::Tracker": "Assembly|",
     "BotTraversal.GenericSoftCollision BotTraversal.BotTraversalPlugin::collisions": "Private|",
     "BotTraversal.LegacyPITCompatibility/\u003C\u003Ec BotTraversal.LegacyPITCompatibility/\u003C\u003Ec::\u003C\u003E9": "Public, Static, InitOnly|",
-    "BotZone closure[Spawn|role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::zone": "Public|",
+    "BotZone closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::zone": "Public|",
     "closure[|current:BotTraversal.Core.FollowerTraversalTestRuntime/PlayerBreadcrumbNode] closure[TryCaptureLearningV339ForwardKnownWalkThroughRouteFact|edge:BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,CS$\u003C\u003E8__locals1:BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec__DisplayClass_0]::CS$\u003C\u003E8__locals1": "Public|",
     "closure[|floor:System.Int32,newestNode:BotTraversal.Core.FollowerTraversalTestRuntime/PlayerBreadcrumbNode] closure[RegisterLearningV347KnownWalkThroughCrossings|edge:BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,CS$\u003C\u003E8__locals1:BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec__DisplayClass_0]::CS$\u003C\u003E8__locals1": "Public|",
     "closure[AppendDirectionalWalkThroughRouteStepsFromBreadcrumbs|edge:BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,CS$\u003C\u003E8__locals1:BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec__DisplayClass_0] closure[AppendDirectionalWalkThroughRouteStepsFromBreadcrumbs|crossingEndSequence:System.Int32,crossingStartSequence:System.Int32,CS$\u003C\u003E8__locals2:BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec__DisplayClass_1]::CS$\u003C\u003E8__locals2": "Public|",
@@ -181873,6 +181990,7 @@
     "EFT.BotOwner closure[TryAdvanceLearningV365GenericPhysicalTarget|producer:BotTraversal.Core.FollowerTraversalTestRuntime/LearningV365ContinuousRouteProducerState,bot:EFT.BotOwner,\u003C\u003E9__0:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/PlayerBreadcrumbNode,System.Boolean\u003E,\u003C\u003E9__1:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/PlayerBreadcrumbNode,System.Boolean\u003E]::bot": "Public|",
     "EFT.BotOwner closure[TryGetCapabilityCompletedPrefixBoundary|step:BotTraversal.Core.FollowerTraversalTestRuntime/FollowerRouteMissionStep,bot:EFT.BotOwner]::bot": "Public|",
     "EFT.BotOwner closure[TryGetCapabilityRouteSprint|gait:BotTraversal.Core.FollowerTraversalTestRuntime/FollowerRouteMissionStep,bot:EFT.BotOwner]::bot": "Public|",
+    "EFT.BotSpawner closure[ProfileSpawn|spawner:EFT.BotSpawner,data:BotCreationData,userCallback:System.Action\u00601\u003CEFT.BotOwner\u003E,stopWatch:System.Diagnostics.Stopwatch]::spawner": "Public|",
     "EFT.MovementContext BotTraversal.Core.FollowerTraversalTestRuntime/CapabilityAdjacentLandingPort::context": "Private, InitOnly|",
     "EFT.MovementContext BotTraversal.Core.FollowerTraversalTestRuntime/CapabilityFrontierPort::context": "Private, InitOnly|",
     "EFT.MovementContext BotTraversal.Core.FollowerTraversalTestRuntime/CapabilityLocomotionPort::context": "Private, InitOnly|",
@@ -181894,6 +182012,7 @@
     "EFT.Player BotTraversal.GenericSoftCollision/Pair::Second": "Public|",
     "EFT.Player closure[ResolveTraversalObstacleCollider|player:EFT.Player,fingerprint:BotTraversal.Core.FollowerTraversalTestRuntime/TraversalObstacleFingerprint]::player": "Public|",
     "EFT.Player closure[TryCaptureTraversalObstacleFingerprint|player:EFT.Player,start:UnityEngine.Vector3]::player": "Public|",
+    "EFT.Profile BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Profile": "Assembly|",
     "EFT.Vaulting.EVaultingStrategy BotTraversal.Core.FollowerNativeVaultNetworkBridge/VaultEvent::Strategy": "Public|",
     "EFT.WildSpawnType BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Role": "Assembly|",
     "EPlayerState BotTraversal.Core.FollowerTraversalTestRuntime/PendingPlayerAnimatorCapture::ExpectedState": "Public|",
@@ -181904,6 +182023,8 @@
     "IAnimator BotTraversal.Core.FollowerTraversalTestRuntime/CapabilityLocomotionPort::animator": "Private|",
     "System.Action\u00601\u003CBotTraversal.Core.FollowerNativeVaultNetworkBridge/VaultEvent\u003E BotTraversal.Core.FollowerNativeVaultNetworkBridge::VaultInjected": "Private, Static|",
     "System.Action\u00601\u003CEFT.BotOwner\u003E BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003EO::\u003Ccache\u003E__OnBotOwnerUpdate": "Public, Static|",
+    "System.Action\u00601\u003CEFT.BotOwner\u003E closure[ProfileSpawn|spawner:EFT.BotSpawner,data:BotCreationData,userCallback:System.Action\u00601\u003CEFT.BotOwner\u003E,stopWatch:System.Diagnostics.Stopwatch]::userCallback": "Public|",
+    "System.Action\u00601\u003CSystem.Threading.Tasks.Task\u003E BotTraversal.CoreV2.TestTools.TestBotSpawner/\u003C\u003Ec::\u003C\u003E9__ProfileSpawn_1": "Public, Static|",
     "System.Action\u00602\u003CSystem.String,UnityEngine.Vector3\u003E BotTraversal.Core.FollowerEnvironment::teleportStarted": "Private, Static|",
     "System.Boolean BotTraversal.BotTraversalPlugin::active": "Private|",
     "System.Boolean BotTraversal.Core.AdjacentLandingGeometry::Grounded": "Assembly, InitOnly|",
@@ -182564,6 +182685,7 @@
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Diagnostics.MotionTelemetry/PendingDump\u003E BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Track::Dumps": "Assembly, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Host.CoreV2Host::edges": "Private, Static|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Knowledge.ImportResult::Edges": "Public|",
+    "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting\u003E BotTraversal.CoreV2.TestTools.TestBotSpawner::WaitingForCallback": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.TestTools.TestBotSpawner/Pending\u003E BotTraversal.CoreV2.TestTools.TestBotSpawner::Queue": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.GenericSoftCollision/PomRecord\u003E BotTraversal.GenericSoftCollision/Pair::Extrusions": "Public, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E BotTraversal.BotTraversalPlugin::followers": "Private|",
@@ -182608,6 +182730,7 @@
     "System.Comparison\u00601\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,System.Single\u003E\u003E BotTraversal.CoreV2.Diagnostics.MotionTelemetry/\u003C\u003Ec::\u003C\u003E9__TopN_0": "Public, Static|",
     "System.Comparison\u00601\u003CSystem.Int32\u003E closure[Assign|options:BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Option[],agents:BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Agent[],\u003C\u003E9__2:System.Comparison\u00601\u003CSystem.Int32\u003E]::\u003C\u003E9__2": "Public|",
     "System.Comparison\u00601\u003CUnityEngine.RaycastHit\u003E BotTraversal.Core.FollowerSafeTeleport/\u003C\u003Ec::\u003C\u003E9__TryValidateAuthoredTraversalExitWithoutNavMesh_0": "Public, Static|",
+    "System.Diagnostics.Stopwatch closure[ProfileSpawn|spawner:EFT.BotSpawner,data:BotCreationData,userCallback:System.Action\u00601\u003CEFT.BotOwner\u003E,stopWatch:System.Diagnostics.Stopwatch]::stopWatch": "Public|",
     "System.Double BotTraversal.Core.FollowerPortalAdmission::BodyBlockedPatienceSeconds": "Assembly, Static, Literal, HasDefault|10",
     "System.Double BotTraversal.Core.FollowerPortalAdmission::CancelSpacingSeconds": "Assembly, Static, Literal, HasDefault|1",
     "System.Double BotTraversal.Core.FollowerPortalAdmission::CompletionSpacingSeconds": "Assembly, Static, Literal, HasDefault|0.5",
@@ -183910,6 +184033,7 @@
     "System.Reflection.FieldInfo BotTraversal.CoreV2.TestTools.OrbitBridge::movementField": "Private, Static|",
     "System.Reflection.FieldInfo BotTraversal.CoreV2.TestTools.OrbitBridge::rosterField": "Private, Static|",
     "System.Reflection.FieldInfo BotTraversal.CoreV2.TestTools.TestBotHostility::initialBot": "Private, Static|",
+    "System.Reflection.FieldInfo BotTraversal.CoreV2.TestTools.TestBotSpawner::inSpawnProcess": "Private, Static|",
     "System.Reflection.FieldInfo BotTraversal.FollowerFriendlyAvoidancePatch::Owner": "Private, Static, InitOnly|",
     "System.Reflection.FieldInfo BotTraversal.GenericSoftCollision::CameraExtrusion": "Private, Static, InitOnly|",
     "System.Reflection.FieldInfo BotTraversal.GenericSoftCollision::HeadExtrusion": "Private, Static, InitOnly|",
@@ -185413,7 +185537,11 @@
     "System.Single BotTraversal.CoreV2.Knowledge.V3::X": "Public|",
     "System.Single BotTraversal.CoreV2.Knowledge.V3::Y": "Public|",
     "System.Single BotTraversal.CoreV2.Knowledge.V3::Z": "Public|",
+    "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner::CallbackTimeoutSeconds": "Private, Static, Literal, HasDefault|25",
+    "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner::LoadTimeoutSeconds": "Private, Static, Literal, HasDefault|90",
     "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner::RequestTimeoutSeconds": "Private, Static, Literal, HasDefault|30",
+    "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting::CalledAt": "Assembly|",
+    "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::LoadStartedAt": "Assembly|",
     "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::RequestedAt": "Assembly|",
     "System.Single BotTraversal.CoreV2.TestTools.TestBotTargets::ResendSeconds": "Private, Static, Literal, HasDefault|3",
     "System.Single BotTraversal.CoreV2.TestTools.TestBotTargets/Run::NextResend": "Assembly|",
@@ -185482,7 +185610,7 @@
     "System.Single closure[IsLearningV349CurrentRaidOrdinaryWalkThroughDisproof|minimumTime:System.Single,maximumTime:System.Single]::minimumTime": "Public|",
     "System.Single closure[PruneBreadcrumbRoute|now:System.Single,\u003C\u003E9__0:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/BreadcrumbFollowCommitment\u003E,System.Boolean\u003E,\u003C\u003E9__2:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/BreadcrumbGapQuarantine\u003E,System.Boolean\u003E,\u003C\u003E9__4:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/PostTraversalEntryQuarantine\u003E,System.Boolean\u003E,\u003C\u003E9__6:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/RecentTraversalCompletion\u003E,System.Boolean\u003E,\u003C\u003E9__8:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/FollowPathBaseline\u003E,System.Boolean\u003E,\u003C\u003E9__10:System.Func\u00602\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,BotTraversal.Core.FollowerTraversalTestRuntime/FollowPathSanitySample\u003E,System.Boolean\u003E]::now": "Public|",
     "System.Single closure[RememberLearnedTraversalEdge|directionalKind:System.Boolean,a:UnityEngine.Vector3,b:UnityEngine.Vector3,normalizedKind:System.String,requiredPose:System.Single,currentPlayerTraversalSequence:System.Int32,rawStart:UnityEngine.Vector3,rawEnd:UnityEngine.Vector3,sameGeometry:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,System.Boolean\u003E]::requiredPose": "Public|",
-    "System.Single closure[Spawn|role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::zoneDistance": "Public|",
+    "System.Single closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::zoneDistance": "Public|",
     "System.Single closure[TryCaptureJumpApproachTraversal|takeoffSequence:System.Int32,oldestAllowedAt:System.Single,takeoff:UnityEngine.Vector3,anchorNode:BotTraversal.Core.FollowerTraversalTestRuntime/PlayerBreadcrumbNode,edgeId:System.Int32]::oldestAllowedAt": "Public|",
     "System.Single closure[TryCaptureLearningV314ReverseKnownWalkThroughRouteFact|reverseEntry:UnityEngine.Vector3,reverseDirection:UnityEngine.Vector3,reverseSpan:System.Single,CS$\u003C\u003E8__locals1:BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec__DisplayClass_0]::reverseSpan": "Public|",
     "System.Single[] BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Ctx::Px": "Public|",
@@ -185683,9 +185811,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Participant::Why": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC167.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC167b.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC167-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC167b-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",
@@ -185718,6 +185846,9 @@
     "System.String BotTraversal.CoreV2.TestTools.TestBotGenerateRequest::\u003CRole\u003Ek__BackingField": "Private|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotRoster::\u003CLastSpawnedId\u003Ek__BackingField": "Private, Static|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotSpawner::Route": "Private, Static, Literal, HasDefault|/bottraversal/testbot/generate",
+    "System.String BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting::ProfileId": "Assembly|",
+    "System.String BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting::Role": "Assembly|",
+    "System.String BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting::Source": "Assembly|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Source": "Assembly|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotTargets/Run::PathStatus": "Assembly|",
     "System.String BotTraversal.CoreV2.Topology.NavLinkProbe/QueryResult::Status": "Public|",
@@ -185735,8 +185866,8 @@
     "System.String closure[Owns|bot:System.String,mission:System.Int32,step:System.Int32]::bot": "Public|",
     "System.String closure[PatchAll|methodName:System.String]::methodName": "Public|",
     "System.String closure[RememberLearnedTraversalEdge|directionalKind:System.Boolean,a:UnityEngine.Vector3,b:UnityEngine.Vector3,normalizedKind:System.String,requiredPose:System.Single,currentPlayerTraversalSequence:System.Int32,rawStart:UnityEngine.Vector3,rawEnd:UnityEngine.Vector3,sameGeometry:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,System.Boolean\u003E]::normalizedKind": "Public|",
-    "System.String closure[Spawn|role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::role": "Public|",
-    "System.String closure[Spawn|role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::source": "Public|",
+    "System.String closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::role": "Public|",
+    "System.String closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::source": "Public|",
     "System.String closure[TryAttach|name:System.String]::name": "Public|",
     "System.String modreq(System.Runtime.CompilerServices.IsVolatile) BotTraversal.Core.FollowerTraversalTestRuntime::diagnosticWriterFailure": "Private, Static|",
     "System.String[] BotTraversal.CoreV2.Crowd.GroupYieldPlanner::Reasons": "Private, Static, InitOnly|",
@@ -185748,6 +185879,7 @@
     "System.String[] BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Ring::State": "Assembly, InitOnly|",
     "System.String[] BotTraversal.CoreV2.Diagnostics.PerfSampler::Names": "Private, Static, InitOnly|",
     "System.Threading.AutoResetEvent BotTraversal.Core.FollowerTraversalTestRuntime::DiagnosticWriterSignal": "Private, Static, InitOnly|",
+    "System.Threading.Tasks.Task BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Load": "Assembly|",
     "System.Threading.Tasks.Task\u00601\u003CEFT.ProfileDescriptor[]\u003E BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Task": "Assembly|",
     "System.Threading.Thread BotTraversal.Core.FollowerTraversalTestRuntime::diagnosticWriterThread": "Private, Static|",
     "System.Threading.ThreadStart BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003EO::\u003Ccache\u003E__DiagnosticWriterLoop": "Public, Static|",
@@ -186024,6 +186156,7 @@
     "UnityEngine.Vector3 BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Track::LastPos": "Assembly|",
     "UnityEngine.Vector3 BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Track::MoverDestination": "Assembly|",
     "UnityEngine.Vector3 BotTraversal.CoreV2.Follow.MovingLeaderFollow::leaderLastPos": "Private, Static|",
+    "UnityEngine.Vector3 BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting::Point": "Assembly|",
     "UnityEngine.Vector3 BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Point": "Assembly|",
     "UnityEngine.Vector3 BotTraversal.CoreV2.TestTools.TestBotTargets/Run::Target": "Assembly|",
     "UnityEngine.Vector3 BotTraversal.CoreV2.TestTools.TestSpawnPoint::\u003CPosition\u003Ek__BackingField": "Private, InitOnly|",
@@ -186041,7 +186174,7 @@
     "UnityEngine.Vector3 closure[RememberLearnedTraversalEdge|directionalKind:System.Boolean,a:UnityEngine.Vector3,b:UnityEngine.Vector3,normalizedKind:System.String,requiredPose:System.Single,currentPlayerTraversalSequence:System.Int32,rawStart:UnityEngine.Vector3,rawEnd:UnityEngine.Vector3,sameGeometry:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,System.Boolean\u003E]::b": "Public|",
     "UnityEngine.Vector3 closure[RememberLearnedTraversalEdge|directionalKind:System.Boolean,a:UnityEngine.Vector3,b:UnityEngine.Vector3,normalizedKind:System.String,requiredPose:System.Single,currentPlayerTraversalSequence:System.Int32,rawStart:UnityEngine.Vector3,rawEnd:UnityEngine.Vector3,sameGeometry:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,System.Boolean\u003E]::rawEnd": "Public|",
     "UnityEngine.Vector3 closure[RememberLearnedTraversalEdge|directionalKind:System.Boolean,a:UnityEngine.Vector3,b:UnityEngine.Vector3,normalizedKind:System.String,requiredPose:System.Single,currentPlayerTraversalSequence:System.Int32,rawStart:UnityEngine.Vector3,rawEnd:UnityEngine.Vector3,sameGeometry:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,System.Boolean\u003E]::rawStart": "Public|",
-    "UnityEngine.Vector3 closure[Spawn|role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::point": "Public|",
+    "UnityEngine.Vector3 closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::point": "Public|",
     "UnityEngine.Vector3 closure[TryArmCapabilityStrictReturnCorridor|boundary:UnityEngine.Vector3,axis:UnityEngine.Vector3]::axis": "Public|",
     "UnityEngine.Vector3 closure[TryArmCapabilityStrictReturnCorridor|boundary:UnityEngine.Vector3,axis:UnityEngine.Vector3]::boundary": "Public|",
     "UnityEngine.Vector3 closure[TryBeginPlayerRouteContinuationBridge|episodeId:System.Int32,bridgeLowerSequence:System.Int32,downstreamSequence:System.Int32,bridgeAxis:UnityEngine.Vector3,bridgeReferenceExit:UnityEngine.Vector3]::bridgeAxis": "Public|",
