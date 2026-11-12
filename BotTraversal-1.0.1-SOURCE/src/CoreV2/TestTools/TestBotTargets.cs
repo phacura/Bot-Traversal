@@ -64,7 +64,8 @@ namespace BotTraversal.CoreV2.TestTools
                 object manager = instanceProperty.GetValue(null, null);
                 if (manager == null) return "orbitManagerNull";
                 object agent = getAgent.Invoke(rosterField.GetValue(manager), new object[] { bot });
-                if (agent == null) return "orbitNoAgentForBot";
+                // RC168b: a bot spawned with "04 ORBIT Takeover" off is excluded from ORBIT on purpose.
+                if (agent == null) return TestBotRoster.OrbitMayTakeOver(bot.ProfileId) ? "orbitNoAgentForBot" : "orbitNotEnabledAtSpawn (04 ORBIT Takeover was off; use 06 Target Mode Native/QB/LB)";
                 object movement = movementField.GetValue(manager);
                 // (agent, destination, pose = 1, speed = 1, prone = false, sprint = false, urgency = Medium, styledTravel = false)
                 moveToByPath.Invoke(movement, new object[] { agent, destination, 1f, 1f, false, false, Enum.Parse(urgencyType, "Medium"), false });

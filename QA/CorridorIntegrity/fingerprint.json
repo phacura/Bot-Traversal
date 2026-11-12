@@ -1,5 +1,5 @@
 {
-  "dllSha256": "1C0D6293083AABA1B04E832FA8B63A14E556A902440CC36BBAFE543B75D2143F",
+  "dllSha256": "37F8944EAE7AF368EF765C003B30FB278FB952DA916DDA9B60DC30EF2205A514",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[edgeId,kind,completionMode,nativeVerified,successes,nativeSuccesses,assistedSuccesses,teleportFallbacks,disabled,a,b]\u006011::get_a()": {
       "hash": "5F782680B7B2D3F5CDF2453B47110921C435ADF9535ADA3622B2FA66048DCF7E",
@@ -38461,6 +38461,24 @@
       "strings": [],
       "il": null
     },
+    "\u003CgroupChecksOverridden\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::get_groupChecksOverridden()": {
+      "hash": "53666701293249917A36BB40365B6A1BB0EB63BF4DACA186D98FF100B75CCF84",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CgroupPurged\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::get_groupPurged()": {
+      "hash": "6307B7E5F55A0EF2542D6C9003B78ABEEA3E247CBC69597B2EA5E74AE483A66B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CgroupPurged\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::get_groupPurged()": {
+      "hash": "1F00D66A85055BC653E9AC215E1E51B806BA0049C134BA26F9E5F0A304BD5DE1",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CguardedChainId\u003Ej__TPar anon[guardedNextEdgeId,guardedChainId,probeEdgeId,probeChainId]\u00604::get_guardedChainId()": {
       "hash": "3FBBB9CD1BF355FC2BE36873CDD118BA970B0659A2C2FE1386FABDFFE13B95C9",
       "calls": null,
@@ -43621,6 +43639,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Clast\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::get_last()": {
+      "hash": "A6844104EB3060183DE972791988296370FA84C797374CEEB00D123CCF440F89",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003ClastActualDelta\u003Ej__TPar anon[edgeId,reason,phase,elapsed,noProgressFor,projection,requiredProjection,position,target,lastRequestedDelta,lastActualDelta]\u006011::get_lastActualDelta()": {
       "hash": "0C85D9C3D8C789117B03713D966CF5BF77BBFA28F4FE5254DC9521D35B89667A",
       "calls": null,
@@ -48411,6 +48435,36 @@
     },
     "\u003CmeasuredWrongWay\u003Ej__TPar anon[missionId,stepIndex,edgeId,episodeId,body,entry,entryDistance,longitudinal,lateral,measuredWrongWay,velocityToEntryDot,strictPathComplete,strictPathLength,issuedInput,nativeAttempted,physicalCrossingProven,bodyRelocated,action]\u006018::get_measuredWrongWay()": {
       "hash": "930BA09DE9026BAC796EAF6EABA6B83477BB30777572808EB1E03D72E0D4800D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CmemoryAddBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::get_memoryAddBlocked()": {
+      "hash": "8800929C5274215FB350FAE9E33D7709851149CF412D4A0EB9A85C553C32D140",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CmemoryAddBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::get_memoryAddBlocked()": {
+      "hash": "7B364E56073D3265A07E1DD421347A35F9E701095DB699B019FB89794810E87F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CmemoryGuard\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::get_memoryGuard()": {
+      "hash": "D0A7225881139E7053476F7BEF3E56CC6BC093E8F5F8E4D1367E33EB6A8C9601",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CmemoryPurged\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::get_memoryPurged()": {
+      "hash": "A568B7149C10EB19C9321066560E8A3ACB7114874DFBF0836815BD7EF00E4D47",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CmemoryPurged\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::get_memoryPurged()": {
+      "hash": "97C75B032DCFC886C2FF5029BDAFAEA96A36DF85A12EE791EE2B38C943E7C6C8",
       "calls": null,
       "strings": [],
       "il": null
@@ -63861,6 +63915,24 @@
     },
     "\u003CpitFollowDistance\u003Ej__TPar anon[distance,pitFollowDistance,movingFollowDistance,leaderSpeed,postTraversal,action]\u00606::get_pitFollowDistance()": {
       "hash": "68E9305FABCBDE3112F518D022036EE7C53100CC6DB6014BC29A6B14DA33BC16",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CpitGuard\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::get_pitGuard()": {
+      "hash": "AD3B07D438670DE41FC5803A2A24FF29B3FBD82BE60B0FD376C7A15D495BB9F3",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CpitMakeEnemyBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::get_pitMakeEnemyBlocked()": {
+      "hash": "E54879061C94CAE89A6D1D17DE9D03EA7532BF2435EC5A0F1F060F823222433C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CpitMakeEnemyBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::get_pitMakeEnemyBlocked()": {
+      "hash": "C73D71105A51DB8B0F02E77F5E82C89A3C92C724018F3A683186AEE7D0505092",
       "calls": null,
       "strings": [],
       "il": null
@@ -93787,6 +93859,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Ctotals\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::get_totals()": {
+      "hash": "9BE6200278797DED646761A34D1FCF838D5FE556DC5D93F4E6D9E5EE8BBD5934",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CtotalTriggerVerticalDelta\u003Ej__TPar anon[edgeId,totalTriggerVerticalDelta,corridorVerticalDeviation,corridorProjected,position,action]\u00606::get_totalTriggerVerticalDelta()": {
       "hash": "5930D0783C2FFB0EBA0EFA4535A54EC56B98088CC74032955D3E7E5D375BF01E",
       "calls": null,
@@ -104512,6 +104590,18 @@
     },
     "System.Boolean anon[generation,targetSequence,blocker,height,collisionActive,nativeSuccessRecorded]\u00606::Equals(System.Object)": {
       "hash": "1428FCB5F4D6117975BE542F9E8DB859A8DF72E1B4CCB98B1E8BCC793E0CE3C6",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::Equals(System.Object)": {
+      "hash": "7D7298DF1FE707DD54EDF2318617FF459C390E5A1FDD113C5AB40A0E7A64F886",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::Equals(System.Object)": {
+      "hash": "07B39CA195225FE9701AA5F9A339F16BFAAD8B157E3D129BA93AA7D300EF07A9",
       "calls": null,
       "strings": [],
       "il": null
@@ -120327,13 +120417,37 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::Friendly(BotsGroup,EFT.IPlayer)": {
-      "hash": "946A2895E1446FF3481DCFAE3D06AD9F0CB7472EF0F1F7A819AF2CCC13689A12",
+      "hash": "9635D2751CBF660C168AE28A887489C43C5A73146F73CF8EF0B2BB437CB77DDA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::FriendlyPair(EFT.BotOwner,EFT.IPlayer)": {
+      "hash": "1F54D2F319960F1337C5A8E2B6B7C70F90E9B43587D4A675F62755BE35BA1D56",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::IsPlayerEnemyPrefix(BotsGroup,EFT.IPlayer,System.Boolean\u0026)": {
       "hash": "91FA9D33EAB2BB2483893CFE691C0EEF57C49F0E4DC6A6B56479D006B81E9C3F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::MemoryAddEnemyPrefix(EFT.IPlayer,EFT.BotOwner)": {
+      "hash": "0BB4E54981B0FACEF54A24C69B66A3501386861471440A35DCAE273FCE2A3372",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::Patch(HarmonyLib.Harmony,System.Reflection.MethodBase,System.String)": {
+      "hash": "F57CA6855EA84926F05B99278582D8F8A9706AAADF5300585BE5750F503984AF",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::PitMakeEnemyPrefix(EFT.BotOwner,EFT.Player,EnemyInfo\u0026)": {
+      "hash": "10C7C79072CCA84365C5F1F49110DABA33621240E16D133EAB840DE963D4AE60",
       "calls": null,
       "strings": [],
       "il": null
@@ -128152,6 +128266,18 @@
     },
     "System.Int32 anon[generation,targetSequence,blocker,height,collisionActive,nativeSuccessRecorded]\u00606::GetHashCode()": {
       "hash": "9B7694ADA1C867AE97003D78841A2CF471A45E6437532683955E55D4DF523E11",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::GetHashCode()": {
+      "hash": "B699BA6B50D1E80C99A502D402C1B04A6266D1A0A6E249EE8186890BF31616E0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::GetHashCode()": {
+      "hash": "4E64B5DEE29840BF23E7BA135C5DDECD1F8A795C245D355ADEAC74907EC72EC9",
       "calls": null,
       "strings": [],
       "il": null
@@ -142062,6 +142188,18 @@
       "strings": [],
       "il": null
     },
+    "System.String anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::ToString()": {
+      "hash": "98BE58410480580E3C464D294FCB0A9F14404238CD15D227370275CF1ABF21DD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::ToString()": {
+      "hash": "3E1B4D1A0FECE5AAB562634582961C499BC3E5759DCE6E20037A37FCEFE41039",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String anon[guardedNextEdgeId,guardedChainId,probeEdgeId,probeChainId]\u00604::ToString()": {
       "hash": "103D569D10489B0360EDC667C159135932B0980F7A662DC2EA1FDB06D5B1527C",
       "calls": null,
@@ -147861,7 +147999,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.TestTools.OrbitBridge::MoveTo(EFT.BotOwner,UnityEngine.Vector3)": {
-      "hash": "A263C1BB321EE15782B70288B0325246D2390C2BB5320918E309CD775E70350E",
+      "hash": "4B3013FBD9B3A3352B88DCBFC30D5F3CEB55C54606CFF322F1B39097DCD0D066",
       "calls": null,
       "strings": [],
       "il": null
@@ -153224,6 +153362,18 @@
       "strings": [],
       "il": null
     },
+    "System.Void anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::.ctor(\u003CgroupPurged\u003Ej__TPar,\u003CmemoryPurged\u003Ej__TPar,\u003CmemoryAddBlocked\u003Ej__TPar,\u003CpitMakeEnemyBlocked\u003Ej__TPar,\u003CgroupChecksOverridden\u003Ej__TPar)": {
+      "hash": "9E53C1700EF8BA20F0451CBFF9F366E04C75E96ABFE90BA23D65B045E8C810DC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::.ctor(\u003CgroupPurged\u003Ej__TPar,\u003CmemoryPurged\u003Ej__TPar,\u003CmemoryAddBlocked\u003Ej__TPar,\u003CpitMakeEnemyBlocked\u003Ej__TPar,\u003Ctotals\u003Ej__TPar,\u003Clast\u003Ej__TPar,\u003CmemoryGuard\u003Ej__TPar,\u003CpitGuard\u003Ej__TPar)": {
+      "hash": "82312D64F374A8A2516C4EF83E36AB44014961547DD86F4D25648839644AE1BA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void anon[guardedNextEdgeId,guardedChainId,probeEdgeId,probeChainId]\u00604::.ctor(\u003CguardedNextEdgeId\u003Ej__TPar,\u003CguardedChainId\u003Ej__TPar,\u003CprobeEdgeId\u003Ej__TPar,\u003CprobeChainId\u003Ej__TPar)": {
       "hash": "A3B0F8BEFF634914BB41328D68FCD7F0DD8842BEE5AAC7597AD35912E47BFD67",
       "calls": null,
@@ -158553,7 +158703,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Awake()": {
-      "hash": "9857CF3C429CFB3299100836AC7AE7F4F7D89422ED0ED34E7D86481686097AF7",
+      "hash": "D3795D9ED188726D44D6912198F58D9AAFA9BBACC5A1FD6A8F27C36ED55EFC7B",
       "calls": null,
       "strings": [],
       "il": null
@@ -163318,7 +163468,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticLevels::.cctor()": {
-      "hash": "9DEA943610D534D6B1679B917E31A2977DC474754F25719D17F93CF84B7F0F6A",
+      "hash": "4A5F9FBE372A847078AA29BAACCD5004D6D6338278191DA0FA87FB65294BC5D8",
       "calls": null,
       "strings": [],
       "il": null
@@ -163336,7 +163486,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "1D50093E3B2A9EEFF670BDF03685760009865F474B22EAE44AB973A02387103F",
+      "hash": "5D874D378C485E7A014726392C53FA405AF4DC3D70F1446CC65D46A96669CFC1",
       "calls": null,
       "strings": [],
       "il": null
@@ -163864,13 +164014,13 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestBotHostility::.cctor()": {
-      "hash": "9A08BABA86A0A34C887C42CF6C86A0FD3D65B24A7C0D7C53683EC8CFA41FD0A8",
+      "hash": "09EC8E5E97D6B548DC50F427DF678896BAABBE451163BEB878F986DFB5D780D4",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestBotHostility::Install(HarmonyLib.Harmony)": {
-      "hash": "F90371933DF0DD541131CB193A2B423497FED9680912674B770687DE78CDE4B7",
+      "hash": "4A9C1E8A92B454C5DCE40ECF2398FAEEE54CFA492CB7CB95DD82D7274B2DAE58",
       "calls": null,
       "strings": [],
       "il": null
@@ -163881,8 +164031,32 @@
       "strings": [],
       "il": null
     },
-    "System.Void BotTraversal.CoreV2.TestTools.TestBotHostility::Patch(HarmonyLib.Harmony,System.Reflection.MethodBase,System.String)": {
-      "hash": "917066B20259809CA3FE39FCD77A229A157E3550A00031724E94AB3BC1B379C0",
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotHostility::Purge(EFT.BotOwner,EFT.IPlayer)": {
+      "hash": "1B435F90AE5FB6616988EA7F8B8C1B8533FC9E6A3535C472DAB18B5EC00DDAC5",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotHostility::PurgeAll(EFT.BotOwner)": {
+      "hash": "9B25E1009BB185A765F3438CB4BB18276F328C2C71E79D8828538D3C7EFB3F1B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotHostility::Report(System.Single)": {
+      "hash": "F39B6DBE84AA1172E78B98EAC3AE71D58108063C182439263EC56A7F71B9FB90",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotHostility::ResetRaid()": {
+      "hash": "F61B864C1173CAFABC1180693B7A114F07BD65EE02884DA7775E4023BDBC2A3E",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.TestBotHostility::Sweep(EFT.GameWorld,System.Single)": {
+      "hash": "46B71F7507BDBAF1AC1CE1A0221862145BB14D4BD5BAA22F0EC1C4696F618532",
       "calls": null,
       "strings": [],
       "il": null
@@ -164134,13 +164308,13 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestToolsHost::Reset()": {
-      "hash": "1DD1FAFCFA3EDBD632EA209D094613D562DB50BBEEE2B77B09A374333F438A88",
+      "hash": "0A5F836AAC164EFA8AF62D9F01F50A1A4A1BD95BBBC15B3ABDCE5EBB3B5C366C",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestToolsHost::Tick(EFT.GameWorld)": {
-      "hash": "57A37C915A5D98746C15D52AC59D76DC0B9E8C8AA636EAA09C8970EF365516B7",
+      "hash": "C0AD2F263C6E118BD180A4CD16C577D423F4B98FE5642D0A806527FDA4BB2D32",
       "calls": null,
       "strings": [],
       "il": null
@@ -172865,6 +173039,9 @@
     "\u003CgroundProof\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,purpose,mode,writer,geometryVersion,accepted,status,groundProof,grounded,body,target,reach,installedTarget,canWalk,nativeExecution,pathCorners,noProgress,retryAt,nativeAttemptRecorded,physicalCompletionRecorded]\u006023::\u003CgroundProof\u003Ei__Field": "Private, InitOnly|",
     "\u003CgroundReported\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,chainId,generation,movementOwner,body,entry,exit,lastMeasuredProgressAge,groundReported,playerState,producer,measuredPhysicalDelta,measuredVerticalBodyDelta,hasCompleteNativePath,successorEntryPlanarDistance,successorEntryHeightDelta,successorCannotNativeStartWithoutGrounded,successRecorded,nativeAdmissionMutated,bodyRelocated,stateOrInputWritten,action]\u006025::\u003CgroundReported\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgroup\u003Ej__TPar anon[other,otherPriority,reason,side,group,madeWay,distance,dir,pathLength,corners,threatMoving,selfMoving,stoppedMover,rejected,playerSpeed,moverDestSpeed,hold,separation,target]\u006019::\u003Cgroup\u003Ei__Field": "Private, InitOnly|",
+    "\u003CgroupChecksOverridden\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::\u003CgroupChecksOverridden\u003Ei__Field": "Private, InitOnly|",
+    "\u003CgroupPurged\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::\u003CgroupPurged\u003Ei__Field": "Private, InitOnly|",
+    "\u003CgroupPurged\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003CgroupPurged\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardedChainId\u003Ej__TPar anon[guardedNextEdgeId,guardedChainId,probeEdgeId,probeChainId]\u00604::\u003CguardedChainId\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardedNextEdgeId\u003Ej__TPar anon[guardedNextEdgeId,guardedChainId,probeEdgeId,probeChainId]\u00604::\u003CguardedNextEdgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardGeneration\u003Ej__TPar anon[completedEdgeId,nextEdgeId,chainId,guardGeneration,currentGeneration,currentOwner]\u00606::\u003CguardGeneration\u003Ei__Field": "Private, InitOnly|",
@@ -173725,6 +173902,7 @@
     "\u003ClaneSource\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,laneSource,error]\u00606::\u003ClaneSource\u003Ei__Field": "Private, InitOnly|",
     "\u003ClaneSource\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,position,target,anchorSequence,laneSource,forwardEntryProjection,lateralEntryOffset,maxLateral,actuatorAlignmentAngle,actuatorHeadingReady,learningV379DrivenInternally,learningV379BodyDisplacement,learningV379TargetClosure,action]\u006017::\u003ClaneSource\u003Ei__Field": "Private, InitOnly|",
     "\u003ClaneSource\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,kind,laneSource,target,before,after,bodyDisplacement,targetClosure,nativeMoverOwned,rc45ClimbPoseHandoffOwned,directPlayerMoveIssued,traversalSuccessRecorded,persistentLearningChanged,action]\u006017::\u003ClaneSource\u003Ei__Field": "Private, InitOnly|",
+    "\u003Clast\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003Clast\u003Ei__Field": "Private, InitOnly|",
     "\u003ClastActualDelta\u003Ej__TPar anon[edgeId,reason,phase,elapsed,noProgressFor,projection,requiredProjection,position,target,lastRequestedDelta,lastActualDelta]\u006011::\u003ClastActualDelta\u003Ei__Field": "Private, InitOnly|",
     "\u003ClastActualGroundedAt\u003Ej__TPar anon[edgeId,body,lastConfirmedBody,lastActualGroundedAt,elapsedWithoutGrounded,unsupportedFrameExcluded,nativeSuccessRecorded,successorProofGranted,bodyRelocated,action]\u006010::\u003ClastActualGroundedAt\u003Ei__Field": "Private, InitOnly|",
     "\u003ClastBreadcrumbSequence\u003Ej__TPar anon[edgeId,nextRegisteredKind,firstBreadcrumbSequence,lastBreadcrumbSequence,nextStartBreadcrumbSequence,start,end,verticalSpan,airborneSamples,traversalStateSamples,unsampledNavSamples,strictPath,classification,syntheticPhysicalCorridorEdgeId,syntheticPhysicalCorridorEpisodeId,action]\u006016::\u003ClastBreadcrumbSequence\u003Ei__Field": "Private, InitOnly|",
@@ -174524,6 +174702,11 @@
     "\u003CmeasuredVerticalBodyDelta\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,chainId,generation,movementOwner,body,entry,exit,lastMeasuredProgressAge,groundReported,playerState,producer,measuredPhysicalDelta,measuredVerticalBodyDelta,hasCompleteNativePath,successorEntryPlanarDistance,successorEntryHeightDelta,successorCannotNativeStartWithoutGrounded,successRecorded,nativeAdmissionMutated,bodyRelocated,stateOrInputWritten,action]\u006025::\u003CmeasuredVerticalBodyDelta\u003Ei__Field": "Private, InitOnly|",
     "\u003CmeasuredVerticalDrop\u003Ej__TPar anon[profileId,edgeId,experienceKey,episodeId,start,end,elapsed,measuredVerticalDrop,minVerticalDrop,horizontalDistance,portalMatchScore,nativeSuccessCount,strictPath,persistentLearningChanged,traversalSuccessRecorded,action]\u006016::\u003CmeasuredVerticalDrop\u003Ei__Field": "Private, InitOnly|",
     "\u003CmeasuredWrongWay\u003Ej__TPar anon[missionId,stepIndex,edgeId,episodeId,body,entry,entryDistance,longitudinal,lateral,measuredWrongWay,velocityToEntryDot,strictPathComplete,strictPathLength,issuedInput,nativeAttempted,physicalCrossingProven,bodyRelocated,action]\u006018::\u003CmeasuredWrongWay\u003Ei__Field": "Private, InitOnly|",
+    "\u003CmemoryAddBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::\u003CmemoryAddBlocked\u003Ei__Field": "Private, InitOnly|",
+    "\u003CmemoryAddBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003CmemoryAddBlocked\u003Ei__Field": "Private, InitOnly|",
+    "\u003CmemoryGuard\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003CmemoryGuard\u003Ei__Field": "Private, InitOnly|",
+    "\u003CmemoryPurged\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::\u003CmemoryPurged\u003Ei__Field": "Private, InitOnly|",
+    "\u003CmemoryPurged\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003CmemoryPurged\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmessage\u003Ej__TPar anon[edgeId,entry,exit,currentExecutionEpisodeId,currentEpisodeGeometry,message]\u00606::\u003Cmessage\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmessage\u003Ej__TPar anon[edgeId,entry,exit,kind,message,committed]\u00606::\u003Cmessage\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmessage\u003Ej__TPar anon[edgeId,entry,exit,kind,message]\u00605::\u003Cmessage\u003Ei__Field": "Private, InitOnly|",
@@ -177099,6 +177282,9 @@
     "\u003CphysicalWritePerformed\u003Ej__TPar anon[reason,physicalWritePerformed,traversalSuccessRecorded]\u00603::\u003CphysicalWritePerformed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpit\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Cpit\u003Ei__Field": "Private, InitOnly|",
     "\u003CpitFollowDistance\u003Ej__TPar anon[distance,pitFollowDistance,movingFollowDistance,leaderSpeed,postTraversal,action]\u00606::\u003CpitFollowDistance\u003Ei__Field": "Private, InitOnly|",
+    "\u003CpitGuard\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003CpitGuard\u003Ei__Field": "Private, InitOnly|",
+    "\u003CpitMakeEnemyBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::\u003CpitMakeEnemyBlocked\u003Ei__Field": "Private, InitOnly|",
+    "\u003CpitMakeEnemyBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003CpitMakeEnemyBlocked\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplan\u003Ej__TPar anon[edgeId,episodeId,chainId,movementGeneration,plan,currentGeometryAvailable,body,currentEntry,currentExit,currentFarSideProjection,currentFarSideLateral,currentFarSideVertical,directionAgreement,forwardDistance,target,targetInCorridor,inputPublished,nativeSuccessRecorded,bodyRelocated,action]\u006020::\u003Cplan\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplan\u003Ej__TPar anon[edgeId,episodeId,movementGeneration,entryDistance,entry,body,plan,requestedReachDistance,corridorWitness,insideEpisodeLane,admitted,rejection,reachOverrideRequested,nativeAttemptRecorded,physicalEntryGranted,nativeSuccessRecorded,bodyRelocated,action]\u006018::\u003Cplan\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplanar\u003Ej__TPar anon[reason,edgeId,oldExperienceKey,newExperienceKey,rawDrop,settledDrop,planar,steepness,credibleLanding,disabled]\u006010::\u003Cplanar\u003Ei__Field": "Private, InitOnly|",
@@ -182098,6 +182284,7 @@
     "\u003CtotalLength\u003Ej__TPar anon[learnedEdgeId,routeMissionId,currentStepIndex,appendedEdges,appendedEpisodes,pointCount,totalLength,target]\u00608::\u003CtotalLength\u003Ei__Field": "Private, InitOnly|",
     "\u003CtotalMs\u003Ej__TPar anon[learnedEdgeId,precisionBuildMs,precisionValidateMs,authoredValidateMs,totalMs,precisionValid,precisionPointCount,cf57PrecisionFailedSegment,cf57PrecisionBlocker,cf57PrecisionFailure,cf57AuthoredFallbackUsed,queryMode]\u006012::\u003CtotalMs\u003Ei__Field": "Private, InitOnly|",
     "\u003CtotalRestored\u003Ej__TPar anon[sourcePath,restored,totalRestored,nativeSuccessCreditIsolated,action]\u00605::\u003CtotalRestored\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ctotals\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003Ctotals\u003Ei__Field": "Private, InitOnly|",
     "\u003CtotalTriggerVerticalDelta\u003Ej__TPar anon[edgeId,totalTriggerVerticalDelta,corridorVerticalDeviation,corridorProjected,position,action]\u00606::\u003CtotalTriggerVerticalDelta\u003Ei__Field": "Private, InitOnly|",
     "\u003CtrackedSeconds\u003Ej__TPar anon[edgeId,kind,attempt,trigger,distanceToStaging,speed,corridor,trackedSeconds,staging,settle]\u006010::\u003CtrackedSeconds\u003Ei__Field": "Private, InitOnly|",
     "\u003CtransactionGeneration\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,recoveryEpisodeId,recoveryEdgeId,routeTransactionActive,transactionMissionId,transactionGeneration,currentGeneration,currentOwner,routeStepAdvanced,nativeSuccessRecorded,action]\u006014::\u003CtransactionGeneration\u003Ei__Field": "Private, InitOnly|",
@@ -184131,7 +184318,10 @@
     "System.Boolean BotTraversal.CoreV2.TestTools.OrbitBridge::resolved": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::InfectedFriendly": "Assembly, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::installed": "Private, Static|",
+    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::MemoryGuardInstalled": "Assembly, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::OrbitExclusionInstalled": "Assembly, Static|",
+    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::PitGuardInstalled": "Assembly, Static|",
+    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::sweepErrorLogged": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotMotionGuard::installed": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotRoster::abpsResolved": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestSpawnPoint::\u003CSpawnBlocked\u003Ek__BackingField": "Private|",
@@ -184340,8 +184530,10 @@
     "System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E BotTraversal.BotTraversalPlugin::followers": "Private|",
     "System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E BotTraversal.CoreV2.Agent.AgentHost::Roster": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E BotTraversal.CoreV2.Diagnostics.DebugOverlay::Followers": "Private, Static, InitOnly|",
+    "System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E BotTraversal.CoreV2.TestTools.TestBotHostility::LiveTests": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E BotTraversal.CoreV2.TestTools.TestToolsHost::Scratch": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E BotTraversal.CoreV2.TestTools.TestToolsHost::Selected": "Private, Static, InitOnly|",
+    "System.Collections.Generic.List\u00601\u003CEFT.IPlayer\u003E BotTraversal.CoreV2.TestTools.TestBotHostility::PurgeKeys": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.Single,BotTraversal.CoreV2.Knowledge.TraversalEdge\u003E\u003E BotTraversal.CoreV2.TestTools.TestToolsHost::NearLinks": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CSystem.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,System.String\u003E\u003E BotTraversal.CoreV2.TestTools.TestBotTargets::Finished": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.Core.FollowerTraversalTestRuntime/ProbeRuntime::CompositeWalkThroughEdgeIds": "Public|",
@@ -185504,7 +185696,15 @@
     "System.Int32 BotTraversal.CoreV2.Knowledge.TraversalEdge::NativeSuccesses": "Public|",
     "System.Int32 BotTraversal.CoreV2.TestTools.TestApplyTo::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.CoreV2.TestTools.TestBotGenerateRequest::\u003CCount\u003Ek__BackingField": "Private|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::GroupPurges": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::MemoryAddsBlocked": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::MemoryPurges": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::Overrides": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::PitMakeEnemyBlocked": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::reportedGroup": "Private, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::reportedMemAdd": "Private, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::reportedMemory": "Private, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.TestBotHostility::reportedPit": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.TestTools.TestBotMotionGuard::issuing": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.TestTools.TestBotMotionGuard::Refused": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.TestTools.TestBotSpawner::Failed": "Assembly, Static|",
@@ -187278,6 +187478,10 @@
     "System.Single BotTraversal.CoreV2.Knowledge.V3::X": "Public|",
     "System.Single BotTraversal.CoreV2.Knowledge.V3::Y": "Public|",
     "System.Single BotTraversal.CoreV2.Knowledge.V3::Z": "Public|",
+    "System.Single BotTraversal.CoreV2.TestTools.TestBotHostility::nextReport": "Private, Static|",
+    "System.Single BotTraversal.CoreV2.TestTools.TestBotHostility::nextSweep": "Private, Static|",
+    "System.Single BotTraversal.CoreV2.TestTools.TestBotHostility::ReportInterval": "Assembly, Static, Literal, HasDefault|2",
+    "System.Single BotTraversal.CoreV2.TestTools.TestBotHostility::SweepInterval": "Assembly, Static, Literal, HasDefault|0.25",
     "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner::CallbackTimeoutSeconds": "Private, Static, Literal, HasDefault|25",
     "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner::LoadTimeoutSeconds": "Private, Static, Literal, HasDefault|90",
     "System.Single BotTraversal.CoreV2.TestTools.TestBotSpawner::RequestTimeoutSeconds": "Private, Static, Literal, HasDefault|30",
@@ -187560,9 +187764,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Participant::Why": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC168.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC168b.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC168-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC168b-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",
@@ -187594,6 +187798,7 @@
     "System.String BotTraversal.CoreV2.TestTools.OrbitBridge::Status": "Assembly, Static|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotGenerateRequest::\u003CDifficulty\u003Ek__BackingField": "Private|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotGenerateRequest::\u003CRole\u003Ek__BackingField": "Private|",
+    "System.String BotTraversal.CoreV2.TestTools.TestBotHostility::lastPurged": "Private, Static|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotRoster::\u003CLastSpawnedId\u003Ek__BackingField": "Private, Static|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotSpawner::Route": "Private, Static, Literal, HasDefault|/bottraversal/testbot/generate",
     "System.String BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting::ProfileId": "Assembly|",

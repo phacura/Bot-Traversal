@@ -97,6 +97,7 @@ namespace BotTraversal.CoreV2.TestTools
             TestBotRoster.Clear();
             TestBotSpawner.Reset();
             TestBotTargets.Reset();
+            TestBotHostility.ResetRaid();
             clientNoticeShown = false;
         }
 
@@ -128,6 +129,7 @@ namespace BotTraversal.CoreV2.TestTools
                 if (Options.LinkKey != null && Options.LinkKey.Value.IsDown()) OnLinkKey(world);
                 TestBotSpawner.Tick(Time.unscaledTime);
                 TestBotTargets.Tick(now);
+                TestBotHostility.Sweep(world, now);   // RC168b: PIT writes enemy records around AddEnemy
             }
             catch (Exception e) { Core.Logger.Instance?.LogError("[BT][TestTools] tick: " + e); }
         }

@@ -218,6 +218,39 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     Check(rawMoves == 3, "MotionDriver has exactly three raw Player.Move writers: Move, Stop and the release carry (" + rawMoves + ")");
 }
 
+// ---------- RC168b: test bots stay friendly to PIT followers ----------
+{
+    // RC168b raid 20261112-150329 bigmap: PIT followers killed test Scavs 2-6 s after spawn. PIT's Enemy.MakeEnemy
+    // writes BotMemory.AddEnemy and BotEnemiesController.AddNew/SetInfo itself when BotsGroup.AddEnemy refuses.
+    Check(BotTraversal.CoreV2.TestTools.TestToolsPolicy.ForceFriendly(false, true, false, false, true) &&
+          BotTraversal.CoreV2.TestTools.TestToolsPolicy.ForceFriendly(true, false, false, false, true) &&
+          BotTraversal.CoreV2.TestTools.TestToolsPolicy.ForceFriendly(true, true, true, true, false),
+        "a PIT follower and a test bot are friendly in both directions; two test bots always are");
+    Check(!BotTraversal.CoreV2.TestTools.TestToolsPolicy.ForceFriendly(false, false, false, false, true),
+        "two ordinary bots are never forced friendly (hostility of the raid is untouched)");
+    Check(!BotTraversal.CoreV2.TestTools.TestToolsPolicy.ForceFriendly(false, true, true, false, false) &&
+          BotTraversal.CoreV2.TestTools.TestToolsPolicy.ForceFriendly(false, true, true, false, true),
+        "an infected bot may fight a test bot only when '10 Friendly to infected' is off");
+    string toolsDir = Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "TestTools");
+    string hs = File.ReadAllText(Path.Combine(toolsDir, "TestBotHostility.cs"));
+    Check(hs.Contains("AccessTools.Method(typeof(BotMemory), \"AddEnemy\", new[] { typeof(IPlayer), typeof(BotGroupEnemyInfo), typeof(bool) })"),
+        "BotMemory.AddEnemy is guarded (every per-bot enemy record passes through it)");
+    Check(hs.Contains("\"pitTeam.Utils.Enemy:MakeEnemy\"") && hs.Contains("__result = null; PitMakeEnemyBlocked++"),
+        "PIT MakeEnemy is refused with its own null outcome for a forced-friendly pair");
+    Check(hs.Contains("bot.BotsGroup.RemoveEnemy(other)") && hs.Contains("bot.Memory?.DeleteInfoAboutEnemy(other)"),
+        "the sweep removes records through the game's own enemy-removal path (OnEnemyRemove for SAIN, GoalEnemy cleared)");
+    Check(BotTraversal.CoreV2.TestTools.TestBotHostility.SweepInterval <= 0.25f, "the sweep runs at least four times a second");
+    Check(Regex.Matches(hs, @"priority = Priority\.First").Count == 1 && Regex.Matches(hs, @"Patch\(harmony, ").Count >= 6,
+        "every hostility prefix goes through the one Priority.First patch helper");
+    string host = File.ReadAllText(Path.Combine(toolsDir, "TestToolsHost.cs"));
+    Check(host.Contains("TestBotHostility.Sweep(world, now)") && host.Contains("TestBotHostility.ResetRaid()"),
+        "the test tools tick runs the sweep and reset clears its counters");
+    string targets = File.ReadAllText(Path.Combine(toolsDir, "TestBotTargets.cs"));
+    Check(targets.Contains("orbitNotEnabledAtSpawn"), "ORBIT target mode on a bot spawned without ORBIT takeover names the cause");
+    string levels = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Diagnostics", "DiagnosticLevels.cs"));
+    Check(levels.Contains("\"test.hostility\""), "test.hostility is a summary event");
+}
+
 Console.WriteLine("RC168 agent: " + checks.Count + " checks");
 File.WriteAllText(args[0], JsonSerializer.Serialize(new
 {

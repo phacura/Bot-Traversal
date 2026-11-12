@@ -802,6 +802,12 @@ def agents_section(events, w, out):
             sum(1 for e in ok_spawns if (e['payload'].get('corePointId') or -1) >= 0), len(ok_spawns),
             sum(1 for e in ok_spawns if e['payload'].get('standByOff')), len(ok_spawns),
             sum(1 for e in ok_spawns if e['payload'].get('orbitAgent')), len(ok_spawns)))
+    hostility = [e['payload'] for e in events if e.get('eventType') == 'test.hostility']
+    if hostility:
+        t = hostility[-1].get('totals') or {}
+        w('- Hostility guard (RC168b): group records purged %s, memory records purged %s, memory adds blocked %s, PIT MakeEnemy blocked %s; last %s' % (
+            t.get('groupPurged', 0), t.get('memoryPurged', 0), t.get('memoryAddBlocked', 0), t.get('pitMakeEnemyBlocked', 0),
+            hostility[-1].get('last') or '-'))
     by_mode = collections.defaultdict(lambda: [0, 0])
     errors = collections.defaultdict(int)
     for e in targets:

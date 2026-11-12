@@ -2,6 +2,27 @@
 
 適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1。包含 RC159～RC167b 的全部內容（RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
 
+## RC168b：測試 Bot 一產生就被 PIT 隊友射殺
+
+**RC168 實機（`20261112-150329-344-bigmap-g2`）：** 測試 Scav 產生後 2～6 秒就被 PIT 隊友打死（ORBIT 記錄 `SPAWN DEATH`，兇手是 Ghost、Leon），雙方互相敵對。Bot 產生在離隊友較遠的地方，又沒辦法測試 link。這一局沒有任何一次 Walk link 測試。
+
+**原因：** RC167 的友好中立只攔遊戲的三個入口（`BotsGroup.IsPlayerEnemy`、`AddEnemy`、`CheckAndAddEnemy`）。PIT 的 `Enemy.MakeEnemy` 在 `AddEnemy` 拒絕後不會停：它自己建立群組敵人紀錄、呼叫 `BotMemory.AddEnemy`，最後還直接寫入 `BotEnemiesController`。PIT 的感知、被擊中、聲音、指揮推進等十幾個地方都經過它。
+
+**修正：** 再加三層保護，規則不變（`TestToolsPolicy.ForceFriendly`：測試 Bot 與任何非感染者互不為敵；「10 對感染者友好」關閉時，感染者可以攻擊測試 Bot）。
+1. 攔截 `BotMemory.AddEnemy`：遊戲、SAIN、PIT 寫入單一 Bot 的敵人紀錄都會經過這裡。
+2. 有 PIT 時攔截 `pitTeam.Utils.Enemy.MakeEnemy`，回傳 null（這本來就是它自己的一種結果，呼叫端都會處理）。
+3. 有測試 Bot 時，每 0.25 秒檢查一次所有 Bot：測試 Bot 與其他 Bot 之間的敵人紀錄，用遊戲自己的移除方式清掉（`BotsGroup.RemoveEnemy` 會通知 SAIN；`DeleteInfoAboutEnemy` 會清掉目前的攻擊目標）。這和敵人死亡時遊戲移除紀錄的方式相同。
+
+新事件 `test.hostility`：最多每 2 秒一筆，記錄清掉與攔下的次數，以及最後一組名字。`Analyze-RaidLog.py` 的測試 Bot 一節會顯示總數。
+
+**另外：** 這一局的兩次目標都用了「06 目標模式」ORBIT，但 Bot 產生時「04 ORBIT接管」是關的，所以 ORBIT 沒有接手（`orbitNoAgentForBot`）。現在畫面會直接寫出原因：`orbitNotEnabledAtSpawn`。測 Walk link 請用 **Native**（或 QB 模擬、LB 模擬）。
+
+**實機確認：**
+- 測試 Bot 產生在隊友旁邊，雙方都不開火，並維持至少 2 分鐘。
+- 隊友照常攻擊真正的敵人。
+- 有 `test.hostility` 事件時，表示保護確實攔下了 PIT 的敵人紀錄。
+- 確認後依下面 RC168 的方式測 Walk link。
+
 ## RC167b 實機結果（`20261112-125423-215-bigmap-g2`）
 
 | 項目 | 結果 |
