@@ -47,7 +47,9 @@ namespace BotTraversal.CoreV2.Agent
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), reason, failure = cls.ToString(), cause = cause.ToString(),
                 side = side.ToString(), attempt = attempts, state = State.ToString(), blocked = blockedNow, step = ticket.Valid ? ticket.Step.ToString() : null,
-                along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), body = Body()
+                along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), body = Body(),
+                walk = !inside || edgeClass == EdgeClass.Drop ? null : WalkTrace(),   // RC169e: only for a failure inside the crossing
+                drop = inside && edgeClass == EdgeClass.Drop ? new { phase = drop.Phase.ToString(), fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), lateral = Math.Round(drop.Lateral, 2) } : null
             });
             // A failure while a recovery step runs (the restage approach stalled, the retry waited too long...) is
             // that step failing: the same ticket goes on, under the first failure's 8-second deadline.
@@ -58,6 +60,21 @@ namespace BotTraversal.CoreV2.Agent
             LogDecision(RecoveryStep.None, false, reason, now);
             ApplyStep(now);
         }
+
+        /// <summary>RC169e: the Walk executor's trace for a failure (lateral, slides, the last wall hit, exit-side path).</summary>
+        private object WalkTrace() => new
+        {
+            lateral = Math.Round(exec.Lateral, 2), maxLateral = Math.Round(exec.MaxLateral, 2),
+            slides = exec.Slides, left = exec.SlidesLeft, right = exec.SlidesRight, outwardRefused = exec.OutwardRefused,
+            headOn = exec.WallClips, overlapsIgnored = exec.OverlapsIgnored,
+            hit = exec.HasHit ? new
+            {
+                point = new[] { Math.Round(exec.LastHitPoint.x, 2), Math.Round(exec.LastHitPoint.y, 2), Math.Round(exec.LastHitPoint.z, 2) },
+                normal = new[] { Math.Round(exec.LastHitNormal.x, 2), Math.Round(exec.LastHitNormal.y, 2), Math.Round(exec.LastHitNormal.z, 2) },
+                collider = exec.LastHitName
+            } : null,
+            exitSidePath = exec.ExitSidePath >= 0f ? Math.Round(exec.ExitSidePath, 2) : -1
+        };
 
         /// <summary>The current step ended: the next one, or the end of the ticket.</summary>
         private void StepOutcome(bool ok, string why, float now)

@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 495,
+  "checks": 518,
   "ladderSequences": 258048,
   "ladderWorstSeconds": 8,
   "ladderWorstPath": "Attempted/EntrySide: RetryTransient\u003EAlternateTemplate\u003EReturnAndRouteAround\u003EReleaseUnreachable",
@@ -411,5 +411,5 @@
     "RC169b: no feature logic in FollowerTraversalTestRuntime"
   ],
   "physicsSimulated": false,
-  "scope": "RC169 \u002B RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) \u002B RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) \u002B RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+  "scope": "RC169 \u002B RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) \u002B RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) \u002B RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) \u002B RC169e (Walk slides bounded to the line, exit-side completion, Walk -\u003E Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }

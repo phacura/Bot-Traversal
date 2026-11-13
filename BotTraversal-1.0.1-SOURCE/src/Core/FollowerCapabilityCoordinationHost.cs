@@ -444,25 +444,55 @@ namespace BotTraversal.Core
         private static bool IsCapabilityEpisodeRetired(TraversalEpisodeMetadata episode)
             => episode!=null&&FollowerCapabilityPassagePolicy.RetiredEpisode(episode.Kind=="WalkThrough",
                 episode.LearningV386ExecutionDebtRetiredByOrdinaryNavMesh,episode.LearningV386ExecutionDebtConsumedByPhysicalPassage);
-        private static bool RegisterCapabilityLocalMission(BotOwner bot,FollowerRouteMissionStep step,string source)
+        /// <summary>RC169e: prefix (may be null) is a same-chain step the bot must cross before step (portal-queue enrolment).</summary>
+        private static bool RegisterCapabilityLocalMission(BotOwner bot,FollowerRouteMissionStep? prefix,FollowerRouteMissionStep step,string source,object? chain)
         {
             if(bot==null||step==null||step.EpisodeId<=0||!IsFinite(step.RawEntry)||!IsFinite(step.RawExit)||
                 FollowerRouteMissions.ContainsKey(bot.ProfileId)||IsCapabilityDebtResolved(bot,step.EpisodeId,step.EdgeId)||
                 IsCapabilityEpisodeRetired(TraversalEpisodeStream.FirstOrDefault(e=>e!=null&&e.EpisodeId==step.EpisodeId&&e.EdgeId==step.EdgeId))||
                 GetFollowerRouteResumeFloor(bot.ProfileId)>=step.EndBreadcrumbSequence)return false;
+            if(prefix!=null&&(prefix.EpisodeId<=0||!IsFinite(prefix.RawEntry)||!IsFinite(prefix.RawExit)||
+                IsCapabilityDebtResolved(bot,prefix.EpisodeId,prefix.EdgeId)))prefix=null;
+            var first=prefix??step;
+            var steps=new System.Collections.Generic.List<FollowerRouteMissionStep>();
+            if(prefix!=null)steps.Add(prefix);
+            steps.Add(step);
             var m=new FollowerRouteMission {MissionId=++followerRouteMissionSequence,LifecycleBotId=bot.ProfileId,LifecycleRaid=raidGeneration,
                 Source=source,CreatedAt=Time.time,ExpiresAt=Time.time+RouteMissionLifetimeSeconds,LastProgressAt=Time.time,
-                LastProgressPosition=bot.Position,StartBreadcrumbSequence=step.StartBreadcrumbSequence,
+                LastProgressPosition=bot.Position,StartBreadcrumbSequence=first.StartBreadcrumbSequence,
                 TargetBreadcrumbSequence=Math.Max(breadcrumbSequence,step.EndBreadcrumbSequence),LastPlayerEpisodeId=step.EpisodeId,
                 ResumeFloorBreadcrumbSequence=GetFollowerRouteResumeFloor(bot.ProfileId),
-                ApproachBreadcrumbSequence=step.StartBreadcrumbSequence,PhysicalApproachBreadcrumbSequence=step.StartBreadcrumbSequence,
-                Steps=new System.Collections.Generic.List<FollowerRouteMissionStep>{step},
-                RouteBreadcrumbs=BreadcrumbRoute.Where(n=>n!=null&&n.Sequence>=Math.Max(0,step.StartBreadcrumbSequence-32)).Select(CloneRouteMissionBreadcrumb).ToList()};
+                ApproachBreadcrumbSequence=first.StartBreadcrumbSequence,PhysicalApproachBreadcrumbSequence=first.StartBreadcrumbSequence,
+                Steps=steps,
+                RouteBreadcrumbs=BreadcrumbRoute.Where(n=>n!=null&&n.Sequence>=Math.Max(0,first.StartBreadcrumbSequence-32)).Select(CloneRouteMissionBreadcrumb).ToList()};
             if(!RegisterLifecycleMission(bot,m))return false;
-            LearnedTraversalCommitments[bot.ProfileId]=CapabilitySemanticCommitment(m,step);
-            WriteEvent("capabilityLocalMissionRegistered",bot,new{missionId=m.MissionId,source,step.EdgeId,step.EpisodeId,
+            LearnedTraversalCommitments[bot.ProfileId]=CapabilitySemanticCommitment(m,first);
+            WriteEvent("capabilityLocalMissionRegistered",bot,new{missionId=m.MissionId,source,first.EdgeId,first.EpisodeId,
+                steps=steps.Count,prefixEdge=prefix!=null?prefix.EdgeId:-1,queuedEdge=step.EdgeId,chain,
                 nativeSuccessRecorded=false,routeBindingRequired=true});
             return true;
+        }
+        /// <summary>
+        /// RC169e: the same-chain step before the queued one, when otherBot has not passed it yet (see
+        /// FollowerCapabilityPassagePolicy.EnrolWithPredecessor). Null when the queued step is first or the bot is past it.
+        /// </summary>
+        private static FollowerRouteMissionStep? CapabilityEnrolmentPrefix(FollowerRouteMission m,FollowerRouteMissionStep step,BotOwner otherBot,out object? chain)
+        {
+            chain=null;
+            if(m?.Steps==null||step==null||otherBot==null||m.CurrentStepIndex<=0||m.CurrentStepIndex>m.Steps.Count)return null;
+            var pred=m.Steps[m.CurrentStepIndex-1];
+            if(pred==null||!IsFinite(pred.RawEntry)||!IsFinite(pred.RawExit))return null;
+            var predAxis=GetFlatDirection(pred.RawExit-pred.RawEntry);
+            if(predAxis.sqrMagnitude<.5f)return null;
+            bool sameChain=pred.ChainId>0&&pred.ChainId==step.ChainId;
+            bool resolved=IsCapabilityDebtResolved(otherBot,pred.EpisodeId,pred.EdgeId);
+            float forwardOfExit=Vector3.Dot(GetFlatDelta(pred.RawExit,otherBot.Position),predAxis);
+            float planar=GetPlanarDistance(otherBot.Position,pred.RawEntry);
+            float height=otherBot.Position.y-pred.RawEntry.y;
+            bool prefixed=FollowerCapabilityPassagePolicy.EnrolWithPredecessor(sameChain,resolved,forwardOfExit,planar,height);
+            chain=new{missionOf=m.MissionId,predecessorEdge=pred.EdgeId,sameChain,resolved,
+                forwardOfExit=Math.Round(forwardOfExit,2),planar=Math.Round(planar,2),height=Math.Round(height,2),prefixed};
+            return prefixed?CloneCapabilityReplayStep(pred):null;
         }
         private static bool TryPrepareCapabilityAutomaticProbeMission(BotOwner bot,string source,int edge,out string reason)
         {
@@ -512,7 +542,7 @@ namespace BotTraversal.Core
                 Entry=e.Entry,Exit=e.Exit,RawEntry=e.RawStart,RawExit=e.RawEnd,Kind=e.Kind};
             // Keep the recorded WHAT; transient HOW geometry remains only on the frozen commitment.
             if(!c.SkillTransferTransient){step.Entry=c.Entry;step.Exit=c.Exit;step.RawEntry=c.RawEntry;step.RawExit=c.RawExit;}
-            if(!RegisterCapabilityLocalMission(bot,step,"automaticLearnedProbe")){reason="automaticProbeMissionRegistrationFailed";return false;}
+            if(!RegisterCapabilityLocalMission(bot,null,step,"automaticLearnedProbe",null)){reason="automaticProbeMissionRegistrationFailed";return false;}
             // Preserve the physical strategy and geometry selected by this automatic request.
             c.RouteMissionId=FollowerRouteMissions[bot.ProfileId].MissionId;c.RouteMissionStepIndex=0;
             LearnedTraversalCommitments[bot.ProfileId]=c;
@@ -1468,7 +1498,8 @@ namespace BotTraversal.Core
                     FollowerRouteMissions.ContainsKey(otherBot.ProfileId)||HasActiveTraversalProbe(otherBot)||!IsCapabilityRouteRetrySafe(otherBot))continue;
                 var offset=GetFlatDelta(entry,otherBot.Position);
                 if(offset.magnitude>5||Vector3.Dot(offset,axis)>.14f||Mathf.Abs(otherBot.Position.y-entry.y)>.65f)continue;
-                RegisterCapabilityLocalMission(otherBot,CloneCapabilityReplayStep(step),"portalQueueEnrollment");
+                var prefix=CapabilityEnrolmentPrefix(m,step,otherBot,out var chain); // RC169e
+                RegisterCapabilityLocalMission(otherBot,prefix,CloneCapabilityReplayStep(step),"portalQueueEnrollment",chain);
             }
             bool nearest=true;
             foreach(var pair in FollowerRouteMissions)

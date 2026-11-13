@@ -2,6 +2,7 @@
 using System;
 using EFT;
 using UnityEngine;
+using UnityEngine.AI;
 using BotTraversal.CoreV2.Traversal;
 
 namespace BotTraversal.CoreV2.Agent
@@ -22,6 +23,17 @@ namespace BotTraversal.CoreV2.Agent
         internal bool BlockedByBody;      // RC169: set by the agent each tick (another bot in front)
         internal string FailureReason;
         internal EFT.Interactive.Door HitDoor;   // RC169c: the door whose collider the last blocked sweep hit
+        // RC169e trace (v2.agent.failure walk / v2.agent.result): how far off the line the body went, slides refused
+        // because they led further out, the last wall hit, and how the walk completed ("line" or "exitSide").
+        internal float MaxLateral;
+        internal int OutwardRefused, SlidesLeft, SlidesRight;
+        internal bool HasHit;
+        internal Vector3 LastHitPoint, LastHitNormal;
+        internal string LastHitName;
+        internal string Completion;
+        internal float ExitSidePath = -1f;
+        private Vector3 axis;
+        private static readonly NavMeshPath ExitPath = new NavMeshPath();
 
         internal float Length => length;
         internal float Fraction => length > 1e-3f ? Mathf.Clamp01(Along / length) : 1f;
@@ -35,6 +47,8 @@ namespace BotTraversal.CoreV2.Agent
             Slides = OverlapsIgnored = WallClips = 0;
             FailureReason = null;
             HitDoor = null;
+            MaxLateral = 0f; OutwardRefused = SlidesLeft = SlidesRight = 0;
+            HasHit = false; LastHitName = null; Completion = null; ExitSidePath = -1f;
         }
 
         /// <summary>RC169c: the body stands at a door on purpose; this is not a lack of progress.</summary>
@@ -47,17 +61,20 @@ namespace BotTraversal.CoreV2.Agent
             Vector3 pos = player.Position;
             WalkPolicy.Project(pos.x, pos.z, start.x, start.z, end.x, end.z, out float along, out float lateral, out length);
             Along = along; Lateral = lateral;
+            if (Mathf.Abs(lateral) > MaxLateral) MaxLateral = Mathf.Abs(lateral);
             float toEnd = new Vector2(end.x - pos.x, end.z - pos.z).magnitude;
-            if (WalkPolicy.IsComplete(toEnd, along, length, Mathf.Abs(lateral))) return ExecutorStatus.Completed;
+            if (WalkPolicy.IsComplete(toEnd, along, length, Mathf.Abs(lateral))) { Completion = "line"; return ExecutorStatus.Completed; }
             if (WalkPolicy.Advanced(bestAlong, along)) { bestAlong = along; lastAdvanceAt = now; }
             float t = length > 1e-3f ? Mathf.Clamp01(along / length) : 1f;
             float corridorY = Mathf.Lerp(start.y, end.y, t);
             string failure = WalkPolicy.Failure(now, lastAdvanceAt, Mathf.Abs(lateral), corridorY - pos.y,
                 BlockedByBody ? WalkPolicy.BlockedNoProgressSeconds : WalkPolicy.NoProgressSeconds);
+            if (failure != null && WalkPolicy.ExitSideCandidate(failure) && OnExitSide(pos, along, toEnd))
+            { Completion = "exitSide"; return ExecutorStatus.Completed; }   // RC169e
             if (failure != null) { FailureReason = failure; return ExecutorStatus.Failed; }
 
             float pursuit = WalkPolicy.PursuitAlong(along, length);
-            Vector3 axis = length > 1e-3f ? new Vector3((end.x - start.x) / length, 0f, (end.z - start.z) / length) : Vector3.zero;
+            axis = length > 1e-3f ? new Vector3((end.x - start.x) / length, 0f, (end.z - start.z) / length) : Vector3.zero;
             Vector3 target = length > 1e-3f ? start + axis * pursuit : end;
             target.y = pos.y;
             Vector3 delta = target - pos;
@@ -90,6 +107,8 @@ namespace BotTraversal.CoreV2.Agent
             }
             else if (!blocked) return dir;
             NoteDoor(hit.collider);
+            HasHit = true; LastHitPoint = hit.point; LastHitNormal = hit.normal;
+            try { LastHitName = hit.collider != null ? hit.collider.name : null; } catch { LastHitName = null; }
             float available = Mathf.Max(0f, hit.distance - 0.03f);
             if (available > TraversalRecoveryPolicy.MinUsefulSlideMeters) return dir; // the wall is still ahead; walk on
             if (TraversalRecoveryPolicy.TrySlideDirection(dir.x, dir.z, hit.normal.x, hit.normal.z, out float sx, out float sz, out float tangent))
@@ -99,12 +118,43 @@ namespace BotTraversal.CoreV2.Agent
                 bool slideHit = Sweep(player, bottom, top, Mathf.Max(0.18f, radius * 0.7f), slide, budget, out RaycastHit s);
                 bool slideBlocked = slideHit && Core.FollowerCapabilityIngressMotionPolicy.WallBlocks(true, s.normal.y, -Vector3.Dot(slide, s.normal), s.distance);
                 float slideAvailable = slideBlocked ? Mathf.Max(0f, s.distance - 0.03f) : budget;
-                if (slideAvailable > TraversalRecoveryPolicy.MinUsefulSlideMeters) { Slides++; return slide; }
+                if (slideAvailable > TraversalRecoveryPolicy.MinUsefulSlideMeters)
+                {
+                    // RC169e: never slide further out once the body is SlideLateralMetres off the line; steer back to it
+                    if (WalkPolicy.SlideOutward(Lateral, axis.x, axis.z, slide.x, slide.z)) { OutwardRefused++; return Recentre(pos, dir); }
+                    Slides++;
+                    if (WalkPolicy.LateralRate(axis.x, axis.z, slide.x, slide.z) >= 0f) SlidesLeft++; else SlidesRight++;
+                    return slide;
+                }
             }
             // Head-on contact: keep pushing along the corridor; the CharacterController owns real collision and
             // the no-progress rule ends a walk that cannot pass.
             WallClips++;
             return dir;
+        }
+
+        /// <summary>RC169e: toward the corridor line a short way ahead (more inward than the pursuit target).</summary>
+        private Vector3 Recentre(Vector3 pos, Vector3 fallback)
+        {
+            if (length < 1e-3f || axis.sqrMagnitude < 0.5f) return fallback;
+            Vector3 target = start + axis * Mathf.Min(length, Mathf.Max(0f, Along) + WalkPolicy.RecentreLookaheadMetres);
+            Vector3 d = target - pos;
+            d.y = 0f;
+            return d.sqrMagnitude > 1e-4f ? d.normalized : fallback;
+        }
+
+        /// <summary>RC169e: the body stands on plain NavMesh (links hidden) with a short path to the settle point.</summary>
+        private bool OnExitSide(Vector3 pos, float along, float planarToEnd)
+        {
+            if (length < 1e-3f || along / length < WalkPolicy.ExitSideFraction) return false;
+            int plain = NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask;
+            if (!NavMesh.SamplePosition(pos, out NavMeshHit hit, 0.6f, plain) || Mathf.Abs(hit.position.y - pos.y) > 0.6f) return false;
+            if (!NavMesh.CalculatePath(hit.position, end, plain, ExitPath) || ExitPath.status != NavMeshPathStatus.PathComplete) return false;
+            float path = 0f;
+            var c = ExitPath.corners;
+            for (int i = 1; i < c.Length; i++) path += Vector3.Distance(c[i - 1], c[i]);
+            ExitSidePath = path;
+            return WalkPolicy.ExitSideReached(along, length, path, planarToEnd);
         }
 
         private void NoteDoor(Collider c)

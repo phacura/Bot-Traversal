@@ -226,6 +226,19 @@
   - `ImportResult.ImportedRawEndpoints` 為 `Imported` 的一部分。
 - 診斷：`link.edges`（每條 edge 的結果）；`test.linkHint.unused`（F12 link 按鍵列出 15 m 內不能用的 edge 與原因）。
 
+**RC169e（實測 `20261113-134318` 後的修正）：**
+
+- Walk 執行器（#153 反向崎嶇，1/6）：
+  - `WalkPolicy.SlideOutward`：偏離 ≥ 0.6 m 後，向外的牆面滑動改為 `Recentre`（朝中線前方 0.5 m）。
+  - `WalkPolicy.ExitSideReached`：`noProgress`／`lateralDrift` 發生在 ≥ 75% 處，且一般 NavMesh（隱藏 BT link 區域）到 settle 的路徑 ≤ max(3, 1.5 × 距離 + 1) m 時，記為完成（`completion = exitSide`）。
+  - 失敗事件加上 `walk` 追蹤：偏離、最大偏離、左／右滑動、被擋下的向外滑動、最後撞到的點／法線／碰撞體、出口側路徑。
+- 匯入第三輪（`ImportChains`）：WalkThrough 終點接 DropDown 起點（0.75 m、0.5 m 內）、銜接點在直線 0.6 m 內、至少一端沒停穩、兩段各 ≥ 3 次時，合成一條 Drop edge（`Chain = "walk+drop"`），從 Walk 起點到 Drop 終點。
+  - 每段 Walk 只接成功次數最多的 Drop；與已匯入 Drop edge 重複的不匯入。
+  - 編號接在原始位置 edge 之後；`ImportResult.ImportedChains` 為 `Imported` 的一部分，不消耗紀錄數。
+- 驗證細節（`TraversalEdge.ReasonDetail`）：端點離 NavMesh 的距離和高度差、`TryStand` 每個距離的失敗原因、原生路徑長度與門檻。寫入 `link.edges.detail` 與 F12 提示。
+- F12 link 按鍵改從攝影機位置計算（`test.linkHint.from/at`）。
+- 舊版跟隨的排隊加入（`FollowerCapabilityCoordinationHost`）：`FollowerCapabilityPassagePolicy.EnrolWithPredecessor` 判斷 Bot 還沒走過同一串動作的前一段（在其出口之前、入口 5 m 內、高度差 0.65 m 內，且這隻 Bot 還沒完成）時，路線先放前一段再放排隊的這段。原本只放 #117，導致 3 隻隊友卡在 #198 前面 8 秒後被傳送。
+
 ---
 
 ## RC170：Vault／Climb 執行器

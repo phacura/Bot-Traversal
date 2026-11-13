@@ -100,6 +100,40 @@ namespace BotTraversal.CoreV2.Agent
 
         internal const float BlockedNoProgressSeconds = 3.0f;
 
+        // RC169e: raid 20261113-134318, the reverse rugged WalkThrough (#153): 43 to 58 wall slides per attempt carried
+        // the body 1.3 to 1.6 m off the line onto higher ground 0.8 m before the end, where it stuck (noProgress, then
+        // a teleport). Past SlideLateralMetres a slide that leads further out is refused and the body steers back to
+        // the line instead.
+        internal const float SlideLateralMetres = 0.6f;
+        internal const float RecentreLookaheadMetres = 0.5f;
+        internal const float SlideOutwardRate = 0.1f;
+
+        /// <summary>Lateral rate of a planar direction (left of the corridor positive, as in <see cref="Project"/>).</summary>
+        internal static float LateralRate(float axisX, float axisZ, float dirX, float dirZ) => dirX * -axisZ + dirZ * axisX;
+
+        /// <summary>RC169e: the slide (dirX, dirZ) moves a body already SlideLateralMetres off the line further out.</summary>
+        internal static bool SlideOutward(float lateral, float axisX, float axisZ, float dirX, float dirZ)
+        {
+            if (float.IsNaN(lateral) || Math.Abs(lateral) < SlideLateralMetres) return false;
+            return LateralRate(axisX, axisZ, dirX, dirZ) * Math.Sign(lateral) > SlideOutwardRate;
+        }
+
+        // RC169e: a walk that stalls in its last quarter on plain NavMesh that reaches the settle point by a short path
+        // has crossed (the far side of the rugged passage); it completes instead of failing into a teleport.
+        internal const float ExitSideFraction = 0.75f;
+        internal const float ExitSideMinPathMetres = 3f;
+
+        /// <summary>RC169e: may a stalled walk complete on the exit side? pathLength is the plain NavMesh path to the settle point.</summary>
+        internal static bool ExitSideReached(float along, float length, float pathLength, float planarToEnd)
+        {
+            if (length < 1e-3f || float.IsNaN(along) || along / length < ExitSideFraction) return false;
+            if (float.IsNaN(pathLength) || float.IsInfinity(pathLength)) return false;
+            return pathLength <= Math.Max(ExitSideMinPathMetres, 1.5f * planarToEnd + 1f);
+        }
+
+        /// <summary>RC169e: failures a walk may turn into an exit-side completion.</summary>
+        internal static bool ExitSideCandidate(string failure) => failure == "noProgress" || failure == "lateralDrift";
+
         /// <summary>Progress bookkeeping: true when "along" improved by a step (the caller stores the new best).</summary>
         internal static bool Advanced(float bestAlong, float along) => along >= bestAlong + ProgressStepMetres;
 

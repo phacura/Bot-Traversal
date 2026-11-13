@@ -19,7 +19,8 @@ Check(threw, "MiniJson rejects malformed input");
 string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "bigmap.nativeproven.json"));
 ImportResult r = LegacyLearningImporter.Import(text);
 Check(r.Read > 100 && r.Imported > 50, $"imports a real bigmap learning file (read {r.Read}, imported {r.Imported})");
-Check(r.Imported + r.SkippedNoSettledPoints + r.SkippedDisabled + r.SkippedUnknownKind == r.Read, "every record is accounted for");
+// RC169e migration: Walk -> Drop chain edges are built from two records already counted, so they are counted apart
+Check(r.Imported - r.ImportedChains + r.SkippedNoSettledPoints + r.SkippedDisabled + r.SkippedUnknownKind == r.Read, "every record is accounted for");
 Check(r.SkippedNoSettledPoints > 0, "records without settled start and end are skipped");
 Check(r.Edges.All(e => !float.IsNaN(e.Entry.X) && !float.IsNaN(e.Exit.X)), "imported edges all have settled entry and exit");
 Check(r.Edges.All(e => e.Axis.PlanarLength > 0.99f || e.Axis.PlanarLength < 1e-3f), "axis is a planar unit vector (or empty)");

@@ -1024,9 +1024,144 @@ string Method(string text, string signature)
         "RC169d: the log lists every imported edge with its result (link.edges)");
     Check(Read("CoreV2", "Diagnostics", "DiagnosticLevels.cs").Contains("\"link.edges\""), "RC169d: link.edges is a summary event");
     string hint = Method(Read("CoreV2", "TestTools", "TestToolsHost.cs"), "private static void OnLinkKey(GameWorld world)");
-    Check(hint.Contains("CoreV2Host.ImportedEdges") && hint.Contains("new { links = listed, unused })"), "RC169d: the F12 link key also names learned links nearby that bots cannot use, with the reason");
+    // RC169e migration: the event now also says where it measured from (camera or body)
+    Check(hint.Contains("CoreV2Host.ImportedEdges") && hint.Contains("links = listed, unused") && hint.Contains("reason = e.Reason"), "RC169d: the F12 link key also names learned links nearby that bots cannot use, with the reason");
     string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!runtime.Contains("DriveAtDoor") && !runtime.Contains("RawEndpoints") && !runtime.Contains("ReportEdges"), "RC169d: no feature logic in FollowerTraversalTestRuntime");
+}
+
+// =====================================================================================================
+// 12. RC169e (raid 20261113-134318): Walk slides bounded to the line and exit-side completion, Walk -> Drop chain
+//     links (the slope), portal-queue enrolment with the same-chain step before the queued one, link hint from the
+//     camera, validator details and the Walk failure trace
+// =====================================================================================================
+{
+    // 12.1 importer: the slope WalkThrough + DropDown become one Drop link
+    string P(float x, float y, float z) => "{\"x\":" + x.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"y\":" + y.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"z\":" + z.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
+    string Rec(string kind, bool ss, bool se, float[] s, float[] e, int natives) =>
+        "{\"Kind\":\"" + kind + "\",\"HasSettledStart\":" + (ss ? "true" : "false") + ",\"HasSettledEnd\":" + (se ? "true" : "false") +
+        ",\"RawStart\":" + P(s[0], s[1], s[2]) + ",\"RawEnd\":" + P(e[0], e[1], e[2]) +
+        (ss ? ",\"SettledStart\":" + P(s[0], s[1], s[2]) : "") + (se ? ",\"SettledEnd\":" + P(e[0], e[1], e[2]) : "") +
+        ",\"NativeSuccessCount\":" + natives + ",\"FailedExecutions\":0,\"TraversalDuration\":1.0,\"Disabled\":false}";
+    var recs = new[]
+    {
+        Rec("WalkThrough", false, false, new[] { -143.6f, 2.85f, 10.9f }, new[] { -141.8f, 2.99f, 11.0f }, 387),  // the slope walk (raw both ends)
+        Rec("DropDown", false, false, new[] { -141.9f, 2.99f, 11.2f }, new[] { -139.1f, 0.81f, 11.2f }, 122),     // the slope drop
+        Rec("WalkThrough", false, false, new[] { -143.6f, 2.85f, 10.9f }, new[] { -142.2f, 2.96f, 10.9f }, 5),   // a shorter copy of the walk
+        Rec("WalkThrough", true, false, new[] { 60f, 0f, 0f }, new[] { 62f, 0f, 0f }, 9),                        // junction 1.7 m off the line
+        Rec("DropDown", false, true, new[] { 62f, 0f, 0f }, new[] { 62f, -2f, 3f }, 9),
+        Rec("WalkThrough", true, true, new[] { 70f, 0f, 0f }, new[] { 72f, 0f, 0f }, 5),                         // settled junction: two links
+        Rec("DropDown", true, true, new[] { 72f, 0f, 0f }, new[] { 75f, -2f, 0f }, 5),
+        Rec("WalkThrough", true, false, new[] { 80f, 0f, 0f }, new[] { 82f, 0f, 0f }, 2),                        // walked twice only
+        Rec("DropDown", false, true, new[] { 82f, 0f, 0f }, new[] { 85f, -2f, 0f }, 10),
+    };
+    ImportResult ir = LegacyLearningImporter.Import("{\"Links\":[" + string.Join(",", recs) + "]}");
+    var chains = ir.Edges.Where(e => e.Chain != null).ToList();
+    Check(ir.ImportedChains == 1 && chains.Count == 1 && ir.Imported - ir.ImportedChains + ir.SkippedNoSettledPoints + ir.SkippedDisabled + ir.SkippedUnknownKind == ir.Read,
+        "RC169e: one Walk -> Drop chain from the slope records (" + ir.ImportedChains + "); chains are counted apart from the records");
+    var slope = chains[0];
+    Check(slope.Kind == EdgeKind.DropDown && slope.Class == EdgeClass.Drop && slope.Chain == "walk+drop" &&
+          Math.Abs(slope.Entry.X + 143.6f) < 1e-3f && Math.Abs(slope.Exit.X + 139.1f) < 1e-3f && slope.NativeSuccesses == 122 && slope.RawEndpoints,
+        "RC169e: the slope link runs from the walk's start (-143.6, 2.85, 10.9) to the drop's end (-139.1, 0.81, 11.2), walks = the fewer of the two (122)");
+    Check(slope.Id == ir.Edges.Max(e => e.Id) && ir.Edges.Where(e => e.Chain == null).All(e => e.Id < slope.Id),
+        "RC169e: chain links are numbered after the settled and raw-end edges (their ids do not change)");
+    Check(PublishPolicy.Eligibility(slope) == null && Math.Abs(slope.Axis.X - 0.998f) < 0.01f,
+        "RC169e: the chain passes the learning gate as a Drop link; its axis is walk start to drop end");
+    Check(!ir.Edges.Any(e => e.Chain != null && e.Entry.X > 50f),
+        "RC169e: no chain when the junction is 1.7 m off the line, when both ends of the junction settled (two links already), or for a record walked fewer than 3 times");
+    Check(LegacyLearningImporter.ChainJoins(new V3(-141.8f, 2.99f, 11.0f), new V3(-141.9f, 2.99f, 11.2f)) &&
+          !LegacyLearningImporter.ChainJoins(new V3(0f, 0f, 0f), new V3(0.9f, 0f, 0f)) && !LegacyLearningImporter.ChainJoins(new V3(0f, 0f, 0f), new V3(0f, 0.6f, 0f)),
+        "RC169e: a junction joins within 0.75 m and 0.5 m height");
+    Check(LegacyLearningImporter.ChainStraight(new V3(0f, 0f, 0f), new V3(2f, 0f, 0.5f), new V3(4f, -2f, 0f)) &&
+          !LegacyLearningImporter.ChainStraight(new V3(0f, 0f, 0f), new V3(2f, 0f, 0.7f), new V3(4f, -2f, 0f)) &&
+          !LegacyLearningImporter.ChainStraight(new V3(0f, 0f, 0f), new V3(-0.5f, 0f, 0f), new V3(4f, -2f, 0f)),
+        "RC169e: the junction must lie between the ends within 0.6 m of the line (the Drop executor walks a straight line)");
+    Check(LegacyLearningImporter.RepeatsEdge(ir.Edges, EdgeClass.Drop, slope.Entry, slope.Exit) && !LegacyLearningImporter.RepeatsEdge(ir.Edges, EdgeClass.Walk, slope.Entry, slope.Exit),
+        "RC169e: the shorter copy of the walk does not add a second slope link (same class, same ends)");
+
+    // 12.2 Walk executor rules: slides bounded to the line, exit-side completion
+    Check(!WalkPolicy.SlideOutward(0.3f, 0f, 1f, -1f, 0f) && WalkPolicy.SlideOutward(1.0f, 0f, 1f, -0.8f, 0.6f) && !WalkPolicy.SlideOutward(1.0f, 0f, 1f, 0.8f, 0.6f) &&
+          WalkPolicy.SlideOutward(-1.0f, 0f, 1f, 0.8f, 0.6f) && !WalkPolicy.SlideOutward(1.0f, 0f, 1f, 0f, 1f),
+        "RC169e: past 0.6 m off the line a slide leading further out is refused; inward and straight slides stay");
+    Check(Math.Abs(WalkPolicy.LateralRate(0f, 1f, -1f, 0f) - 1f) < 1e-4f, "RC169e: lateral rate uses the corridor's sign (left positive, as Project)");
+    // simulated #153: corridor 5.02 m north; between 3.5 and 4.5 m a rock face turns every step into a slide 50 degrees west
+    float Sim(bool bounded)
+    {
+        float x = 0f, z = 0f, maxLat = 0f;
+        for (int i = 0; i < 400 && z < 5.02f; i++)
+        {
+            WalkPolicy.Project(x, z, 0f, 0f, 0f, 5.02f, out float along, out float lateral, out float length);
+            float tz = Math.Min(length, along + WalkPolicy.LookaheadMetres);
+            float dx = 0f - x, dz = tz - z, dl = (float)Math.Sqrt(dx * dx + dz * dz);
+            dx /= dl; dz /= dl;
+            if (z > 3.5f && z < 4.5f)
+            {
+                float sx = -0.766f, sz = 0.643f;   // the slide the wall gives (west = left, positive lateral)
+                if (bounded && WalkPolicy.SlideOutward(lateral, 0f, 1f, sx, sz))
+                {
+                    float rz = Math.Min(length, along + WalkPolicy.RecentreLookaheadMetres), rx = 0f - x, rl = (float)Math.Sqrt(rx * rx + (rz - z) * (rz - z));
+                    dx = rx / rl; dz = (rz - z) / rl * 0.3f;   // the rock lets little through toward the line
+                }
+                else { dx = sx; dz = sz; }
+            }
+            x += dx * 0.05f; z += dz * 0.05f;
+            maxLat = Math.Max(maxLat, Math.Abs(x));
+        }
+        return maxLat;
+    }
+    float unbounded = Sim(false), bounded = Sim(true);
+    Check(unbounded > 0.9f && bounded <= WalkPolicy.SlideLateralMetres + 0.06f,
+        "RC169e: simulated rock face: free sliding drifts " + Math.Round(unbounded, 2) + " m off the line, bounded sliding " + Math.Round(bounded, 2) + " m");
+    Check(WalkPolicy.ExitSideReached(4.2f, 5.02f, 1.2f, 1.6f) && !WalkPolicy.ExitSideReached(3.0f, 5.02f, 1.2f, 1.6f) &&
+          !WalkPolicy.ExitSideReached(4.2f, 5.02f, float.PositiveInfinity, 1.6f) && !WalkPolicy.ExitSideReached(4.2f, 5.02f, 6f, 1.6f) &&
+          WalkPolicy.ExitSideReached(4.2f, 5.02f, 2.9f, 0.5f),
+        "RC169e: a walk stalled in its last quarter completes when the plain NavMesh reaches the settle point within max(3, 1.5 x distance + 1) m");
+    Check(WalkPolicy.ExitSideCandidate("noProgress") && WalkPolicy.ExitSideCandidate("lateralDrift") && !WalkPolicy.ExitSideCandidate("fellBelowCorridor") && !WalkPolicy.ExitSideCandidate(null),
+        "RC169e: only noProgress and lateralDrift may become an exit-side completion");
+
+    // 12.3 portal-queue enrolment with the same-chain step before the queued one (legacy followers)
+    Check(BotTraversal.Core.FollowerCapabilityPassagePolicy.EnrolWithPredecessor(true, false, -2.47, 1.23, -0.12),
+        "RC169e: raid: Leon 2.5 m before the slope walk's exit, same chain, not crossed: enrolled with #198 then #117 (was #117 alone)");
+    Check(!BotTraversal.Core.FollowerCapabilityPassagePolicy.EnrolWithPredecessor(true, false, 0.3, 1.5, 0) &&
+          !BotTraversal.Core.FollowerCapabilityPassagePolicy.EnrolWithPredecessor(false, false, -2.47, 1.23, -0.12) &&
+          !BotTraversal.Core.FollowerCapabilityPassagePolicy.EnrolWithPredecessor(true, true, -2.47, 1.23, -0.12) &&
+          !BotTraversal.Core.FollowerCapabilityPassagePolicy.EnrolWithPredecessor(true, false, -2.47, 5.5, 0) &&
+          !BotTraversal.Core.FollowerCapabilityPassagePolicy.EnrolWithPredecessor(true, false, -2.47, 1.23, 1.0) &&
+          !BotTraversal.Core.FollowerCapabilityPassagePolicy.EnrolWithPredecessor(true, false, double.NaN, 1.23, 0),
+        "RC169e: no prefix past the step's exit, across chains, after this bot crossed it, beyond 5 m or 0.65 m height, or for bad numbers");
+
+    // 12.4 static pins
+    string walk = Read("CoreV2", "Agent", "WalkExecutor.cs");
+    string constrain = Method(walk, "private Vector3 Constrain(Player player, Vector3 pos, Vector3 delta)");
+    Check(constrain.Contains("WalkPolicy.SlideOutward(Lateral, axis.x, axis.z, slide.x, slide.z)") &&
+          constrain.IndexOf("SlideOutward") < constrain.IndexOf("Slides++") && constrain.Contains("return Recentre(pos, dir);"),
+        "RC169e: the Walk executor refuses an outward slide before it counts one, and steers back to the line");
+    string wtick = Method(walk, "internal ExecutorStatus Tick(Player player, float now, out Vector3 direction)");
+    Check(wtick.IndexOf("OnExitSide(pos, along, toEnd)") >= 0 && wtick.IndexOf("OnExitSide(pos, along, toEnd)") < wtick.IndexOf("FailureReason = failure") &&
+          walk.Contains("NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask"),
+        "RC169e: before a walk fails it checks the exit side on the plain NavMesh (the links themselves hidden)");
+    Check(Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("walk = !inside || edgeClass == EdgeClass.Drop ? null : WalkTrace()") &&
+          Read("CoreV2", "Agent", "AgentHost.cs").Contains("completion = edgeClass == EdgeClass.Drop ? null : exec.Completion"),
+        "RC169e: v2.agent.failure carries the Walk trace (lateral, slides, the last wall hit) for a failure inside the crossing; v2.agent.result says how a walk completed");
+    string validator = Read("CoreV2", "Knowledge", "EdgeValidator.cs");
+    Check(validator.Contains("e.ReasonDetail = stagingDetail") && validator.Contains("e.ReasonDetail = settleDetail") && validator.Contains("e.ReasonDetail = OffDetail(entry)"),
+        "RC169e: the validator records what it measured for a rejected link");
+    string host = Read("CoreV2", "Host", "CoreV2Host.cs");
+    Check(host.Contains("chain = e.Chain, detail = published ? null : e.ReasonDetail") && host.Contains("importedChains = r.ImportedChains"),
+        "RC169e: link.edges and link.import carry the chain and the validator detail");
+    string hint = Method(Read("CoreV2", "TestTools", "TestToolsHost.cs"), "private static void OnLinkKey(GameWorld world)");
+    Check(hint.Contains("Vector3 here = cam != null ? cam.transform.position : me.Position;") && hint.Contains("PrivateLinkPublisher.Nearest(here,") &&
+          hint.Contains("Vector3.Distance(entry, here)") && !hint.Contains("Distance(entry, me.Position)"),
+        "RC169e: the F12 link key measures from the camera (free camera included), not the body");
+    string coord = Read("Core", "FollowerCapabilityCoordinationHost.cs");
+    Check(coord.Contains("var prefix=CapabilityEnrolmentPrefix(m,step,otherBot,out var chain);") &&
+          coord.Contains("RegisterCapabilityLocalMission(otherBot,prefix,CloneCapabilityReplayStep(step),\"portalQueueEnrollment\",chain);") &&
+          Method(coord, "private static FollowerRouteMissionStep? CapabilityEnrolmentPrefix(FollowerRouteMission m,FollowerRouteMissionStep step,BotOwner otherBot,out object? chain)")
+              .Contains("FollowerCapabilityPassagePolicy.EnrolWithPredecessor("),
+        "RC169e: portal-queue enrolment adds the same-chain step the follower has not crossed");
+    string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!runtime.Contains("CapabilityEnrolmentPrefix") && !runtime.Contains("EnrolWithPredecessor") && !runtime.Contains("SlideOutward") && !runtime.Contains("ImportChains"),
+        "RC169e: no feature logic in FollowerTraversalTestRuntime");
 }
 
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
@@ -1035,6 +1170,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     passed = true, checks = checks.Count, ladderSequences = sequences, ladderWorstSeconds = Math.Round(worst, 3), ladderWorstPath = worstPath,
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

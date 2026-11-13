@@ -5,7 +5,7 @@
     "MiniJson numbers and arrays",
     "MiniJson strings, escapes, bool, null",
     "MiniJson rejects malformed input",
-    "imports a real bigmap learning file (read 240, imported 191)",
+    "imports a real bigmap learning file (read 240, imported 193)",
     "every record is accounted for",
     "records without settled start and end are skipped",
     "imported edges all have settled entry and exit",
@@ -81,18 +81,18 @@
   "scope": "RC166 importer, publishing rules, gate, visibility, matching, physical leak rule",
   "import": {
     "Read": 240,
-    "Imported": 191,
+    "Imported": 193,
     "SkippedNoSettledPoints": 49,
     "SkippedDisabled": 0,
     "byKind": {
       "Climb": 34,
-      "DropDown": 43,
+      "DropDown": 45,
       "Jump": 16,
       "Vault": 41,
       "WalkThrough": 57
     },
     "eligibility": {
-      "ok": 119,
+      "ok": 121,
       "tooFewNativeSuccesses": 68,
       "spanImplausible": 4
     }

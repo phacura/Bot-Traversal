@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC169d
+# Bot Traversal 1.0.1 / RC169e
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC169e：** RC169d 實測修正。反向崎嶇 WalkThrough 不再沿牆越滑越偏：偏離中線 0.6 m 後就往回走；在通道最後 1/4 卡住、但已經站在出口那一側時算通過，不再被傳送。斜坡那種「WalkThrough 接著 DropDown」、銜接點不在 NavMesh 上的路線，現在會合成一條 Drop link。帶隊友走同一串動作時，後面的隊友也會先走前一段，不再只排後一段而卡住。F12 的 link 按鍵改從攝影機位置計算（自由視角也可以），並附上驗證時量到的數值。Walk 失敗時會記錄偏離距離、滑動次數和撞到的東西。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
 **RC169d：** RC169c 實測修正。開門改成和 EFT 原生 Bot 一樣：先走到門把位置（0.3 m 內）、停下、開門，開門動作進行中完全不干預身體；門板轉開 60% 就通過。開門逾時改為先在同一條 link 重試一次，不再把整類 Walk link 隱藏 120 秒（上次因此繞了 190 m）。玩家走過多次、但終點沒有「停穩」紀錄的 WalkThrough（例如崎嶇地形一路走過去）現在也會匯入成 link（至少走過 3 次）。記錄檔新增每條 link 的發布結果（`link.edges`），F12 的 link 按鍵也會列出附近不能用的 link 和原因。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
@@ -72,4 +74,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC169d-SPT416；詳細版本 1.0.1+RC169d.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC169e-SPT416；詳細版本 1.0.1+RC169e.SPT416。

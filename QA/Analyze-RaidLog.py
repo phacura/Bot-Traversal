@@ -739,7 +739,8 @@ def links_section(events, w, out):
         w('- Import: %s read %s, imported %s (skipped: no settled points %s, disabled %s, unknown kind %s)%s' % (
             imp.get('file'), imp.get('read'), imp.get('imported'), imp.get('skippedNoSettledPoints'),
             imp.get('skippedDisabled'), imp.get('skippedUnknownKind'),
-            ('; RC169d WalkThrough with a raw end: %s' % imp.get('importedRawEndpoints')) if imp.get('importedRawEndpoints') is not None else ''))
+            ('; RC169d WalkThrough with a raw end: %s' % imp.get('importedRawEndpoints')) if imp.get('importedRawEndpoints') is not None else '') +
+            (('; RC169e Walk -> Drop chains: %s' % imp.get('importedChains')) if imp.get('importedChains') is not None else ''))
     if val:
         w('')
         w('| kind | publishable | not publishable (reasons) |')
@@ -989,11 +990,42 @@ def rc169_section(events, w, out):
         w('- RC169d link.edges: %d edges, published %d (raw end %d); not published: %s' % (
             len(es), sum(1 for x in es if x.get('published')), sum(1 for x in es if x.get('published') and x.get('raw')),
             ', '.join('%s/%s %d' % (k, r, n) for (k, r), n in by_reason.most_common(12) if r != 'published')))
+        # RC169e: chain links, and what the validator measured for the rejected ones
+        ch = [x for x in es if x.get('chain')]
+        if ch:
+            w('- RC169e chain links (Walk -> Drop): %s' % ', '.join('#%s %s%s' % (
+                x.get('id'), 'published' if x.get('published') else x.get('reason'),
+                (' [%s]' % x.get('detail')) if x.get('detail') else '') for x in ch))
+        det = [x for x in es if x.get('detail') and not x.get('published') and x.get('native', 0) >= 3]
+        if det:
+            w('- RC169e not published, walked >= 3 times, with the validator detail: %s' % '; '.join('#%s %s %s [%s]' % (
+                x.get('id'), x.get('kind'), x.get('reason'), x.get('detail')) for x in det[:10]))
     hints = [e['payload'] for e in events if e.get('eventType') == 'test.linkHint']
     for h in hints:
         if h.get('unused'):
-            w('- F12 link key, unusable nearby: %s' % ', '.join('#%s %s %s m %s%s' % (
-                u.get('id'), u.get('kind'), u.get('distance'), u.get('reason'), ' (raw)' if u.get('raw') else '') for u in h['unused']))
+            w('- F12 link key, unusable near the %s: %s' % (h.get('from', 'body'), ', '.join('#%s %s %s m %s%s%s' % (
+                u.get('id'), u.get('kind'), u.get('distance'), u.get('reason'), (' [%s]' % u.get('detail')) if u.get('detail') else '',
+                ' (raw)' if u.get('raw') else '') for u in h['unused'])))
+        elif h.get('from'):
+            w('- F12 link key from the %s at %s: no unusable link within 15 m' % (h.get('from'), h.get('at')))
+    # RC169e: Walk failure trace and how walks completed
+    walk_fail = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.failure' and (e['payload'] or {}).get('walk')]
+    for f in walk_fail[:12]:
+        t = f['walk']
+        hit = t.get('hit') or {}
+        w('- RC169e walk failure #%s %s at %s/%s m: lateral %s (max %s), slides %s (left %s, right %s), outward refused %s, head-on %s, exit-side path %s, last hit %s %s' % (
+            f.get('edgeId'), f.get('reason'), f.get('along'), f.get('corridor'), t.get('lateral'), t.get('maxLateral'), t.get('slides'),
+            t.get('left'), t.get('right'), t.get('outwardRefused'), t.get('headOn'), t.get('exitSidePath'), hit.get('collider'), hit.get('point')))
+    completions = collections.Counter((e['payload'] or {}).get('completion') for e in events
+                                      if e.get('eventType') == 'v2.agent.result' and (e['payload'] or {}).get('outcome') == 'crossed' and (e['payload'] or {}).get('cls') != 'Drop')
+    if completions:
+        w('- RC169e Walk crossings by completion: %s' % ', '.join('%s %d' % (k or 'unrecorded', n) for k, n in completions.most_common()))
+    # RC169e: legacy portal-queue enrolment with the same-chain step before the queued one
+    enrol = [e['payload'] for e in events if e.get('eventType') == 'capabilityLocalMissionRegistered' and (e['payload'] or {}).get('source') == 'portalQueueEnrollment']
+    if enrol:
+        pre = [x for x in enrol if (x.get('prefixEdge') or -1) >= 0]
+        w('- RC169e queue enrolments: %d, with the same-chain step first %d (%s)' % (
+            len(enrol), len(pre), ', '.join('#%s then #%s' % (x.get('prefixEdge'), x.get('queuedEdge')) for x in pre[:6])))
     out['rc169'] = {
         'byClass': {k: dict(v) for k, v in by_cls.items()},
         'arbiterDecisions': len(decisions), 'arbiterResults': len(arbiter),
@@ -1001,6 +1033,8 @@ def rc169_section(events, w, out):
         'forcedArmed': len(forced), 'queued': len(queues), 'waitP90': adm.get('waitP90'),
         'gapP90': adm.get('gapP90'), 'gapSamples': adm.get('gapSamples'),
         'doorEvents': len(door_events), 'lookBacks': len(look_backs),
+        'walkFailureTraces': len(walk_fail), 'walkCompletions': dict(completions),
+        'queueEnrolments': len(enrol), 'queueEnrolmentsWithPrefix': sum(1 for x in enrol if (x.get('prefixEdge') or -1) >= 0),
     }
 
 

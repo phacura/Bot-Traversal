@@ -229,10 +229,14 @@ namespace BotTraversal.CoreV2.TestTools
             if (me == null) return;
             string off = LinksOffReason();
             if (off != null) { Notify("Links: not available (" + off + ").", true); return; }
-            global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Nearest(me.Position,
-                (1 << (int)global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk) | (1 << (int)global::BotTraversal.CoreV2.Knowledge.EdgeClass.Drop), 3, NearLinks);
-            if (NearLinks.Count == 0) { Notify("Links: none published on this map.", true); return; }
+            // RC169e: measured from the camera (free camera included; raid 20261113-134318: the body stood 27 m from the slope
+            // while the user looked at the slope through the free camera, so no unusable link was listed)
             Camera cam = CurrentCamera();
+            Vector3 here = cam != null ? cam.transform.position : me.Position;
+            string from = cam != null ? "camera" : "body";
+            global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Nearest(here,
+                (1 << (int)global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk) | (1 << (int)global::BotTraversal.CoreV2.Knowledge.EdgeClass.Drop), 3, NearLinks);
+            if (NearLinks.Count == 0) Notify("Links: none published on this map.", true);
             Vector3 fwd = cam != null ? cam.transform.forward : me.LookDirection;
             fwd.y = 0f;
             var listed = new List<object>();
@@ -241,10 +245,10 @@ namespace BotTraversal.CoreV2.TestTools
                 var e = kv.Value;
                 Vector3 start = global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.U(e.StagingIn);
                 Vector3 end = global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.U(e.SettleOut);
-                string where = Relative(fwd, start - me.Position);
+                string where = Relative(fwd, start - here);
                 string heads = Relative(fwd, end - start);
                 Notify("Link #" + e.Id + " (" + e.Kind + "): " + Math.Round(kv.Key, 0) + " m " + where +
-                       ", height " + Math.Round(start.y - me.Position.y, 1) + " m; runs " + heads + " for " +
+                       ", height " + Math.Round(start.y - here.y, 1) + " m; runs " + heads + " for " +
                        Math.Round(Vector3.Distance(start, end), 1) + " m", false);
                 listed.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(kv.Key, 1), where, heads,
                     start = new { x = Math.Round(start.x, 1), y = Math.Round(start.y, 1), z = Math.Round(start.z, 1) },
@@ -258,17 +262,23 @@ namespace BotTraversal.CoreV2.TestTools
             {
                 if (global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.TryGetEdge(e.Id, out _)) continue;
                 Vector3 entry = global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.U(e.Entry);
-                float d = Vector3.Distance(entry, me.Position);
+                float d = Vector3.Distance(entry, here);
                 if (d <= UnusedHintMetres) near.Add(new KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>(d, e));
             }
             near.Sort((a, b) => a.Key.CompareTo(b.Key));
             for (int i = 0; i < near.Count && i < 4; i++)
             {
                 var e = near[i].Value;
-                Notify("Not usable: #" + e.Id + " (" + e.Kind + ") " + Math.Round(near[i].Key, 0) + " m: " + e.Reason + (e.RawEndpoints ? " (raw end)" : ""), true);
-                unused.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(near[i].Key, 1), reason = e.Reason, native = e.NativeSuccesses, raw = e.RawEndpoints });
+                Notify("Not usable: #" + e.Id + " (" + e.Kind + (e.Chain != null ? " " + e.Chain : "") + ") " + Math.Round(near[i].Key, 0) + " m: " + e.Reason +
+                       (e.ReasonDetail != null ? " [" + e.ReasonDetail + "]" : "") + (e.RawEndpoints ? " (raw end)" : ""), true);
+                unused.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(near[i].Key, 1), reason = e.Reason,
+                    detail = e.ReasonDetail, native = e.NativeSuccesses, raw = e.RawEndpoints, chain = e.Chain });
             }
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.linkHint", null, new { links = listed, unused });
+            if (near.Count == 0) Notify("Not usable: none within " + UnusedHintMetres + " m of the " + from + ".", false);
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.linkHint", null, new
+            {
+                from, at = new { x = Math.Round(here.x, 1), y = Math.Round(here.y, 1), z = Math.Round(here.z, 1) }, links = listed, unused
+            });
         }
 
         private const float UnusedHintMetres = 15f;

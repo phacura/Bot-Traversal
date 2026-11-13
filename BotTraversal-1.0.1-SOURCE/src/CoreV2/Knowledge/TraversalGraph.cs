@@ -37,11 +37,13 @@ namespace BotTraversal.CoreV2.Knowledge
         public int NativeSuccesses, Failures;
         public bool Disabled;
         public bool RawEndpoints;   // RC169d: a Walk record whose start or end never settled; the raw point is used
+        public string Chain;        // RC169e: "walk+drop" for a WalkThrough record joined to the DropDown record after it
 
         // Filled by the validator (main thread).
         public V3 StagingIn, SettleOut;
         public bool Validated, Publishable;
         public string Reason = "notValidated";
+        public string ReasonDetail;   // RC169e: what the validator measured for the reason (null when ok)
         public float BaselinePathLength = float.PositiveInfinity;
         public string BaselineStatus = "none";
     }
@@ -51,6 +53,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public List<TraversalEdge> Edges;
         public int Read, Imported, SkippedNoSettledPoints, SkippedDisabled, SkippedUnknownKind;
         public int ImportedRawEndpoints;   // RC169d: part of Imported
+        public int ImportedChains;         // RC169e: part of Imported
     }
 
     /// <summary>
@@ -131,7 +134,114 @@ namespace BotTraversal.CoreV2.Knowledge
                 result.ImportedRawEndpoints++;
                 result.SkippedNoSettledPoints--;
             }
+            ImportChains(links, ref result, ref id);
             return result;
+        }
+
+        /// <summary>RC169e: minimum walks for each record of a Walk -> Drop chain.</summary>
+        internal const int ChainMinNativeSuccesses = 3;
+        internal const float ChainJoinMetres = 0.75f;
+        internal const float ChainJoinVertical = 0.5f;
+        internal const float ChainLateralMetres = 0.6f;
+
+        private sealed class ChainPart
+        {
+            public V3 Start, End;
+            public bool StartRaw, EndRaw;
+            public int Natives, Failures;
+            public float Duration;
+            public string Key;
+        }
+
+        /// <summary>
+        /// RC169e third pass: a WalkThrough record whose end joins the start of a DropDown record (the slope at
+        /// (-142, 11) on Customs: a 1.8 m walk over a NavMesh gap onto a ledge, then a 2.2 m drop, 387 and 122 walks;
+        /// the junction on the ledge is not on the NavMesh, so neither record could be a link on its own). The two
+        /// become one Drop link from the walk's start to the drop's end when the junction lies on that line, so the
+        /// Drop executor's straight line passes through it. Only chains whose junction never settled (the body kept
+        /// moving: a real chain) are joined, one per walk record (its most-walked drop). Ids follow the raw-end edges.
+        /// </summary>
+        private static void ImportChains(List<object> links, ref ImportResult result, ref int id)
+        {
+            var walks = new List<ChainPart>();
+            var drops = new List<ChainPart>();
+            foreach (object link in links)
+            {
+                if (MiniJson.Bool(link, "Disabled")) continue;
+                EdgeKind kind = ParseKind(MiniJson.Str(link, "Kind"));
+                if (kind == EdgeKind.Unknown) continue;
+                EdgeClass c = PublishPolicy.ClassOf(kind);
+                if (c != EdgeClass.Walk && c != EdgeClass.Drop) continue;
+                int natives = (int)MiniJson.Num(link, "NativeSuccessCount", 0);
+                if (natives < ChainMinNativeSuccesses) continue;
+                bool startSettled = MiniJson.Bool(link, "HasSettledStart"), endSettled = MiniJson.Bool(link, "HasSettledEnd");
+                var part = new ChainPart
+                {
+                    Start = Vec(MiniJson.Obj(link, startSettled ? "SettledStart" : "RawStart")),
+                    End = Vec(MiniJson.Obj(link, endSettled ? "SettledEnd" : "RawEnd")),
+                    StartRaw = !startSettled, EndRaw = !endSettled,
+                    Natives = natives, Failures = (int)MiniJson.Num(link, "FailedExecutions", 0),
+                    Duration = (float)MiniJson.Num(link, "TraversalDuration", 1.0),
+                    Key = MiniJson.Str(link, "ExperienceKey")
+                };
+                if (float.IsNaN(part.Start.X) || float.IsNaN(part.End.X)) continue;
+                (c == EdgeClass.Walk ? walks : drops).Add(part);
+            }
+            foreach (ChainPart w in walks)
+            {
+                // the most-walked drop that continues this walk (one chain per walk record)
+                ChainPart d = null;
+                foreach (ChainPart candidate in drops)
+                {
+                    if (!(w.EndRaw || candidate.StartRaw)) continue;
+                    if (!ChainJoins(w.End, candidate.Start)) continue;
+                    if (!ChainStraight(w.Start, w.End, candidate.End)) continue;
+                    V3 s = candidate.End - w.Start;
+                    if (!PublishPolicy.SpanPlausible(EdgeClass.Drop, s.PlanarLength, s.Y)) continue;
+                    if (d == null || candidate.Natives > d.Natives) d = candidate;
+                }
+                if (d == null) continue;
+                {
+                    V3 entry = w.Start, exit = d.End;
+                    V3 span = exit - entry;
+                    if (RepeatsEdge(result.Edges, EdgeClass.Drop, entry, exit)) continue;
+                    result.Edges.Add(new TraversalEdge
+                    {
+                        Id = ++id,
+                        Key = (w.Key ?? "walk") + "+" + (d.Key ?? "drop"),
+                        Kind = EdgeKind.DropDown,
+                        Class = EdgeClass.Drop,
+                        Entry = entry,
+                        Exit = exit,
+                        Axis = span.PlanarUnit,
+                        LearnedDuration = w.Duration + d.Duration,
+                        NativeSuccesses = Math.Min(w.Natives, d.Natives),
+                        Failures = w.Failures + d.Failures,
+                        Disabled = false,
+                        RawEndpoints = w.StartRaw || d.EndRaw,
+                        Chain = "walk+drop"
+                    });
+                    result.Imported++;
+                    result.ImportedChains++;
+                }
+            }
+        }
+
+        /// <summary>The walk's end and the drop's start are the same place.</summary>
+        internal static bool ChainJoins(V3 walkEnd, V3 dropStart)
+            => (walkEnd - dropStart).PlanarLength <= ChainJoinMetres && Math.Abs(walkEnd.Y - dropStart.Y) <= ChainJoinVertical;
+
+        /// <summary>The junction lies between start and end, within <see cref="ChainLateralMetres"/> of the straight line.</summary>
+        internal static bool ChainStraight(V3 start, V3 junction, V3 end)
+        {
+            V3 span = end - start;
+            float length = span.PlanarLength;
+            if (length < 1e-3f) return false;
+            V3 u = span.PlanarUnit;
+            V3 r = junction - start;
+            float along = r.X * u.X + r.Z * u.Z;
+            float lateral = Math.Abs(r.X * -u.Z + r.Z * u.X);
+            return along > 0f && along < length && lateral <= ChainLateralMetres;
         }
 
         /// <summary>RC169d: minimum walks for a WalkThrough record with a raw (unsettled) end.</summary>
@@ -139,11 +249,14 @@ namespace BotTraversal.CoreV2.Knowledge
         internal const float RepeatMetres = 0.75f;
 
         /// <summary>Does an imported Walk edge already run between (about) these two points in this direction?</summary>
-        internal static bool RepeatsWalkEdge(List<TraversalEdge> edges, V3 entry, V3 exit)
+        internal static bool RepeatsWalkEdge(List<TraversalEdge> edges, V3 entry, V3 exit) => RepeatsEdge(edges, EdgeClass.Walk, entry, exit);
+
+        /// <summary>RC169e: the same for any class.</summary>
+        internal static bool RepeatsEdge(List<TraversalEdge> edges, EdgeClass cls, V3 entry, V3 exit)
         {
             foreach (TraversalEdge e in edges)
             {
-                if (e.Class != EdgeClass.Walk) continue;
+                if (e.Class != cls) continue;
                 if (Near(e.Entry, entry) && Near(e.Exit, exit)) return true;
             }
             return false;

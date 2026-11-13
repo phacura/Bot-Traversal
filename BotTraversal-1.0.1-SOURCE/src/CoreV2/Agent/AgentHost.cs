@@ -880,7 +880,9 @@ namespace BotTraversal.CoreV2.Agent
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = partial ? "partial" : "crossed", attempts,
                 seconds = Math.Round(rejoinStartedAt - executeStartedAt, 2), trigger,
                 rejoin = new { reason, strategies = strategiesTried, latency = Math.Round(latency, 3), speedBefore = Math.Round(speedBefore, 2), minSpeed = Math.Round(minSpeed, 2), brake },
-                walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips },
+                walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips,
+                    outwardRefused = exec.OutwardRefused, maxLateral = Math.Round(exec.MaxLateral, 2) },   // RC169e
+                completion = edgeClass == EdgeClass.Drop ? null : exec.Completion,                            // RC169e
                 drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2) } : null,
                 ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(),

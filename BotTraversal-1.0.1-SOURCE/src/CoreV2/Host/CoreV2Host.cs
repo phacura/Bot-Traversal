@@ -80,7 +80,7 @@ namespace BotTraversal.CoreV2.Host
                 {
                     map = mapId, file = Path.GetFileName(path), found = true, read = r.Read, imported = r.Imported,
                     skippedNoSettledPoints = r.SkippedNoSettledPoints, skippedDisabled = r.SkippedDisabled,
-                    skippedUnknownKind = r.SkippedUnknownKind, importedRawEndpoints = r.ImportedRawEndpoints, readOnly = true
+                    skippedUnknownKind = r.SkippedUnknownKind, importedRawEndpoints = r.ImportedRawEndpoints, importedChains = r.ImportedChains, readOnly = true
                 });
                 phase = Phase.AgentsFirstScan;
             }
@@ -175,7 +175,7 @@ namespace BotTraversal.CoreV2.Host
                 list.Add(new
                 {
                     id = e.Id, kind = e.Kind.ToString(), published, reason = published ? "published" : e.Reason, native = e.NativeSuccesses,
-                    raw = e.RawEndpoints,
+                    raw = e.RawEndpoints, chain = e.Chain, detail = published ? null : e.ReasonDetail,   // RC169e
                     entry = new[] { Math.Round(e.Entry.X, 1), Math.Round(e.Entry.Y, 2), Math.Round(e.Entry.Z, 1) },
                     exit = new[] { Math.Round(e.Exit.X, 1), Math.Round(e.Exit.Y, 2), Math.Round(e.Exit.Z, 1) },
                     baseline = float.IsInfinity(e.BaselinePathLength) ? (double?)null : Math.Round(e.BaselinePathLength, 1)

@@ -58,6 +58,14 @@ namespace BotTraversal.Core
             => proven&&walking&&Finite(limit)&&limit>0&&Finite(entryGap)&&entryGap>=0&&entryGap<=limit&&
                 Finite(exitGap)&&exitGap>=0&&exitGap<=limit&&Finite(entryHeight)&&Math.Abs(entryHeight)<=.65&&
                 Finite(exitHeight)&&Math.Abs(exitHeight)<=.65&&Finite(axis)&&axis>=.85&&axis<=1.001;
+        // RC169e: raid 20261113-134318, the slope WalkThrough #198 then DropDown #117 (one chain). After the first follower
+        // crossed #198 the others were enrolled in the #117 queue with #117 alone, though they stood before #198: the
+        // approach to #117's entry had no NavMesh path (the WalkThrough gap lies between), so they stood until the
+        // watchdog teleported them. A follower that has not passed the same-chain step before the queued one is enrolled
+        // with that step first. forwardOfExit = dot(body - predecessor exit, predecessor axis).
+        internal static bool EnrolWithPredecessor(bool sameChain,bool predecessorResolved,double forwardOfExit,double planarToEntry,double heightToEntry)
+            => sameChain&&!predecessorResolved&&Finite(forwardOfExit)&&forwardOfExit< -.14&&
+                Finite(planarToEntry)&&planarToEntry>=0&&planarToEntry<=5&&Finite(heightToEntry)&&Math.Abs(heightToEntry)<=.65;
         internal static bool QueuedDropWitness(bool drop,bool witness,bool active,bool sameMission,bool sameGeneration)
             => drop&&witness&&active&&sameMission&&sameGeneration;
         internal static bool WalkingIdentity(bool sameEdge,bool samePortal)=>sameEdge||samePortal;

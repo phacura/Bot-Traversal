@@ -22,6 +22,7 @@ namespace BotTraversal.CoreV2.Knowledge
         {
             e.Validated = true;
             e.Publishable = false;
+            e.ReasonDetail = null;
             string gate = PublishPolicy.Eligibility(e);
             if (gate != null) { e.Reason = gate; return; }
             Vector3 entry = PrivateLinkPublisher.U(e.Entry), exit = PrivateLinkPublisher.U(e.Exit);
@@ -29,11 +30,13 @@ namespace BotTraversal.CoreV2.Knowledge
             if (axis.sqrMagnitude < 0.25f) { e.Reason = "noAxis"; return; }
             axis.Normalize();
             if (!NavMesh.SamplePosition(entry, out NavMeshHit entryHit, EndpointSample, NavMesh.AllAreas) || Mathf.Abs(entryHit.position.y - entry.y) > MaxStepY)
-            { e.Reason = "entryOffNavMesh"; return; }
+            { e.Reason = "entryOffNavMesh"; e.ReasonDetail = OffDetail(entry); return; }
             if (!NavMesh.SamplePosition(exit, out NavMeshHit exitHit, EndpointSample, NavMesh.AllAreas) || Mathf.Abs(exitHit.position.y - exit.y) > MaxStepY)
-            { e.Reason = "exitOffNavMesh"; return; }
-            if (!TryStand(entryHit.position, -axis, PublishPolicy.StagingBack(e.Class), out Vector3 staging)) { e.Reason = "stagingBlocked"; return; }
-            if (!TryStand(exitHit.position, axis, PublishPolicy.SettleAhead(e.Class), out Vector3 settle)) { e.Reason = "settleBlocked"; return; }
+            { e.Reason = "exitOffNavMesh"; e.ReasonDetail = OffDetail(exit); return; }
+            if (!TryStand(entryHit.position, -axis, PublishPolicy.StagingBack(e.Class), out Vector3 staging, out string stagingDetail))
+            { e.Reason = "stagingBlocked"; e.ReasonDetail = stagingDetail; return; }
+            if (!TryStand(exitHit.position, axis, PublishPolicy.SettleAhead(e.Class), out Vector3 settle, out string settleDetail))
+            { e.Reason = "settleBlocked"; e.ReasonDetail = settleDetail; return; }
             e.StagingIn = new V3(staging.x, staging.y, staging.z);
             e.SettleOut = new V3(settle.x, settle.y, settle.z);
 
@@ -55,24 +58,42 @@ namespace BotTraversal.CoreV2.Knowledge
                 }
             }
             if (!float.IsInfinity(e.BaselinePathLength) && e.BaselinePathLength <= straight * 1.25f + 1f)
-            { e.Reason = "nativeAlreadyConnected"; return; }
+            { e.Reason = "nativeAlreadyConnected"; e.ReasonDetail = "path " + e.BaselinePathLength.ToString("0.0") + " m <= " + (straight * 1.25f + 1f).ToString("0.0") + " m"; return; }
             e.Publishable = true;
             e.Reason = "ok";
         }
 
-        /// <summary>A standable NavMesh point along dir (trying shorter distances), reachable in a straight line.</summary>
-        private static bool TryStand(Vector3 from, Vector3 dir, float distance, out Vector3 point)
+        /// <summary>RC169e: the nearest NavMesh within 2 m of an endpoint that failed (height difference), for link.edges.</summary>
+        private static string OffDetail(Vector3 p)
+        {
+            if (!NavMesh.SamplePosition(p, out NavMeshHit hit, 2f, NavMesh.AllAreas)) return "no NavMesh within 2 m";
+            return "nearest NavMesh " + Vector3.Distance(hit.position, p).ToString("0.00") + " m, dy " + (hit.position.y - p.y).ToString("0.00");
+        }
+
+        private static readonly float[] StandFactors = { 1f, 0.6f, 0.35f };
+
+        /// <summary>A standable NavMesh point along dir (trying shorter distances), reachable in a straight line.
+        /// RC169e: detail lists why each distance failed (noNavMesh / step dy / rayBlocked at m).</summary>
+        private static bool TryStand(Vector3 from, Vector3 dir, float distance, out Vector3 point, out string detail)
         {
             point = default;
-            foreach (float f in new[] { 1f, 0.6f, 0.35f })
+            var why = new System.Text.StringBuilder();
+            foreach (float f in StandFactors)
             {
-                Vector3 raw = from + dir * (distance * f);
-                if (!NavMesh.SamplePosition(raw, out NavMeshHit hit, StandSample, NavMesh.AllAreas)) continue;
-                if (Mathf.Abs(hit.position.y - from.y) > MaxStepY) continue;
-                if (NavMesh.Raycast(from, hit.position, out _, NavMesh.AllAreas)) continue;
+                float d = distance * f;
+                if (why.Length > 0) why.Append("; ");
+                why.Append(d.ToString("0.00")).Append(" m ");
+                Vector3 raw = from + dir * d;
+                if (!NavMesh.SamplePosition(raw, out NavMeshHit hit, StandSample, NavMesh.AllAreas)) { why.Append("noNavMesh"); continue; }
+                float dy = hit.position.y - from.y;
+                if (Mathf.Abs(dy) > MaxStepY) { why.Append("step ").Append(dy.ToString("0.00")); continue; }
+                if (NavMesh.Raycast(from, hit.position, out NavMeshHit ray, NavMesh.AllAreas))
+                { why.Append("rayBlocked at ").Append(Vector3.Distance(from, ray.position).ToString("0.00")); continue; }
                 point = hit.position;
+                detail = null;
                 return true;
             }
+            detail = why.ToString();
             return false;
         }
     }
