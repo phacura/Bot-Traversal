@@ -534,7 +534,8 @@ namespace BotTraversal.CoreV2.Agent
             {
                 State = State, Now = now, StateEnteredAt = StateEnteredAt, EdgeClass = edge != null ? edgeClass : EdgeClass.Walk,
                 LearnedDuration = edge != null ? edge.LearnedDuration : 1f,
-                CorridorLength = edge != null ? Planar(staging, settle) : 0f,
+                // RC169f: a Walk follows its lane and may first walk to the lane's start; the time limit allows for both
+                CorridorLength = edge == null ? 0f : edgeClass == EdgeClass.Walk ? WalkLane.WalkSpan(Planar(staging, settle), edge.Lane) : Planar(staging, settle),
                 DistanceAtStateEntry = DistanceAtStateEntry,
                 Suspend = SuspendNow()
             };
@@ -750,7 +751,7 @@ namespace BotTraversal.CoreV2.Agent
                     attemptStartedAt = now;
                     if (executeStartedAt < 0f) { executeStartedAt = now; AgentHost.Started++; }
                     if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, Bot.Position, now);
-                    else exec.Begin(staging, settle, Bot.Position, now);
+                    else exec.Begin(staging, settle, edge?.Lane, Bot.Position, now, Bot.GetPlayer);   // RC169f: the learned lane
                     ResetDoor();   // RC169c
                     if (ticket.Valid) StepOutcome(true, "reExecuting", now);
                     Runtime.WriteDiagnosticsV2Event("v2.agent.crossing", Bot, new
@@ -759,7 +760,14 @@ namespace BotTraversal.CoreV2.Agent
                         distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), speed = Math.Round(speed, 2),
                         corridor = Math.Round(Length, 2), drop = edgeClass == EdgeClass.Drop ? Math.Round(staging.y - settle.y, 2) : 0,
                         trackedSeconds = Math.Round(now - crossingStartedAt, 2), forced = forced?.ToString(),
-                        staging = V(staging), settle = V(settle)
+                        staging = V(staging), settle = V(settle), body = Body(),
+                        // RC169f: the lane the Walk executor follows and whether the body must first reach its start
+                        lane = edgeClass == EdgeClass.Drop ? null : new
+                        {
+                            points = exec.LanePoints, learned = edge?.Lane != null ? edge.Lane.Count : 0, length = Math.Round(exec.Length, 2),
+                            entryGate = exec.EntryGateAtBegin, entryDistance = Math.Round(exec.EntryDistanceAtBegin, 2), firstGate = exec.GateVertex,
+                            blockedSegment = exec.LaneBlockedSegment, blockedAt = Math.Round(exec.LaneBlockedAt, 2), blocker = exec.LaneBlocker
+                        }
                     });
                     Enter(AgentState.Execute, now, Planar(Bot.Position, staging));
                     return;
@@ -881,7 +889,8 @@ namespace BotTraversal.CoreV2.Agent
                 seconds = Math.Round(rejoinStartedAt - executeStartedAt, 2), trigger,
                 rejoin = new { reason, strategies = strategiesTried, latency = Math.Round(latency, 3), speedBefore = Math.Round(speedBefore, 2), minSpeed = Math.Round(minSpeed, 2), brake },
                 walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips,
-                    outwardRefused = exec.OutwardRefused, maxLateral = Math.Round(exec.MaxLateral, 2) },   // RC169e
+                    outwardRefused = exec.OutwardRefused, maxLateral = Math.Round(exec.MaxLateral, 2),      // RC169e
+                    lanePoints = exec.LanePoints, gatesPassed = exec.GatesPassed, entryGate = exec.EntryGateAtBegin },   // RC169f
                 completion = edgeClass == EdgeClass.Drop ? null : exec.Completion,                            // RC169e
                 drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2) } : null,
                 ladder = FailureArbiter.StepsOf(Id),

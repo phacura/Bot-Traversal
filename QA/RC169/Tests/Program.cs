@@ -1133,7 +1133,8 @@ string Method(string text, string signature)
     // 12.4 static pins
     string walk = Read("CoreV2", "Agent", "WalkExecutor.cs");
     string constrain = Method(walk, "private Vector3 Constrain(Player player, Vector3 pos, Vector3 delta)");
-    Check(constrain.Contains("WalkPolicy.SlideOutward(Lateral, axis.x, axis.z, slide.x, slide.z)") &&
+    // RC169f migration: the lateral is measured from the lane segment (0 while the body still walks to the lane's start)
+    Check(constrain.Contains("WalkPolicy.SlideOutward(laneLateral, axis.x, axis.z, slide.x, slide.z)") &&
           constrain.IndexOf("SlideOutward") < constrain.IndexOf("Slides++") && constrain.Contains("return Recentre(pos, dir);"),
         "RC169e: the Walk executor refuses an outward slide before it counts one, and steers back to the line");
     string wtick = Method(walk, "internal ExecutorStatus Tick(Player player, float now, out Vector3 direction)");
@@ -1164,12 +1165,187 @@ string Method(string text, string signature)
         "RC169e: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 13. RC169f (raid 20261113-151137): the Walk executor follows the learned lane (the legacy WalkThrough contract):
+//     entry first, gates at sharp vertices, pure pursuit between. #153 failed 7 of 8 on a straight line that led the
+//     body up the wrong side of a concrete fence; the legacy follower on the recorded lane crossed 4 of 4.
+// =====================================================================================================
+{
+    // 13.1 the lane kept with a Walk edge (WalkLane.Build)
+    V3 E153 = new V3(-152.30f, 1.05f, -47.90f), X153 = new V3(-151.50f, 1.30f, -43.30f);
+    V3 RS153 = new V3(-151.91f, 1.02f, -47.80f), RE153 = new V3(-151.64f, 1.27f, -43.88f);
+    var S153 = new List<V3> { RS153, new V3(-151.53f, 1.57f, -45.12f), RE153 };
+    List<V3> lane153 = WalkLane.Build(E153, X153, RS153, RE153, S153);
+    Check(lane153.Count == 5 && Math.Abs(lane153[1].X + 151.91f) < 1e-3f && Math.Abs(lane153[2].Z + 45.12f) < 1e-3f && Math.Abs(lane153[4].Z + 43.30f) < 1e-3f &&
+          Math.Abs(WalkLane.PlanarLength(lane153) - 4.95f) < 0.05f && WalkLane.HasShape(lane153),
+        "RC169f: #153's lane from the learning record: settled start, raw start (-151.91, -47.80), the corridor sample, raw end, settled end (4.95 m; the straight span is 4.67 m)");
+    V3 nan = new V3(float.NaN, float.NaN, float.NaN);
+    Check(WalkLane.Build(E153, X153, nan, nan, null).Count == 2 && !WalkLane.HasShape(WalkLane.Build(E153, X153, nan, nan, null)),
+        "RC169f: a record without raw ends or samples keeps the straight walk (entry, exit)");
+    var junk = new List<V3> { new V3(-148.0f, 1.1f, -46f), new V3(-151.7f, 5.0f, -46f), new V3(-151.6f, 1.3f, -45f), new V3(-151.8f, 1.2f, -46.5f), new V3(-151.6f, 1.3f, -44.95f) };
+    List<V3> cleaned = WalkLane.Build(E153, X153, nan, nan, junk);
+    Check(cleaned.Count == 3 && Math.Abs(cleaned[1].Z + 45f) < 1e-3f,
+        "RC169f: lane samples 2.5 m off the entry-exit line, 2 m off its height, behind the last sample or within 0.15 m of it are dropped");
+    var loop = new List<V3>();
+    for (int i = 0; i < 5; i++) loop.Add(new V3(-151.9f + (i % 2 == 0 ? 2.0f : -2.0f), 1.1f, -47.5f + i * 1.0f));   // 4 m side to side every metre
+    Check(WalkLane.Build(E153, X153, nan, nan, loop).Count == 2, "RC169f: a lane more than twice the straight span (plus 2 m) falls back to the straight walk");
+    var many = new List<V3>();
+    for (int i = 1; i < 60; i++) many.Add(new V3(0f, 0f, i * 0.2f));
+    List<V3> capped = WalkLane.Build(new V3(0f, 0f, 0f), new V3(0f, 0f, 12f), nan, nan, many);
+    Check(capped.Count <= WalkLane.MaxPoints && capped[0].Z == 0f && capped[capped.Count - 1].Z == 12f, "RC169f: at most 24 lane points; the ends stay");
+
+    Check(Math.Abs(WalkLane.WalkSpan(5.02f, lane153) - (5.02f + (WalkLane.PlanarLength(lane153) - 4.67f) + 1.5f)) < 0.02f && WalkLane.WalkSpan(3f, null) == 4.5f &&
+          AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1.62f, WalkLane.WalkSpan(5.02f, lane153), 0f) > AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1.62f, 5.02f, 0f) + 1.5f,
+        "RC169f: the Walk time limit counts the lane's extra length and the walk to its start (#153: " +
+        Math.Round(AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1.62f, WalkLane.WalkSpan(5.02f, lane153), 0f), 1) + " s, was " +
+        Math.Round(AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1.62f, 5.02f, 0f), 1) + " s)");
+
+    // 13.2 importer keeps the lane for Walk-class edges only
+    string P(V3 v) => "{\"x\":" + v.X.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"y\":" + v.Y.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"z\":" + v.Z.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
+    string RecL(string kind, V3 ss, V3 se, V3 rs, V3 re, List<V3> samples, int natives) =>
+        "{\"Kind\":\"" + kind + "\",\"HasSettledStart\":true,\"HasSettledEnd\":true,\"SettledStart\":" + P(ss) + ",\"SettledEnd\":" + P(se) +
+        ",\"RawStart\":" + P(rs) + ",\"RawEnd\":" + P(re) + ",\"CorridorSamples\":[" + string.Join(",", samples.Select(P)) + "]" +
+        ",\"NativeSuccessCount\":" + natives + ",\"FailedExecutions\":0,\"TraversalDuration\":1.6,\"Disabled\":false}";
+    ImportResult ir = LegacyLearningImporter.Import("{\"Links\":[" + string.Join(",", new[]
+    {
+        RecL("WalkThrough", E153, X153, RS153, RE153, S153, 27),
+        RecL("DropDown", new V3(10f, 2f, 0f), new V3(12f, 0f, 0f), new V3(10.2f, 2f, 0f), new V3(11.8f, 0f, 0f), new List<V3> { new V3(11f, 1f, 0.5f) }, 6),
+        RecL("WalkThrough", new V3(20f, 0f, 0f), new V3(20f, 0f, 3f), new V3(20f, 0f, 0f), new V3(20f, 0f, 3f), new List<V3> { new V3(20f, 0f, 0f), new V3(20f, 0f, 3f) }, 5),
+    }) + "]}");
+    Check(ir.Imported == 3 && ir.ImportedLanes == 1 && ir.Edges[0].Lane.Count == 5 && ir.Edges[1].Lane == null && ir.Edges[2].Lane.Count == 2 &&
+          Math.Abs(ir.Edges[0].Entry.X - E153.X) < 1e-3f && Math.Abs(ir.Edges[0].Exit.Z - X153.Z) < 1e-3f,
+        "RC169f: the importer keeps the lane of Walk-class edges (entry and exit unchanged); Drop edges have none; a two-sample record stays straight");
+
+    // 13.3 lane rules
+    float[] F(float x, float y, float z) => new[] { x, y, z };
+    var runtime153 = new List<float[]> { F(-152.3f, 1.05f, -47.9f) };                       // staging = settled start in the raid
+    foreach (V3 v in lane153) runtime153.Add(F(v.X, v.Y, v.Z));
+    runtime153.Add(F(-151.24f, 1.22f, -42.99f));                                            // settle
+    Lane L = LanePolicy.Create(runtime153);
+    Check(L.Count == 6 && Math.Abs(L.Total - 5.36f) < 0.06f && L.Gate[1] && !L.Gate[2] && !L.Gate[3] && !L.Gate[4] && LanePolicy.NextGate(L, 1) == 1 && LanePolicy.NextGate(L, 2) == -1,
+        "RC169f: the walked lane of #153: staging equal to the entry is one point; one gate, at the raw start where the lane turns 68 degrees north (" + Math.Round(LanePolicy.TurnDegrees(L, 1)) + ")");
+    Check(Math.Abs(LanePolicy.TurnDegrees(L, 1) - 68f) < 2f && LanePolicy.TurnDegrees(L, 0) == 0f && LanePolicy.TurnDegrees(L, 5) == 0f,
+        "RC169f: turn angle at interior vertices only");
+    Lane sharpEnd = LanePolicy.Create(new List<float[]> { F(0f, 0f, 0f), F(0f, 0f, 3f), F(0.8f, 0f, 3.2f) });
+    Check(LanePolicy.TurnDegrees(sharpEnd, 1) > 60f && !sharpEnd.Gate[1], "RC169f: no gate within 1 m of the lane's end (the completion rule decides there)");
+    Lane straight = LanePolicy.Create(new List<float[]> { F(0f, 0f, 0f), F(0.05f, 0f, 0f), F(10f, 1f, 0f) });
+    Check(straight.Count == 2 && Math.Abs(straight.Total - 10f) < 1e-3f, "RC169f: points within 0.15 m are one point");
+    LanePolicy.Projection pr = LanePolicy.Project(straight, 0, 0, 3f, 2f);
+    WalkPolicy.Project(3f, 2f, 0f, 0f, 10f, 0f, out float wAlong, out float wLat, out _);
+    Check(Math.Abs(pr.Arc - wAlong) < 1e-3f && Math.Abs(pr.Lateral - wLat) < 1e-3f && pr.Segment == 0 && Math.Abs(pr.Distance - 2f) < 1e-3f,
+        "RC169f: on a straight lane the projection equals WalkPolicy.Project (arc, signed lateral)");
+    LanePolicy.Projection behind = LanePolicy.Project(straight, 0, 0, -1f, 0.5f), past = LanePolicy.Project(straight, 0, 0, 10.4f, 0f);
+    Check(behind.Arc < 0f && Math.Abs(past.Arc - 10.4f) < 1e-3f, "RC169f: the arc runs behind the first allowed segment and up to 0.6 m past the last allowed one");
+    LanePolicy.Projection window = LanePolicy.Project(L, 0, 0, -151.6f, -45.5f), free = LanePolicy.Project(L, 0, L.Count - 2, -151.6f, -45.5f);
+    Check(window.Segment == 0 && free.Segment == 1 && free.Distance < 0.15f, "RC169f: the projection only uses the allowed segments (up to the next gate)");
+    LanePolicy.PointAt(straight, 5f, out float mx, out float my, out float mz);
+    LanePolicy.PointAt(straight, 10.3f, out float ex, out float ey, out _);
+    Check(Math.Abs(mx - 5f) < 1e-3f && Math.Abs(my - 0.5f) < 1e-3f && mz == 0f && Math.Abs(ex - 10.3f) < 1e-3f && Math.Abs(ey - 1f) < 1e-3f,
+        "RC169f: lane point at an arc (height interpolated; past the end it runs on along the last segment)");
+    Check(LanePolicy.GatePassed(0.29f, 0f, 1f, 2f) && !LanePolicy.GatePassed(0.5f, 0.9f, 1f, 0.1f) && LanePolicy.GatePassed(0.5f, 1.2f, 1f, 0.4f) && !LanePolicy.GatePassed(0.6f, 1.2f, 1f, 0.5f),
+        "RC169f: a gate is passed within 0.3 m of the vertex, or 0.15 m past it along the lane within 0.45 m of the lane");
+    Check(LanePolicy.EntryGateNeeded(-0.3f, 0.2f, 0.92f) && LanePolicy.EntryGateNeeded(0.5f, 0.8f, 0.95f) && !LanePolicy.EntryGateNeeded(0.5f, 0.3f, 0.6f) && !LanePolicy.EntryGateNeeded(-0.3f, 0.2f, 0.4f),
+        "RC169f: the body walks to the lane's start first unless it is within 0.45 m of it or already in the lane mouth");
+    Check(LanePolicy.TargetArc(0.2f, 1f, 0.4f, 5f) == 0.4f && LanePolicy.TargetArc(0.2f, 1f, float.NaN, 5f) == 1.2f && LanePolicy.TargetArc(4.8f, 1f, float.NaN, 5f) == 5.3f && LanePolicy.TargetArc(-1f, 1f, float.NaN, 5f) == 1f,
+        "RC169f: pure pursuit target: lookahead, never past the next gate, 0.3 m past the end");
+
+    // 13.4 simulated #153: a fence 0.3 m thick from z -47.35 north along x -152.4, body radius 0.3, takeover 0.9 to 1.1 m from staging
+    const float bx0 = -152.85f, bx1 = -151.95f, bz0 = -47.65f, bz1 = -39.7f;   // the fence grown by the body radius
+    bool Inside(float x, float z) => x > bx0 && x < bx1 && z > bz0 && z < bz1;
+    (bool done, float westmostNorth, float x, float z) Walk(float x, float z, bool useLane)
+    {
+        float sx = -152.3f, sz = -47.9f, tx = -151.24f, tz = -42.99f;
+        var f = new LaneFollower();
+        f.Begin(L, x, z);
+        float westmost = float.PositiveInfinity;
+        for (int i = 0; i < 900; i++)
+        {
+            float toEnd = (float)Math.Sqrt((tx - x) * (tx - x) + (tz - z) * (tz - z));
+            float gx, gz;
+            if (useLane)
+            {
+                LanePolicy.Projection p = f.Locate(x, z);
+                if (toEnd <= WalkPolicy.CompleteMetres || (f.Open && WalkPolicy.IsComplete(toEnd, p.Arc, L.Total, Math.Abs(p.Lateral)))) return (true, westmost, x, z);
+                f.Target(p.Arc, WalkPolicy.LookaheadMetres, out gx, out gz);
+            }
+            else
+            {
+                WalkPolicy.Project(x, z, sx, sz, tx, tz, out float along, out float lateral, out float length);
+                if (WalkPolicy.IsComplete(toEnd, along, length, Math.Abs(lateral))) return (true, westmost, x, z);
+                float a = WalkPolicy.PursuitAlong(along, length);
+                gx = sx + (tx - sx) / length * a; gz = sz + (tz - sz) / length * a;
+            }
+            float dx = gx - x, dz = gz - z, dl = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (dl < 1e-4f) break;
+            dx = dx / dl * 0.05f; dz = dz / dl * 0.05f;
+            if (!Inside(x + dx, z + dz)) { x += dx; z += dz; }
+            else if (!Inside(x + dx, z)) x += dx;
+            else if (!Inside(x, z + dz)) z += dz;
+            if (z > -47.3f && (!useLane || !f.EntryPending)) westmost = Math.Min(westmost, x);   // on the lane: once the start is reached
+        }
+        return (false, westmost, x, z);
+    }
+    var oldWalk = Walk(-153.0f, -47.3f, false);
+    Check(!oldWalk.done && oldWalk.x <= bx0 + 0.01f && oldWalk.z > -46f,
+        "RC169f: simulated fence, the RC169e straight line from a takeover 0.92 m north-west of staging: the body ends west of the fence at (" + Math.Round(oldWalk.x, 2) + ", " + Math.Round(oldWalk.z, 2) + ") and never completes (the raid: 7 of 8)");
+    var newWalk = Walk(-153.0f, -47.3f, true);
+    Check(newWalk.done && newWalk.westmostNorth >= bx1 - 0.01f,
+        "RC169f: the same takeover on the lane: reaches the staging point, passes the gate at the raw start, and walks up the east side (never west of x " + Math.Round(newWalk.westmostNorth, 2) + " north of the fence end)");
+    int crossed = 0, tried = 0;
+    string missed = "";
+    for (int k = 0; k < 16; k++)
+    {
+        double ang = k * Math.PI / 8;
+        foreach (float radius in new[] { 0.9f, 1.07f, 1.6f })
+        {
+            float x0 = -152.3f + radius * (float)Math.Cos(ang), z0 = -47.9f + radius * (float)Math.Sin(ang);
+            if (Inside(x0, z0)) continue;
+            tried++;
+            var w = Walk(x0, z0, true);
+            if (w.done && w.westmostNorth >= bx1 - 0.01f) crossed++;
+            else missed += " (" + Math.Round(x0, 2) + ", " + Math.Round(z0, 2) + ") -> " + (w.done ? "done" : "stuck") + " at (" + Math.Round(w.x, 2) + ", " + Math.Round(w.z, 2) + ") westmost " + Math.Round(w.westmostNorth, 2) + ";";
+        }
+    }
+    Check(tried >= 30 && crossed == tried, "RC169f: takeovers all around the staging point (0.9 to 1.6 m): " + crossed + " of " + tried + " cross on the east side" + missed);
+    // a straight two-point lane behaves as before from the lane mouth, and walks to the start first from the side
+    Lane two = LanePolicy.Create(new List<float[]> { F(0f, 0f, 0f), F(0f, 0f, 5f) });
+    var mouth = new LaneFollower(); mouth.Begin(two, 0.2f, 0.4f);
+    var side = new LaneFollower(); side.Begin(two, 1.0f, 0.5f);
+    side.Target(0.5f, 1f, out float stx, out float stz);
+    mouth.Target(0.4f, 1f, out float mtx, out float mtz);
+    Check(!mouth.EntryPending && mouth.Open && mtx == 0f && Math.Abs(mtz - 1.4f) < 1e-3f && side.EntryPending && stx == 0f && stz == 0f && side.Progress(1.0f, 0.5f, 0.5f) < 0f,
+        "RC169f: a straight lane: from the lane mouth pure pursuit as before; from 1 m to the side the body walks to the start first");
+
+    // 13.5 static pins
+    string walk = Read("CoreV2", "Agent", "WalkExecutor.cs");
+    Check(walk.Contains("follower.Begin(lane, position.x, position.z)") && walk.Contains("follower.Locate(pos.x, pos.z)") && walk.Contains("follower.Target(along, lookahead, out float x, out float z)") &&
+          !walk.Contains("WalkPolicy.Project(") && !walk.Contains("WalkPolicy.PursuitAlong("),
+        "RC169f: the Walk executor steers by the lane follower only (no straight-line projection left)");
+    Check(walk.Contains("follower.Open && WalkPolicy.IsComplete(toEnd, along, length, absLateral)"),
+        "RC169f: the end-of-lane completion needs the entry and every gate behind the body");
+    string hostText = Read("CoreV2", "Agent", "AgentHost.cs");
+    Check(hostText.Contains("WalkLane.WalkSpan(Planar(staging, settle), edge.Lane)"), "RC169f: the agent's Execute time limit uses the lane span");
+    Check(hostText.Contains("exec.Begin(staging, settle, edge?.Lane, Bot.Position, now, Bot.GetPlayer);") && hostText.Contains("entryGate = exec.EntryGateAtBegin"),
+        "RC169f: the agent hands the edge's lane to the executor and logs it at the takeover (v2.agent.crossing lane)");
+    Check(walk.Contains("CheckLane(player);") && hostText.Contains("blockedSegment = exec.LaneBlockedSegment") && !Method(walk, "private void CheckLane(Player player)").Contains("FailureReason"),
+        "RC169f: the lane is swept once at the takeover and a blocked segment is logged with its collider (diagnostic only: it does not fail the walk)");
+    Check(Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("lane = new { points = exec.LanePoints, segment = exec.LaneSegment"),
+        "RC169f: a Walk failure says where on the lane it stopped");
+    string graph = Read("CoreV2", "Knowledge", "TraversalGraph.cs");
+    Check(Regex.Matches(graph, @"Lane = LaneOf\(link, kind, entry, exit\)").Count == 2 && graph.Contains("\"CorridorSamples\""),
+        "RC169f: both import passes (settled and raw-end) keep the lane");
+    Check(Read("CoreV2", "Host", "CoreV2Host.cs").Contains("lane = e.Lane != null ? e.Lane.Count : 0") && Read("CoreV2", "Host", "CoreV2Host.cs").Contains("importedLanes = r.ImportedLanes"),
+        "RC169f: link.edges and link.import report the lanes");
+    string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!runtime.Contains("LaneFollower") && !runtime.Contains("WalkLane") && !runtime.Contains("LanePolicy"), "RC169f: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
     passed = true, checks = checks.Count, ladderSequences = sequences, ladderWorstSeconds = Math.Round(worst, 3), ladderWorstPath = worstPath,
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

@@ -38,6 +38,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public bool Disabled;
         public bool RawEndpoints;   // RC169d: a Walk record whose start or end never settled; the raw point is used
         public string Chain;        // RC169e: "walk+drop" for a WalkThrough record joined to the DropDown record after it
+        public List<V3> Lane;       // RC169f: Walk class: entry, the recorded lane points, exit (WalkLane.Build); null otherwise
 
         // Filled by the validator (main thread).
         public V3 StagingIn, SettleOut;
@@ -54,6 +55,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public int Read, Imported, SkippedNoSettledPoints, SkippedDisabled, SkippedUnknownKind;
         public int ImportedRawEndpoints;   // RC169d: part of Imported
         public int ImportedChains;         // RC169e: part of Imported
+        public int ImportedLanes;          // RC169f: Walk edges whose lane has more than its two ends
     }
 
     /// <summary>
@@ -98,8 +100,10 @@ namespace BotTraversal.CoreV2.Knowledge
                     LearnedDuration = (float)MiniJson.Num(link, "TraversalDuration", 1.0),
                     NativeSuccesses = (int)MiniJson.Num(link, "NativeSuccessCount", 0),
                     Failures = (int)MiniJson.Num(link, "FailedExecutions", 0),
-                    Disabled = false
+                    Disabled = false,
+                    Lane = LaneOf(link, kind, entry, exit)
                 });
+                if (WalkLane.HasShape(result.Edges[result.Edges.Count - 1].Lane)) result.ImportedLanes++;
                 result.Imported++;
             }
             // RC169d: second pass, Walk records with a raw end
@@ -128,14 +132,30 @@ namespace BotTraversal.CoreV2.Knowledge
                     NativeSuccesses = natives,
                     Failures = (int)MiniJson.Num(link, "FailedExecutions", 0),
                     Disabled = false,
-                    RawEndpoints = true
+                    RawEndpoints = true,
+                    Lane = LaneOf(link, kind, entry, exit)
                 });
+                if (WalkLane.HasShape(result.Edges[result.Edges.Count - 1].Lane)) result.ImportedLanes++;
                 result.Imported++;
                 result.ImportedRawEndpoints++;
                 result.SkippedNoSettledPoints--;
             }
             ImportChains(links, ref result, ref id);
             return result;
+        }
+
+        /// <summary>
+        /// RC169f: the lane of a Walk-class record (raw start, corridor samples, raw end between the imported entry and
+        /// exit). The legacy executor walks these points; RC168 imported only the two ends ("executor parameters stay
+        /// in the legacy files"), which lost the passage's shape.
+        /// </summary>
+        private static List<V3> LaneOf(object link, EdgeKind kind, V3 entry, V3 exit)
+        {
+            if (PublishPolicy.ClassOf(kind) != EdgeClass.Walk) return null;
+            var samples = new List<V3>();
+            List<object> raw = MiniJson.Arr(link, "CorridorSamples");
+            if (raw != null) foreach (object o in raw) samples.Add(Vec(o as Dictionary<string, object>));
+            return WalkLane.Build(entry, exit, Vec(MiniJson.Obj(link, "RawStart")), Vec(MiniJson.Obj(link, "RawEnd")), samples);
         }
 
         /// <summary>RC169e: minimum walks for each record of a Walk -> Drop chain.</summary>

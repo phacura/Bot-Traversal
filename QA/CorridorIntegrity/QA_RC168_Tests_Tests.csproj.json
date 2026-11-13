@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 208,
+  "checks": 211,
   "cases": [
     "Idle without a crossing stays Idle",
     "Idle -\u003E Tracking when the mover\u0027s path runs over a link",
@@ -80,7 +80,7 @@
     "an ordinary bot never belongs to Core v2 in RC168",
     "F12 offers only the implemented scopes (Off, TestBotsOnly)",
     "repository root found",
-    "agent and routing sources present (12)",
+    "agent and routing sources present (13)",
     "no raw Player.Move outside MotionDriver (AgentCrowd.cs)",
     "agent code never stops the mover or uses the legacy writer (AgentCrowd.cs)",
     "agent code never publishes links (AgentCrowd.cs)",
@@ -105,6 +105,9 @@
     "no raw Player.Move outside MotionDriver (DropPolicy.cs)",
     "agent code never stops the mover or uses the legacy writer (DropPolicy.cs)",
     "agent code never publishes links (DropPolicy.cs)",
+    "no raw Player.Move outside MotionDriver (LanePolicy.cs)",
+    "agent code never stops the mover or uses the legacy writer (LanePolicy.cs)",
+    "agent code never publishes links (LanePolicy.cs)",
     "agent code never stops the mover or uses the legacy writer (MotionDriver.cs)",
     "agent code never publishes links (MotionDriver.cs)",
     "no raw Player.Move outside MotionDriver (WalkExecutor.cs)",

@@ -257,6 +257,7 @@ def analyze(parts, source):
     # RC166 private links (observation mode)
     links_section(events, w, out)
     agents_section(events, w, out)
+    parity_section(events, w, out)
 
     # RC159 stalls
     stalls = [e for e in events if e.get('eventType') == 'motion.stall']
@@ -740,7 +741,8 @@ def links_section(events, w, out):
             imp.get('file'), imp.get('read'), imp.get('imported'), imp.get('skippedNoSettledPoints'),
             imp.get('skippedDisabled'), imp.get('skippedUnknownKind'),
             ('; RC169d WalkThrough with a raw end: %s' % imp.get('importedRawEndpoints')) if imp.get('importedRawEndpoints') is not None else '') +
-            (('; RC169e Walk -> Drop chains: %s' % imp.get('importedChains')) if imp.get('importedChains') is not None else ''))
+            (('; RC169e Walk -> Drop chains: %s' % imp.get('importedChains')) if imp.get('importedChains') is not None else '') +
+            (('; RC169f Walk edges with a learned lane: %s' % imp.get('importedLanes')) if imp.get('importedLanes') is not None else ''))
     if val:
         w('')
         w('| kind | publishable | not publishable (reasons) |')
@@ -1013,9 +1015,27 @@ def rc169_section(events, w, out):
     for f in walk_fail[:12]:
         t = f['walk']
         hit = t.get('hit') or {}
-        w('- RC169e walk failure #%s %s at %s/%s m: lateral %s (max %s), slides %s (left %s, right %s), outward refused %s, head-on %s, exit-side path %s, last hit %s %s' % (
+        ln = t.get('lane') or {}
+        w('- RC169e walk failure #%s %s at %s/%s m: lateral %s (max %s), slides %s (left %s, right %s), outward refused %s, head-on %s, exit-side path %s, last hit %s %s%s' % (
             f.get('edgeId'), f.get('reason'), f.get('along'), f.get('corridor'), t.get('lateral'), t.get('maxLateral'), t.get('slides'),
-            t.get('left'), t.get('right'), t.get('outwardRefused'), t.get('headOn'), t.get('exitSidePath'), hit.get('collider'), hit.get('point')))
+            t.get('left'), t.get('right'), t.get('outwardRefused'), t.get('headOn'), t.get('exitSidePath'), hit.get('collider'), hit.get('point'),
+            ('; RC169f lane %s points, stopped on segment %s, gates passed %s, next gate %s, entry pending %s' % (
+                ln.get('points'), ln.get('segment'), ln.get('gatesPassed'), ln.get('nextGate'), ln.get('entryPending'))) if ln else ''))
+    # RC169f: takeovers on a learned lane
+    lane_cross = [(e['payload'] or {}) for e in events if e.get('eventType') == 'v2.agent.crossing' and (e['payload'] or {}).get('lane')]
+    if lane_cross:
+        shaped = [c for c in lane_cross if (c['lane'].get('learned') or 0) > 2]
+        gated = [c for c in lane_cross if c['lane'].get('entryGate')]
+        dist = [c['lane'].get('entryDistance') for c in lane_cross if c['lane'].get('entryDistance') is not None]
+        w('- RC169f Walk takeovers: %d, on a learned lane %d, walked to the lane start first %d; distance to the lane start at takeover median %s m, max %s m' % (
+            len(lane_cross), len(shaped), len(gated), fmt(pct(dist, 0.5)), fmt(max(dist) if dist else None)))
+        blocked = collections.Counter((c.get('edgeId'), c['lane'].get('blockedSegment'), c['lane'].get('blocker')) for c in lane_cross
+                                      if (c['lane'].get('blockedSegment') if c['lane'].get('blockedSegment') is not None else -1) >= 0)
+        if blocked:
+            w('- RC169f lane check (sweep at the takeover; diagnostic): %s' % ', '.join(
+                '#%s segment %s blocked by %s x%d' % (k[0], k[1], k[2], n) for k, n in blocked.most_common(8)))
+        else:
+            w('- RC169f lane check (sweep at the takeover; diagnostic): no lane segment blocked by solid geometry')
     completions = collections.Counter((e['payload'] or {}).get('completion') for e in events
                                       if e.get('eventType') == 'v2.agent.result' and (e['payload'] or {}).get('outcome') == 'crossed' and (e['payload'] or {}).get('cls') != 'Drop')
     if completions:
@@ -1036,6 +1056,106 @@ def rc169_section(events, w, out):
         'walkFailureTraces': len(walk_fail), 'walkCompletions': dict(completions),
         'queueEnrolments': len(enrol), 'queueEnrolmentsWithPrefix': sum(1 for x in enrol if (x.get('prefixEdge') or -1) >= 0),
     }
+
+
+def _planar(a, b):
+    return math.hypot(a[0] - b[0], a[2] - b[2])
+
+
+def parity_section(events, w, out):
+    """RC169f quality gate: the same passage crossed by legacy followers and by Core v2 agents in one raid.
+    A passage where Core v2 does worse than the followers the player led is a parity gap and blocks the next RC."""
+    edge_ev = next((e['payload'] for e in events if e.get('eventType') == 'link.edges'), None)
+    if not edge_ev:
+        return
+    v2_edges = {x.get('id'): x for x in (edge_ev.get('edges') or [])}
+    # legacy passages: coordinates come from the native-verified events, attempts from the timelines
+    legacy_geo = {}
+    for e in events:
+        if e.get('eventType') == 'traversalLinkNativeVerified':
+            p = e['payload'] or {}
+            a, b = p.get('a'), p.get('b')
+            if a and b:
+                legacy_geo[p.get('edgeId')] = ((a['x'], a['y'], a['z']), (b['x'], b['y'], b['z']), p.get('kind'))
+    legacy = collections.defaultdict(lambda: {'ok': 0, 'fail': 0, 'seconds': [], 'reasons': collections.Counter()})
+    for e in events:
+        if e.get('eventType') == 'traversal.timeline':
+            p = e['payload'] or {}
+            r = legacy[p.get('edgeId')]
+            if p.get('success'):
+                r['ok'] += 1
+                if p.get('elapsed') is not None:
+                    r['seconds'].append(p['elapsed'])
+            else:
+                r['fail'] += 1
+                r['reasons'][p.get('failureStage') or p.get('reason')] += 1
+    v2 = collections.defaultdict(lambda: {'ok': 0, 'fail': 0, 'seconds': [], 'reasons': collections.Counter()})
+    for e in events:
+        if e.get('eventType') == 'v2.agent.result':
+            p = e['payload'] or {}
+            r = v2[p.get('edgeId')]
+            if p.get('outcome') in ('crossed', 'partial'):
+                r['ok'] += 1
+                if p.get('seconds') is not None:
+                    r['seconds'].append(p['seconds'])
+            else:
+                r['fail'] += 1
+                r['reasons'][p.get('reason')] += 1
+    rows = []
+    for vid, vr in v2.items():
+        ve = v2_edges.get(vid)
+        if not ve:
+            continue
+        best = None
+        for lid, (a, b, kind) in legacy_geo.items():
+            if lid not in legacy:
+                continue
+            d = max(_planar(a, ve['entry']), _planar(b, ve['exit']))
+            if d <= 1.0 and abs(a[1] - ve['entry'][1]) <= 0.6 and (best is None or d < best[0]):
+                best = (d, lid)
+        if best is None:
+            continue
+        lr = legacy[best[1]]
+        lt, vt = lr['ok'] + lr['fail'], vr['ok'] + vr['fail']
+        if lt == 0 or vt == 0:
+            continue
+        lrate, vrate = lr['ok'] / lt, vr['ok'] / vt
+        lmed, vmed = pct(lr['seconds'], 0.5), pct(vr['seconds'], 0.5)
+        worse = vrate < lrate - 0.10 or (vrate >= lrate - 0.10 and lmed and vmed and vmed > lmed * 1.5 + 1.0)
+        rows.append({'v2': vid, 'legacy': best[1], 'kind': ve.get('kind'), 'legacyOk': lr['ok'], 'legacyFail': lr['fail'], 'legacyMedian': lmed,
+                     'v2Ok': vr['ok'], 'v2Fail': vr['fail'], 'v2Median': vmed, 'worse': worse,
+                     'v2Reasons': dict(vr['reasons'])})
+    if not v2:
+        return
+    w('## Quality gates (RC169f)')
+    published = [x for x in v2_edges.values() if x.get('published')]
+    exercised = sorted({k for k in v2 if k in v2_edges}, key=str)
+    below = sorted([k for k, r in v2.items() if r['ok'] + r['fail'] >= 3 and r['ok'] / (r['ok'] + r['fail']) < 0.9], key=str)
+    w('- Coverage: Core v2 exercised %d of %d published links this raid (%s). Links never exercised are unverified, not passed.' % (
+        len(exercised), len(published), ', '.join('#%s' % k for k in exercised)))
+    w('- Per-link gate (>= 3 attempts and >= 90%% crossed, each link on its own; target: none below): %s' % (
+        ', '.join('#%s %d/%d' % (k, v2[k]['ok'], v2[k]['ok'] + v2[k]['fail']) for k in below) or 'none below'))
+    shaped = [x for x in published if (x.get('lane') or 0) > 2]
+    if any('lane' in x for x in v2_edges.values()):
+        w('- Published Walk links with a learned lane: %d' % len(shaped))
+    out['quality'] = {'published': len(published), 'exercised': len(exercised), 'belowGate': below}
+    if not rows:
+        w('- Parity: no passage was crossed by both legacy followers and Core v2 agents in this raid.')
+        w('')
+        return
+    rows.sort(key=lambda r: (not r['worse'], str(r['v2'])))
+    w('')
+    w('### Legacy followers vs Core v2 on the same passage (parity gate)')
+    w('Target: Core v2 is never worse than the followers the player led (success within 10 points, median time within 1.5x + 1 s). A row marked WORSE blocks the next RC.')
+    w('')
+    w('| Core v2 | legacy | kind | followers crossed/failed | median s | Core v2 crossed/failed | median s | verdict | Core v2 failures |')
+    w('|---|---|---|---:|---:|---:|---:|---|---|')
+    for r in rows:
+        w('| #%s | #%s | %s | %d/%d | %s | %d/%d | %s | %s | %s |' % (
+            r['v2'], r['legacy'], r['kind'], r['legacyOk'], r['legacyFail'], fmt(r['legacyMedian']), r['v2Ok'], r['v2Fail'], fmt(r['v2Median']),
+            '**WORSE**' if r['worse'] else 'ok', ', '.join('%s %d' % kv for kv in r['v2Reasons'].items()) or '-'))
+    w('')
+    out['parity'] = {'passages': len(rows), 'worse': [r['v2'] for r in rows if r['worse']], 'rows': rows}
 
 
 def attribution_key(a):

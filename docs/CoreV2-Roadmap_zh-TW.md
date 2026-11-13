@@ -7,6 +7,13 @@
 > - 只做本機 commit，不 push；DLL 由使用者自己複製。
 > - 使用者跑一局並提供 `LogOutput.log` 與 JSONL；用 `QA/Analyze-RaidLog.py` 的報告驗收。
 > - 完成時告知下一個 RC 的內容、模型與 effort。
+> - **品質關卡（RC169f 起，見 `CoreV2-QualityReview-RC169f_zh-TW.md` 第 5 節）：**
+>   - G1 逐條驗收：每條 link 嘗試 ≥ 3 次時成功率 ≥ 90%（不用整類平均）。
+>   - G2 不比隊友差：分析報告的對照表沒有 **WORSE**。
+>   - G3 同一條 link 連續兩局未達 G1：修正前先對照舊核心的執行紀錄與遊戲原始碼。
+>   - G4 新執行器動工前先完成舊核心的契約對照表。
+>   - G5 報告涵蓋率；G6 執行器第一版就有失敗紀錄。
+>   - G7 G1、G2 沒通過時，下一個 RC 是修正版，不是新功能。
 
 ---
 
@@ -239,9 +246,28 @@
 - F12 link 按鍵改從攝影機位置計算（`test.linkHint.from/at`）。
 - 舊版跟隨的排隊加入（`FollowerCapabilityCoordinationHost`）：`FollowerCapabilityPassagePolicy.EnrolWithPredecessor` 判斷 Bot 還沒走過同一串動作的前一段（在其出口之前、入口 5 m 內、高度差 0.65 m 內，且這隻 Bot 還沒完成）時，路線先放前一段再放排隊的這段。原本只放 #117，導致 3 隻隊友卡在 #198 前面 8 秒後被傳送。
 
+**RC169f（實測 `20261113-151137` 後的根因修正）：**
+
+- 根因：`WalkExecutor` 走助跑點到離開點的直線，並在接手半徑（0.9～1.6 m）內從任何方向開始。#153 的通道先往東繞過 `Fence_concrete_01` 的南端才轉北，直線把身體帶到圍籬西側（7 次失敗的最後撞擊點都在圍籬西面）。舊核心同一筆紀錄（legacy #195）以實際入口、示範路線與起步前掃掠執行。
+- 匯入：Walk 類 edge 新增 `TraversalEdge.Lane`（`WalkLane.Build`：entry、`RawStart`、`CorridorSamples`、`RawEnd`、exit；過濾離線 2.5 m、高差 2 m、回頭 0.3 m、間距 0.15 m；總長超過 2 × 直線 + 2 m 退回兩點；最多 24 點）。`ImportResult.ImportedLanes`。
+- 執行：`LanePolicy`／`LaneFollower`（純函式）。
+  - 執行路線 = 助跑點 + `Lane` + 離開點。
+  - 入口：離路線起點 > 0.45 m 且不在路線口（弧長 ≤ 0 或橫向 > 0.45 m）時，先走到起點。
+  - 關卡：轉角 ≥ 35° 且離終點 > 1 m 的頂點。0.3 m 內，或沿路線超過 0.15 m 且橫向 ≤ 0.45 m 才算通過；投影只用到下一個關卡為止的線段。
+  - 目標點：弧長 + 1 m，不超過下一個關卡。
+  - 完成：離終點 0.55 m 內，或入口與關卡全部通過後的末段規則。
+- 路線檢查（`CheckLane`，只記錄）：接手時以半徑 0.22 m 的膠囊掃過每一段，記錄第一個被實心物件擋住的段。
+- 分析：`Quality gates (RC169f)`（涵蓋率、逐條關卡、舊核心對照表）。
+
 ---
 
 ## RC170：Vault／Climb 執行器
+
+**前置條件（RC169f 品質檢驗新增）：**
+1. RC169f 實機通過 G1、G2（#153 ≥ 90%，對照表沒有 WORSE）；未通過先出 RC169g。
+2. 動工前完成 Vault／Climb 的舊核心契約對照表（G4）：`NativeVaultParameters`、`MotionSamples`、`ObstacleFingerprint`、`EgressSamples`、`ApproachSpeed`／`ApproachMode`、對位容許值、起步前檢查，逐項標明移植／取代／不做。
+3. 「逐條驗收」測試工具（F12）：測試 Bot 自動依序走過每一條發布的 link（雙向、每條 3 次），結果填入 G1。可另開 session 以 Sonnet 5.5／high 製作。
+4. 對照表出現 Drop 類較差時，`DropExecutor` 比照 Walk 補上入口關卡。
 
 | 項目 | 內容 |
 |---|---|
@@ -261,6 +287,10 @@
 | 重點案例 | RC160 的退步案例「Jump＋DropDown＋DropDown」必須流暢通過。 |
 | 政策 | Jump 預設對所有合格 Bot 開放（F12 可對一般 Bot 關閉）。這一版同時加入受困偵測 `v2.stranded` 與「受困一次就對一般 Bot 隔離該 edge」。 |
 
+**RC169f 品質檢驗新增：**
+- 路線檢查由「只記錄」轉為「強制」：起步前掃到實心物件就不嘗試，並和這一版的逐條隔離一起生效（隔離這條 edge，不是整類冷卻）。
+- 沒有停穩端點的 DropDown（Customs 43 筆）和連續動作一起處理。
+
 **驗收：**
 - Jump 通過 ≥ 15 次，成功率 ≥ 90%。
 - 連續動作鏈 ≥ 10 次，中間沒有交還再接手造成的停頓（鏈內每段的接續延遲 p90 ≤ 0.2 秒）。
@@ -278,6 +308,11 @@
 | 整合 | RC160～RC162 的移動中跟隨：在 v2 之下只負責「強制 PIT 立刻重新評估」；路徑由 PIT 自己算（已包含 link）。8 秒保證改接 v2 的仲裁者。碰撞讓位改用 v2 的入口通道資訊。 |
 | 並存 | `CoreSelector`：範圍設為「包含 PIT 隊友」時，舊核心的所有入口跳過這些 Bot。 |
 | 事前 | 建議先做一次設計檢查（見總覽的決策點 3）。 |
+
+**RC169f 品質檢驗新增：**
+- 候選 link 必須帶著這一次示範的路線，隊友優先走它（等同舊核心的 `moveOnExactCurrentEpisodePhysicalLane`）。
+- v2 的示範記錄器以 ≤ 0.5 m 間距保存路線（現有學習檔的 WalkThrough 77 筆中只有 8 筆超過 2 個取樣）。
+- 「不比舊核心差」直接使用 G2 的對照表。
 
 **實機測試方式：** 同一張地圖、同一條路線，各跑一局舊核心與 Core v2（4 隻 Bot、PassThrough OFF）。
 

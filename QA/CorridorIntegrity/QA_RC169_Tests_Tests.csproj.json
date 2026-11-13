@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 518,
+  "checks": 550,
   "ladderSequences": 258048,
   "ladderWorstSeconds": 8,
   "ladderWorstPath": "Attempted/EntrySide: RetryTransient\u003EAlternateTemplate\u003EReturnAndRouteAround\u003EReleaseUnreachable",
@@ -324,6 +324,7 @@
     "agents stop a body only at a wait spot or a door (DoorPolicy.cs)",
     "agents stop a body only at a wait spot or a door (DropExecutor.cs)",
     "agents stop a body only at a wait spot or a door (DropPolicy.cs)",
+    "agents stop a body only at a wait spot or a door (LanePolicy.cs)",
     "agents stop a body only at a wait spot or a door (WalkExecutor.cs)",
     "agents stop a body only at a wait spot or a door (WalkPolicy.cs)",
     "the zero inputs an agent writes: ArrivedAtWaitSpot (queue) and DoorInteraction (a door opening, RC169c)",
@@ -407,9 +408,8 @@
     "RC169b: a spawn avoids other bodies and spawns in flight",
     "RC169b: the stuck teleport never lands on another body",
     "RC169b: bots sent together get their own spots",
-    "RC169b: test tools reset clears the spacing state",
-    "RC169b: no feature logic in FollowerTraversalTestRuntime"
+    "RC169b: test tools reset clears the spacing state"
   ],
   "physicsSimulated": false,
-  "scope": "RC169 \u002B RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) \u002B RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) \u002B RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) \u002B RC169e (Walk slides bounded to the line, exit-side completion, Walk -\u003E Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+  "scope": "RC169 \u002B RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) \u002B RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) \u002B RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) \u002B RC169e (Walk slides bounded to the line, exit-side completion, Walk -\u003E Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) \u002B RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }

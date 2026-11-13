@@ -73,7 +73,10 @@ namespace BotTraversal.CoreV2.Agent
                 normal = new[] { Math.Round(exec.LastHitNormal.x, 2), Math.Round(exec.LastHitNormal.y, 2), Math.Round(exec.LastHitNormal.z, 2) },
                 collider = exec.LastHitName
             } : null,
-            exitSidePath = exec.ExitSidePath >= 0f ? Math.Round(exec.ExitSidePath, 2) : -1
+            exitSidePath = exec.ExitSidePath >= 0f ? Math.Round(exec.ExitSidePath, 2) : -1,
+            // RC169f: where on the lane the walk stopped
+            lane = new { points = exec.LanePoints, segment = exec.LaneSegment, gatesPassed = exec.GatesPassed, nextGate = exec.GateVertex,
+                entryPending = exec.EntryPending, entryGate = exec.EntryGateAtBegin, entryDistance = Math.Round(exec.EntryDistanceAtBegin, 2) }
         };
 
         /// <summary>The current step ended: the next one, or the end of the ticket.</summary>

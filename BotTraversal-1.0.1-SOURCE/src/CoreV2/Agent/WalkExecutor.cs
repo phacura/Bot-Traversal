@@ -1,8 +1,10 @@
 #nullable disable
 using System;
+using System.Collections.Generic;
 using EFT;
 using UnityEngine;
 using UnityEngine.AI;
+using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Traversal;
 
 namespace BotTraversal.CoreV2.Agent
@@ -13,10 +15,16 @@ namespace BotTraversal.CoreV2.Agent
     /// legacy WalkThrough rules (TryConstrainCapabilityWalkThroughTarget): a sweep that starts inside a thin
     /// collider is re-swept with a narrower capsule (initial overlap), an oblique wall turns the step into a
     /// slide along the wall tangent. It only reports a direction; the agent writes it through MotionDriver.
+    /// RC169f: the path is the learned lane (staging, the edge's lane, settle; LanePolicy), not one straight line:
+    /// the body first reaches the lane's start unless it already stands in the lane mouth, and a sharp lane vertex
+    /// is a gate it must reach before turning (raid 20261113-151137, #153: the straight line led the body up the
+    /// wrong side of a concrete fence 7 of 8 times; the legacy follower on the recorded lane crossed 4 of 4).
     /// </summary>
     internal sealed class WalkExecutor
     {
         private Vector3 start, end;
+        private Lane lane;
+        private readonly LaneFollower follower = new LaneFollower();   // RC169f: entry and gates (pure)
         private float bestAlong, lastAdvanceAt, length;
         internal int Slides, OverlapsIgnored, WallClips;
         internal float Along, Lateral;
@@ -32,23 +40,77 @@ namespace BotTraversal.CoreV2.Agent
         internal string LastHitName;
         internal string Completion;
         internal float ExitSidePath = -1f;
+        // RC169f trace
+        internal int LanePoints => lane != null ? lane.Count : 0;
+        internal int LaneSegment;
+        internal int GatesPassed => follower.GatesPassed;
+        internal bool EntryPending => follower.EntryPending;
+        internal int GateVertex => follower.GateVertex;
+        internal float EntryDistanceAtBegin => follower.EntryDistanceAtBegin;
+        internal bool EntryGateAtBegin => follower.EntryGateAtBegin;
+        // RC169f lane check (diagnostic): the first lane segment a capsule sweep finds blocked by solid geometry, or -1.
+        // The legacy executor does the same before it walks ("walkThroughHardValidationFailed: polyline segment 0
+        // failed: solid world geometry blocks ... Fence_concrete_01"); here it is only logged for now.
+        internal int LaneBlockedSegment = -1;
+        internal float LaneBlockedAt;
+        internal string LaneBlocker;
         private Vector3 axis;
         private static readonly NavMeshPath ExitPath = new NavMeshPath();
 
         internal float Length => length;
         internal float Fraction => length > 1e-3f ? Mathf.Clamp01(Along / length) : 1f;
 
-        internal void Begin(Vector3 staging, Vector3 settle, Vector3 position, float now)
+        internal void Begin(Vector3 staging, Vector3 settle, Vector3 position, float now) => Begin(staging, settle, null, position, now, null);
+
+        /// <summary>RC169f: laneOfEdge is the edge's learned lane (entry .. exit), or null for a straight walk.</summary>
+        internal void Begin(Vector3 staging, Vector3 settle, List<V3> laneOfEdge, Vector3 position, float now, Player player)
         {
             start = staging; end = settle;
-            WalkPolicy.Project(position.x, position.z, start.x, start.z, end.x, end.z, out float along, out _, out length);
-            bestAlong = along;
+            var points = new List<float[]> { new[] { staging.x, staging.y, staging.z } };
+            if (laneOfEdge != null) foreach (V3 p in laneOfEdge) points.Add(new[] { p.X, p.Y, p.Z });
+            points.Add(new[] { settle.x, settle.y, settle.z });
+            lane = LanePolicy.Create(points);
+            length = lane.Total;
+            LanePolicy.Projection p0 = follower.Begin(lane, position.x, position.z);
+            bestAlong = follower.Progress(position.x, position.z, p0.Arc);
             lastAdvanceAt = now;
             Slides = OverlapsIgnored = WallClips = 0;
             FailureReason = null;
             HitDoor = null;
             MaxLateral = 0f; OutwardRefused = SlidesLeft = SlidesRight = 0;
             HasHit = false; LastHitName = null; Completion = null; ExitSidePath = -1f;
+            LaneSegment = 0;
+            Along = p0.Arc; Lateral = p0.Lateral;
+            CheckLane(player);
+        }
+
+        /// <summary>RC169f: sweep a narrow capsule along every lane segment once; note the first one solid geometry blocks.</summary>
+        private void CheckLane(Player player)
+        {
+            LaneBlockedSegment = -1; LaneBlockedAt = 0f; LaneBlocker = null;
+            if (player == null || lane == null) return;
+            try
+            {
+                const float radius = 0.22f;
+                for (int i = 0; i < lane.Count - 1; i++)
+                {
+                    Vector3 a = new Vector3(lane.X[i], lane.Y[i], lane.Z[i]), b = new Vector3(lane.X[i + 1], lane.Y[i + 1], lane.Z[i + 1]);
+                    Vector3 d = b - a;
+                    float len = d.magnitude;
+                    if (len < 0.05f) continue;
+                    Vector3 dir = d / len;
+                    if (!Sweep(player, a + Vector3.up * (radius + 0.35f), a + Vector3.up * (1.45f - radius), radius, dir, len, out RaycastHit hit)) continue;
+                    if (hit.distance <= 0.001f) continue;   // starts inside a thin collider: not a verdict
+                    Vector3 planar = new Vector3(dir.x, 0f, dir.z);
+                    if (planar.sqrMagnitude < 1e-6f) continue;
+                    planar.Normalize();
+                    if (!Core.FollowerCapabilityIngressMotionPolicy.WallBlocks(true, hit.normal.y, -Vector3.Dot(planar, hit.normal), hit.distance)) continue;
+                    LaneBlockedSegment = i; LaneBlockedAt = hit.distance;
+                    LaneBlocker = hit.collider != null ? hit.collider.name : null;
+                    return;
+                }
+            }
+            catch { LaneBlockedSegment = -1; }
         }
 
         /// <summary>RC169c: the body stands at a door on purpose; this is not a lack of progress.</summary>
@@ -59,30 +121,38 @@ namespace BotTraversal.CoreV2.Agent
         {
             direction = Vector3.zero;
             Vector3 pos = player.Position;
-            WalkPolicy.Project(pos.x, pos.z, start.x, start.z, end.x, end.z, out float along, out float lateral, out length);
-            Along = along; Lateral = lateral;
-            if (Mathf.Abs(lateral) > MaxLateral) MaxLateral = Mathf.Abs(lateral);
+            LanePolicy.Projection proj = follower.Locate(pos.x, pos.z);
+            float along = proj.Arc, lateral = proj.Lateral;
+            Along = along; Lateral = lateral; LaneSegment = proj.Segment;
+            axis = new Vector3(proj.AxisX, 0f, proj.AxisZ);
+            float absLateral = follower.EntryPending ? 0f : Mathf.Abs(lateral);   // off the lane on purpose while walking to its start
+            if (absLateral > MaxLateral) MaxLateral = absLateral;
             float toEnd = new Vector2(end.x - pos.x, end.z - pos.z).magnitude;
-            if (WalkPolicy.IsComplete(toEnd, along, length, Mathf.Abs(lateral))) { Completion = "line"; return ExecutorStatus.Completed; }
-            if (WalkPolicy.Advanced(bestAlong, along)) { bestAlong = along; lastAdvanceAt = now; }
-            float t = length > 1e-3f ? Mathf.Clamp01(along / length) : 1f;
-            float corridorY = Mathf.Lerp(start.y, end.y, t);
-            string failure = WalkPolicy.Failure(now, lastAdvanceAt, Mathf.Abs(lateral), corridorY - pos.y,
+            if (toEnd <= WalkPolicy.CompleteMetres || (follower.Open && WalkPolicy.IsComplete(toEnd, along, length, absLateral)))
+            { Completion = "line"; return ExecutorStatus.Completed; }
+            float progress = follower.Progress(pos.x, pos.z, along);
+            if (WalkPolicy.Advanced(bestAlong, progress)) { bestAlong = progress; lastAdvanceAt = now; }
+            LanePolicy.PointAt(lane, Mathf.Clamp(along, 0f, length), out _, out float corridorY, out _);
+            string failure = WalkPolicy.Failure(now, lastAdvanceAt, absLateral, corridorY - pos.y,
                 BlockedByBody ? WalkPolicy.BlockedNoProgressSeconds : WalkPolicy.NoProgressSeconds);
             if (failure != null && WalkPolicy.ExitSideCandidate(failure) && OnExitSide(pos, along, toEnd))
             { Completion = "exitSide"; return ExecutorStatus.Completed; }   // RC169e
             if (failure != null) { FailureReason = failure; return ExecutorStatus.Failed; }
 
-            float pursuit = WalkPolicy.PursuitAlong(along, length);
-            axis = length > 1e-3f ? new Vector3((end.x - start.x) / length, 0f, (end.z - start.z) / length) : Vector3.zero;
-            Vector3 target = length > 1e-3f ? start + axis * pursuit : end;
-            target.y = pos.y;
+            Vector3 target = Target(pos, along, WalkPolicy.LookaheadMetres);
             Vector3 delta = target - pos;
             delta.y = 0f;
             if (delta.sqrMagnitude < 1e-4f) delta = axis.sqrMagnitude > 0f ? axis : (end - pos);
             delta.y = 0f;
             direction = Constrain(player, pos, delta);
             return ExecutorStatus.Running;
+        }
+
+        /// <summary>The lane point to steer at (LaneFollower.Target), at the body's height.</summary>
+        private Vector3 Target(Vector3 pos, float along, float lookahead)
+        {
+            follower.Target(along, lookahead, out float x, out float z);
+            return new Vector3(x, pos.y, z);
         }
 
         /// <summary>Wall check of the next step; returns the planar direction to walk.</summary>
@@ -120,8 +190,10 @@ namespace BotTraversal.CoreV2.Agent
                 float slideAvailable = slideBlocked ? Mathf.Max(0f, s.distance - 0.03f) : budget;
                 if (slideAvailable > TraversalRecoveryPolicy.MinUsefulSlideMeters)
                 {
-                    // RC169e: never slide further out once the body is SlideLateralMetres off the line; steer back to it
-                    if (WalkPolicy.SlideOutward(Lateral, axis.x, axis.z, slide.x, slide.z)) { OutwardRefused++; return Recentre(pos, dir); }
+                    // RC169e: never slide further out once the body is SlideLateralMetres off the lane; steer back to it.
+                    // RC169f: measured from the lane segment the body is on; not while the body still walks to the lane's start.
+                    float laneLateral = follower.EntryPending ? 0f : Lateral;
+                    if (WalkPolicy.SlideOutward(laneLateral, axis.x, axis.z, slide.x, slide.z)) { OutwardRefused++; return Recentre(pos, dir); }
                     Slides++;
                     if (WalkPolicy.LateralRate(axis.x, axis.z, slide.x, slide.z) >= 0f) SlidesLeft++; else SlidesRight++;
                     return slide;
@@ -133,12 +205,11 @@ namespace BotTraversal.CoreV2.Agent
             return dir;
         }
 
-        /// <summary>RC169e: toward the corridor line a short way ahead (more inward than the pursuit target).</summary>
+        /// <summary>RC169e: toward the lane a short way ahead (more inward than the pursuit target).</summary>
         private Vector3 Recentre(Vector3 pos, Vector3 fallback)
         {
-            if (length < 1e-3f || axis.sqrMagnitude < 0.5f) return fallback;
-            Vector3 target = start + axis * Mathf.Min(length, Mathf.Max(0f, Along) + WalkPolicy.RecentreLookaheadMetres);
-            Vector3 d = target - pos;
+            if (length < 1e-3f || lane == null) return fallback;
+            Vector3 d = Target(pos, Along, WalkPolicy.RecentreLookaheadMetres) - pos;
             d.y = 0f;
             return d.sqrMagnitude > 1e-4f ? d.normalized : fallback;
         }
