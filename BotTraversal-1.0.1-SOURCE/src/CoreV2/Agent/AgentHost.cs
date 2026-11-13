@@ -37,6 +37,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int Started, Crossed, Failed, Detours, Reapproaches, RejoinTimeouts, Brakes, AdvanceCornerResumes, ReissueResumes;
         internal static int Relinks, RelinkMisses, SnapBacks;   // RC168d
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
+        internal static int QueuePathChanged;   // RC169b
         internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
 
         /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas.</summary>
@@ -349,7 +350,7 @@ namespace BotTraversal.CoreV2.Agent
             MotionDriver.ResetRaid();
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
-            Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = 0;
+            Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = 0;
             ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
             PortalAdmission.Reset();
             FailureArbiter.Reset();
@@ -376,6 +377,8 @@ namespace BotTraversal.CoreV2.Agent
                 drops = DropsCrossed, partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
+                                  gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
+                                  queuePathChanged = QueuePathChanged,
                                   waitStops = WaitStops, cleared = LinesCleared, dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused }
             });
         }
@@ -618,6 +621,10 @@ namespace BotTraversal.CoreV2.Agent
                     break;
                 case AgentState.Recover:
                     input.RecoverActive = TickRecover(now);
+                    // RC169b: the unstick reached its end and already moved on (Exit, or routed around). Deciding on the
+                    // stale Recover input released the body held in Exit ("ladderApplied", raid 20261113-095714) and
+                    // the mover walked the old route back to the same link.
+                    if (State != AgentState.Recover) return;
                     break;
             }
 
@@ -669,6 +676,22 @@ namespace BotTraversal.CoreV2.Agent
             if (index > startIndex + 1) return false;      // the mover is already past the link
             pastStaging = index > startIndex;
             return true;
+        }
+
+        /// <summary>
+        /// RC169b: while queued or approaching, the mover was given a new route that no longer runs over this link (a
+        /// new destination). Raid 20261113-095714: a re-targeted bot kept its place in line and still crossed #41. A
+        /// re-path over the same link re-anchors; no route at all is not a change (the lease may hold the mover).
+        /// </summary>
+        private bool RouteLeftLink()
+        {
+            if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) return false;
+            if (ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners)) return false;
+            int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
+            if (at < 0 || id != EdgeId) return true;
+            path = p; pathCorners = corners; startIndex = at;
+            destination = BotMoverAdapter.Destination(Bot) ?? destination;
+            return false;
         }
 
         // ---------------- transitions ----------------
@@ -749,6 +772,7 @@ namespace BotTraversal.CoreV2.Agent
                 case AgentState.Idle:
                     if (from == AgentState.Rejoin) { Crossed(d.Reason, now); return; }
                     if (from == AgentState.Tracking && d.Reason == "pathChanged") { LeavePortal("pathChanged"); ClearCrossing(); Enter(AgentState.Idle, now, 0f); return; }
+                    if ((from == AgentState.Queue || from == AgentState.Approach) && d.Reason == "pathChanged") AgentHost.QueuePathChanged++;   // RC169b
                     Release(d.Reason, now, false);
                     return;
                 default:

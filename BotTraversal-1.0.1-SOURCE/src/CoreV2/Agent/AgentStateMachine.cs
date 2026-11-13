@@ -46,6 +46,8 @@ namespace BotTraversal.CoreV2.Agent
             public float SinceApproachProgress;     // seconds since the distance to staging last fell by 0.3 m
             public float ArriveMetres;              // 0: ApproachArriveMetres (Restage widens it 1.5x)
             public bool RecoverActive;              // an arbiter step drives the body (unstick to the nearer end)
+            public bool PathChanged;                // RC169b: the mover's new route no longer runs over the link (Queue/Approach)
+            public float QueueExtraSeconds;         // RC169b: added to the hard queue limit for a later place in line
         }
 
         internal struct Decision
@@ -62,6 +64,11 @@ namespace BotTraversal.CoreV2.Agent
         internal const float QueueHardSeconds = 10f;
         internal const float ApproachProgressMetres = 0.3f;
         internal const float ApproachProgressSeconds = 0.75f;
+        internal const float QueuePerPlaceSeconds = 4f;       // RC169b: about one Drop cycle (approach, fall, clearance)
+        internal const float QueueMaxExtraSeconds = 20f;
+
+        /// <summary>RC169b: extra hard-limit seconds for the place in line the bot joined at (0 for the first).</summary>
+        internal static float QueueExtraFor(int indexAtEntry) => Math.Min(QueueMaxExtraSeconds, QueuePerPlaceSeconds * Math.Max(0, indexAtEntry));
 
         internal static Decision Decide(in Input i)
         {
@@ -89,13 +96,15 @@ namespace BotTraversal.CoreV2.Agent
                 case AgentState.Queue:
                     // RC169: wait for the line; admitted -> Approach. Blocked or still crossed is never a failure;
                     // only a line that does not move (soft) or a wait that is too long (hard) goes to the arbiter.
-                    if (!i.HasCrossing) return Go(AgentState.Idle, "pathChanged");
+                    if (!i.HasCrossing || i.PathChanged) return Go(AgentState.Idle, "pathChanged");
                     if (!i.EntryDenied && !i.CrossingDenied) return Go(AgentState.Approach, "admitted");
-                    if (elapsed > QueueHardSeconds) return Fail(AgentState.Recover, "queueTimeout");
+                    // RC169b: a later place in line gets one crossing cycle more per bot ahead of it
+                    if (elapsed > QueueHardSeconds + Math.Max(0f, Math.Min(QueueMaxExtraSeconds, i.QueueExtraSeconds))) return Fail(AgentState.Recover, "queueTimeout");
                     if (i.SinceQueueProgress > QueueSoftSeconds) return Fail(AgentState.Recover, "queueStalled");
                     return Stay(i.State);
 
                 case AgentState.Approach:
+                    if (i.PathChanged) return Go(AgentState.Idle, "pathChanged");    // RC169b: still before the staging point
                     if (i.DistanceToStaging <= (i.ArriveMetres > 0f ? i.ArriveMetres : ApproachArriveMetres))
                     {
                         if (i.Suspend != SuspendReason.None) return Go(AgentState.Idle, "suspended:" + i.Suspend);

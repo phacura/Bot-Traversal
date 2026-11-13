@@ -34,7 +34,7 @@ namespace BotTraversal.CoreV2.Agent
 
         // queue
         private float queueEnteredAt, queueProgressAt;
-        private int queueBestIndex;
+        private int queueBestIndex, queueEntryIndex;
         private int spotIndex = -1;
         private Vector3? waitSpot;
         private bool waitArrived;
@@ -87,13 +87,21 @@ namespace BotTraversal.CoreV2.Agent
             Vector3 rel = p - portalSettle; rel.y = 0f;
             float past = Vector3.Dot(rel, axis);
             float along = Vector3.Dot(p - portalStaging, axis);
-            PortalAdmission.ReportZone(portalEdge, Id, PortalZone.Exit, past, along, now);
+            // RC169b: a body still between the ends counts as crossing (a Walk follower may not walk into it, raid
+            // 20261113-095714 #161); an unstick drives the body inside the lane either way, so it holds the whole link;
+            // a body that left the lane sideways or backwards is clear at once.
+            bool inside = WaitSpotPolicy.InsideLane(K(p), K(portalStaging), K(portalSettle));
+            PortalZone zone = PortalAdmissionPolicy.BodyZone(inside, past);
+            if (current && State == AgentState.Recover) { zone = PortalZone.Crossing; along = 0f; inside = true; }
+            PortalAdmission.ReportZone(portalEdge, Id, zone, PortalAdmissionPolicy.ClearancePast(inside, past), along, now);
             if (!PortalAdmission.Holds(portalEdge, Id))
             {
                 AgentHost.LinesCleared++;
                 portalEdge = -1;
             }
         }
+
+        private static V3 K(Vector3 v) => new V3(v.x, v.y, v.z);
 
         /// <summary>A non-holder body standing on the staging point blocks the first in line (RC163: wait, not fail).</summary>
         private float StagingBlocked()
@@ -108,7 +116,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (!EnsureLease(now)) return;
             JoinPortal();
-            queueEnteredAt = now; queueProgressAt = now; queueBestIndex = queueIndex;
+            queueEnteredAt = now; queueProgressAt = now; queueBestIndex = queueIndex; queueEntryIndex = queueIndex;
             spotIndex = -1; waitSpot = null; waitArrived = false; nextStopAt = 0f;
             AgentHost.Queued++;
             Runtime.WriteDiagnosticsV2Event("v2.agent.queue", Bot, new
@@ -123,6 +131,11 @@ namespace BotTraversal.CoreV2.Agent
         {
             input.HasCrossing = EdgeId >= 0 && PrivateLinkPublisher.TryGetEdge(EdgeId, out _) && !FinishOnly;
             if (!input.HasCrossing) return;
+            // RC169b: a new destination whose route no longer runs over this link ends the wait (not during a step).
+            input.PathChanged = !ticket.Valid && !detourAfterApproach && RouteLeftLink();
+            if (input.PathChanged) return;
+            // RC169b: the hard limit grows with the place in line at entry (the fourth waits for three crossings).
+            input.QueueExtraSeconds = AgentStateMachine.QueueExtraFor(queueEntryIndex);
             AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, out queueIndex);
             if (queueIndex < queueBestIndex) { queueBestIndex = queueIndex; queueProgressAt = now; }
             input.EntryDenied = entry != AdmissionResult.Granted;
@@ -205,6 +218,8 @@ namespace BotTraversal.CoreV2.Agent
         private void TickApproach(ref AgentStateMachine.Input input, float now)
         {
             if (!BotMoverAdapter.TryPosition(Bot, out Vector3 p)) return;
+            // RC169b: an admitted approach (no recovery step) ends when the new route no longer runs over the link.
+            if (!ticket.Valid && !detourAfterApproach && EdgeId >= 0 && RouteLeftLink()) { input.PathChanged = true; return; }
             if (approachVia.HasValue && Planar(p, approachVia.Value) <= AgentStateMachine.ApproachArriveMetres)
             {
                 approachVia = null;

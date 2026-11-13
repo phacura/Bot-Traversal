@@ -363,6 +363,11 @@ string worstPath = "";
     Check(seq.fifo && seq.p90 <= 3f, "4 bots in sequence on a Drop: wait p90 " + Math.Round(seq.p90, 2) + " s <= 3 s");
     var close = Simulate(4, EdgeClass.Drop, false, 2f, 7);
     Check(close.fifo && close.p90 > 0.3f && close.p90 <= 3f, "4 bots 2 s apart on a Drop (each crossing ~2.7 s): they do wait, p90 " + Math.Round(close.p90, 2) + " s <= 3 s");
+    // RC169b: the handoff gap (link freed -> next waiting bot granted) is the admission's own delay
+    Check(PortalAdmission.GapSeconds.Count >= 2 && PortalAdmission.GapP90() <= 0.1f,
+        "RC169b: 4 bots 2 s apart on a Drop: handoff gap p90 " + Math.Round(PortalAdmission.GapP90(), 2) + " s (" + PortalAdmission.GapSeconds.Count + " samples) <= 0.1 s");
+    Simulate(6, EdgeClass.Drop, false, 0.1f, 3);
+    Check(PortalAdmission.GapSeconds.Count == 5 && PortalAdmission.GapP90() <= 0.1f, "RC169b: 6 bots at once on a Drop: 5 handoffs, gap p90 " + Math.Round(PortalAdmission.GapP90(), 2) + " s");
     var seqWalk = Simulate(4, EdgeClass.Walk, true, 3f, 7);
     Check(seqWalk.fifo && seqWalk.p90 <= 3f, "4 bots in sequence in a Walk corridor: wait p90 " + Math.Round(seqWalk.p90, 2) + " s <= 3 s");
     // stale holders
@@ -637,7 +642,11 @@ string Method(string text, string signature)
     // crowd
     Check(crowd.Contains("PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, out queueIndex)") &&
           crowd.Contains("private bool FollowSpacing => edgeClass == EdgeClass.Walk;"), "a crossing starts only when admitted; only Walk corridors allow following");
-    Check(crowd.Contains("PortalAdmission.ReportZone(portalEdge, Id, PortalZone.Exit, past, along, now)"), "after the crossing the body reports the exit zone until it is 1 m past the settle point");
+    // RC169b migration: the zone is the body's (crossing while still between the ends, Recover holds the link,
+    // out of the lane is clear); the report still runs until the body clears.
+    Check(crowd.Contains("PortalAdmission.ReportZone(portalEdge, Id, zone, PortalAdmissionPolicy.ClearancePast(inside, past), along, now)") &&
+          crowd.Contains("PortalZone zone = PortalAdmissionPolicy.BodyZone(inside, past);"),
+        "after the crossing the body reports its zone until it is 1 m past the settle point or out of the lane (RC169b)");
     Check(host.Contains("PortalAdmission.Tick(now);") && host.Contains("PortalAdmission.Reset();") && host.Contains("FailureArbiter.Reset();"), "admission ticks with the agents and resets with the raid");
 
     // test tools
@@ -655,12 +664,182 @@ string Method(string text, string signature)
     Check(md.Contains("BossPlayers.IsFollower(bot)) return false"), "MotionDriver still refuses PIT followers");
 }
 
+// =====================================================================================================
+// 9. RC169b (raid 20261113-095714): exit clearance by lane, Recover holds the link, path change in
+//    Queue / Approach, queue allowance per place, handoff gap, unstuck-to-exit, test-tool body spacing
+// =====================================================================================================
+{
+    // 9.1 body zone and clearance (pure)
+    Check(PortalAdmissionPolicy.BodyZone(true, -0.5f) == PortalZone.Crossing && PortalAdmissionPolicy.BodyZone(true, 0.2f) == PortalZone.Exit &&
+          PortalAdmissionPolicy.BodyZone(false, -2f) == PortalZone.Exit, "RC169b: a body inside the lane before the settle point is crossing; past it or out of the lane, exit");
+    Check(PortalAdmissionPolicy.Cleared(PortalZone.Exit, PortalAdmissionPolicy.ClearancePast(false, -2f)) &&
+          PortalAdmissionPolicy.Cleared(PortalZone.Exit, PortalAdmissionPolicy.ClearancePast(false, 0.1f)),
+        "RC169b: a body that left the lane sideways or backwards is clear at once");
+    Check(PortalAdmissionPolicy.ClearancePast(true, 0.5f) == 0.5f && !PortalAdmissionPolicy.Cleared(PortalZone.Exit, PortalAdmissionPolicy.ClearancePast(true, 0.5f)) &&
+          float.IsNaN(PortalAdmissionPolicy.ClearancePast(false, float.NaN)), "RC169b: inside the lane the 1 m rule is unchanged");
+    // geometry with the real lane: Walk corridor 4 m along +z
+    var st = new V3(0, 0, 0); var se = new V3(0, 0, 4);
+    float Past(V3 p) => p.Z - se.Z;
+    var sideways = new V3(1.6f, 0, 4.3f); var midLane = new V3(0.2f, 0, 2f); var justPast = new V3(0.1f, 0, 4.5f); var behind = new V3(0, 0, -1.5f);
+    Check(!WaitSpotPolicy.InsideLane(sideways, st, se) && PortalAdmissionPolicy.Cleared(PortalAdmissionPolicy.BodyZone(false, Past(sideways)), PortalAdmissionPolicy.ClearancePast(false, Past(sideways))),
+        "RC169b: 0.3 m past settle but 1.6 m to the side: cleared (raid: held until the 6 s limit)");
+    Check(WaitSpotPolicy.InsideLane(midLane, st, se) && PortalAdmissionPolicy.BodyZone(true, Past(midLane)) == PortalZone.Crossing, "RC169b: a body in the middle of the corridor is crossing");
+    Check(WaitSpotPolicy.InsideLane(justPast, st, se) && !PortalAdmissionPolicy.Cleared(PortalAdmissionPolicy.BodyZone(true, Past(justPast)), PortalAdmissionPolicy.ClearancePast(true, Past(justPast))),
+        "RC169b: 0.5 m past settle inside the lane still holds the link");
+    Check(!WaitSpotPolicy.InsideLane(behind, st, se) && PortalAdmissionPolicy.Cleared(PortalZone.Exit, PortalAdmissionPolicy.ClearancePast(false, Past(behind))),
+        "RC169b: a body back behind the staging point (routed around) is clear");
+
+    // 9.2 a body held in Recover blocks a Walk follower (raid: #161 admitted a follower into a stuck body)
+    PortalAdmission.Reset();
+    PortalAdmission.RequestCrossing(161, "stuck", EdgeClass.Walk, true, float.PositiveInfinity, 0f, out _);
+    PortalAdmission.RequestEntry(161, "next", 0.1f, out _);
+    PortalAdmission.ReportZone(161, "stuck", PortalZone.Exit, -2.96f, 1.04f, 1f);                     // RC169: Recover reported Exit
+    Check(PortalAdmission.RequestCrossing(161, "next", EdgeClass.Walk, true, float.PositiveInfinity, 1f, out _) == AdmissionResult.Granted,
+        "RC169b (regression shape): an Exit report mid-corridor let a Walk follower in");
+    PortalAdmission.Reset();
+    PortalAdmission.RequestCrossing(161, "stuck", EdgeClass.Walk, true, float.PositiveInfinity, 0f, out _);
+    PortalAdmission.RequestEntry(161, "next", 0.1f, out _);
+    PortalAdmission.ReportZone(161, "stuck", PortalZone.Crossing, -2.96f, 0f, 1f);                     // RC169b: Recover reports Crossing at 0
+    Check(PortalAdmission.RequestCrossing(161, "next", EdgeClass.Walk, true, float.PositiveInfinity, 1f, out _) == AdmissionResult.WaitForExitClear,
+        "RC169b: a body in Recover holds the whole link, Walk too");
+    PortalAdmission.ReportZone(161, "stuck", PortalZone.Exit, PortalAdmissionPolicy.ClearancePast(false, -4f), -1.5f, 3f);   // unstuck to the entry, out of the lane
+    Check(!PortalAdmission.Holds(161, "stuck") && PortalAdmission.RequestCrossing(161, "next", EdgeClass.Walk, true, float.PositiveInfinity, 3.4f, out _) == AdmissionResult.Granted,
+        "RC169b: once the stuck body is out of the lane the next bot is admitted");
+    Check(PortalAdmission.GapSeconds.Count == 1 && Math.Abs(PortalAdmission.GapSeconds[0] - 0.4f) < Eps, "RC169b: that handoff is measured (freed 3.0 s, granted 3.4 s)");
+
+    // 9.3 handoff gap bookkeeping
+    PortalAdmission.Reset();
+    PortalAdmission.RequestCrossing(7, "a", EdgeClass.Walk, true, float.PositiveInfinity, 0f, out _);
+    PortalAdmission.ReportZone(7, "a", PortalZone.Crossing, -2f, 2f, 1f);
+    Check(PortalAdmission.RequestCrossing(7, "b", EdgeClass.Walk, true, float.PositiveInfinity, 1f, out _) == AdmissionResult.Granted && PortalAdmission.GapSeconds.Count == 0,
+        "RC169b: a Walk follower granted behind a crossing body is not a handoff");
+    PortalAdmission.Reset();
+    PortalAdmission.RequestCrossing(8, "a", EdgeClass.Drop, false, float.PositiveInfinity, 0f, out _);
+    PortalAdmission.ReportZone(8, "a", PortalZone.Exit, 1.2f, 4f, 2f);                                // cleared, nobody waiting
+    PortalAdmission.RequestCrossing(8, "late", EdgeClass.Drop, false, float.PositiveInfinity, 5f, out _);
+    Check(PortalAdmission.GapSeconds.Count == 0, "RC169b: a bot that arrives after the link was freed has no handoff gap");
+    PortalAdmission.Reset();
+    PortalAdmission.RequestCrossing(9, "gone", EdgeClass.Drop, false, float.PositiveInfinity, 0f, out _);
+    PortalAdmission.RequestEntry(9, "w", 0.1f, out _);
+    for (float t = 0.2f; t <= 2.3f; t += 0.1f) { PortalAdmission.RequestEntry(9, "w", t, out _); PortalAdmission.Tick(t); }
+    bool goneHeld = PortalAdmission.Holds(9, "gone");
+    var wGrant = PortalAdmission.RequestCrossing(9, "w", EdgeClass.Drop, false, float.PositiveInfinity, 2.5f, out _);
+    Check(!goneHeld && wGrant == AdmissionResult.Granted && PortalAdmission.GapSeconds.Count == 1 && PortalAdmission.GapSeconds[0] <= 0.5f + 0.01f,
+        "RC169b: a crossing holder that went silent frees the link at the drop; the handoff is measured (" + goneHeld + " " + wGrant + " " + string.Join("/", PortalAdmission.GapSeconds) + ")");
+
+    // 9.4 state machine: path change, per-place queue allowance
+    AgentStateMachine.Input B(AgentState s, float now = 10f) => new AgentStateMachine.Input
+    {
+        State = s, Now = now, StateEnteredAt = 10f, EdgeClass = EdgeClass.Drop, LearnedDuration = 1f, CorridorLength = 2f,
+        DistanceAtStateEntry = 6f, DistanceToStaging = 6f, TakeoverRadius = 1.0f, HasCrossing = true, PathStillContainsCrossing = true, Grounded = true, GroundedStableFor = 1f
+    };
+    var q = B(AgentState.Queue); q.EntryDenied = true; q.PathChanged = true;
+    Check(AgentStateMachine.Decide(q).Next == AgentState.Idle && AgentStateMachine.Decide(q).Reason == "pathChanged" && !AgentStateMachine.Decide(q).Failure,
+        "RC169b: a new route without the link ends the wait (raid: a re-targeted bot still crossed #41)");
+    q = B(AgentState.Queue); q.PathChanged = true;     // even when admitted the same tick
+    Check(AgentStateMachine.Decide(q).Next == AgentState.Idle, "RC169b: a changed path wins over an admission");
+    var ap = B(AgentState.Approach); ap.PathChanged = true; ap.DistanceToStaging = 0.3f;
+    Check(AgentStateMachine.Decide(ap).Next == AgentState.Idle && AgentStateMachine.Decide(ap).Reason == "pathChanged" && !AgentStateMachine.Decide(ap).Failure,
+        "RC169b: an admitted approach ends on a new route (before Execute)");
+    ap.PathChanged = false;
+    Check(AgentStateMachine.Decide(ap).Next == AgentState.Execute, "RC169b: without a path change the approach still executes");
+    Check(AgentStateMachine.QueueExtraFor(0) == 0f && AgentStateMachine.QueueExtraFor(1) == 4f && AgentStateMachine.QueueExtraFor(2) == 8f &&
+          AgentStateMachine.QueueExtraFor(10) == 20f && AgentStateMachine.QueueExtraFor(-3) == 0f, "RC169b: queue allowance 4 s per bot ahead, at most 20 s");
+    q = B(AgentState.Queue, 10f + 17.9f); q.CrossingDenied = true; q.SinceQueueProgress = 1f; q.QueueExtraSeconds = AgentStateMachine.QueueExtraFor(2);
+    Check(AgentStateMachine.Decide(q).Next == AgentState.Queue, "RC169b: third in line (index 2) may wait 18 s while the line moves (raid: queueTimeout at 10 s)");
+    q.Now = 10f + 18.01f;
+    Check(AgentStateMachine.Decide(q).Failure && AgentStateMachine.Decide(q).FailureReason == "queueTimeout", "RC169b: ... and no longer");
+    q.Now = 10f + 30.01f; q.QueueExtraSeconds = 1000f;
+    Check(AgentStateMachine.Decide(q).Failure, "RC169b: the allowance is capped (10 + 20 s) whatever the input");
+    q = B(AgentState.Queue, 10f + 6.5f); q.CrossingDenied = true; q.SinceQueueProgress = 6.1f; q.QueueExtraSeconds = 20f;
+    Check(AgentStateMachine.Decide(q).FailureReason == "queueStalled", "RC169b: a line that does not move still goes to the arbiter after 6 s");
+    Check(AgentStateMachine.Budget(AgentState.Queue, EdgeClass.Drop, 1, 2, 0) == 10f, "RC169b: the Queue budget table is unchanged (the allowance is per place)");
+
+    // 9.5 simulated 4-bot Drop line with the RC169 crossing cycle: nobody times out
+    {
+        PortalAdmission.Reset();
+        const float dt = 0.05f, cycle = 3.6f;      // raid: approach + 1.6 s fall + clearance
+        int bots = 4; var granted = new float[bots]; var enteredAt = new float[bots]; var extra = new float[bots];
+        for (int b = 0; b < bots; b++) { granted[b] = -1f; enteredAt[b] = 0.05f * b; }
+        float t = 0f; bool timeout = false, timeoutWithoutAllowance = false; var crossingUntil = new float[bots];
+        while (t < 60f && granted.Any(g => g < 0f))
+        {
+            t += dt;
+            for (int b = 0; b < bots; b++)
+            {
+                string id = "q" + b;
+                if (t < enteredAt[b]) continue;
+                if (granted[b] < 0f)
+                {
+                    var e = PortalAdmission.RequestEntry(55, id, t, out int idx);
+                    if (extra[b] == 0f && t - enteredAt[b] < dt * 1.5f) extra[b] = AgentStateMachine.QueueExtraFor(idx) + 1e-6f;
+                    if (e == AdmissionResult.Granted && PortalAdmission.RequestCrossing(55, id, EdgeClass.Drop, false, float.PositiveInfinity, t, out _) == AdmissionResult.Granted)
+                    { granted[b] = t; crossingUntil[b] = t + cycle; }
+                    else
+                    {
+                        var s = B(AgentState.Queue, t); s.StateEnteredAt = enteredAt[b]; s.CrossingDenied = true; s.SinceQueueProgress = 0f; s.QueueExtraSeconds = extra[b];
+                        if (AgentStateMachine.Decide(s).Failure) timeout = true;
+                        s.QueueExtraSeconds = 0f;
+                        if (AgentStateMachine.Decide(s).Failure) timeoutWithoutAllowance = true;
+                    }
+                }
+                else if (PortalAdmission.Holds(55, id))
+                    PortalAdmission.ReportZone(55, id, t < crossingUntil[b] ? PortalZone.Crossing : PortalZone.Exit, t < crossingUntil[b] ? -1f : 1f, 0f, t);
+            }
+        }
+        Check(!timeout && granted.All(g => g > 0f), "RC169b: 4 bots in one Drop line (3.6 s per cycle): the fourth is admitted at " + Math.Round(granted.Max(), 1) + " s without a queueTimeout");
+        Check(timeoutWithoutAllowance, "RC169b: the same line with the flat 10 s limit would have timed out the fourth (raid shape)");
+    }
+
+    // 9.6 test-tool spacing (pure)
+    for (int n = 2; n <= 12; n++)
+    {
+        var pts = Enumerable.Range(0, n).Select(k => { TestToolsPolicy.SpreadOffset(k, n, out float dx, out float dz); return (dx, dz); }).ToList();
+        float min = float.PositiveInfinity;
+        for (int a = 0; a < n; a++) for (int c = a + 1; c < n; c++)
+            min = Math.Min(min, (float)Math.Sqrt((pts[a].dx - pts[c].dx) * (pts[a].dx - pts[c].dx) + (pts[a].dz - pts[c].dz) * (pts[a].dz - pts[c].dz)));
+        Check(min >= TestToolsPolicy.SpreadMinSpacingMetres - Eps, "RC169b: " + n + " bots sent to one point stand at least 1 m apart (" + Math.Round(min, 2) + " m)");
+    }
+    var cand = Enumerable.Range(0, TestToolsPolicy.CandidateCount).Select(k => { TestToolsPolicy.Candidate(k, out float dx, out float dz); return (dx, dz); }).ToList();
+    Check(cand[0] == (0f, 0f) && cand.Skip(1).All(c => Math.Sqrt(c.dx * c.dx + c.dz * c.dz) >= 1f - Eps) &&
+          cand.Select(c => (Math.Round(c.dx, 2), Math.Round(c.dz, 2))).Distinct().Count() == cand.Count,
+        "RC169b: free-point candidates: the point itself, then 24 distinct points on 1.0 / 1.8 / 2.6 m rings");
+    Check(TestToolsPolicy.SpawnClearanceMetres >= 0.8f && TestToolsPolicy.TeleportClearanceMetres >= 0.8f, "RC169b: spawn and teleport keep about a body width from others");
+
+    // 9.7 static pins
+    string host = Read("CoreV2", "Agent", "AgentHost.cs");
+    string crowd = Read("CoreV2", "Agent", "AgentCrowd.cs");
+    string tools = Read("CoreV2", "TestTools", "TestToolsHost.cs");
+    string targets = Read("CoreV2", "TestTools", "TestBotTargets.cs");
+    string spawner = Read("CoreV2", "TestTools", "TestBotSpawner.cs");
+    string tick = Method(host, "internal void Tick(float now)");
+    Check(Regex.IsMatch(tick, @"input\.RecoverActive = TickRecover\(now\);[\s\S]{0,400}if \(State != AgentState\.Recover\) return;"),
+        "RC169b: after an unstick reaches its end the tick does not decide on the stale Recover input (unstuck-to-exit goes Exit -> Rejoin)");
+    string portal = Method(crowd, "private void TickPortal(float now)");
+    Check(portal.Contains("WaitSpotPolicy.InsideLane(") && portal.Contains("if (current && State == AgentState.Recover) { zone = PortalZone.Crossing; along = 0f; inside = true; }"),
+        "RC169b: the line uses the lane; a body in Recover holds the whole link");
+    string tq = Method(crowd, "private void TickQueue(ref AgentStateMachine.Input input, float now)");
+    Check(tq.Contains("input.PathChanged = !ticket.Valid && !detourAfterApproach && RouteLeftLink();") && tq.Contains("AgentStateMachine.QueueExtraFor(queueEntryIndex)"),
+        "RC169b: Queue checks the route and the per-place allowance");
+    Check(Method(crowd, "private void TickApproach(ref AgentStateMachine.Input input, float now)").Contains("RouteLeftLink()"), "RC169b: an admitted approach checks the route");
+    Check(Method(host, "private bool RouteLeftLink()").Contains("if (at < 0 || id != EdgeId) return true;"), "RC169b: only a route without this link is a path change (a re-path over it re-anchors)");
+    Check(host.Contains("gapP90 = Math.Round(PortalAdmission.GapP90(), 2)") && host.Contains("queuePathChanged = QueuePathChanged"), "RC169b: the summary reports the handoff gap and path changes in line");
+    Check(Method(spawner, "internal static Vector3? PickSpawnPoint(Camera camera, out string error)").Contains("TestBodySpacing.TryFreePoint(null, nav.position, TestToolsPolicy.SpawnClearanceMetres"),
+        "RC169b: a spawn avoids other bodies and spawns in flight");
+    Check(Method(targets, "private static bool TeleportPoint(Run r, Vector3 p, out Vector3 point)").Contains("TestBodySpacing.TryFreePoint(r.Bot,"), "RC169b: the stuck teleport never lands on another body");
+    Check(Method(tools, "private static void OnTargetKey(GameWorld world)").Contains("TestBodySpacing.SpreadTarget(hit.point, place++, Selected.Count, taken)"),
+        "RC169b: bots sent together get their own spots");
+    Check(Method(tools, "internal static void Reset()").Contains("TestBodySpacing.Reset();"), "RC169b: test tools reset clears the spacing state");
+    string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!runtime.Contains("TestBodySpacing") && !runtime.Contains("RouteLeftLink"), "RC169b: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
     passed = true, checks = checks.Count, ladderSequences = sequences, ladderWorstSeconds = Math.Round(worst, 3), ladderWorstPath = worstPath,
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
-    scope = "RC169: failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

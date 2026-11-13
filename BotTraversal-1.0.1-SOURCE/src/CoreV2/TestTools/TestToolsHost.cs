@@ -101,6 +101,7 @@ namespace BotTraversal.CoreV2.TestTools
             TestBotTargets.Reset();
             TestBotHostility.ResetRaid();
             TestFailureInjector.Reset();
+            TestBodySpacing.Reset();   // RC169b
             clientNoticeShown = false;
         }
 
@@ -162,9 +163,13 @@ namespace BotTraversal.CoreV2.TestTools
             int sent = 0; string firstError = null;
             float now = Time.time;
             BotOwner firstSent = null;
+            // RC169b: bots sent together get their own spots around the point (one point froze overlapping bodies).
+            var taken = new List<Vector3>(Selected.Count);
+            int place = 0;
             foreach (BotOwner bot in Selected)
             {
-                string error = TestBotTargets.SetTarget(bot, hit.point, Options.TargetMode.Value, now);
+                Vector3 target = TestBodySpacing.SpreadTarget(hit.point, place++, Selected.Count, taken);
+                string error = TestBotTargets.SetTarget(bot, target, Options.TargetMode.Value, now);
                 if (error == null) { sent++; if (firstSent == null) firstSent = bot; } else if (firstError == null) firstError = error;
             }
             // RC168f: the target key also says which links the route uses (the num5 hint is no longer needed; RC169: Drop too).

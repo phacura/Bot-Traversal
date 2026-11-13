@@ -77,6 +77,21 @@ namespace BotTraversal.CoreV2.Crowd
 
         /// <summary>The body is clear of the link: this far past the settle point (then the holder leaves).</summary>
         internal static bool Cleared(PortalZone zone, float pastSettleMetres) => zone == PortalZone.Exit && pastSettleMetres >= ExitClearanceMetres;
+
+        /// <summary>
+        /// RC169b: the zone of a body that no longer runs the executor. Still between the ends (inside the lane, before
+        /// the settle point) it is crossing, so a Walk follower may not walk into it; otherwise it is on the exit side.
+        /// </summary>
+        internal static PortalZone BodyZone(bool insideLane, float pastSettleMetres)
+            => insideLane && pastSettleMetres < 0f ? PortalZone.Crossing : PortalZone.Exit;
+
+        /// <summary>
+        /// RC169b: how far past the settle point the body counts. A body that left the lane sideways or backwards
+        /// (rejoined its route, turned away) is clear at once. Raid 20261113-095714: holders that walked off to the
+        /// side kept the link until the 6 s hold limit.
+        /// </summary>
+        internal static float ClearancePast(bool insideLane, float pastSettleMetres)
+            => insideLane || float.IsNaN(pastSettleMetres) ? pastSettleMetres : Math.Max(pastSettleMetres, ExitClearanceMetres);
     }
 
     /// <summary>
@@ -103,6 +118,10 @@ namespace BotTraversal.CoreV2.Crowd
         private static int order;
         internal static int Granted, Waits, Dropped;
         internal static readonly List<float> WaitSeconds = new List<float>();
+        /// <summary>RC169b: seconds from the link becoming free to the grant of a bot that was already waiting (handoff gap).</summary>
+        internal static readonly List<float> GapSeconds = new List<float>();
+        private static readonly Dictionary<int, float> FreedAt = new Dictionary<int, float>();
+        private static float clock;
 
         internal static void Reset()
         {
@@ -110,6 +129,9 @@ namespace BotTraversal.CoreV2.Crowd
             order = 0;
             Granted = Waits = Dropped = 0;
             WaitSeconds.Clear();
+            GapSeconds.Clear();
+            FreedAt.Clear();
+            clock = 0f;
         }
 
         internal static int HolderCount(int edgeId) => Lines.TryGetValue(edgeId, out var l) ? l.Count : 0;
@@ -117,6 +139,7 @@ namespace BotTraversal.CoreV2.Crowd
         /// <summary>Join (or stay in) the line of a link and ask to enter its entry zone.</summary>
         internal static AdmissionResult RequestEntry(int edgeId, string botId, float now, out int queueIndex)
         {
+            clock = now;
             Holder h = Join(edgeId, botId, now);
             var r = Decide(edgeId, botId, false, float.PositiveInfinity, EdgeClass.Walk, false, out queueIndex);
             if (r != AdmissionResult.Granted) Waits++;
@@ -126,11 +149,20 @@ namespace BotTraversal.CoreV2.Crowd
         /// <summary>Ask to start Execute. Granted marks the holder as crossing at once (the next one waits).</summary>
         internal static AdmissionResult RequestCrossing(int edgeId, string botId, EdgeClass edgeClass, bool followSpacing, float blockingBodyMetres, float now, out int queueIndex)
         {
+            clock = now;
             Holder h = Join(edgeId, botId, now);
             var r = Decide(edgeId, botId, true, blockingBodyMetres, edgeClass, followSpacing, out queueIndex);
             if (r == AdmissionResult.Granted)
             {
-                if (h.Zone != PortalZone.Crossing) { Granted++; WaitSeconds.Add(Math.Max(0f, now - h.EnteredAt)); }
+                if (h.Zone != PortalZone.Crossing)
+                {
+                    Granted++;
+                    WaitSeconds.Add(Math.Max(0f, now - h.EnteredAt));
+                    // RC169b: a bot that was already in line when the link became free: the handoff gap
+                    // (one gap per freeing: a Walk follower granted behind a crossing body measures none)
+                    if (FreedAt.TryGetValue(edgeId, out float freed) && freed >= h.EnteredAt) GapSeconds.Add(Math.Max(0f, now - freed));
+                    FreedAt.Remove(edgeId);
+                }
                 h.Zone = PortalZone.Crossing; h.Along = 0f; h.LastReportAt = now;
             }
             else Waits++;
@@ -141,6 +173,7 @@ namespace BotTraversal.CoreV2.Crowd
         internal static void ReportZone(int edgeId, string botId, PortalZone zone, float pastSettleMetres, float alongCorridor, float now)
         {
             if (!Lines.TryGetValue(edgeId, out var line)) return;
+            clock = now;
             foreach (Holder h in line)
             {
                 if (h.BotId != botId) continue;
@@ -154,6 +187,8 @@ namespace BotTraversal.CoreV2.Crowd
         internal static void Leave(int edgeId, string botId, string reason)
         {
             if (!Lines.TryGetValue(edgeId, out var line)) return;
+            foreach (Holder h in line)
+                if (h.BotId == botId && (h.Zone == PortalZone.Crossing || h.Zone == PortalZone.Exit)) FreedAt[edgeId] = clock;
             line.RemoveAll(h => h.BotId == botId);
             if (line.Count == 0) Lines.Remove(edgeId);
         }
@@ -177,10 +212,13 @@ namespace BotTraversal.CoreV2.Crowd
         /// <summary>Drop holders that stopped reporting.</summary>
         internal static void Tick(float now)
         {
+            clock = now;
             if (Lines.Count == 0) return;
             Empty.Clear();
             foreach (var kv in Lines)
             {
+                foreach (Holder h in kv.Value)
+                    if (now - h.LastReportAt > StaleSeconds && (h.Zone == PortalZone.Crossing || h.Zone == PortalZone.Exit)) FreedAt[kv.Key] = now;
                 int before = kv.Value.Count;
                 kv.Value.RemoveAll(h => now - h.LastReportAt > StaleSeconds);
                 Dropped += before - kv.Value.Count;
@@ -189,10 +227,13 @@ namespace BotTraversal.CoreV2.Crowd
             foreach (int id in Empty) Lines.Remove(id);
         }
 
-        internal static float WaitP90()
+        internal static float WaitP90() => P90(WaitSeconds);
+        internal static float GapP90() => P90(GapSeconds);
+
+        private static float P90(List<float> values)
         {
-            if (WaitSeconds.Count == 0) return -1f;
-            var copy = new List<float>(WaitSeconds);
+            if (values.Count == 0) return -1f;
+            var copy = new List<float>(values);
             copy.Sort();
             int i = (int)Math.Ceiling(0.9 * copy.Count) - 1;
             return copy[Math.Max(0, Math.Min(copy.Count - 1, i))];

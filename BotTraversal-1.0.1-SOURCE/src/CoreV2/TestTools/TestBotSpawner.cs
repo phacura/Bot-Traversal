@@ -303,7 +303,11 @@ namespace BotTraversal.CoreV2.TestTools
             { error = "noNavMeshNearHit"; return null; }
             float planar = new Vector2(nav.position.x - hit.point.x, nav.position.z - hit.point.z).magnitude;
             if (!TestToolsPolicy.AcceptSpawnPoint(hit.point.y, nav.position.y, planar)) { error = "navMeshPointTooFar"; return null; }
-            return nav.position;
+            // RC169b: not on top of another body or a spawn still in flight (raid 20261113-095714: three within 0.1 m).
+            float now = Time.time;
+            Vector3 point = TestBodySpacing.TryFreePoint(null, nav.position, TestToolsPolicy.SpawnClearanceMetres, now, out Vector3 free) ? free : nav.position;
+            TestBodySpacing.NotePending(point, now);
+            return point;
         }
     }
 }

@@ -194,6 +194,15 @@
 - 尚未實作（文件化的缺口）：救援搜尋（架構 8，RescueSearch／ZeroShotRescue）前置條件固定為不成立，所以這兩階一定被跳過並記錄原因；等待位置與 Approach 的移動是直線，沒有 NavMesh 路徑。
 - 離線測試 QA/RC169：258,048 條失敗序列（11 種原因 × 身體位置 × Walk/Drop × 1024 組前置條件 × 6 種結果模式）全部在 8 秒內有確定結果，最壞剛好 8 秒；2～6 隻模擬 Bot 在 Drop 上從未同時佔用通過區、放行順序等於到達順序、排隊名次只會前進。
 
+**RC169b（實測 `20261113-095714` 後的修正）：**
+
+- 驗收指標變更：「4 隻排隊等待 p90 ≤ 3 秒」改為「**交接間隔 p90 ≤ 3 秒**」。DropDown 一次一隻，第 4 隻的總等待本來就包含前 3 輪通過（實測 p90 9.9 秒），這是 link 的容量，不是排隊邏輯的延遲。交接間隔 = link 空出來（持有者清空、離開或失聯被移除）到「當時已在等待」的下一隻被放行的時間，記在 `PortalAdmission.GapSeconds`，摘要為 `admission.gapP90`。總等待 p90 仍列出作參考。
+- 清空規則：身體離開通道範圍（`WaitSpotPolicy.InsideLane`，左右 0.8 m、高度 2.5 m）就算清空（`PortalAdmissionPolicy.ClearancePast`）；仍在通道內、還沒到終點的身體算 Crossing（`BodyZone`）；Recover 中的身體回報 Crossing、位置 0，佔住整條 link（Walk 跟隨也不放行）。
+- `AgentStateMachine` 新輸入 `PathChanged`（Queue、Approach：新路線不再經過這條 link → Idle `pathChanged`；恢復步驟進行中不檢查）與 `QueueExtraSeconds`（排隊上限 = 10 秒 + 4 秒 × 加入時名次，最多 +20 秒；`Budget(Queue)` 表不變）。
+- `TraversalAgent.Tick`：Recover 的脫困步驟到達一端後已經切換狀態（Exit 或繞路），同一幀不再用過期的 Recover 輸入判斷，脫困到出口因此會經過 Exit → Rejoin。
+- 測試工具（`TestBodySpacing`）：產生點、多隻目標、卡住傳送都避開其他身體。
+- 逐條 edge 的隔離（例：#161 疑似關著的門）仍在 RC171。
+
 ---
 
 ## RC170：Vault／Climb 執行器

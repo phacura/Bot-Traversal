@@ -424,8 +424,12 @@ namespace BotTraversal.CoreV2.TestTools
             if (dir.magnitude < 0.5f) return false;
             Vector3 probe = p + dir.normalized * Math.Min(1.5f, dir.magnitude);
             if (!NavMesh.SamplePosition(probe, out NavMeshHit hit, 1f, NavMesh.AllAreas)) return false;
-            if (Vector3.Distance(hit.position, p) < 0.5f) return false;
-            point = hit.position;
+            // RC169b: never onto another body (raid 20261113-095714: several stuck bots were moved to one point).
+            float now = Time.time;
+            if (!TestBodySpacing.TryFreePoint(r.Bot, hit.position, TestToolsPolicy.TeleportClearanceMetres, now, out Vector3 free)) return false;
+            if (Vector3.Distance(free, p) < 0.5f) return false;
+            TestBodySpacing.NotePending(free, now, 2f);
+            point = free;
             return true;
         }
 

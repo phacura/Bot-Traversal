@@ -962,11 +962,16 @@ def rc169_section(events, w, out):
             len(queues), adm.get('granted'), adm.get('waitP90'), adm.get('waitSamples'), adm.get('waitStops'), adm.get('waitSpots'),
             adm.get('waitSpotsRefused'), adm.get('cleared'), adm.get('dropped')))
         w('- Queue reasons: %s' % ', '.join('%s %d' % kv for kv in collections.Counter(q.get('reason') for q in queues).most_common(6)))
+        # RC169b: total wait includes the crossings ahead (inherent); the handoff gap is the admission's own delay
+        if adm.get('gapP90') is not None:
+            w('- RC169b handoff gap (link freed -> next waiting bot admitted, target p90 <= 3 s): p90 %s s over %s; path changes in line %s' % (
+                adm.get('gapP90'), adm.get('gapSamples'), adm.get('queuePathChanged')))
     out['rc169'] = {
         'byClass': {k: dict(v) for k, v in by_cls.items()},
         'arbiterDecisions': len(decisions), 'arbiterResults': len(arbiter),
         'arbiterLate': sum(1 for a in arbiter if not a.get('withinGuarantee')),
         'forcedArmed': len(forced), 'queued': len(queues), 'waitP90': adm.get('waitP90'),
+        'gapP90': adm.get('gapP90'), 'gapSamples': adm.get('gapSamples'),
     }
 
 

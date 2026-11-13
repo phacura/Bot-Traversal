@@ -58,6 +58,43 @@ namespace BotTraversal.CoreV2.TestTools
         internal static bool AcceptSpawnPoint(float hitY, float navY, float planarDistance)
             => planarDistance <= SpawnNavMeshRadius && Math.Abs(navY - hitY) <= SpawnMaxHeightDifference;
 
+        // ---------------- body spacing (RC169b) ----------------
+
+        // Raid 20261113-095714: bots spawned within 0.1 m of each other, four were sent to one point and the stuck
+        // teleport moved several to the same spot; overlapping bodies make BotMover re-link every frame and freeze.
+        internal const float SpawnClearanceMetres = 0.9f, TeleportClearanceMetres = 0.8f;
+        internal const float SpreadRingMetres = 1.2f, SpreadMinSpacingMetres = 1.0f;
+        internal const int CandidateCount = 25;
+
+        /// <summary>RC169b: the k-th point tried around a wanted point: 0 is the point, then 8 per ring at 1.0, 1.8, 2.6 m.</summary>
+        internal static void Candidate(int k, out float dx, out float dz)
+        {
+            if (k <= 0) { dx = dz = 0f; return; }
+            int ring = (k - 1) / 8, slot = (k - 1) % 8;
+            float r = 1.0f + 0.8f * ring;
+            double a = (slot + 0.5 * (ring % 2)) * Math.PI / 4.0;
+            dx = (float)(r * Math.Cos(a)); dz = (float)(r * Math.Sin(a));
+        }
+
+        /// <summary>
+        /// RC169b: where the i-th of n bots sent to one target goes: the first to the target, the others around it on a
+        /// ring at least <see cref="SpreadRingMetres"/> wide, neighbours at least <see cref="SpreadMinSpacingMetres"/> apart.
+        /// </summary>
+        internal static void SpreadOffset(int i, int n, out float dx, out float dz)
+        {
+            if (i <= 0 || n <= 1) { dx = dz = 0f; return; }
+            int around = n - 1;
+            // chord between neighbours = 2 r sin(pi / around) >= min spacing
+            float r = SpreadRingMetres;
+            if (around > 1)
+            {
+                float need = SpreadMinSpacingMetres / (2f * (float)Math.Sin(Math.PI / around));
+                if (need > r) r = need * 1.02f;
+            }
+            double a = 2.0 * Math.PI * (i - 1) / around;
+            dx = (float)(r * Math.Cos(a)); dz = (float)(r * Math.Sin(a));
+        }
+
         // ---------------- crosshair selection ----------------
 
         internal const float PickMaxAlong = 200f, PickMaxPerpendicular = 8f;
