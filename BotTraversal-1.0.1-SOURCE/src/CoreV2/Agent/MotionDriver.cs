@@ -203,6 +203,35 @@ namespace BotTraversal.CoreV2.Agent
             h.Bot.Steering.LookToDirection(worldDirection.normalized);
         }
 
+        internal static int BodyTurns;
+        internal static float BodyTurnDegrees;
+
+        /// <summary>
+        /// RC170c: turn the body itself toward a direction by at most <paramref name="maxStepDegrees"/> this frame
+        /// (Player.Rotate, the same channel BotSteering turns with). For when the steering target set by Face is not
+        /// what the body does: SAIN's smooth-turn patch and other look writers own BotSteering's rotation for many bots
+        /// (raid 20261113-214038: Vault entries blocked on heading for seconds at 13 - 30 degrees, bodies walking
+        /// sideways into the obstacle). Returns the heading error left (signed degrees), NaN when nothing could be read.
+        /// </summary>
+        internal static float TurnBody(in MotionLease lease, Vector3 worldDirection, float maxStepDegrees)
+        {
+            Held h = Current(lease);
+            Player player = h?.Bot?.GetPlayer;
+            MovementContext mc = player?.MovementContext;
+            worldDirection.y = 0f;
+            if (mc == null || worldDirection.sqrMagnitude < 1e-6f) return float.NaN;
+            Vector3 fwd = mc.PlayerRealForward; fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-6f) return float.NaN;
+            float error = Vector3.SignedAngle(fwd, worldDirection, Vector3.up);
+            float step = FacingPolicy.Step(error, maxStepDegrees);
+            if (step == 0f) return error;
+            try { player.Rotate(new Vector2(step, 0f), true); }
+            catch { return error; }
+            BodyTurns++;
+            BodyTurnDegrees += Mathf.Abs(step);
+            return error - step;
+        }
+
         /// <summary>The only zero-input write of Core v2 agents. Refused (and logged) without a reason.</summary>
         internal static bool Stop(in MotionLease lease, StopIntent intent)
         {
@@ -275,6 +304,7 @@ namespace BotTraversal.CoreV2.Agent
             ReleaseAll();
             ZeroInputViolations = 0; CarryFrames = 0; CarriesEndedByMover = 0;
             SprintReleases = 0; Injections = 0; InjectionFaults = 0;   // RC170
+            BodyTurns = 0; BodyTurnDegrees = 0f;                       // RC170c
         }
 
         /// <summary>World direction to Player.Move input (same conversion as BT's collision yield).</summary>

@@ -31,6 +31,7 @@ namespace BotTraversal.CoreV2.Agent
             public float LearnedDuration, CorridorLength;
             public float DistanceAtStateEntry;      // to the staging point, when the state began
             public float DistanceToStaging, TakeoverRadius;
+            public bool EntryLineBlocked;           // RC170c: geometry between the body and the staging point: BotMover walks on first
             public bool HasCrossing, PathStillContainsCrossing, MoverPastStaging;
             public ExecutorStatus Executor;
             public string ExecutorFailure;
@@ -89,7 +90,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (!i.HasCrossing || !i.PathStillContainsCrossing) return Go(AgentState.Idle, "pathChanged");
                     if (i.EntryDenied) return Go(AgentState.Queue, "queued");
                     if (i.MoverPastStaging) return i.CrossingDenied ? Go(AgentState.Queue, "waitForCrossing") : Go(AgentState.Execute, "moverPassedStaging");
-                    if (i.DistanceToStaging <= i.TakeoverRadius) return i.CrossingDenied ? Go(AgentState.Queue, "waitForCrossing") : Go(AgentState.Execute, "enteredTakeoverRadius");
+                    if (i.DistanceToStaging <= i.TakeoverRadius && !i.EntryLineBlocked) return i.CrossingDenied ? Go(AgentState.Queue, "waitForCrossing") : Go(AgentState.Execute, "enteredTakeoverRadius");
                     if (elapsed > Budget(AgentState.Tracking, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
                         return Go(AgentState.Idle, "trackingTimeout");
                     return Stay(i.State);

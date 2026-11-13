@@ -231,6 +231,7 @@ namespace BotTraversal.CoreV2.TestTools
                         ok = true, role, source, abpsExemptionApi = TestBotRoster.AbpsApiPresent,
                         abpsDespawnGuard = TestBotHostility.AbpsDespawnGuardInstalled, orbitExclusion = TestBotHostility.OrbitExclusionInstalled,   // RC170b
                         cullingExemption = global::BotTraversal.CoreV2.Host.CullingExemption.Summary(),                                             // RC170b
+                        orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),                                                    // RC170c
                         corePointId = waiting.CorePointId, standByOff, orbitAgent = OrbitBridge.HasAgent(bot),
                         zone = zone.name, zoneDistance = Math.Round(zoneDistance, 1),
                         point = new { x = Math.Round(point.x, 2), y = Math.Round(point.y, 2), z = Math.Round(point.z, 2) },

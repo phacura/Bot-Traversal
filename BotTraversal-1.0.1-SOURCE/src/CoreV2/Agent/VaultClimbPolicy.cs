@@ -137,6 +137,19 @@ namespace BotTraversal.CoreV2.Agent
 
         internal static bool Settled(float planarToSettle, float dy) => planarToSettle <= SettleMetres && Math.Abs(dy) <= SettleMaxRise;
 
+        // RC170c: a Climb over a wall or rail ends on top of it; the settle point is on the far side, below.
+        internal const float DismountAfterSeconds = 0.4f, DismountRiseMetres = 0.25f, DismountMaxVerticalSpeed = 1.0f;
+
+        /// <summary>
+        /// RC170c: the action ended with the body up on the obstacle (above the settle point, past the raw start, not
+        /// falling) and no stable landing yet: walk on toward the settle point and step down (the "drop" half of the
+        /// learned Climb). Raid 20261113-214038: 13 of 13 Climb landingInvalid stood 0.4 - 1.4 m above the settle
+        /// point, 1.7 - 1.9 m short of it, for the whole 3 s landing window, then the arbiter teleported them to the exit.
+        /// </summary>
+        internal static bool Dismount(float sinceActionEnd, float verticalSpeed, float forwardOfRawStart, float riseAboveSettle, float planarToSettle)
+            => sinceActionEnd >= DismountAfterSeconds && Math.Abs(verticalSpeed) <= DismountMaxVerticalSpeed && forwardOfRawStart >= BackOnEntryMetres &&
+               riseAboveSettle >= DismountRiseMetres && planarToSettle > SettleMetres;
+
         /// <summary>The failures that are no attempt (nothing was injected): the arbiter's entry steps.</summary>
         internal static bool IsNoAttempt(string reason) => reason == "vaultEntryNotAcquired" || reason == "vaultParametersInvalid" || reason == "vaultBodyBusy";
     }

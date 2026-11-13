@@ -915,6 +915,7 @@ def agents_section(events, w, out):
     rc169_section(events, w, out)
     rc170_section(events, w, out)
     rc170b_section(events, w, out)
+    rc170c_section(events, w, out)
     w('')
 
 
@@ -1181,6 +1182,64 @@ def rc170b_section(events, w, out):
         w('- Vault/Climb failures on a bot ABC tried to cull: %d of %d' % (len(vc), len(vfail)))
     out['rc170b'] = {'exemption': ce, 'abpsDespawnGuard': last.get('abpsDespawnGuard'), 'orbitExclusion': last.get('orbitExclusion'),
                      'runsCulled': len(culled), 'runs': len(results), 'vaultFailuresCulled': len(vc)}
+
+
+def rc170c_section(events, w, out):
+    """RC170c: body facing (direct turns), Climb dismount, takeovers deferred behind a wall, the sweep's plan-first
+    placement (one teleport per attempt) and ORBIT Ghost Mode sleep blocked for test bots / followers / agents."""
+    summaries = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = summaries[-1] if summaries else {}
+    vres = [e['payload'] or {} for e in events if e.get('eventType') in ('v2.agent.result', 'v2.agent.failure') and (e['payload'] or {}).get('vault')]
+    traced = [r for r in vres if 'facing' in (r.get('vault') or {})]
+    attempts = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.attempt']
+    done = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.done']
+    spawns = [e['payload'] or {} for e in events if e.get('eventType') == 'test.spawn' and 'orbitSleep' in (e['payload'] or {})]
+    snaps = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.snapBack']
+    if not (traced or 'takeoversDeferredBlocked' in last or any('teleported' in a for a in attempts) or spawns):
+        return
+    w('')
+    w('### RC170c: facing, Climb dismount, entry line, sweep placement, ORBIT sleep')
+    res = {}
+    if traced or 'bodyTurns' in last:
+        turned = [r for r in traced if ((r['vault'].get('facing') or {}).get('turnFrames') or 0) > 0]
+        errs = [x for x in ((r['vault'].get('facing') or {}).get('maxError') for r in traced) if x is not None]
+        w('- Body turns (target: every Vault/Climb lines up by turning, not by luck): %d of %d traced Vault/Climb runs turned the body (max error median %s deg, p90 %s deg); summary turns %s frames, %s deg' % (
+            len(turned), len(traced), fmt(pct(errs, 0.5)), fmt(pct(errs, 0.9)), last.get('bodyTurns'), last.get('bodyTurnDegrees')))
+        res.update({'traced': len(traced), 'turned': len(turned), 'maxErrorP90': pct(errs, 0.9), 'bodyTurns': last.get('bodyTurns')})
+    climbs = [r for r in vres if (r.get('vault') or {}).get('strategy') == 'Climb']
+    if climbs:
+        dis = [r for r in climbs if r['vault'].get('dismounted')]
+        land_fail = [r for r in climbs if r.get('reason') == 'landingInvalid']
+        w('- Climb dismounts (walked off the top to the settle point; target: landingInvalid 0): %d of %d Climb results (summary %s); landingInvalid %d' % (
+            len(dis), len(climbs), last.get('climbDismounts'), len(land_fail)))
+        res.update({'climbs': len(climbs), 'dismounted': len(dis), 'landingInvalid': len(land_fail)})
+    if 'takeoversDeferredBlocked' in last:
+        w('- Takeovers deferred: no free NavMesh line from the body to the staging point (a wall or fence between): %s' % last.get('takeoversDeferredBlocked'))
+        res['takeoversDeferredBlocked'] = last.get('takeoversDeferredBlocked')
+    if attempts:
+        tagged = [a for a in attempts if 'teleported' in a]
+        tel = sum(1 for a in tagged if a.get('teleported'))
+        unr = collections.Counter(a.get('reason') for a in attempts if a.get('outcome') == 'Unrouted')
+        w('- Sweep attempts: %d (%d with a placement teleport); unrouted by reason: %s' % (
+            len(attempts), tel, ', '.join('%s %d' % kv for kv in unr.most_common()) or 'none'))
+        if done:
+            d = done[-1]
+            w('- Sweep plan: %s route queries, %s teleports for %s attempts (target: teleports <= attempts)' % (d.get('planQueries'), d.get('planTeleports'), d.get('attempts')))
+            res.update({'planQueries': d.get('planQueries'), 'planTeleports': d.get('planTeleports')})
+        res.update({'sweepAttempts': len(attempts), 'sweepTeleports': tel, 'unrouted': dict(unr)})
+    if snaps or 'snapBacks' in last:
+        w('- Snap-backs after a crossing (sweep placements no longer counted): %d events, summary %s' % (len(snaps), last.get('snapBacks')))
+        res['snapBacks'] = len(snaps)
+    orb = last.get('orbitSleep') if 'orbitSleep' in last else (spawns[-1].get('orbitSleep') if spawns else None)
+    if 'orbitSleep' in last or spawns:
+        if orb is None:
+            w('- ORBIT Ghost Mode sleep guard: ORBIT absent (no-op)')
+        else:
+            a = orb.get('awakeNow') or {}
+            w('- ORBIT Ghost Mode sleep blocked: %s blocks, %s releases, %s refusals, %s errors; kept awake now test %s / follower %s / agent %s' % (
+                orb.get('blocks'), orb.get('releases'), orb.get('refusals'), orb.get('errors'), a.get('test'), a.get('follower'), a.get('agent')))
+        res['orbitSleep'] = orb
+    out['rc170c'] = res
 
 
 def _planar(a, b):

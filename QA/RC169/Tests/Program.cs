@@ -1592,7 +1592,7 @@ string Method(string text, string signature)
     string agentHost = Read("CoreV2", "Agent", "AgentHost.cs");
     string plugin = Read("BotTraversalPlugin.cs");
     Check(sweep.Contains("TestBotRoster.IsTest(b)") && sweep.Contains("!TestBotRoster.IsTest(bot)") && Regex.Matches(sweep, @"\.Teleport\(").Count == 1 &&
-          Regex.IsMatch(Method(sweep, "private static bool PlaceNext(TraversalEdge edge, float now)"), @"bot\.Mover\.Teleport\(free\)"),
+          Regex.IsMatch(Method(sweep, "private static bool PlanAndPlace(TraversalEdge edge, float now, out string why)"), @"bot\.Mover\.Teleport\(free\)"),   // RC170c: PlaceNext -> PlanAndPlace
         "RC169h: the sweep moves only test bots, and only its own placement teleports (one call, on a point free of other bodies)");
     Check(sweep.Contains("LinkSweepPolicy.Executable((int)e.Class)") && sweep.Contains("notTestable = skipped"),
         "RC169h: links without an executor are listed as not testable, not swept");
@@ -1601,7 +1601,7 @@ string Method(string text, string signature)
           Method(agentHost, "internal static bool ResetForSweep(BotOwner bot)").Contains("a.CooldownUntil[i] = 0f;"),
         "RC169h: every attempt starts without the class cooldown or arbiter ladder of the last one");
     Check(Method(sweep, "private static void TickPlacing(float now)").Contains("RouteScratch.Contains(current.Id)") && Method(sweep, "private static void TickPlacing(float now)").Contains("TestBotTargets.RouteLinks(bot, RouteScratch);"),
-        "RC169h: an attempt counts only when the issued route uses the link (else the next start point; none left: unrouted, unverified)");
+        "RC169h: an attempt counts only when the issued route uses the link (RC170c: the start point is chosen by the planned route before the teleport; an issued route that differs is unrouted)");
     Check(targets.Contains("TestLinkSweep.OnCrossing(bot, edgeId, outcome);") && targets.Contains("TestLinkSweep.OnRunFinished(r.Bot, outcome);") && targets.Contains("outcome.StartsWith(\"sweep\""),
         "RC169h: the sweep reads the agent's crossing notes and the run's end; its own run ends make no on-screen line");
     Check(host.Contains("TestLinkSweep.Tick(now);") && host.Contains("TestLinkSweep.Reset();") && host.Contains("TestLinkSweep.Toggle(Selected);") && host.Contains("Options.SweepKey.Value.IsDown()"),
@@ -1873,8 +1873,10 @@ float vaultSimWorst = 0f;
     Check(ah.Contains("!(edgeClass == EdgeClass.VaultClimb && vault.NativeActive)") && ah.Contains("bool still = edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f);") &&
           ah.Contains("else if (status == ExecutorStatus.Running && still) { }"),
         "RC170: while EFT's action may own the body Core v2 writes no input and fires no forced test failure");
-    Check(ah.Contains("if (vault.Phase == VaultPhase.RunIn || vault.Phase == VaultPhase.LeadIn) face = vault.Direction;") && ah.Contains("maxWalk = vault.SpeedCap;"),
-        "RC170: lead-in and run-in face the obstacle (backing into the run-in point), at the executor's speed cap");
+    // RC170c migration: the lead-in faces the obstacle only for its last 0.8 m (RC170 walked backwards / sideways the whole lead-in)
+    Check(ah.Contains("if (vault.Phase == VaultPhase.RunIn || (vault.Phase == VaultPhase.LeadIn && FacingPolicy.LeadInFacesObstacle(vault.ToRunIn)))") &&
+          ah.Contains("{ face = vault.Direction; preciseFacing = true; }") && ah.Contains("maxWalk = vault.SpeedCap;"),
+        "RC170: the run-in faces the obstacle (RC170c: the lead-in from 0.8 m before the run-in point), at the executor's speed cap");
     Check(ah.Contains("if (lease.Valid && edgeClass == EdgeClass.VaultClimb && vault.Phase == VaultPhase.Injected) MotionDriver.ClearVault(lease);"),
         "RC170: letting go before EFT took the action clears the animator bools");
     Check(ah.Contains("exec.Precision(player, dir, speed)") && ah.Contains("maxWalk = WalkPolicy.PrecisionSpeed;") && ah.Contains("if (MotionDriver.ReleaseSprint(lease)) { exec.SprintReleased = true; AgentHost.WalkPrecisionReleases++; }"),
@@ -1895,7 +1897,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170b-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC170c-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -1952,6 +1954,146 @@ float vaultSimWorst = 0f;
     Check(!rt17.Contains("CullingExemption") && !rt17.Contains("AdaptiveBotCulling"), "RC170b: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 18. RC170c (raid 20261113-214038, a full num6 sweep): Scavs rarely turned to the entry and walked into it sideways
+//     (59 Vault entries blocked on heading 13 - 30 degrees for seconds; SAIN's smooth turn owns the steering), the
+//     sweep teleported the bot between up to 7 start points per attempt and 70 of 148 attempts were unrouted, every
+//     Climb that ended on top of the obstacle waited out the 3 s landing and was teleported by the arbiter instead of
+//     stepping down (13 landingInvalid), #154 was taken over 1.56 m from its entry behind Fence_concrete_01, and bots
+//     far from the player were put to sleep by ORBIT Ghost Mode (220 / 250 m).
+// =====================================================================================================
+{
+    // 18.1 facing: the step, when to turn directly, and the lead-in
+    Check(FacingPolicy.Step(30f, 9f) == 9f && FacingPolicy.Step(-30f, 9f) == -9f && FacingPolicy.Step(4f, 9f) == 4f && FacingPolicy.Step(-4f, 9f) == -4f &&
+          FacingPolicy.Step(0.04f, 9f) == 0f && FacingPolicy.Step(float.NaN, 9f) == 0f && FacingPolicy.Step(10f, 0f) == 0f && FacingPolicy.Step(10f, float.NaN) == 0f,
+        "RC170c: a body turn steps toward the error, never past it, at most the frame's step; nothing within 0.05 degrees or on NaN");
+    Check(FacingPolicy.Direct(true, 1.6f, 0f) && !FacingPolicy.Direct(true, 1.4f, 0f) && !FacingPolicy.Direct(true, float.NaN, 9f) &&
+          !FacingPolicy.Direct(false, 25f, 0.29f) && FacingPolicy.Direct(false, 25f, 0.3f) && !FacingPolicy.Direct(false, 19.9f, 5f),
+        "RC170c: a Vault / Climb entry turns at once above 1.5 degrees; Walk / Drop give the steering 0.3 s, then turn above 20 degrees");
+    Check(!FacingPolicy.LeadInFacesObstacle(0.81f) && FacingPolicy.LeadInFacesObstacle(0.8f) && FacingPolicy.LeadInFacesObstacle(0.2f) && FacingPolicy.LeadInFacesObstacle(float.NaN),
+        "RC170c: the lead-in walks facing where it goes until 0.8 m from the run-in point, then faces the obstacle (unknown distance: face it)");
+    // simulated turn: from any error up to 180 degrees, every frame rate reaches the Vault entry (8 degrees) within 0.35 s
+    float worstTurn = 0f;
+    foreach (float fps in new[] { 20f, 30f, 60f, 144f })
+        for (float err0 = -180f; err0 <= 180f; err0 += 7.5f)
+        {
+            float err = err0, t = 0f;
+            int frames = 0;
+            while (Math.Abs(err) > VaultClimbPolicy.VaultMaxHeading && frames < 1000)
+            {
+                if (FacingPolicy.Direct(true, Math.Abs(err), 0f)) err -= FacingPolicy.Step(err, FacingPolicy.TurnRateDegrees / fps);
+                t += 1f / fps; frames++;
+            }
+            Must(frames < 1000, () => "the turn converges from " + err0 + " at " + fps + " fps");
+            worstTurn = Math.Max(worstTurn, t);
+        }
+    Check(worstTurn <= (180f - VaultClimbPolicy.VaultMaxHeading) / FacingPolicy.TurnRateDegrees + 1f / 20f + 1e-4f,
+        "RC170c: a precise body turn lines up within the Vault heading (8 degrees) in at most " + Math.Round(worstTurn, 3) + " s from any error at 20 - 144 fps (172 / 540 s + one frame)");
+
+    // 18.2 Climb dismount: up on the obstacle after the action, walk on to the settle point (the drop half of the Climb)
+    Check(VaultClimbPolicy.Dismount(0.4f, 0f, 0.3f, 0.4f, 1.7f) && VaultClimbPolicy.Dismount(1.2f, -0.5f, 0.6f, 1.4f, 1.9f),
+        "RC170c: the raid's Climb landings (0.4 - 1.4 m above the settle point, 1.7 - 1.9 m short of it, not falling) dismount after 0.4 s");
+    Check(!VaultClimbPolicy.Dismount(0.39f, 0f, 0.3f, 0.4f, 1.7f) && !VaultClimbPolicy.Dismount(0.5f, 1.01f, 0.3f, 0.4f, 1.7f) && !VaultClimbPolicy.Dismount(0.5f, -1.01f, 0.3f, 0.4f, 1.7f) &&
+          !VaultClimbPolicy.Dismount(0.5f, 0f, 0.04f, 0.4f, 1.7f) && !VaultClimbPolicy.Dismount(0.5f, 0f, 0.3f, 0.24f, 1.7f) && !VaultClimbPolicy.Dismount(0.5f, 0f, 0.3f, 0.4f, 0.6f),
+        "RC170c: no dismount before 0.4 s, while falling (> 1 m/s), back on the entry side, less than 0.25 m above the settle point, or already at it");
+    Check(VaultClimbPolicy.Landed(0.3f, 0f, 0f) == null && VaultClimbPolicy.Landed(0.04f, 0f, 0f) == "vaultBackOnEntrySide" && VaultClimbPolicy.LandingMaxSeconds == 3f,
+        "RC170c: the stable-landing rule and its 3 s limit are unchanged");
+    string vx3 = Read("CoreV2", "Agent", "VaultClimbExecutor.cs");
+    string landing = vx3.Substring(vx3.IndexOf("case VaultPhase.Landing:"), vx3.IndexOf("default:   // Settling") - vx3.IndexOf("case VaultPhase.Landing:"));
+    Check(landing.IndexOf("LandingMaxSeconds") < landing.IndexOf("VaultClimbPolicy.Dismount(") && landing.IndexOf("VaultClimbPolicy.Dismount(") < landing.IndexOf("if (!grounded || !slow)") &&
+          Regex.IsMatch(landing, @"Dismounted = true;[^}]*Phase = VaultPhase\.Settling;") && landing.Contains("AgentHost.ClimbDismounts++;"),
+        "RC170c: the dismount is checked in Landing before the grounded wait (no NavMesh on top of a wall) and hands over to Settling");
+
+    // 18.3 sweep: deterministic unrouted reasons give the link up at once; any other unrouted keeps the three-in-a-row rule
+    Check(LinkSweepPolicy.GivesUpAtOnce("noStartPoint") && LinkSweepPolicy.GivesUpAtOnce("routeDoesNotUseLink") && !LinkSweepPolicy.GivesUpAtOnce("issuedRouteDiffers") &&
+          !LinkSweepPolicy.GivesUpAtOnce("issue:noPath") && !LinkSweepPolicy.GivesUpAtOnce("Unrouted") && !LinkSweepPolicy.GivesUpAtOnce(null),
+        "RC170c: no start point / no planned route through the link are the same every attempt: given up at once");
+    var g1 = new LinkSweepPolicy.SweepBook(new[] { 7, 8 }, new[] { 0, 0 }, 3);
+    Must(g1.Next(out _, out _), () => "an attempt is due");
+    g1.Record(SweepOutcome.Unrouted, "routeDoesNotUseLink", 0.1f);
+    Check(g1.Edges[0].GivenUp && g1.Edges[0].GiveUpReason == "routeDoesNotUseLink" && g1.Edges[0].Started == 1 && g1.Next(out var gn, out int ga) && gn.Id == 8 && ga == 1 && g1.Edges[0].Verdict() == "unverified",
+        "RC170c: a link no planned route uses costs one attempt, not three teleports and three attempts");
+    var g2 = new LinkSweepPolicy.SweepBook(new[] { 7, 8 }, new[] { 0, 0 }, 3);
+    Must(g2.Next(out _, out _), () => "an attempt is due");
+    g2.Record(SweepOutcome.Unrouted, "issuedRouteDiffers", 0.1f);
+    Check(!g2.Edges[0].GivenUp && g2.Next(out var gn2, out int ga2) && gn2.Id == 7 && ga2 == 2,
+        "RC170c: an issued route that differs from the plan is retried (the three-in-a-row rule still bounds it)");
+
+    // 18.4 entry line: inside the takeover radius but behind a wall, BotMover keeps the body; passing the staging point still takes over
+    AgentStateMachine.Input T() => new AgentStateMachine.Input
+    {
+        State = AgentState.Tracking, Now = 10f, StateEnteredAt = 10f, EdgeClass = EdgeClass.VaultClimb, LearnedDuration = 1f, CorridorLength = 2f,
+        DistanceAtStateEntry = 6f, DistanceToStaging = 0.8f, TakeoverRadius = 1.0f, HasCrossing = true, PathStillContainsCrossing = true, Grounded = true, GroundedStableFor = 1f
+    };
+    var e1 = T(); e1.EntryLineBlocked = true;
+    Check(AgentStateMachine.Decide(e1).Next == AgentState.Tracking && !AgentStateMachine.Decide(e1).Failure, "RC170c: inside the radius with a wall between body and staging: still Tracking (BotMover walks around)");
+    var e2 = T(); e2.EntryLineBlocked = true; e2.MoverPastStaging = true;
+    Check(AgentStateMachine.Decide(e2).Next == AgentState.Execute && AgentStateMachine.Decide(e2).Reason == "moverPassedStaging", "RC170c: a mover past the staging point takes over even when the line check says blocked");
+    var e3 = T();
+    Check(AgentStateMachine.Decide(e3).Next == AgentState.Execute && AgentStateMachine.Decide(e3).Reason == "enteredTakeoverRadius", "RC170c: with a free line the takeover radius works as before");
+    var e4 = T(); e4.EntryLineBlocked = true; e4.Now = 10f + 60f;
+    Check(AgentStateMachine.Decide(e4).Next == AgentState.Idle && AgentStateMachine.Decide(e4).Reason == "trackingTimeout", "RC170c: a deferred takeover is still bounded by the Tracking budget");
+
+    // 18.5 ORBIT Ghost Mode sleep
+    Check(BotTraversal.CoreV2.Host.SleepPolicy.Keep(true, false, false) == "test" && BotTraversal.CoreV2.Host.SleepPolicy.Keep(true, true, true) == "test" &&
+          BotTraversal.CoreV2.Host.SleepPolicy.Keep(false, true, false) == "follower" && BotTraversal.CoreV2.Host.SleepPolicy.Keep(false, true, true) == "follower" &&
+          BotTraversal.CoreV2.Host.SleepPolicy.Keep(false, false, true) == "agent" && BotTraversal.CoreV2.Host.SleepPolicy.Keep(false, false, false) == null,
+        "RC170c: test bots and our followers are kept awake for the raid, any other bot only while its agent holds the body");
+    string osg = Read("CoreV2", "Host", "OrbitSleepGuard.cs");
+    Check(osg.Contains("ApiType = \"Orbit.Api.OrbitBotControl\"") && osg.Contains("ApiMethod = \"SetBotSleepAllowed\"") &&
+          osg.Contains("new[] { typeof(BotOwner), typeof(bool), typeof(string) }") && !osg.Contains(".Patch(") && !osg.Contains("Orbit.Systems"),
+        "RC170c: ORBIT sleep is blocked only through its public API SetBotSleepAllowed(BotOwner, bool, string); no ORBIT method is patched");
+    string osgTick = Method(osg, "internal static void Tick(GameWorld world)");
+    Check(osgTick.Contains("if (now < nextTick) return;") && osgTick.Contains("Call(bot, false)") && osgTick.Contains("Call(bot, true)") && osgTick.Contains("!bot.IsDead && Call(bot, true)") &&
+          osgTick.Contains("TestTools.TestBotRoster.IsTest(bot)") && osgTick.Contains("Core.FollowerEnvironment.Owns(bot)") && osgTick.Contains("Agent.AgentHost.HoldsBody(bot)"),
+        "RC170c: once a second: block new keepers, give sleep back to living bots that no longer need it (an agent that finished)");
+    string pl18 = Read("BotTraversalPlugin.cs");
+    int osgAt = pl18.IndexOf("Host.OrbitSleepGuard.Tick(world);");
+    Check(osgAt > pl18.IndexOf("Host.CullingExemption.EnsureInstalled();") && osgAt < pl18.IndexOf("TestTools.TestToolsHost.Tick(world);") && pl18.Contains("Host.OrbitSleepGuard.ResetRaid();"),
+        "RC170c: the sleep guard ticks on raid frames (main thread, as ORBIT requires) and resets with the raid");
+
+    // 18.6 static pins: one teleport per attempt after the planned route, body turns only in MotionDriver, telemetry
+    string sw18 = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
+    string plan = Method(sw18, "private static bool PlanAndPlace(TraversalEdge edge, float now, out string why)");
+    Check(plan.IndexOf("using (NavQueryObserver.Scope(areas)) ok = NavMesh.CalculatePath(") > 0 &&
+          plan.IndexOf("if (!RouteScratch.Contains(current.Id)) continue;") > plan.IndexOf("NavMesh.CalculatePath(") &&
+          plan.IndexOf("bot.Mover.Teleport(free);") > plan.IndexOf("if (!RouteScratch.Contains(current.Id)) continue;") &&
+          Regex.Matches(plan, @"\.Teleport\(").Count == 1 && plan.Contains("return true;") && Regex.Matches(sw18, @"\.Teleport\(").Count == 1,
+        "RC170c: the sweep teleports once per attempt, only to a start point whose planned route (BT's scoped areas) uses the link");
+    string placing = Method(sw18, "private static void TickPlacing(float now)");
+    Check(!placing.Contains("PlanAndPlace") && !placing.Contains("Teleport") && placing.Contains("\"issuedRouteDiffers\"") &&
+          Method(sw18, "private static void TickBetween(float now)").Contains("if (!PlanAndPlace(edge, now, out string why)) { EndAttempt(SweepOutcome.Unrouted, why, now); return; }"),
+        "RC170c: no second placement in the same attempt; an attempt without a planned route ends unrouted with its reason");
+    Check(Read("CoreV2", "TestTools", "LinkSweepPolicy.cs").Contains("if (outcome == SweepOutcome.Unrouted && GivesUpAtOnce(reason)) { e.GivenUp = true; e.GiveUpReason = reason; }") &&
+          Method(Read("CoreV2", "Agent", "AgentHost.cs"), "internal static bool ResetForSweep(BotOwner bot)").Contains("a.EndSnapWatch();"),
+        "RC170c: the book applies the at-once give-up; a sweep placement ends the last crossing's snap-back watch (88 false snap-backs)");
+    var coreV2Files = Directory.GetFiles(Path.Combine(src, "CoreV2"), "*.cs", SearchOption.AllDirectories);
+    Check(coreV2Files.Count(f => File.ReadAllText(f).Contains("player.Rotate(")) == 1 && Read("CoreV2", "Agent", "MotionDriver.cs").Contains("player.Rotate(new Vector2(step, 0f), true)") &&
+          Read("CoreV2", "Agent", "MotionDriver.cs").Contains("float step = FacingPolicy.Step(error, maxStepDegrees);"),
+        "RC170c: the body is turned in one place (MotionDriver.TurnBody, the single writer), by FacingPolicy's step");
+    string ah18 = Read("CoreV2", "Agent", "AgentHost.cs");
+    string av18 = Read("CoreV2", "Agent", "AgentVault.cs");
+    Check(ah18.Contains("MotionDriver.Face(lease, face);\n                        TurnFacing(face, preciseFacing, now);") || Regex.IsMatch(ah18, @"MotionDriver\.Face\(lease, face\);\s*TurnFacing\(face, preciseFacing, now\);"),
+        "RC170c: after the steering target, the agent turns the body (Execute, running)");
+    Check(ah18.Contains("FacingPolicy.LeadInFacesObstacle(vault.ToRunIn)") && ah18.Contains("{ face = vault.Direction; preciseFacing = true; }") &&
+          Method(av18, "private void TurnFacing(Vector3 face, bool precise, float now)").Contains("FacingPolicy.Direct(precise, abs,") &&
+          Method(av18, "private void TurnFacing(Vector3 face, bool precise, float now)").Contains("MotionDriver.TurnBody(lease, face, FacingPolicy.TurnRateDegrees * Time.deltaTime);"),
+        "RC170c: the Vault / Climb run-in (and the last 0.8 m of the lead-in) turns precisely toward the obstacle; other walking turns loosely");
+    Check(Regex.IsMatch(ah18, @"input\.EntryLineBlocked = !pastStaging && input\.DistanceToStaging <= input\.TakeoverRadius && EntryLineBlocked\(\);") &&
+          ah18.Contains("(input.DistanceToStaging <= input.TakeoverRadius && !input.EntryLineBlocked)") &&
+          Read("CoreV2", "Agent", "AgentEntryLine.cs").Contains("NavMesh.Raycast(from.position, to.position, out NavMeshHit _, PlainAreas)"),
+        "RC170c: the entry line is a NavMesh raycast on plain areas, checked only inside the radius and before the staging point");
+    Check(ah18.Contains("takeoversDeferredBlocked = TakeoversDeferredBlocked") && ah18.Contains("climbDismounts = ClimbDismounts") && ah18.Contains("bodyTurns = MotionDriver.BodyTurns") &&
+          ah18.Contains("orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary()") &&
+          av18.Contains("dismounted = vault.Dismounted") && av18.Contains("facing = FacingTrace()") &&
+          sw18.Contains("planQueries = PlanQueries, planTeleports = PlanTeleports") && sw18.Contains("teleported = teleportedThisAttempt") &&
+          Read("CoreV2", "TestTools", "TestBotSpawner.cs").Contains("orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary()"),
+        "RC170c: telemetry (G6) - summary, vault trace, sweep attempt / done and test.spawn carry the new counters");
+    string rt18 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt18.Contains("OrbitSleepGuard") && !rt18.Contains("FacingPolicy") && !rt18.Contains("TurnBody") && !rt18.Contains("PlanAndPlace") && !rt18.Contains("EntryLineBlocked") && !rt18.Contains("SetBotSleepAllowed"),
+        "RC170c: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -1959,6 +2101,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

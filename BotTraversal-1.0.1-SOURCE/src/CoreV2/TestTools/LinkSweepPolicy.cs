@@ -39,6 +39,13 @@ namespace BotTraversal.CoreV2.TestTools
         /// <summary>Walk, Drop and (RC170) Vault/Climb have executors; Jump (RC171) is listed as not testable.</summary>
         internal static bool Executable(int edgeClass) => edgeClass == 0 || edgeClass == 1 || edgeClass == 2;
 
+        /// <summary>
+        /// RC170c: the route is planned from every start candidate before the bot moves, so "no start point" and "no
+        /// route from any start uses the link" do not change on the next attempt: the link is given up at once
+        /// (unverified), without the two more attempts that only moved the bot around.
+        /// </summary>
+        internal static bool GivesUpAtOnce(string reason) => reason == "noStartPoint" || reason == "routeDoesNotUseLink";
+
         internal static int StartCandidateCount => BackMetres.Length + RingDegrees.Length;
         internal static int TargetCandidateCount => PastMetres.Length;
 
@@ -207,6 +214,7 @@ namespace BotTraversal.CoreV2.TestTools
                 }
                 if (!string.IsNullOrEmpty(reason) && outcome != SweepOutcome.Crossed && e.Reasons.Count < 6) e.Reasons.Add(reason);
                 if (e.UnusedInARow >= MaxUnusedInARow) { e.GivenUp = true; e.GiveUpReason = outcome == SweepOutcome.Unrouted ? "noRouteUsesLink" : "linkNotUsed"; }
+                if (outcome == SweepOutcome.Unrouted && GivesUpAtOnce(reason)) { e.GivenUp = true; e.GiveUpReason = reason; }
                 return e.Finished;
             }
 

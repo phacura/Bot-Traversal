@@ -40,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC170b-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC170c-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -183,6 +183,7 @@ namespace BotTraversal
                     // RC170b: patches on mods that load after Bot Traversal (ABPS, ORBIT, Adaptive Bot Culling).
                     global::BotTraversal.CoreV2.TestTools.TestBotHostility.EnsureLateTargets();
                     global::BotTraversal.CoreV2.Host.CullingExemption.EnsureInstalled();
+                    global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Tick(world); // RC170c: ORBIT Ghost Mode sleep
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Tick(world);
                 }
                 if(world?.MainPlayer?.HealthController?.IsAlive!=true)
@@ -197,6 +198,7 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();
                     global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
                     global::BotTraversal.CoreV2.Host.CullingExemption.ResetRaid(); // RC170b
+                    global::BotTraversal.CoreV2.Host.OrbitSleepGuard.ResetRaid();  // RC170c
                     ResetRc164RaidState();
                     // RC167: test bots belong to the raid, not to the follower session; only a gone world clears them.
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();

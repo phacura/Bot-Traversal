@@ -49,6 +49,37 @@ namespace BotTraversal.CoreV2.Agent
             return status;
         }
 
+        // ---------------- RC170c: facing ----------------
+
+        private float faceWrongSince = -1f, faceTurnSeconds, faceMaxError;
+        private int faceTurnFrames;
+
+        private void ResetFacing() { faceWrongSince = -1f; faceTurnSeconds = 0f; faceMaxError = 0f; faceTurnFrames = 0; }
+
+        /// <summary>
+        /// RC170c: after Face (the steering target), turn the body itself when FacingPolicy says so: at once for a
+        /// Vault / Climb entry, after LooseStuckSeconds of a wrong heading otherwise.
+        /// </summary>
+        private void TurnFacing(Vector3 face, bool precise, float now)
+        {
+            Player player = Bot?.GetPlayer;
+            MovementContext mc = player?.MovementContext;
+            face.y = 0f;
+            if (mc == null || face.sqrMagnitude < 1e-6f) return;
+            Vector3 fwd = mc.PlayerRealForward; fwd.y = 0f;
+            if (fwd.sqrMagnitude < 1e-6f) return;
+            float abs = Vector3.Angle(fwd, face);
+            if (abs > faceMaxError) faceMaxError = abs;
+            if (abs > FacingPolicy.LooseErrorDegrees) { if (faceWrongSince < 0f) faceWrongSince = now; }
+            else faceWrongSince = -1f;
+            if (!FacingPolicy.Direct(precise, abs, faceWrongSince < 0f ? 0f : now - faceWrongSince)) return;
+            MotionDriver.TurnBody(lease, face, FacingPolicy.TurnRateDegrees * Time.deltaTime);
+            faceTurnFrames++;
+            faceTurnSeconds += Time.deltaTime;
+        }
+
+        private object FacingTrace() => new { turnFrames = faceTurnFrames, turnSeconds = Math.Round(faceTurnSeconds, 2), maxError = Math.Round(faceMaxError, 1) };
+
         private object EntrySample() => new
         {
             distance = Math.Round(vault.AtDistance, 2), forward = Math.Round(vault.AtForward, 2), lateral = Math.Round(vault.AtLateral, 2),
@@ -78,6 +109,8 @@ namespace BotTraversal.CoreV2.Agent
             forward = Math.Round(vault.Forward, 2), lateral = Math.Round(vault.Lateral, 2), heading = Math.Round(vault.Heading, 1),
             entry = vault.Injected ? EntrySample() : null, landForward = Math.Round(vault.LandForward, 2), toSettle = Math.Round(vault.LandToSettle, 2),
             injectError = vault.InjectError, completion = vault.Completion,
+            dismounted = vault.Dismounted, landRise = Math.Round(vault.LandRise, 2),   // RC170c: walked off the top to the settle point
+            facing = FacingTrace(),                                                       // RC170c: body turns while lining up
             culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(Bot)   // RC170b: did ABC try to cull this bot
         };
     }

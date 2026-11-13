@@ -36,6 +36,7 @@ namespace BotTraversal.CoreV2.Agent
 
         internal static int Started, Crossed, Failed, Detours, Reapproaches, RejoinTimeouts, Brakes, AdvanceCornerResumes, ReissueResumes;
         internal static int Relinks, RelinkMisses, SnapBacks;   // RC168d
+        internal static int TakeoversDeferredBlocked, ClimbDismounts;   // RC170c
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -189,8 +190,12 @@ namespace BotTraversal.CoreV2.Agent
             FailureArbiter.EndEpisode(bot.ProfileId);
             if (Agents.Count == 0 || !Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) || a.State != AgentState.Idle) return false;
             for (int i = 0; i < a.CooldownUntil.Length; i++) a.CooldownUntil[i] = 0f;
+            a.EndSnapWatch();   // RC170c: the sweep's own placement is not a BotMover snap-back
             return true;
         }
+
+        /// <summary>RC170c: the link classes the sweep plans a route with (a run's areas, before the run holds them).</summary>
+        internal static int SweepPlanAreas() => LinksLive ? LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, 0) : 0;
 
         internal static void Tick(float now)
         {
@@ -369,6 +374,7 @@ namespace BotTraversal.CoreV2.Agent
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
+            TakeoversDeferredBlocked = ClimbDismounts = 0;                                                    // RC170c
             RoutesNavMesh = RoutesStraight = 0;
             ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
             PortalAdmission.Reset();
@@ -396,6 +402,8 @@ namespace BotTraversal.CoreV2.Agent
                 lookBacks = LookBacks,   // RC169c
                 doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts },
                 drops = DropsCrossed, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
+                takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
+                orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
@@ -588,8 +596,12 @@ namespace BotTraversal.CoreV2.Agent
                     input.MoverPastStaging = pastStaging;
                     input.DistanceToStaging = WalkPolicy.StagingDistance(Planar(Bot.Position, staging), Bot.Position.y - staging.y);
                     input.TakeoverRadius = WalkPolicy.TakeoverRadius(speed);
+                    // RC170c: within the radius but a wall between the body and the staging point (raid 20261113-214038:
+                    // #154 taken over 1.56 m away on the far side of a concrete fence, then walked into it head-on)
+                    input.EntryLineBlocked = !pastStaging && input.DistanceToStaging <= input.TakeoverRadius && EntryLineBlocked();
+                    if (input.EntryLineBlocked) NoteEntryLineBlocked(now);
                     if (input.HasCrossing && input.PathStillContainsCrossing)
-                        AdmitTracking(ref input, now, pastStaging || input.DistanceToStaging <= input.TakeoverRadius);
+                        AdmitTracking(ref input, now, pastStaging || (input.DistanceToStaging <= input.TakeoverRadius && !input.EntryLineBlocked));
                     break;
                 }
                 case AgentState.Queue:
@@ -649,7 +661,15 @@ namespace BotTraversal.CoreV2.Agent
                         exec.PrecisionSeconds += Time.deltaTime;
                         maxWalk = WalkPolicy.PrecisionSpeed;
                     }
-                    if (edgeClass == EdgeClass.VaultClimb) { maxWalk = vault.SpeedCap; if (vault.Phase == VaultPhase.RunIn || vault.Phase == VaultPhase.LeadIn) face = vault.Direction; }   // RC170: back into the run-in point already facing the obstacle
+                    bool preciseFacing = false;
+                    if (edgeClass == EdgeClass.VaultClimb)
+                    {
+                        maxWalk = vault.SpeedCap;
+                        // RC170c: the run-in faces the obstacle; the lead-in walks facing where it goes and faces the
+                        // obstacle only for its last metres (RC170 walked backwards / sideways the whole lead-in)
+                        if (vault.Phase == VaultPhase.RunIn || (vault.Phase == VaultPhase.LeadIn && FacingPolicy.LeadInFacesObstacle(vault.ToRunIn)))
+                        { face = vault.Direction; preciseFacing = true; }
+                    }
                     bool still = edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f);   // RC170: EFT's action owns the body
                     if (doorHolding && status == ExecutorStatus.Running) DriveAtDoor(now);   // RC169d: approach the handle, or hands off
                     else if (status == ExecutorStatus.Running && still) { }
@@ -658,7 +678,11 @@ namespace BotTraversal.CoreV2.Agent
                         input.Executor = ExecutorStatus.Failed;
                         input.ExecutorFailure = "motionRejected";
                     }
-                    else if (status == ExecutorStatus.Running) MotionDriver.Face(lease, face);
+                    else if (status == ExecutorStatus.Running)
+                    {
+                        MotionDriver.Face(lease, face);
+                        TurnFacing(face, preciseFacing, now);   // RC170c: the body turns even where the steering is someone else's
+                    }
                     if (EdgeId >= 0) PortalAdmission.ReportZone(EdgeId, Id, PortalZone.Crossing, -Length, Along, now);
                     break;
                 }
@@ -792,6 +816,7 @@ namespace BotTraversal.CoreV2.Agent
                     trigger = d.Reason;
                     attemptStartedAt = now;
                     if (executeStartedAt < 0f) { executeStartedAt = now; AgentHost.Started++; }
+                    ResetFacing();   // RC170c
                     if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, Bot.Position, now);
                     else if (edgeClass == EdgeClass.VaultClimb) vault.Begin(edge, staging, settle, Bot.GetPlayer, now);   // RC170
                     else
@@ -1064,6 +1089,8 @@ namespace BotTraversal.CoreV2.Agent
             }
             snapLast = p;
         }
+
+        internal void EndSnapWatch() => snapWatchUntil = -1f;
 
         private void BeginSnapWatch(float now, bool relinked, float gap)
         {

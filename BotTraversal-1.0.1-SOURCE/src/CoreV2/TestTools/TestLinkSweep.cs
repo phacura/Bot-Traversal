@@ -81,6 +81,7 @@ namespace BotTraversal.CoreV2.TestTools
             foreach (int i in order) { orderedIds.Add(ids[i].Id); orderedClasses.Add((int)ids[i].Class); }
             book = new LinkSweepPolicy.SweepBook(orderedIds, orderedClasses, attempts);
             bot = pick; current = null; attempt = 0; ended = 0; hasPending = false; cancelling = false;
+            PlanQueries = PlanTeleports = 0;   // RC170c
             sweepStartedAt = Time.time;
             phase = Phase.Between; phaseAt = Time.time;
             TestBotTargets.Cancel(pick.ProfileId, "sweepStart");
@@ -121,7 +122,8 @@ namespace BotTraversal.CoreV2.TestTools
                 Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.done", bot, new
                 {
                     reason, links = book.Total, finished = book.Done, pass = verdicts["pass"], fail = verdicts["fail"], unverified = verdicts["unverified"],
-                    attempts = ended, seconds = Math.Round(Time.time - sweepStartedAt, 0), perClass, failing, unverifiedLinks = unverified
+                    attempts = ended, seconds = Math.Round(Time.time - sweepStartedAt, 0), perClass, failing, unverifiedLinks = unverified,
+                    planQueries = PlanQueries, planTeleports = PlanTeleports   // RC170c: at most one teleport per attempt
                 });
                 TestToolsHost.Notify("Sweep " + reason + ": " + verdicts["pass"] + " pass, " + verdicts["fail"] + " fail, " + verdicts["unverified"] + " unverified of " + book.Total + " links.", verdicts["fail"] > 0);
             }
@@ -158,35 +160,63 @@ namespace BotTraversal.CoreV2.TestTools
             AgentHost.ResetForSweep(bot);          // cooldowns and the arbiter's ladder of the last attempt do not carry over
             startCursor = 0; targetCursor = 0;
             attemptStartedAt = now;
-            if (!PlaceNext(edge, now)) { EndAttempt(SweepOutcome.Unrouted, "noStartPoint", now); return; }
+            RouteScratch.Clear();
+            teleportedThisAttempt = false;
+            if (!PlanAndPlace(edge, now, out string why)) { EndAttempt(SweepOutcome.Unrouted, why, now); return; }
             phase = Phase.Placing; phaseAt = now;
         }
 
-        /// <summary>Teleport to the next usable start point (entry side, reachable without a detour, not on another body).</summary>
-        private static bool PlaceNext(TraversalEdge edge, float now)
+        private static readonly NavMeshPath PlanPath = new NavMeshPath();
+        internal static int PlanQueries, PlanTeleports;
+        private static bool teleportedThisAttempt;
+
+        /// <summary>
+        /// RC170c: choose the start point (entry side, reachable without a detour, not on another body) and the target
+        /// whose route uses the link BEFORE moving the bot - BT's scoped query with the areas the run will see. One
+        /// teleport per attempt. Until RC170c the bot was teleported to each start candidate in turn and the route was
+        /// checked after each (raid 20261113-214038: 148 attempts, 70 unrouted, the bot jumping between up to 7 points).
+        /// </summary>
+        private static bool PlanAndPlace(TraversalEdge edge, float now, out string why)
         {
+            why = "noStartPoint";
             Vector3 staging = PrivateLinkPublisher.U(edge.StagingIn), settle = PrivateLinkPublisher.U(edge.SettleOut);
             Vector3 axis = settle - staging; axis.y = 0f;
             int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
-            for (; startCursor < LinkSweepPolicy.StartCandidateCount; startCursor++)
+            int areas = AgentHost.SweepPlanAreas();
+            if (areas == 0) { why = "linksOff"; return false; }
+            for (startCursor = 0; startCursor < LinkSweepPolicy.StartCandidateCount; startCursor++)
             {
                 LinkSweepPolicy.StartOffset(startCursor, axis.x, axis.z, out float dx, out float dz);
                 Vector3 want = new Vector3(staging.x + dx, staging.y, staging.z + dz);
                 if (!NavMesh.SamplePosition(want, out NavMeshHit hit, 0.6f, plain) || Mathf.Abs(hit.position.y - staging.y) > 1.5f) continue;
                 if (WaitSpotPlanner.Reach(staging, hit.position) != null) continue;    // a wall or a gap between: not "behind the entry"
                 if (!TestBodySpacing.TryFreePoint(bot, hit.position, TestToolsPolicy.TeleportClearanceMetres, now, out Vector3 free)) continue;
-                try
+                why = "routeDoesNotUseLink";
+                for (targetCursor = 0; targetCursor < LinkSweepPolicy.TargetCandidateCount; targetCursor++)
                 {
-                    TestBotTargets.Cancel(bot.ProfileId, "sweepPlace");
-                    bot.Mover.Teleport(free);
-                    BotMoverAdapter.Relink(bot, out _);
-                    BotMoverAdapter.MarkNotMoving(bot);
+                    LinkSweepPolicy.TargetOffset(targetCursor, axis.x, axis.z, out float tx, out float tz);
+                    Vector3 wantTarget = new Vector3(settle.x + tx, settle.y, settle.z + tz);
+                    if (!NavMesh.SamplePosition(wantTarget, out NavMeshHit th, 1.0f, plain) || Mathf.Abs(th.position.y - settle.y) > 1.5f) continue;
+                    bool ok;
+                    PlanQueries++;
+                    using (NavQueryObserver.Scope(areas)) ok = NavMesh.CalculatePath(free, th.position, NavMesh.AllAreas, PlanPath);
+                    if (!ok || PlanPath.status == NavMeshPathStatus.PathInvalid) continue;
+                    PrivateLinkPublisher.LinksUsed(PlanPath.corners, RouteScratch);
+                    if (!RouteScratch.Contains(current.Id)) continue;
+                    try
+                    {
+                        TestBotTargets.Cancel(bot.ProfileId, "sweepPlace");
+                        bot.Mover.Teleport(free);
+                        BotMoverAdapter.Relink(bot, out _);
+                        BotMoverAdapter.MarkNotMoving(bot);
+                    }
+                    catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][Sweep] teleport failed: " + e.GetType().Name); why = "teleportFailed"; return false; }
+                    PlanTeleports++; teleportedThisAttempt = true;
+                    TestBodySpacing.NotePending(free, now, 3f);
+                    placedAt = free; target = th.position;
+                    startCursor++;
+                    return true;
                 }
-                catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][Sweep] teleport failed: " + e.GetType().Name); continue; }
-                TestBodySpacing.NotePending(free, now, 3f);
-                placedAt = free;
-                startCursor++;                                   // the next call (route missing) takes the next one
-                return true;
             }
             return false;
         }
@@ -195,20 +225,12 @@ namespace BotTraversal.CoreV2.TestTools
         {
             if (now < phaseAt + LinkSweepPolicy.PlaceWaitSeconds) return;
             if (!PrivateLinkPublisher.TryGetEdge(current.Id, out TraversalEdge edge)) { EndAttempt(SweepOutcome.Unrouted, "revoked", now); return; }
-            Vector3 settle = PrivateLinkPublisher.U(edge.SettleOut), staging = PrivateLinkPublisher.U(edge.StagingIn);
-            Vector3 axis = settle - staging; axis.y = 0f;
             var mode = TestToolsHost.Options.TargetMode.Value == TestTargetMode.Orbit ? TestTargetMode.Native : TestToolsHost.Options.TargetMode.Value;
-            for (; targetCursor < LinkSweepPolicy.TargetCandidateCount; targetCursor++)
+            cancelling = true;
+            string error = TestBotTargets.SetTarget(bot, target, mode, now);
+            cancelling = false;
+            if (error == null)
             {
-                LinkSweepPolicy.TargetOffset(targetCursor, axis.x, axis.z, out float dx, out float dz);
-                Vector3 want = new Vector3(settle.x + dx, settle.y, settle.z + dz);
-                int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
-                if (!NavMesh.SamplePosition(want, out NavMeshHit hit, 1.0f, plain) || Mathf.Abs(hit.position.y - settle.y) > 1.5f) continue;
-                target = hit.position;
-                cancelling = true;
-                string error = TestBotTargets.SetTarget(bot, target, mode, now);
-                cancelling = false;
-                if (error != null) continue;
                 TestBotTargets.RouteLinks(bot, RouteScratch);
                 if (RouteScratch.Contains(current.Id))
                 {
@@ -216,12 +238,9 @@ namespace BotTraversal.CoreV2.TestTools
                     return;
                 }
                 cancelling = true; TestBotTargets.Cancel(bot.ProfileId, "sweepRouteMissing"); cancelling = false;
-                break;                                           // this start point's route does not use the link: try the next start point
             }
-            // route missing from this start point (or no target): place again from the next one
-            targetCursor = 0;
-            if (PlaceNext(edge, now)) { phaseAt = now; return; }
-            EndAttempt(SweepOutcome.Unrouted, "routeDoesNotUseLink", now);
+            // the planned route was not the one BotMover took: no second teleport, the attempt is unrouted
+            EndAttempt(SweepOutcome.Unrouted, error != null ? "issue:" + error : "issuedRouteDiffers", now);
         }
 
         private static void TickRunning(float now)
@@ -248,7 +267,8 @@ namespace BotTraversal.CoreV2.TestTools
             {
                 edgeId = current.Id, cls = ((EdgeClass)current.Class).ToString(), attempt, outcome = outcome.ToString(), reason,
                 seconds = Math.Round(seconds, 1), startCandidate = startCursor - 1, start = V(placedAt), target = V(target), end = V(p),
-                route = RouteScratch.ToArray(), agent = AgentHost.StateOf(bot)
+                route = RouteScratch.ToArray(), agent = AgentHost.StateOf(bot),
+                teleported = teleportedThisAttempt   // RC170c: false = the attempt ended before any placement
             });
             bool last = book.Record(outcome, reason, seconds);
             if (last) Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.edge", bot, EdgeSummary(current));

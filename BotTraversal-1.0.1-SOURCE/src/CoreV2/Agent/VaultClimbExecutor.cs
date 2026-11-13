@@ -42,6 +42,9 @@ namespace BotTraversal.CoreV2.Agent
         internal string AtState;
         internal bool AtSprinting;
         internal float StateSeconds, LandForward, LandToSettle = -1f;
+        internal bool Dismounted;          // RC170c: walked off the top of the obstacle to the settle point
+        internal float ToRunIn;            // RC170c: lead-in distance left to the run-in point (facing rule)
+        internal float LandRise;
         // obstacle check before the run-in (new, log only): what a sweep along the travel line hits
         internal string ObstacleHit;
         internal bool ObstacleMatches;
@@ -62,7 +65,7 @@ namespace BotTraversal.CoreV2.Agent
             FailureReason = null; Completion = null; EntryBlock = null; StateName = null; InjectError = null;
             Blocks.Clear();
             Injected = SawState = InjectNow = false; bodyMoved = false;
-            Corrections = 0; SpeedCap = float.NaN; StateSeconds = 0f; LandToSettle = -1f;
+            Corrections = 0; SpeedCap = float.NaN; StateSeconds = 0f; LandToSettle = -1f; Dismounted = false; LandRise = 0f;
             ObstacleHit = null; ObstacleMatches = false; ObstacleAt = -1f;
             Vector3 pos = player.Position;
             length = Planar(staging, settle);
@@ -130,6 +133,7 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     if (EntryTimedOut(now)) return Fail("vaultEntryNotAcquired", "entryTimeout");
                     float d = Planar(pos, leadIn);
+                    ToRunIn = d;
                     if (-d >= bestForward + VaultClimbPolicy.ProgressEpsilon) { bestForward = -d; lastProgressAt = now; }
                     if (d <= VaultClimbPolicy.LeadInArriveMetres || (!VaultClimbPolicy.NeedsLeadIn(Forward, Lateral) && Forward <= -VaultClimbPolicy.LeadInMetres + 0.3f))
                     {
@@ -212,6 +216,14 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     if (now - landingSince > VaultClimbPolicy.LandingMaxSeconds) return Fail("landingInvalid", null);
                     bool slow = Mathf.Abs(player.Velocity.y) <= DropPolicy.LandingMaxVerticalSpeed;
+                    // RC170c: up on the obstacle after a Climb: walk on and step down to the settle point
+                    if (VaultClimbPolicy.Dismount(now - landingSince, player.Velocity.y, Forward, pos.y - settle.y, Planar(pos, settle)))
+                    {
+                        Dismounted = true; LandForward = Forward; LandRise = pos.y - settle.y; AgentHost.ClimbDismounts++;
+                        Phase = VaultPhase.Settling; settleBest = -Planar(pos, settle); settleProgressAt = now;
+                        direction = settle - pos; direction.y = 0f;
+                        return ExecutorStatus.Running;
+                    }
                     if (!grounded || !slow) { groundedStableSince = -1f; return ExecutorStatus.Running; }
                     if (groundedStableSince < 0f) groundedStableSince = now;
                     if (now - groundedStableSince < DropPolicy.LandingStableSeconds) return ExecutorStatus.Running;

@@ -1,6 +1,78 @@
-# Bot Traversal 1.0.1 / RC170b：Adaptive Bot Culling 豁免（RC170 Vault／Climb 執行器、Walk 精準步態）
+# Bot Traversal 1.0.1 / RC170c：主動轉身、Climb 接續下落、逐條測試一次傳送、ORBIT 睡眠豁免（含 RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170b 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170c 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC170c：Bot 主動轉身、Climb 接續下落、逐條測試不再亂傳送、遠距離不再被停用（分析 `20261113-214038-897-bigmap-g2`）
+
+**上一局（RC170b，完整跑完一次 num6）的結果**
+- Vault／Climb：74 次成功、13 次部分成功、18 次失敗；注入 88 次，注入當下全部是 `Run`、面向偏差約 0°。**注入本身是好的，問題在注入之前和之後。**
+- 失敗事件中 `vaultEntryNotAcquired` 67 次，59 次停在 RunIn，原因多半是 `heading`：面向差 13～30°，而且好幾秒都轉不過來。
+- `landingInvalid` 13 次，**全部是 Climb**：爬上去之後站在障礙物頂上，比 settle 點高 0.4～1.4 m，還差 1.7～1.9 m 才到。等滿 3 s 落地時限後，被仲裁器直接傳送到出口。這就是「climb 之後沒有接續 dropdown」。
+- 逐條測試 148 次嘗試中，70 次 `Unrouted`。每次嘗試最多會把 Bot 傳送到 7 個起點，每傳一次才檢查路線，所以看起來像「胡亂傳送、亂走」。另外 88 次 `snapBack` 其實是逐條測試的擺位傳送被誤算。
+- #154：在入口 1.56 m 處就接手，但人站在 `Fence_concrete_01` 後面。84 次碰撞中 71 次是正面撞牆，兩次 `noProgress`。
+- 遠距離停用：這局 ABC 一次都沒有想剔除測試 Bot（覆寫 0 次），所以不是 ABC。原因是 **ORBIT 3.1.1 Ghost Mode**：離玩家 220～250 m 以上的 Bot 會被「睡眠」，要等玩家回到 200 m 內才醒。LogOutput 中的設定是 `sleep>250m (default-dormant>220m) wake<200m`，Scav 和其他類型都開啟。
+
+**根因與修正**
+1. **轉身與側身走路**
+   - Core v2 只透過 `BotSteering.LookToDirection` 設定面向，但 SAIN 的 smooth turn patch 等其他模組會覆寫許多 Bot 的轉向，身體不一定轉過去。
+   - 移動輸入是相對身體朝向換算的，身體沒轉，就變成側身或倒退走。
+   - RC170 的 LeadIn 一路面向障礙物，整段助跑都是倒退或側走。
+   - 修正：新增 `MotionDriver.TurnBody`，直接轉動身體，仍然是唯一的寫入者。規則在 `FacingPolicy`：
+     - Vault／Climb 的 RunIn，以及 LeadIn 最後 0.8 m：精準轉身，每秒 540°，誤差 1.5° 以內停止；
+     - 其他走路：先給轉向 0.3 s，之後若仍偏 20° 以上就直接轉；
+     - LeadIn 在離助跑點 0.8 m 以外時，面向行進方向走過去。
+2. **Climb 之後接續下落**
+   - 新增 `VaultClimbPolicy.Dismount`：動作結束 0.4 s 後，如果人在障礙物頂上（比 settle 點高 ≥ 0.25 m、已越過原始起點、不在下墜、還沒到 settle 點），就直接進入 Settling，走向 settle 點並跳下去。
+   - 不再等 3 s 後被仲裁器傳送。
+3. **逐條測試只傳送一次**
+   - 改成先用 Bot Traversal 自己的路線查詢（與實際執行相同的 link 範圍），找出「路線會經過這條 link」的起點和目標，**之後才傳送一次**。
+   - 實際下達的路線和規劃不同時，這次嘗試記為 `Unrouted`，不會再傳送第二次。
+   - `noStartPoint`、`routeDoesNotUseLink` 每次結果都一樣，所以第一次就放棄這條 link，記為未驗證，不再浪費三次。
+   - 擺位傳送時會結束上一次通過的 snap-back 監看，不再被誤算。
+4. **#154 撞牆**
+   - 新增入口視線檢查：進入接手半徑後，用 NavMesh raycast 檢查身體到 staging 點之間有沒有牆。有牆就繼續交給 BotMover 繞過去，不接手。
+   - 越過 staging 點仍會立刻接手；Tracking 的時間上限照舊。
+5. **遠距離不再被停用**
+   - ORBIT 有公開 API：`Orbit.Api.OrbitBotControl.SetBotSleepAllowed(BotOwner, bool, string)`。新增 `OrbitSleepGuard`，每秒對以下 Bot 呼叫一次：
+     - F12 測試 Bot 和你的 PIT 隊友：整局保持清醒；
+     - 其他 Bot：只在 traversal Agent 持有身體時保持清醒，結束後還給 ORBIT。
+   - 已經睡著的 Bot 會被 ORBIT 自己喚醒。不 patch ORBIT 的任何方法；ORBIT 的原生 ghost 判斷（`NativeGhostSystem.CanSleep`）本身就會檢查這個 API。
+   - 沒有 ORBIT 時什麼都不做。
+
+**記錄**
+- summary 新增 `takeoversDeferredBlocked`、`climbDismounts`、`bodyTurns`、`bodyTurnDegrees`、`orbitSleep`。
+- Vault 結果／失敗的 `vault` 欄位新增 `dismounted`、`landRise`、`facing`（轉身幀數、秒數、最大誤差）。
+- `test.sweep.attempt` 新增 `teleported`；`test.sweep.done` 新增 `planQueries`、`planTeleports`；`test.spawn` 新增 `orbitSleep`。
+- 分析報告新增「RC170c」一節。
+
+**離線驗證**
+- QA 第 18 節（RC169 共 698 項）涵蓋：
+  - 轉身步進與觸發條件的邊界值；
+  - 20～144 fps 從任何角度轉到 8° 以內的模擬，最慢 172/540 s 加一幀；
+  - Dismount 的邊界值（含本局的實際數字）；
+  - 逐條測試立即放棄的規則；
+  - 狀態機：有牆時留在 Tracking、越過 staging 仍接手、時限仍有效；
+  - ORBIT 只走公開 API；
+  - 一次嘗試只傳送一次、轉身只在 `MotionDriver`；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- 兩個舊 pin 已遷移：RC169h 的 `PlaceNext` 改為 `PlanAndPlace`；RC170 的 LeadIn 面向規則。
+
+**還沒實機驗證：**
+- `player.Rotate` 直接轉身時，SAIN 或其他模組是否還會把身體轉回去；
+- 從障礙物頂上走下去是否每個 Climb 都能落到 settle 點；
+- ORBIT 是否真的讓 250 m 外的隊友和測試 Bot 保持活動。
+
+**測試方式**
+1. 安裝 DLL 後，`LogOutput.log` 應該出現：
+   - `Bot Traversal 1.0.1 loaded: V2-RC170c-SPT416`；
+   - 進 raid 後：`ORBIT Ghost Mode present: test bots, followers and bots in a traversal are kept awake ...`；
+   - ORBIT 自己的 `BOT SLEEP: blocked bot=...`（每隻測試 Bot 和隊友各一行）。
+2. 「16 範圍」填 `vault`，按小鍵盤 6 跑完一次。觀察以下幾點：
+   - 進入口前 Bot 會先轉正，不再側身；
+   - Climb 爬上去之後會繼續往前跳下；
+   - 每次嘗試最多只傳送一次。
+3. 把隊友和測試 Bot 留在原地，自己跑到 250 m 以外，再回來確認它們有沒有繼續動作。
+4. 用 `154` 單獨跑幾次，看是否還會撞牆。
 
 ## RC170b：測試 Bot 不再被 Adaptive Bot Culling 凍結（分析 `20261113-203316-782-bigmap-g2`、`20261113-204049-100-bigmap-g5`）
 
