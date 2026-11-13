@@ -40,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC170-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC170b-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -179,7 +179,12 @@ namespace BotTraversal
                 var world=Singleton<GameWorld>.Instance;
                 // RC167: F12 test tools run with or without followers (inert until "01 Enable" is on).
                 if(world?.MainPlayer?.HealthController?.IsAlive==true)
+                {
+                    // RC170b: patches on mods that load after Bot Traversal (ABPS, ORBIT, Adaptive Bot Culling).
+                    global::BotTraversal.CoreV2.TestTools.TestBotHostility.EnsureLateTargets();
+                    global::BotTraversal.CoreV2.Host.CullingExemption.EnsureInstalled();
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Tick(world);
+                }
                 if(world?.MainPlayer?.HealthController?.IsAlive!=true)
                 {
                     if(active) FollowerTraversalTestRuntime.EndRaid("worldGone");
@@ -191,6 +196,7 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();
                     global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
+                    global::BotTraversal.CoreV2.Host.CullingExemption.ResetRaid(); // RC170b
                     ResetRc164RaidState();
                     // RC167: test bots belong to the raid, not to the follower session; only a gone world clears them.
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();

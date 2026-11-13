@@ -1,6 +1,43 @@
-# Bot Traversal 1.0.1 / RC170：Vault／Climb 執行器、Walk 精準步態（測試 Bot）
+# Bot Traversal 1.0.1 / RC170b：Adaptive Bot Culling 豁免（RC170 Vault／Climb 執行器、Walk 精準步態）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170b 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC170b：測試 Bot 不再被 Adaptive Bot Culling 凍結（分析 `20261113-203316-782-bigmap-g2`、`20261113-204049-100-bigmap-g5`）
+
+**上一局（RC170）的結果**
+- Vault 注入 10 次，10 次都翻過去並落地（`settle`），注入時全部在 `Run` 狀態、面向偏差 0.0°。**Vault 本身沒有造成卡死。**
+- 失敗 8 次，全部是 `vaultEntryNotAcquired`（沒有嘗試）：#127 三次面向一直停在 168.2°，#132 四次停在 70.8°／77.5°。面向在好幾秒內完全不變，表示 Bot 根本沒有在轉身。
+- 23 次 `test.stuck`：有路徑、input 1.0，但 `moving false`、身體在 `IdlePlayerState`，距離玩家 2.9～17 m（一次 270 m）。Agent 沒有持有身體。這些時段和上面兩條 Vault 失敗重疊。
+- 逐條測試不會因為離玩家遠而自己停止；`botGone` 是按了清除鍵（`test.clear`）才結束的。
+
+**根因：Adaptive Bot Culling 1.2.0**
+- 設定：`Disable AI = true`、`Only suppress when culled = true`、`Disable body Animator = true`。
+- Bot 被剔除時（不在畫面內、被 culling grid 擋住，或超過 LOD 距離），ABC 會停掉它的大腦、BotMover、轉向和動畫器。所以只有你剛好看著它時才會動、才會轉身，看起來就像「角度偶爾對上才執行」。
+- **回答「離玩家太遠會不會被停止」：** 會，但不只是距離。只要不在你的畫面內，近距離也會被停止。Bot Traversal 自己的 StandBy 已經關掉，這是 ABC 做的。
+- 另外發現：ABC、ABPS、ORBIT 都比 Bot Traversal 晚載入（LogOutput 第 747 行 Bot Traversal，805 ABC，807 ABPS，850 ORBIT）。所以 RC167／RC168 的「ABPS 清除保護」和「ORBIT 不接管測試 Bot」在 Awake 時找不到目標，**從來沒有生效**。
+
+**修正**
+- 新增 `CullingExemption`，比照 ABPS 對自家感染者的做法，對 ABC 的三個判斷加 postfix：
+  - `ShouldSuppressAi` → 不抑制（大腦、mover、轉向）；
+  - `IsPlayerCulled` → 不算被剔除（定期視線感知）；
+  - `IsPlayerEffectivelyVisible` → 算可見（動畫器、呈現、聲音）。
+- 適用對象（`CullingPolicy.Exempt`）：F12 測試 Bot，以及 traversal Agent 正持有身體的 Bot（Vault／Climb／Drop 途中動畫器不能被關）。其他 Bot 照 ABC 原本的決定；模型的顯示剔除仍交給 ABC。
+- ABPS 清除保護、ORBIT 排除和 ABC 豁免都改成在進入 raid 的第一幀安裝（只裝一次）。
+- **記錄：**
+  - `test.spawn` 新增 `cullingExemption`、`abpsDespawnGuard`、`orbitExclusion`；
+  - `test.stuck`（probe）、`test.result` 和 Vault 失敗的 `vault` 欄位新增 `culling`：ABC 對這隻 Bot 想剔除幾次（`ai`／`cull`／`visible`）、多久之前；
+  - 分析報告新增「RC170b」一節。
+- QA 第 17 節：規則、三個 patch 只會「解除剔除」、不碰顯示剔除、延後安裝的順序、記錄欄位、`FollowerTraversalTestRuntime` 沒有功能邏輯。
+
+**還沒實機驗證：** 豁免是否真的讓 Bot 在你背後也持續移動、轉身。
+
+**測試方式**
+1. 安裝 DLL 後，`LogOutput.log` 應該出現：
+   - `Bot Traversal 1.0.1 loaded: V2-RC170b-SPT416`；
+   - 進 raid 後出現 `Adaptive Bot Culling present: ... (3 method(s))`；
+   - `late guards: abpsDespawn=True ... orbitExclusion=True`。
+2. 和 RC170 一樣：「16 範圍」填 `vault`，按小鍵盤 6。**這次刻意轉身不看 Bot**，也走遠一點，確認它照樣移動、對準入口、翻越。
+3. 再用 `walk` 或 `153` 跑一次，確認 Walk 沒有變差（G2）。
 
 ## RC170：Vault／Climb 執行器與 Walk 精準步態（分析 `20261113-173054-615-bigmap-g2`）
 
@@ -68,7 +105,7 @@
 **還沒實機驗證的：** 整個 Vault／Climb 執行器，以及 Walk 精準步態。這是第一次用 Core v2 觸發引擎的 Vault／Climb。
 
 **測試方式**
-1. 安裝 DLL 後，`LogOutput.log` 應該出現 `Bot Traversal 1.0.1 loaded: V2-RC170-SPT416`。
+1. 安裝 DLL 後，`LogOutput.log` 應該出現 `Bot Traversal 1.0.1 loaded: V2-RC170-SPT416`（RC170b 起為 `V2-RC170b-SPT416`）。
 2. 在 Customs 平坦處生一隻測試 Bot，「07」選 `LastSpawned`。
 3. 「16 範圍」填 `vault`，按小鍵盤 6 開始逐條測試。Vault／Climb 約 47 條 × 3 次，估計 40～50 分鐘，可以中途停止。
 4. 再把「16」改成 `walk`，或填 `153`，確認精準步態沒有讓 Walk 變差（G2）。

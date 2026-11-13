@@ -914,6 +914,7 @@ def agents_section(events, w, out):
                          'zeroInputViolations': len(violations)}
     rc169_section(events, w, out)
     rc170_section(events, w, out)
+    rc170b_section(events, w, out)
     w('')
 
 
@@ -1152,6 +1153,34 @@ def rc170_section(events, w, out):
         res.update({'walkGaitResults': len(gaits), 'walkPrecision': len(prec), 'walkSprintAtTakeover': len(spr),
                     'walkPrecisionReleases': last.get('walkPrecisionReleases'), 'sprintReleases': last.get('sprintReleases')})
     out['rc170'] = res
+
+
+def rc170b_section(events, w, out):
+    """RC170b: Adaptive Bot Culling. A culled bot has no brain, mover, steering or animator; test bots and bots in a
+    traversal are exempt. Shows what was installed and how often ABC tried to cull a bot that was kept running."""
+    spawns = [e['payload'] or {} for e in events if e.get('eventType') == 'test.spawn' and (e['payload'] or {}).get('ok')]
+    stuck = [e['payload'] or {} for e in events if e.get('eventType') == 'test.stuck']
+    results = [e['payload'] or {} for e in events if e.get('eventType') == 'test.result']
+    vfail = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.failure' and (e['payload'] or {}).get('vault')]
+    has = [s for s in spawns if 'cullingExemption' in s]
+    if not has and not any('culling' in ((s.get('probe') or {})) for s in stuck) and not any('culling' in r for r in results):
+        return
+    w('')
+    w('### RC170b: Adaptive Bot Culling exemption, late guards')
+    last = has[-1] if has else {}
+    ce = last.get('cullingExemption')
+    w('- At the last spawn: ABC exemption %s; ABPS despawn guard %s; ORBIT exclusion %s' % (
+        'not installed (ABC absent)' if ce is None else ('installed, %s method(s), overrides ai %s / cull %s / visible %s (agent %s)' % (
+            ce.get('methods'), ce.get('ai'), ce.get('cull'), ce.get('visible'), ce.get('agent')) if ce.get('installed') else 'NOT installed'),
+        last.get('abpsDespawnGuard'), last.get('orbitExclusion')))
+    culled = [r for r in results if (r.get('culling') or {}).get('ai')]
+    w('- Test runs ABC tried to cull (kept running): %d of %d; stuck events with ABC overrides: %d of %d' % (
+        len(culled), len(results), sum(1 for s in stuck if ((s.get('probe') or {}).get('culling') or {}).get('ai')), len(stuck)))
+    vc = [f for f in vfail if ((f['vault'].get('culling') or {}).get('ai'))]
+    if vfail:
+        w('- Vault/Climb failures on a bot ABC tried to cull: %d of %d' % (len(vc), len(vfail)))
+    out['rc170b'] = {'exemption': ce, 'abpsDespawnGuard': last.get('abpsDespawnGuard'), 'orbitExclusion': last.get('orbitExclusion'),
+                     'runsCulled': len(culled), 'runs': len(results), 'vaultFailuresCulled': len(vc)}
 
 
 def _planar(a, b):

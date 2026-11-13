@@ -46,8 +46,27 @@ namespace BotTraversal.CoreV2.TestTools
             MemoryGuardInstalled = Patch(harmony, AccessTools.Method(typeof(BotMemory), "AddEnemy", new[] { typeof(IPlayer), typeof(BotGroupEnemyInfo), typeof(bool) }), nameof(MemoryAddEnemyPrefix));
             MethodBase makeEnemy = AccessTools.Method("pitTeam.Utils.Enemy:MakeEnemy", new[] { typeof(BotOwner), typeof(Player), typeof(EBotEnemyCause), typeof(bool) });
             if (makeEnemy != null) PitGuardInstalled = Patch(harmony, makeEnemy, nameof(PitMakeEnemyPrefix));
+            lateHarmony = harmony;
+            Core.Logger.Instance?.LogInfo("[BT][TestTools] test bot hostility guards: memory=" + MemoryGuardInstalled + " pitMakeEnemy=" + PitGuardInstalled + " (PIT " + (makeEnemy != null ? "present" : "absent") + ")");
+            TestBotMotionGuard.Install(harmony);
+        }
+
+        internal static bool OrbitExclusionInstalled, AbpsDespawnGuardInstalled;
+        private static Harmony lateHarmony;
+        private static bool lateDone;
+
+        /// <summary>
+        /// RC170b: ABPS (acidphantasm-botplacementsystem) and ORBIT load after Bot Traversal, so in Awake their
+        /// types were not there yet and these two patches were never installed (LogOutput: Bot Traversal loads at
+        /// line 747, ABPS at 807, ORBIT at 850). They are installed on the first raid frame instead.
+        /// </summary>
+        internal static void EnsureLateTargets()
+        {
+            if (lateDone || lateHarmony == null) return;
+            lateDone = true;
+            Harmony harmony = lateHarmony;
             MethodBase despawn = AccessTools.Method("BotPlacementSystemClient.Patches.NonWavesSpawnSystemPatch:AttemptToDespawnBot");
-            if (despawn != null) Patch(harmony, despawn, nameof(AbpsDespawnPrefix));
+            if (despawn != null) AbpsDespawnGuardInstalled = Patch(harmony, despawn, nameof(AbpsDespawnPrefix));
             // RC168: ORBIT takes over every bot its role settings allow, test bots included (RC167b raid: every
             // test bot had an ORBIT agent and walked away from Native / QB targets). Only a test bot spawned with
             // "04 ORBIT Takeover" on stays eligible.
@@ -62,11 +81,9 @@ namespace BotTraversal.CoreV2.TestTools
                 }
                 catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] ORBIT exclusion patch failed: " + e.Message); }
             }
-            Core.Logger.Instance?.LogInfo("[BT][TestTools] test bot hostility guards: memory=" + MemoryGuardInstalled + " pitMakeEnemy=" + PitGuardInstalled + " (PIT " + (makeEnemy != null ? "present" : "absent") + ")");
-            TestBotMotionGuard.Install(harmony);
+            Core.Logger.Instance?.LogInfo("[BT][TestTools] late guards: abpsDespawn=" + AbpsDespawnGuardInstalled + " (ABPS " + (despawn != null ? "present" : "absent") +
+                                          ") orbitExclusion=" + OrbitExclusionInstalled + " (ORBIT " + (orbitLayer != null ? "present" : "absent") + ")");
         }
-
-        internal static bool OrbitExclusionInstalled;
 
         private static void OrbitExcludedPostfix(BotOwner botOwner, ref bool __result)
         {

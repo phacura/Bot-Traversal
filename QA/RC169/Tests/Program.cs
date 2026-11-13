@@ -1895,10 +1895,61 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC170b-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
+}
+
+// =====================================================================================================
+// 17. RC170b (raids 20261113-203316 / 204049): F12 sweep bots stood still with a path and full input (IdlePlayerState,
+//     2.9 - 17 m from the player) and a Vault entry kept one heading for seconds. Adaptive Bot Culling ("Disable AI",
+//     "Only suppress when culled", "Disable body Animator") stops a culled bot's brain, mover, steering and animator,
+//     and it loads after Bot Traversal, as do ABPS and ORBIT, whose guards were therefore never installed.
+// =====================================================================================================
+{
+    // 17.1 the rule
+    Check(BotTraversal.CoreV2.Host.CullingPolicy.Exempt(true, false) == "test" && BotTraversal.CoreV2.Host.CullingPolicy.Exempt(true, true) == "test" &&
+          BotTraversal.CoreV2.Host.CullingPolicy.Exempt(false, true) == "agent" && BotTraversal.CoreV2.Host.CullingPolicy.Exempt(false, false) == null,
+        "RC170b: an F12 test bot, or a bot whose traversal agent holds the body, is exempt from ABC culling; every other bot keeps ABC's decision");
+
+    // 17.2 the patch: the three per-bot decisions ABC makes, only ever towards 'keep running'
+    string ce = Read("CoreV2", "Host", "CullingExemption.cs");
+    Check(ce.Contains("PluginType = \"AdaptiveBotCulling.Plugin\"") && ce.Contains("SuppressTargets = { \"ShouldSuppressAi\" }") &&
+          ce.Contains("CulledTarget = \"IsPlayerCulled\"") && ce.Contains("VisibleTarget = \"IsPlayerEffectivelyVisible\""),
+        "RC170b: ABC's ShouldSuppressAi (brain / mover), IsPlayerCulled (look sensing) and IsPlayerEffectivelyVisible (animator) are the patched decisions");
+    string sup = Method(ce, "private static void SuppressPostfix(object __0, ref bool __result)");
+    string cul = Method(ce, "private static void CulledPostfix(object __0, ref bool __result)");
+    string vis = Method(ce, "private static void VisiblePostfix(object __0, ref bool __result)");
+    Check(sup.Contains("if (!__result) return;") && sup.Contains("__result = false;") && !sup.Contains("__result = true") &&
+          cul.Contains("if (!__result) return;") && cul.Contains("__result = false;") && !cul.Contains("__result = true") &&
+          vis.Contains("if (__result) return;") && vis.Contains("__result = true;") && !vis.Contains("__result = false"),
+        "RC170b: the postfixes only lift a cull (suppress -> false, culled -> false, visible -> true), never cull a bot ABC keeps");
+    Check(ce.Contains("CullingPolicy.Exempt(test, agent)") && ce.Contains("Agent.AgentHost.HoldsBody(bot)") && ce.Contains("TestTools.TestBotRoster.IsTest(player.ProfileId)") &&
+          !Regex.IsMatch(ce, @"Patch\(plugin, ""(UpdateBotCulling|ApplyBotCullingState|EvaluateBotVisibility)"""),
+        "RC170b: exempt = test bot or agent holds the body; renderer culling (UpdateBotCulling / ApplyBotCullingState) is left to ABC");
+
+    // 17.3 late installation: mods that load after Bot Traversal are patched on the first raid frame
+    string plugin = Read("BotTraversalPlugin.cs");
+    int late = plugin.IndexOf("TestBotHostility.EnsureLateTargets();"), cull = plugin.IndexOf("Host.CullingExemption.EnsureInstalled();"), tick = plugin.IndexOf("TestTools.TestToolsHost.Tick(world);");
+    Check(late > 0 && cull > late && tick > cull && plugin.Contains("Host.CullingExemption.ResetRaid();"),
+        "RC170b: ABPS / ORBIT guards and the ABC exemption install on the first raid frame, before the test tools tick; counters reset with the raid");
+    string th = Read("CoreV2", "TestTools", "TestBotHostility.cs");
+    string install = Method(th, "internal static void Install(Harmony harmony)");
+    string lateM = Method(th, "internal static void EnsureLateTargets()");
+    Check(!install.Contains("NonWavesSpawnSystemPatch") && !install.Contains("Orbit.Brain.OrbitBrainLayer") &&
+          lateM.Contains("NonWavesSpawnSystemPatch:AttemptToDespawnBot") && lateM.Contains("Orbit.Brain.OrbitBrainLayer") && lateM.Contains("if (lateDone || lateHarmony == null) return;"),
+        "RC170b: the ABPS despawn guard and the ORBIT exclusion moved out of Awake (their types did not exist yet) into the late, once-only install");
+    Check(Method(ce, "internal static void EnsureInstalled()").Contains("if (done) return;"), "RC170b: the ABC exemption installs once");
+
+    // 17.4 telemetry (G6): test.spawn says what is installed, test.stuck / test.result / the vault trace say whether ABC tried
+    Check(Read("CoreV2", "TestTools", "TestBotSpawner.cs").Contains("cullingExemption = global::BotTraversal.CoreV2.Host.CullingExemption.Summary()") &&
+          Read("CoreV2", "TestTools", "TestBotSpawner.cs").Contains("orbitExclusion = TestBotHostility.OrbitExclusionInstalled") &&
+          Regex.Matches(Read("CoreV2", "TestTools", "TestBotTargets.cs"), @"culling = global::BotTraversal\.CoreV2\.Host\.CullingExemption\.Probe\(").Count == 2 &&
+          Read("CoreV2", "Agent", "AgentVault.cs").Contains("culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(Bot)"),
+        "RC170b: test.spawn carries the installed guards; test.stuck, test.result and the vault trace carry the per-bot ABC override counts");
+    string rt17 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt17.Contains("CullingExemption") && !rt17.Contains("AdaptiveBotCulling"), "RC170b: no feature logic in FollowerTraversalTestRuntime");
 }
 
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
@@ -1908,6 +1959,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

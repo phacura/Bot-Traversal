@@ -484,7 +484,8 @@ namespace BotTraversal.CoreV2.TestTools
                 mover = global::BotTraversal.CoreV2.Routing.BotMoverAdapter.LinkState(b), moving, ownsMover = owns, legacySkip,
                 leased = global::BotTraversal.CoreV2.Agent.MotionDriver.IsLeased(b), agent = global::BotTraversal.CoreV2.Agent.AgentHost.StateOf(b),
                 navLinks = new { complete = r.NavComplete, extraConnect = r.NavExtra, fail = r.NavFail, superFail = r.NavSuperFail, last = r.LastNav },
-                path, player, ground, navMesh = gap
+                path, player, ground, navMesh = gap,
+                culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(b) // RC170b: how often ABC wanted this bot culled
             };
         }
 
@@ -503,7 +504,8 @@ namespace BotTraversal.CoreV2.TestTools
                 linkAreas = r.LinkAreas, edges = r.Edges, // RC168: Walk links crossed or failed by the Core v2 agent
                 jumps = r.Jumps,                          // RC168d: one-tick jumps over JumpMetres (BotMover snaps)
                 unsticks = r.Unsticks,                    // RC168f: stuck watch
-                navLinkFails = new { fail = r.NavFailTotal, superFail = r.NavSuperFailTotal }
+                navLinkFails = new { fail = r.NavFailTotal, superFail = r.NavSuperFailTotal },
+                culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(r.Bot)   // RC170b
             });
             TestLinkSweep.OnRunFinished(r.Bot, outcome);   // RC169h
             if (!outcome.StartsWith("sweep", StringComparison.Ordinal))   // the sweep ends its own runs: one line per link instead

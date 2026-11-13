@@ -77,7 +77,8 @@ namespace BotTraversal.CoreV2.Agent
             stateSeconds = Math.Round(vault.StateSeconds, 2), corrections = vault.Corrections, entryBlock = vault.EntryBlock, blocks = vault.Blocks,
             forward = Math.Round(vault.Forward, 2), lateral = Math.Round(vault.Lateral, 2), heading = Math.Round(vault.Heading, 1),
             entry = vault.Injected ? EntrySample() : null, landForward = Math.Round(vault.LandForward, 2), toSettle = Math.Round(vault.LandToSettle, 2),
-            injectError = vault.InjectError, completion = vault.Completion
+            injectError = vault.InjectError, completion = vault.Completion,
+            culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(Bot)   // RC170b: did ABC try to cull this bot
         };
     }
 }
