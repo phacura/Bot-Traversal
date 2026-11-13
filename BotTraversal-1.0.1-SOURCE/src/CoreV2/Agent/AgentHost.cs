@@ -178,6 +178,19 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool IsBusy(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle;
 
+        /// <summary>
+        /// RC169h: the F12 link sweep starts every attempt fresh. This idle test bot's class cooldowns (a failure hides the
+        /// class for 30 s) and the arbiter's ladder of the last attempt are cleared. False when the agent is not idle.
+        /// </summary>
+        internal static bool ResetForSweep(BotOwner bot)
+        {
+            if (bot == null) return false;
+            FailureArbiter.EndEpisode(bot.ProfileId);
+            if (Agents.Count == 0 || !Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) || a.State != AgentState.Idle) return false;
+            for (int i = 0; i < a.CooldownUntil.Length; i++) a.CooldownUntil[i] = 0f;
+            return true;
+        }
+
         internal static void Tick(float now)
         {
             try

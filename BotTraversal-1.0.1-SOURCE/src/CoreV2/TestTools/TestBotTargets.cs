@@ -193,6 +193,7 @@ namespace BotTraversal.CoreV2.TestTools
         /// <summary>RC168: links the agent crossed (or failed) during the run, for test.result.</summary>
         internal static void NoteCrossing(BotOwner bot, int edgeId, string kind, string outcome)
         {
+            TestLinkSweep.OnCrossing(bot, edgeId, outcome);   // RC169h
             if (bot == null || !Runs.TryGetValue(bot.ProfileId ?? string.Empty, out Run r)) return;
             if (r.Edges.Count < 32) r.Edges.Add(new { edgeId, kind, outcome, at = Math.Round(Time.time - r.Tracker.StartedAt, 1) });
         }
@@ -504,7 +505,9 @@ namespace BotTraversal.CoreV2.TestTools
                 unsticks = r.Unsticks,                    // RC168f: stuck watch
                 navLinkFails = new { fail = r.NavFailTotal, superFail = r.NavSuperFailTotal }
             });
-            TestToolsHost.Notify("Test run " + outcome + ": " + r.Mode + ", " + Math.Round(now - r.Tracker.StartedAt, 0) + " s", outcome != "arrived");
+            TestLinkSweep.OnRunFinished(r.Bot, outcome);   // RC169h
+            if (!outcome.StartsWith("sweep", StringComparison.Ordinal))   // the sweep ends its own runs: one line per link instead
+                TestToolsHost.Notify("Test run " + outcome + ": " + r.Mode + ", " + Math.Round(now - r.Tracker.StartedAt, 0) + " s", outcome != "arrived");
         }
 
         /// <summary>Test bots nearest to the camera ray, or the last spawned one, or all.</summary>

@@ -115,6 +115,14 @@ namespace BotTraversal.CoreV2.Topology
             return edge != null;
         }
 
+        /// <summary>RC169h: every published edge, by id (the F12 link sweep).</summary>
+        internal static void All(List<TraversalEdge> into)
+        {
+            into.Clear();
+            foreach (var p in Links.Values) into.Add(p.Edge);
+            into.Sort((a, b) => a.Id.CompareTo(b.Id));
+        }
+
         /// <summary>Published link ids whose start is near the point (1 m).</summary>
         internal static void NearStarts(Vector3 point, List<int> into) => Near(StartCells, point, true, into);
         internal static void NearEnds(Vector3 point, List<int> into) => Near(EndCells, point, false, into);

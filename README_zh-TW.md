@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC169g
+# Bot Traversal 1.0.1 / RC169h
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC169h：** 測試工具版，Core v2 的走法沒有再改（包含 RC169g 的全部修正）。F12 測試工具新增「逐條 Link 測試」（14、15、16；預設小鍵盤 6）：讓一隻測試 Bot 依序把每一條已發布的 Walk、Drop link 各走數次，每條各自判定 pass／fail／unverified（G1 關卡），記錄 `test.sweep.*`，分析報告新增 `Link sweep`。另新增 `docs/CoreV2-VaultClimbContract_zh-TW.md`：Vault／Climb 舊核心契約對照表（RC170 的前置條件）。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
 **RC169g：** RC169f 實測修正。#153 接手後 8 次全部通過，但要排隊的 Bot 有 4 次在接手前失敗：等待點放在起點後方（牆的另一側），走回起點又是直線，被牆擋在 1.5 m 外。現在排隊、走回起點、重新接近都沿 NavMesh 路徑的轉角走；等待點優先放在 Bot 自己來的路上（和舊核心「停在來的路上」相同），而且從起點到等待點不能繞路（路徑 ≤ 直線 × 1.5 + 1 m）。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
@@ -78,4 +80,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC169g-SPT416；詳細版本 1.0.1+RC169g.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC169h-SPT416；詳細版本 1.0.1+RC169h.SPT416。

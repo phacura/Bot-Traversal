@@ -890,4 +890,4 @@ foreach(bool pending in new[]{false,true})foreach(int snapshot in new[]{0,16,26}
  Check(BotTraversal.Core.FollowerCapabilityPosturePolicy.HoldDropBoundary(pending,snapshot,active)==(pending&&snapshot>0&&snapshot==active),"floor-flicker hold belongs only to exact live builder "+pending+"/"+snapshot+"/"+active);
 
 File.WriteAllText(args[0],JsonSerializer.Serialize(new{passed=true,checks=cases.Count,cases,physicsSimulated=false,kind="production DLL decision replay; host wiring checked separately"},new JsonSerializerOptions{WriteIndented=true}));
-Console.WriteLine($"PASS {cases.Count} 1.0.1 RC169g production decision and recorded-order replay checks");
+Console.WriteLine($"PASS {cases.Count} 1.0.1 RC169h production decision and recorded-order replay checks");

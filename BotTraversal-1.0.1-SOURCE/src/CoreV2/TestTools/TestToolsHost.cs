@@ -24,6 +24,9 @@ namespace BotTraversal.CoreV2.TestTools
         internal ConfigEntry<KeyboardShortcut> LinkKey;   // RC168
         internal ConfigEntry<ForcedFailureType> ForceFailureType;   // RC169
         internal ConfigEntry<KeyboardShortcut> ForceFailureKey;     // RC169
+        internal ConfigEntry<KeyboardShortcut> SweepKey;            // RC169h
+        internal ConfigEntry<int> SweepAttempts;                    // RC169h
+        internal ConfigEntry<string> SweepEdges;                    // RC169h
     }
 
     /// <summary>
@@ -100,6 +103,7 @@ namespace BotTraversal.CoreV2.TestTools
             TestBotSpawner.Reset();
             TestBotTargets.Reset();
             TestBotHostility.ResetRaid();
+            TestLinkSweep.Reset();     // RC169h
             TestFailureInjector.Reset();
             TestBodySpacing.Reset();   // RC169b
             clientNoticeShown = false;
@@ -132,6 +136,8 @@ namespace BotTraversal.CoreV2.TestTools
                 if (Options.ClearKey.Value.IsDown()) OnClearKey();
                 if (Options.LinkKey != null && Options.LinkKey.Value.IsDown()) OnLinkKey(world);
                 if (Options.ForceFailureKey != null && Options.ForceFailureKey.Value.IsDown()) OnForceFailureKey();
+                if (Options.SweepKey != null && Options.SweepKey.Value.IsDown()) OnSweepKey();
+                TestLinkSweep.Tick(now);   // RC169h
                 TestBotSpawner.Tick(Time.unscaledTime);
                 TestBotTargets.Tick(now);
                 TestBotHostility.Sweep(world, now);   // RC168b: PIT writes enemy records around AddEnemy
@@ -202,6 +208,13 @@ namespace BotTraversal.CoreV2.TestTools
             return global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Disabled
                 ? "disabled: " + global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.DisabledReason
                 : "Core v2 links need PIT followers in the raid";
+        }
+
+        /// <summary>RC169h: start or stop the per-link sweep with the test bot the 07 Apply To option picks.</summary>
+        private static void OnSweepKey()
+        {
+            TestBotTargets.Select(Options.ApplyTo.Value, CurrentCamera(), Selected);
+            TestLinkSweep.Toggle(Selected);
         }
 
         private static void OnClearKey()

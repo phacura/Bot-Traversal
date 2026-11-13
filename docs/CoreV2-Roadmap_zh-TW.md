@@ -267,20 +267,25 @@
 - 記錄：`v2.agent.waitSpot` 的 `source`／`refused`／`route`、`v2.agent.admitted` 的 `route`、`v2.agent.failure` 的 `approach`、`v2.agent.summary` 的等待點來源與路徑計數；分析報告 `RC169g wait spots`。
 - 品質：契約對照表補上「排隊與接近」；新增 G8（lane 外的移動一律沿 NavMesh 轉角）；模擬要涵蓋每一種進入 Execute 的路徑。
 
+**RC169h（測試工具版，Core v2 走法不變）：**
+
+- F12 逐條 Link 測試（`LinkSweepPolicy` 純規則、`TestLinkSweep` 主機端；選項 14 快捷鍵、15 次數、16 範圍）：一隻測試 Bot 傳送到入口側的起點（沿軸線後方 7／5／3.5 m 或入口周圍 5 m 的四點；須 `WaitSpotPlanner.Reach`、不壓別的身體），以原生目標送到出口後方 3 m，確認路徑經過該 link，由 `NoteCrossing` 讀結果；每次嘗試前 `AgentHost.ResetForSweep`。只測 Walk、Drop。事件 `test.sweep.start／attempt／edge／done`，分析報告 `Link sweep`。
+- Vault／Climb 舊核心契約對照表（G4）完成：`CoreV2-VaultClimbContract_zh-TW.md`。
+
 ---
 
 ## RC170：Vault／Climb 執行器
 
 **前置條件（RC169f 品質檢驗新增）：**
-1. RC169g 實機通過 G1、G2（#153 含排隊 ≥ 90%，對照表沒有 WORSE）；未通過先出 RC169h。（RC169f 實測：#153 8/12，G1 未通過，所以出了 RC169g。）
-2. 動工前完成 Vault／Climb 的舊核心契約對照表（G4）：`NativeVaultParameters`、`MotionSamples`、`ObstacleFingerprint`、`EgressSamples`、`ApproachSpeed`／`ApproachMode`、對位容許值、起步前檢查，逐項標明移植／取代／不做。
-3. 「逐條驗收」測試工具（F12）：測試 Bot 自動依序走過每一條發布的 link（雙向、每條 3 次），結果填入 G1。可另開 session 以 Sonnet 5.5／high 製作。
+1. RC169g 實機通過 G1、G2（#153 含排隊 ≥ 90%，對照表沒有 WORSE）；未通過先出 RC169i。（RC169f 實測：#153 8/12，G1 未通過，所以出了 RC169g。）
+2. ~~動工前完成 Vault／Climb 的舊核心契約對照表（G4）~~ **RC169h 已完成：** `CoreV2-VaultClimbContract_zh-TW.md`。RC170 第一步要補讀表中標「待確認」的函式，並以測試 Bot 量 `MotionDriver` 進入 Run 狀態的輸入。
+3. ~~「逐條驗收」測試工具~~ **RC169h 已完成**（F12 14／15／16，見上）。RC170 完成後把 `LinkSweepPolicy.Executable` 納入 Vault／Climb 類別（入口起點改為 `RawStart` 前方的接近點），RC170 的驗收直接用它的結果。
 4. 對照表出現 Drop 類較差時，`DropExecutor` 比照 Walk 補上入口關卡。
 
 | 項目 | 內容 |
 |---|---|
-| 新增 | `VaultClimbExecutor`：以引擎原生的 Vault／Climb 動作執行，參數來自學習資料的 `NativeVaultParameters`、接近速度與姿勢；開始前用引擎自己的偵測確認可行。 |
-| 參考 | 舊核心已驗證的呼叫順序（`MovementContextTryVaulting`、`PlayerAnimatorSetDoVault`、`PlayerAnimatorSetDoClimb`、狀態變更訂閱）。只參考做法與參數，不搬動舊的規則。 |
+| 新增 | `VaultClimbExecutor`：先走到 `RawStart` 並對位（Vault ≤ 8°、Climb ≤ 12°、0.55 m 內），再把學到的 `NativeVaultParameters`（高度、長度、後方比例、前進速度）寫進動畫器並設定 `DoVault`／`DoClimb`，一次性，之後把身體交給引擎動作。規格見 `CoreV2-VaultClimbContract_zh-TW.md` 第 5 節。 |
+| 參考 | 舊核心已驗證的呼叫順序（寫動畫器參數 → `DoVault`／`DoClimb` → 發布網路事件；**不**經過 `TryVaulting`，它回傳 true 就代表動作已開始，不能當無副作用的檢查）。輔助重播、原生跳躍後備、前跳後備不搬。 |
 | 風險 | 這一類動作最依賴接近速度與對位。對位不達標時回報「沒嘗試的失敗」，由仲裁者重新接近，不硬做。 |
 
 **驗收：** Vault、Climb 各通過 ≥ 15 次，成功率 ≥ 95%；其餘同 RC168。

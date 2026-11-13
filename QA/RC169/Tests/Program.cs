@@ -1479,12 +1479,147 @@ string Method(string text, string signature)
     Check(!runtime.Contains("NavRoute") && !runtime.Contains("ArrivalSpot"), "RC169g: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 15. RC169h: the F12 per-link sweep (G1 needs the result of each link on its own; nine raids of hand-sent targets
+//     reached 11 of about 100 published links). Pure rules, a simulated sweep, and static pins.
+// =====================================================================================================
+{
+    // 15.1 which links
+    Check(LinkSweepPolicy.ParseFilter("").All && LinkSweepPolicy.ParseFilter("  ALL ").All && LinkSweepPolicy.ParseFilter(null).All, "RC169h: an empty or 'all' filter tests every link");
+    var fl = LinkSweepPolicy.ParseFilter("#153, 159;203 150-152 drop");
+    Check(!fl.All && fl.Ids.SetEquals(new[] { 153, 159, 203 }) && fl.Ranges.Count == 1 && fl.ClassMask == (1 << 1),
+        "RC169h: the filter reads ids (with or without #), ranges and class names separated by commas, semicolons or spaces");
+    Check(LinkSweepPolicy.Matches(fl, 153, 0) && LinkSweepPolicy.Matches(fl, 151, 0) && LinkSweepPolicy.Matches(fl, 41, 1) && !LinkSweepPolicy.Matches(fl, 41, 0) && LinkSweepPolicy.Matches(null, 5, 3),
+        "RC169h: a link matches by id, range or class");
+    var junk = LinkSweepPolicy.ParseFilter("abc,7-x,,climb");
+    Check(junk.Ids.Count == 0 && junk.Ranges.Count == 0 && junk.ClassMask == (1 << 2), "RC169h: unreadable filter words are ignored");
+    Check(LinkSweepPolicy.Executable(0) && LinkSweepPolicy.Executable(1) && !LinkSweepPolicy.Executable(2) && !LinkSweepPolicy.Executable(3),
+        "RC169h: Walk and Drop are testable; Vault/Climb (RC170) and Jump (RC171) have no executor yet");
+
+    // 15.2 start and target points
+    float Dot(float ax, float az, float bx, float bz) => ax * bx + az * bz;
+    LinkSweepPolicy.StartOffset(0, 0f, 2f, out float s0x, out float s0z);
+    LinkSweepPolicy.StartOffset(2, 0f, 2f, out float s2x, out float s2z);
+    Check(Math.Abs(s0x) < 1e-3f && Math.Abs(s0z + 7f) < 1e-3f && Math.Abs(s2z + 3.5f) < 1e-3f && Math.Abs(s2x) < 1e-3f,
+        "RC169h: the first start points are 7, 5 and 3.5 m straight back along the link axis");
+    bool allEntrySide = true; var seen = new HashSet<string>();
+    for (int k = 0; k < LinkSweepPolicy.StartCandidateCount; k++)
+    {
+        LinkSweepPolicy.StartOffset(k, 0.6f, 0.8f, out float dx, out float dz);
+        if (Dot(dx, dz, 0.6f, 0.8f) > 0.02f) allEntrySide = false;
+        seen.Add(Math.Round(dx, 2) + "," + Math.Round(dz, 2));
+    }
+    Check(LinkSweepPolicy.StartCandidateCount == 7 && allEntrySide && seen.Count == 7,
+        "RC169h: seven distinct start points, every one on the entry side of the link (never past the staging point)");
+    LinkSweepPolicy.StartOffset(5, 0f, 1f, out float rx, out float rz);
+    Check(Math.Abs(Math.Sqrt(rx * rx + rz * rz) - LinkSweepPolicy.RingMetres) < 1e-3, "RC169h: the ring start points are 5 m from the staging point");
+    LinkSweepPolicy.StartOffset(0, 0f, 0f, out float zx, out float zz);
+    Check(!float.IsNaN(zx) && !float.IsNaN(zz), "RC169h: a link with no axis still gets a start point");
+    LinkSweepPolicy.TargetOffset(0, 1f, 0f, out float t0x, out _); LinkSweepPolicy.TargetOffset(3, 1f, 0f, out float t3x, out _);
+    Check(Math.Abs(t0x - 3f) < 1e-3f && Math.Abs(t3x - 0.5f) < 1e-3f && LinkSweepPolicy.TargetCandidateCount == 4, "RC169h: targets are 3, 2, 1 and 0.5 m past the settle point along the axis");
+
+    // 15.3 nearest-first order
+    var ox = new float[] { 100f, 1f, 50f, 3f }; var oz = new float[] { 0f, 0f, 0f, 0f };
+    int[] ord = LinkSweepPolicy.OrderNearest(ox, oz, 0f, 0f);
+    Check(ord.SequenceEqual(new[] { 1, 3, 2, 0 }), "RC169h: links are swept nearest first from the bot, each next one nearest to the last");
+    var rnd = new Random(7);
+    for (int round = 0; round < 50; round++)
+    {
+        int n = rnd.Next(1, 40);
+        var xs2 = new float[n]; var zs2 = new float[n];
+        for (int i = 0; i < n; i++) { xs2[i] = (float)rnd.NextDouble() * 300f; zs2[i] = (float)rnd.NextDouble() * 300f; }
+        int[] o = LinkSweepPolicy.OrderNearest(xs2, zs2, 150f, 150f);
+        Must(o.Length == n && o.Distinct().Count() == n && o.All(i => i >= 0 && i < n), () => "the order is a permutation of the links");
+    }
+    Check(true, "RC169h: the order is a permutation of the links (50 random sets)");
+
+    // 15.4 the book
+    LinkSweepPolicy.SweepBook MakeBook(int attempts, params int[] ids) => new LinkSweepPolicy.SweepBook(ids, ids.Select(_ => 0).ToArray(), attempts);
+    var b1 = MakeBook(3, 10, 11, 12, 13);
+    // 10: three crossings -> pass; 11: two crossings and a failure -> fail; 12: crossings and one link-not-used -> unverified; 13: one failure then giveup is not needed
+    void Run(LinkSweepPolicy.SweepBook book, params SweepOutcome[] outcomes)
+    {
+        foreach (var o in outcomes) { Must(book.Next(out _, out _), () => "an attempt is due"); book.Record(o, o == SweepOutcome.Crossed ? null : o.ToString(), 2f); }
+    }
+    Run(b1, SweepOutcome.Crossed, SweepOutcome.Crossed, SweepOutcome.Crossed);
+    Run(b1, SweepOutcome.Crossed, SweepOutcome.Crossed, SweepOutcome.Failed);
+    Run(b1, SweepOutcome.Crossed, SweepOutcome.Crossed, SweepOutcome.LinkNotUsed);
+    Run(b1, SweepOutcome.Failed, SweepOutcome.Partial, SweepOutcome.Crossed);
+    var v1 = b1.Verdicts();
+    Check(b1.Edges[0].Verdict() == "pass" && b1.Edges[1].Verdict() == "fail" && b1.Edges[2].Verdict() == "unverified" && b1.Edges[3].Verdict() == "fail" && b1.Complete && b1.Done == 4,
+        "RC169h: G1 per link - 3 of 3 passes; 2 of 3 (67 %) fails; 2 counted attempts and a link-not-used is unverified; a failure under 90 % fails (verdicts " + v1["pass"] + "/" + v1["fail"] + "/" + v1["unverified"] + ")");
+    var b2 = MakeBook(10, 1);
+    Run(b2, Enumerable.Repeat(SweepOutcome.Crossed, 9).Concat(new[] { SweepOutcome.Failed }).ToArray());
+    Check(Math.Abs(b2.Edges[0].Rate - 0.9f) < 1e-4f && b2.Edges[0].Verdict() == "pass" && b2.Edges[0].Counted == 10, "RC169h: 9 of 10 meets the 90 % gate exactly");
+    var b3 = MakeBook(3, 1);
+    Run(b3, SweepOutcome.Crossed, SweepOutcome.Partial);
+    Check(b3.Edges[0].Counted == 2 && b3.Edges[0].Verdict() == "unverified" && b3.Edges[0].Partial == 1, "RC169h: a partial counts as a pass but two attempts are still too few for G1");
+    var b4 = MakeBook(5, 7, 8);
+    Run(b4, SweepOutcome.Unrouted, SweepOutcome.LinkNotUsed, SweepOutcome.Unrouted);
+    Check(b4.Edges[0].GivenUp && b4.Edges[0].GiveUpReason == "noRouteUsesLink" && b4.Edges[0].Started == 3 && b4.Next(out var nx, out int na) && nx.Id == 8 && na == 1 && b4.Edges[0].Verdict() == "unverified",
+        "RC169h: three attempts in a row that never used the link give the link up (unverified, with the reason) and the sweep moves on");
+    var b5 = MakeBook(5, 7);
+    Run(b5, SweepOutcome.LinkNotUsed, SweepOutcome.Crossed, SweepOutcome.LinkNotUsed, SweepOutcome.LinkNotUsed);
+    Check(!b5.Edges[0].GivenUp && b5.Edges[0].UnusedInARow == 2, "RC169h: a crossing resets the count of attempts that did not use the link");
+    var b6 = MakeBook(3, 5, 6);
+    b6.Next(out _, out _); b6.GiveUp("revoked");
+    Check(b6.Next(out var n6, out int a6) && n6.Id == 6 && a6 == 1 && b6.Edges[0].GiveUpReason == "revoked", "RC169h: a revoked link is skipped at once");
+    Check(new LinkSweepPolicy.SweepBook(new[] { 1 }, new[] { 0 }, 99).Edges[0].Wanted == LinkSweepPolicy.MaxAttempts && new LinkSweepPolicy.SweepBook(new[] { 1 }, new[] { 0 }, 0).Edges[0].Wanted == LinkSweepPolicy.MinAttempts,
+        "RC169h: attempts per link are bounded to 1..10");
+
+    // 15.5 simulated sweep: 40 links, random outcomes; every link ends, no link gets more attempts than asked
+    var bigRnd = new Random(11);
+    var ids40 = Enumerable.Range(100, 40).ToArray();
+    var big = new LinkSweepPolicy.SweepBook(ids40, ids40.Select(i => i % 2).ToArray(), 3);
+    int attemptsMade = 0;
+    while (big.Next(out var be, out int bn))
+    {
+        Must(bn == be.Started + 1 && bn <= be.Wanted && !be.Finished, () => "attempt numbers run 1.." + be.Wanted);
+        int roll = bigRnd.Next(100);
+        big.Record(roll < 70 ? SweepOutcome.Crossed : roll < 80 ? SweepOutcome.Partial : roll < 90 ? SweepOutcome.Failed : roll < 95 ? SweepOutcome.LinkNotUsed : SweepOutcome.Unrouted, "sim", 3f);
+        Must(++attemptsMade <= 40 * 3, () => "no more attempts than links x attempts");
+    }
+    var vbig = big.Verdicts();
+    Check(big.Complete && big.Done == 40 && vbig.Values.Sum() == 40 && big.Edges.All(e => e.Started <= e.Wanted),
+        "RC169h: a simulated sweep of 40 links ends with every link finished (" + attemptsMade + " attempts: " + vbig["pass"] + " pass, " + vbig["fail"] + " fail, " + vbig["unverified"] + " unverified)");
+
+    // 15.6 static pins
+    string sweep = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
+    string host = Read("CoreV2", "TestTools", "TestToolsHost.cs");
+    string targets = Read("CoreV2", "TestTools", "TestBotTargets.cs");
+    string agentHost = Read("CoreV2", "Agent", "AgentHost.cs");
+    string plugin = Read("BotTraversalPlugin.cs");
+    Check(sweep.Contains("TestBotRoster.IsTest(b)") && sweep.Contains("!TestBotRoster.IsTest(bot)") && Regex.Matches(sweep, @"\.Teleport\(").Count == 1 &&
+          Regex.IsMatch(Method(sweep, "private static bool PlaceNext(TraversalEdge edge, float now)"), @"bot\.Mover\.Teleport\(free\)"),
+        "RC169h: the sweep moves only test bots, and only its own placement teleports (one call, on a point free of other bodies)");
+    Check(sweep.Contains("LinkSweepPolicy.Executable((int)e.Class)") && sweep.Contains("notTestable = skipped"),
+        "RC169h: links without an executor are listed as not testable, not swept");
+    Check(Method(sweep, "private static void TickBetween(float now)").Contains("AgentHost.ResetForSweep(bot);") &&
+          Method(agentHost, "internal static bool ResetForSweep(BotOwner bot)").Contains("FailureArbiter.EndEpisode(bot.ProfileId);") &&
+          Method(agentHost, "internal static bool ResetForSweep(BotOwner bot)").Contains("a.CooldownUntil[i] = 0f;"),
+        "RC169h: every attempt starts without the class cooldown or arbiter ladder of the last one");
+    Check(Method(sweep, "private static void TickPlacing(float now)").Contains("RouteScratch.Contains(current.Id)") && Method(sweep, "private static void TickPlacing(float now)").Contains("TestBotTargets.RouteLinks(bot, RouteScratch);"),
+        "RC169h: an attempt counts only when the issued route uses the link (else the next start point; none left: unrouted, unverified)");
+    Check(targets.Contains("TestLinkSweep.OnCrossing(bot, edgeId, outcome);") && targets.Contains("TestLinkSweep.OnRunFinished(r.Bot, outcome);") && targets.Contains("outcome.StartsWith(\"sweep\""),
+        "RC169h: the sweep reads the agent's crossing notes and the run's end; its own run ends make no on-screen line");
+    Check(host.Contains("TestLinkSweep.Tick(now);") && host.Contains("TestLinkSweep.Reset();") && host.Contains("TestLinkSweep.Toggle(Selected);") && host.Contains("Options.SweepKey.Value.IsDown()"),
+        "RC169h: the hotkey toggles the sweep; the host ticks and resets it");
+    Check(plugin.Contains("t.SweepKey = Config.Bind(section") && plugin.Contains("t.SweepAttempts = Config.Bind(section") && plugin.Contains("t.SweepEdges = Config.Bind(section") && plugin.Contains("new AcceptableValueRange<int>(1, 10)"),
+        "RC169h: F12 14 (hotkey), 15 (attempts 1..10) and 16 (links) are bound");
+    foreach (string ev in new[] { "test.sweep.start", "test.sweep.attempt", "test.sweep.edge", "test.sweep.done" })
+        Check(sweep.Contains("\"" + ev + "\""), "RC169h: the sweep writes " + ev);
+    Check(!sweep.Contains("MotionDriver") && !sweep.Contains("Bot.Move(") && !sweep.Contains("GoToPoint"), "RC169h: the sweep never drives a body itself: it places, sends the ordinary target and counts");
+    string runtimeText = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!runtimeText.Contains("TestLinkSweep") && !runtimeText.Contains("LinkSweepPolicy"), "RC169h: no feature logic in FollowerTraversalTestRuntime");
+    Check(Read("CoreV2", "Topology", "PrivateLinkPublisher.cs").Contains("internal static void All(List<TraversalEdge> into)"), "RC169h: the publisher lists every published edge by id");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
     passed = true, checks = checks.Count, ladderSequences = sequences, ladderWorstSeconds = Math.Round(worst, 3), ladderWorstPath = worstPath,
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

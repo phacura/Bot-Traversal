@@ -258,6 +258,7 @@ def analyze(parts, source):
     links_section(events, w, out)
     agents_section(events, w, out)
     parity_section(events, w, out)
+    sweep_section(events, w, out)
 
     # RC159 stalls
     stalls = [e for e in events if e.get('eventType') == 'motion.stall']
@@ -1180,6 +1181,56 @@ def parity_section(events, w, out):
             '**WORSE**' if r['worse'] else 'ok', ', '.join('%s %d' % kv for kv in r['v2Reasons'].items()) or '-'))
     w('')
     out['parity'] = {'passages': len(rows), 'worse': [r['v2'] for r in rows if r['worse']], 'rows': rows}
+
+
+def sweep_section(events, w, out):
+    """RC169h: the F12 per-link sweep. One test bot, every published Walk / Drop link several times, each link on its own (G1)."""
+    starts = [e for e in events if e.get('eventType') == 'test.sweep.start']
+    if not starts:
+        return
+    attempts = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.attempt']
+    edges = {}
+    for e in events:
+        if e.get('eventType') == 'test.sweep.edge':
+            p = e['payload'] or {}
+            edges[p.get('id')] = p
+    done = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.done']
+    w('## Link sweep (RC169h)')
+    for s_ev in starts:
+        p = s_ev['payload'] or {}
+        w('- Sweep started at %s s: %s links x %s attempts, filter "%s", not testable (no executor yet): %s' % (
+            fmt(s_ev.get('raidTime')), p.get('planned'), p.get('attempts'), p.get('filter') or 'all', p.get('notTestable') or 'none'))
+    by_edge = collections.defaultdict(list)
+    for a in attempts:
+        by_edge[a.get('edgeId')].append(a)
+    verdicts = collections.Counter(x.get('verdict') for x in edges.values())
+    planned = sum((s_ev['payload'] or {}).get('planned') or 0 for s_ev in starts)
+    if done:
+        d = done[-1]
+        w('- Ended (%s) after %s s: %s of %s links finished: **%s pass, %s fail, %s unverified** (G1: >= 3 counted attempts and >= 90%% each)' % (
+            d.get('reason'), d.get('seconds'), d.get('finished'), d.get('links'), d.get('pass'), d.get('fail'), d.get('unverified')))
+        for cls, v in (d.get('perClass') or {}).items():
+            w('  - %s: %s pass, %s fail, %s unverified' % (cls, v.get('pass'), v.get('fail'), v.get('unverified')))
+    else:
+        w('- The sweep did not finish (no test.sweep.done): %d of %s links have a result; %s' % (
+            len(edges), planned, ', '.join('%s %d' % kv for kv in verdicts.most_common()) or 'none'))
+    outcomes = collections.Counter(a.get('outcome') for a in attempts)
+    w('- Attempts: %d (%s)' % (len(attempts), ', '.join('%s %d' % kv for kv in outcomes.most_common())))
+    ks = collections.Counter(a.get('startCandidate') for a in attempts)
+    w('- Start point used (0-2 straight back 7 / 5 / 3.5 m, 3-6 around the staging point at 5 m): %s' % ', '.join('k%s %d' % kv for kv in sorted(ks.items(), key=lambda kv: str(kv[0]))))
+    bad = [x for x in edges.values() if x.get('verdict') != 'pass']
+    if bad:
+        w('')
+        w('| link | class | verdict | crossed | partial | failed | link not used | unrouted | median s | why |')
+        w('|---|---|---|---:|---:|---:|---:|---:|---:|---|')
+        for x in sorted(bad, key=lambda x: (x.get('verdict') != 'fail', str(x.get('id')))):
+            secs = [a.get('seconds') for a in by_edge.get(x.get('id'), []) if a.get('outcome') in ('Crossed', 'Partial') and a.get('seconds') is not None]
+            w('| #%s | %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
+                x.get('id'), x.get('cls'), '**%s**' % x.get('verdict') if x.get('verdict') == 'fail' else x.get('verdict'), x.get('crossed'), x.get('partial'),
+                x.get('failed'), x.get('notUsed'), x.get('unrouted'), fmt(pct(secs, 0.5)), '; '.join(map(str, (x.get('reasons') or [])[:3])) or x.get('giveUp') or '-'))
+        w('')
+    out['sweep'] = {'planned': planned, 'results': len(edges), 'verdicts': dict(verdicts), 'attempts': len(attempts),
+                    'finished': bool(done), 'failing': sorted(x.get('id') for x in edges.values() if x.get('verdict') == 'fail')}
 
 
 def attribution_key(a):

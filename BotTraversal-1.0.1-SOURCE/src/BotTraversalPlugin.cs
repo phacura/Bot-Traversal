@@ -40,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC169g-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC169h-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -133,6 +133,13 @@ namespace BotTraversal
                 F12("RC169: the failure the 13 hotkey arms. Cycle walks through every type. Attempted types (ExecuteStalled, EngineRejected, OffCourse, FellShort, LandingInvalid) fire during the crossing; no-attempt types (ApproachStalled, QueueTimeout, BodyBlocked) fire at the takeover. The failure arbiter then handles it like a real failure (v2.arbiter.decision / v2.arbiter.result).", "12 Forced Failure Type", -12));
             t.ForceFailureKey = Config.Bind(section, "13 強制失敗快捷鍵", new KeyboardShortcut(KeyCode.Keypad4),
                 F12("RC169: each press arms one forced failure (12) for the next Core v2 test-bot attempt. Used to check that every failure reaches a definite result within 8 s.", "13 Forced Failure Hotkey", -13));
+            t.SweepKey = Config.Bind(section, "14 逐條Link測試快捷鍵", new KeyboardShortcut(KeyCode.Keypad6),
+                F12("RC169h: starts (or stops) the per-link sweep: the test bot picked by 07 is placed on the entry side of every published Walk and Drop link in turn (nearest first), sent past the end with the Native target call, and the result of each link is counted on its own (test.sweep.* events, analyzer 'Link sweep'). Teleports the test bot only. Vault, Climb and Jump links have no executor yet and are listed as not testable.", "14 Link Sweep Hotkey", -14));
+            t.SweepAttempts = Config.Bind(section, "15 逐條Link測試次數", 3,
+                new ConfigDescription("RC169h: attempts per link in the sweep (the G1 gate needs at least 3).", new AcceptableValueRange<int>(1, 10),
+                    new ConfigurationManagerAttributes { DispName = "15 Link Sweep Attempts", Order = -15 }));
+            t.SweepEdges = Config.Bind(section, "16 逐條Link測試範圍", "",
+                F12("RC169h: which links the sweep tests. Empty or 'all': every published Walk and Drop link. Otherwise ids ('153,159'), ranges ('150-160') and class names (walk, drop), separated by commas.", "16 Link Sweep Links", -16));
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)
