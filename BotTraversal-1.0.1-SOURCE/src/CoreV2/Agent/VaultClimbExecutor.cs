@@ -1,0 +1,315 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using EFT;
+using UnityEngine;
+using UnityEngine.AI;
+using BotTraversal.CoreV2.Knowledge;
+
+namespace BotTraversal.CoreV2.Agent
+{
+    /// <summary>
+    /// RC170 Vault / Climb executor (docs/CoreV2-VaultClimbContract_zh-TW.md section 5). Ported from the legacy native
+    /// obstacle executor: walk along the travel line into the learned raw start (back to the run-in point first when
+    /// the body is too close, past it or off the line), acquire the entry by the legacy tolerances (VaultClimbPolicy),
+    /// then start EFT's own action once with the learned NativeVaultParameters (MotionDriver.InjectVault, no
+    /// TryVaulting), write nothing while EFT moves the body, wait for a stable landing and walk on to the settle point.
+    /// Not ported: assisted replay of the demonstration, the native-jump and forward-hop fallbacks (contract section 4).
+    /// Like the other executors it reports a direction (and a speed cap); the agent writes through MotionDriver.
+    /// </summary>
+    internal sealed class VaultClimbExecutor
+    {
+        private Vector3 rawStart, rawEnd, dir, staging, settle, leadIn;
+        private VaultData data;
+        private bool climb;
+        private float lateralTolerance, length;
+        private float phaseStartedAt, entryStartedAt, entryBudget, lastProgressAt, bestForward, runInForward0, stableSince = -1f;
+        private float injectedAt, stateSince, landingSince = -1f, groundedStableSince = -1f, bodyBest, bodyProgressAt, settleBest, settleProgressAt;
+        private bool bodyMoved;
+        private Vector3 triggerPos;
+
+        internal VaultPhase Phase;
+        internal bool Climb => climb;
+        internal bool Injected, SawState, InjectNow;
+        internal int Corrections;
+        internal string FailureReason, Completion, EntryBlock, StateName, InjectError;
+        internal readonly Dictionary<string, int> Blocks = new Dictionary<string, int>();
+        internal float Along, Lateral, Forward, Heading;
+        internal float LateralTolerance => lateralTolerance;
+        internal float SpeedCap = float.NaN;
+        // entry sample at the injection (G6; legacy learningV365ActuatorExecutionAlignmentSample)
+        internal float AtDistance, AtForward, AtLateral, AtHeading, AtSpeed, AtGain;
+        internal string AtState;
+        internal bool AtSprinting;
+        internal float StateSeconds, LandForward, LandToSettle = -1f;
+        // obstacle check before the run-in (new, log only): what a sweep along the travel line hits
+        internal string ObstacleHit;
+        internal bool ObstacleMatches;
+        internal float ObstacleAt = -1f;
+
+        internal float Length => length;
+        internal Vector3 Direction => dir;
+        internal Vector3 RawStart => rawStart;
+        /// <summary>Progress for the arbiter's body side: 0 until something was injected (the body is on the entry side).</summary>
+        internal float Fraction => !Injected || length < 1e-3f ? 0f : Mathf.Clamp01(Along / length);
+        /// <summary>The engine action may own the body: no input, no forced test failure.</summary>
+        internal bool NativeActive => Phase == VaultPhase.Injected || Phase == VaultPhase.InState || Phase == VaultPhase.Landing;
+
+        internal bool Begin(TraversalEdge edge, Vector3 stagingPoint, Vector3 settlePoint, Player player, float now)
+        {
+            data = edge?.Vault;
+            staging = stagingPoint; settle = settlePoint;
+            FailureReason = null; Completion = null; EntryBlock = null; StateName = null; InjectError = null;
+            Blocks.Clear();
+            Injected = SawState = InjectNow = false; bodyMoved = false;
+            Corrections = 0; SpeedCap = float.NaN; StateSeconds = 0f; LandToSettle = -1f;
+            ObstacleHit = null; ObstacleMatches = false; ObstacleAt = -1f;
+            Vector3 pos = player.Position;
+            length = Planar(staging, settle);
+            if (data == null || !VaultClimbPolicy.ParametersValid(data.Height, data.Length))
+            {
+                FailureReason = "vaultParametersInvalid";
+                Phase = VaultPhase.RunIn;
+                return false;
+            }
+            climb = data.Climb;
+            rawStart = U(data.RawStart); rawEnd = U(data.RawEnd);
+            dir = rawEnd - rawStart; dir.y = 0f;
+            if (dir.sqrMagnitude < 0.09f) { dir = settle - staging; dir.y = 0f; }
+            dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
+            float half = VaultClimbPolicy.HalfWidth(data.ObstacleSize.X, data.ObstacleSize.Z, dir.x, dir.z);
+            lateralTolerance = VaultClimbPolicy.LateralTolerance(climb, half);
+            leadIn = rawStart - dir * VaultClimbPolicy.LeadInMetres;
+            // only the height comes from the NavMesh: a sampled point off the line would start the run-in off it, and the
+            // staging point (about the raw start itself) leaves no room to run in
+            if (NavMesh.SamplePosition(leadIn, out NavMeshHit hit, 0.6f, NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask)) leadIn.y = hit.position.y;
+            entryStartedAt = now;
+            Measure(pos);
+            entryBudget = VaultClimbPolicy.EntryBudget(Planar(pos, leadIn));
+            Enter(VaultClimbPolicy.NeedsLeadIn(Forward, Lateral) ? VaultPhase.LeadIn : VaultPhase.RunIn, pos, now);
+            CheckObstacle(player);
+            return true;
+        }
+
+        private void Enter(VaultPhase p, Vector3 pos, float now)
+        {
+            Phase = p;
+            phaseStartedAt = now; lastProgressAt = now; stableSince = -1f;
+            bestForward = Forward;
+            runInForward0 = Forward;
+            if (p == VaultPhase.LeadIn) bestForward = -Planar(pos, leadIn);   // progress: the distance to the run-in point falls
+        }
+
+        /// <summary>Where the body is relative to the raw start and the travel line.</summary>
+        private void Measure(Vector3 pos)
+        {
+            Vector3 r = pos - rawStart; r.y = 0f;
+            Forward = Vector3.Dot(r, dir);
+            Lateral = Vector3.Dot(r, new Vector3(-dir.z, 0f, dir.x));
+            Vector3 s = pos - staging; s.y = 0f;
+            Along = Vector3.Dot(s, length > 1e-3f ? (settle - staging).normalized : dir);
+        }
+
+        /// <summary>One frame. Running with a direction (or zero while the engine action owns the body), Completed or Failed.</summary>
+        internal ExecutorStatus Tick(BotOwner bot, Player player, float now, bool blockedByBody, out Vector3 direction)
+        {
+            direction = Vector3.zero;
+            InjectNow = false;
+            SpeedCap = float.NaN;
+            if (FailureReason != null) return ExecutorStatus.Failed;
+            Vector3 pos = player.Position;
+            Measure(pos);
+            MovementContext mc = player.MovementContext;
+            bool grounded = mc != null && mc.IsGrounded;
+            EPlayerState state = player.CurrentStateName;
+            Vector3 fwd = mc != null ? mc.PlayerRealForward : player.LookDirection; fwd.y = 0f;
+            Heading = fwd.sqrMagnitude > 1e-4f ? Vector3.Angle(fwd.normalized, dir) : 180f;
+            switch (Phase)
+            {
+                case VaultPhase.LeadIn:
+                {
+                    if (EntryTimedOut(now)) return Fail("vaultEntryNotAcquired", "entryTimeout");
+                    float d = Planar(pos, leadIn);
+                    if (-d >= bestForward + VaultClimbPolicy.ProgressEpsilon) { bestForward = -d; lastProgressAt = now; }
+                    if (d <= VaultClimbPolicy.LeadInArriveMetres || (!VaultClimbPolicy.NeedsLeadIn(Forward, Lateral) && Forward <= -VaultClimbPolicy.LeadInMetres + 0.3f))
+                    {
+                        Enter(VaultPhase.RunIn, pos, now);
+                        return ExecutorStatus.Running;
+                    }
+                    if (now - lastProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : VaultClimbPolicy.EntryNoProgressSeconds))
+                        return Fail("vaultEntryNotAcquired", "leadInStalled");
+                    direction = leadIn - pos; direction.y = 0f;
+                    SpeedCap = VaultClimbPolicy.UnalignedSpeed;
+                    return ExecutorStatus.Running;
+                }
+                case VaultPhase.RunIn:
+                {
+                    if (EntryTimedOut(now)) return Fail("vaultEntryNotAcquired", "entryTimeout");
+                    var e = new VaultClimbPolicy.Entry
+                    {
+                        Distance = Planar(pos, rawStart), Forward = Forward, Lateral = Mathf.Abs(Lateral), Heading = Heading,
+                        Rise = pos.y - rawStart.y, ForwardGain = Forward - runInForward0,
+                        Grounded = grounded, Transition = state == EPlayerState.Transition,
+                        RunState = state == EPlayerState.Run || state == EPlayerState.Sprint,
+                        Sprinting = MotionDriver.IsSprinting(bot)
+                    };
+                    string block = VaultClimbPolicy.Block(climb, e, lateralTolerance);
+                    if (block == null)
+                    {
+                        if (stableSince < 0f) stableSince = now;
+                        if (now - stableSince >= VaultClimbPolicy.StableSeconds)
+                        {
+                            // legacy ValidateProbePreconditions: no injection while the hands or the body are busy
+                            string busy = BodyBusy(bot, player);
+                            if (busy != null) return Fail("vaultBodyBusy", busy);
+                            AtDistance = e.Distance; AtForward = e.Forward; AtLateral = e.Lateral; AtHeading = e.Heading; AtGain = e.ForwardGain;
+                            AtState = state.ToString(); AtSprinting = e.Sprinting; AtSpeed = PlanarSpeed(player);
+                            InjectNow = true;          // the agent injects through MotionDriver and calls Injection()
+                            return ExecutorStatus.Running;
+                        }
+                    }
+                    else
+                    {
+                        stableSince = -1f;
+                        EntryBlock = block;
+                        Blocks[block] = Blocks.TryGetValue(block, out int n) ? n + 1 : 1;
+                    }
+                    if (VaultClimbPolicy.Overshot(Forward))
+                    {
+                        // past the raw start without the entry: back to the run-in point, at most twice (legacy correction cycles)
+                        if (++Corrections > VaultClimbPolicy.MaxCorrections) return Fail("vaultEntryNotAcquired", "overshot:" + block);
+                        Enter(VaultPhase.LeadIn, pos, now);
+                        return ExecutorStatus.Running;
+                    }
+                    if (Forward >= bestForward + VaultClimbPolicy.ProgressEpsilon) { bestForward = Forward; lastProgressAt = now; }
+                    if (now - lastProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : VaultClimbPolicy.EntryNoProgressSeconds))
+                        return Fail("vaultEntryNotAcquired", "runInStalled:" + block);
+                    // pure pursuit on the travel line through the raw start; slower while not yet aligned
+                    Vector3 target = rawStart + dir * (Forward + VaultClimbPolicy.RunInLookahead);
+                    direction = target - pos; direction.y = 0f;
+                    SpeedCap = VaultClimbPolicy.RunInSpeed(Heading);
+                    return ExecutorStatus.Running;
+                }
+                case VaultPhase.Injected:
+                {
+                    if (MotionDriver.IsActionState(state)) { SawState = true; StateName = state.ToString(); stateSince = now; Phase = VaultPhase.InState; return ExecutorStatus.Running; }
+                    Vector3 t = pos - triggerPos; t.y = 0f;
+                    float f = Vector3.Dot(t, dir);
+                    if (f >= bodyBest + VaultClimbPolicy.ProgressEpsilon) { bodyBest = f; bodyProgressAt = now; }
+                    if (bodyBest >= VaultClimbPolicy.ForwardEvidence) bodyMoved = true;
+                    string after = VaultClimbPolicy.AfterInjection(now - injectedAt, false, bodyMoved, now - bodyProgressAt);
+                    if (after != null) return Fail(after, null);
+                    return ExecutorStatus.Running;
+                }
+                case VaultPhase.InState:
+                {
+                    if (MotionDriver.IsActionState(state)) { StateName = state.ToString(); if (now - stateSince > VaultClimbPolicy.InStateMaxSeconds) return Fail("vaultStateTimeout", null); return ExecutorStatus.Running; }
+                    StateSeconds = now - stateSince;
+                    Phase = VaultPhase.Landing; landingSince = now; groundedStableSince = -1f;
+                    return ExecutorStatus.Running;
+                }
+                case VaultPhase.Landing:
+                {
+                    if (now - landingSince > VaultClimbPolicy.LandingMaxSeconds) return Fail("landingInvalid", null);
+                    bool slow = Mathf.Abs(player.Velocity.y) <= DropPolicy.LandingMaxVerticalSpeed;
+                    if (!grounded || !slow) { groundedStableSince = -1f; return ExecutorStatus.Running; }
+                    if (groundedStableSince < 0f) groundedStableSince = now;
+                    if (now - groundedStableSince < DropPolicy.LandingStableSeconds) return ExecutorStatus.Running;
+                    LandForward = Forward;
+                    string landed = VaultClimbPolicy.Landed(Forward, pos.y, settle.y);
+                    if (landed != null) return Fail(landed, null);
+                    Phase = VaultPhase.Settling; settleBest = -Planar(pos, settle); settleProgressAt = now;
+                    return ExecutorStatus.Running;
+                }
+                default:   // Settling
+                {
+                    float d = Planar(pos, settle);
+                    LandToSettle = d;
+                    if (VaultClimbPolicy.Settled(d, pos.y - settle.y)) { Completion = "settle"; return ExecutorStatus.Completed; }
+                    if (-d >= settleBest + WalkPolicy.ProgressStepMetres) { settleBest = -d; settleProgressAt = now; }
+                    if (now - settleProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : VaultClimbPolicy.SettleNoProgressSeconds))
+                    {
+                        // over the obstacle, on plain NavMesh with a short path on: crossed (as the Walk exit side, RC169e)
+                        if (ExitSide(pos, d)) { Completion = "exitSide"; return ExecutorStatus.Completed; }
+                        return Fail("noProgress", null);
+                    }
+                    direction = settle - pos; direction.y = 0f;
+                    return ExecutorStatus.Running;
+                }
+            }
+        }
+
+        /// <summary>The agent's injection result.</summary>
+        internal void Injection(bool ok, string error, Vector3 pos, float now)
+        {
+            if (!ok) { InjectError = error; FailureReason = "vaultInjectFailed"; return; }
+            Injected = true;
+            injectedAt = now; triggerPos = pos; bodyBest = 0f; bodyProgressAt = now; bodyMoved = false;
+            Phase = VaultPhase.Injected;
+        }
+
+        private bool EntryTimedOut(float now) => now - entryStartedAt > entryBudget;
+
+        private ExecutorStatus Fail(string reason, string detail)
+        {
+            FailureReason = reason;
+            if (detail != null) EntryBlock = detail;
+            return ExecutorStatus.Failed;
+        }
+
+        private static readonly NavMeshPath ExitPath = new NavMeshPath();
+
+        private bool ExitSide(Vector3 pos, float planarToSettle)
+        {
+            if (Forward < Vector3.Dot(rawEnd - rawStart, dir) - 0.1f) return false;
+            int plain = NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask;
+            if (!NavMesh.SamplePosition(pos, out NavMeshHit hit, 0.6f, plain) || Mathf.Abs(hit.position.y - pos.y) > 0.6f) return false;
+            if (!NavMesh.CalculatePath(hit.position, settle, plain, ExitPath) || ExitPath.status != NavMeshPathStatus.PathComplete) return false;
+            float path = 0f;
+            var c = ExitPath.corners;
+            for (int i = 1; i < c.Length; i++) path += Vector3.Distance(c[i - 1], c[i]);
+            return path <= Mathf.Max(WalkPolicy.ExitSideMinPathMetres, 1.5f * planarToSettle + 1f);
+        }
+
+        /// <summary>New in Core v2 (not a legacy rule), log only: does a sweep along the travel line hit the recorded obstacle?</summary>
+        private void CheckObstacle(Player player)
+        {
+            try
+            {
+                Vector3 from = rawStart - dir * 0.3f;
+                Vector3 bottom = from + Vector3.up * 0.25f, top = from + Vector3.up * 1.6f;
+                int n = Physics.CapsuleCastNonAlloc(bottom, top, 0.2f, dir, Hits, 1.5f, LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
+                Transform self = player.Transform?.Original;
+                float best = float.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    Collider c = Hits[i].collider;
+                    if (c == null || (self != null && c.transform.IsChildOf(self))) continue;
+                    if (Hits[i].distance < best) { best = Hits[i].distance; ObstacleHit = c.name; }
+                }
+                if (ObstacleHit != null) { ObstacleAt = best; ObstacleMatches = data.ObstacleName != null && ObstacleHit == data.ObstacleName; }
+            }
+            catch { ObstacleHit = null; }
+        }
+
+        private static readonly RaycastHit[] Hits = new RaycastHit[16];
+
+        /// <summary>RC170: the legacy pre-start gates that Core v2 does not already hold (combat suspends the agent): null when free.</summary>
+        private static string BodyBusy(BotOwner bot, Player player)
+        {
+            try
+            {
+                if (MotionDriver.IsActionState(player.CurrentStateName)) return "alreadyInAction";
+                if (bot.DoorOpener?.Interacting == true) return "door";
+                if (bot.Medecine?.FirstAid?.Using == true || bot.Medecine?.SurgicalKit?.Using == true) return "healing";
+                if (player.HandsController is Player.GrenadeHandsController) return "grenade";
+            }
+            catch { }
+            return null;
+        }
+
+        private static float Planar(Vector3 a, Vector3 b) { float dx = a.x - b.x, dz = a.z - b.z; return Mathf.Sqrt(dx * dx + dz * dz); }
+        private static float PlanarSpeed(Player p) { Vector3 v = p.Velocity; v.y = 0f; return v.magnitude; }
+        private static Vector3 U(V3 v) => new Vector3(v.X, v.Y, v.Z);
+    }
+}

@@ -132,3 +132,31 @@
 2. 確認 Core v2 寫動畫器參數的方式：舊核心透過「控制點目錄」（`R1-…` 編號的包裝函式）寫入，Core v2 的 `MotionDriver` 是單一寫入者；要決定動畫器參數是經過 `MotionDriver` 還是直接呼叫，並維持「Core v2 只有一個寫入者」的規則。
 3. 確認網路事件（`FollowerNativeVaultNetworkBridge.Publish`）可以從 Core v2 呼叫；Fika 主機端若沒發布，連線玩家看不到 Bot 做動作。
 4. 以測試 Bot 實測 **Run 狀態與入口對位的實際分布**（`MotionDriver` 以哪個輸入速度進入 Run；離 `RawStart` 距離、夾角），再決定 8°／12° 是否要照搬；舊核心的數字是針對 PIT 隊友的跟隨路徑調出來的，Core v2 的 NavMesh 轉角路徑到入口時的夾角分布可能不同。
+
+**RC170 的處理結果：**
+1. **`ValidateProbePreconditions`：** 已讀。舊核心檢查五件事：不在 traversal 動作中、不在戰鬥、不在開門、不在治療、手上沒有手榴彈。
+   - 戰鬥：Core v2 的 Agent 本來就會暫停（`SuspendReason.Combat`）。
+   - 其餘四項：由 `VaultClimbExecutor.BodyBusy` 在注入前檢查，任一成立就記為 `vaultBodyBusy`，算作沒有嘗試。
+   - 入口條件另外檢查 `Transition` 狀態與 `grounded`。
+2. **動畫器寫入：** 經過 `MotionDriver.InjectVault`，維持「只有一個寫入者」：
+   - 動畫器的寫入只出現在 `MotionDriver.cs`；
+   - 注入的呼叫點只有 `AgentVault.cs`；
+   - QA 第 16 節有釘點。
+3. **網路事件：** `FollowerNativeVaultNetworkBridge.Publish` 可以在 assembly 內呼叫，目前沒有訂閱者，和舊核心相同。Fika 連線玩家能否看到動作，仍要實機確認。
+4. **Run 狀態分布：** 先照搬 8°／12°。每次注入都由 `v2.agent.vault` 記錄入口取樣（距離、前後、橫向、面向、身體狀態、是否衝刺、速度），第一局之後再決定要不要調整。
+
+---
+
+## 8. RC170 的設計決定（和第 5 節規格不同的地方）
+
+- **助跑點：** 規格寫「Approach 走到 `SettledStart` 為助跑點」，但實際資料的 `SettledStart` 幾乎等於 `RawStart`，站在那裡就沒有距離可以助跑。改成在 Execute 內部增加 LeadIn：
+  - 倒退到 `RawStart` 後方 1.2 m，倒退時面向障礙物，進 RunIn 時不必原地轉身；
+  - 只從 NavMesh 取高度，不讓取樣點離開行進線，也不退回 staging。
+- **注入前不停 BotMover：** Agent 接手時 BotMover 已經暫停，Rejoin 要接續它的路徑，所以注入時只清輸入（`StopIntent.NativeAction`）、放開衝刺。
+- **衝刺：** Vault 也在 LeadIn／RunIn 放開衝刺。舊核心 Vault 要求 Run 或 Sprint 狀態；放開衝刺後仍然是 Run 狀態，可以滿足這個條件。
+- **注入後的等待：**
+  - 0.35 s 內沒有動作狀態、身體也沒有往前動，就算 `vaultNoState`；
+  - 身體有往前動時，最多等 1.2 s（舊核心 V3.82 的「pending」規則）；
+  - 判定失敗時清掉 `DoVault`／`DoClimb`。
+- **強制失敗測試工具：** 引擎動作可能控制身體期間（Injected、InState、Landing）不觸發，避免在動作中搶回控制。
+- **Execute 時間預算：** `EntryBudget(1.2 + 1.5) + learned × 2 + 1 + 3`，限制在 8～18 s。

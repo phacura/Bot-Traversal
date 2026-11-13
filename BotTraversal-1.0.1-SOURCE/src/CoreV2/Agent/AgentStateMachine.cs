@@ -10,7 +10,7 @@ namespace BotTraversal.CoreV2.Agent
 
     internal enum ExecutorStatus { NotStarted, Running, Completed, Failed }
 
-    internal enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead, DoorInteraction }   // RC169c: DoorInteraction
+    internal enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead, DoorInteraction, NativeAction }   // RC169c: DoorInteraction; RC170: NativeAction (Vault / Climb injection)
 
     /// <summary>
     /// RC168 pure state machine of one traversal agent (interfaces doc 5). The host gathers the input each frame;
@@ -178,7 +178,11 @@ namespace BotTraversal.CoreV2.Agent
                     if (edgeClass == EdgeClass.Walk) return Clamp(Math.Max(len / 1.0f + 2f, learned * 2f + 1f), 3f, 25f);
                     // RC169: Drop = max(2 x learned, walk the span at 1 m/s + 1 s, class minimum 2.5 s).
                     if (edgeClass == EdgeClass.Drop) return Clamp(Math.Max(Math.Max(learned * 2f, len / 1.0f + 1f), DropPolicy.MinimumExecuteSeconds), DropPolicy.MinimumExecuteSeconds, 12f);
-                    return Clamp(learned * 2f + 2f, 3f, 12f);
+                    // RC170: Vault / Climb = the entry acquisition (4 s plus the walk back to the run-in point), the action
+                    // (2 x learned + 1 s), landing and the walk to the settle point; the executor's own limits end it first.
+                    if (edgeClass == EdgeClass.VaultClimb)
+                        return Clamp(VaultClimbPolicy.EntryBudget(VaultClimbPolicy.LeadInMetres + 1.5f) + learned * 2f + 1f + VaultClimbPolicy.LandingMaxSeconds + len / 1.0f, 8f, 18f);
+                    return Clamp(learned * 2f + 2f, 3f, 12f);   // Jump (RC171)
                 case AgentState.Exit: return 1.0f;
                 case AgentState.Rejoin: return 1.0f;
                 case AgentState.Recover: return Arbitration.FailureLadder.GuaranteeSeconds;

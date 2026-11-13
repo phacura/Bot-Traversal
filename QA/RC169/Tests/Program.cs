@@ -625,10 +625,10 @@ string Method(string text, string signature)
         "the zero inputs an agent writes: ArrivedAtWaitSpot (queue) and DoorInteraction (a door opening, RC169c)");
     Check(md.Contains("intent == StopIntent.None") && Regex.Matches(md, @"\.Move\(\s*Vector2\.zero\s*\)").Count == 1, "MotionDriver.Stop still owns the one zero write and refuses a reason-less stop");
 
-    // link visibility: Walk and Drop, per-class cooldown
+    // link visibility: Walk and Drop, per-class cooldown (RC170 migration: and Vault/Climb)
     Check(host.Contains("LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, cooling)") &&
-          host.Contains("internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop);"),
-        "test bots see Walk and Drop links (the classes with an executor), a class cooling down hidden");
+          host.Contains("internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb);"),
+        "test bots see Walk, Drop and (RC170) Vault/Climb links (the classes with an executor), a class cooling down hidden");
     Check(host.Contains("if (!TestBotTargets.Holds(bot)) return 0;"), "links stay bound to the bot's own F12 target run (RC168e)");
 
     // every failure goes to the arbiter, every decision and result is logged
@@ -1141,8 +1141,9 @@ string Method(string text, string signature)
     Check(wtick.IndexOf("OnExitSide(pos, along, toEnd)") >= 0 && wtick.IndexOf("OnExitSide(pos, along, toEnd)") < wtick.IndexOf("FailureReason = failure") &&
           walk.Contains("NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask"),
         "RC169e: before a walk fails it checks the exit side on the plain NavMesh (the links themselves hidden)");
-    Check(Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("walk = !inside || edgeClass == EdgeClass.Drop ? null : WalkTrace()") &&
-          Read("CoreV2", "Agent", "AgentHost.cs").Contains("completion = edgeClass == EdgeClass.Drop ? null : exec.Completion"),
+    // RC170 migration: the Walk trace only for the Walk class; Vault/Climb completions come from its executor
+    Check(Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("walk = !inside || edgeClass != EdgeClass.Walk ? null : WalkTrace()") &&
+          Read("CoreV2", "Agent", "AgentHost.cs").Contains("completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : exec.Completion"),
         "RC169e: v2.agent.failure carries the Walk trace (lateral, slides, the last wall hit) for a failure inside the crossing; v2.agent.result says how a walk completed");
     string validator = Read("CoreV2", "Knowledge", "EdgeValidator.cs");
     Check(validator.Contains("e.ReasonDetail = stagingDetail") && validator.Contains("e.ReasonDetail = settleDetail") && validator.Contains("e.ReasonDetail = OffDetail(entry)"),
@@ -1493,8 +1494,9 @@ string Method(string text, string signature)
         "RC169h: a link matches by id, range or class");
     var junk = LinkSweepPolicy.ParseFilter("abc,7-x,,climb");
     Check(junk.Ids.Count == 0 && junk.Ranges.Count == 0 && junk.ClassMask == (1 << 2), "RC169h: unreadable filter words are ignored");
-    Check(LinkSweepPolicy.Executable(0) && LinkSweepPolicy.Executable(1) && !LinkSweepPolicy.Executable(2) && !LinkSweepPolicy.Executable(3),
-        "RC169h: Walk and Drop are testable; Vault/Climb (RC170) and Jump (RC171) have no executor yet");
+    // RC170 migration: Vault/Climb has an executor now (was: !Executable(2))
+    Check(LinkSweepPolicy.Executable(0) && LinkSweepPolicy.Executable(1) && LinkSweepPolicy.Executable(2) && !LinkSweepPolicy.Executable(3),
+        "RC169h/RC170: Walk, Drop and Vault/Climb are testable; Jump (RC171) has no executor yet");
 
     // 15.2 start and target points
     float Dot(float ax, float az, float bx, float bz) => ax * bx + az * bz;
@@ -1614,12 +1616,298 @@ string Method(string text, string signature)
     Check(Read("CoreV2", "Topology", "PrivateLinkPublisher.cs").Contains("internal static void All(List<TraversalEdge> into)"), "RC169h: the publisher lists every published edge by id");
 }
 
+// =====================================================================================================
+// 16. RC170: the Vault / Climb executor (one native injection with the learned parameters, legacy entry rules) and
+//     the legacy WalkThrough precision gait (raid 20261113-173054: the one #153 failure of 15 took over in sprint at
+//     4.07 m/s and ran 2.4 m past the lane mouth). Pure rules at every boundary, simulated entries from every start
+//     (G8), the importer on the shape of a real record, and static pins.
+// =====================================================================================================
+int vaultSims = 0, vaultSimInjected = 0, vaultSimCorrections = 0;
+float vaultSimWorst = 0f;
+{
+    // 16.1 parameters and the lateral tolerance
+    Check(VaultClimbPolicy.ParametersValid(1.216f, 0.4f) && !VaultClimbPolicy.ParametersValid(0.01f, 0.4f) && !VaultClimbPolicy.ParametersValid(1f, 0.01f) &&
+          !VaultClimbPolicy.ParametersValid(1f, float.NaN) && !VaultClimbPolicy.ParametersValid(float.PositiveInfinity, 1f),
+        "RC170: the native parameters need a finite height and length above 0.01 m (legacy 'native vault geometry is invalid')");
+    Check(VaultClimbPolicy.MaxHeading(false) == 8f && VaultClimbPolicy.MaxHeading(true) == 12f, "RC170: heading within 8 degrees (Vault) or 12 degrees (Climb)");
+    float hw = VaultClimbPolicy.HalfWidth(0.578f, 3.168f, -1f, 0.04f);   // the Interchange sandbags, crossed along -x
+    Check(Math.Abs(hw - 1.596f) < 0.01f && VaultClimbPolicy.LateralTolerance(true, hw) == VaultClimbPolicy.MaxLateral,
+        "RC170: half width across the travel direction from the obstacle bounds (sandbags 1.60 m), tolerance capped at 0.75 m");
+    Check(VaultClimbPolicy.LateralTolerance(false, 0.4f) == 0.16f && VaultClimbPolicy.LateralTolerance(true, 0.4f) == 0.22f &&
+          Math.Abs(VaultClimbPolicy.LateralTolerance(false, 0.8f) - 0.48f) < 1e-4f && VaultClimbPolicy.LateralTolerance(false, float.NaN) == 0.16f &&
+          VaultClimbPolicy.LateralTolerance(true, float.NaN) == 0.22f,
+        "RC170: lateral tolerance = half width - 0.32 m, at least 0.16 (Vault) / 0.22 (Climb); the floor without bounds");
+    Check(float.IsNaN(VaultClimbPolicy.HalfWidth(float.NaN, 1f, 1f, 0f)) && float.IsNaN(VaultClimbPolicy.HalfWidth(1f, 1f, 0f, 0f)) &&
+          Math.Abs(VaultClimbPolicy.HalfWidth(2f, 4f, 1f, 0f) - 2f) < 1e-4f && Math.Abs(VaultClimbPolicy.HalfWidth(2f, 4f, 0f, 1f) - 1f) < 1e-4f,
+        "RC170: half width: NaN without bounds or direction; across +x is the z extent, across +z the x extent");
+
+    // 16.2 entry rules, each at its boundary, in order
+    VaultClimbPolicy.Entry Ok(bool climb) => new VaultClimbPolicy.Entry
+    { Distance = 0.3f, Forward = -0.1f, Lateral = 0.05f, Heading = 3f, Rise = 0.02f, ForwardGain = 0.5f, Grounded = true, Transition = false, RunState = !climb, Sprinting = false };
+    string B(bool climb, Func<VaultClimbPolicy.Entry, VaultClimbPolicy.Entry> f, float tol = 0.16f) => VaultClimbPolicy.Block(climb, f(Ok(climb)), tol);
+    Check(B(false, e => e) == null && B(true, e => e, 0.22f) == null, "RC170: a body on the line, aligned and moving acquires the entry");
+    Check(B(false, e => { e.Grounded = false; e.Transition = true; e.Distance = 9f; return e; }) == "airborne" &&
+          B(false, e => { e.Transition = true; e.Distance = 9f; return e; }) == "transition", "RC170: airborne first, then a transition state");
+    Check(B(false, e => { e.Distance = 0.55f; return e; }) == null && B(false, e => { e.Distance = 0.5501f; return e; }) == "distance" && B(false, e => { e.Distance = float.NaN; return e; }) == "distance",
+        "RC170: within 0.55 m of the raw start (0.55 passes)");
+    Check(B(false, e => { e.Forward = 0.10f; return e; }) == null && B(false, e => { e.Forward = 0.1001f; return e; }) == "overshot" &&
+          B(false, e => { e.Forward = -0.24f; return e; }) == null && B(false, e => { e.Forward = -0.2401f; return e; }) == "early",
+        "RC170: from 0.24 m before the raw start to 0.10 m past it");
+    Check(B(false, e => { e.Lateral = 0.16f; return e; }) == null && B(false, e => { e.Lateral = 0.1601f; return e; }) == "lateral" && B(true, e => { e.Lateral = 0.22f; return e; }, 0.22f) == null,
+        "RC170: lateral within the tolerance (equal passes)");
+    Check(B(false, e => { e.Heading = 8f; return e; }) == null && B(false, e => { e.Heading = 8.01f; return e; }) == "heading" &&
+          B(true, e => { e.Heading = 12f; return e; }, 0.22f) == null && B(true, e => { e.Heading = 12.01f; return e; }, 0.22f) == "heading" && B(true, e => { e.Heading = 10f; return e; }, 0.22f) == null,
+        "RC170: heading 8 degrees for Vault, 12 for Climb (equal passes)");
+    Check(B(true, e => { e.Sprinting = true; return e; }, 0.22f) == "sprint" && B(true, e => { e.Rise = 0.41f; return e; }, 0.22f) == "rise" && B(true, e => { e.Rise = -0.4f; return e; }, 0.22f) == null,
+        "RC170: Climb with sprint released and the body within 0.40 m of the raw start's height");
+    Check(B(true, e => { e.ForwardGain = 0f; e.Distance = 0.30f; return e; }, 0.22f) == null && B(true, e => { e.ForwardGain = 0f; e.Distance = 0.31f; return e; }, 0.22f) == "noForwardMotion",
+        "RC170: a Climb may stand within 0.30 m; further away it needs forward motion");
+    Check(B(false, e => { e.RunState = false; return e; }) == "gait" && B(false, e => { e.Sprinting = true; return e; }) == null &&
+          B(false, e => { e.ForwardGain = 0.079f; return e; }) == "noForwardMotion" && B(false, e => { e.ForwardGain = 0.08f; return e; }) == null,
+        "RC170: a Vault needs the Run or Sprint state and 0.08 m of forward motion");
+    Check(VaultClimbPolicy.Overshot(0.1001f) && !VaultClimbPolicy.Overshot(0.10f) && VaultClimbPolicy.NeedsLeadIn(-0.59f, 0f) && !VaultClimbPolicy.NeedsLeadIn(-0.61f, 0f) &&
+          VaultClimbPolicy.NeedsLeadIn(-1.2f, 0.51f) && VaultClimbPolicy.NeedsLeadIn(-1.2f, -0.51f) && !VaultClimbPolicy.NeedsLeadIn(-1.2f, -0.49f),
+        "RC170: overshot past 0.10 m; walk back to the run-in point when closer than 0.6 m or more than 0.5 m off the line");
+    Check(VaultClimbPolicy.RunInSpeed(24f) == 0.9f && VaultClimbPolicy.RunInSpeed(24.1f) == 0.6f && Math.Abs(VaultClimbPolicy.EntryBudget(1.2f) - 5.2f) < 1e-4f &&
+          VaultClimbPolicy.EntryBudget(float.NaN) == 4f && VaultClimbPolicy.EntryBudget(-1f) == 4f,
+        "RC170: run-in speed 0.9 aligned (24 degrees), 0.6 otherwise; entry budget 4 s + 1 s per metre to the run-in point");
+    Check(VaultClimbPolicy.AfterInjection(0.2f, false, false, 0f) == null && VaultClimbPolicy.AfterInjection(0.36f, false, false, 0f) == "vaultNoState" &&
+          VaultClimbPolicy.AfterInjection(0.36f, false, true, 0.5f) == null && VaultClimbPolicy.AfterInjection(2f, false, true, 1.21f) == "vaultNoState" &&
+          VaultClimbPolicy.AfterInjection(9f, true, false, 9f) == "state",
+        "RC170: after the injection: the action state starts it; no state and no forward motion for 0.35 s is vaultNoState; forward motion keeps it pending up to 1.2 s");
+    Check(VaultClimbPolicy.Landed(0.04f, 0f, 0f) == "vaultBackOnEntrySide" && VaultClimbPolicy.Landed(0.5f, -DropPolicy.BelowSettleMetres - 0.01f, 0f) == "landingInvalid" &&
+          VaultClimbPolicy.Landed(0.5f, 0f, 0f) == null && VaultClimbPolicy.Settled(0.6f, 1.0f) && !VaultClimbPolicy.Settled(0.61f, 0f) && !VaultClimbPolicy.Settled(0.3f, 1.01f),
+        "RC170: landed on the entry side is vaultBackOnEntrySide, below the settle point landingInvalid; settled within 0.6 m and 1 m of height");
+    Check(VaultClimbPolicy.IsNoAttempt("vaultEntryNotAcquired") && VaultClimbPolicy.IsNoAttempt("vaultParametersInvalid") && !VaultClimbPolicy.IsNoAttempt("vaultNoState") && !VaultClimbPolicy.IsNoAttempt("vaultBackOnEntrySide"),
+        "RC170: nothing injected is no attempt; an injected action that failed is an attempt");
+    var vmap = new Dictionary<string, FailureCause>
+    {
+        ["vaultEntryNotAcquired"] = FailureCause.EntryInvalid, ["vaultParametersInvalid"] = FailureCause.ExecutorRefusedBegin, ["vaultNoState"] = FailureCause.EngineRejected,
+        ["vaultInjectFailed"] = FailureCause.EngineRejected, ["vaultBackOnEntrySide"] = FailureCause.FellShort, ["vaultStateTimeout"] = FailureCause.ExecuteStalled,
+    };
+    foreach (var kv in vmap) Check(FailureLadder.CauseOf(kv.Key) == kv.Value, "RC170 cause: " + kv.Key + " -> " + kv.Value);
+
+    // 16.3 the Walk precision gait
+    Check(WalkPolicy.BrakingDistance(0f) == 1.2f && WalkPolicy.BrakingDistance(float.NaN) == 1.2f && Math.Abs(WalkPolicy.BrakingDistance(4.07f) - 2.796f) < 0.01f &&
+          Math.Abs(WalkPolicy.BrakingDistance(5.5f) - 4.32f) < 0.01f,
+        "RC170: braking distance max(1.2, 0.25 + 0.3 v + 0.08 v^2): 2.80 m at the failed #153 takeover's 4.07 m/s");
+    Check(WalkPolicy.Precision(0.23f, 1f, float.PositiveInfinity, 1f, 3f) && !WalkPolicy.Precision(0.22f, 0.94f, float.PositiveInfinity, 1f, 3f) &&
+          WalkPolicy.Precision(0f, 0.93f, float.PositiveInfinity, 1f, 3f),
+        "RC170: precision gait off the lane by more than 0.22 m or facing more than about 20 degrees away (boundaries do not)");
+    Check(WalkPolicy.Precision(0f, 1f, 2.0f, 0.5f, 4.07f) && !WalkPolicy.Precision(0f, 1f, 3.0f, 0.5f, 4.07f) && WalkPolicy.Precision(0f, 1f, 3.0f, 0.5f, 5.5f) &&
+          !WalkPolicy.Precision(0f, 1f, -0.2f, 0.5f, 4f) && !WalkPolicy.Precision(0f, 1f, 1.0f, 0.95f, 4f) && !WalkPolicy.Precision(float.NaN, float.NaN, float.NaN, float.NaN, 4f),
+        "RC170: a sharp bend within braking distance slows the walk (further at higher speed); gentle bends, passed bends and unknowns do not");
+    float[] lx = { 0f, 2f, 2f }, lz = { 0f, 0f, 2f }, la = { 0f, 2f, 4f };
+    Check(Math.Abs(WalkPolicy.NextTurn(lx, lz, la, 0.5f, out float td1) - 1.5f) < 1e-4f && Math.Abs(td1) < 1e-4f &&
+          Math.Abs(WalkPolicy.NextTurn(lx, lz, la, 2.1f, out float td2) + 0.1f) < 1e-4f &&
+          float.IsPositiveInfinity(WalkPolicy.NextTurn(lx, lz, la, 2.5f, out float td3)) && td3 == 1f &&
+          float.IsPositiveInfinity(WalkPolicy.NextTurn(new[] { 0f, 1f, 2f }, new[] { 0f, 0f, 0f }, new[] { 0f, 1f, 2f }, 0f, out float td4)) && td4 == 1f &&
+          float.IsPositiveInfinity(WalkPolicy.NextTurn(null, null, null, 0f, out _)),
+        "RC170: the next sharp lane bend ahead (0.15 m behind still counts); none on a straight lane");
+
+    // 16.4 importer and the publish gate, on the shape of a real record (Interchange sandbags Climb, 3 native walks)
+    string vrec(string kind, string extra) =>
+        "{\"Kind\":\"" + kind + "\",\"HasSettledStart\":true,\"HasSettledEnd\":true,\"SettledStart\":{\"x\":-175.491928,\"y\":21.335,\"z\":-115.955894}," +
+        "\"SettledEnd\":{\"x\":-177.699387,\"y\":21.3417873,\"z\":-115.889038},\"RawStart\":{\"x\":-175.491928,\"y\":21.3255062,\"z\":-115.955894}," +
+        "\"RawEnd\":{\"x\":-176.3088,\"y\":22.533926,\"z\":-115.921036},\"ApproachMode\":\"Run\",\"NativeSuccessCount\":3,\"FailedExecutions\":0,\"TraversalDuration\":1.4,\"Disabled\":false" + extra + "}";
+    string fp = ",\"ObstacleFingerprint\":{\"Name\":\"SandBags_wall_01_COLLIDER\",\"Layer\":18,\"BoundsSize\":{\"x\":0.578552246,\"y\":1.235836,\"z\":3.16781616}}";
+    ImportResult vir = LegacyLearningImporter.Import("{\"Links\":[" + string.Join(",", new[]
+    {
+        vrec("Climb", ",\"NativeVaultParameters\":{\"Strategy\":\"Climb\",\"VaultingPoint\":{\"x\":-176.164673,\"y\":22.5416031,\"z\":-115.935532},\"VaultingHeight\":1.21609688,\"VaultingLength\":0.399963319,\"DemonstratedVaultingSpeed\":1.1,\"BehindObstacleRatio\":-1.0,\"AbsoluteForwardVelocity\":2.75969386}" + fp),
+        vrec("Vault", ""),
+        vrec("Vault", ",\"NativeVaultParameters\":{\"VaultingHeight\":0.0,\"VaultingLength\":0.5}"),
+    }) + "]}");
+    VaultData vd = vir.Edges[0].Vault;
+    Check(vir.Imported == 3 && vir.ImportedVaults == 2 && vd != null && vd.Climb && Math.Abs(vd.Height - 1.216f) < 1e-3f && Math.Abs(vd.Length - 0.4f) < 1e-3f &&
+          vd.BehindRatio == -1f && Math.Abs(vd.ForwardVelocity - 2.7597f) < 1e-3f && Math.Abs(vd.DemonstratedSpeed - 1.1f) < 1e-4f && Math.Abs(vd.VaultingPoint.X + 176.1647f) < 1e-3f &&
+          Math.Abs(vd.RawStart.X + 175.4919f) < 1e-3f && Math.Abs(vd.RawEnd.Y - 22.5339f) < 1e-3f && Math.Abs(vd.ObstacleSize.Z - 3.1678f) < 1e-3f &&
+          vd.ObstacleName == "SandBags_wall_01_COLLIDER" && vd.ApproachMode == "Run",
+        "RC170: the importer reads RawStart / RawEnd, NativeVaultParameters, the obstacle bounds and the approach mode of a VaultClimb record");
+    Check(vir.Edges[1].Vault == null && vir.Edges[2].Vault != null && vir.Edges[2].Vault.Strategy == "Vault" && !vir.Edges[2].Vault.Climb,
+        "RC170: no parameters, no vault data; a missing Strategy follows the record's kind");
+    Check(PublishPolicy.Eligibility(vir.Edges[0]) == null && PublishPolicy.Eligibility(vir.Edges[1]) == "vaultParametersInvalid" && PublishPolicy.Eligibility(vir.Edges[2]) == "vaultParametersInvalid",
+        "RC170: a VaultClimb link is published only with valid learned parameters");
+    Check(vir.Edges.All(e => e.Lane == null), "RC170: VaultClimb edges carry no Walk lane");
+
+    // 16.5 simulated entries (G8): every way the executor can start, at 60 / 30 / 20 fps, Vault and Climb.
+    // The raw start is the origin, travel +x, the run-in point 1.2 m back. The body moves where it is told at the
+    // speed cap x 3.2 m/s (x 0.7 backwards) with a 0.15 s lag, turns toward the travel direction at 360 deg/s
+    // (LeadIn and RunIn both face it), is in the Run state above 0.3 m/s, sprint released. The model follows
+    // VaultClimbExecutor.Tick LeadIn / RunIn with the policy functions.
+    (bool ok, string why, int corr, float secs, VaultClimbPolicy.Entry at) SimEntry(bool climb, float sx, float sz, float faceDeg, float dt, float tol)
+    {
+        float Hyp(float a, float b) => (float)Math.Sqrt(a * a + b * b);
+        float px = sx, pz = sz, face = faceDeg, vx = 0f, vz = 0f, t = 0f;
+        float lix = -VaultClimbPolicy.LeadInMetres;
+        float budget = VaultClimbPolicy.EntryBudget(Hyp(px - lix, pz));
+        bool leadIn = VaultClimbPolicy.NeedsLeadIn(px, pz);
+        int corr = 0;
+        float best = leadIn ? -Hyp(px - lix, pz) : px, lastProg = 0f, stable = -1f, f0 = px;
+        while (t < 30f)
+        {
+            if (t > budget) return (false, "entryTimeout", corr, t, default);
+            float heading = Math.Abs(((face % 360f) + 540f) % 360f - 180f);
+            float speed = Hyp(vx, vz);
+            float dx, dz, cap;
+            if (leadIn)
+            {
+                float d = Hyp(px - lix, pz);
+                if (-d >= best + VaultClimbPolicy.ProgressEpsilon) { best = -d; lastProg = t; }
+                if (d <= VaultClimbPolicy.LeadInArriveMetres || (!VaultClimbPolicy.NeedsLeadIn(px, pz) && px <= -VaultClimbPolicy.LeadInMetres + 0.3f))
+                { leadIn = false; best = px; f0 = px; lastProg = t; stable = -1f; dx = dz = 0f; cap = 0f; }
+                else
+                {
+                    if (t - lastProg > VaultClimbPolicy.EntryNoProgressSeconds) return (false, "leadInStalled", corr, t, default);
+                    dx = lix - px; dz = -pz; cap = VaultClimbPolicy.UnalignedSpeed;
+                }
+            }
+            else
+            {
+                var e = new VaultClimbPolicy.Entry
+                {
+                    Distance = Hyp(px, pz), Forward = px, Lateral = Math.Abs(pz), Heading = heading, Rise = 0f, ForwardGain = px - f0,
+                    Grounded = true, Transition = false, RunState = speed > 0.3f, Sprinting = false
+                };
+                string block = VaultClimbPolicy.Block(climb, e, tol);
+                if (block == null)
+                {
+                    if (stable < 0f) stable = t;
+                    if (t - stable >= VaultClimbPolicy.StableSeconds - 1e-4f) return (true, null, corr, t, e);
+                }
+                else stable = -1f;
+                if (VaultClimbPolicy.Overshot(px))
+                {
+                    if (++corr > VaultClimbPolicy.MaxCorrections) return (false, "overshot:" + block, corr, t, e);
+                    leadIn = true; best = -Hyp(px - lix, pz); lastProg = t; stable = -1f; dx = dz = 0f; cap = 0f;
+                }
+                else
+                {
+                    if (px >= best + VaultClimbPolicy.ProgressEpsilon) { best = px; lastProg = t; }
+                    if (t - lastProg > VaultClimbPolicy.EntryNoProgressSeconds) return (false, "runInStalled:" + block, corr, t, e);
+                    dx = VaultClimbPolicy.RunInLookahead; dz = -pz; cap = VaultClimbPolicy.RunInSpeed(heading);
+                }
+            }
+            float m = Hyp(dx, dz);
+            float cvx = 0f, cvz = 0f;
+            if (m > 1e-6f && cap > 0f)
+            {
+                float fx = (float)Math.Cos(face * Math.PI / 180.0), fz = (float)Math.Sin(face * Math.PI / 180.0);
+                float back = (dx * fx + dz * fz) / m < 0f ? 0.7f : 1f;
+                cvx = dx / m * cap * 3.2f * back; cvz = dz / m * cap * 3.2f * back;
+            }
+            float k = Math.Min(1f, dt / 0.15f);
+            vx += (cvx - vx) * k; vz += (cvz - vz) * k;
+            px += vx * dt; pz += vz * dt;
+            float h = ((face % 360f) + 540f) % 360f - 180f;            // signed heading in (-180, 180]
+            float turn = 360f * dt;
+            face = Math.Abs(h) <= turn ? 0f : h - Math.Sign(h) * turn;
+            t += dt;
+        }
+        return (false, "simulationLimit", corr, t, default);
+    }
+    var starts = new (float x, float z, float face, string name)[]
+    {
+        (-3f, 0f, 0f, "on the line 3 m back"), (0f, 0f, 0f, "at the raw start (staging)"), (0.4f, 0.1f, 0f, "past the raw start"),
+        (-1.0f, 0.8f, 0f, "off to the side"), (-0.8f, 0.3f, 0f, "close, 0.3 m off the line"), (0f, 0f, 180f, "at the raw start facing back"),
+        (-0.7f, -0.45f, 90f, "beside the run-in point, side-on"), (-2f, 0.45f, -30f, "2 m back, 0.45 m off, angled"),
+    };
+    string simLog = "";
+    foreach (float fps in new[] { 60f, 30f, 20f })
+        foreach (bool climb in new[] { false, true })
+            foreach (var s in starts)
+            {
+                float tol = climb ? 0.22f : 0.16f;
+                var r = SimEntry(climb, s.x, s.z, s.face, 1f / fps, tol);
+                vaultSims++;
+                if (r.ok) { vaultSimInjected++; vaultSimCorrections += r.corr; vaultSimWorst = Math.Max(vaultSimWorst, r.secs); }
+                else simLog += " [" + fps + " fps " + (climb ? "Climb" : "Vault") + " " + s.name + ": " + r.why + "]";
+                if (fps >= 30f)
+                    Must(r.ok && r.corr == 0 && r.at.Forward >= VaultClimbPolicy.TriggerFrontier && r.at.Forward <= VaultClimbPolicy.MaxOvershoot && r.at.Heading <= VaultClimbPolicy.MaxHeading(climb) && r.at.Lateral <= tol,
+                        () => "RC170 sim " + fps + " fps " + (climb ? "Climb" : "Vault") + " " + s.name + ": " + r.why + ", corrections " + r.corr + ", " + r.secs + " s");
+            }
+    Check(vaultSimInjected >= vaultSims - 16 && vaultSimWorst <= VaultClimbPolicy.EntryBudget(3.5f),
+        "RC170: simulated, every start acquires the entry at 60 and 30 fps without a correction, inside the rules and the entry budget (" + vaultSimInjected + " of " + vaultSims +
+        " incl. 20 fps, worst " + Math.Round(vaultSimWorst, 2) + " s)" + simLog);
+    // a run-in that cannot line up (heading never within 8 degrees) overshoots, walks back twice and fails as no attempt
+    var stuck = SimEntryStuckHeading();
+    (bool ok, string why, int corr) SimEntryStuckHeading()
+    {
+        var e = Ok(false); e.Heading = 30f;
+        int corr = 0; string why = null;
+        for (int pass = 0; pass < 5 && why == null; pass++)
+        {
+            for (float fwd = -1.2f; fwd <= 0.3f; fwd += 0.05f)
+            {
+                e.Forward = fwd; e.Distance = Math.Abs(fwd); e.ForwardGain = fwd + 1.2f;
+                if (VaultClimbPolicy.Block(false, e, 0.16f) == null) return (true, null, corr);
+                if (VaultClimbPolicy.Overshot(fwd)) { if (++corr > VaultClimbPolicy.MaxCorrections) why = "vaultEntryNotAcquired"; break; }
+            }
+        }
+        return (false, why, corr);
+    }
+    Check(!stuck.ok && stuck.why == "vaultEntryNotAcquired" && stuck.corr == VaultClimbPolicy.MaxCorrections + 1 && FailureLadder.ClassOf(FailureLadder.CauseOf(stuck.why)) == FailureClass.NoAttempt,
+        "RC170: an entry never acquired walks back twice, then fails as vaultEntryNotAcquired (no attempt: the arbiter's entry steps)");
+
+    // 16.6 static pins
+    string md = Read("CoreV2", "Agent", "MotionDriver.cs");
+    string inject = Method(md, "internal static bool InjectVault(in MotionLease lease, in VaultInjection v, out string error)");
+    int[] order =
+    {
+        inject.IndexOf("Stop(lease, StopIntent.NativeAction);"), inject.IndexOf("ReleaseSprint(lease);"), inject.IndexOf("LookToDirection("),
+        inject.IndexOf("mc.PlayerAnimatorSetObstacleHeight(v.Height);"), inject.IndexOf("mc.PlayerAnimatorSetObstacleLength(v.Length);"),
+        inject.IndexOf("mc.PlayerAnimatorSetBehindObstacleRatio(v.BehindRatio);"), inject.IndexOf("mc.PlayerAnimatorSetAbsoluteForwardVelocity("),
+        inject.IndexOf("mc.PlayerAnimatorSetDoClimb(true);"), inject.IndexOf("player.RemoveLeftHandItem(2f);"), inject.IndexOf("FollowerNativeVaultNetworkBridge.Publish(")
+    };
+    Check(order.All(i => i >= 0) && order.Zip(order.Skip(1), (a, b) => a < b).All(x => x) && inject.Contains("mc.PlayerAnimatorSetDoVault(true);"),
+        "RC170: the injection follows the legacy order: input cleared, sprint released, look along the travel, height, length, behind ratio, forward velocity, DoVault / DoClimb, left hand item, network intent");
+    Check(Regex.IsMatch(inject, @"catch \(Exception ex\)\s*\{\s*InjectionFaults\+\+;\s*ClearVault\(lease\);") && !inject.Contains("TryVaulting") && !inject.Contains("player.Move(") &&
+          !inject.Contains("Mover.Stop") && !inject.Contains("Mover?.Stop"),
+        "RC170: no TryVaulting, no second input writer, BotMover not stopped (Rejoin resumes its path); a fault clears both animator bools");
+    var srcFiles = Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories);
+    Check(srcFiles.Where(f => File.ReadAllText(f).Contains("MotionDriver.InjectVault(")).Select(Path.GetFileName).SequenceEqual(new[] { "AgentVault.cs" }) &&
+          srcFiles.Where(f => f.Contains("CoreV2") && Regex.IsMatch(File.ReadAllText(f), @"PlayerAnimatorSetDo(Vault|Climb)\(")).Select(Path.GetFileName).SequenceEqual(new[] { "MotionDriver.cs" }),
+        "RC170: one injection call site (the agent), animator writes only in MotionDriver");
+    string ah = Read("CoreV2", "Agent", "AgentHost.cs");
+    Check(ah.Contains("(1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb)") && ah.Contains("if (now >= CooldownUntil[(int)EdgeClass.VaultClimb]) mask |= 1 << (int)EdgeClass.VaultClimb;"),
+        "RC170: VaultClimb links are executor areas and a usable class (unless cooling down)");
+    Check(ah.Contains("!(edgeClass == EdgeClass.VaultClimb && vault.NativeActive)") && ah.Contains("bool still = edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f);") &&
+          ah.Contains("else if (status == ExecutorStatus.Running && still) { }"),
+        "RC170: while EFT's action may own the body Core v2 writes no input and fires no forced test failure");
+    Check(ah.Contains("if (vault.Phase == VaultPhase.RunIn || vault.Phase == VaultPhase.LeadIn) face = vault.Direction;") && ah.Contains("maxWalk = vault.SpeedCap;"),
+        "RC170: lead-in and run-in face the obstacle (backing into the run-in point), at the executor's speed cap");
+    Check(ah.Contains("if (lease.Valid && edgeClass == EdgeClass.VaultClimb && vault.Phase == VaultPhase.Injected) MotionDriver.ClearVault(lease);"),
+        "RC170: letting go before EFT took the action clears the animator bools");
+    Check(ah.Contains("exec.Precision(player, dir, speed)") && ah.Contains("maxWalk = WalkPolicy.PrecisionSpeed;") && ah.Contains("if (MotionDriver.ReleaseSprint(lease)) { exec.SprintReleased = true; AgentHost.WalkPrecisionReleases++; }"),
+        "RC170: the Walk executor walks (sprint released, at most 0.65) while the precision rule holds");
+    Check(ah.Contains("lane = edgeClass != EdgeClass.Walk ? null : new") && ah.Contains("vault = edgeClass == EdgeClass.VaultClimb ? VaultBegin() : null") &&
+          ah.Contains("gait = edgeClass == EdgeClass.Walk ? new { precisionSeconds"),
+        "RC170: crossing / result events carry the vault data and the Walk gait (G6)");
+    string av = Read("CoreV2", "Agent", "AgentVault.cs");
+    Check(av.Contains("\"v2.agent.vault\"") && av.Contains("entry = EntrySample()") && av.Contains("if (vault.Phase == VaultPhase.Injected) { MotionDriver.ClearVault(lease); AgentHost.VaultNoState++; }"),
+        "RC170: every injection is logged with its entry sample; a failed injected action clears the bools");
+    string vx2 = Read("CoreV2", "Agent", "VaultClimbExecutor.cs");
+    Check(vx2.Contains("leadIn.y = hit.position.y;") && !vx2.Contains("leadIn = staging") && !vx2.Contains("leadIn = hit.position"),
+        "RC170: the run-in point stays on the travel line (only its height from the NavMesh), never the staging point");
+    Check(Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("VaultClimbPolicy.IsNoAttempt("), "RC170: entry failures report as no attempt");
+    string bodyBusy = Method(vx2, "private static string BodyBusy(BotOwner bot, Player player)");
+    Check(bodyBusy.Contains("MotionDriver.IsActionState(player.CurrentStateName)") && bodyBusy.Contains("bot.DoorOpener?.Interacting == true") &&
+          bodyBusy.Contains("FirstAid?.Using == true") && bodyBusy.Contains("SurgicalKit?.Using == true") && bodyBusy.Contains("is Player.GrenadeHandsController") &&
+          Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
+        "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
+    string pl = Read("BotTraversalPlugin.cs");
+    Check(pl.Contains("V2-RC170-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+        "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
+    string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
     passed = true, checks = checks.Count, ladderSequences = sequences, ladderWorstSeconds = Math.Round(worst, 3), ladderWorstPath = worstPath,
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

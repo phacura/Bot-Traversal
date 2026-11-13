@@ -257,6 +257,14 @@ namespace BotTraversal.CoreV2.Arbitration
                 // after); one retry over the same link first instead of hiding the class for 120 s
                 case "doorTimeout":
                 case "doorInteractFailed": return FailureCause.EngineRejected;
+                // RC170 Vault / Climb: no entry acquired or no usable parameters (nothing injected); EFT did not take the
+                // injected action (one retry); the action ended on the entry side or off the landing.
+                case "vaultEntryNotAcquired": return FailureCause.EntryInvalid;
+                case "vaultParametersInvalid": return FailureCause.ExecutorRefusedBegin;
+                case "vaultNoState":
+                case "vaultInjectFailed": return FailureCause.EngineRejected;
+                case "vaultBackOnEntrySide": return FailureCause.FellShort;
+                case "vaultStateTimeout": return FailureCause.ExecuteStalled;
                 default: return FailureCause.ExecuteStalled; // noProgress, executeTimeout, executorFailed
             }
         }

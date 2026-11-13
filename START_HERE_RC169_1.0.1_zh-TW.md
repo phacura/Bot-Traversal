@@ -1,6 +1,87 @@
-# Bot Traversal 1.0.1 / RC169h：DropDown、失敗仲裁、排隊、門（測試 Bot）
+# Bot Traversal 1.0.1 / RC170：Vault／Climb 執行器、Walk 精準步態（測試 Bot）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC169 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC170：Vault／Climb 執行器與 Walk 精準步態（分析 `20261113-173054-615-bigmap-g2`）
+
+**上一局（RC169g）的結果**
+- Core v2 Walk：成功 52 次，失敗 0 次。各條：#153 14、#203 17、#220 8、#159 5、#161 4、#41 3、#156 1。Drop：成功 11 次，失敗 0 次。
+- #153 執行階段失敗 1 次（`lateralDrift`），所以是 15 次中成功 14 次（93%），達到 G1 門檻（至少 3 次、成功率 ≥ 90%）。失敗後仲裁器改走 #156，成功。
+- **失敗的根因：** 那隻 Bot 在衝刺中以 4.07 m/s 接手。它在入口處沒有轉進通道，反而往東多衝了約 2.4 m。
+  - 舊核心的 WalkThrough 有「精準步態」：遇到以下任一種情況，就放開衝刺、改用走路（速度 ≤ 0.65）：
+    - 偏離路線超過 0.22 m；
+    - 面向偏差約 20° 以上；
+    - 煞車距離 `max(1.2, 0.25 + 0.3v + 0.08v²)` 之內有急轉彎。
+  - Core v2 沒有這條規則。
+  - 其他以 4.8～5.5 m/s 衝刺接手的都成功了，所以衝刺是風險因素，不是唯一原因。
+- **9 次 `test.stuck`：** 這些是測試工具的問題，不是 traversal 的問題。目標點在上層（y = 3.45），Bot 站在正下方（y = 0.8），2 m／2.5 m 的抵達判定永遠不會成立，而 mover 又沒有路徑。手動下目標時請避開樓上。
+- **排隊等待 p90 4.68 s（目標 3 s）：** 不是品質關卡。長的等待都排在慢的 Drop 或門後面（#220、#159、#41）；#153 的等待都 ≤ 1.94 s；交接空檔 p90 只有 0.35 s。
+- `LogOutput.log` 沒有任何 Bot Traversal 錯誤。這一局用的是舊 DLL，逐條測試沒有跑到。
+- G1、G2 都通過（G2 沒有對照資料，所以不算變差），依照 G7 開始做新功能 RC170。
+
+**1. Walk 精準步態（修正 #153 那一次失敗）**
+- 移植舊核心的規則（`WalkPolicy.Precision`）：上述三個條件任一成立時，放開衝刺，速度上限 0.65。
+- 還沒進入通道之前，轉進通道那一下就算作「下一個轉彎」。
+- 記錄：`v2.agent.result` 新增 `gait`：
+  - `precisionSeconds`：精準步態的秒數；
+  - `sprintReleased`：有沒有放開衝刺；
+  - `sprintAtTakeover`：接手時是否在衝刺；
+  - `speedAtTakeover`：接手時的速度。
+
+**2. Vault／Climb 執行器（`VaultClimbExecutor`，依照 `docs/CoreV2-VaultClimbContract_zh-TW.md`）**
+- **流程：**
+  1. LeadIn：先倒退到原始起點後方 1.2 m 的助跑點，面向障礙物。
+  2. RunIn：沿著行進線走向原始起點，放開衝刺；面向沒對齊時用 0.6 的速度，對齊後 0.9。
+  3. 在入口條件連續成立 0.06 s 後，把學到的參數一次寫進動畫器（不呼叫 `TryVaulting`）。
+  4. 等引擎的 Vault／Climb 動作播完；這段時間 Core v2 完全不寫輸入。
+  5. 確認穩定落地，再走到 settle 點。
+- **入口條件（舊核心的數字）：**
+  - 距原始起點 ≤ 0.55 m，位置在起點前 0.24 m 到過起點 0.10 m 之間。
+  - 面向偏差：Vault ≤ 8°，Climb ≤ 12°。
+  - 橫向偏差 ≤ 障礙物半寬 − 0.32 m（Vault 至少 0.16 m，Climb 至少 0.22 m，最多 0.75 m）。
+  - Vault 要在 Run／Sprint 狀態，而且前進了 0.08 m。
+  - Climb 不能在衝刺，高度差 ≤ 0.40 m。
+  - 走過頭就倒退重來，最多 2 次，之後記為 `vaultEntryNotAcquired`，算作「沒有嘗試」，交給仲裁器的入口步驟。
+  - 注入前比照舊核心，檢查是否已經在動作中、正在開門、正在治療、手上有手榴彈。任一成立就不注入，記為 `vaultBodyBusy`，同樣算作沒有嘗試。
+- **注入之後：**
+  - 0.35 s 內沒有進入動作狀態、身體也沒有往前動，記為 `vaultNoState`，並清掉動畫器的 bool。
+  - 落地後如果還在入口那一側，記為 `vaultBackOnEntrySide`；落到 settle 點以下，記為 `landingInvalid`。
+- **發布條件：** 必須有有效的 `NativeVaultParameters`，否則不發布，原因是 `vaultParametersInvalid`。
+- **F12：**
+  - 「07 對象」與「14 逐條測試」的說明加入 Vault／Climb。
+  - 「16 範圍」可以填 `vault` 或 `climb`（兩個都代表 Vault／Climb 類）。
+  - 逐條測試會把 Vault／Climb 納入；Jump 仍列為 `notTestable`。
+- **記錄：**
+  - `v2.agent.vault`：每次注入一筆，含入口取樣——距離、前後、橫向與容許值、面向、身體狀態、是否衝刺、速度、修正次數、各條件擋下的次數。
+  - `v2.agent.crossing`、`v2.agent.result`、`v2.agent.failure` 新增 `vault` 欄位，記錄停在哪個階段、為什麼。
+  - summary 新增 `vaults`、`climbs`、`vaultInjections`、`vaultNoState`、`vaultEntryFailures`、`sprintReleases`、`walkPrecisionReleases`。
+  - 分析報告新增「RC170: Vault / Climb, Walk precision gait」一節。
+
+**離線驗證（G8）**
+- QA 第 16 節：每條入口規則都在邊界值測過。
+- 8 種起點在 60／30／20 fps 下各模擬一次進場（Vault、Climb 都測）：
+  - 起點：線上 3 m 外、站在原始起點、走過頭、在側面、背對、側身等；
+  - 60 與 30 fps：全部一次取得入口，不需要修正；
+  - 20 fps：也全部取得，但共需要 14 次倒退修正。**主機幀率很低時，Vault 會比較慢。**
+- 另外檢查了注入的順序、只有一個注入呼叫點、動畫器只在 `MotionDriver` 寫入。
+
+**還沒實機驗證的：** 整個 Vault／Climb 執行器，以及 Walk 精準步態。這是第一次用 Core v2 觸發引擎的 Vault／Climb。
+
+**測試方式**
+1. 安裝 DLL 後，`LogOutput.log` 應該出現 `Bot Traversal 1.0.1 loaded: V2-RC170-SPT416`。
+2. 在 Customs 平坦處生一隻測試 Bot，「07」選 `LastSpawned`。
+3. 「16 範圍」填 `vault`，按小鍵盤 6 開始逐條測試。Vault／Climb 約 47 條 × 3 次，估計 40～50 分鐘，可以中途停止。
+4. 再把「16」改成 `walk`，或填 `153`，確認精準步態沒有讓 Walk 變差（G2）。
+5. 手動下目標時避開樓上或屋頂（上一局 9 次 stuck 都是這種情況）。
+6. 觀察 Bot 翻越時：有沒有先倒退到障礙物前、對齊、走過去，引擎有沒有播出翻越或攀爬動畫，落地後有沒有繼續走。
+
+**你下一次提供記錄時，我會看：**
+1. `RC170` 一節：Vault／Climb 每條的成功次數；注入時的身體狀態（Vault 是否在 `Run`）；失敗在哪個階段、原因是什麼。
+2. `Link sweep`：Vault／Climb 有多少條 pass／fail／unverified，Walk、Drop 有沒有變差。
+3. `gait`：#153 以衝刺接手時有沒有放開衝刺，結果如何。
+4. `vaultNoState`：如果很多，代表引擎沒有接受注入，RC170b 要改注入方式。
+
+---
 
 ## RC169h：逐條 Link 測試工具與 Vault／Climb 契約對照表
 

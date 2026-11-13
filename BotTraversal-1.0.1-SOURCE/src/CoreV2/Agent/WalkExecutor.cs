@@ -81,6 +81,7 @@ namespace BotTraversal.CoreV2.Agent
             HasHit = false; LastHitName = null; Completion = null; ExitSidePath = -1f;
             LaneSegment = 0;
             Along = p0.Arc; Lateral = p0.Lateral;
+            PrecisionSeconds = 0f; SprintReleased = false;   // RC170 (SpeedAtBegin / SprintAtBegin: set by the agent)
             CheckLane(player);
         }
 
@@ -111,6 +112,41 @@ namespace BotTraversal.CoreV2.Agent
                 }
             }
             catch { LaneBlockedSegment = -1; }
+        }
+
+        // RC170: precision gait (WalkPolicy.Precision) bookkeeping for v2.agent.result / failure
+        internal float PrecisionSeconds;
+        internal bool SprintReleased;
+        internal float SpeedAtBegin = -1f;
+        internal bool SprintAtBegin;
+
+        /// <summary>
+        /// RC170: is this frame in the legacy precision gait? Off the lane, facing more than ~20 degrees away from the
+        /// direction to walk, or a lane bend (or, while walking to the lane's start, the turn into the lane) within
+        /// braking distance of the body's speed.
+        /// </summary>
+        internal bool Precision(Player player, Vector3 direction, float planarSpeed)
+        {
+            if (lane == null || player?.MovementContext == null) return false;
+            Vector3 pos = player.Position;
+            Vector3 fwd = player.MovementContext.PlayerRealForward; fwd.y = 0f;
+            Vector3 dir = direction; dir.y = 0f;
+            float headingDot = fwd.sqrMagnitude > 1e-4f && dir.sqrMagnitude > 1e-4f ? Vector3.Dot(fwd.normalized, dir.normalized) : 1f;
+            float side, distanceToTurn, turnDot;
+            if (follower.EntryPending)
+            {
+                // walking to the lane's start: the turn into the lane is the bend
+                side = 0f;
+                distanceToTurn = follower.DistanceToStart(pos.x, pos.z);
+                Vector2 toStart = new Vector2(lane.X[0] - pos.x, lane.Z[0] - pos.z), first = new Vector2(lane.X[1] - lane.X[0], lane.Z[1] - lane.Z[0]);
+                turnDot = toStart.sqrMagnitude > 1e-4f && first.sqrMagnitude > 1e-4f ? Vector2.Dot(toStart.normalized, first.normalized) : 1f;
+            }
+            else
+            {
+                side = Mathf.Abs(Lateral);
+                distanceToTurn = WalkPolicy.NextTurn(lane.X, lane.Z, lane.Arc, Along, out turnDot);
+            }
+            return WalkPolicy.Precision(side, headingDot, distanceToTurn, turnDot, planarSpeed);
         }
 
         /// <summary>RC169c: the body stands at a door on purpose; this is not a lack of progress.</summary>

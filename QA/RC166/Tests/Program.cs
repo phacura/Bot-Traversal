@@ -41,7 +41,11 @@ Check(PublishPolicy.Eligibility(E(EdgeKind.Jump, 0, 0, 3, 2, 0)) == "tooFewNativ
 Check(PublishPolicy.Eligibility(E(EdgeKind.Vault, 0, 0, 1.5f, 4, 2)) == "failureRateTooHigh", "Vault with 2 of 6 failed (33%) is not published");
 Check(PublishPolicy.Eligibility(E(EdgeKind.WalkThrough, 0, 0, 350, 5, 0)) == "spanImplausible", "a 350 m WalkThrough record is rejected");
 Check(PublishPolicy.Eligibility(E(EdgeKind.DropDown, 0, 1.5f, 2, 5, 0)) == "spanImplausible", "a DropDown that goes up is rejected");
-Check(PublishPolicy.Eligibility(E(EdgeKind.Climb, 0, 1.2f, 1.2f, 3, 0)) == null, "a 1.2 m climb with 3 successes is eligible");
+// RC170 migration: a Vault / Climb link also needs the learned native parameters (VaultData) to be published
+var climb12 = E(EdgeKind.Climb, 0, 1.2f, 1.2f, 3, 0);
+Check(PublishPolicy.Eligibility(climb12) == "vaultParametersInvalid", "RC170: a climb without learned native parameters is not published");
+climb12.Vault = new VaultData { Strategy = "Climb", Height = 1.2f, Length = 0.4f };
+Check(PublishPolicy.Eligibility(climb12) == null, "a 1.2 m climb with 3 successes is eligible");
 Check(Math.Abs(PublishPolicy.CostMetres(EdgeClass.Walk, 1f, 3, 0) - 5.5f) < 1e-4f && Math.Abs(PublishPolicy.CostMetres(EdgeClass.Jump, 1f, 3, 1) - 15f) < 1e-4f,
       "link cost = duration x 4.5 + class bonus + 10 x failure rate");
 Check(Math.Abs(PublishPolicy.CostModifier(10f, 5f) - 2f) < 1e-4f && PublishPolicy.CostModifier(10f, 0f) == 100f, "Unity costModifier = cost / link length (min 0.1 m)");

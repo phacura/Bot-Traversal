@@ -39,6 +39,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public bool RawEndpoints;   // RC169d: a Walk record whose start or end never settled; the raw point is used
         public string Chain;        // RC169e: "walk+drop" for a WalkThrough record joined to the DropDown record after it
         public List<V3> Lane;       // RC169f: Walk class: entry, the recorded lane points, exit (WalkLane.Build); null otherwise
+        public VaultData Vault;     // RC170: VaultClimb class: what the native action needs (null when the record has none)
 
         // Filled by the validator (main thread).
         public V3 StagingIn, SettleOut;
@@ -49,6 +50,21 @@ namespace BotTraversal.CoreV2.Knowledge
         public string BaselineStatus = "none";
     }
 
+    /// <summary>
+    /// RC170: the native Vault / Climb data of one record (docs/CoreV2-VaultClimbContract_zh-TW.md section 2): the raw
+    /// start the legacy follower aligned at, the raw end (travel direction), the learned animator parameters it injected
+    /// (NativeVaultParameters) and the obstacle bounds that widen the lateral entry tolerance.
+    /// </summary>
+    internal sealed class VaultData
+    {
+        public V3 RawStart, RawEnd, VaultingPoint;
+        public string Strategy;                       // "Vault" or "Climb" (the record's kind when missing)
+        public float Height, Length, BehindRatio, ForwardVelocity, DemonstratedSpeed;
+        public V3 ObstacleSize;                       // NaN when the record has no ObstacleFingerprint
+        public string ObstacleName, ApproachMode;
+        public bool Climb => Strategy == "Climb";
+    }
+
     internal struct ImportResult
     {
         public List<TraversalEdge> Edges;
@@ -56,6 +72,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public int ImportedRawEndpoints;   // RC169d: part of Imported
         public int ImportedChains;         // RC169e: part of Imported
         public int ImportedLanes;          // RC169f: Walk edges whose lane has more than its two ends
+        public int ImportedVaults;         // RC170: VaultClimb edges with native parameters
     }
 
     /// <summary>
@@ -101,9 +118,11 @@ namespace BotTraversal.CoreV2.Knowledge
                     NativeSuccesses = (int)MiniJson.Num(link, "NativeSuccessCount", 0),
                     Failures = (int)MiniJson.Num(link, "FailedExecutions", 0),
                     Disabled = false,
-                    Lane = LaneOf(link, kind, entry, exit)
+                    Lane = LaneOf(link, kind, entry, exit),
+                    Vault = VaultOf(link, kind)
                 });
                 if (WalkLane.HasShape(result.Edges[result.Edges.Count - 1].Lane)) result.ImportedLanes++;
+                if (result.Edges[result.Edges.Count - 1].Vault != null) result.ImportedVaults++;
                 result.Imported++;
             }
             // RC169d: second pass, Walk records with a raw end
@@ -156,6 +175,29 @@ namespace BotTraversal.CoreV2.Knowledge
             List<object> raw = MiniJson.Arr(link, "CorridorSamples");
             if (raw != null) foreach (object o in raw) samples.Add(Vec(o as Dictionary<string, object>));
             return WalkLane.Build(entry, exit, Vec(MiniJson.Obj(link, "RawStart")), Vec(MiniJson.Obj(link, "RawEnd")), samples);
+        }
+
+        /// <summary>RC170: the native Vault / Climb data of a VaultClimb record, or null (no RawStart, or no NativeVaultParameters).</summary>
+        internal static VaultData VaultOf(object link, EdgeKind kind)
+        {
+            if (PublishPolicy.ClassOf(kind) != EdgeClass.VaultClimb) return null;
+            V3 rawStart = Vec(MiniJson.Obj(link, "RawStart")), rawEnd = Vec(MiniJson.Obj(link, "RawEnd"));
+            Dictionary<string, object> p = MiniJson.Obj(link, "NativeVaultParameters");
+            if (p == null || float.IsNaN(rawStart.X) || float.IsNaN(rawEnd.X)) return null;
+            string strategy = MiniJson.Str(p, "Strategy");
+            if (strategy != "Vault" && strategy != "Climb") strategy = kind == EdgeKind.Climb ? "Climb" : "Vault";
+            Dictionary<string, object> fp = MiniJson.Obj(link, "ObstacleFingerprint");
+            return new VaultData
+            {
+                RawStart = rawStart, RawEnd = rawEnd, VaultingPoint = Vec(MiniJson.Obj(p, "VaultingPoint")),
+                Strategy = strategy,
+                Height = (float)MiniJson.Num(p, "VaultingHeight"), Length = (float)MiniJson.Num(p, "VaultingLength"),
+                BehindRatio = (float)MiniJson.Num(p, "BehindObstacleRatio", 0.0), ForwardVelocity = (float)MiniJson.Num(p, "AbsoluteForwardVelocity", 0.0),
+                DemonstratedSpeed = (float)MiniJson.Num(p, "DemonstratedVaultingSpeed", 0.0),
+                ObstacleSize = fp != null ? Vec(MiniJson.Obj(fp, "BoundsSize")) : new V3(float.NaN, float.NaN, float.NaN),
+                ObstacleName = fp != null ? MiniJson.Str(fp, "Name") : null,
+                ApproachMode = MiniJson.Str(link, "ApproachMode")
+            };
         }
 
         /// <summary>RC169e: minimum walks for each record of a Walk -> Drop chain.</summary>
@@ -361,6 +403,8 @@ namespace BotTraversal.CoreV2.Knowledge
             if (e.Class != EdgeClass.Walk && attempts >= 5 && (float)e.Failures / attempts > 0.2f) return "failureRateTooHigh";
             V3 span = e.Exit - e.Entry;
             if (!SpanPlausible(e.Class, span.PlanarLength, span.Y)) return "spanImplausible";
+            // RC170: a Vault / Climb link needs the learned animator parameters the native action is started with
+            if (e.Class == EdgeClass.VaultClimb && (e.Vault == null || !Agent.VaultClimbPolicy.ParametersValid(e.Vault.Height, e.Vault.Length))) return "vaultParametersInvalid";
             return null;
         }
 

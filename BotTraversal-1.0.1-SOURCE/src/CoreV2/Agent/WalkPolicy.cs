@@ -131,6 +131,55 @@ namespace BotTraversal.CoreV2.Agent
             return pathLength <= Math.Max(ExitSideMinPathMetres, 1.5f * planarToEnd + 1f);
         }
 
+        // RC170: the legacy WalkThrough precision gait (FollowerCapabilityIngressMotionPolicy.WalkingLanePrecision,
+        // WalkingTurnPrecision, WalkingTurnSpeed, BrakingDistance; NeedsCapabilityWalkThroughPrecision). Off the lane,
+        // facing away from the next step, or a lane bend within braking distance: walk (sprint released) at most 0.65.
+        // Raid 20261113-173054 #153: the one failure of 15 took over at 4.07 m/s in sprint at the lane mouth, ran 2.4 m
+        // past the staging point instead of turning into the lane and ended in lateralDrift; Core v2 had no gait rule.
+        internal const float PrecisionSide = 0.22f;
+        internal const float PrecisionHeadingDot = 0.94f;     // about 20 degrees
+        internal const float PrecisionTurnDot = 0.94f;
+        internal const float PrecisionSpeed = 0.65f;          // EFT move speed (0..1)
+
+        /// <summary>Legacy braking distance for a planar speed (m/s): max(1.2, 0.25 + 0.30 v + 0.08 v^2).</summary>
+        internal static float BrakingDistance(float speed)
+        {
+            if (float.IsNaN(speed) || speed < 0f) speed = 0f;
+            return Math.Max(1.2f, 0.25f + 0.30f * speed + 0.08f * speed * speed);
+        }
+
+        /// <summary>
+        /// Should the walk be in precision gait this frame? absSide: distance off the lane (0 while walking to its start);
+        /// headingDot: body forward . direction to walk; distanceToTurn / turnDot: the next bend ahead (+inf / 1 for none).
+        /// </summary>
+        internal static bool Precision(float absSide, float headingDot, float distanceToTurn, float turnDot, float speed)
+        {
+            if (!float.IsNaN(absSide) && absSide > PrecisionSide) return true;
+            if (!float.IsNaN(headingDot) && headingDot < PrecisionHeadingDot) return true;
+            return !float.IsNaN(turnDot) && turnDot < PrecisionTurnDot && !float.IsNaN(distanceToTurn) &&
+                   distanceToTurn >= -0.15f && distanceToTurn <= BrakingDistance(speed);
+        }
+
+        /// <summary>
+        /// The next lane vertex ahead of arc position <paramref name="along"/> that bends by more than the precision turn
+        /// (pure, over the lane arrays): its distance along the lane and the bend's dot product; +inf / 1 when none.
+        /// </summary>
+        internal static float NextTurn(float[] xs, float[] zs, float[] arcs, float along, out float turnDot)
+        {
+            turnDot = 1f;
+            if (xs == null || zs == null || arcs == null || xs.Length < 3) return float.PositiveInfinity;
+            for (int i = 1; i < xs.Length - 1; i++)
+            {
+                if (arcs[i] < along - 0.15f) continue;
+                float ax = xs[i] - xs[i - 1], az = zs[i] - zs[i - 1], bx = xs[i + 1] - xs[i], bz = zs[i + 1] - zs[i];
+                float am = (float)Math.Sqrt(ax * ax + az * az), bm = (float)Math.Sqrt(bx * bx + bz * bz);
+                if (am < 1e-3f || bm < 1e-3f) continue;
+                float dot = (ax * bx + az * bz) / (am * bm);
+                if (dot < PrecisionTurnDot) { turnDot = dot; return arcs[i] - along; }
+            }
+            return float.PositiveInfinity;
+        }
+
         /// <summary>RC169e: failures a walk may turn into an exit-side completion.</summary>
         internal static bool ExitSideCandidate(string failure) => failure == "noProgress" || failure == "lateralDrift";
 

@@ -40,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC169h-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC170-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -59,7 +59,7 @@ namespace BotTraversal
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
                 F12("Core v2 private NavMesh links (RC166 observation mode): learned traversal edges are published as NavMesh links that no bot can see; BT only measures how follower paths would change and watches for leaks. Turning this off removes every link at once.", "08 Private NavMesh Links", -8));
             CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.TestBotsOnly,
-                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) - their agent crosses the link, queues when another bot holds it, and hands the bot back. PIT followers, ORBIT-driven bots and all other bots are never affected.", "07 Core v2 Scope", -7));
+                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) and, RC170, Vault/Climb links (VaultClimb) - their agent crosses the link, queues when another bot holds it, and hands the bot back. PIT followers, ORBIT-driven bots and all other bots are never affected.", "07 Core v2 Scope", -7));
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
@@ -134,12 +134,12 @@ namespace BotTraversal
             t.ForceFailureKey = Config.Bind(section, "13 強制失敗快捷鍵", new KeyboardShortcut(KeyCode.Keypad4),
                 F12("RC169: each press arms one forced failure (12) for the next Core v2 test-bot attempt. Used to check that every failure reaches a definite result within 8 s.", "13 Forced Failure Hotkey", -13));
             t.SweepKey = Config.Bind(section, "14 逐條Link測試快捷鍵", new KeyboardShortcut(KeyCode.Keypad6),
-                F12("RC169h: starts (or stops) the per-link sweep: the test bot picked by 07 is placed on the entry side of every published Walk and Drop link in turn (nearest first), sent past the end with the Native target call, and the result of each link is counted on its own (test.sweep.* events, analyzer 'Link sweep'). Teleports the test bot only. Vault, Climb and Jump links have no executor yet and are listed as not testable.", "14 Link Sweep Hotkey", -14));
+                F12("RC169h: starts (or stops) the per-link sweep: the test bot picked by 07 is placed on the entry side of every published Walk, Drop and (RC170) Vault/Climb link in turn (nearest first), sent past the end with the Native target call, and the result of each link is counted on its own (test.sweep.* events, analyzer 'Link sweep'). Teleports the test bot only. Jump links have no executor yet and are listed as not testable.", "14 Link Sweep Hotkey", -14));
             t.SweepAttempts = Config.Bind(section, "15 逐條Link測試次數", 3,
                 new ConfigDescription("RC169h: attempts per link in the sweep (the G1 gate needs at least 3).", new AcceptableValueRange<int>(1, 10),
                     new ConfigurationManagerAttributes { DispName = "15 Link Sweep Attempts", Order = -15 }));
             t.SweepEdges = Config.Bind(section, "16 逐條Link測試範圍", "",
-                F12("RC169h: which links the sweep tests. Empty or 'all': every published Walk and Drop link. Otherwise ids ('153,159'), ranges ('150-160') and class names (walk, drop), separated by commas.", "16 Link Sweep Links", -16));
+                F12("RC169h: which links the sweep tests. Empty or 'all': every published Walk, Drop and Vault/Climb link. Otherwise ids ('153,159'), ranges ('150-160') and class names (walk, drop, vault/climb), separated by commas.", "16 Link Sweep Links", -16));
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)

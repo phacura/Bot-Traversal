@@ -223,11 +223,11 @@ namespace BotTraversal.CoreV2.Host
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump },
                 gateMask = NavQueryObserver.BtAreaMask,
                 mode = CoreSelector.Scope == CoreScope.Off ? "observation" : "testBotsWalk", // RC168
-                visibleToBots = CoreSelector.Scope == CoreScope.Off ? "none" : "F12 test bots (Walk links, in BT's own queries for them)"
+                visibleToBots = CoreSelector.Scope == CoreScope.Off ? "none" : "F12 test bots (Walk, Drop and Vault/Climb links, in BT's own queries for them)"
             });
             ReportEdges();   // RC169d
             Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
-                (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)" : " (Walk links visible to F12 test bots only)"));
+                (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)" : " (Walk, Drop and Vault/Climb links visible to F12 test bots only)"));
             float now = Time.time;
             nextShadowAt = now + ShadowInterval;
             nextShadowSummaryAt = now + ShadowSummaryInterval;

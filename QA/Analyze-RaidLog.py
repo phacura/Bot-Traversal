@@ -913,6 +913,7 @@ def agents_section(events, w, out):
         out['agents'] = {'crossed': len(done), 'failed': len(lost), 'rejoinP90': pct(lat, 0.9), 'brakes': brakes,
                          'zeroInputViolations': len(violations)}
     rc169_section(events, w, out)
+    rc170_section(events, w, out)
     w('')
 
 
@@ -1038,7 +1039,7 @@ def rc169_section(events, w, out):
         else:
             w('- RC169f lane check (sweep at the takeover; diagnostic): no lane segment blocked by solid geometry')
     completions = collections.Counter((e['payload'] or {}).get('completion') for e in events
-                                      if e.get('eventType') == 'v2.agent.result' and (e['payload'] or {}).get('outcome') == 'crossed' and (e['payload'] or {}).get('cls') != 'Drop')
+                                      if e.get('eventType') == 'v2.agent.result' and (e['payload'] or {}).get('outcome') == 'crossed' and (e['payload'] or {}).get('cls') in (None, 'Walk'))   # RC170: Walk only
     if completions:
         w('- RC169e Walk crossings by completion: %s' % ', '.join('%s %d' % (k or 'unrecorded', n) for k, n in completions.most_common()))
     # RC169e: legacy portal-queue enrolment with the same-chain step before the queued one
@@ -1081,6 +1082,76 @@ def rc169_section(events, w, out):
         'walkFailureTraces': len(walk_fail), 'walkCompletions': dict(completions),
         'queueEnrolments': len(enrol), 'queueEnrolmentsWithPrefix': sum(1 for x in enrol if (x.get('prefixEdge') or -1) >= 0),
     }
+
+
+def rc170_section(events, w, out):
+    """RC170: Vault / Climb crossings (VaultClimbExecutor, one native injection each) and the Walk precision gait."""
+    vaults = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.vault']
+    results = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.result']
+    vres = [r for r in results if r.get('cls') == 'VaultClimb']
+    vfail = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.failure' and (e['payload'] or {}).get('vault')]
+    vcross = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.crossing' and (e['payload'] or {}).get('vault')]
+    gaits = [r for r in results if r.get('gait')]
+    summaries = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = summaries[-1] if summaries else {}
+    if not (vaults or vres or vfail or vcross or gaits or 'vaults' in last):
+        return
+    w('')
+    w('### RC170: Vault / Climb, Walk precision gait')
+    res = {}
+    if vcross or vres or vaults or 'vaults' in last:
+        c = collections.Counter(r.get('outcome') for r in vres)
+        ok = c['crossed'] + c['partial']
+        n = ok + c['failed']
+        w('- Vault/Climb crossings (G1: >= 3 per link at >= 90%%): takeovers %d, %d crossed + %d partial, %d failed%s; summary vaults %s, climbs %s, injections %s (faults %s), no state %s, entry failures %s' % (
+            len(vcross), c['crossed'], c['partial'], c['failed'], (' = %.0f%% success' % (100.0 * ok / n)) if n else '',
+            last.get('vaults'), last.get('climbs'), last.get('vaultInjections'), last.get('vaultInjectionFaults'), last.get('vaultNoState'), last.get('vaultEntryFailures')))
+        per = collections.defaultdict(collections.Counter)
+        for r in vres:
+            per[r.get('edgeId')][r.get('outcome')] += 1
+        if per:
+            w('- Vault/Climb per link: %s' % ', '.join('#%s %d/%d' % (k, v['crossed'] + v['partial'], v['crossed'] + v['partial'] + v['failed'])
+                                                     for k, v in sorted(per.items(), key=lambda kv: str(kv[0]))))
+        starts = collections.Counter(((x.get('vault') or {}).get('strategy'), (x.get('vault') or {}).get('phase')) for x in vcross)
+        if starts:
+            w('- Takeovers by strategy / first phase: %s' % ', '.join('%s %s %d' % (k[0], k[1], n2) for k, n2 in starts.most_common()))
+        mism = [x for x in vcross if ((x.get('vault') or {}).get('obstacle') or {}).get('matches') is False]
+        if mism:
+            w('- Obstacle check (log only) did not match the recorded obstacle: %s' % ', '.join('#%s %s vs %s' % (
+                x.get('edgeId'), x['vault']['obstacle'].get('hit'), x['vault']['obstacle'].get('recorded')) for x in mism[:8]))
+        for v in vaults[:16]:
+            en = v.get('entry') or {}
+            w('  - inject #%s %s ok %s%s: %s m (fwd %s, lat %s / tol %s), heading %s deg, state %s, sprinting %s, speed %s, gain %s, corrections %s, blocks %s' % (
+                v.get('edgeId'), v.get('strategy'), v.get('ok'), (' (%s)' % v.get('error')) if v.get('error') else '',
+                en.get('distance'), en.get('forward'), en.get('lateral'), en.get('lateralTolerance'), en.get('heading'), en.get('state'),
+                en.get('sprinting'), en.get('speed'), en.get('gain'), v.get('corrections'), v.get('blocks')))
+        states = collections.Counter(en.get('state') for en in ((v.get('entry') or {}) for v in vaults))
+        if states:
+            w('- Body state at the injection (legacy: Vault needs Run/Sprint, Climb not Sprint): %s' % ', '.join('%s %d' % kv for kv in states.most_common()))
+        by_phase = collections.Counter(((f.get('vault') or {}).get('phase'), f.get('reason')) for f in vfail)
+        if by_phase:
+            w('- Vault/Climb failures by phase / reason: %s' % ', '.join('%s %s %d' % (k[0], k[1], n2) for k, n2 in by_phase.most_common(10)))
+        for f in vfail[:10]:
+            t = f['vault']
+            w('  - failure #%s %s: %s phase %s, injected %s, saw state %s (%s, %s s), entry block %s, blocks %s, fwd %s lat %s heading %s, land fwd %s, to settle %s%s' % (
+                f.get('edgeId'), f.get('reason'), t.get('strategy'), t.get('phase'), t.get('injected'), t.get('sawState'), t.get('state'),
+                t.get('stateSeconds'), t.get('entryBlock'), t.get('blocks'), t.get('forward'), t.get('lateral'), t.get('heading'),
+                t.get('landForward'), t.get('toSettle'), (' inject error %s' % t.get('injectError')) if t.get('injectError') else ''))
+        comp = collections.Counter((r.get('vault') or {}).get('completion') or r.get('completion') for r in vres if r.get('outcome') == 'crossed')
+        if comp:
+            w('- Vault/Climb crossings by completion: %s' % ', '.join('%s %d' % (k or 'unrecorded', n2) for k, n2 in comp.most_common()))
+        res.update({'takeovers': len(vcross), 'byOutcome': dict(c), 'injections': len(vaults),
+                    'injectOk': sum(1 for v in vaults if v.get('ok')), 'failuresByPhase': {'%s/%s' % k: n2 for k, n2 in by_phase.items()},
+                    'perLink': {str(k): dict(v) for k, v in per.items()}, 'entryStates': dict(states)})
+    if gaits:
+        prec = [g['gait'] for g in gaits if (g['gait'].get('precisionSeconds') or 0) > 0]
+        spr = [g for g in gaits if g['gait'].get('sprintAtTakeover')]
+        w('- Walk precision gait (legacy WalkThrough: side > 0.22 m, heading dot < 0.94 or a turn within braking distance -> walk <= 0.65): %d of %d Walk results used it (median %s s), sprint released %d; sprinting at takeover %d (outcomes %s)' % (
+            len(prec), len(gaits), fmt(pct([p.get('precisionSeconds') for p in prec], 0.5)), sum(1 for g in gaits if g['gait'].get('sprintReleased')),
+            len(spr), ', '.join('%s %d' % kv for kv in collections.Counter(g.get('outcome') for g in spr).most_common()) or '-'))
+        res.update({'walkGaitResults': len(gaits), 'walkPrecision': len(prec), 'walkSprintAtTakeover': len(spr),
+                    'walkPrecisionReleases': last.get('walkPrecisionReleases'), 'sprintReleases': last.get('sprintReleases')})
+    out['rc170'] = res
 
 
 def _planar(a, b):

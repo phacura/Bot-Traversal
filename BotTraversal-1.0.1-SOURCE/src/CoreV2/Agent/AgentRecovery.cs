@@ -40,7 +40,7 @@ namespace BotTraversal.CoreV2.Agent
             bool inside = State == AgentState.Execute || State == AgentState.Exit;
             FailureClass cls = reason != null && reason.StartsWith("forced:", StringComparison.Ordinal)
                 ? FailureLadder.ClassOf(cause)
-                : inside ? FailureClass.Attempted : FailureClass.NoAttempt;
+                : inside && !(edgeClass == EdgeClass.VaultClimb && VaultClimbPolicy.IsNoAttempt(reason)) ? FailureClass.Attempted : FailureClass.NoAttempt;   // RC170: nothing injected
             BodySide side = cls == FailureClass.NoAttempt ? BodySide.EntrySide
                 : FailureLadder.SideOf(edgeClass, Fraction, edgeClass == EdgeClass.Drop && drop.Descended, edgeClass == EdgeClass.Drop && drop.Airborne);
             var report = new FailureReport { Class = cls, Cause = cause, EdgeId = EdgeId, Side = side, At = now, Detail = reason };
@@ -49,7 +49,8 @@ namespace BotTraversal.CoreV2.Agent
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), reason, failure = cls.ToString(), cause = cause.ToString(),
                 side = side.ToString(), attempt = attempts, state = State.ToString(), blocked = blockedNow, step = ticket.Valid ? ticket.Step.ToString() : null,
                 along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), body = Body(),
-                walk = !inside || edgeClass == EdgeClass.Drop ? null : WalkTrace(),   // RC169e: only for a failure inside the crossing
+                walk = !inside || edgeClass != EdgeClass.Walk ? null : WalkTrace(),   // RC169e: only for a failure inside the crossing
+                vault = inside && edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,   // RC170 (G6)
                 approach = State == AgentState.Approach || State == AgentState.Queue ? ApproachTrace() : null,   // RC169g
                 drop = inside && edgeClass == EdgeClass.Drop ? new { phase = drop.Phase.ToString(), fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), lateral = Math.Round(drop.Lateral, 2) } : null
             });

@@ -67,7 +67,10 @@ namespace BotTraversal.CoreV2.Agent
             => lease.Valid && Leases.TryGetValue(lease.BotInstanceId, out Held h) && h.Generation == lease.Generation ? h : null;
 
         /// <summary>Move toward a planar world direction (must not be zero). Keeps a walking speed.</summary>
-        internal static bool Move(in MotionLease lease, Vector3 worldDirection, float minSpeed = 0.7f)
+        internal static bool Move(in MotionLease lease, Vector3 worldDirection, float minSpeed = 0.7f) => Move(lease, worldDirection, minSpeed, float.NaN);
+
+        /// <summary>RC170: as <see cref="Move(in MotionLease, Vector3, float)"/>, with the move speed (EFT 0..1) held at or below maxSpeed.</summary>
+        internal static bool Move(in MotionLease lease, Vector3 worldDirection, float minSpeed, float maxSpeed)
         {
             Held h = Current(lease);
             Player player = h?.Bot?.GetPlayer;
@@ -78,12 +81,118 @@ namespace BotTraversal.CoreV2.Agent
             Vector2 input = ToInput(player, dir);
             if (input.sqrMagnitude < 1e-6f) return false;
             input.Normalize();
+            if (!float.IsNaN(maxSpeed) && minSpeed > maxSpeed) minSpeed = maxSpeed;
             if (player.Speed < minSpeed) player.ChangeSpeed(minSpeed - player.Speed);
+            else if (!float.IsNaN(maxSpeed) && player.Speed > maxSpeed) player.ChangeSpeed(maxSpeed - player.Speed);
             player.CharacterController?.SetSteerDirection(dir);
             player.Move(input);
             h.LastInput = input;
             h.LastSpeed = player.Speed;
             return true;
+        }
+
+        /// <summary>
+        /// RC170: release sprint (legacy: BotMover.Sprint(false) clears both native sprint flags; Player.EnableSprint(false)
+        /// as well). Sprint keeps the body going where it looks; the legacy WalkThrough and Climb entries walk instead.
+        /// Returns whether the body was sprinting.
+        /// </summary>
+        internal static bool ReleaseSprint(in MotionLease lease)
+        {
+            Held h = Current(lease);
+            Player player = h?.Bot?.GetPlayer;
+            if (player?.MovementContext == null) return false;
+            bool was = IsSprinting(h.Bot);
+            if (!was) return false;
+            try { h.Bot.Mover?.Sprint(false, false); } catch { }
+            try { player.EnableSprint(false); } catch { }
+            SprintReleases++;
+            return true;
+        }
+
+        internal static bool IsSprinting(BotOwner bot)
+        {
+            try
+            {
+                Player p = bot?.GetPlayer;
+                if (p?.MovementContext == null) return false;
+                return bot.Mover?.Sprinting == true || p.MovementContext.IsSprintEnabled || p.CurrentStateName == EPlayerState.Sprint;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>RC170: EFT's Vault / Climb action states (the legacy IsVaultState).</summary>
+        internal static bool IsActionState(EPlayerState s)
+            => s == EPlayerState.ClimbOver || s == EPlayerState.ClimbUp || s == EPlayerState.VaultingFallDown || s == EPlayerState.VaultingLanding;
+
+        internal static int SprintReleases, Injections, InjectionFaults;
+
+        /// <summary>RC170: the learned NativeVaultParameters for one injection.</summary>
+        internal struct VaultInjection
+        {
+            public bool Climb;
+            public Vector3 Direction, VaultingPoint;
+            public float Height, Length, BehindRatio, ForwardVelocity, DemonstratedSpeed;
+            public int EdgeId;
+        }
+
+        /// <summary>
+        /// RC170: start EFT's native Vault / Climb with the learned parameters, once (legacy TryBeginInjectedNativeVault,
+        /// same order): clear the input, release sprint, look along the travel direction, write height, length,
+        /// behind-obstacle ratio and forward velocity to the animator, set DoVault or DoClimb (the other false), take the
+        /// left-hand item away (TryVaulting does that before the bool; the injection skips TryVaulting) and publish the
+        /// network intent. DemonstratedVaultingSpeed is not written: EFT recomputes it from this body. BotMover is
+        /// already paused by the agent (AgentHost.Suppress), so it is not stopped here: its path is what Rejoin resumes.
+        /// On an exception both animator bools are cleared again.
+        /// </summary>
+        internal static bool InjectVault(in MotionLease lease, in VaultInjection v, out string error)
+        {
+            error = null;
+            Held h = Current(lease);
+            Player player = h?.Bot?.GetPlayer;
+            MovementContext mc = player?.MovementContext;
+            if (mc == null) { error = "noMovementContext"; return false; }
+            try
+            {
+                Stop(lease, StopIntent.NativeAction);   // the engine action owns the body from here
+                ReleaseSprint(lease);
+                Vector3 dir = new Vector3(v.Direction.x, 0f, v.Direction.z);
+                if (dir.sqrMagnitude > 1e-4f) h.Bot.Steering?.LookToDirection(dir.normalized);
+                mc.PlayerAnimatorSetObstacleHeight(v.Height);
+                mc.PlayerAnimatorSetObstacleLength(v.Length);
+                mc.PlayerAnimatorSetBehindObstacleRatio(v.BehindRatio);
+                mc.PlayerAnimatorSetAbsoluteForwardVelocity(Mathf.Max(0f, v.ForwardVelocity));
+                if (v.Climb) { mc.PlayerAnimatorSetDoVault(false); mc.PlayerAnimatorSetDoClimb(true); }
+                else { mc.PlayerAnimatorSetDoClimb(false); mc.PlayerAnimatorSetDoVault(true); }
+                player.RemoveLeftHandItem(2f);
+                Core.FollowerNativeVaultNetworkBridge.Publish(new Core.FollowerNativeVaultNetworkBridge.VaultEvent
+                {
+                    Player = player, ProfileId = player.ProfileId,
+                    Strategy = v.Climb ? EFT.Vaulting.EVaultingStrategy.Climb : EFT.Vaulting.EVaultingStrategy.Vault,
+                    VaultingPoint = float.IsNaN(v.VaultingPoint.x) ? player.Position : v.VaultingPoint,
+                    VaultingHeight = v.Height, VaultingLength = v.Length, DemonstratedVaultingSpeed = v.DemonstratedSpeed,
+                    BehindObstacleRatio = v.BehindRatio, AbsoluteForwardVelocity = Mathf.Max(0f, v.ForwardVelocity),
+                    EdgeId = v.EdgeId, TriggeredAt = Time.time
+                });
+                Injections++;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                InjectionFaults++;
+                ClearVault(lease);
+                error = ex.GetType().Name + ": " + ex.Message;
+                return false;
+            }
+        }
+
+        /// <summary>RC170: clear both animator bools (after a failed injection, or when the agent lets go mid-action).</summary>
+        internal static void ClearVault(in MotionLease lease)
+        {
+            Held h = Current(lease);
+            MovementContext mc = h?.Bot?.GetPlayer?.MovementContext;
+            if (mc == null) return;
+            try { mc.PlayerAnimatorSetDoVault(false); } catch { }
+            try { mc.PlayerAnimatorSetDoClimb(false); } catch { }
         }
 
         internal static void Face(in MotionLease lease, Vector3 worldDirection)
@@ -165,6 +274,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             ReleaseAll();
             ZeroInputViolations = 0; CarryFrames = 0; CarriesEndedByMover = 0;
+            SprintReleases = 0; Injections = 0; InjectionFaults = 0;   // RC170
         }
 
         /// <summary>World direction to Player.Move input (same conversion as BT's collision yield).</summary>

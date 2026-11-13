@@ -36,8 +36,8 @@ namespace BotTraversal.CoreV2.TestTools
         private static readonly float[] RingDegrees = { 45f, -45f, 90f, -90f };
         private static readonly float[] PastMetres = { 3f, 2f, 1f, 0.5f };
 
-        /// <summary>Walk and Drop have executors; Vault/Climb (RC170) and Jump (RC171) are listed as not testable.</summary>
-        internal static bool Executable(int edgeClass) => edgeClass == 0 || edgeClass == 1;
+        /// <summary>Walk, Drop and (RC170) Vault/Climb have executors; Jump (RC171) is listed as not testable.</summary>
+        internal static bool Executable(int edgeClass) => edgeClass == 0 || edgeClass == 1 || edgeClass == 2;
 
         internal static int StartCandidateCount => BackMetres.Length + RingDegrees.Length;
         internal static int TargetCandidateCount => PastMetres.Length;

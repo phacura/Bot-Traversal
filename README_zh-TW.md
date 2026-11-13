@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC169h
+# Bot Traversal 1.0.1 / RC170
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC170：** F12 測試 Bot 開始會走 Vault／Climb link。Bot 先倒退到障礙物前 1.2 m、對齊後走向原始起點；達到舊核心的入口條件（0.55 m 內、Vault 偏差 ≤ 8°、Climb ≤ 12°、橫向依障礙物寬度）時，把學到的參數一次寫進動畫器，讓引擎播出翻越／攀爬動作，落地後再走到終點。入口取不到時算作「沒有嘗試」，交給仲裁器。Walk 補上舊核心的精準步態：偏離路線、面向不對，或煞車距離內有急轉彎時，放開衝刺、改用走路（修正上一局 #153 那一次失敗）。逐條測試已納入 Vault／Climb（「16」可填 `vault`），分析報告新增 `RC170` 一節。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
 **RC169h：** 測試工具版，Core v2 的走法沒有再改（包含 RC169g 的全部修正）。F12 測試工具新增「逐條 Link 測試」（14、15、16；預設小鍵盤 6）：讓一隻測試 Bot 依序把每一條已發布的 Walk、Drop link 各走數次，每條各自判定 pass／fail／unverified（G1 關卡），記錄 `test.sweep.*`，分析報告新增 `Link sweep`。另新增 `docs/CoreV2-VaultClimbContract_zh-TW.md`：Vault／Climb 舊核心契約對照表（RC170 的前置條件）。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
