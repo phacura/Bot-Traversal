@@ -10,7 +10,7 @@ namespace BotTraversal.CoreV2.Agent
 
     internal enum ExecutorStatus { NotStarted, Running, Completed, Failed }
 
-    internal enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead }
+    internal enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead, DoorInteraction }   // RC169c: DoorInteraction
 
     /// <summary>
     /// RC168 pure state machine of one traversal agent (interfaces doc 5). The host gathers the input each frame;
@@ -48,6 +48,7 @@ namespace BotTraversal.CoreV2.Agent
             public bool RecoverActive;              // an arbiter step drives the body (unstick to the nearer end)
             public bool PathChanged;                // RC169b: the mover's new route no longer runs over the link (Queue/Approach)
             public float QueueExtraSeconds;         // RC169b: added to the hard queue limit for a later place in line
+            public float DoorHoldSeconds;           // RC169c: seconds the body stood at a door during this Execute
         }
 
         internal struct Decision
@@ -119,7 +120,9 @@ namespace BotTraversal.CoreV2.Agent
                 case AgentState.Execute:
                     if (i.Executor == ExecutorStatus.Completed) return Go(AgentState.Exit, "executorCompleted");
                     if (i.Executor == ExecutorStatus.Failed) return Fail(AgentState.Recover, string.IsNullOrEmpty(i.ExecutorFailure) ? "executorFailed" : i.ExecutorFailure);
-                    if (elapsed > Budget(AgentState.Execute, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
+                    // RC169c: time spent at a door (opening it) is added to the budget, at most DoorPolicy.MaxHoldSeconds
+                    if (elapsed > Budget(AgentState.Execute, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry) +
+                                  Math.Min(DoorPolicy.MaxHoldSeconds, Math.Max(0f, i.DoorHoldSeconds)))
                         return Fail(AgentState.Recover, "executeTimeout");
                     return Stay(i.State);
 

@@ -36,7 +36,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             "v2.watchdog", "v2.watchdog.cleared", "navlink.probe", "perf.frame", "link.gate.stats",
             "yield.start", "yield.end", "yield.noSpot", "yield.playerBlocked", "yield.contact", "yield.contactFollowers", "yield.group", "yield.rest", "test.spawn", "test.target", "test.result", "test.clear", "test.linkHint", "test.hostility", "test.jump", "test.stuck",
             "link.import", "link.validate", "link.publish", "link.revoke", "link.leak", "link.shadow", "link.shadow.summary", "navmesh.agents",
-            "v2.agent.crossing", "v2.agent.result", "v2.agent.failure", "v2.agent.release", "v2.agent.finishing", "v2.agent.snapBack", "v2.agent.summary", "v2.zeroInput.violation",
+            "v2.agent.crossing", "v2.agent.result", "v2.agent.failure", "v2.agent.release", "v2.agent.finishing", "v2.agent.snapBack", "v2.agent.summary", "v2.agent.door", "v2.agent.lookBack", "v2.zeroInput.violation",
             // RC169
             "v2.arbiter.decision", "v2.arbiter.result", "v2.arbiter.refresh", "v2.agent.queue", "v2.agent.admitted", "v2.agent.waitSpot",
             "v2.agent.alternate", "v2.agent.teleport", "test.forceFailure"

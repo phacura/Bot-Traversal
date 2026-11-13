@@ -966,12 +966,27 @@ def rc169_section(events, w, out):
         if adm.get('gapP90') is not None:
             w('- RC169b handoff gap (link freed -> next waiting bot admitted, target p90 <= 3 s): p90 %s s over %s; path changes in line %s' % (
                 adm.get('gapP90'), adm.get('gapSamples'), adm.get('queuePathChanged')))
+    # RC169c: doors in Walk corridors and the look-back guard after a crossing
+    door_events = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.door']
+    look_backs = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.lookBack']
+    last = summaries[-1] if summaries else {}
+    doors = last.get('doors') or {}
+    if door_events or look_backs or doors or last.get('lookBacks') is not None:
+        w('- RC169c doors (Walk): events %s; summary opens %s, locked %s, timeouts %s' % (
+            ', '.join('%s %d' % kv for kv in collections.Counter(d.get('action') for d in door_events).most_common(8)) or 'none',
+            doors.get('opens'), doors.get('locked'), doors.get('timeouts')))
+        for d in door_events[:8]:
+            w('  - door #%s %s: state %s, %s m, waited %s s, held %s s, link %s' % (
+                d.get('edgeId'), d.get('action'), d.get('state'), d.get('distance'), d.get('waited'), d.get('held'), d.get('fromLink')))
+        w('- RC169c look-backs after a crossing (mover heading back over the link, re-pathed): %s (summary %s); re-issued %d' % (
+            len(look_backs), last.get('lookBacks'), sum(1 for l in look_backs if l.get('reissued'))))
     out['rc169'] = {
         'byClass': {k: dict(v) for k, v in by_cls.items()},
         'arbiterDecisions': len(decisions), 'arbiterResults': len(arbiter),
         'arbiterLate': sum(1 for a in arbiter if not a.get('withinGuarantee')),
         'forcedArmed': len(forced), 'queued': len(queues), 'waitP90': adm.get('waitP90'),
         'gapP90': adm.get('gapP90'), 'gapSamples': adm.get('gapSamples'),
+        'doorEvents': len(door_events), 'lookBacks': len(look_backs),
     }
 
 

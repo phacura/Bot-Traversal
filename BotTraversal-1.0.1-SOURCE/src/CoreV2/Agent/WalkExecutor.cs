@@ -21,6 +21,7 @@ namespace BotTraversal.CoreV2.Agent
         internal float Along, Lateral;
         internal bool BlockedByBody;      // RC169: set by the agent each tick (another bot in front)
         internal string FailureReason;
+        internal EFT.Interactive.Door HitDoor;   // RC169c: the door whose collider the last blocked sweep hit
 
         internal float Length => length;
         internal float Fraction => length > 1e-3f ? Mathf.Clamp01(Along / length) : 1f;
@@ -33,7 +34,11 @@ namespace BotTraversal.CoreV2.Agent
             lastAdvanceAt = now;
             Slides = OverlapsIgnored = WallClips = 0;
             FailureReason = null;
+            HitDoor = null;
         }
+
+        /// <summary>RC169c: the body stands at a door on purpose; this is not a lack of progress.</summary>
+        internal void HoldProgress(float now) => lastAdvanceAt = now;
 
         /// <summary>Direction to walk this frame. Completed / Failed end the walk.</summary>
         internal ExecutorStatus Tick(Player player, float now, out Vector3 direction)
@@ -84,6 +89,7 @@ namespace BotTraversal.CoreV2.Agent
                 hit = n;
             }
             else if (!blocked) return dir;
+            NoteDoor(hit.collider);
             float available = Mathf.Max(0f, hit.distance - 0.03f);
             if (available > TraversalRecoveryPolicy.MinUsefulSlideMeters) return dir; // the wall is still ahead; walk on
             if (TraversalRecoveryPolicy.TrySlideDirection(dir.x, dir.z, hit.normal.x, hit.normal.z, out float sx, out float sz, out float tangent))
@@ -99,6 +105,11 @@ namespace BotTraversal.CoreV2.Agent
             // the no-progress rule ends a walk that cannot pass.
             WallClips++;
             return dir;
+        }
+
+        private void NoteDoor(Collider c)
+        {
+            try { if (c != null) { var d = c.GetComponentInParent<EFT.Interactive.Door>(); if (d != null) HitDoor = d; } } catch { }
         }
 
         private static void Capsule(Vector3 pos, out Vector3 bottom, out Vector3 top, out float radius)

@@ -184,7 +184,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal static bool Reissue(BotOwner bot)
         {
             if (bot == null || !Runs.TryGetValue(bot.ProfileId ?? string.Empty, out Run r) || r.Mode == TestTargetMode.Orbit) return false;
-            string error = Issue(bot, r.Target, r.Mode, out _, out int areas);
+            string error = Issue(bot, r.Target, r.Mode, out _, out int areas, true);   // RC169c: re-path even for the same target
             if (error != null) return false;
             r.LinkAreas = areas;
             return true;
@@ -251,7 +251,7 @@ namespace BotTraversal.CoreV2.TestTools
         /// The mode's own call, inside the motion guard's issue scope (never refused) and, for Core v2 test bots,
         /// inside a query scope where the bot's link areas are visible (RC168: Walk links).
         /// </summary>
-        private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas)
+        private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas, bool force = false)
         {
             string outer = issuingId;
             issuingId = bot?.ProfileId; // RC168e: the run being issued holds its links
@@ -260,12 +260,17 @@ namespace BotTraversal.CoreV2.TestTools
                 areas = global::BotTraversal.CoreV2.Agent.AgentHost.VisibleAreas(bot, mode == TestTargetMode.Orbit);
                 using (TestBotMotionGuard.Issue())
                 using (global::BotTraversal.CoreV2.Topology.NavQueryObserver.Scope(areas))
-                    return IssueCore(bot, target, mode, out pathStatus);
+                    return IssueCore(bot, target, mode, force, out pathStatus);
             }
             finally { issuingId = outer; }
         }
 
-        private static string IssueCore(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus)
+        /// <summary>
+        /// RC169c: <paramref name="force"/> makes BotMover compute a new path. Without it GoToPosition returns at once
+        /// when the target is the same (BotPathController.IsSameWay), so a re-issue kept the old path (raid
+        /// 20261113-110528: after an alternate link the bot walked back toward the first link's top).
+        /// </summary>
+        private static string IssueCore(BotOwner bot, Vector3 target, TestTargetMode mode, bool force, out string pathStatus)
         {
             pathStatus = null;
             try
@@ -273,10 +278,10 @@ namespace BotTraversal.CoreV2.TestTools
                 switch (mode)
                 {
                     case TestTargetMode.Native:
-                        pathStatus = bot.GoToPoint(target, true, -1f, false, true, true, false, false).ToString();
+                        pathStatus = bot.GoToPoint(target, true, -1f, false, true, true, false, force).ToString();
                         return pathStatus == NavMeshPathStatus.PathInvalid.ToString() ? "pathInvalid" : null;
                     case TestTargetMode.LootingBotsSim:
-                        pathStatus = bot.GoToPoint(target, true, -1f, false, false, true, false, false).ToString();
+                        pathStatus = bot.GoToPoint(target, true, -1f, false, false, true, false, force).ToString();
                         return pathStatus == NavMeshPathStatus.PathInvalid.ToString() ? "pathInvalid" : null;
                     case TestTargetMode.QuestingBotsSim:
                         if (!NavMesh.CalculatePath(bot.Position, target, NavMesh.AllAreas, ScratchPath)) { pathStatus = "calculateFailed"; return "calculateFailed"; }
@@ -328,7 +333,7 @@ namespace BotTraversal.CoreV2.TestTools
                     // RC168: never re-issue while a Core v2 agent holds the bot (it re-issues itself when done).
                     if (!moving && !global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot))
                     {
-                        string again = Issue(r.Bot, r.Target, r.Mode, out _, out int areas);
+                        string again = Issue(r.Bot, r.Target, r.Mode, out _, out int areas, true);
                         if (again == null) { r.Resends++; r.LinkAreas = areas; }
                     }
                 }
@@ -396,7 +401,7 @@ namespace BotTraversal.CoreV2.TestTools
             }
             relinked = global::BotTraversal.CoreV2.Routing.BotMoverAdapter.Relink(r.Bot, out _);
             global::BotTraversal.CoreV2.Routing.BotMoverAdapter.MarkNotMoving(r.Bot);
-            string again = Issue(r.Bot, r.Target, r.Mode, out _, out int areas);
+            string again = Issue(r.Bot, r.Target, r.Mode, out _, out int areas, true);
             if (again == null) r.LinkAreas = areas;
             r.Unsticks++; StuckTotal++;
             r.UnstickStage = stage;

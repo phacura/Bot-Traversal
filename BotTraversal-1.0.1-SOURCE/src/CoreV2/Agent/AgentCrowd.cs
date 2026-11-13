@@ -47,7 +47,8 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>Tracking near the staging point: join the line; at the takeover ask for the crossing.</summary>
         private void AdmitTracking(ref AgentStateMachine.Input input, float now, bool takeover)
         {
-            if (Planar(Bot.Position, staging) > AdmissionCheckMetres && !takeover) return;
+            // RC169c: only from the entry level (raid 20261113-110528: a bot below a drop joined its line first)
+            if (!takeover && (Planar(Bot.Position, staging) > AdmissionCheckMetres || Math.Abs(Bot.Position.y - staging.y) > WalkPolicy.StagingMatchVertical)) return;
             JoinPortal();
             AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, out queueIndex);
             input.EntryDenied = entry != AdmissionResult.Granted;

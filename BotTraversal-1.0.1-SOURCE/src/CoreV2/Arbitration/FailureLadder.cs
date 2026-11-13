@@ -252,6 +252,9 @@ namespace BotTraversal.CoreV2.Arbitration
                 case "landingInvalid":
                 case "airborneTimeout": return FailureCause.LandingInvalid;
                 case "fellShort": return FailureCause.FellShort;
+                case "doorLocked":
+                case "doorTimeout":
+                case "doorInteractFailed": return FailureCause.ExecuteStalled;   // RC169c: not transient: alternate / route around
                 default: return FailureCause.ExecuteStalled; // noProgress, executeTimeout, executorFailed
             }
         }

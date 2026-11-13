@@ -203,6 +203,14 @@
 - 測試工具（`TestBodySpacing`）：產生點、多隻目標、卡住傳送都避開其他身體。
 - 逐條 edge 的隔離（例：#161 疑似關著的門）仍在 RC171。
 
+**RC169c（實測 `20261113-110528` 後的修正）：**
+
+- 根因：`BotMover.GoToPoint` → `PathFinder.GoToPosition` 在 `force = false` 且目標相同（0.2 m 內，`IsSameWay`）時直接返回，保留舊路徑。Rejoin 的 ReissueDestination、Detour／RouteAround、脫困後重新下達、測試工具的重送／卡住重送全部是這種「同目標重新下達」，所以都沒有效果。現在 Agent 的 `Reissue()` 與測試工具的重新下達都帶 `force = true`；第一次下達目標不變。
+- 回頭保護（`WalkPolicy.IsLookBack`）：通過後 2 秒內（Idle／Tracking），mover 的下一個轉角在剛通過的 link 後方 ≥ 0.5 m，且靠近入口（1.5 m 內）或高出身體 ≥ 1 m → 強制重算路徑，記錄 `v2.agent.lookBack`，摘要 `lookBacks`。
+- 入口同層才加入隊伍：`AdmitTracking` 在非接手時要求身體與助跑點水平距離與高度差都符合（`StagingMatchVertical`），落差下方的 Bot 不會再排進上方 link 的隊伍。
+- Walk 走廊的門（`DoorPolicy`、`AgentDoors`）：門來自 Bot 自己的 `NearDoorData.CurrentDoorLinks()`（EFT Bot 路上會開的門）或 Walk 執行器碰到的碰撞體。通道內前方 2.5 m 的門：開著 → 繼續；關著且 1 m 內 → `StartDoorInteraction(Open)`，每 1.5 秒重送；轉動中 → 等；上鎖或不可操作 → `doorLocked`；停下 4 秒仍沒開 → `doorTimeout`（兩者都是 ExecuteStalled，交給仲裁者）。等門時寫入第二種允許的零輸入 `StopIntent.DoorInteraction`，執行器的「沒有前進」計時暫停，Execute 時間上限最多延長 5 秒。記錄 `v2.agent.door`，摘要 `doors`。
+- #153（WalkThrough）3 次失敗是幾何問題（通道中段往旁邊滑 1.5 m 爬到較高的地方），仲裁者 8 秒內都有處理；逐條 edge 的隔離仍在 RC171。
+
 ---
 
 ## RC170：Vault／Climb 執行器

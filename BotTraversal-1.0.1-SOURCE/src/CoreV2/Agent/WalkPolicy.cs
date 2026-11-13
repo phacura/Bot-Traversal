@@ -27,6 +27,30 @@ namespace BotTraversal.CoreV2.Agent
         internal const float AdvanceCornerWaitSeconds = 0.3f;
         internal const float CarrySeconds = 0.25f;
 
+        // RC169c: after a crossing the mover must not head back over the link (raid 20261113-110528: its old path
+        // still ran to the first link's top and the bot walked back under the ledge).
+        internal const float LookBackWatchSeconds = 2.0f;
+        internal const float LookBackBehindMetres = 0.5f;
+        internal const float LookBackStagingMetres = 1.5f;
+        internal const float LookBackRiseMetres = 1.0f;
+
+        /// <summary>
+        /// RC169c: is the mover's next corner back across the link just crossed - behind the exit along the link axis
+        /// and either at the entry (staging) or clearly above the body (the top of a drop)?
+        /// </summary>
+        internal static bool IsLookBack(float nextX, float nextY, float nextZ, float bodyY,
+                                        float stagingX, float stagingZ, float settleX, float settleZ)
+        {
+            float ax = settleX - stagingX, az = settleZ - stagingZ;
+            float len = (float)Math.Sqrt(ax * ax + az * az);
+            if (len < 1e-3f) return false;
+            ax /= len; az /= len;
+            float behind = (nextX - settleX) * ax + (nextZ - settleZ) * az;
+            if (behind > -LookBackBehindMetres) return false;
+            float dx = nextX - stagingX, dz = nextZ - stagingZ;
+            return Math.Sqrt(dx * dx + dz * dz) <= LookBackStagingMetres || nextY - bodyY >= LookBackRiseMetres;
+        }
+
         /// <summary>Planar projection of (px,pz) on the corridor start -> end.</summary>
         internal static void Project(float px, float pz, float sx, float sz, float ex, float ez, out float along, out float lateral, out float length)
         {

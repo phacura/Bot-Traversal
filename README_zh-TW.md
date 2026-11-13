@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC169b
+# Bot Traversal 1.0.1 / RC169c
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC169c：** RC169b 實測修正。Bot 重新下達目標時一定重算路徑（原本同一個目標的重新下達會被 EFT 忽略、沿用舊路徑，這就是 DropDown 通過後回頭看入口、撞門後不繼續走的根因）；通過 link 後 2 秒內若路徑又指回剛通過的入口，立刻重算；只有在入口同一層的 Bot 才會加入該 link 的隊伍；Walk 走廊中有關著的門時，Bot 會停下、用 EFT 自己的開門動作開門，門開了再繼續走（上鎖或 4 秒打不開 → 交給仲裁者繞路）。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
 **RC169b：** RC169 實測修正。走開的 Bot 不再佔住 link（離開通道範圍就放行下一隻）；脫困中的 Bot 佔住整條 link，Walk 走廊不會再放行到它身上；排隊中換了不經過這條 link 的目標會離開隊伍；脫困到出口後正常交還（不再走回同一條 link）；排第 3、4 的 Bot 排隊上限依名次增加。排隊驗收改為「交接間隔 p90 ≤ 3 秒」（DropDown 一次一隻，總等待包含前面每一輪）。測試工具：產生點、多隻目標與卡住傳送都會避開其他身體。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
@@ -68,4 +70,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC169b-SPT416；詳細版本 1.0.1+RC169b.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC169c-SPT416；詳細版本 1.0.1+RC169c.SPT416。
