@@ -1046,6 +1046,30 @@ def rc169_section(events, w, out):
         pre = [x for x in enrol if (x.get('prefixEdge') or -1) >= 0]
         w('- RC169e queue enrolments: %d, with the same-chain step first %d (%s)' % (
             len(enrol), len(pre), ', '.join('#%s then #%s' % (x.get('prefixEdge'), x.get('queuedEdge')) for x in pre[:6])))
+    # RC169g: wait spots (arrival route first, every spot reachable without a detour) and the NavMesh routes Queue /
+    # Approach walk; a Queue / Approach failure names its target and route
+    spots = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.waitSpot']
+    adms = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.admitted']
+    rc169g = {}
+    if any('source' in x or 'route' in x for x in spots) or any('route' in x for x in adms) or 'routesNavMesh' in adm:
+        src = collections.Counter(x.get('source') or ('refused' if x.get('refused') and not x.get('spot') else 'unrecorded') for x in spots)
+        routed = [x for x in spots + adms if x.get('route')]
+        nav = sum(1 for x in routed if x['route'].get('navMesh'))
+        w('- RC169g wait spots: %s (summary: arrival %s, axis %s, refused as a detour or without a path %s); Queue / Approach routes along NavMesh corners %d of %d (summary: %s NavMesh, %s straight)' % (
+            ', '.join('%s %d' % kv for kv in src.most_common()) or 'none', adm.get('waitSpotsArrival'), adm.get('waitSpotsAxis'),
+            adm.get('waitSpotsUnreachable'), nav, len(routed), adm.get('routesNavMesh'), adm.get('routesStraight')))
+        rc169g = {'waitSpotSources': dict(src), 'routes': len(routed), 'routesNavMesh': nav}
+    appr = [e['payload'] for e in events if e.get('eventType') == 'v2.agent.failure' and (e['payload'] or {}).get('approach')]
+    for f in appr[:8]:
+        a = f['approach']
+        rt = a.get('route') or {}
+        ws = a.get('waitSpot') or {}
+        w('- RC169g %s failure #%s %s: going to %s, %s m from staging (best %s m left), wait spot %s (%s), route NavMesh %s, %s corners, next %s, %s m left' % (
+            f.get('state'), f.get('edgeId'), f.get('reason'), a.get('target'), a.get('toStaging'), a.get('best'),
+            ('(%s, %s)' % (ws.get('x'), ws.get('z'))) if ws else '-', a.get('waitSource'), rt.get('navMesh'), rt.get('corners'), rt.get('next'), rt.get('left')))
+    if appr:
+        rc169g['approachFailureTraces'] = len(appr)
+    out['rc169g'] = rc169g
     out['rc169'] = {
         'byClass': {k: dict(v) for k, v in by_cls.items()},
         'arbiterDecisions': len(decisions), 'arbiterResults': len(arbiter),

@@ -286,6 +286,13 @@ namespace BotTraversal.CoreV2.Crowd
             return new V3(staging.X - a.X * back + left.X * side, staging.Y, staging.Z - a.Z * back + left.Z * side);
         }
 
+        /// <summary>
+        /// RC169g: the k-th spot on the bot's own arrival route (its NavMesh corners up to the staging point), walking
+        /// back from the staging point 1.2 + 1.0 k metres. Single file, no stagger: the route may be a narrow gap.
+        /// </summary>
+        internal static bool ArrivalSpot(IList<V3> arrival, int k, out V3 spot)
+            => Agent.NavRoute.PointBack(arrival, FirstBackMetres + SpacingMetres * (k < 0 ? 0 : k), out spot);
+
         /// <summary>Is a point inside a link's lane: staging to 1 m past settle, within LaneHalfWidth of the axis?</summary>
         internal static bool InsideLane(V3 p, V3 staging, V3 settle)
         {

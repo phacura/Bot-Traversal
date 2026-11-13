@@ -1,6 +1,8 @@
 #nullable disable
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 using BotTraversal.CoreV2.Crowd;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
@@ -17,6 +19,9 @@ namespace BotTraversal.CoreV2.Agent
     /// to write a zero input, ArrivedAtWaitSpot). Admitted, it approaches the staging point and crosses. The line is
     /// held until the body is 1 m past the settle point; a body that never gets there frees it after
     /// <see cref="PortalHoldAfterCrossingSeconds"/>.
+    /// RC169g: the walks to the wait spot and back to the staging point follow NavMesh corners (<see cref="NavRoute"/>),
+    /// never one straight line, and the wait spot comes from the bot's own arrival route first (raid 20261113-163008,
+    /// #153: all 4 queued bots stalled behind a wall 1.5 m from the staging point).
     /// </summary>
     internal sealed partial class TraversalAgent
     {
@@ -43,6 +48,11 @@ namespace BotTraversal.CoreV2.Agent
         // approach
         private Vector3? approachVia;
         private float arriveMetres, approachBest, approachProgressAt;
+
+        // RC169g: the route off the lane (to the wait spot, to the staging point / restage point)
+        private readonly NavRoute offLane = new NavRoute();
+        private static readonly NavMeshPath RoutePath = new NavMeshPath();
+        private string waitSource;
 
         /// <summary>Tracking near the staging point: join the line; at the takeover ask for the crossing.</summary>
         private void AdmitTracking(ref AgentStateMachine.Input input, float now, bool takeover)
@@ -162,12 +172,18 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     waitSpot = null; waitArrived = true;        // first in line, already at the entry: wait here
                 }
-                else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, out Vector3 spot, out string refused))
+                else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), out Vector3 spot, out string source, out string refused))
                 {
                     if (!waitSpot.HasValue && !waitArrived || Planar(spot, staging) < mine - 0.3f)
                     {
-                        waitSpot = spot; waitArrived = false; waitBest = Planar(p, spot); waitProgressAt = now;
-                        Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, spot = V(spot), distance = Math.Round(waitBest, 2) });
+                        waitSpot = spot; waitArrived = false; waitSource = source;
+                        PlanRoute(p, spot);                                     // RC169g: along the NavMesh, not one straight line
+                        waitBest = RouteLeft(p, spot); waitProgressAt = now;
+                        Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new
+                        {
+                            edgeId = EdgeId, index = queueIndex, spot = V(spot), distance = Math.Round(Planar(p, spot), 2),
+                            source, refused, route = RouteInfo(p)
+                        });
                     }
                 }
                 else
@@ -179,11 +195,12 @@ namespace BotTraversal.CoreV2.Agent
             if (waitSpot.HasValue && !waitArrived)
             {
                 float d = Planar(p, waitSpot.Value);
-                if (d < waitBest - 0.2f) { waitBest = d; waitProgressAt = now; }
+                float left = RouteLeft(p, waitSpot.Value);                     // RC169g: progress along the route
+                if (left < waitBest - 0.2f) { waitBest = left; waitProgressAt = now; }
                 if (d <= WaitSpotPolicy.ArriveMetres || now - waitProgressAt > WaitMoveStallSeconds) waitArrived = true;
                 else
                 {
-                    Vector3 to = waitSpot.Value - p;
+                    Vector3 to = RouteTarget(p, waitSpot.Value) - p;
                     MotionDriver.Move(lease, to);
                     MotionDriver.Face(lease, to);
                     return;
@@ -207,7 +224,8 @@ namespace BotTraversal.CoreV2.Agent
             approachVia = via;
             arriveMetres = arrive;
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
-            approachBest = ApproachDistance(p);
+            PlanRoute(p, via ?? staging);                                       // RC169g
+            approachBest = ApproachLeft(p);
             approachProgressAt = now;
             JoinPortal();
             Enter(AgentState.Approach, now, approachBest);
@@ -215,6 +233,10 @@ namespace BotTraversal.CoreV2.Agent
 
         private float ApproachDistance(Vector3 p)
             => approachVia.HasValue ? Planar(p, approachVia.Value) + Planar(approachVia.Value, staging) : Planar(p, staging);
+
+        /// <summary>RC169g: metres left along the route (then via to staging): the Approach progress measure.</summary>
+        private float ApproachLeft(Vector3 p)
+            => RouteLeft(p, approachVia ?? staging) + (approachVia.HasValue ? Planar(approachVia.Value, staging) : 0f);
 
         private void TickApproach(ref AgentStateMachine.Input input, float now)
         {
@@ -224,12 +246,14 @@ namespace BotTraversal.CoreV2.Agent
             if (approachVia.HasValue && Planar(p, approachVia.Value) <= AgentStateMachine.ApproachArriveMetres)
             {
                 approachVia = null;
-                approachBest = Planar(p, staging);
+                PlanRoute(p, staging);                                          // RC169g
+                approachBest = ApproachLeft(p);
                 approachProgressAt = now;
             }
-            float d = ApproachDistance(p);
-            if (d < approachBest - AgentStateMachine.ApproachProgressMetres) { approachBest = d; approachProgressAt = now; }
-            Vector3 target = approachVia ?? staging;
+            float d = ApproachDistance(p);                                      // straight: the arrival test
+            float left = ApproachLeft(p);                                       // RC169g: along the route: the progress test
+            if (left < approachBest - AgentStateMachine.ApproachProgressMetres) { approachBest = left; approachProgressAt = now; }
+            Vector3 target = RouteTarget(p, approachVia ?? staging);
             Vector3 to = target - p;
             // RC163: a body in the way is a wait, not a failure (the Approach budget still bounds it).
             if (AgentHost.BodyAhead(Bot, p, to, PortalAdmissionPolicy.BlockedMetres) <= PortalAdmissionPolicy.BlockedMetres) approachProgressAt = now;
@@ -244,6 +268,76 @@ namespace BotTraversal.CoreV2.Agent
             }
             else if (EdgeId >= 0) PortalAdmission.RequestEntry(EdgeId, Id, now, out queueIndex); // stay in line
             if (to.sqrMagnitude > 1e-4f) { MotionDriver.Move(lease, to); MotionDriver.Face(lease, to); }
+        }
+
+        // ---------------- RC169g: the route off the lane ----------------
+
+        /// <summary>
+        /// The plain-NavMesh route (links excluded) from the body to <paramref name="to"/>; one straight line only when
+        /// there is no complete path (counted, and named in the logs).
+        /// </summary>
+        private bool PlanRoute(Vector3 from, Vector3 to)
+        {
+            var points = new List<V3>();
+            bool navMesh = false;
+            try
+            {
+                int plain = PlainAreas;
+                Vector3 a = NavMesh.SamplePosition(from, out NavMeshHit ha, 1.0f, plain) ? ha.position : from;
+                Vector3 b = NavMesh.SamplePosition(to, out NavMeshHit hb, 0.6f, plain) ? hb.position : to;
+                if (NavMesh.CalculatePath(a, b, plain, RoutePath) && RoutePath.status == NavMeshPathStatus.PathComplete && RoutePath.corners.Length >= 2)
+                {
+                    Vector3[] c = RoutePath.corners;
+                    points.Add(K(from));
+                    for (int i = 1; i < c.Length - 1; i++) points.Add(K(c[i]));
+                    points.Add(K(to));
+                    navMesh = true;
+                }
+            }
+            catch { navMesh = false; }
+            if (!navMesh) { points.Clear(); points.Add(K(from)); points.Add(K(to)); }
+            offLane.Set(points, navMesh);
+            if (navMesh) AgentHost.RoutesNavMesh++; else AgentHost.RoutesStraight++;
+            return navMesh;
+        }
+
+        private Vector3 RouteTarget(Vector3 p, Vector3 fallback)
+        {
+            if (!offLane.Valid) return fallback;
+            V3 t = offLane.Target(p.x, p.z);
+            return new Vector3(t.X, t.Y, t.Z);
+        }
+
+        private float RouteLeft(Vector3 p, Vector3 fallback) => offLane.Valid ? offLane.Remaining(p.x, p.z) : Planar(p, fallback);
+
+        /// <summary>The bot's own route up to the staging point (BotMover corners before the link), ending at staging.</summary>
+        private List<V3> ArrivalRoute()
+        {
+            if (pathCorners == null || startIndex < 0 || startIndex >= pathCorners.Length) return null;
+            var line = new List<V3>(startIndex + 2);
+            for (int i = 0; i <= startIndex; i++) line.Add(K(pathCorners[i]));
+            V3 s = K(staging);
+            if ((s - line[line.Count - 1]).PlanarLength > 0.15f) line.Add(s); else line[line.Count - 1] = s;
+            return line.Count >= 2 ? line : null;
+        }
+
+        private object RouteInfo(Vector3 p) => new
+        {
+            navMesh = offLane.FromNavMesh, corners = offLane.Count, next = offLane.Index,
+            length = Math.Round(offLane.Length, 2), left = offLane.Valid ? Math.Round(offLane.Remaining(p.x, p.z), 2) : -1
+        };
+
+        /// <summary>RC169g: where a failed Queue / Approach was going and how (v2.agent.failure approach).</summary>
+        private object ApproachTrace()
+        {
+            Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
+            return new
+            {
+                target = State == AgentState.Queue ? "waitSpot" : approachVia.HasValue ? "via" : "staging",
+                toStaging = Math.Round(Planar(p, staging), 2), best = Math.Round(approachBest, 2),
+                waitSpot = waitSpot.HasValue ? V(waitSpot.Value) : null, waitSource,
+                route = RouteInfo(p)
+            };
         }
     }
 }

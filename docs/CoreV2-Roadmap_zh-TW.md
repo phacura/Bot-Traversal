@@ -259,12 +259,20 @@
 - 路線檢查（`CheckLane`，只記錄）：接手時以半徑 0.22 m 的膠囊掃過每一段，記錄第一個被實心物件擋住的段。
 - 分析：`Quality gates (RC169f)`（涵蓋率、逐條關卡、舊核心對照表）。
 
+**RC169g（實測 `20261113-163008` 後的修正）：**
+
+- 根因：RC169f 後 #153 接手後 8/8 通過，但 4 隻要排隊的 Bot 在接手前 `approachStalled`。`MoveToWaitSpot`／`TickApproach` 以直線朝等待點／助跑點走；等待點（`WaitSpotPolicy.Spot`，沿 link 軸線往後）落在窄縫西側牆後的凹處，直線走回時貼牆停在 (-153.81, -48.0)，離助跑點 1.5 m。舊核心排隊時停在自己來的路上（`CommitCapabilityPortalHold`）。
+- `NavRoute`（純函式）：lane 外的移動（往等待點、回助跑點、Restage 點）沿 plain NavMesh 路徑轉角走（0.35 m 換下一個轉角），進展以路徑剩餘長度計算；沒有完整路徑才退回直線（`routesStraight` 計數）。
+- 等待點：先取 Bot 自己路徑（BotMover 轉角，到 link 起點為止）往回 1.2 + 1.0 k m（`WaitSpotPolicy.ArrivalSpot`，不左右錯開），再取原本的軸線候選；兩者都要通過 `WaitSpotPlanner.Reach`（從助跑點的 NavMesh 路徑 ≤ 直線 × 1.5 + 1 m）。Restage 點同樣檢查。
+- 記錄：`v2.agent.waitSpot` 的 `source`／`refused`／`route`、`v2.agent.admitted` 的 `route`、`v2.agent.failure` 的 `approach`、`v2.agent.summary` 的等待點來源與路徑計數；分析報告 `RC169g wait spots`。
+- 品質：契約對照表補上「排隊與接近」；新增 G8（lane 外的移動一律沿 NavMesh 轉角）；模擬要涵蓋每一種進入 Execute 的路徑。
+
 ---
 
 ## RC170：Vault／Climb 執行器
 
 **前置條件（RC169f 品質檢驗新增）：**
-1. RC169f 實機通過 G1、G2（#153 ≥ 90%，對照表沒有 WORSE）；未通過先出 RC169g。
+1. RC169g 實機通過 G1、G2（#153 含排隊 ≥ 90%，對照表沒有 WORSE）；未通過先出 RC169h。（RC169f 實測：#153 8/12，G1 未通過，所以出了 RC169g。）
 2. 動工前完成 Vault／Climb 的舊核心契約對照表（G4）：`NativeVaultParameters`、`MotionSamples`、`ObstacleFingerprint`、`EgressSamples`、`ApproachSpeed`／`ApproachMode`、對位容許值、起步前檢查，逐項標明移植／取代／不做。
 3. 「逐條驗收」測試工具（F12）：測試 Bot 自動依序走過每一條發布的 link（雙向、每條 3 次），結果填入 G1。可另開 session 以 Sonnet 5.5／high 製作。
 4. 對照表出現 Drop 類較差時，`DropExecutor` 比照 Walk 補上入口關卡。

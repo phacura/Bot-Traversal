@@ -1340,12 +1340,151 @@ string Method(string text, string signature)
     Check(!runtime.Contains("LaneFollower") && !runtime.Contains("WalkLane") && !runtime.Contains("LanePolicy"), "RC169f: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 14. RC169g (raid 20261113-163008): #153 crossed 8 of 8 takeovers, but all 4 bots that queued failed before the
+//     takeover (approachStalled 1.5 m west of the staging point). Queue / Approach steered one straight line and the
+//     wait spot was behind the staging point along the axis, in the pocket west of the wall by the narrow gap.
+//     Now: NavMesh corners (NavRoute), wait spots on the arrival route first, every spot reachable without a detour.
+// =====================================================================================================
+{
+    // 14.1 route follower (pure)
+    var r = new NavRoute();
+    r.Set(new List<V3> { new V3(0f, 0f, 0f), new V3(0.02f, 0f, 0f), new V3(0f, 0f, 3f), new V3(2f, 0f, 3f) }, true);
+    Check(r.Count == 3 && r.Valid && r.FromNavMesh && r.Index == 1 && Math.Abs(r.Length - 5.02f) < 0.03f,
+        "RC169g: a route keeps its corners (points within 0.05 m are one), starts at the first corner after the body");
+    V3 t0 = r.Target(0f, 1f);
+    V3 t1 = r.Target(0.1f, 2.8f);
+    Check(t0.Z == 3f && t0.X == 0f && t1.X == 2f && r.Index == 2 && Math.Abs(r.Remaining(0.1f, 2.8f) - 1.91f) < 0.02f,
+        "RC169g: the target moves to the next corner within 0.35 m; metres left run along the rest of the route");
+    V3 tEnd = r.Target(2.0f, 3.0f);
+    Check(tEnd.X == 2f && r.Index == 2, "RC169g: the last corner is never skipped");
+    var empty = new NavRoute(); empty.Set(null, true);
+    Check(!empty.Valid && !empty.FromNavMesh && float.IsNaN(empty.Remaining(0f, 0f)), "RC169g: no points, no route");
+    Check(NavRoute.Reachable(4.5f, 3.42f) && NavRoute.Reachable(6.1f, 3.42f) && !NavRoute.Reachable(6.2f, 3.42f) && !NavRoute.Reachable(float.NaN, 3f) && NavRoute.Reachable(1f, 0f) && !NavRoute.Reachable(1.1f, 0f),
+        "RC169g: a spot is reachable when the NavMesh path is at most 1.5 x the straight distance + 1 m");
+    var poly = new List<V3> { new V3(0f, 0f, 0f), new V3(0f, 0f, 3f), new V3(2f, 1f, 3f) };
+    Check(NavRoute.PointBack(poly, 1f, out V3 b1) && Math.Abs(b1.X - 1f) < 1e-3f && Math.Abs(b1.Z - 3f) < 1e-3f && Math.Abs(b1.Y - 0.5f) < 1e-3f &&
+          NavRoute.PointBack(poly, 2.5f, out V3 b2) && Math.Abs(b2.X) < 1e-3f && Math.Abs(b2.Z - 2.5f) < 1e-3f && !NavRoute.PointBack(poly, 6f, out _) && !NavRoute.PointBack(null, 1f, out _),
+        "RC169g: a point some metres back from the end of a polyline (walking back along it); false past its start");
+    Check(WaitSpotPolicy.ArrivalSpot(poly, 0, out V3 a0) && Math.Abs(a0.X - 0.8f) < 1e-3f && WaitSpotPolicy.ArrivalSpot(poly, 1, out V3 a1) && Math.Abs(a1.Z - 2.8f) < 1e-3f && a1.X == 0f,
+        "RC169g: arrival-route wait spots are 1.2 + 1.0 k m back along the route, single file (no stagger)");
+
+    // 14.2 simulated #153 line (raid coordinates): staging (-152.3, -47.9), settle (-151.24, -42.99). Obstacles grown by
+    //      the body radius: the fence east of the gap (as in 13.4), and the L-shaped wall west of the gap whose inner
+    //      corner is where all 4 queued bots stopped, (-153.81, -48.0).
+    var S = new V3(-152.3f, 1.05f, -47.9f);
+    var X = new V3(-151.24f, 1.22f, -42.99f);
+    bool Blocked(float x, float z) =>
+        (x > -152.85f && x < -151.95f && z > -47.65f && z < -39.7f) ||      // fence east of the gap
+        (x > -153.75f && x < -153.05f && z > -53.0f && z < -47.5f) ||       // wall west of the gap (north-south)
+        (x > -156.0f && x <= -153.05f && z > -48.0f && z < -47.5f);         // its east-west arm (the pocket's north side)
+    // what the queued bots logged: index 1, the axis spot
+    V3 axisRaw = WaitSpotPolicy.Spot(S, X - S, 2);
+    var axisSpot = new V3(-153.8f, 1.29f, -50.97f);                                        // logged v2.agent.waitSpot, index 1
+    Check((axisSpot - axisRaw).PlanarLength <= 0.6f && !Blocked(axisSpot.X, axisSpot.Z) && axisSpot.X < -153.75f && axisSpot.Z < -48.0f,
+        "RC169g: the logged wait spot (-153.80, -50.97) is the RC169 axis candidate k2 (" + Math.Round(axisRaw.X, 2) + ", " + Math.Round(axisRaw.Z, 2) +
+        ") snapped onto the NavMesh, inside the pocket west of the wall");
+    (bool arrived, float x, float z, bool stalled) Drive(float x, float z, NavRoute? route)
+    {
+        float best = float.PositiveInfinity; int bestAt = 0; bool stall = false;
+        for (int i = 0; i < 1200; i++)
+        {
+            float dx0 = S.X - x, dz0 = S.Z - z;
+            if (Math.Sqrt(dx0 * dx0 + dz0 * dz0) <= AgentStateMachine.ApproachArriveMetres) return (true, x, z, stall);
+            V3 g = route != null ? route.Target(x, z) : S;
+            float left = route != null ? route.Remaining(x, z) : (float)Math.Sqrt(dx0 * dx0 + dz0 * dz0);
+            if (left < best - AgentStateMachine.ApproachProgressMetres) { best = left; bestAt = i; }
+            if (i - bestAt > 37) stall = true;                       // 0.75 s at 2.5 m/s in 0.05 m steps
+            float dx = g.X - x, dz = g.Z - z, dl = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (dl < 1e-4f) break;
+            dx = dx / dl * 0.05f; dz = dz / dl * 0.05f;
+            Must(!Blocked(x, z), () => "the simulated body never stands inside a wall");
+            if (!Blocked(x + dx, z + dz)) { x += dx; z += dz; }
+            else if (!Blocked(x + dx, z)) x += dx;
+            else if (!Blocked(x, z + dz)) z += dz;
+        }
+        return (false, x, z, stall);
+    }
+    var oldApproach = Drive(axisSpot.X, axisSpot.Z, null);
+    Check(!oldApproach.arrived && oldApproach.stalled && Math.Abs(oldApproach.x + 153.8f) < 0.1f && Math.Abs(oldApproach.z + 48.0f) < 0.1f,
+        "RC169g: simulated, the RC169 straight approach from that spot slides north along the wall and stops in the corner at (" +
+        Math.Round(oldApproach.x, 2) + ", " + Math.Round(oldApproach.z, 2) + ") - the raid's (-153.81, -48.0), approachStalled");
+    // the NavMesh path from staging to the pocket goes round the wall's south end: a detour
+    var around = new List<V3> { S, new V3(-153.0f, 1f, -53.3f), new V3(-153.8f, 1f, -53.3f), axisSpot };
+    float aroundLength = WalkLane.PlanarLength(around), straightToAxis = (axisSpot - S).PlanarLength;
+    Check(!NavRoute.Reachable(aroundLength, straightToAxis),
+        "RC169g: that spot is refused: the path from the staging point is " + Math.Round(aroundLength, 1) + " m for " + Math.Round(straightToAxis, 1) + " m straight (a wall between)");
+    // the route the bots arrived by (north-west, through the gap), as BotMover corners ending at the staging point
+    var arrival = new List<V3> { new V3(-156.0f, 1.2f, -44.5f), new V3(-153.0f, 1.1f, -47.0f), new V3(-152.95f, 1.1f, -47.75f), S };
+    int spotsOk = 0;
+    string spotLog = "";
+    for (int k = 0; k < 4; k++)
+    {
+        if (!WaitSpotPolicy.ArrivalSpot(arrival, k, out V3 w)) continue;
+        // the NavMesh path from staging back to an arrival spot is the arrival route itself
+        var back = new List<V3> { S };
+        float need = WaitSpotPolicy.FirstBackMetres + WaitSpotPolicy.SpacingMetres * k, run = 0f;
+        for (int i = arrival.Count - 2; i >= 0; i--)
+        {
+            float seg = (arrival[i] - arrival[i + 1]).PlanarLength;
+            if (run + seg >= need) break;
+            run += seg; back.Add(arrival[i]);
+        }
+        back.Add(w);
+        if (Blocked(w.X, w.Z) || !NavRoute.Reachable(WalkLane.PlanarLength(back), (w - S).PlanarLength)) continue;
+        // walk from the spot to the staging point along the corners NavMesh would give (the arrival route forward)
+        var forward = new List<V3>(back); forward.Reverse();
+        var route = new NavRoute(); route.Set(forward, true);
+        var go = Drive(w.X, w.Z, route);
+        if (go.arrived && !go.stalled) spotsOk++;
+        spotLog += " k" + k + " (" + Math.Round(w.X, 2) + ", " + Math.Round(w.Z, 2) + ")" + (go.arrived ? "" : " stuck");
+    }
+    Check(spotsOk == 4,
+        "RC169g: simulated, the first four arrival-route spots are reachable from the staging point and each bot walks back through the gap along the corners, arriving within 0.45 m without an approach stall:" + spotLog);
+    // a direct route (no wall) behaves as the straight line did
+    var direct = new NavRoute(); direct.Set(new List<V3> { new V3(-152.3f, 1f, -50.5f), S }, true);
+    var directGo = Drive(-152.3f, -50.5f, direct);
+    var straightGo = Drive(-152.3f, -50.5f, null);
+    Check(directGo.arrived && straightGo.arrived && Math.Abs(directGo.x - straightGo.x) < 1e-3f && Math.Abs(directGo.z - straightGo.z) < 1e-3f,
+        "RC169g: with nothing in between, the two-corner route is the old straight approach");
+
+    // 14.3 static pins
+    string crowd = Read("CoreV2", "Agent", "AgentCrowd.cs");
+    string approach = Method(crowd, "private void TickApproach(ref AgentStateMachine.Input input, float now)");
+    Check(approach.Contains("Vector3 target = RouteTarget(p, approachVia ?? staging);") && approach.Contains("float left = ApproachLeft(p);") &&
+          approach.Contains("if (left < approachBest - AgentStateMachine.ApproachProgressMetres)") && approach.Contains("PlanRoute(p, staging);"),
+        "RC169g: Approach steers to the next NavMesh corner and measures progress along the route (re-planned after the restage point)");
+    Check(Method(crowd, "private void EnterApproach(float now, Vector3? via, float arrive)").Contains("PlanRoute(p, via ?? staging);"),
+        "RC169g: every Approach (admitted, retry, restage) plans its route first");
+    string wait = Method(crowd, "private void MoveToWaitSpot(float now)");
+    Check(wait.Contains("Vector3 to = RouteTarget(p, waitSpot.Value) - p;") && !wait.Contains("Vector3 to = waitSpot.Value - p;") &&
+          wait.Contains("WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), out Vector3 spot, out string source, out string refused)") && wait.Contains("PlanRoute(p, spot);"),
+        "RC169g: the walk to the wait spot follows the route; the spot comes from the arrival route first");
+    string plan = Method(crowd, "private bool PlanRoute(Vector3 from, Vector3 to)");
+    Check(plan.Contains("int plain = PlainAreas;") && plan.Contains("NavMeshPathStatus.PathComplete") && plan.Contains("AgentHost.RoutesStraight++"),
+        "RC169g: routes use the plain NavMesh (links excluded); a straight fallback is counted");
+    string planner = Read("CoreV2", "Crowd", "WaitSpotPlanner.cs");
+    Check(Regex.Matches(planner, @"Check\(new Vector3\([a-z]\.X, [a-z]\.Y, [a-z]\.Z\), out Vector3 onMesh\) \?\? Reach\(staging, onMesh\)").Count == 2 && planner.Contains("WaitSpotPolicy.ArrivalSpot(arrival, k, out V3 a)"),
+        "RC169g: arrival and axis wait spots are both checked for reachability from the staging point");
+    string recovery = Read("CoreV2", "Agent", "AgentRecovery.cs");
+    Check(Method(recovery, "private bool RestagePoint(out Vector3 point)").Contains("if (WaitSpotPlanner.Reach(staging, hit.position) != null) return false;"),
+        "RC169g: a restage point behind a wall is no room to restage");
+    Check(recovery.Contains("approach = State == AgentState.Approach || State == AgentState.Queue ? ApproachTrace() : null"),
+        "RC169g: a Queue / Approach failure logs its target, route and wait spot source");
+    string host = Read("CoreV2", "Agent", "AgentHost.cs");
+    Check(host.Contains("waitSpotsArrival = WaitSpotPlanner.FromArrival") && host.Contains("routesNavMesh = RoutesNavMesh, routesStraight = RoutesStraight") &&
+          Regex.IsMatch(host, @"EnterApproach\(now, null, 0f\);\s*Runtime\.WriteDiagnosticsV2Event\(""v2\.agent\.admitted""[\s\S]{0,400}route = RouteInfo\(Bot\.Position\)"),
+        "RC169g: the summary counts wait spot sources and routes; v2.agent.admitted logs the route back");
+    string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!runtime.Contains("NavRoute") && !runtime.Contains("ArrivalSpot"), "RC169g: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
     passed = true, checks = checks.Count, ladderSequences = sequences, ladderWorstSeconds = Math.Round(worst, 3), ladderWorstPath = worstPath,
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

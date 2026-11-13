@@ -19,26 +19,69 @@ namespace BotTraversal.CoreV2.Crowd
         private const float NearDropMetres = 0.6f;
         private const float DropHeightMetres = 0.8f;
         private static readonly List<KeyValuePair<float, TraversalEdge>> Near = new List<KeyValuePair<float, TraversalEdge>>();
+        private static readonly NavMeshPath ReachPath = new NavMeshPath();
         internal static int Planned, Refused;
+        internal static int FromArrival, FromAxis, Unreachable;   // RC169g
 
-        /// <summary>The queueIndex-th wait spot of a link (k = 0 is the first behind the staging point).</summary>
-        internal static bool TryGetWaitSpot(TraversalEdge edge, int queueIndex, out Vector3 spot, out string refused)
+        /// <summary>
+        /// The queueIndex-th wait spot of a link (k = 0 is the first behind the staging point). RC169g: first on the
+        /// bot's own arrival route (<paramref name="arrival"/>, NavMesh corners ending at the staging point), then on
+        /// the link axis; every spot must be reachable from the staging point without a detour (NavRoute.Reachable).
+        /// </summary>
+        internal static bool TryGetWaitSpot(TraversalEdge edge, int queueIndex, IList<V3> arrival, out Vector3 spot, out string source, out string refused)
         {
             spot = default(Vector3);
+            source = null;
             refused = null;
             if (edge == null) { refused = "noEdge"; return false; }
+            Vector3 staging = new Vector3(edge.StagingIn.X, edge.StagingIn.Y, edge.StagingIn.Z);
+            if (arrival != null && arrival.Count >= 2)
+                for (int k = queueIndex; k <= queueIndex + ExtraCandidates; k++)
+                {
+                    if (!WaitSpotPolicy.ArrivalSpot(arrival, k, out V3 a)) { refused = (refused == null ? "" : refused + ",") + "a" + k + ":routeShort"; break; }
+                    string why = Check(new Vector3(a.X, a.Y, a.Z), out Vector3 onMesh) ?? Reach(staging, onMesh);
+                    if (why == null) { spot = onMesh; source = "arrival"; Planned++; FromArrival++; return true; }
+                    refused = (refused == null ? "" : refused + ",") + "a" + k + ":" + why;
+                }
             V3 axis = edge.SettleOut - edge.StagingIn;
             if (axis.PlanarLength < 1e-3f) axis = edge.Axis;
             for (int k = queueIndex; k <= queueIndex + ExtraCandidates; k++)
             {
                 V3 c = WaitSpotPolicy.Spot(edge.StagingIn, axis, k);
-                string why = Check(new Vector3(c.X, c.Y, c.Z), out Vector3 onMesh);
-                if (why == null) { spot = onMesh; Planned++; return true; }
+                string why = Check(new Vector3(c.X, c.Y, c.Z), out Vector3 onMesh) ?? Reach(staging, onMesh);
+                if (why == null) { spot = onMesh; source = "axis"; Planned++; FromAxis++; return true; }
                 refused = (refused == null ? "" : refused + ",") + "k" + k + ":" + why;
             }
             Refused++;
             return false;
         }
+
+        /// <summary>RC169g: null when the plain NavMesh path from the staging point to the spot is short (no wall between).</summary>
+        internal static string Reach(Vector3 staging, Vector3 spot)
+        {
+            float length = PlainPathLength(staging, spot);
+            if (float.IsNaN(length)) { Unreachable++; return "noPath"; }
+            if (!Agent.NavRoute.Reachable(length, Planar(staging, spot))) { Unreachable++; return "detour" + length.ToString("0.0"); }
+            return null;
+        }
+
+        /// <summary>Planar length of the plain-NavMesh path (links excluded), NaN when there is no complete path.</summary>
+        internal static float PlainPathLength(Vector3 from, Vector3 to)
+        {
+            try
+            {
+                int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+                if (NavMesh.SamplePosition(from, out NavMeshHit a, 0.6f, plain)) from = a.position;
+                if (!NavMesh.CalculatePath(from, to, plain, ReachPath) || ReachPath.status != NavMeshPathStatus.PathComplete) return float.NaN;
+                Vector3[] c = ReachPath.corners;
+                float length = 0f;
+                for (int i = 1; i < c.Length; i++) length += Planar(c[i - 1], c[i]);
+                return length;
+            }
+            catch { return float.NaN; }
+        }
+
+        private static float Planar(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
 
         /// <summary>Null when the point is a good place to stand and wait, otherwise why not.</summary>
         internal static string Check(Vector3 candidate, out Vector3 onMesh)
@@ -77,6 +120,6 @@ namespace BotTraversal.CoreV2.Crowd
             return false;
         }
 
-        internal static void ResetRaid() { Planned = 0; Refused = 0; }
+        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; }
     }
 }

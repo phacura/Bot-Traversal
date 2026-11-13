@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using BotTraversal.CoreV2.Arbitration;
+using BotTraversal.CoreV2.Crowd;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
@@ -49,6 +50,7 @@ namespace BotTraversal.CoreV2.Agent
                 side = side.ToString(), attempt = attempts, state = State.ToString(), blocked = blockedNow, step = ticket.Valid ? ticket.Step.ToString() : null,
                 along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), body = Body(),
                 walk = !inside || edgeClass == EdgeClass.Drop ? null : WalkTrace(),   // RC169e: only for a failure inside the crossing
+                approach = State == AgentState.Approach || State == AgentState.Queue ? ApproachTrace() : null,   // RC169g
                 drop = inside && edgeClass == EdgeClass.Drop ? new { phase = drop.Phase.ToString(), fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), lateral = Math.Round(drop.Lateral, 2) } : null
             });
             // A failure while a recovery step runs (the restage approach stalled, the retry waited too long...) is
@@ -290,7 +292,10 @@ namespace BotTraversal.CoreV2.Agent
             catch { return false; }
         }
 
-        /// <summary>1 m behind the staging point along the link axis, on the plain NavMesh.</summary>
+        /// <summary>
+        /// 1 m behind the staging point along the link axis, on the plain NavMesh. RC169g: and reached from the staging
+        /// point without a detour (a point behind a wall is no room to restage).
+        /// </summary>
         private bool RestagePoint(out Vector3 point)
         {
             point = staging;
@@ -298,6 +303,7 @@ namespace BotTraversal.CoreV2.Agent
             if (axis.sqrMagnitude < 1e-4f) return false;
             Vector3 back = staging - axis.normalized * FailureLadder.RestageBackMetres;
             if (!NavMesh.SamplePosition(back, out NavMeshHit hit, 0.5f, PlainAreas) || Mathf.Abs(hit.position.y - staging.y) > 1f) return false;
+            if (WaitSpotPlanner.Reach(staging, hit.position) != null) return false;
             point = hit.position;
             return true;
         }

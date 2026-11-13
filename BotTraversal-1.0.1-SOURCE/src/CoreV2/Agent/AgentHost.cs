@@ -38,6 +38,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int Relinks, RelinkMisses, SnapBacks;   // RC168d
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
         internal static int QueuePathChanged;   // RC169b
+        internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
         internal static int LookBacks;          // RC169c
         internal static int DoorOpens, DoorLocked, DoorTimeouts;   // RC169c
         internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
@@ -353,6 +354,7 @@ namespace BotTraversal.CoreV2.Agent
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
+            RoutesNavMesh = RoutesStraight = 0;
             ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
             PortalAdmission.Reset();
             FailureArbiter.Reset();
@@ -383,7 +385,10 @@ namespace BotTraversal.CoreV2.Agent
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
                                   queuePathChanged = QueuePathChanged,
-                                  waitStops = WaitStops, cleared = LinesCleared, dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused }
+                                  waitStops = WaitStops, cleared = LinesCleared, dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
+                                  // RC169g: where wait spots came from, spots refused as a detour, and how Queue / Approach walked
+                                  waitSpotsArrival = WaitSpotPlanner.FromArrival, waitSpotsAxis = WaitSpotPlanner.FromAxis, waitSpotsUnreachable = WaitSpotPlanner.Unreachable,
+                                  routesNavMesh = RoutesNavMesh, routesStraight = RoutesStraight }
             });
         }
 
@@ -728,12 +733,13 @@ namespace BotTraversal.CoreV2.Agent
                 case AgentState.Approach:
                     // RC169: admitted from the line (the crossing is reserved for this bot).
                     if (!EnsureLease(now)) return;
+                    EnterApproach(now, null, 0f);
                     Runtime.WriteDiagnosticsV2Event("v2.agent.admitted", Bot, new
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), waited = Math.Round(now - queueEnteredAt, 2),
-                        distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2)
+                        distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2),
+                        route = RouteInfo(Bot.Position)   // RC169g: the NavMesh route back to the staging point
                     });
-                    EnterApproach(now, null, 0f);
                     return;
                 case AgentState.Execute:
                 {
