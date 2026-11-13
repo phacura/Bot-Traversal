@@ -842,58 +842,99 @@ string Method(string text, string signature)
 //     admission, doors in Walk corridors
 // =====================================================================================================
 {
-    // 10.1 door rule (pure)
+    // 10.1 door rule (pure). RC169d migration: approach the interaction point first, swing fraction, 6 s wait
     const byte L = DoorPolicy.Locked, S = DoorPolicy.Shut, O = DoorPolicy.Open, I = DoorPolicy.Interacting, Br = DoorPolicy.Breaching;
     float inf = float.PositiveInfinity;
-    Check(DoorPolicy.Decide(O, true, 0.3f, 0f, inf) == DoorAction.WalkOn && DoorPolicy.Decide(O, true, 0.3f, 2f, 0.5f) == DoorAction.WalkOn, "RC169c: an open door: walk on");
-    Check(DoorPolicy.Decide(S, true, 2.0f, 0f, inf) == DoorAction.WalkOn, "RC169c: a shut door further than 1 m: keep walking up to it");
-    Check(DoorPolicy.Decide(S, true, 0.8f, 0f, inf) == DoorAction.Open, "RC169c: a shut door within 1 m: open it (EFT's own door interaction)");
-    Check(DoorPolicy.Decide(S, true, 0.8f, 0.5f, 0.5f) == DoorAction.Wait && DoorPolicy.Decide(S, true, 0.8f, 1.6f, 1.6f) == DoorAction.Open,
-        "RC169c: the open request is repeated every 1.5 s while the door stays shut");
-    Check(DoorPolicy.Decide(S, true, 2.0f, 0.5f, 0.5f) == DoorAction.Wait, "RC169c: once stopped at a door the body does not walk on into it");
-    Check(DoorPolicy.Decide(I, true, 0.8f, 0.5f, 0.5f) == DoorAction.Wait && DoorPolicy.Decide(Br, true, 0.8f, 0.5f, 0.5f) == DoorAction.Wait, "RC169c: a door swinging (or breached): wait");
-    Check(DoorPolicy.Decide(L, true, 0.8f, 0f, inf) == DoorAction.FailLocked && DoorPolicy.Decide(S, false, 0.8f, 0f, inf) == DoorAction.FailLocked,
+    Check(DoorPolicy.Decide(O, true, 0.3f, 0f, inf, 1f, 0f) == DoorAction.WalkOn && DoorPolicy.Decide(O, true, 0.3f, 2f, 0.5f, 0f, 0f) == DoorAction.WalkOn, "RC169c: an open door: walk on");
+    Check(DoorPolicy.Decide(S, true, 2.5f, 0f, inf, 0f, 0f) == DoorAction.WalkOn, "RC169d: a shut door further than 2 m: keep walking up to it");
+    Check(DoorPolicy.Decide(S, true, 0.99f, 0f, inf, 0f, 0f) == DoorAction.Approach,
+        "RC169d: a shut door 0.99 m from its interaction point (raid: opened from there, stuck Interacting 4 s): walk to the point first");
+    Check(DoorPolicy.Decide(S, true, 0.25f, 0.6f, inf, 0f, 0f) == DoorAction.Open, "RC169d: within 0.3 m of the interaction point: open it (EFT bots: sqr distance <= 0.09)");
+    Check(DoorPolicy.Decide(S, true, 0.6f, 1.2f, inf, 0f, 1.0f) == DoorAction.Open && DoorPolicy.Decide(S, true, 0.6f, 1.2f, inf, 0f, 0.9f) == DoorAction.Approach,
+        "RC169d: no closer for 1 s: open from where the body stands (EFT bots do the same)");
+    Check(DoorPolicy.Decide(S, true, 0.25f, 1f, 1f, 0f, 0f) == DoorAction.Wait && DoorPolicy.Decide(S, true, 0.25f, 2.1f, 2.0f, 0f, 0f) == DoorAction.Open,
+        "RC169d: the open request is repeated after 2 s while the door stays shut");
+    Check(DoorPolicy.Decide(S, true, 2.5f, 0.5f, inf, 0f, 0f) == DoorAction.Approach, "RC169c: once engaged with a door the body does not walk on into it");
+    Check(DoorPolicy.Decide(I, true, 0.2f, 0.5f, 0.5f, 0.3f, 0f) == DoorAction.Wait && DoorPolicy.Decide(Br, true, 0.2f, 0.5f, 0.5f, 0.1f, 0f) == DoorAction.Wait, "RC169c: a door swinging (or breached): wait");
+    Check(DoorPolicy.Decide(I, true, 0.2f, 2f, 1f, 0.6f, 0f) == DoorAction.WalkOn && DoorPolicy.Decide(I, true, 0.2f, 5.9f, 5f, 0.59f, 0f) == DoorAction.Wait,
+        "RC169d: a leaf swung 60 % of the way is walked through while EFT still reports Interacting");
+    Check(DoorPolicy.Decide(L, true, 0.8f, 0f, inf, 0f, 0f) == DoorAction.FailLocked && DoorPolicy.Decide(S, false, 0.8f, 0f, inf, 0f, 0f) == DoorAction.FailLocked,
         "RC169c: a locked or inoperable door fails the crossing at once (the arbiter routes around)");
-    Check(DoorPolicy.Decide(I, true, 0.8f, 4.01f, 1f) == DoorAction.FailTimeout && DoorPolicy.Decide(S, true, 0.8f, 4.01f, 2f) == DoorAction.FailTimeout,
-        "RC169c: a door that is not open 4 s after the stop fails the crossing");
-    Check(DoorPolicy.Holds(DoorAction.Open) && DoorPolicy.Holds(DoorAction.Wait) && !DoorPolicy.Holds(DoorAction.WalkOn) && !DoorPolicy.Holds(DoorAction.FailLocked) && !DoorPolicy.Holds(DoorAction.None),
-        "RC169c: only opening and waiting hold the body");
+    Check(DoorPolicy.Decide(I, true, 0.2f, 6.01f, 5f, 0.1f, 0f) == DoorAction.FailTimeout && DoorPolicy.Decide(S, true, 0.8f, 6.01f, 3f, 0f, 2f) == DoorAction.FailTimeout &&
+          DoorPolicy.Decide(I, true, 0.2f, 5.9f, 5f, 0.1f, 0f) == DoorAction.Wait,
+        "RC169d: a door that is not passable 6 s after the body engaged it fails the crossing (was 4 s)");
+    Check(DoorPolicy.Holds(DoorAction.Approach) && DoorPolicy.Holds(DoorAction.Open) && DoorPolicy.Holds(DoorAction.Wait) && !DoorPolicy.Holds(DoorAction.WalkOn) &&
+          !DoorPolicy.Holds(DoorAction.FailLocked) && !DoorPolicy.Holds(DoorAction.None),
+        "RC169d: approaching, opening and waiting hold the executor");
+    Check(DoorPolicy.HandsOff(DoorAction.Wait, true) && DoorPolicy.HandsOff(DoorAction.Open, true) && !DoorPolicy.HandsOff(DoorAction.Wait, false) &&
+          !DoorPolicy.HandsOff(DoorAction.Approach, true) && !DoorPolicy.HandsOff(DoorAction.WalkOn, true),
+        "RC169d: while the interaction this agent started runs, the body gets no input and no steering");
+    Check(Math.Abs(DoorPolicy.SwingFraction(45f, 0f, 90f) - 0.5f) < Eps && Math.Abs(DoorPolicy.SwingFraction(350f, 0f, -90f) - 10f / 90f) < 1e-3f &&
+          Math.Abs(DoorPolicy.SwingFraction(180f, 170f, -170f) - 0.5f) < 1e-3f && DoorPolicy.SwingFraction(0f, 0f, 0.5f) == 0f &&
+          DoorPolicy.SwingFraction(float.NaN, 0f, 90f) == 0f && DoorPolicy.SwingFraction(120f, 0f, 90f) == 1f,
+        "RC169d: swing fraction from the leaf angle (wraps at 360, clamped, degenerate doors count as shut)");
     Check(DoorPolicy.InCorridorAhead(1.06f, 0.2f, 0.2f, 3.47f) && !DoorPolicy.InCorridorAhead(1.06f, 1.3f, 0.2f, 3.47f) &&
           !DoorPolicy.InCorridorAhead(3.9f, 0f, 0.2f, 3.47f) && !DoorPolicy.InCorridorAhead(0.5f, 0f, 1.5f, 3.47f) && DoorPolicy.InCorridorAhead(1.4f, 0f, 1.5f, 3.47f) &&
           !DoorPolicy.InCorridorAhead(3.0f, 0f, 0.2f, 3.47f),
         "RC169c: a door counts when it is in the lane and ahead within 2.5 m (0.3 m behind the body still counts)");
     float walkBudget = AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Walk, 1f, 3.47f, 0f);
-    // simulated #161: corridor 3.47 m, door leaf at 1.06 m, the body walks 1.5 m/s, the door swings 0.6 / 1.2 / 2.5 s
-    foreach (float swing in new[] { 0.6f, 1.2f, 2.5f })
+    // simulated #161 (RC169d): corridor 3.47 m, leaf at 1.06 m, interaction point 0.5 m before the leaf and 0.3 m to the
+    // side; EFT's interaction takes 1.0 s of hand animation, then the leaf swings over 0.6 / 1.2 / 2.5 s
+    foreach (float swingSeconds in new[] { 0.6f, 1.2f, 2.5f })
     {
-        float t = 0f, along = 0f, stoppedAt = -1f, requested = float.NegativeInfinity, held = 0f, openAt = float.PositiveInfinity;
-        byte state = S; bool failed = false, done = false; int opens = 0;
+        float t = 0f, along = 0f, lat = 0f, engagedAt = -1f, requested = float.NegativeInfinity, held = 0f, swingFrom = float.PositiveInfinity, best = float.PositiveInfinity, closerAt = 0f;
+        byte state = S; bool failed = false, done = false; int opens = 0; float minDistAtOpen = float.NaN;
+        const float dt = 0.05f;
         while (t < 30f && !failed && !done)
         {
-            t += 0.05f;
-            if (state == I && t >= openAt) state = O;
-            float waited = stoppedAt >= 0f ? t - stoppedAt : 0f;
+            t += dt;
+            float angle = t < swingFrom ? 0f : Math.Min(90f, 90f * (t - swingFrom) / swingSeconds);
+            if (state == I && angle >= 90f) state = O;
+            float dx = 0.56f - along, dz = 0.3f - lat, dist = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (dist < best - DoorPolicy.ApproachImproveMetres) { best = dist; closerAt = t; }
+            float waited = engagedAt >= 0f ? t - engagedAt : 0f;
+            float since = float.IsNegativeInfinity(requested) ? float.PositiveInfinity : t - requested;
             var a = DoorPolicy.InCorridorAhead(1.06f, 0f, along, 3.47f)
-                ? DoorPolicy.Decide(state, true, Math.Max(0f, 1.06f - 0.5f - along), waited, t - requested) : DoorAction.None;
-            if (DoorPolicy.Holds(a)) { if (stoppedAt < 0f) stoppedAt = t; held += 0.05f; }
-            if (a == DoorAction.Open) { requested = t; opens++; if (state == S) { state = I; openAt = t + swing; } }
+                ? DoorPolicy.Decide(state, true, dist, waited, since, DoorPolicy.SwingFraction(angle, 0f, 90f), t - closerAt) : DoorAction.None;
+            if (DoorPolicy.Holds(a)) { if (engagedAt < 0f) engagedAt = t; held += dt; }
+            if (a == DoorAction.Open) { requested = t; opens++; minDistAtOpen = dist; if (state == S) { state = I; swingFrom = t + 1.0f; } }
+            else if (a == DoorAction.Approach) { float k = Math.Min(1f, 1.5f * dt / Math.Max(1e-3f, dist)); along += dx * k; lat += dz * k; }
             else if (a == DoorAction.FailLocked || a == DoorAction.FailTimeout) failed = true;
-            else if (!DoorPolicy.Holds(a)) along += 1.5f * 0.05f;
+            else if (!DoorPolicy.Holds(a)) { along += 1.5f * dt; lat += (0f - lat) * Math.Min(1f, 2f * dt); }
             if (along >= 3.47f) done = true;
             var ex = new AgentStateMachine.Input { State = AgentState.Execute, Now = t, StateEnteredAt = 0f, EdgeClass = EdgeClass.Walk, LearnedDuration = 1f, CorridorLength = 3.47f, Executor = ExecutorStatus.Running, DoorHoldSeconds = held };
             if (!done && AgentStateMachine.Decide(ex).Failure) failed = true;
         }
-        Check(done && !failed && opens == 1 && held <= swing + 0.11f,
-            "RC169c: simulated door swinging " + swing + " s: opened once, crossed in " + Math.Round(t, 2) + " s (budget " + Math.Round(walkBudget, 2) + " + held " + Math.Round(held, 2) + " s), no executeTimeout");
+        Check(done && !failed && opens == 1 && minDistAtOpen <= DoorPolicy.InteractWithinMetres && held <= DoorPolicy.MaxWaitSeconds,
+            "RC169d: simulated door swinging " + swingSeconds + " s: approached to " + Math.Round(minDistAtOpen, 2) + " m, opened once, crossed in " + Math.Round(t, 2) +
+            " s (budget " + Math.Round(walkBudget, 2) + " + held " + Math.Round(held, 2) + " s), no executeTimeout");
+    }
+    {
+        // a door whose interaction never completes (the raid): timeout at 6 s, inside the Execute budget plus the hold allowance
+        float t = 0f, engagedAt = -1f, held = 0f; bool timeout = false, budgetFirst = false;
+        while (t < 20f && !timeout && !budgetFirst)
+        {
+            t += 0.05f;
+            float waited = engagedAt >= 0f ? t - engagedAt : 0f;
+            var a = DoorPolicy.Decide(I, true, 0.22f, waited, t, 0f, t);
+            if (DoorPolicy.Holds(a)) { if (engagedAt < 0f) engagedAt = t; held += 0.05f; }
+            timeout = a == DoorAction.FailTimeout;
+            var ex = new AgentStateMachine.Input { State = AgentState.Execute, Now = t + 0.5f, StateEnteredAt = 0f, EdgeClass = EdgeClass.Walk, LearnedDuration = 1f, CorridorLength = 3.47f, Executor = ExecutorStatus.Running, DoorHoldSeconds = held };
+            budgetFirst = !timeout && AgentStateMachine.Decide(ex).Failure;
+        }
+        Check(timeout && !budgetFirst, "RC169d: a stuck door interaction ends as doorTimeout (" + Math.Round(t, 2) + " s), not as executeTimeout");
     }
     var ex2 = new AgentStateMachine.Input { State = AgentState.Execute, Now = walkBudget + 2.9f, StateEnteredAt = 0f, EdgeClass = EdgeClass.Walk, LearnedDuration = 1f, CorridorLength = 3.47f, Executor = ExecutorStatus.Running, DoorHoldSeconds = 3f };
     Check(!AgentStateMachine.Decide(ex2).Failure, "RC169c: time held at a door extends the Walk Execute budget");
     ex2.DoorHoldSeconds = 0f;
     Check(AgentStateMachine.Decide(ex2).Failure && AgentStateMachine.Decide(ex2).FailureReason == "executeTimeout", "RC169c: ... and without a door the budget is unchanged");
-    ex2.Now = walkBudget + 5.01f; ex2.DoorHoldSeconds = 100f;
-    Check(AgentStateMachine.Decide(ex2).Failure && AgentStateMachine.Decide(ex2).FailureReason == "executeTimeout", "RC169c: ... by at most 5 s");
-    foreach (string r in new[] { "doorLocked", "doorTimeout", "doorInteractFailed" })
-        Check(FailureLadder.CauseOf(r) == FailureCause.ExecuteStalled && !FailureLadder.IsTransient(FailureLadder.CauseOf(r), false), "RC169c: " + r + " is a stalled crossing, not retried as transient");
+    ex2.Now = walkBudget + DoorPolicy.MaxHoldSeconds + 0.01f; ex2.DoorHoldSeconds = 100f;
+    Check(DoorPolicy.MaxHoldSeconds == 7f && AgentStateMachine.Decide(ex2).Failure && AgentStateMachine.Decide(ex2).FailureReason == "executeTimeout", "RC169d: ... by at most 7 s (was 5 s)");
+    Check(FailureLadder.CauseOf("doorLocked") == FailureCause.ExecuteStalled && !FailureLadder.IsTransient(FailureLadder.CauseOf("doorLocked"), false),
+        "RC169c: a locked door is a stalled crossing (alternate / route around)");
+    foreach (string r in new[] { "doorTimeout", "doorInteractFailed" })
+        Check(FailureLadder.CauseOf(r) == FailureCause.EngineRejected && FailureLadder.IsTransient(FailureLadder.CauseOf(r), false),
+            "RC169d: " + r + " is retried over the same link first (raid: the door opened 2 s later, but the class was hidden 120 s and the bot walked 190 m)");
 
     // 10.2 look-back after a crossing (pure): raid shape, #41 crossed after the alternate, the mover's next corner = #44's top
     Check(WalkPolicy.IsLookBack(-143.7f, 2.36f, 0.71f, 0.82f, -143.7f, 0.87f, -139.56f, 1.04f), "RC169c: next corner on top of the drop just crossed is a look-back (raid)");
@@ -921,12 +962,71 @@ string Method(string text, string signature)
     Check(Method(crowd, "private void AdmitTracking(ref AgentStateMachine.Input input, float now, bool takeover)").Contains("Math.Abs(Bot.Position.y - staging.y) > WalkPolicy.StagingMatchVertical"),
         "RC169c: a bot joins a link's line only from the entry level");
     Check(tick.Contains("DoorAction door = TickDoor(player, now, out string doorFailure);") && tick.Contains("exec.HoldProgress(now);") &&
-          tick.Contains("if (doorHolding && status == ExecutorStatus.Running) HoldAtDoor(now);") && tick.Contains("input.DoorHoldSeconds = doorHoldSeconds;"),
+          tick.Contains("if (doorHolding && status == ExecutorStatus.Running) DriveAtDoor(now);") && tick.Contains("input.DoorHoldSeconds = doorHoldSeconds;"),
         "RC169c: Walk Execute opens a shut door and waits for it before walking on");
     Check(doors.Contains("StartDoorInteraction(door, new InteractionResult(EInteractionType.Open), null)") && doors.Contains("NearDoorData?.CurrentDoorLinks()") && doors.Contains("\"v2.agent.door\""),
         "RC169c: doors are found among the bot's own door links (or the hit collider) and opened with EFT's bot call");
     string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!runtime.Contains("DoorPolicy") && !runtime.Contains("TickDoor") && !runtime.Contains("WatchLookBack"), "RC169c: no feature logic in FollowerTraversalTestRuntime");
+}
+
+// =====================================================================================================
+// 11. RC169d (raid 20261113-124940): door approach and hands-off, door timeout retried, WalkThrough records
+//     with a raw end, per-edge link log, link hint reasons
+// =====================================================================================================
+{
+    // 11.1 importer: settled ids unchanged, raw Walk records appended
+    string P(float x, float y, float z) => "{\"x\":" + x.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"y\":" + y.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"z\":" + z.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
+    string Rec(string kind, bool ss, bool se, float[] s, float[] e, int natives, bool disabled = false) =>
+        "{\"Kind\":\"" + kind + "\",\"HasSettledStart\":" + (ss ? "true" : "false") + ",\"HasSettledEnd\":" + (se ? "true" : "false") +
+        ",\"RawStart\":" + P(s[0], s[1], s[2]) + ",\"RawEnd\":" + P(e[0], e[1], e[2]) +
+        (ss ? ",\"SettledStart\":" + P(s[0], s[1], s[2]) : "") + (se ? ",\"SettledEnd\":" + P(e[0], e[1], e[2]) : "") +
+        ",\"NativeSuccessCount\":" + natives + ",\"FailedExecutions\":0,\"TraversalDuration\":1.0,\"Disabled\":" + (disabled ? "true" : "false") + "}";
+    var recs = new[]
+    {
+        Rec("WalkThrough", true, true, new[] { 0f, 0f, 0f }, new[] { 0f, 0f, 4f }, 5),                          // id 1
+        Rec("WalkThrough", true, false, new[] { -151.4f, 1.30f, -43.8f }, new[] { -151.9f, 1.07f, -47.6f }, 38), // raw: the rugged passage
+        Rec("DropDown", true, true, new[] { 10f, 2f, 0f }, new[] { 12f, 0f, 0f }, 6),                            // id 2
+        Rec("WalkThrough", false, false, new[] { 20f, 0f, 0f }, new[] { 20f, 0f, 3f }, 2),                       // too few walks for a raw end
+        Rec("DropDown", true, false, new[] { 30f, 2f, 0f }, new[] { 32f, 0f, 0f }, 50),                          // only Walk records may use a raw end
+        Rec("WalkThrough", true, false, new[] { 0.3f, 0.1f, 0.2f }, new[] { 0.2f, 0f, 4.3f }, 9),               // repeats id 1
+        Rec("WalkThrough", false, true, new[] { 40f, 0f, 0f }, new[] { 40f, 0f, 3f }, 3, true),                  // disabled
+        Rec("WalkThrough", false, true, new[] { 50f, 0f, 0f }, new[] { 51f, 0.4f, 2f }, 3),                      // raw start
+    };
+    ImportResult ir = LegacyLearningImporter.Import("{\"Links\":[" + string.Join(",", recs) + "]}");
+    var byId = ir.Edges.ToDictionary(e => e.Id);
+    Check(ir.Read == 8 && ir.Imported == 4 && ir.ImportedRawEndpoints == 2 && ir.SkippedNoSettledPoints == 4 &&
+          ir.Imported + ir.SkippedNoSettledPoints + ir.SkippedDisabled + ir.SkippedUnknownKind == ir.Read,
+        "RC169d: import counts (" + ir.Imported + " imported, " + ir.ImportedRawEndpoints + " with a raw end, " + ir.SkippedNoSettledPoints + " still skipped); every record accounted for");
+    Check(byId[1].Kind == EdgeKind.WalkThrough && !byId[1].RawEndpoints && byId[2].Kind == EdgeKind.DropDown && !byId[2].RawEndpoints,
+        "RC169d: settled edges keep their ids (raw-end edges are numbered after them)");
+    Check(byId[3].RawEndpoints && Math.Abs(byId[3].Exit.Z + 47.6f) < 1e-3f && byId[3].NativeSuccesses == 38 && byId[3].Class == EdgeClass.Walk &&
+          byId[4].RawEndpoints && Math.Abs(byId[4].Entry.X - 50f) < 1e-3f,
+        "RC169d: a WalkThrough walked >= 3 times whose start or end never settled uses the raw point (raid: the rugged passage north to south)");
+    Check(!ir.Edges.Any(e => e.RawEndpoints && e.Class != EdgeClass.Walk) && !ir.Edges.Any(e => e.RawEndpoints && e.NativeSuccesses < LegacyLearningImporter.RawMinNativeSuccesses),
+        "RC169d: no raw end for Drop / Vault / Climb / Jump, nor for a WalkThrough walked fewer than 3 times");
+    Check(ir.Edges.Count(e => Math.Abs(e.Entry.X) < 1f && Math.Abs(e.Entry.Z) < 1f) == 1, "RC169d: a raw record that repeats an imported Walk edge is not imported twice");
+    Check(!LegacyLearningImporter.RepeatsWalkEdge(ir.Edges, new V3(0f, 0f, 4f), new V3(0f, 0f, 0f)), "RC169d: the reverse direction is a different edge");
+
+    // 11.2 static pins
+    string doors = Read("CoreV2", "Agent", "AgentDoors.cs");
+    string drive = Method(doors, "private void DriveAtDoor(float now)");
+    Check(drive.Contains("if (DoorPolicy.HandsOff(doorAction, DoorRequested)) return;") && drive.IndexOf("HandsOff") < drive.IndexOf("MotionDriver.Move"),
+        "RC169d: while EFT's door interaction this agent started runs, the body gets no write at all");
+    Check(Regex.Matches(doors, @"MotionDriver\.Stop\(").Count == 1 && Method(doors, "private void StopAtDoor(float now, bool force)").Contains("MotionDriver.Stop(lease, StopIntent.DoorInteraction)"),
+        "RC169d: one stop site for doors (the stop before the open request and the stand-still both go through it)");
+    string tick = Method(doors, "private DoorAction TickDoor(Player player, float now, out string failure)");
+    Check(tick.IndexOf("StopAtDoor(now, true);") >= 0 && tick.IndexOf("StopAtDoor(now, true);") < tick.IndexOf("StartDoorInteraction") &&
+          tick.Contains("door.GetAngle(EDoorState.Shut)") && tick.Contains("door.GetAngle(EDoorState.Open)") && tick.Contains("door.CurrentAngle"),
+        "RC169d: the body stops before the open request; the leaf angle decides when the door is passable");
+    string host = Read("CoreV2", "Host", "CoreV2Host.cs");
+    Check(host.Contains("\"link.edges\"") && Method(host, "private static void PublishSome()").Contains("ReportEdges();") && host.Contains("importedRawEndpoints = r.ImportedRawEndpoints"),
+        "RC169d: the log lists every imported edge with its result (link.edges)");
+    Check(Read("CoreV2", "Diagnostics", "DiagnosticLevels.cs").Contains("\"link.edges\""), "RC169d: link.edges is a summary event");
+    string hint = Method(Read("CoreV2", "TestTools", "TestToolsHost.cs"), "private static void OnLinkKey(GameWorld world)");
+    Check(hint.Contains("CoreV2Host.ImportedEdges") && hint.Contains("new { links = listed, unused })"), "RC169d: the F12 link key also names learned links nearby that bots cannot use, with the reason");
+    string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!runtime.Contains("DriveAtDoor") && !runtime.Contains("RawEndpoints") && !runtime.Contains("ReportEdges"), "RC169d: no feature logic in FollowerTraversalTestRuntime");
 }
 
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
@@ -935,6 +1035,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     passed = true, checks = checks.Count, ladderSequences = sequences, ladderWorstSeconds = Math.Round(worst, 3), ladderWorstPath = worstPath,
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

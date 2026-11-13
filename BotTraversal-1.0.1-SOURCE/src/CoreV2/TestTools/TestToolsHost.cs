@@ -250,8 +250,28 @@ namespace BotTraversal.CoreV2.TestTools
                     start = new { x = Math.Round(start.x, 1), y = Math.Round(start.y, 1), z = Math.Round(start.z, 1) },
                     end = new { x = Math.Round(end.x, 1), y = Math.Round(end.y, 1), z = Math.Round(end.z, 1) } });
             }
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.linkHint", null, new { links = listed });
+            // RC169d: learned links near you that bots cannot use, and why (raid 20261113-124940: nearer slope and
+            // rugged passages were not used and the log could not say why)
+            var unused = new List<object>();
+            var near = new List<KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>>();
+            foreach (var e in global::BotTraversal.CoreV2.Host.CoreV2Host.ImportedEdges)
+            {
+                if (global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.TryGetEdge(e.Id, out _)) continue;
+                Vector3 entry = global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.U(e.Entry);
+                float d = Vector3.Distance(entry, me.Position);
+                if (d <= UnusedHintMetres) near.Add(new KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>(d, e));
+            }
+            near.Sort((a, b) => a.Key.CompareTo(b.Key));
+            for (int i = 0; i < near.Count && i < 4; i++)
+            {
+                var e = near[i].Value;
+                Notify("Not usable: #" + e.Id + " (" + e.Kind + ") " + Math.Round(near[i].Key, 0) + " m: " + e.Reason + (e.RawEndpoints ? " (raw end)" : ""), true);
+                unused.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(near[i].Key, 1), reason = e.Reason, native = e.NativeSuccesses, raw = e.RawEndpoints });
+            }
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.linkHint", null, new { links = listed, unused });
         }
+
+        private const float UnusedHintMetres = 15f;
 
         /// <summary>
         /// RC169: arm one forced failure for the next Core v2 test-bot attempt (F12 "12" type; Cycle walks through all

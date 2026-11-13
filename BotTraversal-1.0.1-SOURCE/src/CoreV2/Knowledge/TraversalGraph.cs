@@ -36,6 +36,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public float LearnedDuration;
         public int NativeSuccesses, Failures;
         public bool Disabled;
+        public bool RawEndpoints;   // RC169d: a Walk record whose start or end never settled; the raw point is used
 
         // Filled by the validator (main thread).
         public V3 StagingIn, SettleOut;
@@ -49,11 +50,17 @@ namespace BotTraversal.CoreV2.Knowledge
     {
         public List<TraversalEdge> Edges;
         public int Read, Imported, SkippedNoSettledPoints, SkippedDisabled, SkippedUnknownKind;
+        public int ImportedRawEndpoints;   // RC169d: part of Imported
     }
 
     /// <summary>
     /// RC166 read-only importer for {map}.nativeproven.json. Uses only edges whose start and end were both
     /// settled (HasSettledStart and HasSettledEnd), as the Core v2 design requires. Never writes.
+    /// RC169d: a WalkThrough record the player walked at least <see cref="RawMinNativeSuccesses"/> times whose start
+    /// or end never settled (rugged ground: the body kept moving; raid 20261113-124940, the north-to-south records at
+    /// the rugged passage near (-151, -45) have 38 to 112 walks and no settled end) uses the raw point for the missing
+    /// end. It must not repeat an imported Walk edge, and the validator checks it like any edge. Its id follows the
+    /// settled edges, so the ids of the settled edges do not change.
     /// </summary>
     internal static class LegacyLearningImporter
     {
@@ -64,10 +71,11 @@ namespace BotTraversal.CoreV2.Knowledge
             List<object> links = MiniJson.Arr(root, "Links");
             if (links == null) return result;
             int id = 0;
+            var unsettled = new List<object>();
             foreach (object link in links)
             {
                 result.Read++;
-                if (!MiniJson.Bool(link, "HasSettledStart") || !MiniJson.Bool(link, "HasSettledEnd")) { result.SkippedNoSettledPoints++; continue; }
+                if (!MiniJson.Bool(link, "HasSettledStart") || !MiniJson.Bool(link, "HasSettledEnd")) { result.SkippedNoSettledPoints++; unsettled.Add(link); continue; }
                 if (MiniJson.Bool(link, "Disabled")) { result.SkippedDisabled++; continue; }
                 EdgeKind kind = ParseKind(MiniJson.Str(link, "Kind"));
                 if (kind == EdgeKind.Unknown) { result.SkippedUnknownKind++; continue; }
@@ -91,8 +99,57 @@ namespace BotTraversal.CoreV2.Knowledge
                 });
                 result.Imported++;
             }
+            // RC169d: second pass, Walk records with a raw end
+            foreach (object link in unsettled)
+            {
+                if (MiniJson.Bool(link, "Disabled")) continue;
+                EdgeKind kind = ParseKind(MiniJson.Str(link, "Kind"));
+                if (kind == EdgeKind.Unknown || PublishPolicy.ClassOf(kind) != EdgeClass.Walk) continue;
+                int natives = (int)MiniJson.Num(link, "NativeSuccessCount", 0);
+                if (natives < RawMinNativeSuccesses) continue;
+                V3 entry = Vec(MiniJson.Obj(link, MiniJson.Bool(link, "HasSettledStart") ? "SettledStart" : "RawStart"));
+                V3 exit = Vec(MiniJson.Obj(link, MiniJson.Bool(link, "HasSettledEnd") ? "SettledEnd" : "RawEnd"));
+                if (float.IsNaN(entry.X) || float.IsNaN(exit.X)) continue;
+                if (RepeatsWalkEdge(result.Edges, entry, exit)) continue;
+                V3 approach = Vec(MiniJson.Obj(link, "ApproachDirection"));
+                result.Edges.Add(new TraversalEdge
+                {
+                    Id = ++id,
+                    Key = MiniJson.Str(link, "ExperienceKey") ?? ("legacy-" + id),
+                    Kind = kind,
+                    Class = EdgeClass.Walk,
+                    Entry = entry,
+                    Exit = exit,
+                    Axis = PublishPolicy.AxisFor(kind, entry, exit, approach),
+                    LearnedDuration = (float)MiniJson.Num(link, "TraversalDuration", 1.0),
+                    NativeSuccesses = natives,
+                    Failures = (int)MiniJson.Num(link, "FailedExecutions", 0),
+                    Disabled = false,
+                    RawEndpoints = true
+                });
+                result.Imported++;
+                result.ImportedRawEndpoints++;
+                result.SkippedNoSettledPoints--;
+            }
             return result;
         }
+
+        /// <summary>RC169d: minimum walks for a WalkThrough record with a raw (unsettled) end.</summary>
+        internal const int RawMinNativeSuccesses = 3;
+        internal const float RepeatMetres = 0.75f;
+
+        /// <summary>Does an imported Walk edge already run between (about) these two points in this direction?</summary>
+        internal static bool RepeatsWalkEdge(List<TraversalEdge> edges, V3 entry, V3 exit)
+        {
+            foreach (TraversalEdge e in edges)
+            {
+                if (e.Class != EdgeClass.Walk) continue;
+                if (Near(e.Entry, entry) && Near(e.Exit, exit)) return true;
+            }
+            return false;
+        }
+
+        private static bool Near(V3 a, V3 b) => (a - b).PlanarLength <= RepeatMetres && Math.Abs(a.Y - b.Y) <= 0.5f;
 
         internal static EdgeKind ParseKind(string kind)
         {

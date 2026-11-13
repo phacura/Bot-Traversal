@@ -587,7 +587,7 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     else
                     {
-                        // RC169c: a shut door in the corridor is opened first; the body waits for it
+                        // RC169c: a shut door in the corridor is opened first; the body waits for it (RC169d: walks to the handle first)
                         DoorAction door = TickDoor(player, now, out string doorFailure);
                         if (doorFailure != null) { status = ExecutorStatus.Failed; dir = Vector3.zero; input.ExecutorFailure = doorFailure; }
                         else if (DoorPolicy.Holds(door)) { exec.HoldProgress(now); status = ExecutorStatus.Running; dir = Vector3.zero; doorHolding = true; }
@@ -610,7 +610,7 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     input.Executor = status;
                     float minWalk = edgeClass == EdgeClass.Drop && grounded ? DropPolicy.WalkOffMinSpeed : 0.7f;
-                    if (doorHolding && status == ExecutorStatus.Running) HoldAtDoor(now);
+                    if (doorHolding && status == ExecutorStatus.Running) DriveAtDoor(now);   // RC169d: approach the handle, or hands off
                     else if (status == ExecutorStatus.Running && !MotionDriver.Move(lease, dir, minWalk))
                     {
                         input.Executor = ExecutorStatus.Failed;

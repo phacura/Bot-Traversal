@@ -252,9 +252,11 @@ namespace BotTraversal.CoreV2.Arbitration
                 case "landingInvalid":
                 case "airborneTimeout": return FailureCause.LandingInvalid;
                 case "fellShort": return FailureCause.FellShort;
-                case "doorLocked":
+                case "doorLocked": return FailureCause.ExecuteStalled;          // RC169c: not transient: alternate / route around
+                // RC169d: EFT did not finish the door interaction in time (raid 20261113-124940: the door opened soon
+                // after); one retry over the same link first instead of hiding the class for 120 s
                 case "doorTimeout":
-                case "doorInteractFailed": return FailureCause.ExecuteStalled;   // RC169c: not transient: alternate / route around
+                case "doorInteractFailed": return FailureCause.EngineRejected;
                 default: return FailureCause.ExecuteStalled; // noProgress, executeTimeout, executorFailed
             }
         }

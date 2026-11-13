@@ -1,6 +1,8 @@
-# Bot Traversal 1.0.1 / RC169c
+# Bot Traversal 1.0.1 / RC169d
 
 適用 SPT AKI 4.1.6 + PIT Fireteam 1.1.1。
+
+**RC169d：** RC169c 實測修正。開門改成和 EFT 原生 Bot 一樣：先走到門把位置（0.3 m 內）、停下、開門，開門動作進行中完全不干預身體；門板轉開 60% 就通過。開門逾時改為先在同一條 link 重試一次，不再把整類 Walk link 隱藏 120 秒（上次因此繞了 190 m）。玩家走過多次、但終點沒有「停穩」紀錄的 WalkThrough（例如崎嶇地形一路走過去）現在也會匯入成 link（至少走過 3 次）。記錄檔新增每條 link 的發布結果（`link.edges`），F12 的 link 按鍵也會列出附近不能用的 link 和原因。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
 **RC169c：** RC169b 實測修正。Bot 重新下達目標時一定重算路徑（原本同一個目標的重新下達會被 EFT 忽略、沿用舊路徑，這就是 DropDown 通過後回頭看入口、撞門後不繼續走的根因）；通過 link 後 2 秒內若路徑又指回剛通過的入口，立刻重算；只有在入口同一層的 Bot 才會加入該 link 的隊伍；Walk 走廊中有關著的門時，Bot 會停下、用 EFT 自己的開門動作開門，門開了再繼續走（上鎖或 4 秒打不開 → 交給仲裁者繞路）。詳見 `START_HERE_RC169_1.0.1_zh-TW.md`。
 
@@ -70,4 +72,4 @@
 
 安裝：關閉遊戲，將 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋至 `BepInEx/plugins/BotTraversal/`，保留設定與 `Data/Learning`。
 
-公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC169c-SPT416；詳細版本 1.0.1+RC169c.SPT416。
+公開版本 1.0.1；組件／檔案版本 1.0.1.0；標記 V2-RC169d-SPT416；詳細版本 1.0.1+RC169d.SPT416。

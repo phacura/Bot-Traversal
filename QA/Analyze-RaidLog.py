@@ -736,9 +736,10 @@ def links_section(events, w, out):
         return
     w('## Private NavMesh links (RC166 observation mode)')
     if imp:
-        w('- Import: %s read %s, imported %s (skipped: no settled points %s, disabled %s, unknown kind %s)' % (
+        w('- Import: %s read %s, imported %s (skipped: no settled points %s, disabled %s, unknown kind %s)%s' % (
             imp.get('file'), imp.get('read'), imp.get('imported'), imp.get('skippedNoSettledPoints'),
-            imp.get('skippedDisabled'), imp.get('skippedUnknownKind')))
+            imp.get('skippedDisabled'), imp.get('skippedUnknownKind'),
+            ('; RC169d WalkThrough with a raw end: %s' % imp.get('importedRawEndpoints')) if imp.get('importedRawEndpoints') is not None else ''))
     if val:
         w('')
         w('| kind | publishable | not publishable (reasons) |')
@@ -980,6 +981,19 @@ def rc169_section(events, w, out):
                 d.get('edgeId'), d.get('action'), d.get('state'), d.get('distance'), d.get('waited'), d.get('held'), d.get('fromLink')))
         w('- RC169c look-backs after a crossing (mover heading back over the link, re-pathed): %s (summary %s); re-issued %d' % (
             len(look_backs), last.get('lookBacks'), sum(1 for l in look_backs if l.get('reissued'))))
+    # RC169d: per-edge link results and the F12 link key's unusable links
+    edge_ev = next((e['payload'] for e in events if e.get('eventType') == 'link.edges'), None)
+    if edge_ev:
+        es = edge_ev.get('edges') or []
+        by_reason = collections.Counter((x.get('kind'), x.get('reason')) for x in es)
+        w('- RC169d link.edges: %d edges, published %d (raw end %d); not published: %s' % (
+            len(es), sum(1 for x in es if x.get('published')), sum(1 for x in es if x.get('published') and x.get('raw')),
+            ', '.join('%s/%s %d' % (k, r, n) for (k, r), n in by_reason.most_common(12) if r != 'published')))
+    hints = [e['payload'] for e in events if e.get('eventType') == 'test.linkHint']
+    for h in hints:
+        if h.get('unused'):
+            w('- F12 link key, unusable nearby: %s' % ', '.join('#%s %s %s m %s%s' % (
+                u.get('id'), u.get('kind'), u.get('distance'), u.get('reason'), ' (raw)' if u.get('raw') else '') for u in h['unused']))
     out['rc169'] = {
         'byClass': {k: dict(v) for k, v in by_cls.items()},
         'arbiterDecisions': len(decisions), 'arbiterResults': len(arbiter),

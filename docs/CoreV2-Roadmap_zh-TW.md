@@ -211,6 +211,21 @@
 - Walk 走廊的門（`DoorPolicy`、`AgentDoors`）：門來自 Bot 自己的 `NearDoorData.CurrentDoorLinks()`（EFT Bot 路上會開的門）或 Walk 執行器碰到的碰撞體。通道內前方 2.5 m 的門：開著 → 繼續；關著且 1 m 內 → `StartDoorInteraction(Open)`，每 1.5 秒重送；轉動中 → 等；上鎖或不可操作 → `doorLocked`；停下 4 秒仍沒開 → `doorTimeout`（兩者都是 ExecuteStalled，交給仲裁者）。等門時寫入第二種允許的零輸入 `StopIntent.DoorInteraction`，執行器的「沒有前進」計時暫停，Execute 時間上限最多延長 5 秒。記錄 `v2.agent.door`，摘要 `doors`。
 - #153（WalkThrough）3 次失敗是幾何問題（通道中段往旁邊滑 1.5 m 爬到較高的地方），仲裁者 8 秒內都有處理；逐條 edge 的隔離仍在 RC171。
 
+**RC169d（實測 `20261113-124940` 後的修正）：**
+
+- 開門順序比照 EFT 原生 `BotDoorOpener`。`DoorPolicy.Decide` 新增輸入 swing、noCloserFor，新增動作 Approach：
+  - 先走到門把 0.3 m 內（或 1 秒沒有更靠近）。
+  - 停一次（`StopIntent.DoorInteraction`），然後 `StartDoorInteraction`。
+  - 開門動作進行中不寫入任何移動或轉向（`DoorPolicy.HandsOff`）。
+  - 門板轉開 60%（`SwingFraction`，依 `CurrentAngle`／`GetAngle(Shut/Open)`）就通過。
+  - 最多等 6 秒；Execute 時間上限最多延長 7 秒。
+- `doorTimeout`、`doorInteractFailed` 改為 EngineRejected（可重試）：RetryTransient 先在同一條 link 再走一次，不再直接 ReturnAndRouteAround（整類 120 秒冷卻）。`doorLocked` 不變。
+- 匯入：WalkThrough 起點或終點沒有停穩紀錄、但成功 ≥ 3 次時，改用原始位置（`TraversalEdge.RawEndpoints`）。
+  - 與已匯入的 Walk edge 兩端都在 0.75 m 內的不匯入。
+  - 編號接在停穩的 edge 之後，原有編號不變。
+  - `ImportResult.ImportedRawEndpoints` 為 `Imported` 的一部分。
+- 診斷：`link.edges`（每條 edge 的結果）；`test.linkHint.unused`（F12 link 按鍵列出 15 m 內不能用的 edge 與原因）。
+
 ---
 
 ## RC170：Vault／Climb 執行器

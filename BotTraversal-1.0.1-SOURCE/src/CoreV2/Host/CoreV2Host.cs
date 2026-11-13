@@ -80,7 +80,7 @@ namespace BotTraversal.CoreV2.Host
                 {
                     map = mapId, file = Path.GetFileName(path), found = true, read = r.Read, imported = r.Imported,
                     skippedNoSettledPoints = r.SkippedNoSettledPoints, skippedDisabled = r.SkippedDisabled,
-                    skippedUnknownKind = r.SkippedUnknownKind, readOnly = true
+                    skippedUnknownKind = r.SkippedUnknownKind, importedRawEndpoints = r.ImportedRawEndpoints, readOnly = true
                 });
                 phase = Phase.AgentsFirstScan;
             }
@@ -165,6 +165,28 @@ namespace BotTraversal.CoreV2.Host
             Runtime.WriteDiagnosticsV2Event("link.validate", null, new { map, edges = edges.Count, byKind });
         }
 
+        /// <summary>RC169d: every imported edge with its result, so a raid log can say why a link was not used.</summary>
+        private static void ReportEdges()
+        {
+            var list = new List<object>(edges.Count);
+            foreach (var e in edges)
+            {
+                bool published = PrivateLinkPublisher.TryGetEdge(e.Id, out _);
+                list.Add(new
+                {
+                    id = e.Id, kind = e.Kind.ToString(), published, reason = published ? "published" : e.Reason, native = e.NativeSuccesses,
+                    raw = e.RawEndpoints,
+                    entry = new[] { Math.Round(e.Entry.X, 1), Math.Round(e.Entry.Y, 2), Math.Round(e.Entry.Z, 1) },
+                    exit = new[] { Math.Round(e.Exit.X, 1), Math.Round(e.Exit.Y, 2), Math.Round(e.Exit.Z, 1) },
+                    baseline = float.IsInfinity(e.BaselinePathLength) ? (double?)null : Math.Round(e.BaselinePathLength, 1)
+                });
+            }
+            Runtime.WriteDiagnosticsV2Event("link.edges", null, new { map, count = edges.Count, edges = list });
+        }
+
+        /// <summary>RC169d: the imported edges with their validation result (for the F12 link hint).</summary>
+        internal static List<TraversalEdge> ImportedEdges => edges;
+
         private static void PublishSome()
         {
             var failures = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -202,6 +224,7 @@ namespace BotTraversal.CoreV2.Host
                 mode = CoreSelector.Scope == CoreScope.Off ? "observation" : "testBotsWalk", // RC168
                 visibleToBots = CoreSelector.Scope == CoreScope.Off ? "none" : "F12 test bots (Walk links, in BT's own queries for them)"
             });
+            ReportEdges();   // RC169d
             Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
                 (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)" : " (Walk links visible to F12 test bots only)"));
             float now = Time.time;
