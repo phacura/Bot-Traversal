@@ -43,6 +43,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
         internal static int LookBacks;          // RC169c
         internal static int DoorOpens, DoorLocked, DoorTimeouts;   // RC169c
+        internal static int DoorClosingWaits, DoorFaced, DoorFaceTimeouts, DoorInteractStates, LedgerForcedSkipped;   // RC170e
         internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
 
         /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too.</summary>
@@ -385,6 +386,7 @@ namespace BotTraversal.CoreV2.Agent
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
+            DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             TakeoversDeferredBlocked = ClimbDismounts = 0;                                                    // RC170c
             RoutesNavMesh = RoutesStraight = 0;
             ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
@@ -411,7 +413,8 @@ namespace BotTraversal.CoreV2.Agent
                 guardRefused = TestBotMotionGuard.Refused,
                 // RC169
                 lookBacks = LookBacks,   // RC169c
-                doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts },
+                doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts, keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits, faced = DoorFaced, faceTimeouts = DoorFaceTimeouts, interactStates = DoorInteractStates, linkFallbacks = DoorLinkIndex.LineFallbacks },   // RC170e
+                hygiene = global::BotTraversal.CoreV2.Host.CoreV2Host.HygieneSummary(), ledgerForcedSkipped = LedgerForcedSkipped,   // RC170e
                 drops = DropsCrossed, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
@@ -523,6 +526,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool partial;                                         // RC169: finished by TreatAsPartial / unstick
         private bool blockedNow;                                      // RC169: another body in front during Execute
         private FailureCause? forced;                                 // RC169 test tool
+        private bool forcedEpisode;                                   // RC170e: this crossing carried a forced failure
 
         // rejoin
         private ResumeStrategy strategy;
@@ -833,6 +837,7 @@ namespace BotTraversal.CoreV2.Agent
                     {
                         if (FailureLadder.ClassOf(f) == FailureClass.NoAttempt) { Failure("forced:" + f, now); return; }
                         forced = f;
+                        forcedEpisode = true;   // RC170e: a test-forced failure is not a link verdict (outcome ledger)
                     }
                     attempts++;
                     trigger = d.Reason;
@@ -970,6 +975,14 @@ namespace BotTraversal.CoreV2.Agent
             });
         }
 
+        /// <summary>RC170e: the crossing result into Core v2's own outcome ledger (never a test-forced failure, never without an Execute).</summary>
+        private void NoteOutcome(string outcome)
+        {
+            if (edge == null || executeStartedAt < 0f) return;
+            if (forcedEpisode) { AgentHost.LedgerForcedSkipped++; return; }
+            global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome);
+        }
+
         private void Crossed(string reason, float now)
         {
             lookWatchUntil = now + WalkPolicy.LookBackWatchSeconds; lookEdge = EdgeId; lookStaging = staging; lookSettle = settle;   // RC169c
@@ -997,6 +1010,7 @@ namespace BotTraversal.CoreV2.Agent
                 relink = new { ok = relinked, gap = Math.Round(relinkGap, 2) }
             });
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), partial ? "partial" : "crossed");
+            NoteOutcome(partial ? "partial" : "crossed");   // RC170e
             FailureArbiter.EndEpisode(Id);
             portalLeaveBy = now + PortalHoldAfterCrossingSeconds;   // the line is held until the body is 1 m past settle
             ClearCrossing();
@@ -1027,6 +1041,7 @@ namespace BotTraversal.CoreV2.Agent
                 walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips }
             });
             if (EdgeId >= 0) TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "failed:" + reason);
+            NoteOutcome("failed");   // RC170e
             BotMoverAdapter.MarkNotMoving(Bot);
             bool reissued = Reissue();   // the link class is hidden now: a plain NavMesh route
             if (!reissued) Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason = "detourReissueFailed" });
@@ -1127,7 +1142,7 @@ namespace BotTraversal.CoreV2.Agent
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;
             executeStartedAt = -1f; attempts = 0; detourAfterApproach = false;
             lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null;
-            partial = false; forced = null; blockedNow = false;
+            partial = false; forced = null; forcedEpisode = false; blockedNow = false;
             approachVia = null; arriveMetres = 0f;
             waitSpot = null; spotIndex = -1;
             recoverTarget = null;

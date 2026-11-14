@@ -1,6 +1,91 @@
-# Bot Traversal 1.0.1 / RC170d：逐條測試每次重新算路、穿越中不再誤判、Vault／Climb 先開門（含 RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC170e：學習資料自動清理、同一處只留一條 Vault／Climb、門保持開著（含 RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170d 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170e 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC170e：學習資料自動清理、同一處只留一條 Vault／Climb、門保持開著（分析 `20261114-112235-605-bigmap-g2`）
+
+**上一局（RC170d，`vault` 跑到一半按停）的結果**
+- 48 條 Vault／Climb link：通過 23（RC170c 是 12）、失敗 2、未驗證 23；強制重算路 104／104。
+- Agent 閒置時的 `LinkNotUsed` 只剩 3 次，全部在 #119；暫緩到達 10 次，全部由 Agent 完成。
+- #122：門關著時會先開門再翻越；門開著時反而失敗，而且失敗後門又被關上。
+
+**根因與修正**
+1. **還在跳過的 link：學習資料裡同一處有好幾筆紀錄**
+   - 剩下被跳過的，幾乎都是同一道圍籬、同方向的另一筆紀錄（入口和出口相距 1.5 m 內）。路線規劃走了隔壁那條，所以這條永遠測不到，也用不到。例如 #9／#10／#119、#117／#125、#6／#128、#12／#16、#14／#27、#17／#25／#135、#26／#149、#36／#138、#113／#127。
+   - 另外，匯入一直只看 `nativeproven.json` 的 `FailedExecutions`，但舊版寫入端從來沒填過這個欄位（全部是 0）。真正的失敗次數在 `skillevidence.json`，例如 #25 是 31 次中失敗 13 次、#110 是 3 次中失敗 2 次、#117 是 86 次中失敗 18 次。
+   - 修正（`LearningHygiene`）：**不修改任何學習檔**，只在匯入時隔離。規則依序如下：
+     - `endpointInvalid`：端點在世界原點或不是數字（#144 的 SettledEnd 是 0,0,0）。
+     - `noDemonstratedObstacle`：Vault／Climb 從沒有玩家示範（`PlayerValidated` false），也沒有障礙物紀錄。這就是橋旁 WalkThrough 尾段那條莫名的 Vault（#114），還有 #131、#144。
+     - `approachReversed`：Vault／Climb 學到的助跑方向和入口→出口方向相反（#110）。
+     - `coreV2FailureRate`：這個版本 Core v2 自己跑過 4 次以上，成功不到一半。
+     - 下面兩條只在 Core v2 還沒有自己的結論時才用舊紀錄判斷：
+       - `neverSucceeded`：原生從來沒成功過，也就是你示範失敗的紀錄（#23、#24、#108，以及 Jump #96、DropDown #76）。
+       - `legacyMostlyFailed`：3 次以上、失敗不少於成功（Jump #90 56 次中失敗 28 次，Jump #91 9 次中失敗 5 次）。
+     - Walk 類只套用第一條（Walk 是主幹，舊的失敗數描述的是舊隨從，不是這條通道）。
+   - 修正（重複紀錄）：驗證完、發布前，同一處的 Vault／Climb 只留排名最高的一條，其他標記為 `duplicate`（`link.edges` 會顯示 `dupOf`）。
+     - 排名方式：成功次數 ×（1 − 失敗率）²，再加上 Core v2 自己的結果：成功 +20、失敗 −30、部分成功 −15。
+     - 用目前的 bigmap 資料離線模擬：隔離 11 筆、重複 11 筆。Vault／Climb 可發布的 link 由 48 條變 35 條。
+     - 被拿掉的重複紀錄：#6→#128、#10→#9、#16→#12、#17→#25、#27→#14、#117→#125、#119→#9、#127→#113、#135→#25、#138→#36、#149→#26。
+   - **資料學習調整（Core v2 自己的成績簿）**：每次 Agent 穿越的結果（成功／部分／失敗）依 ExperienceKey 記到 `Data/CoreV2/<map>.v2outcomes.json`。
+     - 這個檔不在 `Data/Learning`，舊學習檔永遠唯讀。
+     - 寫入方式：先寫暫存檔再取代原檔，最多每 30 s 寫一次，另外在一局結束時寫一次。
+     - 換版本時，成績會移到 `Prior*` 重新計算，因為新的執行器會讓舊結論失效。
+     - 測試工具強制的失敗不計入。
+     - 下一局匯入時，這份成績會參與隔離和排名。
+2. **#122 為什麼偶爾還是有關門動作**
+   - 反組譯 EFT 的 `BotDoorOpener` 找到原因：Bot 自己的大腦，在「門開著、而且擋在要走的路線上」時，會呼叫 `Interact(Close)` 把門關上（`InteractionWithDoor`）。
+   - 唯一的例外是 `ForcedNotClose`：15 s 內有 Bot 開過這扇門（`NavMeshDoorLink.LastOpenByBotTime`）。EFT 的 Bot 自己開門時會蓋這個章；Core v2 的 Vault／Climb 門沒有對應的 door link，所以從來沒蓋章，結果翻越中的 Bot 自己的大腦把門關了。
+   - Door Overhaul 的「身體推門」只對主玩家生效（`DoorPusher` 只處理 `MainPlayer`），所以不是它。
+   - 門開著時沒看到門，是因為行進線的膠囊打到的是門框，而門框不在 Door 底下。
+   - 修正：
+     - 收集場景的 `NavMeshDoorLink`（每局一次）；
+     - Agent 經過的門（開著，或自己要求開的）每 1 s 蓋一次 `LastOpenByBotTime`，EFT 的 Bot 就會讓門保持開著；
+     - 膠囊沒打到門板時，改用門的 door link 找行進線上的門；
+     - 門板正在關（互動中、開啟比例變小）時先等它關好再重新開門，不再在 0.66 時就當成可以通過。
+3. **開門沒有動畫**
+   - EFT 的 Bot 開門也是呼叫同一個 `StartDoorInteraction(Open)`，由它切換到 `DoorInteraction` 狀態，用動畫事件推門，所以呼叫本身會播動畫。
+   - 和 EFT Bot 的差別在於：
+     - EFT 的 Bot 會先看向門（`LookPoint`）；
+     - 先暫停衝刺（`SprintPause 4`）；
+     - 走到 0.3 m 內才開門。
+   - RC170e 補上了前兩點：先轉向門（35° 內，最多 0.8 s），開門前關掉衝刺並暫停 4 s。
+   - 另外記錄開門時的玩家狀態，以及有沒有進入 `DoorInteraction`／`Open` 狀態，下一局可以直接確認動畫有沒有播放。
+   - RC170d 的門事件不小心把 `distance`、`waited` 註解掉了，已經恢復。
+
+**記錄**
+- `link.hygiene`：匯入時記錄隔離的紀錄、原因、舊證據與 v2 成績；去重後記錄每筆重複對應到哪一條。
+- `link.edges`：新增 `key`、`dupOf`、`evidence`、`v2`。
+- `v2.ledger`：成績簿的寫入與錯誤。
+- `v2.agent.door`：新增 `closing`、`face:<角度>` 兩個動作，以及 `stateAtOpen`、`interactState`、`keptOpen`。
+- `v2.agent.summary`：
+  - `doors` 新增 `keptOpen`、`closingWaits`、`faced`、`faceTimeouts`、`interactStates`、`linkFallbacks`；
+  - 新增 `hygiene`、`ledgerForcedSkipped`。
+- 分析報告新增「RC170e」一節。
+
+**離線驗證**
+- QA 第 20 節（RC169 共 745 項）涵蓋：
+  - 每條隔離規則的邊界；
+  - Core v2 成績優先於舊證據；
+  - 同一處判定、排名、去重（同分保留小 id、不動 Walk）；
+  - 匯入 `PlayerValidated`／障礙物／證據；
+  - 成績簿計數、換版本、檔案來回讀寫；
+  - 門的行進線判定（door link 備援只採用開著或擺動中的門）、關門判定、等待、轉向與蓋章；
+  - 沒有任何 Core v2 檔案同時提到 Data/Learning 又寫檔；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- 舊的 pin 都通過，不需要遷移。
+
+**還沒實機驗證：**
+- 蓋章後 #122 的門是不是真的不再被關上；
+- 開門動畫有沒有出現（看 `interactState`，以及報告的「EFT interaction state reached」）；
+- 去重後，剩下那條是不是都走得到（Sweep 應該不再出現同一道圍籬互相搶路）；
+- Jump #90、#91 被隔離後，原本走 Jump 的地方會改走其他路線。
+
+**測試方式**
+1. 安裝 DLL 後，`LogOutput.log` 應該出現 `Bot Traversal 1.0.1 loaded: V2-RC170e-SPT416`。
+2. 「16 範圍」填 `vault`，按小鍵盤 6 跑完一次。這次只剩 35 條，跳過的應該很少；報告的 RC170e 節會列出隔離和重複的紀錄。
+3. 「16 範圍」填 `122`，連跑 4～5 次，門開著或關著都試。門應該保持開著，或先開門再翻越；`closingWaits` 應該很少。另外留意開門時有沒有手部動作。
+4. 跑完後 `BepInEx/plugins/BotTraversal/Data/CoreV2/bigmap.v2outcomes.json` 應該存在，`Data/Learning` 下的檔案修改時間不變。
+5. 把 `LogOutput.log` 和這局的 jsonl 傳回來分析。
 
 ## RC170d：逐條測試每次重新算路、穿越中不再誤判、Vault／Climb 先開門（分析 `20261114-100923-734-bigmap-g2`）
 

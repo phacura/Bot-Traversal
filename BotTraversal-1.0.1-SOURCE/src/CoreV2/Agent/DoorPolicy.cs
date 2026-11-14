@@ -96,6 +96,44 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         internal static bool AppliesTo(int edgeClass, bool vaultInjected) => edgeClass == 0 || (edgeClass == 2 && !vaultInjected);
 
+        // ---------------- RC170e ----------------
+
+        internal const float KeepOpenStampSeconds = 1.0f;  // re-stamp LastOpenByBotTime (EFT keeps a bot-opened door open 15 s)
+        internal const float LineLateralMetres = 0.9f;     // a door link's closed-leaf middle this close to the travel line
+        internal const float LineBehindMetres = 0.3f;
+        internal const float LineVerticalMetres = 2.0f;
+        internal const float ClosingSwingStep = 0.002f;    // the leaf swung back by more than this since the last tick
+        internal const float FaceWithinDegrees = 35f;      // EFT bots look at the door (BotDoorOpener.LookPoint) before the interaction
+        internal const float FaceMaxSeconds = 0.8f;
+
+        /// <summary>RC170e: a door link's closed-leaf middle (relative to the run-in point) lies on the travel line.</summary>
+        internal static bool OnTravelLine(float along, float lateral, float dy, float reach)
+            => along >= -LineBehindMetres && along <= reach && Math.Abs(lateral) <= LineLateralMetres && Math.Abs(dy) <= LineVerticalMetres;
+
+        /// <summary>RC170e: a door found by its door link (not by the capsule) counts only while open or swinging.</summary>
+        internal static bool LinkFallbackState(byte state) => (state & (Open | Interacting | Breaching)) != 0;
+
+        /// <summary>RC170e: the leaf is swinging shut (an interaction is running and the swing went down since the last tick).</summary>
+        internal static bool Closing(byte state, float swing, float previousSwing)
+            => (state & (Interacting | Breaching)) != 0 && !float.IsNaN(previousSwing) && swing < previousSwing - ClosingSwingStep;
+
+        /// <summary>
+        /// RC170e: <see cref="Decide"/> with the leaf's motion. Raid 20261114-112235, #122: a gate open at the takeover
+        /// was being swung shut (EFT's BotDoorOpener, the vaulting bot's own brain) while the vault ran into it; at 0.66
+        /// of its swing the old rule even called it passable. A closing leaf is waited for (then opened again once shut).
+        /// </summary>
+        internal static DoorAction DecideMoving(byte state, bool operatable, float distanceToInteraction, float waited, float sinceRequest, float swing, float noCloserFor, bool closing)
+        {
+            if (closing && !(waited > MaxWaitSeconds)) return DoorAction.Wait;
+            return Decide(state, operatable, distanceToInteraction, waited, sinceRequest, swing, noCloserFor);
+        }
+
+        /// <summary>RC170e: the body faces the door well enough to start the interaction (or has tried long enough).</summary>
+        internal static bool FacingReady(float errorDegrees, float facingSeconds) => errorDegrees <= FaceWithinDegrees || facingSeconds >= FaceMaxSeconds;
+
+        /// <summary>RC170e: stamp the door as opened by a bot: it is open, or this agent asked for it to open.</summary>
+        internal static bool KeepsOpen(byte state, bool requestedByThisAgent) => (state & Open) != 0 || requestedByThisAgent;
+
         /// <summary>Does the action hold the executor (its no-progress clock, its steering)?</summary>
         internal static bool Holds(DoorAction a) => a == DoorAction.Approach || a == DoorAction.Open || a == DoorAction.Wait;
 

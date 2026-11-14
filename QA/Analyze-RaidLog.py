@@ -917,6 +917,7 @@ def agents_section(events, w, out):
     rc170b_section(events, w, out)
     rc170c_section(events, w, out)
     rc170d_section(events, w, out)
+    rc170e_section(events, w, out)
     w('')
 
 
@@ -1291,6 +1292,68 @@ def rc170d_section(events, w, out):
             len(held), fmt(max(held) if held else None)))
         res.update({'vaultDoorTakeovers': len(with_door), 'vaultDoorActions': dict(acts), 'doorAfter': dict(after)})
     out['rc170d'] = res
+
+
+def rc170e_section(events, w, out):
+    """RC170e: learning hygiene (quarantined records, duplicates of one crossing, Core v2 outcome ledger) and doors kept
+    open (LastOpenByBotTime stamps), closing leaves waited for, open gates found by their door link, interaction state."""
+    hyg = [e['payload'] or {} for e in events if e.get('eventType') == 'link.hygiene']
+    ledger = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.ledger']
+    doors = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.door']
+    summaries = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    attempts = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.attempt']
+    tagged = hyg or ledger or any('interactState' in d for d in doors)
+    if not tagged:
+        return
+    w('')
+    w('### RC170e: learning hygiene, outcome ledger, doors kept open')
+    res = {}
+    imp = next((h for h in hyg if h.get('phase') == 'import'), None)
+    dd = next((h for h in hyg if h.get('phase') == 'dedupe'), None)
+    if imp:
+        w('- Import: %s edges, skill evidence %s (%s records), ledger %s entries (%s of this release %s); quarantined %s: %s' % (
+            imp.get('edges'), 'found' if imp.get('evidenceFound') else 'missing', imp.get('evidenceRecords'), imp.get('ledgerEntries'),
+            imp.get('ledgerCurrent'), imp.get('release'), imp.get('quarantined'),
+            ', '.join('%s %s' % kv for kv in sorted((imp.get('reasons') or {}).items())) or 'none'))
+        for r in (imp.get('records') or [])[:24]:
+            w('  - #%s %s %s (player %s, obstacle %s, evidence %s, v2 %s)' % (
+                r.get('id'), r.get('kind'), r.get('reason'), r.get('pv'), r.get('obstacle'), r.get('evidence'), r.get('v2')))
+        res.update({'quarantined': imp.get('quarantined'), 'reasons': imp.get('reasons'), 'evidenceFound': imp.get('evidenceFound'),
+                    'learningFilesWritten': imp.get('learningFilesWritten')})
+    if dd:
+        w('- Duplicates of one Vault / Climb crossing (not published): %s - %s' % (
+            dd.get('duplicates'), ', '.join('#%s->#%s' % (r.get('id'), r.get('of')) for r in (dd.get('records') or [])) or 'none'))
+        res['duplicates'] = dd.get('duplicates')
+    if ledger:
+        acts = collections.Counter(l.get('action') for l in ledger)
+        last = ledger[-1]
+        w('- Outcome ledger (Data/CoreV2/<map>.v2outcomes.json): %s; last: %s entries, %s notes this raid' % (
+            ', '.join('%s %d' % kv for kv in acts.most_common()), last.get('entries'), last.get('notes')))
+        res['ledger'] = dict(acts)
+    if summaries:
+        s_ = summaries[-1]
+        dr = s_.get('doors') or {}
+        if 'keptOpen' in dr:
+            w('- Doors: opens %s, kept open (stamps) %s, closing leaves waited for %s, faced first %s (turn timeouts %s), interaction state seen %s, open gates found by door link %s' % (
+                dr.get('opens'), dr.get('keptOpen'), dr.get('closingWaits'), dr.get('faced'), dr.get('faceTimeouts'), dr.get('interactStates'), dr.get('linkFallbacks')))
+            res['doors'] = dr
+        if 'ledgerForcedSkipped' in s_:
+            w('- Test-forced crossings kept out of the ledger: %s' % s_.get('ledgerForcedSkipped'))
+    opened = [d for d in doors if d.get('action') == 'opened' and 'interactState' in d]
+    if opened:
+        seen = sum(1 for d in opened if d.get('interactState'))
+        st = collections.Counter(d.get('stateAtOpen') for d in opened)
+        w('- Door opened events: %d, EFT interaction state (DoorInteraction / Open) reached in %d; player state at the request: %s' % (
+            len(opened), seen, ', '.join('%s %d' % kv for kv in st.most_common()) or 'none'))
+        res['openedInteractState'] = [seen, len(opened)]
+    closing = [d for d in doors if d.get('action') == 'closing']
+    if closing:
+        w('- Closing leaves met: %s' % ', '.join('#%s %s swing %s' % (d.get('edgeId'), d.get('door'), d.get('swing')) for d in closing[:10]))
+    if attempts:
+        oc = collections.Counter(a.get('outcome') for a in attempts)
+        w('- Sweep attempts by outcome: %s' % ', '.join('%s %d' % kv for kv in oc.most_common()))
+        res['sweepOutcomes'] = dict(oc)
+    out['rc170e'] = res
 
 
 def _planar(a, b):

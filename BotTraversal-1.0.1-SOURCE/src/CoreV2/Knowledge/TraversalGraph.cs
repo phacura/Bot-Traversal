@@ -41,6 +41,16 @@ namespace BotTraversal.CoreV2.Knowledge
         public List<V3> Lane;       // RC169f: Walk class: entry, the recorded lane points, exit (WalkLane.Build); null otherwise
         public VaultData Vault;     // RC170: VaultClimb class: what the native action needs (null when the record has none)
 
+        // RC170e learning hygiene (LearningHygiene): what the record says about itself and what the evidence says
+        public V3 Approach = new V3(float.NaN, float.NaN, float.NaN);
+        public bool PlayerValidated = true;
+        public string ObstacleName;            // ObstacleFingerprint.Name (null: none recorded)
+        public bool HasEvidence, HasV2;
+        public SkillEvidence Evidence;         // skillevidence.json (the legacy follower's real attempts and failures)
+        public V2Outcomes V2;                  // Core v2's own outcomes in this release (OutcomeLedger)
+        public string Quarantine;              // set at import: the record is not used (reason)
+        public int DuplicateOf = -1;           // set after validation: the kept record of the same crossing
+
         // Filled by the validator (main thread).
         public V3 StagingIn, SettleOut;
         public bool Validated, Publishable;
@@ -119,7 +129,8 @@ namespace BotTraversal.CoreV2.Knowledge
                     Failures = (int)MiniJson.Num(link, "FailedExecutions", 0),
                     Disabled = false,
                     Lane = LaneOf(link, kind, entry, exit),
-                    Vault = VaultOf(link, kind)
+                    Vault = VaultOf(link, kind),
+                    Approach = approach, PlayerValidated = MiniJson.Bool(link, "PlayerValidated", true), ObstacleName = ObstacleNameOf(link)   // RC170e
                 });
                 if (WalkLane.HasShape(result.Edges[result.Edges.Count - 1].Lane)) result.ImportedLanes++;
                 if (result.Edges[result.Edges.Count - 1].Vault != null) result.ImportedVaults++;
@@ -152,7 +163,8 @@ namespace BotTraversal.CoreV2.Knowledge
                     Failures = (int)MiniJson.Num(link, "FailedExecutions", 0),
                     Disabled = false,
                     RawEndpoints = true,
-                    Lane = LaneOf(link, kind, entry, exit)
+                    Lane = LaneOf(link, kind, entry, exit),
+                    Approach = approach, PlayerValidated = MiniJson.Bool(link, "PlayerValidated", true), ObstacleName = ObstacleNameOf(link)   // RC170e
                 });
                 if (WalkLane.HasShape(result.Edges[result.Edges.Count - 1].Lane)) result.ImportedLanes++;
                 result.Imported++;
@@ -198,6 +210,39 @@ namespace BotTraversal.CoreV2.Knowledge
                 ObstacleName = fp != null ? MiniJson.Str(fp, "Name") : null,
                 ApproachMode = MiniJson.Str(link, "ApproachMode")
             };
+        }
+
+        /// <summary>RC170e: the recorded obstacle's name (ObstacleFingerprint.Name), or null.</summary>
+        internal static string ObstacleNameOf(object link)
+        {
+            Dictionary<string, object> fp = MiniJson.Obj(link, "ObstacleFingerprint");
+            string name = fp != null ? MiniJson.Str(fp, "Name") : null;
+            return string.IsNullOrEmpty(name) ? null : name;
+        }
+
+        /// <summary>
+        /// RC170e: the legacy skill evidence ({map}.skillevidence.json "Records", read only) by ExperienceKey: the real
+        /// native attempts and failures (nativeproven.json's FailedExecutions is never filled).
+        /// </summary>
+        internal static Dictionary<string, SkillEvidence> ReadEvidence(string json)
+        {
+            var d = new Dictionary<string, SkillEvidence>(StringComparer.Ordinal);
+            if (string.IsNullOrEmpty(json)) return d;
+            List<object> records = MiniJson.Arr(MiniJson.Parse(json), "Records");
+            if (records == null) return d;
+            foreach (object r in records)
+            {
+                string key = MiniJson.Str(r, "ExperienceKey");
+                if (string.IsNullOrEmpty(key)) continue;
+                d[key] = new SkillEvidence
+                {
+                    Attempts = Math.Max(0, (int)MiniJson.Num(r, "NativeAttempts", 0)),
+                    Successes = Math.Max(0, (int)MiniJson.Num(r, "NativeSuccesses", 0)),
+                    Failures = Math.Max(0, (int)MiniJson.Num(r, "NativeFailures", 0)),
+                    Consecutive = Math.Max(0, (int)MiniJson.Num(r, "ConsecutiveNativeFailures", 0))
+                };
+            }
+            return d;
         }
 
         /// <summary>RC169e: minimum walks for each record of a Walk -> Drop chain.</summary>
@@ -398,6 +443,7 @@ namespace BotTraversal.CoreV2.Knowledge
         internal static string Eligibility(TraversalEdge e)
         {
             if (e.Disabled) return "disabled";
+            if (e.Quarantine != null) return e.Quarantine;   // RC170e: LearningHygiene at import
             if (e.NativeSuccesses < MinNativeSuccesses(e.Class)) return "tooFewNativeSuccesses";
             int attempts = e.NativeSuccesses + e.Failures;
             if (e.Class != EdgeClass.Walk && attempts >= 5 && (float)e.Failures / attempts > 0.2f) return "failureRateTooHigh";

@@ -76,6 +76,7 @@ namespace BotTraversal.CoreV2.Host
                 }
                 ImportResult r = LegacyLearningImporter.Import(File.ReadAllText(path));
                 edges = r.Edges;
+                ApplyHygiene(mapId);   // RC170e
                 Runtime.WriteDiagnosticsV2Event("link.import", null, new
                 {
                     map = mapId, file = Path.GetFileName(path), found = true, read = r.Read, imported = r.Imported,
@@ -94,6 +95,7 @@ namespace BotTraversal.CoreV2.Host
 
         internal static void Shutdown(string reason)
         {
+            OutcomeLedgerStore.Flush("shutdown:" + reason);   // RC170e: the ledger of the raid that ends
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links
             PrivateLinkPublisher.RevokeAll(reason);
             phase = Phase.Idle;
@@ -119,6 +121,7 @@ namespace BotTraversal.CoreV2.Host
             try
             {
                 float now = Time.time;
+                OutcomeLedgerStore.Tick(now);   // RC170e
                 switch (phase)
                 {
                     case Phase.AgentsFirstScan:
@@ -128,7 +131,7 @@ namespace BotTraversal.CoreV2.Host
                         break;
                     case Phase.Validating:
                         for (int n = 0; n < ValidatePerFrame && cursor < edges.Count; n++) EdgeValidator.Validate(edges[cursor++]);
-                        if (cursor >= edges.Count) { ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }
+                        if (cursor >= edges.Count) { Deduplicate(); ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }
                         break;
                     case Phase.Publishing:
                         PublishSome();
@@ -149,6 +152,65 @@ namespace BotTraversal.CoreV2.Host
                 phase = Phase.Off;
             }
         }
+
+        // ---------------- RC170e learning hygiene ----------------
+
+        private static int hygieneQuarantined, hygieneDuplicates;
+        private static Dictionary<string, int> hygieneReasons = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// RC170e: the skill evidence (read only) and Core v2's own ledger onto the imported edges, then the quarantine
+        /// rules (LearningHygiene). The learning files are not changed; a quarantined record is only not used.
+        /// </summary>
+        private static void ApplyHygiene(string mapId)
+        {
+            hygieneQuarantined = hygieneDuplicates = 0;
+            hygieneReasons = new Dictionary<string, int>(StringComparer.Ordinal);
+            Dictionary<string, SkillEvidence> evidence = null;
+            bool evidenceFound = false;
+            try
+            {
+                string ePath = Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "Learning", mapId + ".skillevidence.json");
+                if (File.Exists(ePath)) { evidence = LegacyLearningImporter.ReadEvidence(File.ReadAllText(ePath)); evidenceFound = true; }
+            }
+            catch (Exception ex) { Runtime.WriteDiagnosticsV2Event("link.hygiene", null, new { map = mapId, phase = "evidence", error = ex.GetType().Name + ": " + ex.Message }); }
+            OutcomeLedger ledger = OutcomeLedgerStore.Load(mapId);
+            Dictionary<string, V2Outcomes> v2 = ledger.Current(OutcomeLedgerStore.Release);
+            hygieneQuarantined = LearningHygiene.Apply(edges, evidence, v2);
+            var list = new List<object>();
+            foreach (TraversalEdge e in edges)
+            {
+                if (e.Quarantine == null) continue;
+                hygieneReasons.TryGetValue(e.Quarantine, out int n);
+                hygieneReasons[e.Quarantine] = n + 1;
+                list.Add(new
+                {
+                    id = e.Id, kind = e.Kind.ToString(), reason = e.Quarantine, key = Short(e.Key), pv = e.PlayerValidated, obstacle = e.ObstacleName,
+                    evidence = e.HasEvidence ? new[] { e.Evidence.Attempts, e.Evidence.Successes, e.Evidence.Failures } : null,
+                    v2 = e.HasV2 ? new[] { e.V2.Attempts, e.V2.Crossed, e.V2.Partial, e.V2.Failed } : null
+                });
+            }
+            Runtime.WriteDiagnosticsV2Event("link.hygiene", null, new
+            {
+                map = mapId, phase = "import", edges = edges.Count, evidenceFound, evidenceRecords = evidence?.Count ?? 0,
+                ledgerEntries = ledger.Entries.Count, ledgerCurrent = v2.Count, release = OutcomeLedgerStore.Release,
+                quarantined = hygieneQuarantined, reasons = hygieneReasons, records = list, learningFilesWritten = false
+            });
+        }
+
+        /// <summary>RC170e: after validation, one Vault / Climb link per crossing (LearningHygiene.Dedupe).</summary>
+        private static void Deduplicate()
+        {
+            hygieneDuplicates = LearningHygiene.Dedupe(edges);
+            var list = new List<object>();
+            foreach (TraversalEdge e in edges)
+                if (e.DuplicateOf >= 0) list.Add(new { id = e.Id, kind = e.Kind.ToString(), of = e.DuplicateOf, detail = e.ReasonDetail });
+            Runtime.WriteDiagnosticsV2Event("link.hygiene", null, new { map, phase = "dedupe", duplicates = hygieneDuplicates, records = list });
+        }
+
+        private static string Short(string key) => key == null ? null : key.Length <= 8 ? key : key.Substring(0, 8);
+
+        internal static object HygieneSummary() => new { quarantined = hygieneQuarantined, duplicates = hygieneDuplicates, reasons = hygieneReasons, ledger = OutcomeLedgerStore.Summary() };
 
         // ---------------- validation and publishing ----------------
 
@@ -176,6 +238,9 @@ namespace BotTraversal.CoreV2.Host
                 {
                     id = e.Id, kind = e.Kind.ToString(), published, reason = published ? "published" : e.Reason, native = e.NativeSuccesses,
                     raw = e.RawEndpoints, chain = e.Chain, detail = published ? null : e.ReasonDetail,   // RC169e
+                    key = Short(e.Key), dupOf = e.DuplicateOf >= 0 ? (int?)e.DuplicateOf : null,               // RC170e
+                    evidence = e.HasEvidence ? new[] { e.Evidence.Attempts, e.Evidence.Failures } : null,
+                    v2 = e.HasV2 ? new[] { e.V2.Attempts, e.V2.Crossed } : null,
                     lane = e.Lane != null ? e.Lane.Count : 0,                                              // RC169f
                     entry = new[] { Math.Round(e.Entry.X, 1), Math.Round(e.Entry.Y, 2), Math.Round(e.Entry.Z, 1) },
                     exit = new[] { Math.Round(e.Exit.X, 1), Math.Round(e.Exit.Y, 2), Math.Round(e.Exit.Z, 1) },

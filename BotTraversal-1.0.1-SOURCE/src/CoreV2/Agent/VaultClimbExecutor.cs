@@ -337,6 +337,9 @@ namespace BotTraversal.CoreV2.Agent
                     if (d == null) continue;
                     best = d; bestAt = Hits[i].distance;
                 }
+                // RC170e: an open gate's frame is hit, not its leaf (the frame is not under the Door): the door links
+                // whose closed leaf lies on the line (raid 20261114-112235, #122 open at the takeover: no door seen)
+                if (best == null) best = DoorLinkIndex.OnLine(from, dir, reach);
                 return best;
             }
             catch { return null; }

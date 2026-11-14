@@ -1898,7 +1898,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170d-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC170e-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2182,6 +2182,189 @@ float vaultSimWorst = 0f;
         "RC170d: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 20. RC170e (raid 20261114-112235, vault sweep on RC170d: 23 crossed, the skips left were neighbours on the same
+//     fence). Learning hygiene: the real legacy failures (skillevidence.json; nativeproven's FailedExecutions is never
+//     filled), bot-only Vault / Climb records without an obstacle (#114 by the bridge), origin endpoints (#144), reversed
+//     approach (#110), failed demonstrations (never succeeded natively), one Vault / Climb link per crossing, and Core
+//     v2's own outcome ledger outside Data/Learning. Doors: EFT's BotDoorOpener closed the #122 gate on the vaulting bot's
+//     way (no LastOpenByBotTime stamp on a Vault / Climb door); an open gate was not seen (its frame was hit, not its leaf).
+// =====================================================================================================
+{
+    // 20.1 quarantine rules
+    var e20 = new SkillEvidence();
+    var v20 = new V2Outcomes();
+    V3 a20 = new V3(10f, 0f, 10f), b20 = new V3(12f, 0f, 10f), fwd20 = new V3(1f, 0f, 0f), back20 = new V3(-1f, 0f, 0f), nan20 = new V3(float.NaN, float.NaN, float.NaN);
+    Check(LearningHygiene.EndpointValid(a20) && !LearningHygiene.EndpointValid(new V3(0f, 0f, 0f)) && !LearningHygiene.EndpointValid(new V3(0.01f, -0.02f, 0.03f)) &&
+          !LearningHygiene.EndpointValid(nan20) && LearningHygiene.EndpointValid(new V3(0f, 3f, 0f)),
+        "RC170e: an endpoint at the world origin or not a number is invalid (#144 SettledEnd 0,0,0)");
+    Check(LearningHygiene.Quarantine(EdgeClass.Walk, a20, new V3(0f, 0f, 0f), fwd20, true, null, false, e20, false, v20) == "endpointInvalid" &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, false, null, false, e20, false, v20) == "noDemonstratedObstacle" &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, false, "Collider", false, e20, false, v20) == null &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, true, null, false, e20, false, v20) == null &&
+          LearningHygiene.Quarantine(EdgeClass.Drop, a20, b20, fwd20, false, null, false, e20, false, v20) == null,
+        "RC170e: a Vault / Climb never shown by the player and without an obstacle is quarantined (#114, #131); a demonstration or a named obstacle is kept");
+    Check(LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, back20, true, "x", false, e20, false, v20) == "approachReversed" &&
+          LearningHygiene.ApproachReversed(a20, b20, back20) && !LearningHygiene.ApproachReversed(a20, b20, fwd20) &&
+          !LearningHygiene.ApproachReversed(a20, new V3(10.3f, 0f, 10f), back20) && !LearningHygiene.ApproachReversed(a20, b20, nan20),
+        "RC170e: a Vault / Climb whose learned approach runs against its span (0.6 m or longer) is quarantined (#110)");
+    var never20 = new SkillEvidence { Attempts = 2, Successes = 0, Failures = 2 };
+    var mostly20 = new SkillEvidence { Attempts = 3, Successes = 1, Failures = 2 };
+    var fine20 = new SkillEvidence { Attempts = 31, Successes = 18, Failures = 13 };
+    Check(LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, true, "x", true, never20, false, v20) == "neverSucceeded" &&
+          LearningHygiene.Quarantine(EdgeClass.Jump, a20, b20, fwd20, true, null, true, mostly20, false, v20) == "legacyMostlyFailed" &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, true, "x", true, fine20, false, v20) == null &&
+          LearningHygiene.Quarantine(EdgeClass.Walk, a20, b20, fwd20, true, null, true, never20, false, v20) == null &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, true, "x", true, new SkillEvidence { Attempts = 2, Successes = 1, Failures = 1 }, false, v20) == null,
+        "RC170e: legacy evidence quarantines a record that never succeeded natively (failed demonstrations) or failed at least as often as it succeeded (3+ attempts); Walk records are not judged by it");
+    var v2bad = new V2Outcomes { Attempts = 4, Crossed = 1, Partial = 1, Failed = 2 };
+    var v2good = new V2Outcomes { Attempts = 4, Crossed = 3, Failed = 1 };
+    var v2few = new V2Outcomes { Attempts = 3, Crossed = 0, Failed = 3 };
+    Check(LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, true, "x", false, e20, true, v2bad) == "coreV2FailureRate" &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, true, "x", true, mostly20, true, v2good) == null &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, true, "x", true, mostly20, true, v2few) == "legacyMostlyFailed" &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, true, "x", false, e20, true, v2few) == null &&
+          LearningHygiene.Quarantine(EdgeClass.VaultClimb, a20, b20, fwd20, false, null, true, e20, true, v2good) == "noDemonstratedObstacle",
+        "RC170e: with 4+ Core v2 attempts in this release Core v2's own verdict decides (under half crossed: quarantined; else the legacy counts are overruled); fewer: the legacy rules");
+
+    // 20.2 one Vault / Climb link per crossing
+    Check(LearningHygiene.SameCrossing(a20, b20, fwd20, new V3(11f, 0.2f, 10.8f), new V3(12.9f, 0f, 9.5f), new V3(0.9f, 0f, 0.3f)) &&
+          !LearningHygiene.SameCrossing(a20, b20, fwd20, new V3(11.6f, 0f, 10f), b20, fwd20) &&
+          !LearningHygiene.SameCrossing(a20, b20, fwd20, a20, b20, back20) &&
+          !LearningHygiene.SameCrossing(a20, b20, fwd20, new V3(10f, 0.8f, 10f), b20, fwd20),
+        "RC170e: two records are one crossing when entry and exit lie within 1.5 m (0.6 m height) and they run the same way");
+    Check(LearningHygiene.Score(100, 0, false, v20) > LearningHygiene.Score(100, 50, false, v20) &&
+          LearningHygiene.Score(160, 1, false, v20) > LearningHygiene.Score(68, 18, false, v20) &&
+          Math.Abs(LearningHygiene.Score(10, 0, true, new V2Outcomes { Attempts = 2, Crossed = 1, Partial = 1 }) - 15f) < 1e-3f &&
+          LearningHygiene.Score(5, 0, true, new V2Outcomes { Attempts = 1, Crossed = 1 }) > LearningHygiene.Score(20, 0, true, new V2Outcomes { Attempts = 1, Failed = 1 }),
+        "RC170e: rank = successes x (1 - failure rate)^2, plus Core v2 crossings (+20) and failures (-30, partial -15) of this release");
+    TraversalEdge Mk20(int id, EdgeClass c, V3 entry, V3 exit, int ok, int bad) => new TraversalEdge
+    {
+        Id = id, Key = "k" + id, Kind = c == EdgeClass.VaultClimb ? EdgeKind.Vault : EdgeKind.WalkThrough, Class = c, Entry = entry, Exit = exit,
+        Axis = (exit - entry).PlanarUnit, NativeSuccesses = ok, Failures = bad, Publishable = true, Reason = "published"
+    };
+    var d20 = new List<TraversalEdge>
+    {
+        Mk20(9, EdgeClass.VaultClimb, a20, b20, 13, 0), Mk20(10, EdgeClass.VaultClimb, new V3(10.5f, 0f, 10.3f), new V3(12.4f, 0f, 10.2f), 6, 0),
+        Mk20(119, EdgeClass.VaultClimb, new V3(10.2f, 0f, 9.6f), new V3(11.8f, 0f, 9.7f), 6, 0), Mk20(30, EdgeClass.Walk, a20, b20, 50, 0),
+        Mk20(40, EdgeClass.VaultClimb, new V3(30f, 0f, 30f), new V3(32f, 0f, 30f), 2, 0), Mk20(41, EdgeClass.VaultClimb, new V3(30.2f, 0f, 30f), new V3(32.1f, 0f, 30f), 2, 0)
+    };
+    d20[2].HasEvidence = true; d20[2].Evidence = new SkillEvidence { Attempts = 8, Successes = 5, Failures = 3 };
+    int dropped20 = LearningHygiene.Dedupe(d20);
+    Check(dropped20 == 3 && d20[0].Publishable && !d20[1].Publishable && d20[1].DuplicateOf == 9 && d20[1].Reason == "duplicate" &&
+          !d20[2].Publishable && d20[2].DuplicateOf == 9 && d20[3].Publishable && d20[3].DuplicateOf == -1 &&
+          d20[4].Publishable && !d20[5].Publishable && d20[5].DuplicateOf == 40 && d20[1].ReasonDetail.StartsWith("of #9"),
+        "RC170e: per crossing the best-ranked Vault / Climb record stays (a tie keeps the lower id); the others become 'duplicate of #n'; Walk links are not touched");
+    var ap20 = new List<TraversalEdge> { Mk20(1, EdgeClass.VaultClimb, a20, b20, 3, 0), Mk20(2, EdgeClass.VaultClimb, a20, b20, 3, 0) };
+    ap20[1].PlayerValidated = false;
+    int q20 = LearningHygiene.Apply(ap20, new Dictionary<string, SkillEvidence> { ["k1"] = never20 }, new Dictionary<string, V2Outcomes> { ["k2"] = v2good });
+    Check(q20 == 2 && ap20[0].HasEvidence && ap20[0].Quarantine == "neverSucceeded" && ap20[1].HasV2 && ap20[1].V2.Crossed == 3 &&
+          ap20[1].Quarantine == "noDemonstratedObstacle" && PublishPolicy.Eligibility(ap20[0]) == "neverSucceeded",
+        "RC170e: Apply joins the evidence and the ledger by ExperienceKey; the publish gate returns the quarantine reason");
+
+    // 20.3 importer: PlayerValidated, obstacle name, skill evidence
+    string np20 = "{\"Links\":[{\"ExperienceKey\":\"q1\",\"Kind\":\"Vault\",\"HasSettledStart\":true,\"HasSettledEnd\":true,\"PlayerValidated\":false," +
+                  "\"SettledStart\":{\"x\":5,\"y\":0,\"z\":5},\"SettledEnd\":{\"x\":7,\"y\":0,\"z\":5},\"ApproachDirection\":{\"x\":1,\"y\":0,\"z\":0},\"NativeSuccessCount\":8}," +
+                  "{\"ExperienceKey\":\"q2\",\"Kind\":\"Climb\",\"HasSettledStart\":true,\"HasSettledEnd\":true,\"SettledStart\":{\"x\":5,\"y\":0,\"z\":9},\"SettledEnd\":{\"x\":7,\"y\":0,\"z\":9}," +
+                  "\"ObstacleFingerprint\":{\"Name\":\"gate_colllider\"},\"NativeSuccessCount\":3}]}";
+    ImportResult ir20 = LegacyLearningImporter.Import(np20);
+    var ev20 = LegacyLearningImporter.ReadEvidence("{\"Records\":[{\"ExperienceKey\":\"q2\",\"NativeAttempts\":31,\"NativeSuccesses\":18,\"NativeFailures\":13,\"ConsecutiveNativeFailures\":1},{\"NativeAttempts\":4}]}");
+    Check(ir20.Edges.Count == 2 && ir20.Edges[0].Id == 1 && !ir20.Edges[0].PlayerValidated && ir20.Edges[0].ObstacleName == null &&
+          Math.Abs(ir20.Edges[0].Approach.X - 1f) < 1e-4f && ir20.Edges[1].PlayerValidated && ir20.Edges[1].ObstacleName == "gate_colllider" &&
+          ev20.Count == 1 && ev20["q2"].Attempts == 31 && ev20["q2"].Failures == 13 && ev20["q2"].Consecutive == 1 &&
+          LegacyLearningImporter.ReadEvidence(null).Count == 0 && LegacyLearningImporter.ReadEvidence("{}").Count == 0,
+        "RC170e: the importer keeps PlayerValidated (missing: true), the obstacle name and the approach; the evidence is read by ExperienceKey (records without one skipped)");
+    Check(ir20.Edges[0].Failures == 0 && ir20.Edges[1].Failures == 0 && PublishPolicy.Eligibility(ir20.Edges[1]) != "failureRateTooHigh",
+        "RC170e: the legacy failure counts do not change the RC166 rate gate or the link cost (only the hygiene rules and the duplicate rank use them)");
+
+    // 20.4 Core v2 outcome ledger
+    var led20 = new OutcomeLedger { Map = "bigmap" };
+    Check(led20.Note("k\"1", "Vault", "R1", "crossed") && led20.Note("k\"1", "Vault", "R1", "failed") && led20.Note("k\"1", "Vault", "R1", "partial") &&
+          !led20.Note("k\"1", "Vault", "R1", "unrouted") && !led20.Note(null, "Vault", "R1", "crossed") && !led20.Note("k2", "Vault", "", "crossed") &&
+          led20.Entries["k\"1"].Attempts == 3 && led20.Entries["k\"1"].Crossed == 1 && led20.Entries["k\"1"].Partial == 1 && led20.Entries["k\"1"].Failed == 1 && led20.Dirty,
+        "RC170e: the ledger counts crossed / partial / failed per ExperienceKey; other outcomes, no key or no release are ignored");
+    var cur20 = led20.Current("R1");
+    led20.Note("k\"1", "Vault", "R2", "crossed");
+    Check(cur20["k\"1"].Attempts == 3 && led20.Entries["k\"1"].Attempts == 1 && led20.Entries["k\"1"].PriorAttempts == 3 && led20.Entries["k\"1"].PriorCrossed == 1 &&
+          led20.Current("R1").Count == 0 && led20.Current("R2")["k\"1"].Crossed == 1,
+        "RC170e: a new release starts the counts again (the old ones move to Prior*); only this release's counts reach the hygiene rules");
+    var rt20 = OutcomeLedger.Parse(led20.ToJson(), "bigmap");
+    Check(rt20.Entries.Count == 1 && rt20.Entries["k\"1"].Release == "R2" && rt20.Entries["k\"1"].PriorAttempts == 3 && rt20.Entries["k\"1"].Kind == "Vault" &&
+          rt20.Entries["k\"1"].Last == "crossed" && !rt20.Dirty && OutcomeLedger.Parse("", "m").Entries.Count == 0 && OutcomeLedger.Parse("{\"Entries\":{\"x\":{}}}", "m").Entries.Count == 0 &&
+          new OutcomeLedger().ToJson().Contains("\"Entries\": {}"),
+        "RC170e: the ledger file round-trips (keys escaped); an empty or partial file reads as empty");
+
+    // 20.5 doors: keep open, closing leaf, line fallback, facing
+    Check(DoorPolicy.OnTravelLine(1.5f, 0.5f, 0.3f, 3f) && DoorPolicy.OnTravelLine(-0.2f, -0.8f, -1f, 3f) && !DoorPolicy.OnTravelLine(-0.5f, 0f, 0f, 3f) &&
+          !DoorPolicy.OnTravelLine(3.2f, 0f, 0f, 3f) && !DoorPolicy.OnTravelLine(1f, 1.0f, 0f, 3f) && !DoorPolicy.OnTravelLine(1f, 0f, 2.5f, 3f),
+        "RC170e: a door link whose closed leaf lies within 0.9 m of the travel line (0.3 m behind the run-in point up to the reach) is the door on the line");
+    Check(DoorPolicy.LinkFallbackState(DoorPolicy.Open) && DoorPolicy.LinkFallbackState(DoorPolicy.Interacting) && !DoorPolicy.LinkFallbackState(DoorPolicy.Shut) &&
+          !DoorPolicy.LinkFallbackState(DoorPolicy.Locked) && Read("CoreV2", "Agent", "DoorLinkIndex.cs").Contains("if (!DoorPolicy.LinkFallbackState(state)) continue;"),
+        "RC170e: the door-link fallback takes only open or swinging doors (a shut leaf across the line is hit by the capsule; a shut one beside it is never walked to)");
+    Check(DoorPolicy.Closing(DoorPolicy.Interacting, 0.27f, 0.66f) && !DoorPolicy.Closing(DoorPolicy.Interacting, 0.66f, 0.27f) &&
+          !DoorPolicy.Closing(DoorPolicy.Open, 0.27f, 0.66f) && !DoorPolicy.Closing(DoorPolicy.Interacting, 0.5f, float.NaN) && !DoorPolicy.Closing(DoorPolicy.Interacting, 0.659f, 0.66f),
+        "RC170e: a leaf is closing while an interaction runs and its swing went down since the last tick");
+    Check(DoorPolicy.DecideMoving(DoorPolicy.Interacting, true, 0.2f, 1f, float.PositiveInfinity, 0.66f, 0f, true) == DoorAction.Wait &&
+          DoorPolicy.DecideMoving(DoorPolicy.Interacting, true, 0.2f, 1f, float.PositiveInfinity, 0.66f, 0f, false) == DoorAction.WalkOn &&
+          DoorPolicy.DecideMoving(DoorPolicy.Interacting, true, 0.2f, 7f, float.PositiveInfinity, 0.3f, 0f, true) == DoorAction.FailTimeout &&
+          DoorPolicy.DecideMoving(DoorPolicy.Shut, true, 0.2f, 0.5f, float.PositiveInfinity, 0f, 0f, false) == DoorAction.Open,
+        "RC170e: a leaf swinging shut is waited for (never walked into at 0.66), within the door time limit; otherwise the RC169d rule");
+    Check(DoorPolicy.FacingReady(20f, 0f) && !DoorPolicy.FacingReady(90f, 0.3f) && DoorPolicy.FacingReady(90f, 0.8f) &&
+          DoorPolicy.KeepsOpen(DoorPolicy.Open, false) && DoorPolicy.KeepsOpen(DoorPolicy.Interacting, true) && !DoorPolicy.KeepsOpen(DoorPolicy.Shut, false) &&
+          DoorPolicy.KeepOpenStampSeconds < 15f,
+        "RC170e: the interaction starts facing the door (35 degrees, at most 0.8 s of turning); an open door or one this agent opens is stamped well within EFT's 15 s");
+
+    // 20.6 static pins
+    string ad20 = Read("CoreV2", "Agent", "AgentDoors.cs");
+    string tick20 = Method(ad20, "private DoorAction TickDoor(Player player, float now, out string failure)");
+    Check(tick20.Contains("DoorPolicy.DecideMoving(state, operatable, distance, waited, sinceRequest, swing, now - doorCloserAt, closing)") &&
+          tick20.IndexOf("bool closing = DoorPolicy.Closing(state, swing, doorPrevSwing);") < tick20.IndexOf("doorPrevSwing = swing;") &&
+          tick20.Contains("if (DoorPolicy.KeepsOpen(state, DoorRequested) && now >= nextDoorStampAt)") && tick20.Contains("DoorLinkIndex.StampOpen(door, now);") &&
+          tick20.IndexOf("MotionDriver.ReleaseSprint(lease);") < tick20.IndexOf("player.CurrentManagedState.StartDoorInteraction(door, new InteractionResult(EInteractionType.Open), null);") &&
+          tick20.Contains("Bot.Mover?.SprintPause(4f);") && tick20.Contains("if (!DoorPolicy.FacingReady(error, now - doorFaceStartedAt))") &&
+          tick20.Contains("ps == EPlayerState.DoorInteraction || ps == EPlayerState.Open"),
+        "RC170e: the door rule stamps the door open, waits for a closing leaf, faces the door and stops sprinting before EFT's interaction, and records the player state it reached");
+    Check(Regex.IsMatch(Method(ad20, "private void LogDoor(string action, byte state, float distance, float waited, float swing)"), @"\n\s*distance = Math\.Round\(distance, 2\), waited = Math\.Round\(waited, 2\),") &&
+          ad20.Contains("stateAtOpen = doorStateAtOpen, interactState = DoorRequested ? (bool?)doorSawInteract : null"),
+        "RC170e: door events carry distance and waited again (RC170d commented them out) and the interaction state");
+    string li20 = Read("CoreV2", "Agent", "DoorLinkIndex.cs");
+    Check(li20.Contains("l.LastOpenByBotTime = now;") && li20.Contains("FindObjectsOfType<NavMeshDoorLink>()") && li20.Contains("DoorPolicy.OnTravelLine(along, lateral, r.y, reach)") &&
+          Regex.Matches(string.Join("\n", Directory.GetFiles(Path.Combine(src, "CoreV2"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText)), @"FindObjectsOfType<NavMeshDoorLink>").Count == 1,
+        "RC170e: the door links are collected in one place (once per raid) and stamped with EFT's own keep-open time");
+    string find20 = Method(Read("CoreV2", "Agent", "VaultClimbExecutor.cs"), "internal EFT.Interactive.Door FindDoorOnLine(Player player, bool afterInjection = false)");
+    Check(find20.IndexOf("if (best == null) best = DoorLinkIndex.OnLine(from, dir, reach);") > find20.IndexOf("Physics.CapsuleCastNonAlloc("),
+        "RC170e: the door links are the fallback when the capsule hit no leaf (an open gate's frame)");
+    string ls20 = Read("CoreV2", "Host", "OutcomeLedgerStore.cs");
+    string flush20 = Method(ls20, "internal static void Flush(string why)");
+    Check(ls20.Contains("internal const string Folder = \"CoreV2\";") && ls20.Contains("internal const string Suffix = \".v2outcomes.json\";") && !ls20.Contains("\"Learning\"") &&
+          flush20.IndexOf("File.WriteAllText(tmp, ledger.ToJson());") < flush20.IndexOf("File.Replace(tmp, path, null);") && flush20.Contains("File.Move(tmp, path);"),
+        "RC170e: the ledger lives in Data/CoreV2 (never Data/Learning) and is written atomically (temporary file, then replace)");
+    var learningWriters = Directory.GetFiles(Path.Combine(src, "CoreV2"), "*.cs", SearchOption.AllDirectories)
+        .Where(f => { string t = File.ReadAllText(f); return t.Contains("\"Learning\"") && Regex.IsMatch(t, @"File\.(WriteAllText|WriteAllBytes|Replace|Move|Delete|AppendAllText)\("); }).ToArray();
+    Check(learningWriters.Length == 0, "RC170e: no Core v2 file both names Data/Learning and writes files (the learning data stays read only)");
+    string host20 = Read("CoreV2", "Host", "CoreV2Host.cs");
+    Check(host20.IndexOf("ApplyHygiene(mapId);") > host20.IndexOf("edges = r.Edges;") &&
+          host20.Contains("{ Deduplicate(); ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }") &&
+          host20.Contains("OutcomeLedgerStore.Tick(now);") && Method(host20, "internal static void Shutdown(string reason)").Contains("OutcomeLedgerStore.Flush(\"shutdown:\" + reason);") &&
+          host20.Contains("ledger.Current(OutcomeLedgerStore.Release)") && host20.Contains("learningFilesWritten = false"),
+        "RC170e: hygiene at import (evidence and this release's ledger), dedupe after validation and before publishing, ledger flushed on tick and shutdown");
+    Check(Method(Read("CoreV2", "Knowledge", "TraversalGraph.cs"), "internal static string Eligibility(TraversalEdge e)").Contains("if (e.Quarantine != null) return e.Quarantine;"),
+        "RC170e: the publish gate refuses quarantined records with their reason");
+    string ah20 = Read("CoreV2", "Agent", "AgentHost.cs");
+    Check(Method(ah20, "private void NoteOutcome(string outcome)").Contains("if (forcedEpisode) { AgentHost.LedgerForcedSkipped++; return; }") &&
+          Method(ah20, "private void NoteOutcome(string outcome)").Contains("if (edge == null || executeStartedAt < 0f) return;") &&
+          Method(ah20, "private void Crossed(string reason, float now)").Contains("NoteOutcome(partial ? \"partial\" : \"crossed\");") &&
+          Method(ah20, "private bool Detour(string reason, float now, float cooldownSeconds)").Contains("NoteOutcome(\"failed\");") &&
+          ah20.Contains("forcedEpisode = true;") && Method(ah20, "private void ClearCrossing()").Contains("forcedEpisode = false;"),
+        "RC170e: every executed crossing result reaches the ledger once; test-forced failures never do");
+    Check(ah20.Contains("keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits") && ah20.Contains("hygiene = global::BotTraversal.CoreV2.Host.CoreV2Host.HygieneSummary()") &&
+          host20.Contains("dupOf = e.DuplicateOf >= 0 ? (int?)e.DuplicateOf : null") && Read("CoreV2", "Diagnostics", "DiagnosticLevels.cs").Contains("\"link.hygiene\", \"v2.ledger\""),
+        "RC170e: telemetry (G6) - link.hygiene (import and dedupe), link.edges key / dupOf / evidence / v2, v2.ledger, summary door and hygiene counters");
+    string rt20s = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt20s.Contains("LearningHygiene") && !rt20s.Contains("OutcomeLedger") && !rt20s.Contains("DoorLinkIndex") && !rt20s.Contains("DecideMoving"),
+        "RC170e: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -2189,6 +2372,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");
