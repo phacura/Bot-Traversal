@@ -39,6 +39,10 @@ namespace BotTraversal.CoreV2.TestTools
         private static string pendingReason;
         private static int ended;
         private static float sweepStartedAt;
+        // RC170d: a run that "arrived" while the agent was still crossing the link under test
+        private static string deferredRun;
+        private static float deferredAt;
+        internal static int RunEndsDeferred, RunEndsDeferredResolved, RoutesBehindLink;
         internal static bool Active => phase != Phase.Idle;
         internal static string BotId => bot?.ProfileId;
 
@@ -82,6 +86,7 @@ namespace BotTraversal.CoreV2.TestTools
             book = new LinkSweepPolicy.SweepBook(orderedIds, orderedClasses, attempts);
             bot = pick; current = null; attempt = 0; ended = 0; hasPending = false; cancelling = false;
             PlanQueries = PlanTeleports = 0;   // RC170c
+            RunEndsDeferred = RunEndsDeferredResolved = RoutesBehindLink = 0; deferredRun = null;   // RC170d
             sweepStartedAt = Time.time;
             phase = Phase.Between; phaseAt = Time.time;
             TestBotTargets.Cancel(pick.ProfileId, "sweepStart");
@@ -123,7 +128,8 @@ namespace BotTraversal.CoreV2.TestTools
                 {
                     reason, links = book.Total, finished = book.Done, pass = verdicts["pass"], fail = verdicts["fail"], unverified = verdicts["unverified"],
                     attempts = ended, seconds = Math.Round(Time.time - sweepStartedAt, 0), perClass, failing, unverifiedLinks = unverified,
-                    planQueries = PlanQueries, planTeleports = PlanTeleports   // RC170c: at most one teleport per attempt
+                    planQueries = PlanQueries, planTeleports = PlanTeleports,   // RC170c: at most one teleport per attempt
+                    runEndsDeferred = RunEndsDeferred, runEndsDeferredResolved = RunEndsDeferredResolved, routesBehindLink = RoutesBehindLink   // RC170d
                 });
                 TestToolsHost.Notify("Sweep " + reason + ": " + verdicts["pass"] + " pass, " + verdicts["fail"] + " fail, " + verdicts["unverified"] + " unverified of " + book.Total + " links.", verdicts["fail"] > 0);
             }
@@ -180,6 +186,7 @@ namespace BotTraversal.CoreV2.TestTools
         {
             why = "noStartPoint";
             Vector3 staging = PrivateLinkPublisher.U(edge.StagingIn), settle = PrivateLinkPublisher.U(edge.SettleOut);
+            placedAt = staging; target = settle;   // RC170d: an unplaced attempt reports this link, not the last placement
             Vector3 axis = settle - staging; axis.y = 0f;
             int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
             int areas = AgentHost.SweepPlanAreas();
@@ -227,20 +234,42 @@ namespace BotTraversal.CoreV2.TestTools
             if (!PrivateLinkPublisher.TryGetEdge(current.Id, out TraversalEdge edge)) { EndAttempt(SweepOutcome.Unrouted, "revoked", now); return; }
             var mode = TestToolsHost.Options.TargetMode.Value == TestTargetMode.Orbit ? TestTargetMode.Native : TestToolsHost.Options.TargetMode.Value;
             cancelling = true;
-            string error = TestBotTargets.SetTarget(bot, target, mode, now);
+            // RC170d: force - every attempt goes to the same target; without it BotMover kept the last attempt's path
+            // (BotPathController.IsSameWay) with its corner index already past the link: the agent's scan found no
+            // link ahead and BotMover snapped the body across (raid 20261114-100923: 14 idle "LinkNotUsed")
+            string error = TestBotTargets.SetTarget(bot, target, mode, now, true);
             cancelling = false;
+            string why = error != null ? "issue:" + error : "issuedRouteDiffers";
             if (error == null)
             {
                 TestBotTargets.RouteLinks(bot, RouteScratch);
                 if (RouteScratch.Contains(current.Id))
                 {
-                    phase = Phase.Running; runStartedAt = now; hasPending = false;
-                    return;
+                    if (LinkAhead(current.Id))
+                    {
+                        phase = Phase.Running; runStartedAt = now; hasPending = false; deferredRun = null;
+                        AgentHost.ForgetScan(bot);   // RC170d: the new path is scanned even if it looks like the last one
+                        return;
+                    }
+                    why = "issuedRouteBehindLink"; RoutesBehindLink++;
                 }
                 cancelling = true; TestBotTargets.Cancel(bot.ProfileId, "sweepRouteMissing"); cancelling = false;
             }
             // the planned route was not the one BotMover took: no second teleport, the attempt is unrouted
-            EndAttempt(SweepOutcome.Unrouted, error != null ? "issue:" + error : "issuedRouteDiffers", now);
+            EndAttempt(SweepOutcome.Unrouted, why, now);
+        }
+
+        /// <summary>RC170d: the link lies ahead of the mover's current corner (not only somewhere on its corner list).</summary>
+        private static bool LinkAhead(int id)
+        {
+            if (!BotMoverAdapter.TryGetPath(bot, out _, out Vector3[] corners, out int index) || corners == null) return true;   // no path to read: as before
+            int from = Math.Max(0, index - 1);
+            if (from >= corners.Length - 1) return false;
+            var ahead = new Vector3[corners.Length - from];
+            Array.Copy(corners, from, ahead, 0, ahead.Length);
+            var ids = new List<int>(4);
+            PrivateLinkPublisher.LinksUsed(ahead, ids);
+            return ids.Contains(id);
         }
 
         private static void TickRunning(float now)
@@ -248,7 +277,25 @@ namespace BotTraversal.CoreV2.TestTools
             if (hasPending)
             {
                 cancelling = true; TestBotTargets.Cancel(bot.ProfileId, "sweep:" + pendingOutcome); cancelling = false;
+                if (deferredRun != null) RunEndsDeferredResolved++;   // RC170d: the agent's note came after the run's end
                 EndAttempt(pendingOutcome, pendingReason, now);
+                return;
+            }
+            if (deferredRun != null)
+            {
+                // RC170d: the run arrived while the agent crossed the link; its own note decides (OnCrossing above)
+                if (AgentHost.BusyEdge(bot) != current.Id)
+                {
+                    pendingOutcome = SweepOutcome.LinkNotUsed; pendingReason = "run:" + deferredRun + ":afterAgent";
+                    EndAttempt(pendingOutcome, pendingReason, now);
+                    return;
+                }
+                if (now - deferredAt > LinkSweepPolicy.DeferredRunSeconds)
+                {
+                    cancelling = true; TestBotTargets.Cancel(bot.ProfileId, "sweepAgentStillBusy"); cancelling = false;
+                    EndAttempt(SweepOutcome.Failed, "agentStillBusy:" + (AgentHost.StateOf(bot) ?? "noAgent"), now);
+                    return;
+                }
                 return;
             }
             if (now - runStartedAt > LinkSweepPolicy.AttemptTimeoutSeconds)
@@ -262,13 +309,16 @@ namespace BotTraversal.CoreV2.TestTools
         {
             float seconds = now - attemptStartedAt;
             ended++;
+            string deferred = deferredRun;
+            deferredRun = null;   // RC170d
             Vector3 p = BotMoverAdapter.TryPosition(bot, out Vector3 body) ? body : placedAt;
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.attempt", bot, new
             {
                 edgeId = current.Id, cls = ((EdgeClass)current.Class).ToString(), attempt, outcome = outcome.ToString(), reason,
                 seconds = Math.Round(seconds, 1), startCandidate = startCursor - 1, start = V(placedAt), target = V(target), end = V(p),
                 route = RouteScratch.ToArray(), agent = AgentHost.StateOf(bot),
-                teleported = teleportedThisAttempt   // RC170c: false = the attempt ended before any placement
+                teleported = teleportedThisAttempt,   // RC170c: false = the attempt ended before any placement
+                runEndDeferred = deferred != null      // RC170d: the run arrived first, the agent's note decided
             });
             bool last = book.Record(outcome, reason, seconds);
             if (last) Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.edge", bot, EdgeSummary(current));
@@ -299,7 +349,12 @@ namespace BotTraversal.CoreV2.TestTools
         /// <summary>A target run of this bot ended on its own (arrived, timed out, bot gone), not by the sweep.</summary>
         internal static void OnRunFinished(BotOwner who, string runOutcome)
         {
-            if (cancelling || phase != Phase.Running || who == null || bot == null || who.ProfileId != bot.ProfileId || hasPending) return;
+            if (cancelling || phase != Phase.Running || who == null || bot == null || who.ProfileId != bot.ProfileId || hasPending || deferredRun != null) return;
+            if (current != null && LinkSweepPolicy.DefersRunEnd(runOutcome, AgentHost.BusyEdge(bot), current.Id))
+            {
+                deferredRun = runOutcome; deferredAt = Time.time; RunEndsDeferred++;   // RC170d
+                return;
+            }
             pendingOutcome = runOutcome == "timeout" ? SweepOutcome.Failed : SweepOutcome.LinkNotUsed;
             pendingReason = "run:" + runOutcome;
             hasPending = true;

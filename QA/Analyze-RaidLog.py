@@ -916,6 +916,7 @@ def agents_section(events, w, out):
     rc170_section(events, w, out)
     rc170b_section(events, w, out)
     rc170c_section(events, w, out)
+    rc170d_section(events, w, out)
     w('')
 
 
@@ -1240,6 +1241,56 @@ def rc170c_section(events, w, out):
                 orb.get('blocks'), orb.get('releases'), orb.get('refusals'), orb.get('errors'), a.get('test'), a.get('follower'), a.get('agent')))
         res['orbitSleep'] = orb
     out['rc170c'] = res
+
+
+def rc170d_section(events, w, out):
+    """RC170d: idle sweep attempts the agent never took (BotMover snapped across), run ends deferred while the agent
+    crosses, routes behind the link, the closer start points, and doors on Vault / Climb links."""
+    attempts = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.attempt']
+    done = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.done']
+    targets = [e['payload'] or {} for e in events if e.get('eventType') == 'test.target']
+    doors = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.door']
+    crossings = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.crossing' and (e['payload'] or {}).get('cls') == 'VaultClimb']
+    vres = [e['payload'] or {} for e in events if e.get('eventType') in ('v2.agent.result', 'v2.agent.failure') and (e['payload'] or {}).get('vault')]
+    tagged = any('runEndDeferred' in a for a in attempts) or any('force' in t for t in targets) or any('door' in (c.get('vault') or {}) for c in crossings)
+    if not tagged:
+        return
+    w('')
+    w('### RC170d: sweep re-path and run ends, closer start points, doors on Vault / Climb links')
+    res = {}
+    if attempts:
+        idle_lnu = [a for a in attempts if a.get('outcome') == 'LinkNotUsed' and not str(a.get('agent') or '').startswith(('Execute', 'Exit', 'Rejoin', 'Approach', 'Queue', 'Tracking', 'Recover'))]
+        busy_lnu = [a for a in attempts if a.get('outcome') == 'LinkNotUsed' and a not in idle_lnu]
+        deferred = [a for a in attempts if a.get('runEndDeferred')]
+        behind = [a for a in attempts if a.get('reason') == 'issuedRouteBehindLink']
+        near = [a for a in attempts if a.get('teleported') and (a.get('startCandidate') or 0) >= 7]
+        forced = sum(1 for t in targets if t.get('force'))
+        w('- LinkNotUsed with the agent idle (BotMover snapped across; target 0): %d; while the agent held a link: %d' % (len(idle_lnu), len(busy_lnu)))
+        w('- Run ends deferred until the agent finished the link: %d attempts (%s)' % (
+            len(deferred), ', '.join('#%s a%s %s' % (a.get('edgeId'), a.get('attempt'), a.get('outcome')) for a in deferred[:8]) or 'none'))
+        w('- Forced targets (new path every attempt): %d of %d test.target; issued routes with the link already behind the mover: %d' % (forced, len(targets), len(behind)))
+        w('- Placements from the closer start points (2 / 1.2 m back): %d' % len(near))
+        res.update({'idleLinkNotUsed': len(idle_lnu), 'busyLinkNotUsed': len(busy_lnu), 'runEndsDeferred': len(deferred), 'forcedTargets': forced,
+                    'routesBehindLink': len(behind), 'nearStarts': len(near)})
+        if done:
+            d = done[-1]
+            if 'runEndsDeferred' in d:
+                w('- Sweep done: run ends deferred %s, resolved by the agent note %s, routes behind the link %s' % (
+                    d.get('runEndsDeferred'), d.get('runEndsDeferredResolved'), d.get('routesBehindLink')))
+    if crossings or doors:
+        with_door = [c for c in crossings if (c.get('vault') or {}).get('door')]
+        states = collections.Counter(((c['vault'].get('door') or {}).get('state')) for c in with_door)
+        vdoors = [d for d in doors if d.get('cls') == 'VaultClimb']
+        acts = collections.Counter(d.get('action') for d in vdoors)
+        after = collections.Counter(((r['vault'].get('doorAfter') or {}).get('state')) for r in vres if (r.get('vault') or {}).get('doorAfter'))
+        held = [r['vault'].get('doorHeld') for r in vres if (r.get('vault') or {}).get('doorHeld')]
+        w('- Vault/Climb takeovers with a door on the travel line: %d of %d (states %s)' % (
+            len(with_door), len(crossings), ', '.join('%s %d' % kv for kv in states.most_common()) or 'none'))
+        w('- Vault/Climb door actions: %s; door state after the crossing: %s; held at a door %d runs (max %s s)' % (
+            ', '.join('%s %d' % kv for kv in acts.most_common()) or 'none', ', '.join('%s %d' % kv for kv in after.most_common()) or 'none',
+            len(held), fmt(max(held) if held else None)))
+        res.update({'vaultDoorTakeovers': len(with_door), 'vaultDoorActions': dict(acts), 'doorAfter': dict(after)})
+    out['rc170d'] = res
 
 
 def _planar(a, b):

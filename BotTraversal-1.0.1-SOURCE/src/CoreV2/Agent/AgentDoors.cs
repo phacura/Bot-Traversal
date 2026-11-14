@@ -42,12 +42,12 @@ namespace BotTraversal.CoreV2.Agent
         {
             failure = null;
             doorAction = DoorAction.None;
-            if (edgeClass != EdgeClass.Walk || player == null) return DoorAction.None;
+            if (player == null || !DoorPolicy.AppliesTo((int)edgeClass, vault.Injected)) return DoorAction.None;   // RC170d: Vault / Climb before the injection
             Vector3 body = player.Position;
             if (now >= nextDoorScanAt)
             {
                 nextDoorScanAt = now + 0.2f;
-                FindDoorAhead(body);
+                FindDoorAhead(body, player);
             }
             if (door == null) { doorLastTick = now; return DoorAction.None; }
             byte state;
@@ -135,8 +135,21 @@ namespace BotTraversal.CoreV2.Agent
             MotionDriver.Stop(lease, StopIntent.DoorInteraction);
         }
 
-        private void FindDoorAhead(Vector3 body)
+        private void FindDoorAhead(Vector3 body, Player player)
         {
+            if (edgeClass == EdgeClass.VaultClimb)
+            {
+                // RC170d: the door a sweep along the travel line hits; the door links are not needed (the line is the corridor)
+                Door onLine = vault.FindDoorOnLine(player);
+                if (onLine == null && door != null && DoorRequested && !doorLogged) return;   // the door being opened stays the door
+                if (!ReferenceEquals(onLine, door))
+                {
+                    doorStoppedAt = -1f; doorRequestedAt = float.NegativeInfinity; doorLogged = false;
+                    doorBestDistance = float.PositiveInfinity; doorCloserAt = 0f; doorApproachLogged = false;
+                }
+                door = onLine; doorLink = null;
+                return;
+            }
             Door best = null; NavMeshDoorLink bestLink = null;
             float bestAlong = float.PositiveInfinity;
             WalkPolicy.Project(body.x, body.z, staging.x, staging.z, settle.x, settle.z, out float bodyAlong, out _, out float length);
@@ -179,7 +192,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             Runtime.WriteDiagnosticsV2Event("v2.agent.door", Bot, new
             {
-                edgeId = EdgeId, action, state = ((EDoorState)state).ToString(), distance = Math.Round(distance, 2), waited = Math.Round(waited, 2),
+                edgeId = EdgeId, cls = edgeClass.ToString(), action, state = ((EDoorState)state).ToString(),   // RC170d: cls distance = Math.Round(distance, 2), waited = Math.Round(waited, 2),
                 held = Math.Round(doorHoldSeconds, 2), swing = Math.Round(swing, 2), door = SafeDoorId(), fromLink = doorLink != null
             });
         }

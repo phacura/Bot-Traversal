@@ -97,8 +97,24 @@ namespace BotTraversal.CoreV2.Agent
                 rawStart = d == null ? null : V(new Vector3(d.RawStart.X, d.RawStart.Y, d.RawStart.Z)),
                 forward = Math.Round(vault.Forward, 2), lateral = Math.Round(vault.Lateral, 2), heading = Math.Round(vault.Heading, 1),
                 lateralTolerance = Math.Round(vault.LateralTolerance, 2), approachMode = d?.ApproachMode,
-                obstacle = new { recorded = d?.ObstacleName, hit = vault.ObstacleHit, matches = vault.ObstacleMatches, at = Math.Round(vault.ObstacleAt, 2) }
+                obstacle = new { recorded = d?.ObstacleName, hit = vault.ObstacleHit, matches = vault.ObstacleMatches, at = Math.Round(vault.ObstacleAt, 2) },
+                door = DoorOnLine()   // RC170d
             };
+        }
+
+        /// <summary>RC170d: the door on the travel line at the takeover (null: none), for v2.agent.crossing.</summary>
+        private object DoorOnLineAfter() => DoorOnLine(true);   // after the crossing: did the gate swing shut behind the body?
+
+        private object DoorOnLine(bool afterInjection = false)
+        {
+            try
+            {
+                var d = vault.FindDoorOnLine(Bot.GetPlayer, afterInjection);
+                if (d == null) return null;
+                float swing = DoorPolicy.SwingFraction(d.CurrentAngle, d.GetAngle(EFT.Interactive.EDoorState.Shut), d.GetAngle(EFT.Interactive.EDoorState.Open));
+                return new { id = d.Id, state = d.DoorState.ToString(), operatable = d.Operatable, swing = Math.Round(swing, 2) };
+            }
+            catch { return null; }
         }
 
         /// <summary>RC170: v2.agent.result / failure "vault" (G6: where it stopped and why).</summary>
@@ -111,6 +127,7 @@ namespace BotTraversal.CoreV2.Agent
             injectError = vault.InjectError, completion = vault.Completion,
             dismounted = vault.Dismounted, landRise = Math.Round(vault.LandRise, 2),   // RC170c: walked off the top to the settle point
             facing = FacingTrace(),                                                       // RC170c: body turns while lining up
+            doorHeld = Math.Round(vault.DoorHeldSeconds, 2), doorAfter = vault.Injected ? DoorOnLineAfter() : null,   // RC170d
             culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(Bot)   // RC170b: did ABC try to cull this bot
         };
     }

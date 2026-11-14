@@ -1,6 +1,74 @@
-# Bot Traversal 1.0.1 / RC170c：主動轉身、Climb 接續下落、逐條測試一次傳送、ORBIT 睡眠豁免（含 RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC170d：逐條測試每次重新算路、穿越中不再誤判、Vault／Climb 先開門（含 RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170c 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170d 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC170d：逐條測試每次重新算路、穿越中不再誤判、Vault／Climb 先開門（分析 `20261114-100923-734-bigmap-g2`）
+
+**上一局（RC170c，`vault` 完整跑完一次）的結果**
+- 遠距離：已正常執行（ORBIT 睡眠豁免有效）。
+- Vault／Climb：72 次中 70 次成功，`landingInvalid` 0 次。
+- 逐條測試 116 次嘗試：成功 68、`Unrouted` 25、`LinkNotUsed` 21、失敗 2。48 條只有 12 條通過、1 條失敗、35 條未驗證。
+
+**根因與修正**
+1. **「不執行、直接穿過障礙物」**
+   - 14 次 `LinkNotUsed` 時 Agent 一直是 Idle，從沒接手；BotMover 直接把身體「瞬移」過去（`test.jump` 1.0～2.4 m）。
+   - 原因：逐條測試每次嘗試都送到**同一個目標點**。`GoToPoint` 沒有 `force` 時，BotMover 判定是同一條路（`IsSameWay`），沿用上一次的路徑，路徑索引已經在 link 之後。Agent 往前找不到 link，所以不接手。
+   - 這也解釋了「成功、失敗、成功」交替出現：上一次在 link 後被取消，下一次就沿用舊路徑；上一次走到終點，下一次才會重算。
+   - 修正：
+     - 逐條測試下目標時一律 `force`，每次都重新算路；
+     - 下達後再確認 link 在 BotMover 目前的索引**之前方**，否則記為 `issuedRouteBehindLink`；
+     - Agent 的掃描記憶加上路徑點陣列比對，擺位時清空。
+2. **穿越到一半被判「沒用到 link」**
+   - 7 次（#132 ×3、#27 ×3、#109）Agent 正在 Execute，測試跑的 2 m 到達半徑已經涵蓋 settle 點，所以先判定「到達」。
+   - 修正：Agent 還在處理這條 link 時，「到達」先暫緩，最多等 12 s，由 Agent 自己的結果決定。Agent 回到 Idle 都沒有結果才記 `LinkNotUsed`；超過 12 s 記為失敗 `agentStillBusy`。
+3. **Sweep 連續跳過好幾條**
+   - 和之前的亂傳送無關，那些都沒有傳送（`teleported: false`，每條約 1 s）。
+   - 原因：同一道圍籬上有好幾條平行的 Vault link，從 3.5～7 m 後方出發時，最短路線都走隔壁那條。例如 #26、#138、#36 都走 #128；#15 走 #22；#16、#12 走 #134。所以這條 link 第一次就被放棄（`routeDoesNotUseLink`）。
+   - 修正：起點候選在最後加上入口正後方 2 m 和 1.2 m，原本 7 個的順序不變。
+   - `Unrouted` 記錄的 start／target 改成這條 link 自己的 staging／settle，不再顯示上一次的位置。
+4. **小門第一次通過後被關上**
+   - #122 是穿過小鐵門（`Outside_Door_Metal_20_R_210-100`）的 Vault。第一次撞到的是門框（門開著）→ 成功。第二、三次撞到的是門板 `..._door_BALLISTIC_metalthin` → `vaultBackOnEntrySide`，之後冷卻 120 s。TraceSix 在第二次之前記到「A door moved」。
+   - 誰關的：PIT 的 `FollowerDoorAutoClosePatch`（postfix `BotDoorOpener.WantPassTheDoor`）只對 PIT 隊友生效，測試 Scav 不受影響。比較可能是 **Door Overhaul 的物理門**（彈簧、擺動、門閂）被身體推回去。這點還沒實機確認，所以 RC170d 會記錄通過後的門狀態。
+   - 修正：Vault／Climb 在注入前沿著行進線找門，使用和 Walk 相同的開門規則：
+     - 走到把手；
+     - 用 EFT 的 `StartDoorInteraction(Open)` 開門；
+     - 門打開到 60% 再繼續助跑。
+   - 等門期間，入口計時和無進度計時都暫停。
+   - 門鎖住時，照 Walk 的規則交給仲裁器繞路。
+
+**記錄**
+- `v2.agent.crossing` 的 `vault` 新增 `door`（行進線上的門：id、狀態、可否操作、開啟比例）。
+- Vault 結果新增 `doorHeld`（等門秒數）和 `doorAfter`（通過後那扇門的狀態）。
+- `v2.agent.door` 新增 `cls`。
+- `test.target` 新增 `force`。
+- `test.sweep.attempt` 新增 `runEndDeferred`。
+- `test.sweep.done` 新增 `runEndsDeferred`、`runEndsDeferredResolved`、`routesBehindLink`。
+- 分析報告新增「RC170d」一節。
+
+**離線驗證**
+- QA 第 19 節（RC169 共 714 項）涵蓋：
+  - 強制重算路、link 必須在前方、掃描記憶；
+  - 2 m／1.2 m 起點；
+  - 暫緩到達的邊界值與順序；
+  - 門規則適用的類別；
+  - 行進線找門、等門時暫停計時、Execute 中先跑門規則再跑 Vault；
+  - 記錄欄位；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- 舊 pin 遷移：RC169h「7 個起點」改成 9 個，意義不變（全部在入口側、彼此不重複）。
+
+**還沒實機驗證：**
+- 小門被關上到底是不是 Door Overhaul 造成的（看 `doorAfter`）；
+- Door Overhaul 的門用 `StartDoorInteraction` 能不能正常打開；
+- 入口後方 2 m／1.2 m 起點的助跑距離，對 Vault 是否足夠（不夠時會先走 LeadIn）。
+
+**測試方式**
+1. 安裝 DLL 後，`LogOutput.log` 應該出現 `Bot Traversal 1.0.1 loaded: V2-RC170d-SPT416`。
+2. 「16 範圍」填 `vault`，按小鍵盤 6 跑完一次。觀察以下幾點：
+   - 不應該再看到 Bot 沒有動作就直接穿過障礙物；
+   - 跳過的 link 應該明顯變少；
+   - Bot 穿越後落地時，不應該被記成「沒用到 link」。
+3. 「16 範圍」填 `122`，單獨跑幾次。第二、三次如果門是關的，Bot 應該會先走到門邊開門再翻越。
+4. 把 `LogOutput.log` 和這局的 jsonl 傳回來分析。
 
 ## RC170c：Bot 主動轉身、Climb 接續下落、逐條測試不再亂傳送、遠距離不再被停用（分析 `20261113-214038-897-bigmap-g2`）
 

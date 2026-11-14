@@ -88,6 +88,14 @@ namespace BotTraversal.CoreV2.Agent
             return DoorAction.WalkOn;
         }
 
+        /// <summary>
+        /// RC170d: which crossings look for doors. Walk (RC169c) and, new, Vault / Climb until EFT's action is injected:
+        /// raid 20261114-100923, #122 vaulted through a small gate, the gate stood shut afterwards and the next vaults
+        /// bounced off its leaf. Drop links never pass a door; once the vault is injected EFT owns the body.
+        /// EdgeClass values: Walk 0, Drop 1, VaultClimb 2.
+        /// </summary>
+        internal static bool AppliesTo(int edgeClass, bool vaultInjected) => edgeClass == 0 || (edgeClass == 2 && !vaultInjected);
+
         /// <summary>Does the action hold the executor (its no-progress clock, its steering)?</summary>
         internal static bool Holds(DoorAction a) => a == DoorAction.Approach || a == DoorAction.Open || a == DoorAction.Wait;
 

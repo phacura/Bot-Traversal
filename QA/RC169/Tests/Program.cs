@@ -1511,8 +1511,9 @@ string Method(string text, string signature)
         if (Dot(dx, dz, 0.6f, 0.8f) > 0.02f) allEntrySide = false;
         seen.Add(Math.Round(dx, 2) + "," + Math.Round(dz, 2));
     }
-    Check(LinkSweepPolicy.StartCandidateCount == 7 && allEntrySide && seen.Count == 7,
-        "RC169h: seven distinct start points, every one on the entry side of the link (never past the staging point)");
+    // RC170d migration: two more start points close behind the entry (2 and 1.2 m back) - nine, still all on the entry side
+    Check(LinkSweepPolicy.StartCandidateCount == 9 && allEntrySide && seen.Count == 9,
+        "RC169h (RC170d: nine): distinct start points, every one on the entry side of the link (never past the staging point)");
     LinkSweepPolicy.StartOffset(5, 0f, 1f, out float rx, out float rz);
     Check(Math.Abs(Math.Sqrt(rx * rx + rz * rz) - LinkSweepPolicy.RingMetres) < 1e-3, "RC169h: the ring start points are 5 m from the staging point");
     LinkSweepPolicy.StartOffset(0, 0f, 0f, out float zx, out float zz);
@@ -1897,7 +1898,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170c-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC170d-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2094,6 +2095,93 @@ float vaultSimWorst = 0f;
         "RC170c: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 19. RC170d (raid 20261114-100923, a full vault sweep): 14 idle "LinkNotUsed" - the agent never took the link and
+//     BotMover snapped the body across (test.jump 1.0 - 2.4 m). The sweep sends every attempt to the same target and
+//     GoToPoint without force keeps the old path (IsSameWay), its corner index already past the link: nothing ahead
+//     to scan (crossed / missed / crossed). 7 "LinkNotUsed" while the agent was still crossing (the run's 2 m arrival
+//     radius reaches over settle). 17 Vault links given up because every planned route took a neighbouring link of
+//     the same fence. #122: a vault through a small gate; after the first crossing the gate stood shut (Door Overhaul
+//     physics doors; PIT's FollowerDoorAutoClosePatch only touches PIT followers) and the next vaults bounced off it.
+// =====================================================================================================
+{
+    // 19.1 sweep: forced re-path, the link ahead of the mover's corner, scan memory, closer start points
+    string sw19 = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
+    string placing19 = Method(sw19, "private static void TickPlacing(float now)");
+    Check(placing19.Contains("TestBotTargets.SetTarget(bot, target, mode, now, true)") &&
+          Method(Read("CoreV2", "TestTools", "TestBotTargets.cs"), "internal static string SetTarget(BotOwner bot, Vector3 target, TestTargetMode mode, float now, bool force = false)")
+              .Contains("Issue(bot, target, mode, out string pathStatus, out int areas, force)"),
+        "RC170d: every sweep attempt forces a new path (the same target kept the last attempt's path, its index past the link)");
+    Check(placing19.IndexOf("if (LinkAhead(current.Id))") > placing19.IndexOf("RouteScratch.Contains(current.Id)") &&
+          placing19.Contains("why = \"issuedRouteBehindLink\"; RoutesBehindLink++;") && placing19.Contains("AgentHost.ForgetScan(bot);") &&
+          Method(sw19, "private static bool LinkAhead(int id)").Contains("int from = Math.Max(0, index - 1);"),
+        "RC170d: a run starts only when the link lies ahead of the mover's corner index; the agent re-reads the new path");
+    string ah19 = Read("CoreV2", "Agent", "AgentHost.cs");
+    string scan19 = Method(ah19, "private bool Scan(float now)");
+    Check(scan19.Contains("ReferenceEquals(p, lastScannedPath) && ReferenceEquals(corners, lastScannedCorners) && index == lastScannedIndex") &&
+          scan19.Contains("lastScannedCorners = corners;") && Method(ah19, "private void ClearCrossing()").Contains("lastScannedCorners = null;") &&
+          Method(ah19, "internal static bool ResetForSweep(BotOwner bot)").Contains("a.ForgetScan();"),
+        "RC170d: the idle scan skips only an unchanged path object, corner list and index; a sweep placement forgets the last scan");
+    LinkSweepPolicy.StartOffset(7, 0f, 1f, out float n7x, out float n7z);
+    LinkSweepPolicy.StartOffset(8, 0f, 1f, out float n8x, out float n8z);
+    LinkSweepPolicy.StartOffset(6, 0f, 1f, out float r6x, out float r6z);
+    Check(Math.Abs(n7x) < 1e-3f && Math.Abs(n7z + 2f) < 1e-3f && Math.Abs(n8x) < 1e-3f && Math.Abs(n8z + 1.2f) < 1e-3f &&
+          Math.Abs(Math.Sqrt(r6x * r6x + r6z * r6z) - LinkSweepPolicy.RingMetres) < 1e-3,
+        "RC170d: the last start points are 2 and 1.2 m straight back (after the 7 / 5 / 3.5 m and ring points, whose order is unchanged)");
+
+    // 19.2 sweep: a run that arrives while the agent crosses the link under test waits for the agent's note
+    Check(LinkSweepPolicy.DefersRunEnd("arrived", 132, 132) && !LinkSweepPolicy.DefersRunEnd("arrived", -1, 132) && !LinkSweepPolicy.DefersRunEnd("arrived", 27, 132) &&
+          !LinkSweepPolicy.DefersRunEnd("timeout", 132, 132) && !LinkSweepPolicy.DefersRunEnd(null, 132, 132) && !LinkSweepPolicy.DefersRunEnd("arrived", -1, -1),
+        "RC170d: only an 'arrived' run while the agent holds the link under test is deferred (idle, another link, a timeout: as before)");
+    Check(LinkSweepPolicy.DeferredRunSeconds >= 8f && LinkSweepPolicy.DeferredRunSeconds < LinkSweepPolicy.AttemptTimeoutSeconds,
+        "RC170d: the deferred wait is bounded (8 s or more for a landing and settle, well under the attempt timeout)");
+    string fin19 = Method(sw19, "internal static void OnRunFinished(BotOwner who, string runOutcome)");
+    string run19 = Method(sw19, "private static void TickRunning(float now)");
+    Check(fin19.IndexOf("LinkSweepPolicy.DefersRunEnd(runOutcome, AgentHost.BusyEdge(bot), current.Id)") > 0 &&
+          fin19.IndexOf("deferredRun = runOutcome;") < fin19.IndexOf("pendingOutcome = runOutcome == \"timeout\"") &&
+          run19.IndexOf("if (hasPending)") < run19.IndexOf("if (deferredRun != null)") &&
+          run19.Contains("if (AgentHost.BusyEdge(bot) != current.Id)") && run19.Contains("\"agentStillBusy:\"") &&
+          Method(sw19, "private static void EndAttempt(SweepOutcome outcome, string reason, float now)").Contains("deferredRun = null;"),
+        "RC170d: the agent's crossing note wins over a deferred run end; an idle agent without a note is LinkNotUsed, a stuck one Failed after the wait");
+    Check(Method(ah19, "internal static int BusyEdge(BotOwner bot)").Contains("a.State != AgentState.Idle ? a.EdgeId : -1"),
+        "RC170d: BusyEdge is the held link of a non-idle agent, -1 otherwise");
+
+    // 19.3 doors on Vault / Climb links
+    Check(DoorPolicy.AppliesTo(0, false) && DoorPolicy.AppliesTo(0, true) && DoorPolicy.AppliesTo(2, false) && !DoorPolicy.AppliesTo(2, true) &&
+          !DoorPolicy.AppliesTo(1, false) && !DoorPolicy.AppliesTo(3, false),
+        "RC170d: doors are looked for on Walk links and on Vault / Climb links until the injection (never on Drop / Jump, never while EFT owns the body)");
+    Check(DoorPolicy.Decide(DoorPolicy.Shut, true, 0.2f, 0.5f, float.PositiveInfinity, 0f, 0f) == DoorAction.Open &&
+          DoorPolicy.Decide(DoorPolicy.Open, true, 0.2f, 0f, float.PositiveInfinity, 1f, 0f) == DoorAction.WalkOn &&
+          DoorPolicy.Decide(DoorPolicy.Locked, false, 0.2f, 0.5f, float.PositiveInfinity, 0f, 0f) == DoorAction.FailLocked,
+        "RC170d: the Walk door rule is reused unchanged (a shut gate at the handle is opened, an open one walked on, a locked one fails)");
+    string vx19 = Read("CoreV2", "Agent", "VaultClimbExecutor.cs");
+    string find19 = Method(vx19, "internal EFT.Interactive.Door FindDoorOnLine(Player player, bool afterInjection = false)");
+    Check(find19.Contains("if (Injected && !afterInjection) return null;") && find19.Contains("c.GetComponentInParent<EFT.Interactive.Door>()") &&
+          find19.Contains("c.transform.IsChildOf(self)") && find19.Contains("Physics.CapsuleCastNonAlloc("),
+        "RC170d: the door is the nearest Door whose collider a capsule along the travel line hits (own body ignored), only before the injection");
+    string hold19 = Method(vx19, "internal void HoldForDoor(float now)");
+    Check(hold19.Contains("entryStartedAt += dt;") && hold19.Contains("lastProgressAt = now;") && hold19.Contains("stableSince = -1f;"),
+        "RC170d: waiting at a door stops the entry clock and the progress clock and restarts the stable-entry timer");
+    int execAt = ah19.IndexOf("case AgentState.Execute:");
+    int vbranch = ah19.IndexOf("else if (edgeClass == EdgeClass.VaultClimb)", Math.Max(0, execAt));
+    int vdoor = vbranch < 0 ? -1 : ah19.IndexOf("DoorAction door = TickDoor(player, now, out string doorFailure);", vbranch);
+    int vtick = vbranch < 0 ? -1 : ah19.IndexOf("status = TickVault(player, now, out dir);", vbranch);
+    Check(vdoor > 0 && vdoor < vtick && ah19.Contains("else if (DoorPolicy.Holds(door)) { vault.HoldForDoor(now); status = ExecutorStatus.Running; dir = Vector3.zero; doorHolding = true; }"),
+        "RC170d: in Execute the Vault / Climb door rule runs before the executor; while it holds, the vault does not tick (no injection at a shut door)");
+    string ad19 = Read("CoreV2", "Agent", "AgentDoors.cs");
+    Check(Method(ad19, "private DoorAction TickDoor(Player player, float now, out string failure)").Contains("DoorPolicy.AppliesTo((int)edgeClass, vault.Injected)") &&
+          Method(ad19, "private void FindDoorAhead(Vector3 body, Player player)").Contains("Door onLine = vault.FindDoorOnLine(player);"),
+        "RC170d: the door scan uses the travel line for Vault / Climb and the corridor and door links for Walk");
+    string av19 = Read("CoreV2", "Agent", "AgentVault.cs");
+    Check(av19.Contains("door = DoorOnLine()") && av19.Contains("doorHeld = Math.Round(vault.DoorHeldSeconds, 2), doorAfter = vault.Injected ? DoorOnLineAfter() : null") &&
+          ad19.Contains("cls = edgeClass.ToString(), action") && sw19.Contains("runEndsDeferred = RunEndsDeferred, runEndsDeferredResolved = RunEndsDeferredResolved, routesBehindLink = RoutesBehindLink") &&
+          sw19.Contains("runEndDeferred = deferred != null") && Read("CoreV2", "TestTools", "TestBotTargets.cs").Contains("to = V(target), force,"),
+        "RC170d: telemetry (G6) - door on the line at the takeover and after the crossing, door events by class, deferred run ends, forced targets");
+    string rt19 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt19.Contains("FindDoorOnLine") && !rt19.Contains("HoldForDoor") && !rt19.Contains("DefersRunEnd") && !rt19.Contains("ForgetScan") && !rt19.Contains("LinkAhead"),
+        "RC170d: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -2101,6 +2189,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

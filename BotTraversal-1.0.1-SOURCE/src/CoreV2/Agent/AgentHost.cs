@@ -191,7 +191,18 @@ namespace BotTraversal.CoreV2.Agent
             if (Agents.Count == 0 || !Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) || a.State != AgentState.Idle) return false;
             for (int i = 0; i < a.CooldownUntil.Length; i++) a.CooldownUntil[i] = 0f;
             a.EndSnapWatch();   // RC170c: the sweep's own placement is not a BotMover snap-back
+            a.ForgetScan();     // RC170d
             return true;
+        }
+
+        /// <summary>RC170d: the link the bot's agent holds (any state but Idle), or -1.</summary>
+        internal static int BusyEdge(BotOwner bot)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle ? a.EdgeId : -1;
+
+        /// <summary>RC170d: the next idle scan reads the bot's path even if path, corners and index look unchanged.</summary>
+        internal static void ForgetScan(BotOwner bot)
+        {
+            if (bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a)) a.ForgetScan();
         }
 
         /// <summary>RC170c: the link classes the sweep plans a route with (a run's areas, before the run holds them).</summary>
@@ -524,6 +535,9 @@ namespace BotTraversal.CoreV2.Agent
         private float groundedSince = -1f, nextScanAt;
         private AbstractBotPath lastScannedPath;
         private int lastScannedIndex = -2;
+        private Vector3[] lastScannedCorners;   // RC170d: BotMover may reuse the path object for a new corner list
+
+        internal void ForgetScan() { lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null; nextScanAt = 0f; }
 
         internal TraversalAgent(BotOwner bot) { Bot = bot; }
 
@@ -623,8 +637,16 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     else if (edgeClass == EdgeClass.VaultClimb)
                     {
-                        status = TickVault(player, now, out dir);   // RC170
-                        input.ExecutorFailure = vault.FailureReason;
+                        // RC170d: a shut door on the travel line is opened before the run-in goes on (the Walk door rule)
+                        DoorAction door = TickDoor(player, now, out string doorFailure);
+                        if (doorFailure != null) { status = ExecutorStatus.Failed; dir = Vector3.zero; input.ExecutorFailure = doorFailure; }
+                        else if (DoorPolicy.Holds(door)) { vault.HoldForDoor(now); status = ExecutorStatus.Running; dir = Vector3.zero; doorHolding = true; }
+                        else
+                        {
+                            status = TickVault(player, now, out dir);   // RC170
+                            input.ExecutorFailure = vault.FailureReason;
+                        }
+                        input.DoorHoldSeconds = doorHoldSeconds;
                     }
                     else
                     {
@@ -730,9 +752,9 @@ namespace BotTraversal.CoreV2.Agent
         {
             int usable = UsableClassMask(now);
             if (usable == 0) return false;
-            if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) { lastScannedPath = null; return false; }
-            if (ReferenceEquals(p, lastScannedPath) && index == lastScannedIndex) return false;
-            lastScannedPath = p; lastScannedIndex = index;
+            if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) { lastScannedPath = null; lastScannedCorners = null; return false; }
+            if (ReferenceEquals(p, lastScannedPath) && ReferenceEquals(corners, lastScannedCorners) && index == lastScannedIndex) return false;
+            lastScannedPath = p; lastScannedIndex = index; lastScannedCorners = corners;
             int at = PrivateLinkPublisher.FindPair(corners, index, usable, out int id);
             if (at < 0 || !PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e)) return false;
             EdgeId = id; edge = e; edgeClass = e.Class; path = p; pathCorners = corners; startIndex = at;
@@ -1104,7 +1126,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;
             executeStartedAt = -1f; attempts = 0; detourAfterApproach = false;
-            lastScannedPath = null; lastScannedIndex = -2;
+            lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null;
             partial = false; forced = null; blockedNow = false;
             approachVia = null; arriveMetres = 0f;
             waitSpot = null; spotIndex = -1;

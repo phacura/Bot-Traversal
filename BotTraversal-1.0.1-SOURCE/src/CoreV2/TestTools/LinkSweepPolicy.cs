@@ -34,7 +34,23 @@ namespace BotTraversal.CoreV2.TestTools
 
         private static readonly float[] BackMetres = { 7f, 5f, 3.5f };
         private static readonly float[] RingDegrees = { 45f, -45f, 90f, -90f };
+        // RC170d: last, close behind the entry. Raid 20261114-100923: 17 of 48 Vault links were given up because the
+        // route from every start 3.5 - 7 m back ran over a neighbouring link of the same fence (#26, #138, #36 -> #128;
+        // #15 -> #22; #16, #12 -> #134). From 2 and 1.2 m back the link under test is the short way.
+        private static readonly float[] NearMetres = { 2f, 1.2f };
         private static readonly float[] PastMetres = { 3f, 2f, 1f, 0.5f };
+
+        /// <summary>RC170d: how long a target run that "arrived" while the agent is still crossing the link under
+        /// test waits for the agent's own note (the run's arrival radius reaches over the settle point).</summary>
+        internal const float DeferredRunSeconds = 12f;
+
+        /// <summary>
+        /// RC170d: a run that ended on its own is read only once the agent is done with the link under test. Raid
+        /// 20261114-100923: 7 attempts (#132 x3, #27 x3, #109) were counted "LinkNotUsed" while the agent was in the
+        /// middle of crossing that link (landing / settling inside the run's 2 m arrival radius).
+        /// </summary>
+        internal static bool DefersRunEnd(string runOutcome, int agentEdge, int currentEdge)
+            => runOutcome == "arrived" && currentEdge >= 0 && agentEdge == currentEdge;
 
         /// <summary>Walk, Drop and (RC170) Vault/Climb have executors; Jump (RC171) is listed as not testable.</summary>
         internal static bool Executable(int edgeClass) => edgeClass == 0 || edgeClass == 1 || edgeClass == 2;
@@ -46,12 +62,13 @@ namespace BotTraversal.CoreV2.TestTools
         /// </summary>
         internal static bool GivesUpAtOnce(string reason) => reason == "noStartPoint" || reason == "routeDoesNotUseLink";
 
-        internal static int StartCandidateCount => BackMetres.Length + RingDegrees.Length;
+        internal static int StartCandidateCount => BackMetres.Length + RingDegrees.Length + NearMetres.Length;
         internal static int TargetCandidateCount => PastMetres.Length;
 
         /// <summary>
         /// The k-th place to start from, relative to the staging point: first straight back along the link axis
-        /// (7, 5, 3.5 m), then 5 m away at 45 and 90 degrees either side of "back" (entry side only).
+        /// (7, 5, 3.5 m), then 5 m away at 45 and 90 degrees either side of "back" (entry side only), then (RC170d)
+        /// 2 and 1.2 m straight back.
         /// </summary>
         internal static void StartOffset(int k, float axisX, float axisZ, out float dx, out float dz)
         {
@@ -59,6 +76,8 @@ namespace BotTraversal.CoreV2.TestTools
             float bx = -axisX, bz = -axisZ;
             if (k < 0) k = 0;
             if (k < BackMetres.Length) { dx = bx * BackMetres[k]; dz = bz * BackMetres[k]; return; }
+            int near = k - BackMetres.Length - RingDegrees.Length;
+            if (near >= 0) { float m = NearMetres[Math.Min(near, NearMetres.Length - 1)]; dx = bx * m; dz = bz * m; return; }
             float deg = RingDegrees[Math.Min(k - BackMetres.Length, RingDegrees.Length - 1)];
             double r = deg * Math.PI / 180.0;
             double c = Math.Cos(r), s = Math.Sin(r);

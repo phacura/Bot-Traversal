@@ -216,18 +216,20 @@ namespace BotTraversal.CoreV2.TestTools
         }
 
         /// <summary>Send a bot to the target. Null when sent, otherwise the reason it was not.</summary>
-        internal static string SetTarget(BotOwner bot, Vector3 target, TestTargetMode mode, float now)
+        /// <param name="force">RC170d: a new path even for the same target (the sweep sends every attempt to the same
+        /// point; without it BotMover kept the last attempt's path, its corner index already past the link)</param>
+        internal static string SetTarget(BotOwner bot, Vector3 target, TestTargetMode mode, float now, bool force = false)
         {
             if (bot == null || bot.IsDead) return "botUnavailable";
             if (NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) target = hit.position;
             else return "targetNotOnNavMesh";
-            string status = Issue(bot, target, mode, out string pathStatus, out int areas);
+            string status = Issue(bot, target, mode, out string pathStatus, out int areas, force);
             var route = new List<int>();
             if (status == null && mode != TestTargetMode.Orbit) RouteLinks(bot, route);
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.target", bot, new
             {
                 mode = mode.ToString(), ok = status == null, error = status, pathStatus,
-                from = V(bot.Position), to = V(target),
+                from = V(bot.Position), to = V(target), force,   // RC170d
                 straight = Math.Round(Vector3.Distance(bot.Position, target), 1), orbitAgent = OrbitBridge.HasAgent(bot),
                 coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), linkAreas = areas,
                 routeLinks = route // RC168f: the Walk links on the issued path (what the num5 hint used to be needed for)

@@ -67,6 +67,7 @@ namespace BotTraversal.CoreV2.Agent
             Injected = SawState = InjectNow = false; bodyMoved = false;
             Corrections = 0; SpeedCap = float.NaN; StateSeconds = 0f; LandToSettle = -1f; Dismounted = false; LandRise = 0f;
             ObstacleHit = null; ObstacleMatches = false; ObstacleAt = -1f;
+            lastHoldAt = -1f; DoorHeldSeconds = 0f;   // RC170d
             Vector3 pos = player.Position;
             length = Planar(staging, settle);
             if (data == null || !VaultClimbPolicy.ParametersValid(data.Height, data.Length))
@@ -305,6 +306,54 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         private static readonly RaycastHit[] Hits = new RaycastHit[16];
+
+        // ---------------- RC170d: a door on the travel line ----------------
+
+        internal const float DoorLineMetres = 3.0f;   // from the run-in point over the raw start and the obstacle
+
+        /// <summary>
+        /// RC170d: the nearest door whose collider a sweep along the travel line hits (the leaf of a shut door, or the
+        /// frame of an open one), before anything is injected. Raid 20261114-100923, #122: a vault through a small gate
+        /// (Outside_Door_Metal_20_R_210-100); after the first crossing the leaf stood shut in the line ("..._door_"
+        /// hit instead of the frame) and the next two vaults bounced back (vaultBackOnEntrySide, 120 s cooldown).
+        /// </summary>
+        internal EFT.Interactive.Door FindDoorOnLine(Player player, bool afterInjection = false)
+        {
+            if (Injected && !afterInjection) return null;
+            try
+            {
+                Vector3 from = leadIn; from.y = Mathf.Max(leadIn.y, rawStart.y);
+                Vector3 bottom = from + Vector3.up * 0.35f, top = from + Vector3.up * 1.6f;
+                float reach = Planar(leadIn, rawStart) + DoorLineMetres;
+                int n = Physics.CapsuleCastNonAlloc(bottom, top, 0.25f, dir, Hits, reach, LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
+                Transform self = player?.Transform?.Original;
+                EFT.Interactive.Door best = null;
+                float bestAt = float.MaxValue;
+                for (int i = 0; i < n; i++)
+                {
+                    Collider c = Hits[i].collider;
+                    if (c == null || (self != null && c.transform.IsChildOf(self)) || Hits[i].distance >= bestAt) continue;
+                    var d = c.GetComponentInParent<EFT.Interactive.Door>();
+                    if (d == null) continue;
+                    best = d; bestAt = Hits[i].distance;
+                }
+                return best;
+            }
+            catch { return null; }
+        }
+
+        private float lastHoldAt = -1f;
+        internal float DoorHeldSeconds;
+
+        /// <summary>RC170d: the body waits at a door: the entry clock, the progress clock and the stable-entry timer stand still.</summary>
+        internal void HoldForDoor(float now)
+        {
+            if (lastHoldAt >= 0f && now - lastHoldAt < 0.5f) { float dt = now - lastHoldAt; entryStartedAt += dt; DoorHeldSeconds += dt; }
+            lastHoldAt = now;
+            lastProgressAt = now;
+            stableSince = -1f;
+            if (Phase == VaultPhase.RunIn) runInForward0 = Forward;   // the run-in starts again from where the body stood
+        }
 
         /// <summary>RC170: the legacy pre-start gates that Core v2 does not already hold (combat suspends the agent): null when free.</summary>
         private static string BodyBusy(BotOwner bot, Player player)
