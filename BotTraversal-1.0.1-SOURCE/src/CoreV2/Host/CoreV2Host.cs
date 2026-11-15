@@ -76,6 +76,7 @@ namespace BotTraversal.CoreV2.Host
                 }
                 ImportResult r = LegacyLearningImporter.Import(File.ReadAllText(path));
                 edges = r.Edges;
+                LinkIdStore.Apply(mapId, edges);   // RC170g: the same number every raid (the learner inserts records)
                 ApplyHygiene(mapId);   // RC170e
                 Runtime.WriteDiagnosticsV2Event("link.import", null, new
                 {

@@ -1,6 +1,61 @@
-# Bot Traversal 1.0.1 / RC170f：逐條測試隱藏同一道牆的鄰居、碎石堆落地、提示分類（含 RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC170g：link 編號每局固定、Num5 列出所有類型（含 RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170f 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170g 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC170g：link 編號每局固定、Num5 列出所有類型、找不到編號時說明原因（回報：填 `122` 找不到）
+
+**問題**
+- 上一局（RC170e）在「16 範圍」填 `122`，出現 `Sweep: no testable link matches '122' (Walk and Drop only)`；在門附近按小鍵盤 5 也看不到 #122。
+
+**根因**
+1. **link 編號是匯入順序，會跟著學習資料變動**
+   - 編號照 `bigmap.nativeproven.json` 裡紀錄的順序從 1 開始排。
+   - 舊的學習系統在遊戲中會插入新紀錄（上上局 223 筆，上一局 241 筆），插入點之後的編號全部往後移。
+   - 門那條 Vault（285.8, 3.6, −172.0）在 RC170c／RC170d 是 #122，到 RC170e 變成 **#124**。
+   - 上一局的 #122 是另一筆紀錄：(−13.4, −0.25, 1.9) 的 Vault，只成功過 1 次，沒有發布（`tooFewNativeSuccesses`），所以逐條測試找不到。
+   - 其實門那條 #124 在 `vault` 逐條測試中有測到：3 次都通過。但門一直是開著的（每次都沒有開門動作），所以「門關著」和「開門動畫」還是沒驗證到。
+2. **Num5 只列 Walk 和 Drop**
+   - 小鍵盤 5 一直沿用 RC169 的設定，只找最近 3 條 Walk／Drop link。
+   - 門那邊列出的是 #83（DropDown）、#240、#214，看不到 Vault #124，所以在現場也查不到編號。
+3. 找不到時的訊息寫「Walk and Drop only」，這是舊訊息。Vault／Climb 從 RC170 起就能逐條測試了。
+
+**修正**
+1. **link 編號每局固定**
+   - 新增 `Data/CoreV2/bigmap.linkids.json`，記錄每筆學習紀錄（以 ExperienceKey 識別）第一次拿到的編號。
+   - 之後每局都用同一個編號；新紀錄拿「歷來最大編號 + 1」。紀錄消失時，它的編號保留不再給別人。
+   - 第一次執行時照目前檔案順序編號，所以這一局的編號和 RC170e／RC170f 這局看到的一樣，之後就不再變動。
+   - 沒有穩定 key 的紀錄（`legacy-N`）、同一個 key 出現第二次的紀錄，只拿當局的臨時編號，不寫入檔案。
+   - 這個檔案放在 `Data/CoreV2`，`Data/Learning` 仍然不會被修改。檔案讀不到時，當局改用檔案順序，也不會覆蓋原檔。
+2. **Num5 列出所有類型**：最近 4 條，包含 Walk、Drop、Vault／Climb、Jump。Jump 還不能逐條測試，會標示 `(not swept)`。
+3. **找不到編號時說明原因**，例如：
+   - `#122 (Vault) is not published this raid: tooFewNativeSuccesses`
+   - `#999 is no link on this map`
+   - `#5 (Jump) cannot be swept yet`
+
+**記錄**
+- 新事件 `link.ids`：已知 key 數、沿用、新增、無穩定 key、重複 key、和檔案順序不同的筆數、最大編號、是否寫入。
+- `test.linkHint` 的 `links` 新增 `sweepable`。
+- 分析報告新增「RC170g」一節。
+
+**離線驗證**
+- QA 第 22 節（RC169 共 772 項）涵蓋：
+  - 第一次照檔案順序編號；
+  - 前面插入新紀錄時，門那條的編號不變；
+  - 消失紀錄的編號不會給別人；
+  - 無 key 或重複 key 只拿臨時編號；
+  - 檔案的讀寫；
+  - 編號在學習資料清理和去重之前就已決定；
+  - Num5 的類型和數量；
+  - 找不到時的原因文字。
+- 舊 pin「the link hint lists Drop links too」已遷移為新的類型設定（仍然包含 Drop），沒有刪除。
+
+**測試方式**
+1. 安裝 DLL 後，`LogOutput.log` 應該出現 `Bot Traversal 1.0.1 loaded: V2-RC170g-SPT416`。
+2. 第一局會建立 `BepInEx/plugins/BotTraversal/Data/CoreV2/bigmap.linkids.json`，報告的 RC170g 節會寫 `registry created`。
+3. 到門那邊按小鍵盤 5，找出門那條 Vault 的編號（上一局是 #124，第一次建檔會沿用當時的檔案順序，請以 Num5 顯示的為準）。之後每一局都會是同一個編號。
+4. 「16 範圍」填這個編號，先**把門關上**再跑；連跑 4～5 次，留意 Bot 會不會開門、開門有沒有手部動作、穿過後門是否保持開著。
+5. RC170f 的測試（`vault`、`31`）照常進行。
+6. 把 `LogOutput.log` 和這局的 jsonl 傳回來分析。
 
 ## RC170f：逐條測試時暫時隱藏同一道牆上的其他 link、碎石堆落地判定、提示訊息分類（分析 `20261115-135430-507-bigmap-g2`）
 
@@ -63,7 +118,7 @@
 1. 安裝 DLL 後，`LogOutput.log` 應該出現 `Bot Traversal 1.0.1 loaded: V2-RC170f-SPT416`。
 2. 「16 範圍」填 `vault`，按小鍵盤 6 跑完一次。預期 `Unrouted` 幾乎為 0；報告的 RC170f 節會列出每次嘗試拿掉了哪些鄰居。
 3. 「16 範圍」填 `31`，跑一次，應該 3 次都成功（看 `landingsUnsteady`）。
-4. 「16 範圍」填 `122`，連跑 4～5 次，門開著和關著的狀況都試。留意門是否保持開著，以及開門時有沒有手部動作。
+4. 「16 範圍」填門那條 link 的編號（編號會變動，見 RC170g；用 Num5 查），連跑 4～5 次，門開著和關著的狀況都試。留意門是否保持開著，以及開門時有沒有手部動作。
 5. 換版本後，成績簿會重新計算（RC170e 的成績移到 `Prior*`），這是正常的。
 6. 把 `LogOutput.log` 和這局的 jsonl 傳回來分析。
 

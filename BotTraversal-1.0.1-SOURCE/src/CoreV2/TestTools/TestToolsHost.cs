@@ -235,7 +235,11 @@ namespace BotTraversal.CoreV2.TestTools
         private static readonly List<KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>> NearLinks =
             new List<KeyValuePair<float, global::BotTraversal.CoreV2.Knowledge.TraversalEdge>>();
 
-        /// <summary>RC168: where are the links a test bot can use (RC169: Walk and Drop)? The three nearest, relative to your view.</summary>
+        /// <summary>
+        /// RC168: where are the links a test bot can use? The nearest ones, relative to your view. RC170g: every class
+        /// (it listed Walk and Drop only, as in RC169: raid 20261115-135430, at the gate the Vault #124 was never listed,
+        /// so its number could not be read there), the four nearest; a Jump link is marked as not swept.
+        /// </summary>
         private static void OnLinkKey(GameWorld world)
         {
             Player me = world?.MainPlayer;
@@ -247,8 +251,7 @@ namespace BotTraversal.CoreV2.TestTools
             Camera cam = CurrentCamera();
             Vector3 here = cam != null ? cam.transform.position : me.Position;
             string from = cam != null ? "camera" : "body";
-            global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Nearest(here,
-                (1 << (int)global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk) | (1 << (int)global::BotTraversal.CoreV2.Knowledge.EdgeClass.Drop), 3, NearLinks);
+            global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Nearest(here, HintClassMask, HintLinks, NearLinks);
             if (NearLinks.Count == 0) Notify("Links: none published on this map.", true);
             Vector3 fwd = cam != null ? cam.transform.forward : me.LookDirection;
             fwd.y = 0f;
@@ -260,10 +263,11 @@ namespace BotTraversal.CoreV2.TestTools
                 Vector3 end = global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.U(e.SettleOut);
                 string where = Relative(fwd, start - here);
                 string heads = Relative(fwd, end - start);
+                bool sweepable = LinkSweepPolicy.Executable((int)e.Class);
                 Notify("Link #" + e.Id + " (" + e.Kind + "): " + Math.Round(kv.Key, 0) + " m " + where +
                        ", height " + Math.Round(start.y - here.y, 1) + " m; runs " + heads + " for " +
-                       Math.Round(Vector3.Distance(start, end), 1) + " m", false);
-                listed.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(kv.Key, 1), where, heads,
+                       Math.Round(Vector3.Distance(start, end), 1) + " m" + (sweepable ? "" : " (not swept)"), false);
+                listed.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(kv.Key, 1), where, heads, sweepable,
                     start = new { x = Math.Round(start.x, 1), y = Math.Round(start.y, 1), z = Math.Round(start.z, 1) },
                     end = new { x = Math.Round(end.x, 1), y = Math.Round(end.y, 1), z = Math.Round(end.z, 1) } });
             }
@@ -298,6 +302,8 @@ namespace BotTraversal.CoreV2.TestTools
         }
 
         private const float UnusedHintMetres = 15f;
+        internal const int HintLinks = 4;            // RC170g: was 3
+        internal const int HintClassMask = 0xF;      // RC170g: Walk, Drop, VaultClimb, Jump (was Walk | Drop)
 
         /// <summary>
         /// RC169: arm one forced failure for the next Core v2 test-bot attempt (F12 "12" type; Cycle walks through all

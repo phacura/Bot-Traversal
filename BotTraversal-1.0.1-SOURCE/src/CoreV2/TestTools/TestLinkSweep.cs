@@ -77,7 +77,7 @@ namespace BotTraversal.CoreV2.TestTools
                 if (!LinkSweepPolicy.Executable((int)e.Class)) { string k = e.Class.ToString(); skipped[k] = skipped.TryGetValue(k, out int n) ? n + 1 : 1; continue; }
                 ids.Add(e);
             }
-            if (ids.Count == 0) { TestToolsHost.Notify("Sweep: no testable link matches '" + filter.Text + "' (Walk and Drop only).", true); return; }
+            if (ids.Count == 0) { TestToolsHost.Notify("Sweep: no testable link matches '" + filter.Text + "' (Walk, Drop, Vault and Climb)." + WhyNotSwept(filter), true); return; }
             var xs = new float[ids.Count]; var zs = new float[ids.Count];
             for (int i = 0; i < ids.Count; i++) { xs[i] = ids[i].StagingIn.X; zs[i] = ids[i].StagingIn.Z; }
             int[] order = LinkSweepPolicy.OrderNearest(xs, zs, at.x, at.z);
@@ -98,6 +98,24 @@ namespace BotTraversal.CoreV2.TestTools
             });
             TestToolsHost.Notify("Sweep started: " + orderedIds.Count + " links x " + attempts + " attempts (about " + Math.Round(orderedIds.Count * attempts * 18f / 60f, 0) +
                                  " min). Press the key again to stop.", false);
+        }
+
+        /// <summary>
+        /// RC170g: why the numbers asked for are not swept (raid 20261115-135430: "122" found nothing and did not say
+        /// that #122 was an unpublished record there, "tooFewNativeSuccesses"). Asked numbers only, at most four.
+        /// </summary>
+        private static string WhyNotSwept(LinkSweepPolicy.Filter filter)
+        {
+            var parts = new List<string>();
+            foreach (int id in filter.Ids)
+            {
+                if (parts.Count >= 4) break;
+                TraversalEdge found = null;
+                foreach (TraversalEdge e in global::BotTraversal.CoreV2.Host.CoreV2Host.ImportedEdges) if (e.Id == id) { found = e; break; }
+                parts.Add(LinkSweepPolicy.NotSweptReason(id, found != null, found != null && PrivateLinkPublisher.TryGetEdge(id, out _),
+                    found?.Kind.ToString(), found != null ? (int)found.Class : -1, found?.Reason));
+            }
+            return parts.Count == 0 ? "" : " " + string.Join("; ", parts.ToArray());
         }
 
         internal static void Stop(string reason)

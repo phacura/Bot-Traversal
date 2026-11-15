@@ -658,7 +658,7 @@ string Method(string text, string signature)
     Check(plugin.Contains("\"12 強制失敗類型\"") && plugin.Contains("\"13 強制失敗快捷鍵\"") && plugin.Contains("KeyCode.Keypad4"), "F12 12 / 13: forced failure type and hotkey (Keypad4)");
     Check(Method(targets, "private static void WatchStuck(Run r, Vector3 p, float now)").Contains("AgentHost.Waits(r.Bot)"), "a bot waiting in line is not stuck");
     Check(Method(tools, "internal static string RouteText(BotOwner bot)").Contains("\"route: no link\""), "the route text covers Drop links too");
-    Check(Method(tools, "private static void OnLinkKey(GameWorld world)").Contains("EdgeClass.Drop"), "the link hint lists Drop links too");
+    Check(Method(tools, "private static void OnLinkKey(GameWorld world)").Contains("HintClassMask") && (0xF & (1 << 1)) != 0 && tools.Contains("internal const int HintClassMask = 0xF;"), "the link hint lists Drop links too (RC170g: every class, HintClassMask)");
 
     // no feature logic in the runtime
     foreach (string word in new[] { "FailureArbiter", "PortalAdmission", "DropExecutor", "TestFailureInjector", "WaitSpotPlanner" })
@@ -1898,7 +1898,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170f-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC170g-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2460,6 +2460,84 @@ float vaultSimWorst = 0f;
         "RC170f: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 22. RC170g (raid 20261115-135430 on RC170e: "122" in the F12 sweep range found no link, and Num5 at the gate did not
+//     list it). The importer numbers records in file order and the legacy learner inserts records while you play
+//     (223 -> 241): the gate Vault was #122 on RC170c / RC170d and #124 on RC170e; #122 had become an unpublished Vault
+//     at (-13.4, -0.25, 1.9). Num5 listed Walk and Drop links only.
+// =====================================================================================================
+{
+    List<TraversalEdge> Records22(params string[] keys)
+    {
+        var l = new List<TraversalEdge>();
+        for (int i = 0; i < keys.Length; i++) l.Add(new TraversalEdge { Id = i + 1, Key = keys[i] });
+        return l;
+    }
+    // 22.1 the first raid with the registry numbers in file order (the numbers you saw before stay)
+    var reg22 = new LinkIdRegistry { Map = "bigmap" };
+    var a22 = Records22("k1", "k2", "gate", "k4");
+    var r22a = reg22.Assign(a22);
+    Check(a22.Select(e => e.Id).SequenceEqual(new[] { 1, 2, 3, 4 }) && r22a.Added == 4 && r22a.Kept == 0 && r22a.Moved == 0 && reg22.Highest == 4 && reg22.Dirty,
+        "RC170g: the first raid with the registry keeps the file-order numbers and registers every key");
+    // 22.2 the learner inserted two records before the gate: the gate keeps its number, the new ones get new numbers
+    var reg22b = LinkIdRegistry.Parse(reg22.ToJson(), "bigmap");
+    var b22 = Records22("k1", "new1", "k2", "new2", "gate", "k4");
+    var r22b = reg22b.Assign(b22);
+    int Id22(List<TraversalEdge> l, string k) => l.First(e => e.Key == k).Id;
+    Check(Id22(b22, "gate") == 3 && Id22(b22, "k4") == 4 && Id22(b22, "k2") == 2 && Id22(b22, "new1") == 5 && Id22(b22, "new2") == 6 &&
+          r22b.Kept == 4 && r22b.Added == 2 && reg22b.Highest == 6,
+        "RC170g: records inserted before a link do not move its number (the gate Vault stays #3 here, as #122 would have stayed); new keys get the next numbers");
+    // 22.3 a record that left the file keeps its number reserved; a new key never takes it
+    var reg22c = LinkIdRegistry.Parse(reg22b.ToJson(), "bigmap");
+    var c22 = Records22("k1", "gate", "k4", "new3");
+    reg22c.Assign(c22);
+    Check(Id22(c22, "new3") == 7 && reg22c.Ids["k2"] == 2 && !c22.Any(e => e.Id == 2 || e.Id == 5 || e.Id == 6),
+        "RC170g: a number is never given to another key, even when its record left the file");
+    // 22.4 no stable key, or a key seen twice: a new number for this raid only
+    var reg22d = LinkIdRegistry.Parse(reg22c.ToJson(), "bigmap");
+    var d22 = Records22("k1", "legacy-2", "k1", "gate");
+    var r22d = reg22d.Assign(d22);
+    Check(d22[0].Id == 1 && d22[3].Id == 3 && d22[1].Id == 8 && d22[2].Id == 9 && r22d.Unkeyed == 1 && r22d.Repeated == 1 &&
+          !reg22d.Ids.ContainsKey("legacy-2") && reg22d.Ids["k1"] == 1 && d22.Select(e => e.Id).Distinct().Count() == 4,
+        "RC170g: a record without a stable key and a second record with the same key get new numbers that are not registered; numbers stay unique");
+    var e22 = Records22("k1", "gate");
+    var reg22e = LinkIdRegistry.Parse(reg22d.ToJson(), "bigmap");
+    reg22e.Assign(e22);
+    Check(!reg22e.Dirty && e22[0].Id == 1 && e22[1].Id == 3,
+        "RC170g: nothing new, nothing to write");
+    // 22.5 the file
+    var p22 = LinkIdRegistry.Parse("{\"Format\":1,\"Map\":\"bigmap\",\"Highest\":5,\"Ids\":{\"a\":1,\"b\":1,\"c\":2.5,\"d\":-3,\"legacy-9\":4,\"e\":9,\"f\":\"x\"}}", "bigmap");
+    Check(p22.Ids.Count == 2 && p22.Ids.ContainsKey("e") && p22.Ids.Values.Distinct().Count() == 2 && p22.Highest == 9 &&
+          LinkIdRegistry.Parse("", "bigmap").Ids.Count == 0 && LinkIdRegistry.Parse(reg22b.ToJson(), "bigmap").Ids.Count == reg22b.Ids.Count,
+        "RC170g: the registry file: one key per number, whole positive numbers only, no legacy-N keys, Highest never below a given number; it reads back what it wrote");
+
+    // 22.6 where it runs
+    string host22 = Read("CoreV2", "Host", "CoreV2Host.cs");
+    Check(host22.IndexOf("LinkIdStore.Apply(mapId, edges);") > host22.IndexOf("edges = r.Edges;") && host22.IndexOf("LinkIdStore.Apply(mapId, edges);") < host22.IndexOf("ApplyHygiene(mapId);   // RC170e"),
+        "RC170g: the numbers are given right after the import, before the learning hygiene and the dedupe (which name the kept link by its number)");
+    string store22 = Read("CoreV2", "Host", "LinkIdStore.cs");
+    Check(store22.Contains("internal const string Folder = \"CoreV2\";") && store22.Contains("internal const string Suffix = \".linkids.json\";") && !store22.Contains("\"Learning\"") &&
+          store22.IndexOf("File.WriteAllText(tmp, reg.ToJson());") < store22.IndexOf("File.Replace(tmp, path, null);") && store22.Contains("if (reg.Dirty)") &&
+          store22.Contains("numbering = \"fileOrder\"") && store22.Contains("\"link.ids\""),
+        "RC170g: Data/CoreV2/{map}.linkids.json, written atomically and only when a key got a number; unreadable: file order, nothing overwritten; link.ids telemetry");
+
+    // 22.7 Num5 and the sweep
+    string th22 = Read("CoreV2", "TestTools", "TestToolsHost.cs");
+    Check(th22.Contains("PrivateLinkPublisher.Nearest(here, HintClassMask, HintLinks, NearLinks);") && th22.Contains("internal const int HintClassMask = 0xF;") &&
+          th22.Contains("internal const int HintLinks = 4;") && th22.Contains("(sweepable ? \"\" : \" (not swept)\")") && !th22.Contains("EdgeClass.Drop), 3, NearLinks"),
+        "RC170g: Num5 lists the four nearest links of every class (Vault / Climb at the gate included); Jump is marked as not swept");
+    Check(LinkSweepPolicy.NotSweptReason(122, true, false, "Vault", 2, "tooFewNativeSuccesses") == "#122 (Vault) is not published this raid: tooFewNativeSuccesses" &&
+          LinkSweepPolicy.NotSweptReason(999, false, false, null, -1, null) == "#999 is no link on this map" &&
+          LinkSweepPolicy.NotSweptReason(5, true, true, "Jump", 3, "published") == "#5 (Jump) cannot be swept yet",
+        "RC170g: the sweep says why an asked number is not swept (not on this map, not published and why, class not swept)");
+    string sw22 = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
+    Check(sw22.Contains("(Walk, Drop, Vault and Climb).\" + WhyNotSwept(filter)") && !sw22.Contains("(Walk and Drop only)"),
+        "RC170g: the no-match message names the swept classes (it said Walk and Drop only) and the reason per asked number");
+    string rt22 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt22.Contains("LinkIdRegistry") && !rt22.Contains("LinkIdStore") && !rt22.Contains("NotSweptReason"),
+        "RC170g: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -2467,6 +2545,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

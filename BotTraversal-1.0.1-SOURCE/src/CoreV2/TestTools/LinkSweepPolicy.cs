@@ -150,6 +150,15 @@ namespace BotTraversal.CoreV2.TestTools
             return f;
         }
 
+        /// <summary>RC170g: one asked number that is not swept, said plainly.</summary>
+        internal static string NotSweptReason(int id, bool imported, bool published, string kind, int edgeClass, string reason)
+        {
+            if (!imported) return "#" + id + " is no link on this map";
+            if (!published) return "#" + id + " (" + kind + ") is not published this raid: " + (reason ?? "unknown");
+            if (!Executable(edgeClass)) return "#" + id + " (" + kind + ") cannot be swept yet";
+            return "#" + id + " (" + kind + ") is published";
+        }
+
         internal static bool Matches(Filter f, int id, int edgeClass)
         {
             if (f == null || f.All) return true;

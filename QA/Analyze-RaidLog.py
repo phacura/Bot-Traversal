@@ -919,6 +919,7 @@ def agents_section(events, w, out):
     rc170d_section(events, w, out)
     rc170e_section(events, w, out)
     rc170f_section(events, w, out)
+    rc170g_section(events, w, out)
     w('')
 
 
@@ -1404,6 +1405,33 @@ def rc170f_section(events, w, out):
     if hints:
         w('- Link hints %d; filtered (learning hygiene) records named as such %d' % (len(hints), filt))
     out['rc170f'] = res
+
+
+def rc170g_section(events, w, out):
+    """RC170g: link numbers kept from raid to raid (Data/CoreV2/{map}.linkids.json), the link hint lists every class,
+    the sweep says why an asked number is not swept."""
+    ids = [e['payload'] or {} for e in events if e.get('eventType') == 'link.ids']
+    hints = [e['payload'] or {} for e in events if e.get('eventType') == 'test.linkHint']
+    tagged_hints = [h for h in hints if any('sweepable' in l for l in (h.get('links') or []))]
+    if not ids and not tagged_hints:
+        return
+    w('')
+    w('### RC170g: link numbers kept from raid to raid, link hint lists every class')
+    res = {}
+    for i in ids:
+        if i.get('action') == 'assigned':
+            w('- Link numbers (%s): registry %s, %s known keys; kept %s, new %s, no stable key %s, repeated key %s; numbers that differ from the file order %s; highest %s; written %s%s' % (
+                i.get('map'), 'found' if i.get('found') else 'created', i.get('known'), i.get('kept'), i.get('added'), i.get('unkeyed'), i.get('repeated'),
+                i.get('moved'), i.get('highest'), i.get('written'), (' error ' + str(i.get('error'))) if i.get('error') else ''))
+            res.update({'found': i.get('found'), 'kept': i.get('kept'), 'added': i.get('added'), 'moved': i.get('moved'), 'writeError': i.get('error')})
+        else:
+            w('- Link numbers: %s (%s), this raid in file order' % (i.get('action'), i.get('error')))
+            res['readFailed'] = True
+    if tagged_hints:
+        kinds = collections.Counter(l.get('kind') for h in tagged_hints for l in (h.get('links') or []))
+        w('- Link hints %d listing %s' % (len(tagged_hints), ', '.join('%s %d' % kv for kv in kinds.most_common())))
+        res['hintKinds'] = dict(kinds)
+    out['rc170g'] = res
 
 
 def _planar(a, b):
