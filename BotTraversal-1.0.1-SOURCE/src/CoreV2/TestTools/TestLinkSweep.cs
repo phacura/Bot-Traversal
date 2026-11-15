@@ -88,6 +88,7 @@ namespace BotTraversal.CoreV2.TestTools
             PlanQueries = PlanTeleports = 0;   // RC170c
             RunEndsDeferred = RunEndsDeferredResolved = RoutesBehindLink = 0; deferredRun = null;   // RC170d
             AttemptsWithHolds = HeldTotal = 0; HeldNow.Clear();   // RC170f
+            PlaceStops = PlaceDrifted = PlaceRetries = 0;          // RC170h
             sweepStartedAt = Time.time;
             phase = Phase.Between; phaseAt = Time.time;
             TestBotTargets.Cancel(pick.ProfileId, "sweepStart");
@@ -150,7 +151,8 @@ namespace BotTraversal.CoreV2.TestTools
                     attempts = ended, seconds = Math.Round(Time.time - sweepStartedAt, 0), perClass, failing, unverifiedLinks = unverified,
                     planQueries = PlanQueries, planTeleports = PlanTeleports,   // RC170c: at most one teleport per attempt
                     runEndsDeferred = RunEndsDeferred, runEndsDeferredResolved = RunEndsDeferredResolved, routesBehindLink = RoutesBehindLink,   // RC170d
-                    attemptsWithHolds = AttemptsWithHolds, heldTotal = HeldTotal, holdReaddFailures = PrivateLinkPublisher.HoldReaddFailures   // RC170f
+                    attemptsWithHolds = AttemptsWithHolds, heldTotal = HeldTotal, holdReaddFailures = PrivateLinkPublisher.HoldReaddFailures,   // RC170f
+                    placeStops = PlaceStops, placeDrifted = PlaceDrifted, placeRetries = PlaceRetries   // RC170h
                 });
                 TestToolsHost.Notify("Sweep " + reason + ": " + verdicts["pass"] + " pass, " + verdicts["fail"] + " fail, " + verdicts["unverified"] + " unverified of " + book.Total + " links.", verdicts["fail"] > 0);
             }
@@ -189,6 +191,7 @@ namespace BotTraversal.CoreV2.TestTools
             attemptStartedAt = now;
             RouteScratch.Clear();
             teleportedThisAttempt = false;
+            placeRetries = 0; lastDrift = 0f;   // RC170h
             HoldNeighbours(edge);   // RC170f: the route can only use the link under test
             if (!PlanAndPlace(edge, now, out string why)) { EndAttempt(SweepOutcome.Unrouted, why, now); return; }
             phase = Phase.Placing; phaseAt = now;
@@ -230,6 +233,10 @@ namespace BotTraversal.CoreV2.TestTools
         private static readonly NavMeshPath PlanPath = new NavMeshPath();
         internal static int PlanQueries, PlanTeleports;
         private static bool teleportedThisAttempt;
+        // RC170h: the placement holds still (the last path stopped) and is checked before the target is sent
+        private static int placeRetries;
+        private static float lastDrift;
+        internal static int PlaceStops, PlaceDrifted, PlaceRetries;
 
         /// <summary>
         /// RC170c: choose the start point (entry side, reachable without a detour, not on another body) and the target
@@ -271,6 +278,7 @@ namespace BotTraversal.CoreV2.TestTools
                         bot.Mover.Teleport(free);
                         BotMoverAdapter.Relink(bot, out _);
                         BotMoverAdapter.MarkNotMoving(bot);
+                        StopOldPath();   // RC170h: the last attempt's path would walk the body on from here
                     }
                     catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][Sweep] teleport failed: " + e.GetType().Name); why = "teleportFailed"; return false; }
                     PlanTeleports++; teleportedThisAttempt = true;
@@ -283,10 +291,42 @@ namespace BotTraversal.CoreV2.TestTools
             return false;
         }
 
+        /// <summary>
+        /// RC170h: stop BotMover's path after the placement teleport, as EFT's own BotMover.Stop does (IsMoving off, the
+        /// path controller stopped). Without it the body walked the last attempt's corners for the whole 0.8 s wait
+        /// (raid 20261115-192106: median 1.9 m, #15 through the wall). The agent's look-back watch belongs to the last
+        /// crossing and is dropped (68 look-backs right after a placement, all false).
+        /// </summary>
+        private static void StopOldPath()
+        {
+            try { using (TestBotMotionGuard.Issue()) bot.Mover?.Stop(); PlaceStops++; } catch { }
+            AgentHost.ForgetLookBack(bot);
+        }
+
         private static void TickPlacing(float now)
         {
             if (now < phaseAt + LinkSweepPolicy.PlaceWaitSeconds) return;
             if (!PrivateLinkPublisher.TryGetEdge(current.Id, out TraversalEdge edge)) { EndAttempt(SweepOutcome.Unrouted, "revoked", now); return; }
+            // RC170h: the route is computed from where the body is: it must still be where it was placed
+            if (BotMoverAdapter.TryPosition(bot, out Vector3 at))
+            {
+                Vector3 d = at - placedAt; d.y = 0f;
+                lastDrift = d.magnitude;
+                if (LinkSweepPolicy.Drifted(lastDrift))
+                {
+                    PlaceDrifted++;
+                    if (placeRetries < LinkSweepPolicy.MaxPlaceRetries)
+                    {
+                        placeRetries++; PlaceRetries++;
+                        try { bot.Mover.Teleport(placedAt); BotMoverAdapter.Relink(bot, out _); BotMoverAdapter.MarkNotMoving(bot); } catch { }
+                        StopOldPath();
+                        phaseAt = now;
+                        return;
+                    }
+                    EndAttempt(SweepOutcome.Unrouted, "placementDrifted", now);
+                    return;
+                }
+            }
             var mode = TestToolsHost.Options.TargetMode.Value == TestTargetMode.Orbit ? TestTargetMode.Native : TestToolsHost.Options.TargetMode.Value;
             cancelling = true;
             // RC170d: force - every attempt goes to the same target; without it BotMover kept the last attempt's path
@@ -374,13 +414,14 @@ namespace BotTraversal.CoreV2.TestTools
                 route = RouteScratch.ToArray(), agent = AgentHost.StateOf(bot),
                 teleported = teleportedThisAttempt,   // RC170c: false = the attempt ended before any placement
                 runEndDeferred = deferred != null,     // RC170d: the run arrived first, the agent's note decided
-                held = HeldNow.ToArray()               // RC170f: neighbours held off the NavMesh for this attempt
+                held = HeldNow.ToArray(),              // RC170f: neighbours held off the NavMesh for this attempt
+                drift = Math.Round(lastDrift, 2), placeRetries   // RC170h: body moved between placement and target
             });
             ReleaseHolds("attemptEnd");
             bool last = book.Record(outcome, reason, seconds);
             if (last) Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.edge", bot, EdgeSummary(current));
             if (outcome == SweepOutcome.Failed || last)
-                TestToolsHost.Notify("Sweep " + book.Done + "/" + book.Total + ": #" + current.Id + " " + (last ? current.Verdict() + " (" + current.Crossed + current.Partial + "/" + current.Counted + ")" : "attempt " + attempt + " " + outcome), outcome == SweepOutcome.Failed);
+                TestToolsHost.Notify("Sweep " + book.Done + "/" + book.Total + ": #" + current.Id + " " + (last ? current.Verdict() + " (" + (current.Crossed + current.Partial) + "/" + current.Counted + ")" : "attempt " + attempt + " " + outcome), outcome == SweepOutcome.Failed);
             phase = Phase.Between; phaseAt = now;
         }
 

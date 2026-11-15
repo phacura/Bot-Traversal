@@ -920,6 +920,7 @@ def agents_section(events, w, out):
     rc170e_section(events, w, out)
     rc170f_section(events, w, out)
     rc170g_section(events, w, out)
+    rc170h_section(events, w, out)
     w('')
 
 
@@ -1432,6 +1433,61 @@ def rc170g_section(events, w, out):
         w('- Link hints %d listing %s' % (len(tagged_hints), ', '.join('%s %d' % kv for kv in kinds.most_common())))
         res['hintKinds'] = dict(kinds)
     out['rc170g'] = res
+
+
+def rc170h_section(events, w, out):
+    """RC170h: the sweep placement stops BotMover's last path and checks the body did not drift before the target is
+    sent (re-placed once, else unrouted placementDrifted), the Drop twin of a Vault / Climb is held, and the door
+    interaction starts from a standing body with BotMover paused (interaction trace per door event)."""
+    attempts = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.attempt']
+    dones = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.done']
+    doors = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.door']
+    summaries = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    tagged_a = [a for a in attempts if 'drift' in a]
+    tagged_d = [d for d in doors if 'interaction' in d]
+    if not tagged_a and not tagged_d and not any('placeStops' in d for d in dones):
+        return
+    w('')
+    w('### RC170h: sweep placement drift, Drop twin held, door interaction from a standing body')
+    res = {}
+    if tagged_a:
+        dr = sorted(float(a.get('drift') or 0) for a in tagged_a if a.get('teleported'))
+        over = [a for a in tagged_a if float(a.get('drift') or 0) > 0.75]
+        retried = [a for a in tagged_a if (a.get('placeRetries') or 0) > 0]
+        pd = [a for a in tagged_a if a.get('reason') == 'placementDrifted']
+        w('- Placed attempts %d: drift at target time median %s m, p90 %s, max %s (limit 0.75); re-placed %d; ended placementDrifted %d (target 0)' % (
+            len(dr), dr[len(dr) // 2] if dr else '-', dr[int(len(dr) * 0.9)] if dr else '-', dr[-1] if dr else '-', len(retried), len(pd)))
+        for a in (pd + [a for a in over if a not in pd])[:10]:
+            w('  - #%s attempt %s drift %s retries %s outcome %s %s' % (a.get('edgeId'), a.get('attempt'), a.get('drift'), a.get('placeRetries'), a.get('outcome'), a.get('reason') or ''))
+        res.update({'placed': len(dr), 'driftMedian': dr[len(dr) // 2] if dr else None, 'driftMax': dr[-1] if dr else None,
+                    'replaced': len(retried), 'placementDrifted': len(pd)})
+        by_edge = collections.defaultdict(list)
+        for a in tagged_a:
+            by_edge[a.get('edgeId')].append(a)
+        zero = sorted(str(k) for k, v in by_edge.items() if v and not any(x.get('outcome') in ('Crossed', 'Partial') for x in v))
+        if zero:
+            w('- Links swept with no crossed / partial attempt: %s' % ', '.join('#' + z for z in zero[:20]))
+        res['linksWithoutCrossing'] = len(zero)
+    for d in dones:
+        if 'placeStops' in d:
+            w('- Sweep %s: path stops after placement %s, drifted %s, re-placed %s' % (d.get('reason'), d.get('placeStops'), d.get('placeDrifted'), d.get('placeRetries')))
+            res.update({'placeStops': d.get('placeStops'), 'placeDrifted': d.get('placeDrifted'), 'placeRetries': d.get('placeRetries')})
+    if tagged_d:
+        req = [d for d in tagged_d if d.get('interaction')]
+        w('- Door events with an interaction %d (of %d)' % (len(req), len(tagged_d)))
+        for d in req[:12]:
+            i = d.get('interaction') or {}
+            w('  - #%s %s state %s: stood after %s s, speed at request %s m/s; trace %s; frames %s, with input %s, BotMover moving %s' % (
+                d.get('edgeId'), d.get('action'), d.get('state'), i.get('stillWaited'), i.get('speedAtOpen'), i.get('trace') or '-',
+                i.get('frames'), i.get('inputFrames'), i.get('moverMovingFrames')))
+        mv = [d for d in req if ((d.get('interaction') or {}).get('moverMovingFrames') or 0) > 0]
+        res.update({'doorInteractions': len(req), 'doorMoverMoving': len(mv)})
+    if summaries:
+        dr_ = summaries[-1].get('doors') or {}
+        if 'stillWaits' in dr_:
+            w('- Summary doors: opens %s, waited to stand %s, BotMover pauses %s' % (dr_.get('opens'), dr_.get('stillWaits'), dr_.get('moverPauses')))
+            res.update({'stillWaits': dr_.get('stillWaits'), 'moverPauses': dr_.get('moverPauses')})
+    out['rc170h'] = res
 
 
 def _planar(a, b):

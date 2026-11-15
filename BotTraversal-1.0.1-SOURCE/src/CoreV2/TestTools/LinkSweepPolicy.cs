@@ -62,6 +62,26 @@ namespace BotTraversal.CoreV2.TestTools
         /// </summary>
         internal static bool GivesUpAtOnce(string reason) => reason == "noStartPoint" || reason == "routeDoesNotUseLink";
 
+        /// <summary>
+        /// RC170h: a Drop link that is the same crossing as the Vault / Climb under test (entry and exit both within this,
+        /// axes within about 37 degrees) is held too. Raid 20261115-192106: the gate Vault #153 (285.0, 3.7, -172.0) ->
+        /// (286.9, 3.38, -172.0) shares its entry with the DropDown #83 (exit 0.42 m away); every plan went over #83 and
+        /// #153 was never swept ("routeDoesNotUseLink", 0 of 1). A Drop further away may be a step of the route and stays.
+        /// </summary>
+        internal const float DropTwinMetres = 0.75f;
+        internal const float DropTwinMinAxisDot = 0.8f;
+
+        /// <summary>
+        /// RC170h: how far the body may have moved between the placement teleport and the target (the route is
+        /// computed from where the body is). Raid 20261115-192106: median 1.9 m, up to 4.4 m - BotMover kept walking the
+        /// last attempt's path after the teleport; #15 went from the entry side through the wall to the exit side in
+        /// the 0.8 s wait and the route then needed no link ("issuedRouteDiffers", the user saw it pass through).
+        /// </summary>
+        internal const float PlaceDriftMetres = 0.75f;
+        internal const int MaxPlaceRetries = 1;
+
+        internal static bool Drifted(float metres) => metres > PlaceDriftMetres;
+
         /// <summary>RC170f: a neighbour whose entry and exit both lie this close to the tested link's is held off the NavMesh for the attempt.</summary>
         internal const float HoldNeighbourMetres = 6f;
         /// <summary>RC170f: ... and that crosses the same way (cosine of the angle between the two link axes).</summary>
@@ -74,7 +94,12 @@ namespace BotTraversal.CoreV2.TestTools
         /// chain such as #215 -> #214, a Walk -> Drop chain) to reach the link under test.
         /// </summary>
         internal static bool HoldsNeighbour(int testedClass, int otherClass, float entryMetres, float exitMetres, float axisDot)
-            => testedClass == 2 && otherClass == 2 && entryMetres <= HoldNeighbourMetres && exitMetres <= HoldNeighbourMetres && axisDot >= HoldMinAxisDot;
+            => testedClass == 2 && otherClass == 2 && entryMetres <= HoldNeighbourMetres && exitMetres <= HoldNeighbourMetres && axisDot >= HoldMinAxisDot
+               || HoldsDropTwin(testedClass, otherClass, entryMetres, exitMetres, axisDot);   // RC170h
+
+        /// <summary>RC170h: the Drop link that is the same crossing as the Vault / Climb under test.</summary>
+        internal static bool HoldsDropTwin(int testedClass, int otherClass, float entryMetres, float exitMetres, float axisDot)
+            => testedClass == 2 && otherClass == 1 && entryMetres <= DropTwinMetres && exitMetres <= DropTwinMetres && axisDot >= DropTwinMinAxisDot;
 
         internal static int StartCandidateCount => BackMetres.Length + RingDegrees.Length + NearMetres.Length;
         internal static int TargetCandidateCount => PastMetres.Length;

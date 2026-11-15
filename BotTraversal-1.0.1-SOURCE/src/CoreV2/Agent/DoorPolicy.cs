@@ -140,5 +140,21 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>Must the body be left alone (no input, no steering)? While EFT's own interaction this agent
         /// started is running: the interaction moves and turns the body itself.</summary>
         internal static bool HandsOff(DoorAction a, bool requestedByThisAgent) => requestedByThisAgent && (a == DoorAction.Wait || a == DoorAction.Open);
+
+        // RC170h: raid 20261115-192106, "the Scav opens the door without the animation" (gate of #154, 2 opens). The
+        // agent started the interaction in the tick it stopped the body (the second open in state Run), and BotMover
+        // kept its path and wrote movement during the interaction (MovePlayer writes unless Pause). EFT's player
+        // interaction (MovementContext.StartInteraction -> PlayerAnimatorSetInteraction) starts the animation; a
+        // moving body cancels it. Now: the body stands still first, and BotMover is paused while the interaction runs.
+        internal const float StillSpeed = 0.3f;          // planar m/s: standing
+        internal const float StillMaxSeconds = 0.6f;     // waited at most this long for the body to stand
+        internal const float MoverPauseSeconds = 0.5f;   // BotMover.MovementPause, renewed every tick of the interaction
+
+        /// <summary>RC170h: may the interaction start? The body stands (Idle, or slower than <see cref="StillSpeed"/>), or it was waited for long enough.</summary>
+        internal static bool StillForInteraction(bool idleState, float planarSpeed, float stillWaitedSeconds)
+            => idleState || planarSpeed <= StillSpeed || stillWaitedSeconds >= StillMaxSeconds;
+
+        /// <summary>RC170h: BotMover stays paused from the request until the door is passable (walked on).</summary>
+        internal static bool PausesMover(bool requestedByThisAgent, bool walkedOn) => requestedByThisAgent && !walkedOn;
     }
 }

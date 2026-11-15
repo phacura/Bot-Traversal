@@ -45,6 +45,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int LookBacks;          // RC169c
         internal static int DoorOpens, DoorLocked, DoorTimeouts;   // RC169c
         internal static int DoorClosingWaits, DoorFaced, DoorFaceTimeouts, DoorInteractStates, LedgerForcedSkipped;   // RC170e
+        internal static int DoorStillWaits, DoorMoverPauses;   // RC170h
         internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
 
         /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too.</summary>
@@ -202,6 +203,12 @@ namespace BotTraversal.CoreV2.Agent
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle ? a.EdgeId : -1;
 
         /// <summary>RC170d: the next idle scan reads the bot's path even if path, corners and index look unchanged.</summary>
+        /// <summary>RC170h: the F12 sweep teleported the bot: the look-back watch of its last crossing no longer applies.</summary>
+        internal static void ForgetLookBack(BotOwner bot)
+        {
+            if (bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a)) a.ForgetLookBack();
+        }
+
         internal static void ForgetScan(BotOwner bot)
         {
             if (bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a)) a.ForgetScan();
@@ -388,6 +395,7 @@ namespace BotTraversal.CoreV2.Agent
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
+            DoorStillWaits = DoorMoverPauses = 0;   // RC170h
             TakeoversDeferredBlocked = ClimbDismounts = 0;                                                    // RC170c
             LandingsUnsteady = 0;                                                                              // RC170f
             RoutesNavMesh = RoutesStraight = 0;
@@ -415,7 +423,7 @@ namespace BotTraversal.CoreV2.Agent
                 guardRefused = TestBotMotionGuard.Refused,
                 // RC169
                 lookBacks = LookBacks,   // RC169c
-                doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts, keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits, faced = DoorFaced, faceTimeouts = DoorFaceTimeouts, interactStates = DoorInteractStates, linkFallbacks = DoorLinkIndex.LineFallbacks },   // RC170e
+                doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts, keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits, faced = DoorFaced, faceTimeouts = DoorFaceTimeouts, interactStates = DoorInteractStates, linkFallbacks = DoorLinkIndex.LineFallbacks, stillWaits = DoorStillWaits, moverPauses = DoorMoverPauses },   // RC170e, RC170h
                 hygiene = global::BotTraversal.CoreV2.Host.CoreV2Host.HygieneSummary(), ledgerForcedSkipped = LedgerForcedSkipped,   // RC170e
                 drops = DropsCrossed, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
@@ -544,6 +552,7 @@ namespace BotTraversal.CoreV2.Agent
         private Vector3[] lastScannedCorners;   // RC170d: BotMover may reuse the path object for a new corner list
 
         internal void ForgetScan() { lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null; nextScanAt = 0f; }
+        internal void ForgetLookBack() { lookWatchUntil = -1f; }   // RC170h
 
         internal TraversalAgent(BotOwner bot) { Bot = bot; }
 

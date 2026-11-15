@@ -1592,7 +1592,7 @@ string Method(string text, string signature)
     string targets = Read("CoreV2", "TestTools", "TestBotTargets.cs");
     string agentHost = Read("CoreV2", "Agent", "AgentHost.cs");
     string plugin = Read("BotTraversalPlugin.cs");
-    Check(sweep.Contains("TestBotRoster.IsTest(b)") && sweep.Contains("!TestBotRoster.IsTest(bot)") && Regex.Matches(sweep, @"\.Teleport\(").Count == 1 &&
+    Check(sweep.Contains("TestBotRoster.IsTest(b)") && sweep.Contains("!TestBotRoster.IsTest(bot)") && Regex.Matches(sweep, @"\.Teleport\(").Count == 2 && Regex.Matches(Method(sweep, "private static void TickPlacing(float now)"), @"\.Teleport\(placedAt\)").Count == 1 &&   // RC170h: the drift re-placement puts the body back on the same point
           Regex.IsMatch(Method(sweep, "private static bool PlanAndPlace(TraversalEdge edge, float now, out string why)"), @"bot\.Mover\.Teleport\(free\)"),   // RC170c: PlaceNext -> PlanAndPlace
         "RC169h: the sweep moves only test bots, and only its own placement teleports (one call, on a point free of other bodies)");
     Check(sweep.Contains("LinkSweepPolicy.Executable((int)e.Class)") && sweep.Contains("notTestable = skipped"),
@@ -1898,7 +1898,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170g-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC170h-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2059,10 +2059,10 @@ float vaultSimWorst = 0f;
     Check(plan.IndexOf("using (NavQueryObserver.Scope(areas)) ok = NavMesh.CalculatePath(") > 0 &&
           plan.IndexOf("if (!RouteScratch.Contains(current.Id)) continue;") > plan.IndexOf("NavMesh.CalculatePath(") &&
           plan.IndexOf("bot.Mover.Teleport(free);") > plan.IndexOf("if (!RouteScratch.Contains(current.Id)) continue;") &&
-          Regex.Matches(plan, @"\.Teleport\(").Count == 1 && plan.Contains("return true;") && Regex.Matches(sw18, @"\.Teleport\(").Count == 1,
-        "RC170c: the sweep teleports once per attempt, only to a start point whose planned route (BT's scoped areas) uses the link");
+          Regex.Matches(plan, @"\.Teleport\(").Count == 1 && plan.Contains("return true;") && Regex.Matches(sw18, @"\.Teleport\(").Count == 2 && LinkSweepPolicy.MaxPlaceRetries == 1,   // RC170h: plus at most one re-placement on the same point
+        "RC170c: the sweep teleports once per attempt (RC170h: put back once on the same point if it drifted), only to a start point whose planned route (BT's scoped areas) uses the link");
     string placing = Method(sw18, "private static void TickPlacing(float now)");
-    Check(!placing.Contains("PlanAndPlace") && !placing.Contains("Teleport") && placing.Contains("\"issuedRouteDiffers\"") &&
+    Check(!placing.Contains("PlanAndPlace") && Regex.Matches(placing, @"Teleport\(").Count == 1 && placing.Contains("bot.Mover.Teleport(placedAt);") && placing.Contains("\"issuedRouteDiffers\"") &&   // RC170h: only the drift put-back on the same point
           Method(sw18, "private static void TickBetween(float now)").Contains("if (!PlanAndPlace(edge, now, out string why)) { EndAttempt(SweepOutcome.Unrouted, why, now); return; }"),
         "RC170c: no second placement in the same attempt; an attempt without a planned route ends unrouted with its reason");
     Check(Read("CoreV2", "TestTools", "LinkSweepPolicy.cs").Contains("if (outcome == SweepOutcome.Unrouted && GivesUpAtOnce(reason)) { e.GivenUp = true; e.GiveUpReason = reason; }") &&
@@ -2538,6 +2538,66 @@ float vaultSimWorst = 0f;
         "RC170g: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 23. RC170h (raid 20261115-192106 on RC170g: 112 of 112 Vault / Climb takeovers crossed; the user saw a bot pass
+//     through an obstacle during the sweep, #153 never swept (0 pass), and the Scav open the gate without the
+//     animation). After the placement teleport BotMover kept walking the last attempt's path (median 1.9 m in the
+//     0.8 s wait; #15 went through the wall and its route then needed no link). #153 shares its crossing with the
+//     DropDown #83, which every plan used. The door interaction started in the tick the body was stopped (state Run)
+//     and BotMover kept writing movement during it.
+// =====================================================================================================
+{
+    // 23.1 placement
+    Check(!LinkSweepPolicy.Drifted(0.75f) && LinkSweepPolicy.Drifted(0.76f) && LinkSweepPolicy.Drifted(2.14f) && LinkSweepPolicy.Drifted(1.73f) && LinkSweepPolicy.MaxPlaceRetries == 1,
+        "RC170h: a body more than 0.75 m from its placement when the target is sent has drifted (#15 2.14 m, #109 1.73 m)");
+    string sw23 = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
+    string place23 = Method(sw23, "private static bool PlanAndPlace(TraversalEdge edge, float now, out string why)");
+    string stop23 = Method(sw23, "private static void StopOldPath()");
+    string tick23 = Method(sw23, "private static void TickPlacing(float now)");
+    Check(place23.IndexOf("StopOldPath();") > place23.IndexOf("bot.Mover.Teleport(free);") && stop23.Contains("using (TestBotMotionGuard.Issue()) bot.Mover?.Stop();") &&
+          stop23.Contains("AgentHost.ForgetLookBack(bot);"),
+        "RC170h: the placement teleport stops BotMover's last path (BotMover.Stop) and drops the look-back watch of the last crossing");
+    Check(tick23.IndexOf("LinkSweepPolicy.Drifted(lastDrift)") > 0 && tick23.IndexOf("LinkSweepPolicy.Drifted(lastDrift)") < tick23.IndexOf("TestBotTargets.SetTarget(bot, target, mode, now, true)") &&
+          tick23.Contains("if (placeRetries < LinkSweepPolicy.MaxPlaceRetries)") && tick23.Contains("bot.Mover.Teleport(placedAt);") &&
+          tick23.Contains("EndAttempt(SweepOutcome.Unrouted, \"placementDrifted\", now);"),
+        "RC170h: before the target is sent the body must still stand where it was placed: placed again once, else the attempt is unrouted (placementDrifted)");
+    Check(sw23.Contains("drift = Math.Round(lastDrift, 2), placeRetries") && sw23.Contains("placeStops = PlaceStops, placeDrifted = PlaceDrifted, placeRetries = PlaceRetries") && sw23.Contains("\" (\" + (current.Crossed + current.Partial) + \"/\" + current.Counted + \")\"") &&
+          !sw23.Contains("current.Crossed + current.Partial + \"/\""),
+        "RC170h: telemetry drift / placeRetries per attempt; the sweep message adds crossed and partial (it printed \"20/2\" for 2 + 0 of 2)");
+    Check(Read("CoreV2", "Agent", "AgentHost.cs").Contains("internal void ForgetLookBack() { lookWatchUntil = -1f; }"),
+        "RC170h: the agent's look-back watch can be dropped (68 look-backs right after a placement, all of the last crossing)");
+
+    // 23.2 the Drop twin of a Vault / Climb
+    Check(LinkSweepPolicy.HoldsNeighbour(2, 1, 0.36f, 0.51f, 0.99f) && LinkSweepPolicy.HoldsDropTwin(2, 1, 0.75f, 0.75f, 0.8f) &&
+          !LinkSweepPolicy.HoldsDropTwin(2, 1, 0.76f, 0.1f, 1f) && !LinkSweepPolicy.HoldsDropTwin(2, 1, 0.1f, 0.76f, 1f) && !LinkSweepPolicy.HoldsDropTwin(2, 1, 0.1f, 0.1f, 0.79f),
+        "RC170h: the DropDown #83 (staging 0.36 m, settle 0.51 m from the gate Vault #153, same way) is held while #153 is swept; a Drop further away or crossing another way is not");
+    Check(!LinkSweepPolicy.HoldsNeighbour(2, 1, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(2, 0, 0.1f, 0.1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(2, 3, 0.1f, 0.1f, 1f) &&
+          !LinkSweepPolicy.HoldsNeighbour(1, 2, 0.1f, 0.1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(1, 1, 0.1f, 0.1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(2, 1, 0.36f, 0.51f, -0.99f),
+        "RC170h: Walk and Jump links, a Drop 1 m away, a Drop crossing the other way (#154 runs back) and anything while a Drop is swept stay published");
+
+    // 23.3 doors
+    Check(DoorPolicy.StillForInteraction(true, 2f, 0f) && DoorPolicy.StillForInteraction(false, 0.3f, 0f) && DoorPolicy.StillForInteraction(false, 3f, 0.6f) &&
+          !DoorPolicy.StillForInteraction(false, 0.31f, 0.59f),
+        "RC170h: the door interaction starts when the body stands (Idle, or planar speed <= 0.3 m/s), or after 0.6 s of waiting for it");
+    Check(DoorPolicy.PausesMover(true, false) && !DoorPolicy.PausesMover(true, true) && !DoorPolicy.PausesMover(false, false),
+        "RC170h: BotMover is paused from this agent's request until the door is walked through");
+    string doors23 = Read("CoreV2", "Agent", "AgentDoors.cs");
+    string td23 = Method(doors23, "private DoorAction TickDoor(Player player, float now, out string failure)");
+    Check(td23.IndexOf("DoorPolicy.StillForInteraction(IdleState(player), planar, now - doorStillSince)") > 0 &&
+          td23.IndexOf("DoorPolicy.StillForInteraction(IdleState(player), planar, now - doorStillSince)") < td23.IndexOf("switch (a)") &&
+          td23.IndexOf("Bot.Mover?.MovementPause(DoorPolicy.MoverPauseSeconds, false); AgentHost.DoorMoverPauses++;") < td23.IndexOf("player.CurrentManagedState.StartDoorInteraction(door, new InteractionResult(EInteractionType.Open), null);") &&
+          td23.Contains("if (DoorPolicy.PausesMover(DoorRequested, doorLogged))") && td23.Contains("SampleDoorInteraction(player, now);") &&
+          td23.IndexOf("Bot.Mover?.MovementResume();") > td23.IndexOf("LogDoor(\"opened\", state, distance, waited, swing);"),
+        "RC170h: the body stands before EFT's interaction starts, BotMover is paused before the call and while it runs, and resumed when the door is walked through");
+    Check(doors23.Contains("interaction = DoorRequested ? new { stillWaited = Math.Round(doorStillWaited, 2), speedAtOpen = Math.Round(doorSpeedAtOpen, 2), trace = doorTrace,") &&
+          doors23.Contains("frames = doorFrames, inputFrames = doorInputFrames, moverMovingFrames = doorMoverFrames }") &&
+          Read("CoreV2", "Agent", "AgentHost.cs").Contains("stillWaits = DoorStillWaits, moverPauses = DoorMoverPauses"),
+        "RC170h: telemetry - door events carry the interaction (player states with times, frames with input, frames BotMover wrote), summary stillWaits / moverPauses");
+    string rt23 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt23.Contains("StillForInteraction") && !rt23.Contains("HoldsDropTwin") && !rt23.Contains("StopOldPath") && !rt23.Contains("MovementPause"),
+        "RC170h: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -2545,6 +2605,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused)"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

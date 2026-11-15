@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using EFT;
 using EFT.Interactive;
 using UnityEngine;
@@ -28,6 +29,11 @@ namespace BotTraversal.CoreV2.Agent
         private float doorPrevSwing = float.NaN, nextDoorStampAt, doorFaceStartedAt = -1f;
         private bool doorClosingLogged, doorSawInteract, doorFaceLogged;
         private string doorStateAtOpen;
+        // RC170h: standing before the interaction, and what the interaction did (player states, input, BotMover)
+        private float doorStillSince = -1f, doorStillWaited, doorSpeedAtOpen;
+        private string doorTrace, doorTraceState;
+        private int doorTraceSteps, doorFrames, doorInputFrames, doorMoverFrames;
+        private bool doorStillLogged;
         private DoorAction doorAction;
         private Vector3 doorInteraction;
 
@@ -45,6 +51,32 @@ namespace BotTraversal.CoreV2.Agent
         {
             doorPrevSwing = float.NaN; nextDoorStampAt = 0f; doorFaceStartedAt = -1f;
             doorClosingLogged = false; doorSawInteract = false; doorFaceLogged = false; doorStateAtOpen = null;
+            doorStillSince = -1f; doorStillWaited = 0f; doorSpeedAtOpen = 0f; doorStillLogged = false;   // RC170h
+            doorTrace = null; doorTraceState = null; doorTraceSteps = doorFrames = doorInputFrames = doorMoverFrames = 0;
+        }
+
+        /// <summary>RC170h: one tick of the interaction this agent started: player state changes, input, BotMover writing.</summary>
+        private void SampleDoorInteraction(Player player, float now)
+        {
+            doorFrames++;
+            try { if (player.InputDirection.sqrMagnitude > 0.01f) doorInputFrames++; } catch { }
+            try { if (Bot.Mover != null && Bot.Mover.IsMoving) doorMoverFrames++; } catch { }
+            string s = null;
+            try { s = player.CurrentStateName.ToString(); } catch { }
+            if (s == null || s == doorTraceState || doorTraceSteps >= 10) return;
+            doorTrace = (doorTraceSteps == 0 ? "" : doorTrace + ">") + s + "@" + (now - doorRequestedAt).ToString("0.00", CultureInfo.InvariantCulture);
+            doorTraceState = s;
+            doorTraceSteps++;
+        }
+
+        private static float DoorPlanarSpeed(Player player)
+        {
+            try { Vector3 v = player.Velocity; v.y = 0f; return v.magnitude; } catch { return 0f; }
+        }
+
+        private static bool IdleState(Player player)
+        {
+            try { return player.CurrentStateName == EPlayerState.Idle; } catch { return false; }
         }
 
         private bool DoorRequested => !float.IsNegativeInfinity(doorRequestedAt);
@@ -90,6 +122,12 @@ namespace BotTraversal.CoreV2.Agent
             {
                 try { EPlayerState ps = player.CurrentStateName; if (ps == EPlayerState.DoorInteraction || ps == EPlayerState.Open) doorSawInteract = true; } catch { }
             }
+            if (DoorPolicy.PausesMover(DoorRequested, doorLogged))
+            {
+                // RC170h: nothing but EFT's interaction moves the body: BotMover paused (renewed each tick, ends by itself)
+                SampleDoorInteraction(player, now);
+                try { Bot.Mover?.MovementPause(DoorPolicy.MoverPauseSeconds, false); } catch { }
+            }
             DoorAction a = DoorPolicy.DecideMoving(state, operatable, distance, waited, sinceRequest, swing, now - doorCloserAt, closing);
             if (closing && a == DoorAction.Wait && !doorClosingLogged)
             {
@@ -111,6 +149,19 @@ namespace BotTraversal.CoreV2.Agent
                     a = DoorAction.Wait;
                 }
                 else if (doorFaceLogged) { if (error > DoorPolicy.FaceWithinDegrees) AgentHost.DoorFaceTimeouts++; else AgentHost.DoorFaced++; }
+                // RC170h: the body stands before the interaction starts (it was started in the tick the body was stopped)
+                if (a == DoorAction.Open)
+                {
+                    if (doorStillSince < 0f) doorStillSince = now;
+                    float planar = DoorPlanarSpeed(player);
+                    if (!DoorPolicy.StillForInteraction(IdleState(player), planar, now - doorStillSince))
+                    {
+                        if (!doorStillLogged) { doorStillLogged = true; AgentHost.DoorStillWaits++; }
+                        StopAtDoor(now, false);
+                        a = DoorAction.Wait;
+                    }
+                    else { doorStillWaited = now - doorStillSince; doorSpeedAtOpen = planar; }
+                }
             }
             if (DoorPolicy.Holds(a))
             {
@@ -131,6 +182,8 @@ namespace BotTraversal.CoreV2.Agent
                     doorRequestedAt = now;
                     doorFaceStartedAt = -1f; doorFaceLogged = false; doorSawInteract = false;
                     try { doorStateAtOpen = player.CurrentStateName.ToString(); } catch { doorStateAtOpen = null; }
+                    doorTrace = null; doorTraceState = null; doorTraceSteps = doorFrames = doorInputFrames = doorMoverFrames = 0;   // RC170h
+                    try { Bot.Mover?.MovementPause(DoorPolicy.MoverPauseSeconds, false); AgentHost.DoorMoverPauses++; } catch { }
                     try
                     {
                         player.CurrentManagedState.StartDoorInteraction(door, new InteractionResult(EInteractionType.Open), null);
@@ -147,6 +200,7 @@ namespace BotTraversal.CoreV2.Agent
                         doorLogged = true;
                         if (doorSawInteract) AgentHost.DoorInteractStates++;   // RC170e
                         LogDoor("opened", state, distance, waited, swing);
+                        if (DoorRequested) { try { Bot.Mover?.MovementResume(); } catch { } }   // RC170h
                     }
                     break;
                 case DoorAction.FailLocked:
@@ -250,7 +304,10 @@ namespace BotTraversal.CoreV2.Agent
                 edgeId = EdgeId, cls = edgeClass.ToString(), action, state = ((EDoorState)state).ToString(),   // RC170d: cls
                 distance = Math.Round(distance, 2), waited = Math.Round(waited, 2),   // RC170e: RC170d had commented these out by mistake
                 held = Math.Round(doorHoldSeconds, 2), swing = Math.Round(swing, 2), door = SafeDoorId(), fromLink = doorLink != null,
-                stateAtOpen = doorStateAtOpen, interactState = DoorRequested ? (bool?)doorSawInteract : null, keptOpen = DoorLinkIndex.Stamps   // RC170e
+                stateAtOpen = doorStateAtOpen, interactState = DoorRequested ? (bool?)doorSawInteract : null, keptOpen = DoorLinkIndex.Stamps,   // RC170e
+                // RC170h: how long the body was waited for to stand, its speed at the request, and the interaction itself
+                interaction = DoorRequested ? new { stillWaited = Math.Round(doorStillWaited, 2), speedAtOpen = Math.Round(doorSpeedAtOpen, 2), trace = doorTrace,
+                    frames = doorFrames, inputFrames = doorInputFrames, moverMovingFrames = doorMoverFrames } : null
             });
         }
 
