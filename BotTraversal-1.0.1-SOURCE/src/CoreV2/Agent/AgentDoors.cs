@@ -38,6 +38,10 @@ namespace BotTraversal.CoreV2.Agent
         private float doorHandsSince = -1f, doorHandsWaited, doorLayHandAt = -1f, doorHandMax, doorHandStartAt = -1f, doorSwingAt = -1f;
         private bool doorHandsLogged, doorSprintAtOpen, doorIdleAtOpen, doorSprintAtLayHand, doorIdleAtLayHand, doorSimplified, doorRearmed;
         private int doorSprintFrames;
+        // RC170j: the weapon animator state EFT's idle check reads (at the request, in LayHand, and its changes), the hands taken directly
+        private string doorWeaponAtOpen, doorWeaponAtLayHand, doorWeaponTrace, doorWeaponLast, doorForceError;
+        private int doorWeaponSteps, doorAnimationId = -1;
+        private bool doorForced;
         private DoorAction doorAction;
         private Vector3 doorInteraction;
 
@@ -58,6 +62,7 @@ namespace BotTraversal.CoreV2.Agent
             doorStillSince = -1f; doorStillWaited = 0f; doorSpeedAtOpen = 0f; doorStillLogged = false;   // RC170h
             doorTrace = null; doorTraceState = null; doorTraceSteps = doorFrames = doorInputFrames = doorMoverFrames = 0;
             doorHandsSince = -1f; doorHandsWaited = 0f; doorHandsLogged = false; doorSprintAtOpen = false; doorIdleAtOpen = false;   // RC170i
+            doorWeaponAtOpen = null;   // RC170j
             ResetHandWatch();
         }
 
@@ -66,6 +71,8 @@ namespace BotTraversal.CoreV2.Agent
         {
             doorLayHandAt = -1f; doorHandMax = 0f; doorHandStartAt = -1f; doorSwingAt = -1f;
             doorSprintAtLayHand = false; doorIdleAtLayHand = false; doorSimplified = false; doorRearmed = false; doorSprintFrames = 0;
+            doorWeaponAtLayHand = null; doorWeaponTrace = null; doorWeaponLast = null; doorWeaponSteps = 0; doorAnimationId = -1;   // RC170j
+            doorForced = false; doorForceError = null;
         }
 
         /// <summary>RC170h: one tick of the interaction this agent started: player state changes, input, BotMover writing.</summary>
@@ -90,6 +97,15 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     doorLayHandAt = now; doorSprintAtLayHand = sprintOn; doorIdleAtLayHand = idle;
                     try { doorSimplified = player.MovementContext.UsedSimplifiedSkeleton; } catch { }
+                    doorWeaponAtLayHand = WeaponState(player);   // RC170j
+                    try { doorAnimationId = ds._animationId; } catch { }
+                }
+                // RC170j: the weapon state's changes while the interaction runs (at most 6)
+                string weapon = WeaponState(player);
+                if (weapon != doorWeaponLast && doorWeaponSteps < 6)
+                {
+                    doorWeaponTrace = (doorWeaponSteps == 0 ? "" : doorWeaponTrace + " > ") + weapon + "@" + (now - doorRequestedAt).ToString("0.00", CultureInfo.InvariantCulture);
+                    doorWeaponLast = weapon; doorWeaponSteps++;
                 }
                 float hand = 0f;
                 try { hand = player.MovementContext.GetHandProgress(); } catch { }
@@ -101,6 +117,12 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     doorRearmed = true;
                     try { ds.StartInteractionAnimation(); AgentHost.DoorHandRearms++; } catch { }
+                }
+                else if (DoorPolicy.ForcesHands(layHand, hand, now - doorLayHandAt, doorRearmed, SprintEnabled(player), idle, doorSimplified))
+                {
+                    doorRearmed = true; doorForced = true;
+                    try { ForceDoorHands(player, ds); AgentHost.DoorHandForces++; }
+                    catch (Exception e) { doorForceError = e.GetType().Name; AgentHost.DoorHandForceFaults++; }
                 }
             }
             try { if (player.InputDirection.sqrMagnitude > 0.01f) doorInputFrames++; } catch { }
@@ -140,6 +162,49 @@ namespace BotTraversal.CoreV2.Agent
                 return fa == null || fa.IsIdling();
             }
             catch { return true; }
+        }
+
+        /// <summary>
+        /// RC170j: what MovementContext.SetInteractInHands does after its checks (mounted, sprint, stationary weapon,
+        /// weapon idling), for the full skeleton, plus StartInteractionAnimation's inventory cancel and IK grip. Only when
+        /// the weapon-idle check is the one that failed (<see cref="DoorPolicy.ForcesHands"/>).
+        /// </summary>
+        private static void ForceDoorHands(Player player, DoorInteractState ds)
+        {
+            MovementContext mc = player.MovementContext;
+            EInteraction id = (EInteraction)(byte)ds._animationId;
+            mc.CancelInventoryAnimation();
+            player.RemoveLeftHandItem(2.5f);
+            mc.PlayerAnimator.AnimatedInteractions.SetInteraction(id);
+            player.OnAnimatedInteraction(id);
+            mc.SetIKInteraction(ds._grip);
+        }
+
+        /// <summary>RC170j: the hands animator's layer-1 state, the one FirearmsAnimator.IsIdling reads: hands / animator kind, state name, next state.</summary>
+        private static string WeaponState(Player player)
+        {
+            try
+            {
+                Player.AbstractHandsController hands = player.HandsController;
+                if (hands == null) return "noHands";
+                FirearmsAnimator fa = hands.FirearmsAnimator;
+                if (fa == null) return hands.GetType().Name + ":noAnimator";
+                IAnimator an = fa.Animator;
+                if (an == null) return hands.GetType().Name + ":noIAnimator";
+                AnimatorStateInfoWrapper info = an.GetCurrentAnimatorStateInfo(1);
+                string name = null;
+                try { name = an.GetStateName(in info); } catch { }
+                string s = hands.GetType().Name + "/" + an.GetType().Name + (an.enabled ? "" : "(disabled)") + " " + (name ?? ("#" + info.shortNameHash));
+                if (an.IsInTransition(1))
+                {
+                    AnimatorStateInfoWrapper next = an.GetNextAnimatorStateInfo(1);
+                    string nextName = null;
+                    try { nextName = an.GetStateName(in next); } catch { }
+                    s += " -> " + (nextName ?? ("#" + next.shortNameHash));
+                }
+                return s;
+            }
+            catch (Exception e) { return "error:" + e.GetType().Name; }
         }
 
         private bool DoorRequested => !float.IsNegativeInfinity(doorRequestedAt);
@@ -238,7 +303,7 @@ namespace BotTraversal.CoreV2.Agent
                         StopAtDoor(now, false);
                         a = DoorAction.Wait;
                     }
-                    else { doorHandsWaited = now - doorHandsSince; doorSprintAtOpen = sprintOn; doorIdleAtOpen = idle; }
+                    else { doorHandsWaited = now - doorHandsSince; doorSprintAtOpen = sprintOn; doorIdleAtOpen = idle; doorWeaponAtOpen = WeaponState(player); }   // RC170j: weapon state
                 }
             }
             if (DoorPolicy.Holds(a))
@@ -391,7 +456,10 @@ namespace BotTraversal.CoreV2.Agent
                     handsWaited = Math.Round(doorHandsWaited, 2), sprintAtOpen = doorSprintAtOpen, weaponIdleAtOpen = doorIdleAtOpen,
                     layHandAt = doorLayHandAt >= 0f ? Math.Round(doorLayHandAt - doorRequestedAt, 2) : -1.0, sprintAtLayHand = doorSprintAtLayHand,
                     weaponIdleAtLayHand = doorIdleAtLayHand, simplified = doorSimplified, handMax = Math.Round(doorHandMax, 2),
-                    handStartAt = Math.Round(doorHandStartAt, 2), swingAt = Math.Round(doorSwingAt, 2), sprintFrames = doorSprintFrames, rearmed = doorRearmed } : null
+                    handStartAt = Math.Round(doorHandStartAt, 2), swingAt = Math.Round(doorSwingAt, 2), sprintFrames = doorSprintFrames, rearmed = doorRearmed,
+                    // RC170j: the weapon state EFT's idle check reads, and the hand steps taken without that check
+                    weaponAtOpen = doorWeaponAtOpen, weaponAtLayHand = doorWeaponAtLayHand, weaponTrace = doorWeaponTrace, animationId = doorAnimationId,
+                    forced = doorForced, forceError = doorForceError } : null
             });
         }
 

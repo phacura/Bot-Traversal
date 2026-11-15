@@ -922,6 +922,7 @@ def agents_section(events, w, out):
     rc170g_section(events, w, out)
     rc170h_section(events, w, out)
     rc170i_section(events, w, out)
+    rc170j_section(events, w, out)
     w('')
 
 
@@ -1510,7 +1511,7 @@ def rc170i_section(events, w, out):
         if i.get('simplified'):
             v = 'simplified skeleton (no hand progress)'
         elif hand > 0.5:
-            v = 'hands moved'
+            v = 'hands moved (taken directly)' if i.get('forced') else 'hands moved'
         else:
             v = 'no hands (LayHand fallback)'
         verdicts[v] += 1
@@ -1532,6 +1533,45 @@ def rc170i_section(events, w, out):
                 dr.get('handsWaits'), dr.get('handRearms'), dr.get('sprintKeptOff')))
             res.update({'handsWaits': dr.get('handsWaits'), 'handRearms': dr.get('handRearms'), 'sprintKeptOff': dr.get('sprintKeptOff')})
     out['rc170i'] = res
+
+
+def rc170j_section(events, w, out):
+    """RC170j: the weapon animator state EFT's idle check reads (hands animator layer 1) at the request, in LayHand and
+    its changes, and EFT's hand steps taken directly when only that check fails (forced), with the hand progress after."""
+    doors = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.door']
+    summaries = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    tagged = [d for d in doors if 'weaponAtLayHand' in (d.get('interaction') or {}) and d.get('action') == 'opened']
+    if not tagged and not (summaries and 'handForces' in (summaries[-1].get('doors') or {})):
+        return
+    w('')
+    w('### RC170j: weapon state at the door, hand steps taken directly')
+    res = {}
+    states = collections.Counter()
+    forced = moved_after = 0
+    for d in tagged:
+        i = d.get('interaction') or {}
+        states[i.get('weaponAtLayHand') or '-'] += 1
+        if i.get('forced'):
+            forced += 1
+            if float(i.get('handMax') or 0) > 0.5:
+                moved_after += 1
+    for d in tagged[:12]:
+        i = d.get('interaction') or {}
+        w('- #%s anim %s: weapon at request `%s`; in LayHand `%s`; forced %s%s; hand max %s from %s s; leaf moved at %s s' % (
+            d.get('edgeId'), i.get('animationId'), i.get('weaponAtOpen'), i.get('weaponAtLayHand'), i.get('forced'),
+            (' (error ' + str(i.get('forceError')) + ')') if i.get('forceError') else '', i.get('handMax'), i.get('handStartAt'), i.get('swingAt')))
+        if i.get('weaponTrace'):
+            w('  - weapon states: %s' % i.get('weaponTrace'))
+    if tagged:
+        w('- Weapon state in LayHand: %s' % ', '.join('`%s` %d' % kv for kv in states.most_common(6)))
+        w('- Hands taken directly %d, hand moved after it %d (target: all)' % (forced, moved_after))
+    res.update({'interactions': len(tagged), 'forced': forced, 'handMovedAfterForce': moved_after, 'weaponStates': dict(states.most_common(6))})
+    if summaries:
+        dr = summaries[-1].get('doors') or {}
+        if 'handForces' in dr:
+            w('- Summary doors: hands taken directly %s, faults %s' % (dr.get('handForces'), dr.get('handForceFaults')))
+            res.update({'handForces': dr.get('handForces'), 'handForceFaults': dr.get('handForceFaults')})
+    out['rc170j'] = res
 
 
 def _planar(a, b):

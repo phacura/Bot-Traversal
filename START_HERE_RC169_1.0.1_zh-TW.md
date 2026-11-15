@@ -1,6 +1,79 @@
-# Bot Traversal 1.0.1 / RC170i：開門的手部動作（含 RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC170j：開門手部動作（記錄武器狀態、直接補手部動作；含 RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170i 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170j 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC170j：武器動畫狀態與直接補手部動作（分析 `20261115-214741-013-bigmap-g2`）
+
+**回報**
+- #154 還是沒有伸手開門。提問：
+  - 為什麼原生的開門有動畫？
+  - 是不是其他模組影響？
+  - 是不是呼叫成玩家的開門、不是 Bot 的？
+
+**這局 RC170i 的記錄**
+- 3 次開門，衝刺從頭到尾都是關的（`sprint frames 0`）。
+- 但**武器動畫一直不是待機狀態**（`weaponIdle = false`）：
+  - 送出前等滿 1 秒還是不待機；
+  - 進入 `LayHand` 時也不待機。
+- 因此 EFT 的 `SetInteractInHands` 直接略過手部動作，門板在 2.45 秒才轉動，也就是 `LayHand` 1.6 秒的備援路線。
+- 這次確認擋住的是「武器不待機」這個條件，不是衝刺。
+
+**回答提問**
+1. **呼叫的是 Bot 自己的開門，不是玩家的。**
+   - 我們呼叫的是 Bot 的 `player.CurrentManagedState.StartDoorInteraction(門, Open)`。
+   - EFT 原生 Bot 開門（`BotDoorOpener.Interact`）最後呼叫的就是這一行，完全相同。
+   - PIT Fireteam 的「開門」指令（`GestureCommandAction.HandleOpenDoor`）是先走到門口、停下，再呼叫 `BotDoorOpener.Interact`，所以也走到同一個地方。
+   - 三條路線最後都經過同一個 EFT 檢查：衝刺關閉、武器動畫在待機（`IDLE`／`IDLE WEAPON`／`IDLE PLANT`）。
+2. **原生有動畫的差別，在開門那一刻武器動畫的狀態**，不在呼叫方式。原生 Bot 開門時武器在待機狀態，所以通過檢查；這隻測試 Bot 在 #154 門前武器一直不在待機。
+3. **其他模組**：掃過所有插件 DLL。
+   - 會碰到開門或手部動作的只有：PIT Fireteam（開門指令、手勢）、ORBIT、SAIN（`DoorHandler`，管門的開關狀態）、DoorOverhaul（玩家開門的擺動、踢門）。
+   - 沒有任何一個會修改 Bot 開門時的武器狀態。
+   - 我們自己的 CoreV2 也沒有碰武器或手。
+   - 所以目前看不出是其他模組造成的。但武器停在哪個狀態，上一版沒有記錄（例如舉槍、換彈、其他模組加的姿勢），這版會記錄下來。
+
+**修正**
+1. **記錄武器動畫的實際狀態名稱**：
+   - 讀的是 EFT 檢查用的那一層（手部動畫第 1 層）；
+   - 記錄送出時、進入 `LayHand` 時、互動中的變化，以及正在轉換到哪個狀態；
+   - 也記錄是 Unity 的動畫器還是 EFT 的 FastAnimator。
+   - 下一局就能直接看到是哪個狀態擋住。
+2. **直接補手部動作**：
+   - 條件：只有「武器不待機」這個檢查沒過（衝刺關閉、非簡化骨架），且進入 `LayHand` 0.2 秒後手還沒動；
+   - 做法：依 EFT 原本的順序，執行 `SetInteractInHands` 通過檢查後做的步驟，各一次：
+     - `CancelInventoryAnimation`
+     - `RemoveLeftHandItem(2.5)`
+     - `AnimatedInteractions.SetInteraction(門的動畫編號)`
+     - `OnAnimatedInteraction`
+     - `SetIKInteraction(握把)`
+   - 每次開門最多一次；出錯就記錄下來，不影響 EFT 的開門。
+   - RC170i 的「武器待機才補呼叫」保留；兩者互斥，每次開門最多擇一。
+
+**記錄**
+- `v2.agent.door` 的 `interaction` 新增：`weaponAtOpen`、`weaponAtLayHand`、`weaponTrace`、`animationId`、`forced`、`forceError`。
+- 摘要的 `doors` 新增 `handForces`、`handForceFaults`。
+- 分析報告新增「RC170j」一節：
+  - 列出每次開門的武器狀態；
+  - 統計直接補手的次數，以及補完手有沒有動。
+
+**離線驗證**
+- QA 第 25 節（RC169 共 798 項）涵蓋：
+  - 直接補手的所有條件；
+  - 和 RC170i 補呼叫互斥；
+  - 步驟和 EFT 原本的順序相同、只走完整骨架；
+  - 每次開門只補一次、錯誤會記錄；
+  - 武器狀態讀的位置和 EFT 檢查的一樣；
+  - 記錄欄位；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC170j-SPT416`。
+2. 到門那邊**先把門關上**，「16 範圍」填 `154`，連跑 4～5 次，近距離看 Scav 有沒有伸手。
+3. 報告的 RC170j 節會列出：
+   - 武器卡在哪個狀態；
+   - `forced`（有沒有直接補手）；
+   - 補完後的手部進度（`hand max` 接近 1 代表手有動）。
+4. 有空可以順便看一隻原生 Bot（沒有在 Bot Traversal 測試中）開門，確認牠有沒有伸手，方便比對。
+5. 把 `LogOutput.log` 和這局的 jsonl 傳回來。
 
 ## RC170i：開門的手部動作（分析 `20261115-204700-375-bigmap-g2`）
 

@@ -1898,7 +1898,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170i-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC170j-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2645,6 +2645,51 @@ float vaultSimWorst = 0f;
         "RC170i: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 25. RC170j (raid 20261115-214741 on RC170i: #154, 3 opens, still no hands). Sprint was off throughout; the weapon
+//     animator never idled (IsIdling false at the request after 1 s, and in LayHand), so EFT's SetInteractInHands
+//     returned before the hands and LayHand's fallback opened the gate (leaf at 2.45 s). EFT's BotDoorOpener and PIT's
+//     open-door command (BotDoorOpener.Interact) reach the same StartDoorInteraction on the bot's own MovementState.
+// =====================================================================================================
+{
+    // 25.1 the hand steps without the weapon-idle check, once
+    Check(DoorPolicy.ForcesHands(true, 0f, 0.2f, false, false, false, false) && !DoorPolicy.ForcesHands(true, 0f, 0.2f, false, false, true, false) &&
+          !DoorPolicy.ForcesHands(true, 0f, 0.2f, true, false, false, false) && !DoorPolicy.ForcesHands(true, 0.02f, 0.5f, false, false, false, false) &&
+          !DoorPolicy.ForcesHands(true, 0f, 0.19f, false, false, false, false) && !DoorPolicy.ForcesHands(true, 0f, 0.5f, false, true, false, false) &&
+          !DoorPolicy.ForcesHands(true, 0f, 0.5f, false, false, false, true) && !DoorPolicy.ForcesHands(false, 0f, 0.5f, false, false, false, false),
+        "RC170j: EFT's hand steps are taken directly once, 0.2 s into LayHand with no hand progress, sprint off, only when the weapon-idle check is what fails, not on the simplified skeleton");
+    bool exclusive25 = true;
+    foreach (bool idle in new[] { false, true }) foreach (bool spr in new[] { false, true }) foreach (bool simp in new[] { false, true })
+        if (DoorPolicy.RearmsHands(true, 0f, 0.5f, false, spr, idle, simp) && DoorPolicy.ForcesHands(true, 0f, 0.5f, false, spr, idle, simp)) exclusive25 = false;
+    Check(exclusive25, "RC170j: re-arming EFT's call (weapon idles) and taking its steps directly (weapon does not) never both apply");
+    string doors25 = Read("CoreV2", "Agent", "AgentDoors.cs");
+    string sample25 = Method(doors25, "private void SampleDoorInteraction(Player player, float now)");
+    string force25 = Method(doors25, "private static void ForceDoorHands(Player player, DoorInteractState ds)");
+    int fc = force25.IndexOf("mc.CancelInventoryAnimation();"), fr = force25.IndexOf("player.RemoveLeftHandItem(2.5f);"),
+        fs = force25.IndexOf("mc.PlayerAnimator.AnimatedInteractions.SetInteraction(id);"), fo = force25.IndexOf("player.OnAnimatedInteraction(id);"),
+        fi = force25.IndexOf("mc.SetIKInteraction(ds._grip);");
+    Check(fc > 0 && fc < fr && fr < fs && fs < fo && fo < fi && force25.Contains("EInteraction id = (EInteraction)(byte)ds._animationId;") &&
+          !force25.Contains("UsedSimplifiedSkeleton") && !force25.Contains("SetDoorInteraction"),
+        "RC170j: the steps are EFT's own, in its order (SetInteractInHands after the checks, full skeleton; StartInteractionAnimation's cancel and IK grip)");
+    Check(sample25.IndexOf("else if (DoorPolicy.ForcesHands(layHand, hand, now - doorLayHandAt, doorRearmed, SprintEnabled(player), idle, doorSimplified))") >
+          sample25.IndexOf("if (DoorPolicy.RearmsHands(") && sample25.IndexOf("doorRearmed = true; doorForced = true;") < sample25.IndexOf("ForceDoorHands(player, ds);") &&
+          sample25.Contains("catch (Exception e) { doorForceError = e.GetType().Name; AgentHost.DoorHandForceFaults++; }"),
+        "RC170j: one hand attempt per interaction (re-arm or direct), a fault is recorded and leaves EFT's interaction running");
+    string ws25 = Method(doors25, "private static string WeaponState(Player player)");
+    Check(ws25.Contains("AnimatorStateInfoWrapper info = an.GetCurrentAnimatorStateInfo(1);") && ws25.Contains("name = an.GetStateName(in info);") &&
+          ws25.Contains("if (an.IsInTransition(1))"),
+        "RC170j: the weapon state is read where FirearmsAnimator.IsIdling reads it (hands animator layer 1), with its name and the state it is going to");
+
+    // 25.2 telemetry
+    Check(doors25.Contains("weaponAtOpen = doorWeaponAtOpen, weaponAtLayHand = doorWeaponAtLayHand, weaponTrace = doorWeaponTrace, animationId = doorAnimationId,") &&
+          doors25.Contains("forced = doorForced, forceError = doorForceError } : null") &&
+          Read("CoreV2", "Agent", "AgentHost.cs").Contains("handForces = DoorHandForces, handForceFaults = DoorHandForceFaults"),
+        "RC170j: telemetry - the weapon state at the request, in LayHand and its changes, the door's animation id, hands taken directly / faults");
+    string rt25 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt25.Contains("ForcesHands") && !rt25.Contains("ForceDoorHands") && !rt25.Contains("OnAnimatedInteraction"),
+        "RC170j: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -2652,6 +2697,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once)"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails)"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

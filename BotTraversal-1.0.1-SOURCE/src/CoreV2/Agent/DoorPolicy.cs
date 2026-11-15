@@ -175,5 +175,17 @@ namespace BotTraversal.CoreV2.Agent
         /// simplified skeleton (there SetInteractInHands drives the body animator and the hand progress stays 0).</summary>
         internal static bool RearmsHands(bool inLayHand, float handProgress, float layHandSeconds, bool alreadyRearmed, bool sprintEnabled, bool weaponIdle, bool simplifiedSkeleton)
             => inLayHand && !alreadyRearmed && !simplifiedSkeleton && handProgress <= HandProgressStarted && layHandSeconds >= RearmAfterSeconds && !sprintEnabled && weaponIdle;
+
+        // RC170j: raid 20261115-214741 (#154, 3 opens): sprint was off throughout, but the weapon animator never idled
+        // (FirearmsAnimator.IsIdling false at the request, after 1 s of waiting, and in LayHand), so SetInteractInHands
+        // returned before the hands; the gate leaf moved at 2.45 s by LayHand's fallback. EFT's BotDoorOpener (and PIT's
+        // open-door command, which calls BotDoorOpener.Interact) reach the same StartDoorInteraction and the same gate.
+        // When only the weapon gate fails, the steps SetInteractInHands takes after its checks are taken directly, once:
+        // CancelInventoryAnimation, RemoveLeftHandItem(2.5), AnimatedInteractions.SetInteraction(id), OnAnimatedInteraction(id),
+        // SetIKInteraction(grip) (StartInteractionAnimation's own IK step).
+
+        /// <summary>RC170j: take EFT's hand steps without its weapon-idle check (once): in LayHand, no hand progress, sprint off, weapon not idling.</summary>
+        internal static bool ForcesHands(bool inLayHand, float handProgress, float layHandSeconds, bool alreadyRearmed, bool sprintEnabled, bool weaponIdle, bool simplifiedSkeleton)
+            => inLayHand && !alreadyRearmed && !simplifiedSkeleton && handProgress <= HandProgressStarted && layHandSeconds >= RearmAfterSeconds && !sprintEnabled && !weaponIdle;
     }
 }
