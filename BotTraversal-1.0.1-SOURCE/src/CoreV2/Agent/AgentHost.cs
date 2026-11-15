@@ -46,6 +46,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int DoorOpens, DoorLocked, DoorTimeouts;   // RC169c
         internal static int DoorClosingWaits, DoorFaced, DoorFaceTimeouts, DoorInteractStates, LedgerForcedSkipped;   // RC170e
         internal static int DoorStillWaits, DoorMoverPauses;   // RC170h
+        internal static int DoorHandsWaits, DoorHandRearms, DoorSprintKeptOff;   // RC170i
         internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
 
         /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too.</summary>
@@ -396,6 +397,7 @@ namespace BotTraversal.CoreV2.Agent
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
+            DoorHandsWaits = DoorHandRearms = DoorSprintKeptOff = 0;   // RC170i
             TakeoversDeferredBlocked = ClimbDismounts = 0;                                                    // RC170c
             LandingsUnsteady = 0;                                                                              // RC170f
             RoutesNavMesh = RoutesStraight = 0;
@@ -423,7 +425,7 @@ namespace BotTraversal.CoreV2.Agent
                 guardRefused = TestBotMotionGuard.Refused,
                 // RC169
                 lookBacks = LookBacks,   // RC169c
-                doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts, keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits, faced = DoorFaced, faceTimeouts = DoorFaceTimeouts, interactStates = DoorInteractStates, linkFallbacks = DoorLinkIndex.LineFallbacks, stillWaits = DoorStillWaits, moverPauses = DoorMoverPauses },   // RC170e, RC170h
+                doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts, keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits, faced = DoorFaced, faceTimeouts = DoorFaceTimeouts, interactStates = DoorInteractStates, linkFallbacks = DoorLinkIndex.LineFallbacks, stillWaits = DoorStillWaits, moverPauses = DoorMoverPauses, handsWaits = DoorHandsWaits, handRearms = DoorHandRearms, sprintKeptOff = DoorSprintKeptOff },   // RC170e, RC170h, RC170i
                 hygiene = global::BotTraversal.CoreV2.Host.CoreV2Host.HygieneSummary(), ledgerForcedSkipped = LedgerForcedSkipped,   // RC170e
                 drops = DropsCrossed, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c

@@ -1,6 +1,73 @@
-# Bot Traversal 1.0.1 / RC170h：逐條測試放置後不再滑走、Drop 鄰居一併隱藏、開門先站穩（含 RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC170i：開門的手部動作（含 RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170h 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC170i 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC170i：開門的手部動作（分析 `20261115-204700-375-bigmap-g2`）
+
+**回報**
+- 門那條 #154（門關著）：Scav 開門還是沒有手部動作。
+
+**這局的結果**
+- RC170h 的修正有效：
+  - 放置後滑走距離從中位數 1.92 m（最大 4.4 m）降到 0.48 m（最大 1.03 m）；
+  - #153 3 次都穿過；
+  - `vault` 逐條測試 32 pass／0 fail／3 unverified（#142、#148、#25 各有 1～2 次 `placementDrifted`）。
+- #154 開門 3 次，RC170h 新加的記錄顯示：
+  - 每次都是 `Idle → Approach → DoorInteraction`，互動期間沒有任何移動輸入，門也有打開；
+  - 所以「身體還在動」不是原因。
+
+**根因（反組譯 EFT 確認的流程）**
+- EFT 的開門互動（`DoorInteractState`）有兩個子狀態：`LayHand`（伸手）→ `HandAway`（收手）。
+- 手部動作是在 `LayHand` 開始時呼叫 `MovementContext.SetInteractInHands` 播放的，但這個呼叫在下面兩種情況會**直接略過、不播動畫**：
+  1. **衝刺旗標開著**（`Physical.Sprinting`）；
+  2. **武器動畫不在待機狀態**（`FirearmsAnimator.IsIdling()` 為 false）。
+- 手沒動時，`LayHand` 會在 **1.6 秒後自動結束**並開門。這就是「門會開、但沒有手」的原因。
+- 另外，只要有人重新開啟衝刺（`Player.EnableSprint(true)`），EFT 會把正在播的互動動畫強制停掉。
+- RC170e 只在送出開門請求那一格關掉衝刺。但 EFT 是在 0.45 秒後（`Approach` 結束、進入 `LayHand`）才檢查，中間 PIT／BotMover 有機會把衝刺打開。
+- 上一局的記錄沒有衝刺旗標和武器狀態，所以兩種情況是哪一種還要這局確認。
+- EFT 原生的 Bot 開門（`BotDoorOpener`）每次開門前都會 `SprintPause(4 s)`。
+
+**修正**
+1. **送出開門請求前先等 EFT 的條件成立**：
+   - 衝刺關掉、武器待機才送出，最多等 1 秒；
+   - 等待期間持續關衝刺。
+2. **互動期間衝刺保持關閉**：每一格檢查，被打開就馬上關掉，並持續 `SprintPause`。
+3. **補一次手部動作**：
+   - 條件：進入 `LayHand` 0.2 秒後手還完全沒動，而且此時條件已成立（沒衝刺、武器待機）；
+   - 做法：呼叫 EFT 自己的 `StartInteractionAnimation` 一次，和 EFT 原本做的完全相同；
+   - 簡化骨架的 Bot 不補（那種情況手部進度本來就是 0）。
+
+**記錄**
+- `v2.agent.door` 的 `interaction` 新增：
+  - 送出時：衝刺、武器待機、為了條件等了多久；
+  - 進入 `LayHand` 的時間點，以及當時的衝刺、武器待機；
+  - 是否簡化骨架；
+  - 手部進度最大值與開始時間；
+  - 門板開始轉動的時間（約 1.6 秒 = 走的是沒有手的備援路線）；
+  - 互動中衝刺被打開的格數；
+  - 是否補過手部動作。
+- 摘要的 `doors` 新增 `handsWaits`、`handRearms`、`sprintKeptOff`。
+- 分析報告新增「RC170i」一節，每次開門會標示 `hands moved`、`no hands (LayHand fallback)` 或 `simplified skeleton`。
+
+**離線驗證**
+- QA 第 24 節（RC169 共 791 項）涵蓋：
+  - 送出前條件與 1 秒上限；
+  - 補手部動作的所有條件（只補一次、0.2 秒、手沒動、沒衝刺、武器待機、非簡化骨架）；
+  - 檢查和等待的順序；
+  - 互動中保持關衝刺；
+  - 讀的是 EFT 自己檢查的旗標；
+  - 記錄欄位；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- RC170h 的記錄欄位 pin 因為後面接了新欄位而調整，沒有刪除。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC170i-SPT416`。
+2. 到門那邊**先把門關上**，「16 範圍」填 `154`，連跑 4～5 次，近距離看 Scav 開門有沒有伸手。
+3. 報告的 RC170i 節每次開門會寫：
+   - `hands moved`：手有動；
+   - `no hands (LayHand fallback)`：還是沒有手，請連同 sprint／idle 欄位一起傳回來，可以看出是哪個條件擋住。
+4. 有空可以再跑一次 `vault`，確認逐條測試照常。
+5. 把 `LogOutput.log` 和這局的 jsonl 傳回來。
 
 ## RC170h：逐條測試放置後不再沿舊路滑走、#153 不再 0 pass、開門先站穩再互動（分析 `20261115-192106-032-bigmap-g2`）
 

@@ -46,9 +46,9 @@
     "ORBIT OrbitBrainLayer.IsExcludedRole(BotOwner) static bool (test-bot exclusion postfix)",
     "all direct game member references resolve against installed 4.1.6: "
   ],
-  "gameMembersResolved": 276,
+  "gameMembersResolved": 282,
   "unresolvedGameMembers": [],
-  "dllSha256": "B0D4C5751214E91554CFAAF227D67D9651444645E513DB3C8AAADB8EAFA24ECE",
+  "dllSha256": "5ABE2A4A1EDBC4336F53763C2E811481F5328F199CD9EB41E3303A0808722DE2",
   "nativeGameSha256": "EE25CEE1259777B38ED8B3E7841FDC2DB3C98540B1469FA539B1FF183476E436",
   "pitSha256": "1FC038078F70BA8A8F5BF4FA1A2ADE3CBEAD20CE0BC391628721989D5DA47846",
   "pitMvid": "084ae5d2-4ba7-4f08-ad73-d22b300816e8",

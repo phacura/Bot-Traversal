@@ -921,6 +921,7 @@ def agents_section(events, w, out):
     rc170f_section(events, w, out)
     rc170g_section(events, w, out)
     rc170h_section(events, w, out)
+    rc170i_section(events, w, out)
     w('')
 
 
@@ -1488,6 +1489,49 @@ def rc170h_section(events, w, out):
             w('- Summary doors: opens %s, waited to stand %s, BotMover pauses %s' % (dr_.get('opens'), dr_.get('stillWaits'), dr_.get('moverPauses')))
             res.update({'stillWaits': dr_.get('stillWaits'), 'moverPauses': dr_.get('moverPauses')})
     out['rc170h'] = res
+
+
+def rc170i_section(events, w, out):
+    """RC170i: door hands. EFT plays the hands in DoorInteractState's LayHand (SetInteractInHands), which does nothing
+    while sprinting or while the weapon animator is not idling; LayHand then opens the door by its 1.6 s fallback.
+    Per interaction: the gate at the request and in LayHand, the hand progress, when the leaf moved, re-armed."""
+    doors = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.door']
+    summaries = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    tagged = [d for d in doors if 'handMax' in (d.get('interaction') or {}) and d.get('action') == 'opened']
+    if not tagged and not (summaries and 'handRearms' in (summaries[-1].get('doors') or {})):
+        return
+    w('')
+    w('### RC170i: door hands (EFT hand gate, hand progress, LayHand fallback)')
+    res = {}
+    verdicts = collections.Counter()
+    for d in tagged[:15]:
+        i = d.get('interaction') or {}
+        hand = float(i.get('handMax') or 0)
+        if i.get('simplified'):
+            v = 'simplified skeleton (no hand progress)'
+        elif hand > 0.5:
+            v = 'hands moved'
+        else:
+            v = 'no hands (LayHand fallback)'
+        verdicts[v] += 1
+        w('- #%s: %s; gate at request sprint %s idle %s (waited %s s); LayHand at %s s sprint %s idle %s; hand max %s from %s s; leaf moved at %s s; sprint frames %s; re-armed %s' % (
+            d.get('edgeId'), v, i.get('sprintAtOpen'), i.get('weaponIdleAtOpen'), i.get('handsWaited'), i.get('layHandAt'), i.get('sprintAtLayHand'),
+            i.get('weaponIdleAtLayHand'), i.get('handMax'), i.get('handStartAt'), i.get('swingAt'), i.get('sprintFrames'), i.get('rearmed')))
+    for d in tagged[15:]:
+        i = d.get('interaction') or {}
+        verdicts['simplified skeleton (no hand progress)' if i.get('simplified') else 'hands moved' if float(i.get('handMax') or 0) > 0.5 else 'no hands (LayHand fallback)'] += 1
+    if tagged:
+        w('- Door interactions %d: %s' % (len(tagged), ', '.join('%s %d' % kv for kv in verdicts.most_common())))
+    res.update({'interactions': len(tagged), 'handsMoved': verdicts['hands moved'], 'noHands': verdicts['no hands (LayHand fallback)'],
+                'simplified': verdicts['simplified skeleton (no hand progress)'],
+                'rearmed': sum(1 for d in tagged if (d.get('interaction') or {}).get('rearmed'))})
+    if summaries:
+        dr = summaries[-1].get('doors') or {}
+        if 'handRearms' in dr:
+            w('- Summary doors: waited for the hand gate %s, LayHand re-armed %s, sprint turned back on during an interaction %s' % (
+                dr.get('handsWaits'), dr.get('handRearms'), dr.get('sprintKeptOff')))
+            res.update({'handsWaits': dr.get('handsWaits'), 'handRearms': dr.get('handRearms'), 'sprintKeptOff': dr.get('sprintKeptOff')})
+    out['rc170i'] = res
 
 
 def _planar(a, b):

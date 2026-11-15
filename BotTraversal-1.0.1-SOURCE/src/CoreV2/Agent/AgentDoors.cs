@@ -34,6 +34,10 @@ namespace BotTraversal.CoreV2.Agent
         private string doorTrace, doorTraceState;
         private int doorTraceSteps, doorFrames, doorInputFrames, doorMoverFrames;
         private bool doorStillLogged;
+        // RC170i: EFT's hand gate before the request (no sprint, weapon idling), sprint kept off and LayHand watched after it
+        private float doorHandsSince = -1f, doorHandsWaited, doorLayHandAt = -1f, doorHandMax, doorHandStartAt = -1f, doorSwingAt = -1f;
+        private bool doorHandsLogged, doorSprintAtOpen, doorIdleAtOpen, doorSprintAtLayHand, doorIdleAtLayHand, doorSimplified, doorRearmed;
+        private int doorSprintFrames;
         private DoorAction doorAction;
         private Vector3 doorInteraction;
 
@@ -53,12 +57,52 @@ namespace BotTraversal.CoreV2.Agent
             doorClosingLogged = false; doorSawInteract = false; doorFaceLogged = false; doorStateAtOpen = null;
             doorStillSince = -1f; doorStillWaited = 0f; doorSpeedAtOpen = 0f; doorStillLogged = false;   // RC170h
             doorTrace = null; doorTraceState = null; doorTraceSteps = doorFrames = doorInputFrames = doorMoverFrames = 0;
+            doorHandsSince = -1f; doorHandsWaited = 0f; doorHandsLogged = false; doorSprintAtOpen = false; doorIdleAtOpen = false;   // RC170i
+            ResetHandWatch();
+        }
+
+        /// <summary>RC170i: what one interaction did with the hands (a new request starts it again).</summary>
+        private void ResetHandWatch()
+        {
+            doorLayHandAt = -1f; doorHandMax = 0f; doorHandStartAt = -1f; doorSwingAt = -1f;
+            doorSprintAtLayHand = false; doorIdleAtLayHand = false; doorSimplified = false; doorRearmed = false; doorSprintFrames = 0;
         }
 
         /// <summary>RC170h: one tick of the interaction this agent started: player state changes, input, BotMover writing.</summary>
         private void SampleDoorInteraction(Player player, float now)
         {
             doorFrames++;
+            // RC170i: sprint stays off while the interaction runs (EnableSprint(true) force-stops it; SetInteractInHands
+            // does nothing while sprinting), then LayHand is watched: the hand progress, and the hands started again once
+            bool sprintOn = SprintEnabled(player);
+            if (sprintOn)
+            {
+                if (doorSprintFrames++ == 0) AgentHost.DoorSprintKeptOff++;
+                MotionDriver.ReleaseSprint(lease);
+            }
+            try { Bot.Mover?.SprintPause(4f); } catch { }
+            DoorInteractState ds = null;
+            try { ds = player.MovementContext.CurrentState as DoorInteractState; } catch { }
+            if (ds != null)
+            {
+                bool idle = WeaponIdle(player);
+                if (doorLayHandAt < 0f)
+                {
+                    doorLayHandAt = now; doorSprintAtLayHand = sprintOn; doorIdleAtLayHand = idle;
+                    try { doorSimplified = player.MovementContext.UsedSimplifiedSkeleton; } catch { }
+                }
+                float hand = 0f;
+                try { hand = player.MovementContext.GetHandProgress(); } catch { }
+                if (hand > doorHandMax) doorHandMax = hand;
+                if (hand > DoorPolicy.HandProgressStarted && doorHandStartAt < 0f) doorHandStartAt = now - doorRequestedAt;
+                bool layHand = false;
+                try { layHand = ds._currentState is LayHand; } catch { }
+                if (DoorPolicy.RearmsHands(layHand, hand, now - doorLayHandAt, doorRearmed, SprintEnabled(player), idle, doorSimplified))
+                {
+                    doorRearmed = true;
+                    try { ds.StartInteractionAnimation(); AgentHost.DoorHandRearms++; } catch { }
+                }
+            }
             try { if (player.InputDirection.sqrMagnitude > 0.01f) doorInputFrames++; } catch { }
             try { if (Bot.Mover != null && Bot.Mover.IsMoving) doorMoverFrames++; } catch { }
             string s = null;
@@ -77,6 +121,25 @@ namespace BotTraversal.CoreV2.Agent
         private static bool IdleState(Player player)
         {
             try { return player.CurrentStateName == EPlayerState.Idle; } catch { return false; }
+        }
+
+        /// <summary>RC170i: EFT's own sprint flag (MovementContext.IsSprintEnabled = Physical.Sprinting), the one SetInteractInHands checks.</summary>
+        private static bool SprintEnabled(Player player)
+        {
+            try { return player.MovementContext.IsSprintEnabled; } catch { return false; }
+        }
+
+        /// <summary>RC170i: the weapon animator idles (FirearmsAnimator.IsIdling), as SetInteractInHands requires; no firearm counts as idle.</summary>
+        private static bool WeaponIdle(Player player)
+        {
+            try
+            {
+                Player.AbstractHandsController hands = player.HandsController;
+                if (hands == null) return true;
+                FirearmsAnimator fa = hands.FirearmsAnimator;
+                return fa == null || fa.IsIdling();
+            }
+            catch { return true; }
         }
 
         private bool DoorRequested => !float.IsNegativeInfinity(doorRequestedAt);
@@ -113,6 +176,7 @@ namespace BotTraversal.CoreV2.Agent
             // BotDoorOpener then leaves it open for 15 s instead of closing it on the bot's way, the vaulting bot's own included)
             bool closing = DoorPolicy.Closing(state, swing, doorPrevSwing);
             doorPrevSwing = swing;
+            if (DoorRequested && !doorLogged && doorSwingAt < 0f && swing > 0.05f) doorSwingAt = now - doorRequestedAt;   // RC170i: when the leaf moved
             if (DoorPolicy.KeepsOpen(state, DoorRequested) && now >= nextDoorStampAt)
             {
                 nextDoorStampAt = now + DoorPolicy.KeepOpenStampSeconds;
@@ -162,6 +226,20 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     else { doorStillWaited = now - doorStillSince; doorSpeedAtOpen = planar; }
                 }
+                // RC170i: EFT starts the hands only without sprint and with the weapon idling (MovementContext.SetInteractInHands)
+                if (a == DoorAction.Open)
+                {
+                    bool sprintOn = SprintEnabled(player), idle = WeaponIdle(player);
+                    if (doorHandsSince < 0f) doorHandsSince = now;
+                    if (sprintOn) { MotionDriver.ReleaseSprint(lease); try { Bot.Mover?.SprintPause(4f); } catch { } }
+                    if (!DoorPolicy.HandsReady(sprintOn, idle, now - doorHandsSince))
+                    {
+                        if (!doorHandsLogged) { doorHandsLogged = true; AgentHost.DoorHandsWaits++; }
+                        StopAtDoor(now, false);
+                        a = DoorAction.Wait;
+                    }
+                    else { doorHandsWaited = now - doorHandsSince; doorSprintAtOpen = sprintOn; doorIdleAtOpen = idle; }
+                }
             }
             if (DoorPolicy.Holds(a))
             {
@@ -183,6 +261,7 @@ namespace BotTraversal.CoreV2.Agent
                     doorFaceStartedAt = -1f; doorFaceLogged = false; doorSawInteract = false;
                     try { doorStateAtOpen = player.CurrentStateName.ToString(); } catch { doorStateAtOpen = null; }
                     doorTrace = null; doorTraceState = null; doorTraceSteps = doorFrames = doorInputFrames = doorMoverFrames = 0;   // RC170h
+                    ResetHandWatch();   // RC170i
                     try { Bot.Mover?.MovementPause(DoorPolicy.MoverPauseSeconds, false); AgentHost.DoorMoverPauses++; } catch { }
                     try
                     {
@@ -307,7 +386,12 @@ namespace BotTraversal.CoreV2.Agent
                 stateAtOpen = doorStateAtOpen, interactState = DoorRequested ? (bool?)doorSawInteract : null, keptOpen = DoorLinkIndex.Stamps,   // RC170e
                 // RC170h: how long the body was waited for to stand, its speed at the request, and the interaction itself
                 interaction = DoorRequested ? new { stillWaited = Math.Round(doorStillWaited, 2), speedAtOpen = Math.Round(doorSpeedAtOpen, 2), trace = doorTrace,
-                    frames = doorFrames, inputFrames = doorInputFrames, moverMovingFrames = doorMoverFrames } : null
+                    frames = doorFrames, inputFrames = doorInputFrames, moverMovingFrames = doorMoverFrames,
+                    // RC170i: EFT's hand gate at the request and in LayHand, the hand progress, when the leaf moved (LayHand's fallback is 1.6 s)
+                    handsWaited = Math.Round(doorHandsWaited, 2), sprintAtOpen = doorSprintAtOpen, weaponIdleAtOpen = doorIdleAtOpen,
+                    layHandAt = doorLayHandAt >= 0f ? Math.Round(doorLayHandAt - doorRequestedAt, 2) : -1.0, sprintAtLayHand = doorSprintAtLayHand,
+                    weaponIdleAtLayHand = doorIdleAtLayHand, simplified = doorSimplified, handMax = Math.Round(doorHandMax, 2),
+                    handStartAt = Math.Round(doorHandStartAt, 2), swingAt = Math.Round(doorSwingAt, 2), sprintFrames = doorSprintFrames, rearmed = doorRearmed } : null
             });
         }
 

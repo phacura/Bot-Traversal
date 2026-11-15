@@ -156,5 +156,24 @@ namespace BotTraversal.CoreV2.Agent
 
         /// <summary>RC170h: BotMover stays paused from the request until the door is passable (walked on).</summary>
         internal static bool PausesMover(bool requestedByThisAgent, bool walkedOn) => requestedByThisAgent && !walkedOn;
+
+        // RC170i: raid 20261115-204700 (#154, gate shut, 3 opens): every interaction went Idle > Approach >
+        // DoorInteraction with no input and the gate opened, yet no hands. EFT plays the hands in DoorInteractState's
+        // first sub-state LayHand (StartInteractionAnimation -> MovementContext.SetInteractInHands), and that call does
+        // nothing while Physical.Sprinting is on or while the weapon animator is not idling (FirearmsAnimator.IsIdling);
+        // LayHand then opens the door by its 1.6 s fallback without any hand. Player.EnableSprint(true) also force-stops
+        // running animated interactions. EFT's BotDoorOpener pauses sprint (SprintPause 4 s) before every interaction.
+        internal const float HandsReadyMaxSeconds = 1.0f;   // waited at most this long for sprint off and an idling weapon
+        internal const float RearmAfterSeconds = 0.2f;      // in LayHand this long with no hand progress: start the hands again
+        internal const float HandProgressStarted = 0.01f;   // FLOAT_LEFTHANDPROGRESS above this: the hand moves
+
+        /// <summary>RC170i: may the request go out? EFT's hand gate holds (no sprint, weapon idling), or it was waited for long enough.</summary>
+        internal static bool HandsReady(bool sprintEnabled, bool weaponIdle, float waitedSeconds)
+            => (!sprintEnabled && weaponIdle) || waitedSeconds >= HandsReadyMaxSeconds;
+
+        /// <summary>RC170i: start LayHand's hand animation again (once): EFT's gate holds now, but the hand never moved. Not on the
+        /// simplified skeleton (there SetInteractInHands drives the body animator and the hand progress stays 0).</summary>
+        internal static bool RearmsHands(bool inLayHand, float handProgress, float layHandSeconds, bool alreadyRearmed, bool sprintEnabled, bool weaponIdle, bool simplifiedSkeleton)
+            => inLayHand && !alreadyRearmed && !simplifiedSkeleton && handProgress <= HandProgressStarted && layHandSeconds >= RearmAfterSeconds && !sprintEnabled && weaponIdle;
     }
 }
