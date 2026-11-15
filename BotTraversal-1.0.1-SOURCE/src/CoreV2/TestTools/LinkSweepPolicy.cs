@@ -52,8 +52,8 @@ namespace BotTraversal.CoreV2.TestTools
         internal static bool DefersRunEnd(string runOutcome, int agentEdge, int currentEdge)
             => runOutcome == "arrived" && currentEdge >= 0 && agentEdge == currentEdge;
 
-        /// <summary>Walk, Drop and (RC170) Vault/Climb have executors; Jump (RC171) is listed as not testable.</summary>
-        internal static bool Executable(int edgeClass) => edgeClass == 0 || edgeClass == 1 || edgeClass == 2;
+        /// <summary>Walk, Drop and (RC170) Vault/Climb have executors; RC171: Jump too.</summary>
+        internal static bool Executable(int edgeClass) => edgeClass == 0 || edgeClass == 1 || edgeClass == 2 || edgeClass == 3;
 
         /// <summary>
         /// RC170c: the route is planned from every start candidate before the bot moves, so "no start point" and "no
@@ -92,9 +92,11 @@ namespace BotTraversal.CoreV2.TestTools
         /// obstacle the same way (a long wall with a link every few metres, raid 20261115-135430: #22 issued over #12 /
         /// #15, #9 over #130, #142 over #115). Walk, Drop and Jump links stay: a route may need them in series (a Walk
         /// chain such as #215 -> #214, a Walk -> Drop chain) to reach the link under test.
+        /// RC171: a Jump under test holds the Jump links crossing the same gap the same way (Customs #96 - #104: eight
+        /// parallel jumps 1.5 - 3 m apart over the same ditch), as Vault / Climb does.
         /// </summary>
         internal static bool HoldsNeighbour(int testedClass, int otherClass, float entryMetres, float exitMetres, float axisDot)
-            => testedClass == 2 && otherClass == 2 && entryMetres <= HoldNeighbourMetres && exitMetres <= HoldNeighbourMetres && axisDot >= HoldMinAxisDot
+            => (testedClass == 2 || testedClass == 3) && otherClass == testedClass && entryMetres <= HoldNeighbourMetres && exitMetres <= HoldNeighbourMetres && axisDot >= HoldMinAxisDot
                || HoldsDropTwin(testedClass, otherClass, entryMetres, exitMetres, axisDot);   // RC170h
 
         /// <summary>RC170h: the Drop link that is the same crossing as the Vault / Climb under test.</summary>

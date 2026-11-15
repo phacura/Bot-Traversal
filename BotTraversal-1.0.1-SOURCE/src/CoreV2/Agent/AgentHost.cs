@@ -48,10 +48,11 @@ namespace BotTraversal.CoreV2.Agent
         internal static int DoorStillWaits, DoorMoverPauses;   // RC170h
         internal static int DoorHandsWaits, DoorHandRearms, DoorSprintKeptOff;   // RC170i
         internal static int DoorHandForces, DoorHandForceFaults;   // RC170j
+        internal static int JumpsCrossed, JumpTakeoffs, JumpEntryFailures, JumpNoState, JumpFellShort;   // RC171
         internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
 
-        /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too.</summary>
-        internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb);
+        /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too. RC171: Jump.</summary>
+        internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb) | (1 << LinkRules.AreaJump);
         internal static readonly List<float> RejoinLatencies = new List<float>();
 
         internal static int Count => Agents.Count;
@@ -400,6 +401,7 @@ namespace BotTraversal.CoreV2.Agent
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
             DoorHandsWaits = DoorHandRearms = DoorSprintKeptOff = 0;   // RC170i
             DoorHandForces = DoorHandForceFaults = 0;   // RC170j
+            JumpsCrossed = JumpTakeoffs = JumpEntryFailures = JumpNoState = JumpFellShort = 0;   // RC171
             TakeoversDeferredBlocked = ClimbDismounts = 0;                                                    // RC170c
             LandingsUnsteady = 0;                                                                              // RC170f
             RoutesNavMesh = RoutesStraight = 0;
@@ -430,6 +432,7 @@ namespace BotTraversal.CoreV2.Agent
                 doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts, keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits, faced = DoorFaced, faceTimeouts = DoorFaceTimeouts, interactStates = DoorInteractStates, linkFallbacks = DoorLinkIndex.LineFallbacks, stillWaits = DoorStillWaits, moverPauses = DoorMoverPauses, handsWaits = DoorHandsWaits, handRearms = DoorHandRearms, sprintKeptOff = DoorSprintKeptOff, handForces = DoorHandForces, handForceFaults = DoorHandForceFaults },   // RC170e, RC170h, RC170i, RC170j
                 hygiene = global::BotTraversal.CoreV2.Host.CoreV2Host.HygieneSummary(), ledgerForcedSkipped = LedgerForcedSkipped,   // RC170e
                 drops = DropsCrossed, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
+                jumps = new { crossed = JumpsCrossed, takeoffs = JumpTakeoffs, entryFailures = JumpEntryFailures, noState = JumpNoState, fellShort = JumpFellShort, calls = MotionDriver.JumpCalls, refusals = MotionDriver.JumpRefusals, sprintRequests = MotionDriver.SprintRequests },   // RC171
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
@@ -573,6 +576,7 @@ namespace BotTraversal.CoreV2.Agent
             if (now >= CooldownUntil[(int)EdgeClass.Walk]) mask |= 1 << (int)EdgeClass.Walk;
             if (now >= CooldownUntil[(int)EdgeClass.Drop]) mask |= 1 << (int)EdgeClass.Drop;
             if (now >= CooldownUntil[(int)EdgeClass.VaultClimb]) mask |= 1 << (int)EdgeClass.VaultClimb;   // RC170
+            if (now >= CooldownUntil[(int)EdgeClass.Jump]) mask |= 1 << (int)EdgeClass.Jump;               // RC171
             return mask;
         }
 
@@ -586,9 +590,9 @@ namespace BotTraversal.CoreV2.Agent
             });
         }
 
-        private float Along => edgeClass == EdgeClass.Drop ? drop.Along : edgeClass == EdgeClass.VaultClimb ? vault.Along : exec.Along;
-        private float Length => edgeClass == EdgeClass.Drop ? drop.Length : edgeClass == EdgeClass.VaultClimb ? vault.Length : exec.Length;
-        private float Fraction => edgeClass == EdgeClass.Drop ? drop.Fraction : edgeClass == EdgeClass.VaultClimb ? vault.Fraction : exec.Fraction;
+        private float Along => edgeClass == EdgeClass.Drop ? drop.Along : edgeClass == EdgeClass.VaultClimb ? vault.Along : edgeClass == EdgeClass.Jump ? jump.Along : exec.Along;
+        private float Length => edgeClass == EdgeClass.Drop ? drop.Length : edgeClass == EdgeClass.VaultClimb ? vault.Length : edgeClass == EdgeClass.Jump ? jump.Length : exec.Length;
+        private float Fraction => edgeClass == EdgeClass.Drop ? drop.Fraction : edgeClass == EdgeClass.VaultClimb ? vault.Fraction : edgeClass == EdgeClass.Jump ? jump.Fraction : exec.Fraction;
 
         internal void Tick(float now)
         {
@@ -667,6 +671,12 @@ namespace BotTraversal.CoreV2.Agent
                         }
                         input.DoorHoldSeconds = doorHoldSeconds;
                     }
+                    else if (edgeClass == EdgeClass.Jump)
+                    {
+                        // RC171: no door rule (a jump line passes no door); EFT's jump once inside the legacy takeoff window
+                        status = TickJump(player, now, out dir);
+                        input.ExecutorFailure = jump.FailureReason;
+                    }
                     else
                     {
                         // RC169c: a shut door in the corridor is opened first; the body waits for it (RC169d: walks to the handle first)
@@ -683,7 +693,7 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     // RC169 test tool: an armed attempted failure fires at its point of the crossing.
                     // RC170: never while EFT's Vault / Climb action may own the body.
-                    if (forced.HasValue && status != ExecutorStatus.Failed && !(edgeClass == EdgeClass.VaultClimb && vault.NativeActive) &&
+                    if (forced.HasValue && status != ExecutorStatus.Failed && !(edgeClass == EdgeClass.VaultClimb && vault.NativeActive) && !(edgeClass == EdgeClass.Jump && jump.Started) &&   // RC171: not once the body left the ground
                         TestFailureInjector.ShouldFire(forced.Value, edgeClass == EdgeClass.Drop, now - attemptStartedAt, Fraction,
                             drop.Descended, drop.Phase == DropPhase.Landed, status == ExecutorStatus.Completed))
                     {
@@ -711,7 +721,16 @@ namespace BotTraversal.CoreV2.Agent
                         if (vault.Phase == VaultPhase.RunIn || (vault.Phase == VaultPhase.LeadIn && FacingPolicy.LeadInFacesObstacle(vault.ToRunIn)))
                         { face = vault.Direction; preciseFacing = true; }
                     }
-                    bool still = edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f);   // RC170: EFT's action owns the body
+                    if (edgeClass == EdgeClass.Jump)
+                    {
+                        // RC171: the run-up at full speed (the gait decides how fast), the walk back at the lead-in speed; the
+                        // run-up faces the jump direction, the walk back faces where it goes until its last metres
+                        if (!float.IsNaN(jump.SpeedCap)) { maxWalk = jump.SpeedCap; minWalk = jump.SpeedCap; }
+                        if (jump.FacesJump || (jump.Phase == JumpPhase.LeadIn && FacingPolicy.LeadInFacesObstacle(jump.ToRunUp)))
+                        { face = jump.Direction; preciseFacing = true; }
+                    }
+                    bool still = (edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f)) ||   // RC170: EFT's action owns the body
+                                 (edgeClass == EdgeClass.Jump && dir.sqrMagnitude < 1e-6f);                                      // RC171: landing
                     if (doorHolding && status == ExecutorStatus.Running) DriveAtDoor(now);   // RC169d: approach the handle, or hands off
                     else if (status == ExecutorStatus.Running && still) { }
                     else if (status == ExecutorStatus.Running && !MotionDriver.Move(lease, dir, minWalk, maxWalk))
@@ -861,6 +880,7 @@ namespace BotTraversal.CoreV2.Agent
                     ResetFacing();   // RC170c
                     if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, Bot.Position, now);
                     else if (edgeClass == EdgeClass.VaultClimb) vault.Begin(edge, staging, settle, Bot.GetPlayer, now);   // RC170
+                    else if (edgeClass == EdgeClass.Jump) jump.Begin(edge, staging, settle, Bot.GetPlayer, now);          // RC171
                     else
                     {
                         exec.Begin(staging, settle, edge?.Lane, Bot.Position, now, Bot.GetPlayer);   // RC169f: the learned lane
@@ -875,6 +895,7 @@ namespace BotTraversal.CoreV2.Agent
                         corridor = Math.Round(Length, 2), drop = edgeClass == EdgeClass.Drop ? Math.Round(staging.y - settle.y, 2) : 0,
                         sprinting = MotionDriver.IsSprinting(Bot),   // RC170
                         vault = edgeClass == EdgeClass.VaultClimb ? VaultBegin() : null,   // RC170
+                        jump = edgeClass == EdgeClass.Jump ? JumpBegin() : null,           // RC171
                         trackedSeconds = Math.Round(now - crossingStartedAt, 2), forced = forced?.ToString(),
                         staging = V(staging), settle = V(settle), body = Body(),
                         // RC169f: the lane the Walk executor follows and whether the body must first reach its start
@@ -1006,6 +1027,7 @@ namespace BotTraversal.CoreV2.Agent
             if (partial) AgentHost.Partials++; else AgentHost.Crossed++;
             if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (!partial && edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }   // RC170
+            if (!partial && edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;   // RC171
             if (latency >= 0f) AgentHost.RejoinLatencies.Add(latency); else AgentHost.RejoinTimeouts++;
             if (brake) AgentHost.Brakes++;
             Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
@@ -1016,9 +1038,10 @@ namespace BotTraversal.CoreV2.Agent
                 walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips,
                     outwardRefused = exec.OutwardRefused, maxLateral = Math.Round(exec.MaxLateral, 2),      // RC169e
                     lanePoints = exec.LanePoints, gatesPassed = exec.GatesPassed, entryGate = exec.EntryGateAtBegin },   // RC169f
-                completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : exec.Completion,   // RC169e
+                completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : edgeClass == EdgeClass.Jump ? jump.Completion : exec.Completion,   // RC169e, RC171
                 gait = edgeClass == EdgeClass.Walk ? new { precisionSeconds = Math.Round(exec.PrecisionSeconds, 2), sprintReleased = exec.SprintReleased, sprintAtTakeover = exec.SprintAtBegin, speedAtTakeover = Math.Round(exec.SpeedAtBegin, 2) } : null,   // RC170
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,                             // RC170
+                jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,                                     // RC171
                 drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2) } : null,
                 ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(),

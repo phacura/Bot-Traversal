@@ -237,6 +237,7 @@ namespace BotTraversal.CoreV2.Arbitration
             string r = reason ?? string.Empty;
             if (r.StartsWith("forced:", StringComparison.Ordinal) &&
                 Enum.TryParse(r.Substring(7), false, out FailureCause forced)) return forced;
+            if (r.StartsWith("jumpRefused", StringComparison.Ordinal)) return FailureCause.EngineRejected;   // RC171: stamina / body condition
             switch (r)
             {
                 case "approachTimeout":
@@ -265,6 +266,15 @@ namespace BotTraversal.CoreV2.Arbitration
                 case "vaultInjectFailed": return FailureCause.EngineRejected;
                 case "vaultBackOnEntrySide": return FailureCause.FellShort;
                 case "vaultStateTimeout": return FailureCause.ExecuteStalled;
+                // RC171 Jump: the takeoff never came (entry, missed window, no sprint, busy body) or EFT did not take the
+                // jump (one retry); the body came down short of the far side.
+                case "jumpEntryNotAcquired":
+                case "jumpTakeoffMissed": return FailureCause.EntryInvalid;
+                case "jumpCannotSprint":
+                case "jumpDataMissing": return FailureCause.ExecutorRefusedBegin;
+                case "jumpNoState": return FailureCause.EngineRejected;
+                case "jumpFellShort":
+                case "jumpLandedShort": return FailureCause.FellShort;
                 default: return FailureCause.ExecuteStalled; // noProgress, executeTimeout, executorFailed
             }
         }

@@ -238,7 +238,8 @@ namespace BotTraversal.CoreV2.TestTools
         /// <summary>
         /// RC168: where are the links a test bot can use? The nearest ones, relative to your view. RC170g: every class
         /// (it listed Walk and Drop only, as in RC169: raid 20261115-135430, at the gate the Vault #124 was never listed,
-        /// so its number could not be read there), the four nearest; a Jump link is marked as not swept.
+        /// so its number could not be read there), the four nearest; a class without an executor is marked as not swept
+        /// (RC171: none left, Jump has one).
         /// </summary>
         private static void OnLinkKey(GameWorld world)
         {

@@ -625,10 +625,10 @@ string Method(string text, string signature)
         "the zero inputs an agent writes: ArrivedAtWaitSpot (queue) and DoorInteraction (a door opening, RC169c)");
     Check(md.Contains("intent == StopIntent.None") && Regex.Matches(md, @"\.Move\(\s*Vector2\.zero\s*\)").Count == 1, "MotionDriver.Stop still owns the one zero write and refuses a reason-less stop");
 
-    // link visibility: Walk and Drop, per-class cooldown (RC170 migration: and Vault/Climb)
+    // link visibility: Walk and Drop, per-class cooldown (RC170 migration: and Vault/Climb; RC171 migration: and Jump)
     Check(host.Contains("LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, cooling)") &&
-          host.Contains("internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb);"),
-        "test bots see Walk, Drop and (RC170) Vault/Climb links (the classes with an executor), a class cooling down hidden");
+          host.Contains("internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb) | (1 << LinkRules.AreaJump);"),
+        "test bots see Walk, Drop, (RC170) Vault/Climb and (RC171) Jump links (the classes with an executor), a class cooling down hidden");
     Check(host.Contains("if (!TestBotTargets.Holds(bot)) return 0;"), "links stay bound to the bot's own F12 target run (RC168e)");
 
     // every failure goes to the arbiter, every decision and result is logged
@@ -1141,9 +1141,9 @@ string Method(string text, string signature)
     Check(wtick.IndexOf("OnExitSide(pos, along, toEnd)") >= 0 && wtick.IndexOf("OnExitSide(pos, along, toEnd)") < wtick.IndexOf("FailureReason = failure") &&
           walk.Contains("NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask"),
         "RC169e: before a walk fails it checks the exit side on the plain NavMesh (the links themselves hidden)");
-    // RC170 migration: the Walk trace only for the Walk class; Vault/Climb completions come from its executor
+    // RC170 migration: the Walk trace only for the Walk class; Vault/Climb completions come from its executor (RC171 migration: Jump too)
     Check(Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("walk = !inside || edgeClass != EdgeClass.Walk ? null : WalkTrace()") &&
-          Read("CoreV2", "Agent", "AgentHost.cs").Contains("completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : exec.Completion"),
+          Read("CoreV2", "Agent", "AgentHost.cs").Contains("completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : edgeClass == EdgeClass.Jump ? jump.Completion : exec.Completion"),
         "RC169e: v2.agent.failure carries the Walk trace (lateral, slides, the last wall hit) for a failure inside the crossing; v2.agent.result says how a walk completed");
     string validator = Read("CoreV2", "Knowledge", "EdgeValidator.cs");
     Check(validator.Contains("e.ReasonDetail = stagingDetail") && validator.Contains("e.ReasonDetail = settleDetail") && validator.Contains("e.ReasonDetail = OffDetail(entry)"),
@@ -1494,9 +1494,9 @@ string Method(string text, string signature)
         "RC169h: a link matches by id, range or class");
     var junk = LinkSweepPolicy.ParseFilter("abc,7-x,,climb");
     Check(junk.Ids.Count == 0 && junk.Ranges.Count == 0 && junk.ClassMask == (1 << 2), "RC169h: unreadable filter words are ignored");
-    // RC170 migration: Vault/Climb has an executor now (was: !Executable(2))
-    Check(LinkSweepPolicy.Executable(0) && LinkSweepPolicy.Executable(1) && LinkSweepPolicy.Executable(2) && !LinkSweepPolicy.Executable(3),
-        "RC169h/RC170: Walk, Drop and Vault/Climb are testable; Jump (RC171) has no executor yet");
+    // RC170 migration: Vault/Climb has an executor now (was: !Executable(2)); RC171 migration: Jump too (was: !Executable(3))
+    Check(LinkSweepPolicy.Executable(0) && LinkSweepPolicy.Executable(1) && LinkSweepPolicy.Executable(2) && LinkSweepPolicy.Executable(3) && !LinkSweepPolicy.Executable(4),
+        "RC169h/RC170/RC171: Walk, Drop, Vault/Climb and Jump are testable; nothing else");
 
     // 15.2 start and target points
     float Dot(float ax, float az, float bx, float bz) => ax * bx + az * bz;
@@ -1871,7 +1871,8 @@ float vaultSimWorst = 0f;
     string ah = Read("CoreV2", "Agent", "AgentHost.cs");
     Check(ah.Contains("(1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb)") && ah.Contains("if (now >= CooldownUntil[(int)EdgeClass.VaultClimb]) mask |= 1 << (int)EdgeClass.VaultClimb;"),
         "RC170: VaultClimb links are executor areas and a usable class (unless cooling down)");
-    Check(ah.Contains("!(edgeClass == EdgeClass.VaultClimb && vault.NativeActive)") && ah.Contains("bool still = edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f);") &&
+    // RC171 migration: the still rule also holds the Jump landing (was: "bool still = edgeClass == EdgeClass.VaultClimb && (...);")
+    Check(ah.Contains("!(edgeClass == EdgeClass.VaultClimb && vault.NativeActive)") && ah.Contains("bool still = (edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f)) ||") &&
           ah.Contains("else if (status == ExecutorStatus.Running && still) { }"),
         "RC170: while EFT's action may own the body Core v2 writes no input and fires no forced test failure");
     // RC170c migration: the lead-in faces the obstacle only for its last 0.8 m (RC170 walked backwards / sideways the whole lead-in)
@@ -1892,13 +1893,14 @@ float vaultSimWorst = 0f;
     Check(vx2.Contains("leadIn.y = hit.position.y;") && !vx2.Contains("leadIn = staging") && !vx2.Contains("leadIn = hit.position"),
         "RC170: the run-in point stays on the travel line (only its height from the NavMesh), never the staging point");
     Check(Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("VaultClimbPolicy.IsNoAttempt("), "RC170: entry failures report as no attempt");
-    string bodyBusy = Method(vx2, "private static string BodyBusy(BotOwner bot, Player player)");
+    // RC171 migration: BodyBusy is internal (the Jump executor uses it too; was private)
+    string bodyBusy = Method(vx2, "internal static string BodyBusy(BotOwner bot, Player player)");
     Check(bodyBusy.Contains("MotionDriver.IsActionState(player.CurrentStateName)") && bodyBusy.Contains("bot.DoorOpener?.Interacting == true") &&
           bodyBusy.Contains("FirstAid?.Using == true") && bodyBusy.Contains("SurgicalKit?.Using == true") && bodyBusy.Contains("is Player.GrenadeHandsController") &&
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170j-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC171-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2376,9 +2378,11 @@ float vaultSimWorst = 0f;
     Check(LinkSweepPolicy.HoldsNeighbour(2, 2, 1.5f, 1.4f, 0.99f) && LinkSweepPolicy.HoldsNeighbour(2, 2, 6f, 6f, 0.5f) &&
           !LinkSweepPolicy.HoldsNeighbour(2, 2, 6.1f, 1f, 0.99f) && !LinkSweepPolicy.HoldsNeighbour(2, 2, 1f, 6.1f, 0.99f) && !LinkSweepPolicy.HoldsNeighbour(2, 2, 1f, 1f, 0.49f),
         "RC170f: a Vault / Climb link whose entry and exit both lie within 6 m of the tested link's and that crosses the same way (axes within 60 degrees) is held");
-    Check(!LinkSweepPolicy.HoldsNeighbour(0, 0, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(1, 1, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(3, 3, 1f, 1f, 1f) &&
+    // RC171 migration: a Jump under test holds the parallel Jump links (was: !HoldsNeighbour(3, 3, ...)); a Jump is never held for another class
+    Check(!LinkSweepPolicy.HoldsNeighbour(0, 0, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(1, 1, 1f, 1f, 1f) && LinkSweepPolicy.HoldsNeighbour(3, 3, 1f, 1f, 1f) &&
+          !LinkSweepPolicy.HoldsNeighbour(2, 3, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(3, 2, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(0, 3, 1f, 1f, 1f) &&
           !LinkSweepPolicy.HoldsNeighbour(2, 0, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(2, 1, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(0, 2, 1f, 1f, 1f),
-        "RC170f: Walk, Drop and Jump links are never held (a route may need them in series: Walk chain #215 -> #214, Walk -> Drop chains)");
+        "RC170f/RC171: Walk and Drop links are never held (a route may need them in series: Walk chain #215 -> #214, Walk -> Drop chains); Jump holds only Jump");
     // the wall of raid 20261115-135430 (entry, exit of the published Vault / Climb links)
     var wall21 = new (int id, float ex, float ez, float xx, float xz)[]
     {
@@ -2528,10 +2532,13 @@ float vaultSimWorst = 0f;
         "RC170g: Num5 lists the four nearest links of every class (Vault / Climb at the gate included); Jump is marked as not swept");
     Check(LinkSweepPolicy.NotSweptReason(122, true, false, "Vault", 2, "tooFewNativeSuccesses") == "#122 (Vault) is not published this raid: tooFewNativeSuccesses" &&
           LinkSweepPolicy.NotSweptReason(999, false, false, null, -1, null) == "#999 is no link on this map" &&
-          LinkSweepPolicy.NotSweptReason(5, true, true, "Jump", 3, "published") == "#5 (Jump) cannot be swept yet",
+          // RC171 migration: Jump is swept now (was: "#5 (Jump) cannot be swept yet"); a class without an executor still says so
+          LinkSweepPolicy.NotSweptReason(5, true, true, "Jump", 3, "published") == "#5 (Jump) is published" &&
+          LinkSweepPolicy.NotSweptReason(6, true, true, "Other", 4, "published") == "#6 (Other) cannot be swept yet",
         "RC170g: the sweep says why an asked number is not swept (not on this map, not published and why, class not swept)");
     string sw22 = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
-    Check(sw22.Contains("(Walk, Drop, Vault and Climb).\" + WhyNotSwept(filter)") && !sw22.Contains("(Walk and Drop only)"),
+    // RC171 migration: Jump is named too (was: "(Walk, Drop, Vault and Climb).")
+    Check(sw22.Contains("(Walk, Drop, Vault, Climb and Jump).\" + WhyNotSwept(filter)") && !sw22.Contains("(Walk and Drop only)"),
         "RC170g: the no-match message names the swept classes (it said Walk and Drop only) and the reason per asked number");
     string rt22 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt22.Contains("LinkIdRegistry") && !rt22.Contains("LinkIdStore") && !rt22.Contains("NotSweptReason"),
@@ -2690,6 +2697,154 @@ float vaultSimWorst = 0f;
         "RC170j: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 26. RC171 Jump executor (docs/CoreV2-JumpContract_zh-TW.md). The legacy native Jump: run along the line into the
+//     learned takeoff point (RawStart) in the demonstrated gait, MovementContext.TryJump once inside the takeoff
+//     window (forward -clamp(speed x 0.10, 0.10, 0.42) .. +0.16 m, lateral 0.36 m, facing dot 0.955, heading dot
+//     0.94, 1.10 m/s, grounded, CanJump, Run / Sprint - Sprint for a Sprint-demonstrated jump), EFT's Jump state within
+//     0.65 s. EFT keeps the takeoff direction in the air; the input only keeps its speed (AIR_CONTROL_SAME_DIR).
+// =====================================================================================================
+{
+    // 26.1 the takeoff window, every rule at its boundary
+    Check(Math.Abs(JumpPolicy.TakeoffLead(0f) - 0.10f) < Eps && Math.Abs(JumpPolicy.TakeoffLead(2.9f) - 0.29f) < Eps &&
+          Math.Abs(JumpPolicy.TakeoffLead(5.4f) - 0.42f) < Eps && Math.Abs(JumpPolicy.TakeoffLead(float.NaN) - 0.10f) < Eps && Math.Abs(JumpPolicy.TakeoffLead(-3f) - 0.10f) < Eps,
+        "RC171: the takeoff may come clamp(speed x 0.10 s, 0.10, 0.42) m before the raw start (legacy V4.49 physical trigger horizon)");
+    var ok26 = new JumpPolicy.Takeoff { Forward = 0f, Lateral = 0.1f, FacingDot = 0.99f, HeadingDot = 0.99f, Speed = 3f, Grounded = true, CanJump = true, RunState = true };
+    JumpPolicy.Takeoff W(Func<JumpPolicy.Takeoff, JumpPolicy.Takeoff> f) => f(ok26);
+    Check(JumpPolicy.Block(false, ok26) == null, "RC171: a centred, aligned, moving Run body at the raw start may jump");
+    Check(JumpPolicy.Block(false, W(t => { t.Forward = 0.16f; return t; })) == null && JumpPolicy.Block(false, W(t => { t.Forward = 0.161f; return t; })) == "overshot" &&
+          JumpPolicy.Block(false, W(t => { t.Forward = -0.30f; return t; })) == null && JumpPolicy.Block(false, W(t => { t.Forward = -0.301f; return t; })) == "early",
+        "RC171: forward window: at most 0.16 m past the raw start, not earlier than the speed lead (0.30 m at 3 m/s)");
+    Check(JumpPolicy.Block(false, W(t => { t.Lateral = 0.36f; return t; })) == null && JumpPolicy.Block(false, W(t => { t.Lateral = 0.361f; return t; })) == "lateral" &&
+          JumpPolicy.Block(false, W(t => { t.Lateral = float.NaN; return t; })) == "lateral",
+        "RC171: lateral within 0.36 m of the jump line");
+    Check(JumpPolicy.Block(false, W(t => { t.FacingDot = 0.955f; return t; })) == null && JumpPolicy.Block(false, W(t => { t.FacingDot = 0.954f; return t; })) == "facing" &&
+          JumpPolicy.Block(false, W(t => { t.HeadingDot = 0.94f; return t; })) == null && JumpPolicy.Block(false, W(t => { t.HeadingDot = 0.939f; return t; })) == "heading",
+        "RC171: body facing within dot 0.955 and movement heading within dot 0.94 of the jump direction");
+    Check(JumpPolicy.Block(false, W(t => { t.Speed = 1.10f; return t; })) == null && JumpPolicy.Block(false, W(t => { t.Speed = 1.09f; return t; })) == "speed",
+        "RC171: at least 1.10 m/s (legacy RollingTraversalMinSpeed; the player's demonstrated speed is no threshold, V4.14)");
+    Check(JumpPolicy.Block(false, W(t => { t.Grounded = false; return t; })) == "airborne" && JumpPolicy.Block(false, W(t => { t.Transition = true; return t; })) == "transition" &&
+          JumpPolicy.Block(false, W(t => { t.CanJump = false; return t; })) == "canJump",
+        "RC171: grounded, not in Transition, CanJump");
+    Check(JumpPolicy.Block(false, W(t => { t.RunState = false; t.SprintState = true; return t; })) == null &&
+          JumpPolicy.Block(true, W(t => { t.RunState = true; t.SprintState = false; return t; })) == "gait" &&
+          JumpPolicy.Block(true, W(t => { t.RunState = false; t.SprintState = true; return t; })) == null &&
+          JumpPolicy.Block(false, W(t => { t.RunState = false; t.SprintState = false; return t; })) == "gait",
+        "RC171: a Run jump takes off from Run or Sprint; a Sprint-demonstrated jump only from Sprint");
+
+    // 26.2 run-up, lead-in, corrections, after the takeoff
+    Check(JumpPolicy.Overshot(0.161f) && !JumpPolicy.Overshot(0.16f), "RC171: past the takeoff point by more than 0.16 m without jumping: missed (back to the run-up point)");
+    Check(JumpPolicy.RunUpMetres(false) == 1.6f && JumpPolicy.RunUpMetres(true) == 2.4f &&
+          JumpPolicy.NeedsLeadIn(-1.0f, 0f, false) && !JumpPolicy.NeedsLeadIn(-1.2f, 0f, false) && JumpPolicy.NeedsLeadIn(-1.9f, 0f, true) && !JumpPolicy.NeedsLeadIn(-2.0f, 0f, true) &&
+          JumpPolicy.NeedsLeadIn(-3f, 0.51f, false) && !JumpPolicy.NeedsLeadIn(-3f, -0.5f, false) && JumpPolicy.NeedsLeadIn(0.5f, 0f, false),
+        "RC171: walk back to the run-up point (Run 1.6 m, Sprint 2.4 m) when closer than 0.4 m short of it, past the takeoff point or 0.5 m off the line");
+    Check(Math.Abs(JumpPolicy.EntryBudget(2.4f) - 7.4f) < Eps && Math.Abs(JumpPolicy.EntryBudget(float.NaN) - 5f) < Eps && JumpPolicy.MaxCorrections == 2,
+        "RC171: the takeoff must come within 5 s plus the walk back; two corrections at most");
+    Check(JumpPolicy.AfterTrigger(0.1f, true, true) == "started" && JumpPolicy.AfterTrigger(0.1f, false, false) == "started" &&
+          JumpPolicy.AfterTrigger(0.65f, false, true) == null && JumpPolicy.AfterTrigger(0.651f, false, true) == "jumpNoState",
+        "RC171: after TryJump, EFT's Jump state or the body off the ground within 0.65 s (legacy ProbeJumpStateEnterTimeout), else jumpNoState");
+    Check(JumpPolicy.Landed(2.1f, 4f, 0f, 0f, 0f) == null && JumpPolicy.Landed(1.99f, 4f, 0f, 0f, 0f) == "jumpLandedShort" &&
+          JumpPolicy.Landed(3f, 4f, -1.01f, 0f, 0.2f) == "jumpFellShort" && JumpPolicy.Landed(3f, 4f, -0.99f, 0f, 0.2f) == null &&
+          JumpPolicy.Landed(3f, 4f, -1.5f, -0.6f, 0.5f) == null && JumpPolicy.Landed(float.NaN, 4f, 0f, 0f, 0f) == "jumpLandedShort",
+        "RC171: a stable landing more than 1 m below the landing and settle points fell short; less than half the jump forward did not get across");
+    Check(JumpPolicy.Settled(0.6f, 1f) && !JumpPolicy.Settled(0.61f, 0f) && !JumpPolicy.Settled(0.2f, 1.01f), "RC171: settled within 0.6 m and 1 m of height of the settle point");
+    Check(JumpPolicy.IsNoAttempt("jumpEntryNotAcquired") && JumpPolicy.IsNoAttempt("jumpTakeoffMissed") && JumpPolicy.IsNoAttempt("jumpCannotSprint") &&
+          JumpPolicy.IsNoAttempt("jumpBodyBusy") && JumpPolicy.IsNoAttempt("jumpRefused:stamina") && JumpPolicy.IsNoAttempt("jumpDataMissing") &&
+          !JumpPolicy.IsNoAttempt("jumpNoState") && !JumpPolicy.IsNoAttempt("jumpFellShort") && !JumpPolicy.IsNoAttempt("jumpLandedShort") &&
+          !JumpPolicy.IsNoAttempt("airborneTimeout") && !JumpPolicy.IsNoAttempt(null),
+        "RC171: a jump that never left the ground is no attempt (entry steps); EFT not taking it, falling short and the landing are attempts");
+
+    // 26.3 the arbiter's causes
+    Check(FailureLadder.CauseOf("jumpEntryNotAcquired") == FailureCause.EntryInvalid && FailureLadder.CauseOf("jumpTakeoffMissed") == FailureCause.EntryInvalid &&
+          FailureLadder.CauseOf("jumpCannotSprint") == FailureCause.ExecutorRefusedBegin && FailureLadder.CauseOf("jumpDataMissing") == FailureCause.ExecutorRefusedBegin &&
+          FailureLadder.CauseOf("jumpNoState") == FailureCause.EngineRejected && FailureLadder.CauseOf("jumpRefused:stamina") == FailureCause.EngineRejected &&
+          FailureLadder.CauseOf("jumpRefused:condition") == FailureCause.EngineRejected &&
+          FailureLadder.CauseOf("jumpFellShort") == FailureCause.FellShort && FailureLadder.CauseOf("jumpLandedShort") == FailureCause.FellShort,
+        "RC171: Jump failures map to the arbiter's causes (entry invalid, refused begin, engine rejected - one retry, fell short)");
+
+    // 26.4 simulated run-ups (G8): every takeoff that can be reached is reached before the body overshoots, at 20 / 30
+    //      / 60 / 144 fps, Run 2.9 m/s and Sprint 5.4 m/s (the Customs demonstrations), from 3 m back on the line.
+    int runs26 = 0;
+    foreach (float fps in new[] { 20f, 30f, 60f, 144f })
+        foreach (float v in new[] { 1.2f, 2.9f, 5.4f })
+            foreach (float start in new[] { -3f, -2.4f, -1.63f })
+            {
+                float dt = 1f / fps, x = start;
+                string first = null;
+                int frames = 0;
+                while (x < 1f && frames < 1000)
+                {
+                    var t = new JumpPolicy.Takeoff { Forward = x, Lateral = 0.05f, FacingDot = 0.999f, HeadingDot = 0.999f, Speed = v, Grounded = true, CanJump = true, SprintState = v > 4f, RunState = v <= 4f };
+                    string b = JumpPolicy.Block(v > 4f, t);
+                    if (b == null) { first = "jump"; break; }
+                    if (JumpPolicy.Overshot(x)) { first = "overshot"; break; }
+                    x += v * dt; frames++;
+                }
+                Must(first == "jump", () => "RC171 sim: no takeoff at " + fps + " fps, " + v + " m/s from " + start + " (" + first + ")");
+                Must(x >= -JumpPolicy.TakeoffLead(v) - 1e-4f && x <= JumpPolicy.MaxOvershoot + 1e-4f, () => "RC171 sim: takeoff outside the window at " + fps + " fps");
+                runs26++;
+            }
+    Check(runs26 == 36, "RC171: simulated run-ups at 20 / 30 / 60 / 144 fps and 1.2 / 2.9 / 5.4 m/s all take off inside the window (never step over it)");
+
+    // 26.5 importer and publish gate
+    string jrec(string mode, string extra) => "{\"Kind\":\"Jump\",\"HasSettledStart\":true,\"HasSettledEnd\":true," +
+        "\"SettledStart\":{\"x\":573.54,\"y\":1.35,\"z\":-35.0},\"SettledEnd\":{\"x\":573.03,\"y\":1.13,\"z\":-40.07}," + extra +
+        "\"ApproachMode\":\"" + mode + "\",\"ApproachSpeed\":3.579201,\"ApproachDirection\":{\"x\":-0.1,\"y\":0.0,\"z\":-0.99}," +
+        "\"NativeSuccessCount\":13,\"FailedExecutions\":0,\"TraversalDuration\":1.4,\"Disabled\":false}";
+    string raw26 = "\"RawStart\":{\"x\":573.54,\"y\":1.33,\"z\":-35.03},\"RawEnd\":{\"x\":573.08,\"y\":1.07,\"z\":-39.55},";
+    ImportResult jir = LegacyLearningImporter.Import("{\"Links\":[" + string.Join(",", new[] { jrec("Run", raw26), jrec("Sprint", raw26), jrec("Walk", raw26), jrec("Run", "") }) + "]}");
+    JumpData jd = jir.Edges[0].Jump;
+    Check(jir.Imported == 4 && jir.ImportedJumps == 3 && jd != null && !jd.Sprint && jd.ApproachMode == "Run" && Math.Abs(jd.ApproachSpeed - 3.5792f) < 1e-3f &&
+          Math.Abs(jd.RawStart.Z + 35.03f) < 1e-3f && Math.Abs(jd.RawEnd.Z + 39.55f) < 1e-3f && jir.Edges[1].Jump.Sprint && jir.Edges[2].Jump.ApproachMode == "Run" &&
+          jir.Edges[3].Jump == null && jir.Edges.All(e => e.Vault == null && e.Lane == null),
+        "RC171: the importer reads a Jump record's RawStart / RawEnd and gait (Walk or missing jumps from Run); no raw points, no jump data");
+    Check(PublishPolicy.Eligibility(jir.Edges[0]) == null && PublishPolicy.Eligibility(jir.Edges[3]) == "jumpDataMissing",
+        "RC171: a Jump link is published only with its takeoff and landing points");
+
+    // 26.6 the agent, the state machine, the sweep
+    float jb = AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Jump, 1.4f, 7f, 0f);
+    Check(jb >= 8f && jb <= 18f && AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Jump, 0.3f, 1f, 0f) >= 8f,
+        "RC171: Jump Execute budget = the takeoff, the jump, the landing window and the walk to settle, within 8 - 18 s");
+    Check(LinkSweepPolicy.Executable(3) && LinkSweepPolicy.ParseFilter("jump").ClassMask == (1 << 3) &&
+          LinkSweepPolicy.HoldsNeighbour(3, 3, 3f, 3f, 0.9f) && !LinkSweepPolicy.HoldsNeighbour(3, 3, 3f, 3f, -0.9f) && !LinkSweepPolicy.HoldsNeighbour(3, 3, 6.1f, 3f, 0.9f),
+        "RC171: Jump links are swept ('jump' filter); the parallel Jump links crossing the same way within 6 m are held");
+    string ah26 = Read("CoreV2", "Agent", "AgentHost.cs");
+    string aj26 = Read("CoreV2", "Agent", "AgentJump.cs");
+    string md26 = Read("CoreV2", "Agent", "MotionDriver.cs");
+    string jx26 = Read("CoreV2", "Agent", "JumpExecutor.cs");
+    Check(ah26.Contains("if (now >= CooldownUntil[(int)EdgeClass.Jump]) mask |= 1 << (int)EdgeClass.Jump;") &&
+          ah26.Contains("status = TickJump(player, now, out dir);") && ah26.Contains("else if (edgeClass == EdgeClass.Jump) jump.Begin(edge, staging, settle, Bot.GetPlayer, now);") &&
+          ah26.Contains("!(edgeClass == EdgeClass.Jump && jump.Started)"),
+        "RC171: Jump is a usable class (unless cooling down), its executor runs in Execute, and no forced test failure fires once the body left the ground");
+    string tj = Method(md26, "internal static bool TryJump(in MotionLease lease, out string refused)");
+    Check(tj.IndexOf("!player.Physical.CanJump") > 0 && tj.IndexOf("!mc.CanJump") > tj.IndexOf("!player.Physical.CanJump") &&
+          tj.IndexOf("mc.TryJump();") > tj.IndexOf("!mc.CanJump") && tj.Contains("JumpRefusals++"),
+        "RC171: MotionDriver.TryJump reads EFT's own gates (stamina, body condition) first, so a refusal is reported, then calls MovementContext.TryJump");
+    int tryJumps = Directory.GetFiles(Path.Combine(src, "CoreV2"), "*.cs", SearchOption.AllDirectories).Sum(f => Regex.Matches(File.ReadAllText(f), @"\.TryJump\(\)").Count);
+    Check(tryJumps == 1 && aj26.Contains("MotionDriver.TryJump(lease, out string refused)") && !jx26.Contains("TryJump()"),
+        "RC171: one TryJump call site in Core v2 (MotionDriver), asked for by the agent, never by the executor");
+    string tick26 = Method(aj26, "private ExecutorStatus TickJump(Player player, float now, out Vector3 dir)");
+    Check(tick26.IndexOf("MotionDriver.Move(lease, jump.Direction, JumpPolicy.RunSpeed, JumpPolicy.RunSpeed);") < tick26.IndexOf("MotionDriver.TryJump(lease") &&
+          tick26.Contains("if (jump.WantsSprint) MotionDriver.RequestSprint(lease);") && tick26.Contains("MotionDriver.ReleaseSprint(lease)"),
+        "RC171: the run-up input of the takeoff frame is written before TryJump (EFT's Jump state reads the movement at its entry); sprint asked for a Sprint jump, released otherwise");
+    string jtick = Method(jx26, "internal ExecutorStatus Tick(BotOwner bot, Player player, float now, bool blockedByBody, out Vector3 direction)");
+    Check(jtick.Contains("case JumpPhase.Airborne:") && jtick.Substring(jtick.IndexOf("case JumpPhase.Airborne:")).Contains("direction = dir;") &&
+          jtick.Contains("string busy = VaultClimbExecutor.BodyBusy(bot, player);") && jtick.Contains("if (++Corrections > JumpPolicy.MaxCorrections) return Fail(\"jumpTakeoffMissed\""),
+        "RC171: forward input along the jump direction in the air (as the player held forward), the legacy body gates before the takeoff, two corrections");
+    Check(Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("!(edgeClass == EdgeClass.Jump && JumpPolicy.IsNoAttempt(reason))") &&
+          Read("CoreV2", "Agent", "AgentRecovery.cs").Contains("jump = inside && edgeClass == EdgeClass.Jump ? JumpTrace() : null,") &&
+          ah26.Contains("jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,") && ah26.Contains("jump = edgeClass == EdgeClass.Jump ? JumpBegin() : null,") &&
+          ah26.Contains("jumps = new { crossed = JumpsCrossed, takeoffs = JumpTakeoffs, entryFailures = JumpEntryFailures, noState = JumpNoState, fellShort = JumpFellShort,") &&
+          aj26.Contains("\"v2.agent.jump\""),
+        "RC171: telemetry (G6) - v2.agent.jump at the takeoff, the jump trace on crossing / result / failure, the summary's jumps");
+    string rt26 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!Regex.IsMatch(rt26, @"\bJumpExecutor\b") && !rt26.Contains("JumpPolicy.") && !rt26.Contains("MotionDriver.RequestSprint") && !rt26.Contains("CoreV2.Agent.Jump"),
+        "RC171: no feature logic in FollowerTraversalTestRuntime");
+    Check(Read("CoreV2", "Knowledge", "TraversalGraph.cs").Contains("if (e.Class == EdgeClass.Jump && e.Jump == null) return \"jumpDataMissing\";") &&
+          File.Exists(Path.Combine(src, "..", "..", "docs", "CoreV2-JumpContract_zh-TW.md")),
+        "RC171: G4 - the legacy Jump contract table exists before the executor");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -2697,6 +2852,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails)"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry)"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

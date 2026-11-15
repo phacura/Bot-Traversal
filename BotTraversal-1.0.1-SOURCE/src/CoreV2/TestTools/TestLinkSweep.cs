@@ -77,7 +77,7 @@ namespace BotTraversal.CoreV2.TestTools
                 if (!LinkSweepPolicy.Executable((int)e.Class)) { string k = e.Class.ToString(); skipped[k] = skipped.TryGetValue(k, out int n) ? n + 1 : 1; continue; }
                 ids.Add(e);
             }
-            if (ids.Count == 0) { TestToolsHost.Notify("Sweep: no testable link matches '" + filter.Text + "' (Walk, Drop, Vault and Climb)." + WhyNotSwept(filter), true); return; }
+            if (ids.Count == 0) { TestToolsHost.Notify("Sweep: no testable link matches '" + filter.Text + "' (Walk, Drop, Vault, Climb and Jump)." + WhyNotSwept(filter), true); return; }
             var xs = new float[ids.Count]; var zs = new float[ids.Count];
             for (int i = 0; i < ids.Count; i++) { xs[i] = ids[i].StagingIn.X; zs[i] = ids[i].StagingIn.Z; }
             int[] order = LinkSweepPolicy.OrderNearest(xs, zs, at.x, at.z);
@@ -202,7 +202,7 @@ namespace BotTraversal.CoreV2.TestTools
         private static readonly List<TraversalEdge> HoldScratch = new List<TraversalEdge>();
         internal static int AttemptsWithHolds, HeldTotal;
 
-        /// <summary>RC170f: hold the parallel Vault / Climb neighbours of the link under test (LinkSweepPolicy.HoldsNeighbour).</summary>
+        /// <summary>RC170f: hold the parallel Vault / Climb neighbours of the link under test (RC171: Jump too; LinkSweepPolicy.HoldsNeighbour).</summary>
         private static void HoldNeighbours(TraversalEdge edge)
         {
             ReleaseHolds("nextAttempt");

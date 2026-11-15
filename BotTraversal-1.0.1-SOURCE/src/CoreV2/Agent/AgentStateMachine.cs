@@ -183,7 +183,9 @@ namespace BotTraversal.CoreV2.Agent
                     // (2 x learned + 1 s), landing and the walk to the settle point; the executor's own limits end it first.
                     if (edgeClass == EdgeClass.VaultClimb)
                         return Clamp(VaultClimbPolicy.EntryBudget(VaultClimbPolicy.LeadInMetres + 1.5f) + learned * 2f + 1f + VaultClimbPolicy.LandingMaxSeconds + len / 1.0f, 8f, 18f);
-                    return Clamp(learned * 2f + 2f, 3f, 12f);   // Jump (RC171)
+                    // RC171: Jump = reaching the takeoff (5 s plus the walk back to the run-up point), the jump (2 x learned + 1 s),
+                    // the landing window and the walk to the settle point; the executor's own limits end it first.
+                    return Clamp(JumpPolicy.EntryBudget(JumpPolicy.RunUpSprintMetres + 1.5f) + learned * 2f + 1f + JumpPolicy.LandingMaxSeconds + len / 1.0f, 8f, 18f);
                 case AgentState.Exit: return 1.0f;
                 case AgentState.Rejoin: return 1.0f;
                 case AgentState.Recover: return Arbitration.FailureLadder.GuaranteeSeconds;

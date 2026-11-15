@@ -1,0 +1,76 @@
+#nullable disable
+using System;
+using EFT;
+using UnityEngine;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Agent
+{
+    /// <summary>
+    /// RC171: the agent's side of a Jump crossing. The executor decides; this keeps the gait (sprint asked for during a
+    /// Sprint-demonstrated run-up, released otherwise), calls EFT's TryJump once through MotionDriver when the executor
+    /// asks for it, and writes the G6 trace (v2.agent.jump, and the "jump" field of v2.agent.crossing / result / failure).
+    /// </summary>
+    internal sealed partial class TraversalAgent
+    {
+        private readonly JumpExecutor jump = new JumpExecutor();
+
+        private ExecutorStatus TickJump(Player player, float now, out Vector3 dir)
+        {
+            ExecutorStatus status = jump.Tick(Bot, player, now, blockedNow, out dir);
+            if (status != ExecutorStatus.Running) return status;
+            // contract: a Sprint jump runs up sprinting; a Run jump (and the walk back to the run-up point) does not
+            if (jump.WantsSprint) MotionDriver.RequestSprint(lease);
+            else if (jump.Phase == JumpPhase.LeadIn || jump.Phase == JumpPhase.RunUp) MotionDriver.ReleaseSprint(lease);
+            if (jump.JumpNow)
+            {
+                // the run-up input of this frame goes first: EFT's Jump state reads the movement at its entry
+                MotionDriver.Move(lease, jump.Direction, JumpPolicy.RunSpeed, JumpPolicy.RunSpeed);
+                bool called = MotionDriver.TryJump(lease, out string refused);
+                jump.Takeoff(called, refused, now);
+                if (called) AgentHost.JumpTakeoffs++;
+                Runtime.WriteDiagnosticsV2Event("v2.agent.jump", Bot, new
+                {
+                    edgeId = EdgeId, kind = edge?.Kind.ToString(), ok = called, refused,
+                    gait = jump.Sprint ? "Sprint" : "Run", takeoff = TakeoffSample(), corrections = jump.Corrections, blocks = jump.Blocks,
+                    demonstrated = edge?.Jump == null ? null : new { mode = edge.Jump.ApproachMode, speed = Math.Round(edge.Jump.ApproachSpeed, 2) },
+                    span = Math.Round(jump.Span, 2), body = Body()
+                });
+                if (!called) return ExecutorStatus.Failed;
+            }
+            return status;
+        }
+
+        private object TakeoffSample() => new
+        {
+            distance = Math.Round(jump.AtDistance, 2), forward = Math.Round(jump.AtForward, 2), lateral = Math.Round(jump.AtLateral, 2),
+            facing = Math.Round(jump.AtFacing, 3), heading = Math.Round(jump.AtHeading, 3), speed = Math.Round(jump.AtSpeed, 2),
+            lead = Math.Round(jump.AtLead, 2), state = jump.AtState, sprinting = jump.AtSprinting
+        };
+
+        /// <summary>RC171: v2.agent.crossing "jump": the data the executor starts from.</summary>
+        private object JumpBegin()
+        {
+            var d = edge?.Jump;
+            return new
+            {
+                gait = d?.ApproachMode, demonstratedSpeed = d == null ? 0 : Math.Round(d.ApproachSpeed, 2), phase = jump.Phase.ToString(), refused = jump.FailureReason,
+                rawStart = d == null ? null : V(new Vector3(d.RawStart.X, d.RawStart.Y, d.RawStart.Z)),
+                rawEnd = d == null ? null : V(new Vector3(d.RawEnd.X, d.RawEnd.Y, d.RawEnd.Z)),
+                span = Math.Round(jump.Span, 2), forward = Math.Round(jump.Forward, 2), lateral = Math.Round(jump.Lateral, 2)
+            };
+        }
+
+        /// <summary>RC171: v2.agent.result / failure "jump" (G6: where it stopped and why).</summary>
+        private object JumpTrace() => new
+        {
+            gait = jump.Sprint ? "Sprint" : "Run", phase = jump.Phase.ToString(), triggered = jump.Triggered, started = jump.Started, sawState = jump.SawJumpState,
+            stateLatency = Math.Round(jump.StateLatency, 2), corrections = jump.Corrections, takeoffBlock = jump.TakeoffBlock, blocks = jump.Blocks,
+            forward = Math.Round(jump.Forward, 2), lateral = Math.Round(jump.Lateral, 2), refused = jump.Refused,
+            takeoff = jump.Triggered ? TakeoffSample() : null, sprintSeconds = Math.Round(jump.SprintSeconds, 2),
+            air = Math.Round(jump.AirSeconds, 2), maxHeight = Math.Round(jump.MaxHeight, 2), span = Math.Round(jump.Span, 2),
+            landForward = Math.Round(jump.LandForward, 2), landDrop = Math.Round(jump.LandDrop, 2), toSettle = Math.Round(jump.LandToSettle, 2),
+            unsteady = jump.LandingUnsteady, completion = jump.Completion, facing = FacingTrace()
+        };
+    }
+}

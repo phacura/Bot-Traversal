@@ -923,6 +923,7 @@ def agents_section(events, w, out):
     rc170h_section(events, w, out)
     rc170i_section(events, w, out)
     rc170j_section(events, w, out)
+    rc171_section(events, w, out)
     w('')
 
 
@@ -1507,23 +1508,18 @@ def rc170i_section(events, w, out):
     verdicts = collections.Counter()
     for d in tagged[:15]:
         i = d.get('interaction') or {}
-        hand = float(i.get('handMax') or 0)
-        if i.get('simplified'):
-            v = 'simplified skeleton (no hand progress)'
-        elif hand > 0.5:
-            v = 'hands moved (taken directly)' if i.get('forced') else 'hands moved'
-        else:
-            v = 'no hands (LayHand fallback)'
+        v = _door_hand_verdict(i)
         verdicts[v] += 1
         w('- #%s: %s; gate at request sprint %s idle %s (waited %s s); LayHand at %s s sprint %s idle %s; hand max %s from %s s; leaf moved at %s s; sprint frames %s; re-armed %s' % (
             d.get('edgeId'), v, i.get('sprintAtOpen'), i.get('weaponIdleAtOpen'), i.get('handsWaited'), i.get('layHandAt'), i.get('sprintAtLayHand'),
             i.get('weaponIdleAtLayHand'), i.get('handMax'), i.get('handStartAt'), i.get('swingAt'), i.get('sprintFrames'), i.get('rearmed')))
     for d in tagged[15:]:
-        i = d.get('interaction') or {}
-        verdicts['simplified skeleton (no hand progress)' if i.get('simplified') else 'hands moved' if float(i.get('handMax') or 0) > 0.5 else 'no hands (LayHand fallback)'] += 1
+        verdicts[_door_hand_verdict(d.get('interaction') or {})] += 1
     if tagged:
         w('- Door interactions %d: %s' % (len(tagged), ', '.join('%s %d' % kv for kv in verdicts.most_common())))
-    res.update({'interactions': len(tagged), 'handsMoved': verdicts['hands moved'], 'noHands': verdicts['no hands (LayHand fallback)'],
+    res.update({'interactions': len(tagged), 'handsMoved': verdicts['hands moved'] + verdicts['hands moved (taken directly)'],
+                'handsTakenDirectly': verdicts['hands moved (taken directly)'] + verdicts[_DIRECT_NO_PROGRESS],
+                'noHands': verdicts['no hands (LayHand fallback)'],
                 'simplified': verdicts['simplified skeleton (no hand progress)'],
                 'rearmed': sum(1 for d in tagged if (d.get('interaction') or {}).get('rearmed'))})
     if summaries:
@@ -1533,6 +1529,23 @@ def rc170i_section(events, w, out):
                 dr.get('handsWaits'), dr.get('handRearms'), dr.get('sprintKeptOff')))
             res.update({'handsWaits': dr.get('handsWaits'), 'handRearms': dr.get('handRearms'), 'sprintKeptOff': dr.get('sprintKeptOff')})
     out['rc170i'] = res
+
+
+_DIRECT_NO_PROGRESS = 'hands taken directly (bot animator reports no hand progress)'
+
+
+def _door_hand_verdict(i):
+    """RC171: the door-hand verdict of one interaction. A bot's hands animator (UnityAnimatorWrapper) reports no hand
+    progress, so after RC170j's direct hand steps (forced) the hand max stays 0 while the hands do move (the user saw
+    them in raid 20261115-224138); that is not the LayHand fallback."""
+    hand = float(i.get('handMax') or 0)
+    if i.get('simplified'):
+        return 'simplified skeleton (no hand progress)'
+    if hand > 0.5:
+        return 'hands moved (taken directly)' if i.get('forced') else 'hands moved'
+    if i.get('forced') and not i.get('forceError'):
+        return _DIRECT_NO_PROGRESS
+    return 'no hands (LayHand fallback)'
 
 
 def rc170j_section(events, w, out):
@@ -1572,6 +1585,75 @@ def rc170j_section(events, w, out):
             w('- Summary doors: hands taken directly %s, faults %s' % (dr.get('handForces'), dr.get('handForceFaults')))
             res.update({'handForces': dr.get('handForces'), 'handForceFaults': dr.get('handForceFaults')})
     out['rc170j'] = res
+
+
+def rc171_section(events, w, out):
+    """RC171: the Jump executor - takeoffs (v2.agent.jump), crossings and failures per link (G1), where a failed
+    jump stopped (phase, the takeoff rule that blocked it, landing), and the summary's jumps."""
+    def is_jump(p):
+        return (p.get('cls') == 'Jump') or (p.get('kind') == 'Jump')
+    takeoffs = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.jump']
+    cross = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.crossing' and is_jump(e['payload'] or {})]
+    results = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.result' and is_jump(e['payload'] or {})]
+    fails = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.failure' and is_jump(e['payload'] or {})]
+    summaries = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = (summaries[-1].get('jumps') or {}) if summaries else {}
+    if not (takeoffs or cross or results or fails or last):
+        return
+    w('')
+    w('### RC171: Jump executor')
+    res = {}
+    per = collections.defaultdict(lambda: {'takeovers': 0, 'crossed': 0, 'partial': 0, 'failed': 0})
+    for c in cross:
+        per[c.get('edgeId')]['takeovers'] += 1
+    for r in results:
+        o = r.get('outcome')
+        if o in ('crossed', 'partial', 'failed'):
+            per[r.get('edgeId')][o] += 1
+    crossed = sum(v['crossed'] for v in per.values())
+    partial = sum(v['partial'] for v in per.values())
+    failed_results = sum(v['failed'] for v in per.values())
+    attempted = sum(1 for f in fails if f.get('failure') == 'Attempted')
+    no_attempt = sum(1 for f in fails if f.get('failure') == 'NoAttempt')
+    ok_takeoffs = [t for t in takeoffs if t.get('ok')]
+    w('- Jump takeovers %d, takeoffs %d (refused %d), crossed %d + partial %d, failures %d (attempted %d, no takeoff %d), links given up %d' % (
+        len(cross), len(ok_takeoffs), len(takeoffs) - len(ok_takeoffs), crossed, partial, len(fails), attempted, no_attempt, failed_results))
+    tried = crossed + partial + attempted
+    if tried:
+        w('- Success of attempted jumps: %d / %d = %.0f%% (target >= 90%%, >= 15 jumps)' % (crossed + partial, tried, 100.0 * (crossed + partial) / tried))
+    for eid in sorted(per, key=lambda k: (k is None, k if isinstance(k, int) else 0)):
+        v = per[eid]
+        w('  - #%s: takeovers %d, crossed %d, partial %d, given up %d' % (eid, v['takeovers'], v['crossed'], v['partial'], v['failed']))
+    for t in takeoffs[:12]:
+        s = t.get('takeoff') or {}
+        w('- takeoff #%s %s: ok %s%s; forward %s lateral %s (lead %s), facing %s heading %s, speed %s m/s in %s (demonstrated %s), corrections %s' % (
+            t.get('edgeId'), t.get('gait'), t.get('ok'), (' refused ' + str(t.get('refused'))) if t.get('refused') else '',
+            s.get('forward'), s.get('lateral'), s.get('lead'), s.get('facing'), s.get('heading'), s.get('speed'), s.get('state'),
+            (t.get('demonstrated') or {}).get('speed'), t.get('corrections')))
+    reasons = collections.Counter(f.get('reason') for f in fails)
+    if reasons:
+        w('- Failure reasons: %s' % ', '.join('`%s` %d' % kv for kv in reasons.most_common(8)))
+    blocks = collections.Counter()
+    for f in fails:
+        j = f.get('jump') or {}
+        for k, n in (j.get('blocks') or {}).items():
+            blocks[k] += n
+        w('  - #%s %s (%s): phase %s, takeoff block `%s`, corrections %s, air %s s, max height %s, landed %s of %s m forward, drop %s, to settle %s' % (
+            f.get('edgeId'), f.get('reason'), f.get('failure'), j.get('phase'), j.get('takeoffBlock'), j.get('corrections'), j.get('air'),
+            j.get('maxHeight'), j.get('landForward'), j.get('span'), j.get('landDrop'), j.get('toSettle')))
+    if blocks:
+        w('- Takeoff rules that held the body (frames): %s' % ', '.join('`%s` %d' % kv for kv in blocks.most_common(8)))
+    airs = [float((r.get('jump') or {}).get('air') or 0) for r in results if r.get('outcome') == 'crossed' and r.get('jump')]
+    if airs:
+        airs.sort()
+        w('- Crossed jumps: air time median %.2f s (max %.2f), state latency %s' % (airs[len(airs) // 2], airs[-1],
+            ', '.join(str((r.get('jump') or {}).get('stateLatency')) for r in results if r.get('outcome') == 'crossed')[:120]))
+    if last:
+        w('- Summary jumps: %s' % ', '.join('%s %s' % kv for kv in last.items()))
+    res.update({'takeovers': len(cross), 'takeoffs': len(ok_takeoffs), 'crossed': crossed, 'partial': partial, 'failures': len(fails),
+                'attempted': attempted, 'noAttempt': no_attempt, 'reasons': dict(reasons.most_common(8)),
+                'perLink': {str(k): v for k, v in per.items()}, 'summary': last})
+    out['rc171'] = res
 
 
 def _planar(a, b):

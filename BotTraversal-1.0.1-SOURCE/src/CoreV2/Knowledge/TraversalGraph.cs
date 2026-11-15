@@ -40,6 +40,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public string Chain;        // RC169e: "walk+drop" for a WalkThrough record joined to the DropDown record after it
         public List<V3> Lane;       // RC169f: Walk class: entry, the recorded lane points, exit (WalkLane.Build); null otherwise
         public VaultData Vault;     // RC170: VaultClimb class: what the native action needs (null when the record has none)
+        public JumpData Jump;       // RC171: Jump class: the takeoff and landing points and the demonstrated gait (null when the record has none)
 
         // RC170e learning hygiene (LearningHygiene): what the record says about itself and what the evidence says
         public V3 Approach = new V3(float.NaN, float.NaN, float.NaN);
@@ -75,6 +76,19 @@ namespace BotTraversal.CoreV2.Knowledge
         public bool Climb => Strategy == "Climb";
     }
 
+    /// <summary>
+    /// RC171: the native Jump data of one record (docs/CoreV2-JumpContract_zh-TW.md section 2): where the player pressed
+    /// jump (RawStart), where the body touched down (RawEnd), and the demonstrated gait (ApproachMode Run / Sprint) and
+    /// speed (logged only: the player's speed is no threshold for a bot, legacy V4.14).
+    /// </summary>
+    internal sealed class JumpData
+    {
+        public V3 RawStart, RawEnd;
+        public string ApproachMode;
+        public float ApproachSpeed;
+        public bool Sprint => ApproachMode == "Sprint";
+    }
+
     internal struct ImportResult
     {
         public List<TraversalEdge> Edges;
@@ -83,6 +97,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public int ImportedChains;         // RC169e: part of Imported
         public int ImportedLanes;          // RC169f: Walk edges whose lane has more than its two ends
         public int ImportedVaults;         // RC170: VaultClimb edges with native parameters
+        public int ImportedJumps;          // RC171: Jump edges with takeoff and landing points
     }
 
     /// <summary>
@@ -130,10 +145,12 @@ namespace BotTraversal.CoreV2.Knowledge
                     Disabled = false,
                     Lane = LaneOf(link, kind, entry, exit),
                     Vault = VaultOf(link, kind),
+                    Jump = JumpOf(link, kind),   // RC171
                     Approach = approach, PlayerValidated = MiniJson.Bool(link, "PlayerValidated", true), ObstacleName = ObstacleNameOf(link)   // RC170e
                 });
                 if (WalkLane.HasShape(result.Edges[result.Edges.Count - 1].Lane)) result.ImportedLanes++;
                 if (result.Edges[result.Edges.Count - 1].Vault != null) result.ImportedVaults++;
+                if (result.Edges[result.Edges.Count - 1].Jump != null) result.ImportedJumps++;   // RC171
                 result.Imported++;
             }
             // RC169d: second pass, Walk records with a raw end
@@ -209,6 +226,21 @@ namespace BotTraversal.CoreV2.Knowledge
                 ObstacleSize = fp != null ? Vec(MiniJson.Obj(fp, "BoundsSize")) : new V3(float.NaN, float.NaN, float.NaN),
                 ObstacleName = fp != null ? MiniJson.Str(fp, "Name") : null,
                 ApproachMode = MiniJson.Str(link, "ApproachMode")
+            };
+        }
+
+        /// <summary>RC171: the native Jump data of a Jump record, or null (no RawStart or RawEnd).</summary>
+        internal static JumpData JumpOf(object link, EdgeKind kind)
+        {
+            if (PublishPolicy.ClassOf(kind) != EdgeClass.Jump) return null;
+            V3 rawStart = Vec(MiniJson.Obj(link, "RawStart")), rawEnd = Vec(MiniJson.Obj(link, "RawEnd"));
+            if (float.IsNaN(rawStart.X) || float.IsNaN(rawEnd.X)) return null;
+            string mode = MiniJson.Str(link, "ApproachMode");
+            return new JumpData
+            {
+                RawStart = rawStart, RawEnd = rawEnd,
+                ApproachMode = mode == "Sprint" ? "Sprint" : "Run",   // a Walk or missing gait jumps from Run (EFT needs Run or Sprint)
+                ApproachSpeed = (float)MiniJson.Num(link, "ApproachSpeed", 0.0)
             };
         }
 
@@ -451,6 +483,8 @@ namespace BotTraversal.CoreV2.Knowledge
             if (!SpanPlausible(e.Class, span.PlanarLength, span.Y)) return "spanImplausible";
             // RC170: a Vault / Climb link needs the learned animator parameters the native action is started with
             if (e.Class == EdgeClass.VaultClimb && (e.Vault == null || !Agent.VaultClimbPolicy.ParametersValid(e.Vault.Height, e.Vault.Length))) return "vaultParametersInvalid";
+            // RC171: a Jump link needs the takeoff and landing points the executor runs to
+            if (e.Class == EdgeClass.Jump && e.Jump == null) return "jumpDataMissing";
             return null;
         }
 

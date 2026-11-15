@@ -1,0 +1,296 @@
+#nullable disable
+using System.Collections.Generic;
+using EFT;
+using UnityEngine;
+using UnityEngine.AI;
+using BotTraversal.CoreV2.Knowledge;
+
+namespace BotTraversal.CoreV2.Agent
+{
+    /// <summary>
+    /// RC171 Jump executor (docs/CoreV2-JumpContract_zh-TW.md section 5). Ported from the legacy native Jump: run along
+    /// the travel line into the learned takeoff point (RawStart) in the demonstrated gait (back to the run-up point
+    /// first when the body is too close, past it or off the line), call EFT's own MovementContext.TryJump once inside
+    /// the legacy takeoff window (JumpPolicy), hold forward input along the jump direction while EFT carries the body
+    /// (EFT keeps the takeoff direction; the input only keeps its speed, as the player held forward), wait for a stable
+    /// landing and walk on to the settle point.
+    /// Not ported: the legacy V4.29 atomic admission, the cold Run trial and the JumpLanding repair (Core v2 has its
+    /// lease and arbiter), the fallback to Vault (contract section 4).
+    /// Like the other executors it reports a direction, a speed cap and the gait; the agent writes through MotionDriver.
+    /// </summary>
+    internal sealed class JumpExecutor
+    {
+        private Vector3 rawStart, rawEnd, dir, staging, settle, leadIn;
+        private JumpData data;
+        private bool sprintJump;
+        private float length, span;
+        private float entryStartedAt, entryBudget, lastProgressAt, bestForward, runUpStartedAt, sprintAskedAt = -1f;
+        private float triggeredAt, airborneAt, landingSince = -1f, groundedStableSince = -1f, settleBest, settleProgressAt;
+
+        internal JumpPhase Phase;
+        internal bool Sprint => sprintJump;
+        internal bool Triggered, Started, JumpNow, WantsSprint;
+        internal int Corrections;
+        internal string FailureReason, Completion, TakeoffBlock, Refused;
+        internal readonly Dictionary<string, int> Blocks = new Dictionary<string, int>();
+        internal float Along, Lateral, Forward, FacingDot, HeadingDot, Speed;
+        internal float SpeedCap = float.NaN;
+        // takeoff sample (G6; legacy learningV414JumpTakeoffCapabilitySnapshot / learningV354JumpRollingActuatorLeadTriggered)
+        internal float AtForward, AtLateral, AtFacing, AtHeading, AtSpeed, AtLead, AtDistance;
+        internal string AtState;
+        internal bool AtSprinting;
+        internal float StateLatency = -1f, AirSeconds, LandForward, LandDrop, LandToSettle = -1f, MaxHeight;
+        internal bool SawJumpState, LandingUnsteady;
+        internal float ToRunUp;            // lead-in distance left to the run-up point (facing rule)
+        internal float SprintSeconds;      // run-up time spent in the Sprint state
+
+        internal float Length => length;
+        internal float Span => span;
+        internal Vector3 Direction => dir;
+        /// <summary>Progress for the arbiter's body side: 0 until the body left the ground (it is on the takeoff side).</summary>
+        internal float Fraction => !Started || length < 1e-3f ? 0f : Mathf.Clamp01(Along / length);
+        /// <summary>EFT carries the body (no forced test failure).</summary>
+        internal bool NativeActive => Phase == JumpPhase.Triggered || Phase == JumpPhase.Airborne;
+        /// <summary>The body is in the run-up, facing the jump direction.</summary>
+        internal bool FacesJump => Phase == JumpPhase.RunUp || Phase == JumpPhase.Triggered || Phase == JumpPhase.Airborne;
+
+        internal bool Begin(TraversalEdge edge, Vector3 stagingPoint, Vector3 settlePoint, Player player, float now)
+        {
+            data = edge?.Jump;
+            staging = stagingPoint; settle = settlePoint;
+            FailureReason = null; Completion = null; TakeoffBlock = null; Refused = null;
+            Blocks.Clear();
+            Triggered = Started = JumpNow = WantsSprint = false;
+            SawJumpState = LandingUnsteady = false;
+            Corrections = 0; SpeedCap = float.NaN; StateLatency = -1f; AirSeconds = 0f; LandForward = 0f; LandDrop = 0f; LandToSettle = -1f; MaxHeight = 0f;
+            ToRunUp = 0f; SprintSeconds = 0f; sprintAskedAt = -1f;
+            AtForward = AtLateral = AtFacing = AtHeading = AtSpeed = AtLead = AtDistance = 0f; AtState = null; AtSprinting = false;
+            Vector3 pos = player.Position;
+            length = Planar(staging, settle);
+            if (data == null)
+            {
+                FailureReason = "jumpDataMissing";
+                Phase = JumpPhase.RunUp;
+                return false;
+            }
+            sprintJump = data.Sprint;
+            rawStart = U(data.RawStart); rawEnd = U(data.RawEnd);
+            dir = rawEnd - rawStart; dir.y = 0f;
+            if (dir.sqrMagnitude < 0.09f) { dir = U(edge.Axis); dir.y = 0f; }
+            if (dir.sqrMagnitude < 1e-6f) { dir = settle - staging; dir.y = 0f; }
+            dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
+            span = Vector3.Dot(rawEnd - rawStart, dir);
+            leadIn = rawStart - dir * JumpPolicy.RunUpMetres(sprintJump);
+            // only the height comes from the NavMesh (the run-up stays on the jump line)
+            if (NavMesh.SamplePosition(leadIn, out NavMeshHit hit, 0.6f, NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask)) leadIn.y = hit.position.y;
+            entryStartedAt = now;
+            Measure(player);
+            entryBudget = JumpPolicy.EntryBudget(Planar(pos, leadIn));
+            Enter(JumpPolicy.NeedsLeadIn(Forward, Lateral, sprintJump) ? JumpPhase.LeadIn : JumpPhase.RunUp, pos, now);
+            return true;
+        }
+
+        private void Enter(JumpPhase p, Vector3 pos, float now)
+        {
+            Phase = p;
+            lastProgressAt = now;
+            bestForward = Forward;
+            if (p == JumpPhase.LeadIn) bestForward = -Planar(pos, leadIn);   // progress: the distance to the run-up point falls
+            if (p == JumpPhase.RunUp) { runUpStartedAt = now; sprintAskedAt = -1f; }
+        }
+
+        /// <summary>Where the body is relative to the takeoff point and the jump line, and how it moves.</summary>
+        private void Measure(Player player)
+        {
+            Vector3 pos = player.Position;
+            Vector3 r = pos - rawStart; r.y = 0f;
+            Forward = Vector3.Dot(r, dir);
+            Lateral = Vector3.Dot(r, new Vector3(-dir.z, 0f, dir.x));
+            Vector3 s = pos - staging; s.y = 0f;
+            Along = Vector3.Dot(s, length > 1e-3f ? (settle - staging).normalized : dir);
+            MovementContext mc = player.MovementContext;
+            Vector3 fwd = mc != null ? mc.PlayerRealForward : player.LookDirection; fwd.y = 0f;
+            FacingDot = fwd.sqrMagnitude > 1e-4f ? Vector3.Dot(fwd.normalized, dir) : -1f;
+            Vector3 v = player.Velocity; v.y = 0f;
+            Speed = v.magnitude;
+            HeadingDot = Speed > 0.05f ? Vector3.Dot(v / Speed, dir) : -1f;
+        }
+
+        /// <summary>One frame. Running with a direction (zero while landing), Completed or Failed.</summary>
+        internal ExecutorStatus Tick(BotOwner bot, Player player, float now, bool blockedByBody, out Vector3 direction)
+        {
+            direction = Vector3.zero;
+            JumpNow = false;
+            WantsSprint = false;
+            SpeedCap = float.NaN;
+            if (FailureReason != null) return ExecutorStatus.Failed;
+            Vector3 pos = player.Position;
+            Measure(player);
+            MovementContext mc = player.MovementContext;
+            bool grounded = mc != null && mc.IsGrounded;
+            EPlayerState state = player.CurrentStateName;
+            switch (Phase)
+            {
+                case JumpPhase.LeadIn:
+                {
+                    if (EntryTimedOut(now)) return Fail("jumpEntryNotAcquired", "entryTimeout");
+                    float d = Planar(pos, leadIn);
+                    ToRunUp = d;
+                    if (-d >= bestForward + JumpPolicy.ProgressEpsilon) { bestForward = -d; lastProgressAt = now; }
+                    if (d <= JumpPolicy.LeadInArriveMetres || !JumpPolicy.NeedsLeadIn(Forward, Lateral, sprintJump))
+                    {
+                        Enter(JumpPhase.RunUp, pos, now);
+                        return ExecutorStatus.Running;
+                    }
+                    if (now - lastProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : JumpPolicy.EntryNoProgressSeconds))
+                        return Fail("jumpEntryNotAcquired", "leadInStalled");
+                    direction = leadIn - pos; direction.y = 0f;
+                    SpeedCap = JumpPolicy.LeadInSpeed;
+                    return ExecutorStatus.Running;
+                }
+                case JumpPhase.RunUp:
+                {
+                    if (EntryTimedOut(now)) return Fail("jumpEntryNotAcquired", "entryTimeout");
+                    if (sprintJump)
+                    {
+                        WantsSprint = true;
+                        if (sprintAskedAt < 0f) sprintAskedAt = now;
+                        if (state == EPlayerState.Sprint) SprintSeconds += Time.deltaTime;
+                        else if (now - sprintAskedAt > JumpPolicy.SprintWaitSeconds && SprintSeconds <= 0f)
+                            return Fail("jumpCannotSprint", mc != null && !mc.CanSprint ? "canSprintFalse" : "noSprintState");
+                    }
+                    var t = new JumpPolicy.Takeoff
+                    {
+                        Forward = Forward, Lateral = Mathf.Abs(Lateral), FacingDot = FacingDot, HeadingDot = HeadingDot, Speed = Speed,
+                        Grounded = grounded, CanJump = mc != null && mc.CanJump, Transition = state == EPlayerState.Transition,
+                        RunState = state == EPlayerState.Run, SprintState = state == EPlayerState.Sprint
+                    };
+                    string block = JumpPolicy.Block(sprintJump, t);
+                    if (block == null)
+                    {
+                        // legacy ValidateProbePreconditions: no takeoff while the hands or the body are busy
+                        string busy = VaultClimbExecutor.BodyBusy(bot, player);
+                        if (busy != null) return Fail("jumpBodyBusy", busy);
+                        AtForward = Forward; AtLateral = t.Lateral; AtFacing = FacingDot; AtHeading = HeadingDot; AtSpeed = Speed;
+                        AtLead = JumpPolicy.TakeoffLead(Speed); AtDistance = Planar(pos, rawStart);
+                        AtState = state.ToString(); AtSprinting = MotionDriver.IsSprinting(bot);
+                        JumpNow = true;            // the agent calls TryJump through MotionDriver and reports Takeoff()
+                        direction = dir;
+                        SpeedCap = JumpPolicy.RunSpeed;
+                        WantsSprint = sprintJump;
+                        return ExecutorStatus.Running;
+                    }
+                    TakeoffBlock = block;
+                    Blocks[block] = Blocks.TryGetValue(block, out int n) ? n + 1 : 1;
+                    if (JumpPolicy.Overshot(Forward))
+                    {
+                        // past the takeoff point without jumping (legacy MissedJumpWindow): back to the run-up point, at most twice
+                        if (++Corrections > JumpPolicy.MaxCorrections) return Fail("jumpTakeoffMissed", "overshot:" + block);
+                        Enter(JumpPhase.LeadIn, pos, now);
+                        return ExecutorStatus.Running;
+                    }
+                    if (Forward >= bestForward + JumpPolicy.ProgressEpsilon) { bestForward = Forward; lastProgressAt = now; }
+                    if (now - lastProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : JumpPolicy.EntryNoProgressSeconds))
+                        return Fail("jumpEntryNotAcquired", "runUpStalled:" + block);
+                    // pure pursuit on the jump line through the takeoff point, at full speed (the gait decides how fast)
+                    Vector3 target = rawStart + dir * (Forward + JumpPolicy.RunUpLookahead);
+                    direction = target - pos; direction.y = 0f;
+                    SpeedCap = JumpPolicy.RunSpeed;
+                    return ExecutorStatus.Running;
+                }
+                case JumpPhase.Triggered:
+                {
+                    bool jumpState = state == EPlayerState.Jump;
+                    string after = JumpPolicy.AfterTrigger(now - triggeredAt, jumpState, grounded);
+                    if (after == "started")
+                    {
+                        Started = true; SawJumpState = jumpState; StateLatency = now - triggeredAt;
+                        Phase = JumpPhase.Airborne; airborneAt = now;
+                    }
+                    else if (after != null) return Fail(after, null);
+                    // the run-up goes on through EFT's lift delay (legacy: the mover's locomotion carries through the takeoff)
+                    direction = dir;
+                    SpeedCap = JumpPolicy.RunSpeed;
+                    WantsSprint = sprintJump;
+                    return ExecutorStatus.Running;
+                }
+                case JumpPhase.Airborne:
+                {
+                    bool jumpState = state == EPlayerState.Jump;
+                    if (jumpState) SawJumpState = true;
+                    AirSeconds = now - airborneAt;
+                    MaxHeight = Mathf.Max(MaxHeight, pos.y - rawStart.y);
+                    if (AirSeconds > JumpPolicy.AirborneMaxSeconds) return Fail("airborneTimeout", null);
+                    if (grounded && !jumpState && AirSeconds > 0.1f)
+                    {
+                        Phase = JumpPhase.Landing; landingSince = now; groundedStableSince = -1f;
+                        return ExecutorStatus.Running;
+                    }
+                    // EFT keeps the takeoff direction; forward input keeps the takeoff speed (AIR_CONTROL_SAME_DIR), as the player held forward
+                    direction = dir;
+                    return ExecutorStatus.Running;
+                }
+                case JumpPhase.Landing:
+                {
+                    float vy = player.Velocity.y;
+                    if (now - landingSince > JumpPolicy.LandingMaxSeconds)
+                    {
+                        // no stable landing seen (rubble): settle from where the body stands if that is a landing
+                        if (JumpPolicy.Landed(Forward, span, pos.y, rawEnd.y, settle.y) != null || Mathf.Abs(vy) > VaultClimbPolicy.DismountMaxVerticalSpeed)
+                            return Fail("landingInvalid", null);
+                        LandingUnsteady = true;
+                        Land(pos, now);
+                        return ExecutorStatus.Running;
+                    }
+                    bool slow = Mathf.Abs(vy) <= DropPolicy.LandingMaxVerticalSpeed;
+                    if (!grounded || !slow) { groundedStableSince = -1f; return ExecutorStatus.Running; }
+                    if (groundedStableSince < 0f) groundedStableSince = now;
+                    if (now - groundedStableSince < DropPolicy.LandingStableSeconds) return ExecutorStatus.Running;
+                    string landed = JumpPolicy.Landed(Forward, span, pos.y, rawEnd.y, settle.y);
+                    LandForward = Forward; LandDrop = rawEnd.y - pos.y;
+                    if (landed != null) return Fail(landed, null);
+                    Land(pos, now);
+                    return ExecutorStatus.Running;
+                }
+                default:   // Settling
+                {
+                    float d = Planar(pos, settle);
+                    LandToSettle = d;
+                    if (JumpPolicy.Settled(d, pos.y - settle.y)) { Completion = "settle"; return ExecutorStatus.Completed; }
+                    if (-d >= settleBest + WalkPolicy.ProgressStepMetres) { settleBest = -d; settleProgressAt = now; }
+                    if (now - settleProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : JumpPolicy.SettleNoProgressSeconds))
+                        return Fail("noProgress", null);
+                    direction = settle - pos; direction.y = 0f;
+                    return ExecutorStatus.Running;
+                }
+            }
+        }
+
+        private void Land(Vector3 pos, float now)
+        {
+            LandForward = Forward; LandDrop = rawEnd.y - pos.y;
+            Phase = JumpPhase.Settling; settleBest = -Planar(pos, settle); settleProgressAt = now;
+        }
+
+        /// <summary>The agent's TryJump result: refused (EFT's stamina or body condition) or called.</summary>
+        internal void Takeoff(bool called, string refused, float now)
+        {
+            if (!called) { Refused = refused; FailureReason = "jumpRefused:" + (refused ?? "unknown"); return; }
+            Triggered = true;
+            triggeredAt = now;
+            Phase = JumpPhase.Triggered;
+        }
+
+        private bool EntryTimedOut(float now) => now - entryStartedAt > entryBudget;
+
+        private ExecutorStatus Fail(string reason, string detail)
+        {
+            FailureReason = reason;
+            if (detail != null) TakeoffBlock = detail;
+            return ExecutorStatus.Failed;
+        }
+
+        private static float Planar(Vector3 a, Vector3 b) { float dx = a.x - b.x, dz = a.z - b.z; return Mathf.Sqrt(dx * dx + dz * dz); }
+        private static Vector3 U(V3 v) => new Vector3(v.X, v.Y, v.Z);
+    }
+}

@@ -109,6 +109,62 @@ namespace BotTraversal.CoreV2.Agent
             return true;
         }
 
+        /// <summary>
+        /// RC171: ask for sprint (a Sprint-demonstrated Jump run-up). BotMover.Sprint(true) sets the mover's flag, the full
+        /// target speed and Player.EnableSprint(true) (unless the mover forbids sprint); BotMover itself is paused while the
+        /// agent holds the body, so nothing turns it back off. Nothing when the body cannot sprint or already does.
+        /// </summary>
+        internal static bool RequestSprint(in MotionLease lease)
+        {
+            Held h = Current(lease);
+            Player player = h?.Bot?.GetPlayer;
+            MovementContext mc = player?.MovementContext;
+            if (mc == null) return false;
+            try
+            {
+                if (!mc.CanSprint) return false;
+                if (h.Bot.Mover?.Sprinting == true && mc.IsSprintEnabled) return false;
+                h.Bot.Mover?.Sprint(true, false);
+                if (!mc.IsSprintEnabled) player.EnableSprint(true);
+            }
+            catch { return false; }
+            SprintRequests++;
+            return true;
+        }
+
+        internal static int SprintRequests, JumpCalls, JumpRefusals;   // RC171
+
+        /// <summary>
+        /// RC171: EFT's own jump, once (legacy MovementContextTryJump): MovementContext.TryJump checks the stamina
+        /// (Physical.CanJump) and the body condition (CanJump) and does nothing when either says no, so both are read first
+        /// and a refusal is reported ("stamina" / "condition"). The run-up input is not cleared: EFT's Jump state takes its
+        /// direction and speed from the movement at its entry.
+        /// </summary>
+        internal static bool TryJump(in MotionLease lease, out string refused)
+        {
+            refused = null;
+            Held h = Current(lease);
+            Player player = h?.Bot?.GetPlayer;
+            MovementContext mc = player?.MovementContext;
+            if (mc == null) { refused = "noMovementContext"; return false; }
+            try
+            {
+                if (player.Physical != null && !player.Physical.CanJump) refused = "stamina";
+                else if (!mc.CanJump) refused = "condition";
+                else if (!mc.IsGrounded) refused = "airborne";
+                if (refused != null) { JumpRefusals++; return false; }
+                mc.TryJump();
+                JumpCalls++;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                refused = ex.GetType().Name;
+                JumpRefusals++;
+                return false;
+            }
+        }
+
         internal static bool IsSprinting(BotOwner bot)
         {
             try
@@ -304,6 +360,7 @@ namespace BotTraversal.CoreV2.Agent
             ReleaseAll();
             ZeroInputViolations = 0; CarryFrames = 0; CarriesEndedByMover = 0;
             SprintReleases = 0; Injections = 0; InjectionFaults = 0;   // RC170
+            SprintRequests = 0; JumpCalls = 0; JumpRefusals = 0;        // RC171
             BodyTurns = 0; BodyTurnDegrees = 0f;                       // RC170c
         }
 

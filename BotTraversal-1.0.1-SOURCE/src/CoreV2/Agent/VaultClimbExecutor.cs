@@ -375,7 +375,7 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>RC170: the legacy pre-start gates that Core v2 does not already hold (combat suspends the agent): null when free.</summary>
-        private static string BodyBusy(BotOwner bot, Player player)
+        internal static string BodyBusy(BotOwner bot, Player player)   // RC171: the Jump executor's takeoff too
         {
             try
             {
