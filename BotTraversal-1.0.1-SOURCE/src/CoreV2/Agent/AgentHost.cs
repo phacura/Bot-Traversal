@@ -37,6 +37,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int Started, Crossed, Failed, Detours, Reapproaches, RejoinTimeouts, Brakes, AdvanceCornerResumes, ReissueResumes;
         internal static int Relinks, RelinkMisses, SnapBacks;   // RC168d
         internal static int TakeoversDeferredBlocked, ClimbDismounts;   // RC170c
+        internal static int LandingsUnsteady;                          // RC170f: landing window ran out on rubble, settled from there
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -388,6 +389,7 @@ namespace BotTraversal.CoreV2.Agent
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             TakeoversDeferredBlocked = ClimbDismounts = 0;                                                    // RC170c
+            LandingsUnsteady = 0;                                                                              // RC170f
             RoutesNavMesh = RoutesStraight = 0;
             ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
             PortalAdmission.Reset();
@@ -416,7 +418,7 @@ namespace BotTraversal.CoreV2.Agent
                 doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts, keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits, faced = DoorFaced, faceTimeouts = DoorFaceTimeouts, interactStates = DoorInteractStates, linkFallbacks = DoorLinkIndex.LineFallbacks },   // RC170e
                 hygiene = global::BotTraversal.CoreV2.Host.CoreV2Host.HygieneSummary(), ledgerForcedSkipped = LedgerForcedSkipped,   // RC170e
                 drops = DropsCrossed, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
-                takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
+                takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },

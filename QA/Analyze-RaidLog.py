@@ -918,6 +918,7 @@ def agents_section(events, w, out):
     rc170c_section(events, w, out)
     rc170d_section(events, w, out)
     rc170e_section(events, w, out)
+    rc170f_section(events, w, out)
     w('')
 
 
@@ -1354,6 +1355,55 @@ def rc170e_section(events, w, out):
         w('- Sweep attempts by outcome: %s' % ', '.join('%s %d' % kv for kv in oc.most_common()))
         res['sweepOutcomes'] = dict(oc)
     out['rc170e'] = res
+
+
+def rc170f_section(events, w, out):
+    """RC170f: the sweep holds the parallel Vault / Climb neighbours of the link under test (unrouted attempts should
+    be gone), a landing window that ran out on rubble settles from where the body stands, filtered records in the hint."""
+    attempts = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.attempt']
+    dones = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.done']
+    results = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.result']
+    summaries = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    hints = [e['payload'] or {} for e in events if e.get('eventType') == 'test.linkHint']
+    landings = [(r.get('edgeId'), (r.get('vault') or {}).get('landing')) for r in results if isinstance((r.get('vault') or {}).get('landing'), dict)]
+    tagged = any('held' in a for a in attempts) or landings or any('attemptsWithHolds' in d for d in dones)
+    if not tagged:
+        return
+    w('')
+    w('### RC170f: sweep holds same-crossing neighbours, landing on rubble, filtered records in the hint')
+    res = {}
+    held = [a for a in attempts if a.get('held')]
+    if attempts:
+        un = [a for a in attempts if a.get('outcome') == 'Unrouted']
+        w('- Sweep attempts %d, with neighbours held %d (links held per attempt: max %s); unrouted %d (%s)' % (
+            len(attempts), len(held), max([len(a.get('held') or []) for a in attempts] or [0]), len(un),
+            ', '.join('%s %d' % kv for kv in collections.Counter(a.get('reason') for a in un).most_common()) or 'none'))
+        for a in un[:12]:
+            w('  - #%s attempt %s %s route %s held %s' % (a.get('edgeId'), a.get('attempt'), a.get('reason'), a.get('route'), a.get('held')))
+        res.update({'attempts': len(attempts), 'withHolds': len(held), 'unrouted': len(un)})
+    for d in dones:
+        if 'attemptsWithHolds' in d:
+            w('- Sweep %s: %s pass / %s fail / %s unverified of %s; holds in %s attempts (%s links), failed re-adds %s (target 0)' % (
+                d.get('reason'), d.get('pass'), d.get('fail'), d.get('unverified'), d.get('links'), d.get('attemptsWithHolds'), d.get('heldTotal'), d.get('holdReaddFailures')))
+            res['holdReaddFailures'] = d.get('holdReaddFailures')
+    if landings:
+        uns = [(eid, l) for eid, l in landings if l.get('unsteady')]
+        fr = [l.get('frames') or 0 for _, l in landings]
+        gr = [(l.get('grounded') or 0) / float(l.get('frames')) for _, l in landings if l.get('frames')]
+        w('- Vault / Climb landings %d: settled after the window ran out (unsteady) %d %s; landing frames median %s, grounded share median %s' % (
+            len(landings), len(uns), '(' + ', '.join('#%s maxVy %s' % (eid, l.get('maxVy')) for eid, l in uns[:10]) + ')' if uns else '',
+            sorted(fr)[len(fr) // 2] if fr else '-', round(sorted(gr)[len(gr) // 2], 2) if gr else '-'))
+        res['landingsUnsteady'] = len(uns)
+    li = [r for r in results if r.get('cls') == 'VaultClimb' and (r.get('vault') or {}).get('phase') == 'Landing' and r.get('outcome') != 'crossed']
+    if li:
+        w('- Vault / Climb ended in the landing phase (target 0): %s' % ', '.join('#%s %s' % (r.get('edgeId'), r.get('outcome')) for r in li[:10]))
+    res['endedInLanding'] = len(li)
+    if summaries and 'landingsUnsteady' in summaries[-1]:
+        res['summaryLandingsUnsteady'] = summaries[-1].get('landingsUnsteady')
+    filt = sum(1 for h in hints for u in (h.get('unused') or []) if u.get('filtered'))
+    if hints:
+        w('- Link hints %d; filtered (learning hygiene) records named as such %d' % (len(hints), filt))
+    out['rc170f'] = res
 
 
 def _planar(a, b):

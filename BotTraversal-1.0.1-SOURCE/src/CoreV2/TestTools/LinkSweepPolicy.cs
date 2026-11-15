@@ -62,6 +62,20 @@ namespace BotTraversal.CoreV2.TestTools
         /// </summary>
         internal static bool GivesUpAtOnce(string reason) => reason == "noStartPoint" || reason == "routeDoesNotUseLink";
 
+        /// <summary>RC170f: a neighbour whose entry and exit both lie this close to the tested link's is held off the NavMesh for the attempt.</summary>
+        internal const float HoldNeighbourMetres = 6f;
+        /// <summary>RC170f: ... and that crosses the same way (cosine of the angle between the two link axes).</summary>
+        internal const float HoldMinAxisDot = 0.5f;
+
+        /// <summary>
+        /// RC170f: hold this published link while the tested one is swept? Only Vault / Climb links crossing the same
+        /// obstacle the same way (a long wall with a link every few metres, raid 20261115-135430: #22 issued over #12 /
+        /// #15, #9 over #130, #142 over #115). Walk, Drop and Jump links stay: a route may need them in series (a Walk
+        /// chain such as #215 -> #214, a Walk -> Drop chain) to reach the link under test.
+        /// </summary>
+        internal static bool HoldsNeighbour(int testedClass, int otherClass, float entryMetres, float exitMetres, float axisDot)
+            => testedClass == 2 && otherClass == 2 && entryMetres <= HoldNeighbourMetres && exitMetres <= HoldNeighbourMetres && axisDot >= HoldMinAxisDot;
+
         internal static int StartCandidateCount => BackMetres.Length + RingDegrees.Length + NearMetres.Length;
         internal static int TargetCandidateCount => PastMetres.Length;
 

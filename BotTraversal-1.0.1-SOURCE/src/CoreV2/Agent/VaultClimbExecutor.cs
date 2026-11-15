@@ -45,6 +45,10 @@ namespace BotTraversal.CoreV2.Agent
         internal bool Dismounted;          // RC170c: walked off the top of the obstacle to the settle point
         internal float ToRunIn;            // RC170c: lead-in distance left to the run-in point (facing rule)
         internal float LandRise;
+        // RC170f: the landing window (frames, grounded frames, fastest vertical speed) and the timeout that went on to settle
+        internal int LandingFrames, LandingGroundedFrames;
+        internal float LandingMaxVerticalSpeed;
+        internal bool LandingUnsteady;
         // obstacle check before the run-in (new, log only): what a sweep along the travel line hits
         internal string ObstacleHit;
         internal bool ObstacleMatches;
@@ -66,6 +70,7 @@ namespace BotTraversal.CoreV2.Agent
             Blocks.Clear();
             Injected = SawState = InjectNow = false; bodyMoved = false;
             Corrections = 0; SpeedCap = float.NaN; StateSeconds = 0f; LandToSettle = -1f; Dismounted = false; LandRise = 0f;
+            LandForward = 0f; LandingFrames = LandingGroundedFrames = 0; LandingMaxVerticalSpeed = 0f; LandingUnsteady = false;   // RC170f: LandForward was kept from the last link
             ObstacleHit = null; ObstacleMatches = false; ObstacleAt = -1f;
             lastHoldAt = -1f; DoorHeldSeconds = 0f;   // RC170d
             Vector3 pos = player.Position;
@@ -215,7 +220,18 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 case VaultPhase.Landing:
                 {
-                    if (now - landingSince > VaultClimbPolicy.LandingMaxSeconds) return Fail("landingInvalid", null);
+                    LandingFrames++;
+                    if (grounded) LandingGroundedFrames++;
+                    LandingMaxVerticalSpeed = Mathf.Max(LandingMaxVerticalSpeed, Mathf.Abs(player.Velocity.y));
+                    if (now - landingSince > VaultClimbPolicy.LandingMaxSeconds)
+                    {
+                        // RC170f: no stable landing seen (rubble): settle from where the body stands if that is a landing
+                        if (!VaultClimbPolicy.LandingTimeoutSettles(Forward, pos.y, settle.y, player.Velocity.y)) return Fail("landingInvalid", null);
+                        LandingUnsteady = true; LandForward = Forward; AgentHost.LandingsUnsteady++;
+                        Phase = VaultPhase.Settling; settleBest = -Planar(pos, settle); settleProgressAt = now;
+                        direction = settle - pos; direction.y = 0f;
+                        return ExecutorStatus.Running;
+                    }
                     bool slow = Mathf.Abs(player.Velocity.y) <= DropPolicy.LandingMaxVerticalSpeed;
                     // RC170c: up on the obstacle after a Climb: walk on and step down to the settle point
                     if (VaultClimbPolicy.Dismount(now - landingSince, player.Velocity.y, Forward, pos.y - settle.y, Planar(pos, settle)))

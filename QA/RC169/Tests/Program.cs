@@ -1898,7 +1898,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC170e-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC170f-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2365,6 +2365,101 @@ float vaultSimWorst = 0f;
         "RC170e: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 21. RC170f (raid 20261115-135430, vault sweep on RC170e: 88 of 90 Vault / Climb takeovers crossed, 2 partial, 0
+//     failed). The 13 unrouted attempts were parallel crossings of one long wall (a link every 1.5 - 4 m): the route
+//     planned over the link under test was issued over a neighbour. #31's two partials: Climb onto rubble, body 0.52 m
+//     from the settle point, the stable landing never seen within 3 s. F12 hint: filtered records were shown as warnings.
+// =====================================================================================================
+{
+    // 21.1 which neighbours a sweep attempt holds off the NavMesh
+    Check(LinkSweepPolicy.HoldsNeighbour(2, 2, 1.5f, 1.4f, 0.99f) && LinkSweepPolicy.HoldsNeighbour(2, 2, 6f, 6f, 0.5f) &&
+          !LinkSweepPolicy.HoldsNeighbour(2, 2, 6.1f, 1f, 0.99f) && !LinkSweepPolicy.HoldsNeighbour(2, 2, 1f, 6.1f, 0.99f) && !LinkSweepPolicy.HoldsNeighbour(2, 2, 1f, 1f, 0.49f),
+        "RC170f: a Vault / Climb link whose entry and exit both lie within 6 m of the tested link's and that crosses the same way (axes within 60 degrees) is held");
+    Check(!LinkSweepPolicy.HoldsNeighbour(0, 0, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(1, 1, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(3, 3, 1f, 1f, 1f) &&
+          !LinkSweepPolicy.HoldsNeighbour(2, 0, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(2, 1, 1f, 1f, 1f) && !LinkSweepPolicy.HoldsNeighbour(0, 2, 1f, 1f, 1f),
+        "RC170f: Walk, Drop and Jump links are never held (a route may need them in series: Walk chain #215 -> #214, Walk -> Drop chains)");
+    // the wall of raid 20261115-135430 (entry, exit of the published Vault / Climb links)
+    var wall21 = new (int id, float ex, float ez, float xx, float xz)[]
+    {
+        (36, -5.6f, 9.4f, -6.9f, 10.4f), (130, -6.9f, 7.9f, -8.5f, 8.9f), (9, -9.2f, 4.6f, -10.5f, 5.7f), (15, -11.3f, 2.6f, -12.3f, 3.8f),
+        (12, -13.1f, 0.9f, -14.1f, 1.9f), (22, -14.2f, -0.1f, -15.1f, 1.0f), (136, -16.2f, -1.7f, -16.6f, 0.1f), (25, -17.9f, -2.9f, -18.3f, -1.2f),
+        (115, 163.6f, 30.7f, 164.3f, 34.5f), (142, 159.5f, 30.9f, 159.8f, 32.8f), (108, 10.5f, 5.5f, 8.3f, 6.1f), (117, 10.4f, 5.2f, 6.7f, 6.2f)
+    };
+    List<int> Held21(int tested)
+    {
+        var t = wall21.First(w => w.id == tested);
+        float ax = t.xx - t.ex, az = t.xz - t.ez, am = MathF.Sqrt(ax * ax + az * az);
+        var held = new List<int>();
+        foreach (var o in wall21)
+        {
+            if (o.id == tested) continue;
+            float ox = o.xx - o.ex, oz = o.xz - o.ez, om = MathF.Sqrt(ox * ox + oz * oz);
+            float dot = (ax * ox + az * oz) / (am * om);
+            float de = MathF.Sqrt((o.ex - t.ex) * (o.ex - t.ex) + (o.ez - t.ez) * (o.ez - t.ez));
+            float dx = MathF.Sqrt((o.xx - t.xx) * (o.xx - t.xx) + (o.xz - t.xz) * (o.xz - t.xz));
+            if (LinkSweepPolicy.HoldsNeighbour(2, 2, de, dx, dot)) held.Add(o.id);
+        }
+        return held;
+    }
+    var h22 = Held21(22); var h9 = Held21(9); var h142 = Held21(142); var h108 = Held21(108); var h25 = Held21(25); var h36 = Held21(36);
+    Check(h22.Contains(12) && h22.Contains(15) && h22.Contains(136) && h22.Contains(25) && !h22.Contains(9) && !h22.Contains(36) &&
+          h9.Contains(130) && h9.Contains(15) && h142.Contains(115) && h108.Contains(117) && h25.Contains(136) && h36.Contains(130) &&
+          !h22.Contains(115) && !h142.Contains(22),
+        "RC170f: on the raid's wall the neighbours that took the route are held (#22: #12 #15 #136 #25; #9: #130; #142: #115; #108: #117; #25: #136; #36: #130), links elsewhere are not");
+
+    // 21.2 landing window ran out on rubble
+    Check(VaultClimbPolicy.LandingTimeoutSettles(0.68f, 0.21f, 0.71f, 0.3f) && VaultClimbPolicy.LandingTimeoutSettles(0.05f, -0.7f, 0.71f, -0.99f),
+        "RC170f: the landing window ran out with the body past the raw start, not under the settle window and not falling: it goes on to settle (#31: 0.52 m from the settle point, 0.5 m below)");
+    Check(!VaultClimbPolicy.LandingTimeoutSettles(0.04f, 0.21f, 0.71f, 0f) && !VaultClimbPolicy.LandingTimeoutSettles(0.7f, -0.8f, 0.71f, 0f) && !VaultClimbPolicy.LandingTimeoutSettles(0.7f, 0.2f, 0.71f, -1.5f),
+        "RC170f: back on the entry side, under the settle window or still falling stays landingInvalid");
+    Check(VaultClimbPolicy.Settled(0.52f, 0.21f - 0.71f),
+        "RC170f: where #31 stood counts as settled once it gets there (0.52 m planar, 0.5 m below)");
+    string vx21 = Read("CoreV2", "Agent", "VaultClimbExecutor.cs");
+    string land21 = vx21.Substring(vx21.IndexOf("case VaultPhase.Landing:"), vx21.IndexOf("default:   // Settling") - vx21.IndexOf("case VaultPhase.Landing:"));
+    Check(land21.Contains("if (!VaultClimbPolicy.LandingTimeoutSettles(Forward, pos.y, settle.y, player.Velocity.y)) return Fail(\"landingInvalid\", null);") &&
+          land21.IndexOf("LandingTimeoutSettles") < land21.IndexOf("VaultClimbPolicy.Dismount(") && land21.Contains("Phase = VaultPhase.Settling;") &&
+          land21.Contains("LandingUnsteady = true;") && land21.Contains("AgentHost.LandingsUnsteady++;") && !land21.Contains("> VaultClimbPolicy.LandingMaxSeconds) return Fail(\"landingInvalid\""),
+        "RC170f: the executor's landing timeout asks LandingTimeoutSettles before failing and settles from where the body stands");
+    Check(Method(vx21, "internal bool Begin(TraversalEdge edge, Vector3 stagingPoint, Vector3 settlePoint, Player player, float now)").Contains("LandForward = 0f;"),
+        "RC170f: landForward starts at 0 for every crossing (it was kept from the last link: #31's 0.86 came from another link)");
+
+    // 21.3 the sweep holds and releases
+    string sw21 = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
+    string between21 = Method(sw21, "private static void TickBetween(float now)");
+    Check(between21.IndexOf("HoldNeighbours(edge);") > 0 && between21.IndexOf("HoldNeighbours(edge);") < between21.IndexOf("PlanAndPlace(edge, now, out string why)") &&
+          Method(sw21, "private static void EndAttempt(SweepOutcome outcome, string reason, float now)").Contains("ReleaseHolds(\"attemptEnd\");") &&
+          Method(sw21, "private static void Finish(string reason)").Contains("ReleaseHolds(\"sweep:\" + reason);") &&
+          Method(sw21, "private static void HoldNeighbours(TraversalEdge edge)").Contains("LinkSweepPolicy.HoldsNeighbour((int)edge.Class, (int)o.Class,") &&
+          Method(sw21, "private static void HoldNeighbours(TraversalEdge edge)").StartsWith("private static void HoldNeighbours(TraversalEdge edge)\n        {\n            ReleaseHolds(\"nextAttempt\");"),
+        "RC170f: the neighbours are held before the route is planned and released when the attempt ends, before the next one and when the sweep stops");
+    Check(sw21.Contains("held = HeldNow.ToArray()") && sw21.Contains("attemptsWithHolds = AttemptsWithHolds, heldTotal = HeldTotal, holdReaddFailures = PrivateLinkPublisher.HoldReaddFailures"),
+        "RC170f: telemetry - each sweep attempt lists the links it held; the sweep summary counts holds and failed re-adds");
+    string pub21 = Read("CoreV2", "Topology", "PrivateLinkPublisher.cs");
+    string hold21 = Method(pub21, "internal static bool Hold(int id)");
+    string rel21 = Method(pub21, "internal static int ReleaseHeld(string why)");
+    Check(hold21.Contains("NavMesh.RemoveLink(p.Instance)") && hold21.Contains("p.Held = true;") && !hold21.Contains("Links.Remove") &&
+          rel21.Contains("NavMesh.AddLink(p.Data)") && rel21.Contains("p.Held = false;") && rel21.Contains("HeldIds.Clear();") && rel21.Contains("Forget(id)") &&
+          pub21.Contains("Data = data };") && Method(pub21, "internal static void RevokeAll(string reason, bool log = true)").Contains("if (p.Held) continue;") &&
+          Method(pub21, "internal static void RevokeAll(string reason, bool log = true)").Contains("HeldIds.Clear();"),
+        "RC170f: a held link keeps its id and edge (only its NavMesh instance goes), comes back with the same data, and is revoked if it cannot be added again; revoke-all skips held instances");
+    var holders21 = Directory.GetFiles(Path.Combine(src, "CoreV2"), "*.cs", SearchOption.AllDirectories)
+        .Where(f => !f.EndsWith("PrivateLinkPublisher.cs") && Regex.IsMatch(File.ReadAllText(f), @"PrivateLinkPublisher\.(Hold|ReleaseHeld)\(")).Select(Path.GetFileName).ToArray();
+    Check(holders21.Length == 1 && holders21[0] == "TestLinkSweep.cs",
+        "RC170f: only the F12 sweep holds links (" + string.Join(",", holders21) + ")");
+
+    // 21.4 telemetry and the hint
+    Check(Read("CoreV2", "Agent", "AgentVault.cs").Contains("landing = new { frames = vault.LandingFrames, grounded = vault.LandingGroundedFrames, maxVy = Math.Round(vault.LandingMaxVerticalSpeed, 2), unsteady = vault.LandingUnsteady }") &&
+          Read("CoreV2", "Agent", "AgentHost.cs").Contains("landingsUnsteady = LandingsUnsteady"),
+        "RC170f: telemetry (G6) - vault landing frames / grounded frames / fastest vertical speed / unsteady, summary landingsUnsteady");
+    string th21 = Read("CoreV2", "TestTools", "TestToolsHost.cs");
+    Check(th21.Contains("bool filtered = e.Quarantine != null || e.DuplicateOf >= 0;") && th21.Contains("(filtered ? \"Filtered from learning data: #\" : \"Not usable: #\")") && th21.Contains(", !filtered);"),
+        "RC170f: the link hint names records filtered by the learning hygiene as such, not as a warning");
+    string rt21 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt21.Contains("HoldsNeighbour") && !rt21.Contains("ReleaseHeld") && !rt21.Contains("LandingTimeoutSettles"),
+        "RC170f: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -2372,6 +2467,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

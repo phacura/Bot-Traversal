@@ -150,6 +150,16 @@ namespace BotTraversal.CoreV2.Agent
             => sinceActionEnd >= DismountAfterSeconds && Math.Abs(verticalSpeed) <= DismountMaxVerticalSpeed && forwardOfRawStart >= BackOnEntryMetres &&
                riseAboveSettle >= DismountRiseMetres && planarToSettle > SettleMetres;
 
+        /// <summary>
+        /// RC170f: the 3 s landing window ran out without 0.3 s of grounded, slow body. On rubble (raid 20261115-135430,
+        /// #31 Climb onto heap_plit_frag_3: twice "landingInvalid" with the body 0.52 m from the settle point, 0.5 m
+        /// below it) the grounded flag or the vertical speed flickers and the stable landing is never seen, while the
+        /// body stands where a stable landing would have been accepted. Past the raw start, not below the settle
+        /// window and not falling: go on to settle (Settled / walk to the settle point) instead of failing.
+        /// </summary>
+        internal static bool LandingTimeoutSettles(float forwardOfRawStart, float bodyY, float settleY, float verticalSpeed)
+            => forwardOfRawStart >= BackOnEntryMetres && bodyY >= settleY - DropPolicy.BelowSettleMetres && Math.Abs(verticalSpeed) <= DismountMaxVerticalSpeed;
+
         /// <summary>The failures that are no attempt (nothing was injected): the arbiter's entry steps.</summary>
         internal static bool IsNoAttempt(string reason) => reason == "vaultEntryNotAcquired" || reason == "vaultParametersInvalid" || reason == "vaultBodyBusy";
     }

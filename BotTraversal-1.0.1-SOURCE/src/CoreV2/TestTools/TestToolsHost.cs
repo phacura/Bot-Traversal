@@ -282,10 +282,13 @@ namespace BotTraversal.CoreV2.TestTools
             for (int i = 0; i < near.Count && i < 4; i++)
             {
                 var e = near[i].Value;
-                Notify("Not usable: #" + e.Id + " (" + e.Kind + (e.Chain != null ? " " + e.Chain : "") + ") " + Math.Round(near[i].Key, 0) + " m: " + e.Reason +
-                       (e.ReasonDetail != null ? " [" + e.ReasonDetail + "]" : "") + (e.RawEndpoints ? " (raw end)" : ""), true);
+                // RC170f: a record the learning hygiene filtered out (quarantine, duplicate of a better link) is meant
+                // to be unused: said as such, not as a warning (raid 20261115-135430: "#146 endpointInvalid" in red 24 times)
+                bool filtered = e.Quarantine != null || e.DuplicateOf >= 0;
+                Notify((filtered ? "Filtered from learning data: #" : "Not usable: #") + e.Id + " (" + e.Kind + (e.Chain != null ? " " + e.Chain : "") + ") " + Math.Round(near[i].Key, 0) + " m: " + e.Reason +
+                       (e.ReasonDetail != null ? " [" + e.ReasonDetail + "]" : "") + (e.RawEndpoints ? " (raw end)" : ""), !filtered);
                 unused.Add(new { id = e.Id, kind = e.Kind.ToString(), distance = Math.Round(near[i].Key, 1), reason = e.Reason,
-                    detail = e.ReasonDetail, native = e.NativeSuccesses, raw = e.RawEndpoints, chain = e.Chain });
+                    detail = e.ReasonDetail, native = e.NativeSuccesses, raw = e.RawEndpoints, chain = e.Chain, filtered });
             }
             if (near.Count == 0) Notify("Not usable: none within " + UnusedHintMetres + " m of the " + from + ".", false);
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.linkHint", null, new

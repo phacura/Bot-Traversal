@@ -21,6 +21,8 @@ namespace BotTraversal.CoreV2.Topology
             internal TraversalEdge Edge;
             internal NavMeshLinkInstance Instance;
             internal V3 Start, End;
+            internal NavMeshLinkData Data;   // RC170f: to put a held link back
+            internal bool Held;              // RC170f: taken off the NavMesh for one sweep attempt
         }
 
         private static readonly Dictionary<int, Published> Links = new Dictionary<int, Published>();
@@ -33,6 +35,10 @@ namespace BotTraversal.CoreV2.Topology
         internal static string DisabledReason { get; private set; } = string.Empty;
         internal static int Count => Links.Count;
         internal static int SelfCheckFailures { get; private set; }
+        // RC170f: links held off the NavMesh while the F12 sweep tests a neighbour of the same crossing
+        private static readonly List<int> HeldIds = new List<int>();
+        internal static int HeldCount => HeldIds.Count;
+        internal static int Holds, HoldReleases, HoldReaddFailures;
 
         internal static void ResetRaid()
         {
@@ -40,6 +46,7 @@ namespace BotTraversal.CoreV2.Topology
             Disabled = false;
             DisabledReason = string.Empty;
             SelfCheckFailures = 0;
+            Holds = HoldReleases = HoldReaddFailures = 0;
         }
 
         /// <summary>Arm the gate. Must run before the first AddLink.</summary>
@@ -78,7 +85,7 @@ namespace BotTraversal.CoreV2.Topology
                 reason = "selfCheckFailed";
                 return false;
             }
-            var p = new Published { Edge = e, Instance = instance, Start = e.StagingIn, End = e.SettleOut };
+            var p = new Published { Edge = e, Instance = instance, Start = e.StagingIn, End = e.SettleOut, Data = data };
             Links[e.Id] = p;
             AddCell(StartCells, p.Start, e.Id);
             AddCell(EndCells, p.End, e.Id);
@@ -90,9 +97,11 @@ namespace BotTraversal.CoreV2.Topology
             int n = Links.Count;
             foreach (var p in Links.Values)
             {
+                if (p.Held) continue;   // RC170f: already off the NavMesh
                 try { NavMesh.RemoveLink(p.Instance); } catch { }
             }
             Links.Clear();
+            HeldIds.Clear();
             StartCells.Clear();
             EndCells.Clear();
             NavQueryObserver.BtAreaMask = 0;
@@ -114,6 +123,66 @@ namespace BotTraversal.CoreV2.Topology
             edge = Links.TryGetValue(id, out var p) ? p.Edge : null;
             return edge != null;
         }
+
+        /// <summary>
+        /// RC170f: take a published link off the NavMesh until <see cref="ReleaseHeld"/> (the F12 sweep only). Raid
+        /// 20261115-135430: a long wall had a Vault / Climb link every 1.5 - 4 m (#36, #130, #9, #15, #12, #22, #136,
+        /// #25), each a different crossing; the route from the start chosen for one of them (planned with that link
+        /// in it) was issued over a neighbour (#22 -> #12 / #15, #9 -> #130, #142 -> #115): 13 of 99 attempts unrouted.
+        /// While a link is tested, its parallel neighbours are held, so the route can only use the link under test.
+        /// The link stays published (its id, its edge), only its NavMesh instance is removed.
+        /// </summary>
+        internal static bool Hold(int id)
+        {
+            if (!Links.TryGetValue(id, out var p) || p.Held) return false;
+            try { NavMesh.RemoveLink(p.Instance); } catch { return false; }
+            p.Held = true;
+            HeldIds.Add(id);
+            Holds++;
+            return true;
+        }
+
+        /// <summary>RC170f: put every held link back on the NavMesh (same data; a link that cannot be added again is revoked).</summary>
+        internal static int ReleaseHeld(string why)
+        {
+            int n = 0;
+            List<int> lost = null;
+            foreach (int id in HeldIds)
+            {
+                if (!Links.TryGetValue(id, out var p) || !p.Held) continue;
+                NavMeshLinkInstance instance;
+                try { instance = NavMesh.AddLink(p.Data); } catch { instance = default(NavMeshLinkInstance); }
+                p.Held = false;
+                if (instance.valid) { p.Instance = instance; n++; continue; }
+                HoldReaddFailures++;
+                (lost ?? (lost = new List<int>())).Add(id);
+            }
+            HeldIds.Clear();
+            HoldReleases += n;
+            if (lost != null)
+            {
+                foreach (int id in lost) Forget(id);
+                Runtime.WriteDiagnosticsV2Event("link.revoke", null, new { scope = "held", reason = "readdInvalid:" + why, revoked = lost.Count, ids = lost });
+            }
+            return n;
+        }
+
+        private static void Forget(int id)
+        {
+            if (!Links.TryGetValue(id, out var p)) return;
+            Links.Remove(id);
+            RemoveCell(StartCells, p.Start, id);
+            RemoveCell(EndCells, p.End, id);
+        }
+
+        private static void RemoveCell(Dictionary<long, List<int>> cells, V3 at, int id)
+        {
+            long k = Key(Mathf.FloorToInt(at.X / Cell), Mathf.FloorToInt(at.Z / Cell));
+            if (cells.TryGetValue(k, out var list)) list.Remove(id);
+        }
+
+        /// <summary>RC170f: is the link held off the NavMesh right now?</summary>
+        internal static bool IsHeld(int id) => Links.TryGetValue(id, out var p) && p.Held;
 
         /// <summary>RC169h: every published edge, by id (the F12 link sweep).</summary>
         internal static void All(List<TraversalEdge> into)

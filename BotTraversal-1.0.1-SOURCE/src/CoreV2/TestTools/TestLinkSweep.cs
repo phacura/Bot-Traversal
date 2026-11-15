@@ -87,6 +87,7 @@ namespace BotTraversal.CoreV2.TestTools
             bot = pick; current = null; attempt = 0; ended = 0; hasPending = false; cancelling = false;
             PlanQueries = PlanTeleports = 0;   // RC170c
             RunEndsDeferred = RunEndsDeferredResolved = RoutesBehindLink = 0; deferredRun = null;   // RC170d
+            AttemptsWithHolds = HeldTotal = 0; HeldNow.Clear();   // RC170f
             sweepStartedAt = Time.time;
             phase = Phase.Between; phaseAt = Time.time;
             TestBotTargets.Cancel(pick.ProfileId, "sweepStart");
@@ -110,6 +111,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         private static void Finish(string reason)
         {
+            ReleaseHolds("sweep:" + reason);   // RC170f
             if (book != null)
             {
                 var verdicts = book.Verdicts();
@@ -129,7 +131,8 @@ namespace BotTraversal.CoreV2.TestTools
                     reason, links = book.Total, finished = book.Done, pass = verdicts["pass"], fail = verdicts["fail"], unverified = verdicts["unverified"],
                     attempts = ended, seconds = Math.Round(Time.time - sweepStartedAt, 0), perClass, failing, unverifiedLinks = unverified,
                     planQueries = PlanQueries, planTeleports = PlanTeleports,   // RC170c: at most one teleport per attempt
-                    runEndsDeferred = RunEndsDeferred, runEndsDeferredResolved = RunEndsDeferredResolved, routesBehindLink = RoutesBehindLink   // RC170d
+                    runEndsDeferred = RunEndsDeferred, runEndsDeferredResolved = RunEndsDeferredResolved, routesBehindLink = RoutesBehindLink,   // RC170d
+                    attemptsWithHolds = AttemptsWithHolds, heldTotal = HeldTotal, holdReaddFailures = PrivateLinkPublisher.HoldReaddFailures   // RC170f
                 });
                 TestToolsHost.Notify("Sweep " + reason + ": " + verdicts["pass"] + " pass, " + verdicts["fail"] + " fail, " + verdicts["unverified"] + " unverified of " + book.Total + " links.", verdicts["fail"] > 0);
             }
@@ -168,8 +171,42 @@ namespace BotTraversal.CoreV2.TestTools
             attemptStartedAt = now;
             RouteScratch.Clear();
             teleportedThisAttempt = false;
+            HoldNeighbours(edge);   // RC170f: the route can only use the link under test
             if (!PlanAndPlace(edge, now, out string why)) { EndAttempt(SweepOutcome.Unrouted, why, now); return; }
             phase = Phase.Placing; phaseAt = now;
+        }
+
+        // RC170f: the neighbours held off the NavMesh for the current attempt
+        private static readonly List<int> HeldNow = new List<int>();
+        private static readonly List<TraversalEdge> HoldScratch = new List<TraversalEdge>();
+        internal static int AttemptsWithHolds, HeldTotal;
+
+        /// <summary>RC170f: hold the parallel Vault / Climb neighbours of the link under test (LinkSweepPolicy.HoldsNeighbour).</summary>
+        private static void HoldNeighbours(TraversalEdge edge)
+        {
+            ReleaseHolds("nextAttempt");
+            Vector3 s = PrivateLinkPublisher.U(edge.StagingIn), e = PrivateLinkPublisher.U(edge.SettleOut);
+            Vector3 axis = e - s; axis.y = 0f;
+            if (axis.sqrMagnitude < 1e-4f) return;
+            axis.Normalize();
+            PrivateLinkPublisher.All(HoldScratch);
+            foreach (TraversalEdge o in HoldScratch)
+            {
+                if (o.Id == edge.Id) continue;
+                Vector3 os = PrivateLinkPublisher.U(o.StagingIn), oe = PrivateLinkPublisher.U(o.SettleOut);
+                Vector3 oa = oe - os; oa.y = 0f;
+                float dot = oa.sqrMagnitude < 1e-4f ? 0f : Vector3.Dot(axis, oa.normalized);
+                if (!LinkSweepPolicy.HoldsNeighbour((int)edge.Class, (int)o.Class, Vector3.Distance(s, os), Vector3.Distance(e, oe), dot)) continue;
+                if (PrivateLinkPublisher.Hold(o.Id)) HeldNow.Add(o.Id);
+            }
+            if (HeldNow.Count > 0) { AttemptsWithHolds++; HeldTotal += HeldNow.Count; }
+        }
+
+        private static void ReleaseHolds(string why)
+        {
+            if (HeldNow.Count == 0 && PrivateLinkPublisher.HeldCount == 0) return;
+            PrivateLinkPublisher.ReleaseHeld(why);
+            HeldNow.Clear();
         }
 
         private static readonly NavMeshPath PlanPath = new NavMeshPath();
@@ -318,8 +355,10 @@ namespace BotTraversal.CoreV2.TestTools
                 seconds = Math.Round(seconds, 1), startCandidate = startCursor - 1, start = V(placedAt), target = V(target), end = V(p),
                 route = RouteScratch.ToArray(), agent = AgentHost.StateOf(bot),
                 teleported = teleportedThisAttempt,   // RC170c: false = the attempt ended before any placement
-                runEndDeferred = deferred != null      // RC170d: the run arrived first, the agent's note decided
+                runEndDeferred = deferred != null,     // RC170d: the run arrived first, the agent's note decided
+                held = HeldNow.ToArray()               // RC170f: neighbours held off the NavMesh for this attempt
             });
+            ReleaseHolds("attemptEnd");
             bool last = book.Record(outcome, reason, seconds);
             if (last) Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.edge", bot, EdgeSummary(current));
             if (outcome == SweepOutcome.Failed || last)
