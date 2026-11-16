@@ -30,7 +30,9 @@
 | RC170 | Vault／Climb 執行器 | 測試 Bot：翻越與攀爬 | Opus 5.5／high |
 | RC171 | Jump 執行器、連續動作 | 測試 Bot：跳躍與動作鏈 | Opus 5.5／high |
 | RC171h | 蹲姿步態與 Crouch link（2026-11-16 新增；已實作，待實機驗收） | 測試 Bot：蹲著通過站著過不去的通道 | Opus 5.5／high |
-| RC172 | PIT 隊友切換到 Core v2（實驗開關） | PIT 隊友：沿自己的路徑流暢通過 | Opus 5.5／high |
+| RC172a | 足跡來源：跟著玩家示範走（測試 Bot 的「跟隨玩家」模式；2026-11-16 設計複審後新增） | 測試 Bot：新示範、端點不在 NavMesh 上的通道、連續動作 | Opus 5.5／high |
+| RC172b | PIT 隊友切換到 Core v2（實驗開關，可只切一半） | PIT 隊友：由 Core v2 執行動作 | Opus 5.5／high |
+| RC172c | Core v2 學習存檔與發佈門檻 | 全部隊友歸 Core v2 時新示範仍會保留 | Opus 5.5／high |
 | RC173 | SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot | 一般 Bot 都會用捷徑 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
@@ -40,7 +42,7 @@
 
 1. **RC164 之後：** 探針結果決定 NavMesh Link 走「私有 link」還是退回「私有規劃器」。
 2. **RC168 之後：** 第一個完整的 Agent 實機結果。接回延遲或交接急煞不達標時，先調整 `MotionDriver` 與接回策略，再往下做其他執行器。
-3. **RC172 之前：** PIT 切換是風險最高的一步。蹲姿步態（RC171h）要先在測試 Bot 上完成，理由見 RC171h 一節。建議先用一個設計檢查 session，依 RC168～RC171 的實機數據複審 PIT 專屬的部分（候選 link、後備路線、跟隨整合）。模型：Fable 5.2／high（仍可使用時），否則 Opus 5.5／xhigh。
+3. **RC172 之前（已完成，2026-11-16）：** 設計複審的結論在 `CoreV2-RC172-DesignReview_zh-TW.md`，RC172 拆成 a／b／c 三段。以下是原本的說明。PIT 切換是風險最高的一步。蹲姿步態（RC171h）要先在測試 Bot 上完成，理由見 RC171h 一節。建議先用一個設計檢查 session，依 RC168～RC171 的實機數據複審 PIT 專屬的部分（候選 link、後備路線、跟隨整合）。模型：Fable 5.2／high（仍可使用時），否則 Opus 5.5／xhigh。
 
 ---
 
@@ -541,6 +543,12 @@
 ---
 
 ## RC172：PIT 隊友切換到 Core v2（實驗開關）
+
+> **設計複審（2026-11-16）：這一節和 `CoreV2-RC172-DesignReview_zh-TW.md` 有出入的地方，以複審文件為準。** 主要修正：
+> - 領隊足跡（`TrailRouteSource`）是 PIT 隊友的主要來源，不是後備。隊友的動作有 76% 是跟著玩家剛示範的那一次；已發佈的 link 只接得住三分之一。
+> - 由 BT 決定「該過去了」並發出那一段路線。PIT 自己的查詢在 RC172 不看 link（下表「路徑由 PIT 自己算（已包含 link）」作廢）。
+> - 不做立刻發佈的候選 link（`BT_CANDIDATE`），也不做 Core v2 自己的示範記錄器；改用暫時 edge 和舊記錄器的讀取橋接。
+> - 拆成三段：RC172a（足跡來源，先在測試 Bot 上驗收，不碰 PIT）、RC172b（歸屬切換，可只切一半）、RC172c（Core v2 學習存檔）。
 
 **目的：** 讓使用者的主要體驗（PIT 隊友）改由 Core v2 處理。預設仍是舊核心，由 F12 切換以便對照。
 
