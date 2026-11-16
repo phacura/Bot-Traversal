@@ -321,6 +321,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static void Tick()
         {
             TickPoses();   // RC171h
+            TickFollowerPoses();   // RC171i: the legacy follower's crouch
             if (Carries.Count == 0) return;
             Ended.Clear();
             float now = Time.time;
@@ -367,6 +368,7 @@ namespace BotTraversal.CoreV2.Agent
             SprintRequests = 0; JumpCalls = 0; JumpRefusals = 0;        // RC171
             BodyTurns = 0; BodyTurnDegrees = 0f;                       // RC170c
             ResetPoses();                                              // RC171h
+            ResetFollowerPoses();                                      // RC171i
         }
 
         /// <summary>World direction to Player.Move input (same conversion as BT's collision yield).</summary>

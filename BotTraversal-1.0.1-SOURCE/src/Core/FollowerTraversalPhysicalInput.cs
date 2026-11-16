@@ -95,7 +95,10 @@ namespace BotTraversal.Core
                 exactWorldDirectionInput=true;
             }
             bot.Steering?.BotSteeringLookToDirection("R1-D3D25D3AA7C2",@bot,facingDirection);
-            bot.BotOwnerSetPose("R1-F395D83EA4B7",@bot,Mathf.Clamp01(pose));
+            // RC171i: a crouch is held by the pose guard (no other writer stands the follower up mid-passage); else as before
+            bool poseGuarded=FollowerCapabilityPosturePolicy.Crouched(pose)&&
+                global::BotTraversal.CoreV2.Agent.MotionDriver.HoldFollowerPose(bot,pose,GetCapabilityPostureEdge(bot)?.Id??0);
+            if(!poseGuarded)bot.BotOwnerSetPose("R1-F395D83EA4B7",@bot,Mathf.Clamp01(pose));
             bot.BotOwnerSetTargetMoveSpeed("R1-ADFF743F408E",@bot,targetMoveSpeed);
             if (bot.Mover != null)
             {
@@ -112,12 +115,13 @@ namespace BotTraversal.Core
                 CommitCapabilityRouteRetryZeroInput(bot,player);
                 if(ShouldEmitDiagnostic("capabilityCrouchPostureAcquisition",bot,.5f))
                     WriteEvent("capabilityCrouchPostureAcquisition",bot,new{requestedPose=pose,actualPose=player.MovementContext.PoseLevel,
-                        nativeActuatorAllowed=false,existingProgressWatchdog=true});
+                        nativeActuatorAllowed=false,existingProgressWatchdog=true,poseGuarded,
+                        guardRefusals=global::BotTraversal.CoreV2.Agent.MotionDriver.FollowerPoseRefusals(bot)});
                 return CapabilityMotionCommit.ManualFrame;
             }
             if(FollowerCapabilityPosturePolicy.Crouched(pose)&&ShouldEmitDiagnostic("capabilityCrouchMotion",bot,.5f))
                 WriteEvent("capabilityCrouchMotion",bot,new{requestedPose=pose,actualPose=player.MovementContext.PoseLevel,sprint,
-                    kind="WalkThrough",body=Vec(player.Position),nativeSuccessRecorded=false});
+                    kind="WalkThrough",body=Vec(player.Position),nativeSuccessRecorded=false,poseGuarded});
             if (TryApplyMeasuredGroundDelivery(bot,player,out CapabilityMotionCommit deliveryCommit,deliveryTarget,deliveryPurpose,direction,motion.sqrMagnitude>0.000001f,pose,targetMoveSpeed)) return deliveryCommit;
 
             if(holdJumpAlignment)

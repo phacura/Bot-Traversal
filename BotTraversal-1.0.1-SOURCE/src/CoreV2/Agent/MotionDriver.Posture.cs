@@ -70,6 +70,7 @@ namespace BotTraversal.CoreV2.Agent
                 if (hold != null) Restore(lease.BotInstanceId, hold, "superseded");
                 float before;
                 try { before = mover.TargetPose; } catch { before = PosturePolicy.Standing; }
+                FollowerHolds.Remove(lease.BotInstanceId);   // RC171i: an agent hold wins over a legacy follower hold
                 hold = new PoseHold { Bot = h.Bot, Mover = mover, Generation = lease.Generation, Pose = pose, Before = before, Since = Time.time };
                 PoseHolds[lease.BotInstanceId] = hold;
                 PoseHoldsStarted++;
@@ -206,6 +207,14 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>The first frame on the stack outside EFT, Harmony and this plugin: the writer's assembly.</summary>
         private static void NoteSource()
         {
+            string source = WriterSource();
+            RefusalSources.TryGetValue(source, out int n);
+            RefusalSources[source] = n + 1;
+        }
+
+        /// <summary>RC171i: the writer's assembly (shared by agent and follower holds).</summary>
+        private static string WriterSource()
+        {
             string source = "EFT";
             try
             {
@@ -225,8 +234,7 @@ namespace BotTraversal.CoreV2.Agent
                 }
             }
             catch { source = "unknown"; }
-            RefusalSources.TryGetValue(source, out int n);
-            RefusalSources[source] = n + 1;
+            return source;
         }
     }
 
@@ -262,25 +270,26 @@ namespace BotTraversal.CoreV2.Agent
             catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][PoseGuard] patch failed for " + prefix + ": " + e.Message); }
         }
 
+        // RC171i: the legacy follower holds (MotionDriver.FollowerPosture) go through the same prefixes
         private static bool OwnerSetPosePrefix(BotOwner __instance, float __0)
         {
-            try { return MotionDriver.AllowPoseWrite(__instance?.Mover, __0); }
+            try { return MotionDriver.AllowPoseWrite(__instance?.Mover, __0) && MotionDriver.AllowFollowerPoseWrite(__instance?.Mover, __0); }
             catch { return true; }
         }
 
         private static bool MoverSetPosePrefix(BotMover __instance, float __0)
         {
-            try { return MotionDriver.AllowPoseWrite(__instance, __0); }
+            try { return MotionDriver.AllowPoseWrite(__instance, __0) && MotionDriver.AllowFollowerPoseWrite(__instance, __0); }
             catch { return true; }
         }
 
         private static bool TryLayPrefix(BotLay __instance, ref bool __result)
         {
-            if (!MotionDriver.AnyPoseHold) return true;
+            if (!MotionDriver.AnyPoseHold && !MotionDriver.AnyFollowerPoseHold) return true;
             try
             {
                 BotOwner owner = Traverse.Create(__instance).Field("_owner").GetValue<BotOwner>();
-                if (MotionDriver.AllowLay(owner)) return true;
+                if (MotionDriver.AllowLay(owner) && MotionDriver.AllowFollowerLay(owner)) return true;
                 __result = false;
                 return false;
             }

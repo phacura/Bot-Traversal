@@ -258,6 +258,7 @@ def analyze(parts, source):
     links_section(events, w, out)
     agents_section(events, w, out)
     rc171d_section(events, w, out)   # learning data: every raid, with or without test bots
+    rc171i_section(events, w, out)   # RC171i: legacy follower crouch hold, Climb commitment alias (every raid)
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -1658,6 +1659,50 @@ def rc171_section(events, w, out):
                 'attempted': attempted, 'noAttempt': no_attempt, 'reasons': dict(reasons.most_common(8)),
                 'perLink': {str(k): v for k, v in per.items()}, 'summary': last})
     out['rc171'] = res
+
+
+def rc171i_section(events, w, out):
+    """RC171i: the legacy follower's crouch held by the pose guard (v2.follower.pose held / restored, refusals by writer),
+    crouch acquisition with the guard, and Climb commitments aliased to this raid's candidate crossing."""
+    fp = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.follower.pose']
+    acq = [e['payload'] or {} for e in events if e.get('eventType') == 'capabilityCrouchPostureAcquisition']
+    alias = [e['payload'] or {} for e in events if e.get('eventType') == 'capabilityCommitmentEpisodeAliased']
+    blocked = [e['payload'] or {} for e in events if e.get('eventType') == 'capabilityAutomaticProbeAdmissionBlocked']
+    if not (fp or acq or alias or blocked):
+        return
+    w('')
+    w('### RC171i: legacy follower crouch (pose guard) and Climb commitment alias')
+    held = [p for p in fp if p.get('phase') == 'held']
+    restored = [p for p in fp if p.get('phase') == 'restored']
+    sources = collections.Counter()
+    for p in restored:
+        for k, n in (p.get('refusedBy') or {}).items():
+            sources[k] += n
+    w('- Follower crouch holds %d, restored %d (alive %d); reasons %s' % (len(held), len(restored), sum(1 for p in restored if p.get('alive')),
+        ', '.join('`%s` %d' % kv for kv in collections.Counter(p.get('reason') for p in restored).most_common(6)) or 'none'))
+    if restored:
+        secs = sorted(float(p.get('seconds') or 0) for p in restored)
+        refusals = sum(int(p.get('refusals') or 0) for p in restored)
+        w('- Hold length median %.2f s, max %.2f s; guard refusals %d; restored to %s' % (
+            secs[len(secs) // 2], secs[-1], refusals, ', '.join('%s %d' % kv for kv in collections.Counter(p.get('restoredTo') for p in restored).most_common(4))))
+    if sources:
+        w('- **Other pose writers refused** (the RC171h raid\'s unknown writer): %s' % ', '.join('`%s` %d' % kv for kv in sources.most_common(8)))
+    if acq:
+        guarded = [p for p in acq if p.get('poseGuarded')]
+        standing = [p for p in acq if (p.get('actualPose') or 0) > 0.95]
+        w('- Crouch acquisition waits %d (guarded %d); at PoseLevel > 0.95: %d (guarded %d)' % (
+            len(acq), len(guarded), len(standing), sum(1 for p in standing if p.get('poseGuarded'))))
+    if alias:
+        w('- Climb commitments aliased to this raid\'s crossing: %d (%s)' % (len(alias),
+            ', '.join('%s %d' % kv for kv in collections.Counter(p.get('via') for p in alias).most_common())))
+        for p in alias[:8]:
+            w('  - edge #%s <- episode %s (edge #%s, %s), age %s s, entry gap %s m, exit gap %s m' % (
+                p.get('edge'), p.get('episode'), p.get('episodeEdge'), p.get('via'), p.get('age'), p.get('entryGap'), p.get('exitGap')))
+    reasons = collections.Counter(p.get('message') for p in blocked)
+    if reasons:
+        w('- Probe admissions still blocked: %s (RC171h raid: automaticProbeRequiresRecordedCommitment 43)' % ', '.join('`%s` %d' % kv for kv in reasons.most_common(6)))
+    out['rc171i'] = {'followerHolds': len(held), 'followerRestored': len(restored), 'refusedBy': dict(sources),
+                     'acquisitionWaits': len(acq), 'aliased': len(alias), 'blocked': dict(reasons)}
 
 
 def rc171h_section(events, w, out):

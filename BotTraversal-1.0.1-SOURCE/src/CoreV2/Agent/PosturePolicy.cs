@@ -130,5 +130,27 @@ namespace BotTraversal.CoreV2.Agent
 
         /// <summary>Crouch failures that never started the walk (no attempt: the arbiter restages).</summary>
         internal static bool IsNoAttempt(string reason) => reason == "postureNotReached";
+
+        // ---------------- RC171i: the legacy follower's crouch through the same guard ----------------
+        // RC171h raid (Interchange g2, the Cargo_Gazel van): every failed legacy crouch WalkThrough stood at PoseLevel 1.00 (or
+        // 0.59 / 0.67 under the van roof) while BT asked for 0 every frame - another pose writer stood the follower up, and
+        // the legacy crouch gate (PoseLevel above the request + 0.05: zero input) waited until the 3 s watchdog failed it.
+        // Until RC172 moves PIT teammates to Core v2, the legacy follower's crouch is held by the pose guard too.
+
+        /// <summary>A follower hold the legacy runtime stopped refreshing lives this long (a frame or two of other writers).</summary>
+        internal const float FollowerGraceSeconds = 0.5f;
+
+        /// <summary>Keep a follower hold: the legacy follower still has a crouch WalkThrough, or it asked within the grace.</summary>
+        internal static bool FollowerKeep(bool legacyWantsCrouch, float now, float refreshedUntil) =>
+            legacyWantsCrouch || (Finite(now) && Finite(refreshedUntil) && now <= refreshedUntil);
+
+        /// <summary>
+        /// A pose write during a follower hold that does not raise the body (BT's own legacy crouch writes, a lower pose):
+        /// the hold writes the pose itself, so it is skipped without a refusal and never kept for the restore.
+        /// </summary>
+        internal static bool FollowerConsistent(float value, float held) => Finite(value) && value >= 0f && value <= Normalize(held) + Tolerance;
+
+        /// <summary>A follower's restore: the pose another writer asked for during the hold, else standing (BT made the crouch).</summary>
+        internal static float FollowerRestore(float deferred) => Restore(Standing, deferred);
     }
 }

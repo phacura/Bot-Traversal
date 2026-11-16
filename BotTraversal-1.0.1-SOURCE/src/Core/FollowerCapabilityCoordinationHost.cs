@@ -519,12 +519,14 @@ namespace BotTraversal.Core
             // Unrecorded, transient navigation recovery is not a fabricated player episode.
             if(LearnedTraversalCommitments.TryGetValue(bot.ProfileId,out var navigation)&&navigation!=null&&
                 navigation.EdgeId==edge&&navigation.SkillTransferTransient&&navigation.EpisodeId<=0)return true;
-            if(!LearnedTraversalCommitments.TryGetValue(bot.ProfileId,out var c)||c==null||c.EdgeId!=edge||c.ExpiresAt<Time.time||
-                !TraversalEpisodeStream.Any(e=>e!=null&&e.EpisodeId==c.EpisodeId&&e.EdgeId==edge))
+            if(!LearnedTraversalCommitments.TryGetValue(bot.ProfileId,out var c)||c==null||c.EdgeId!=edge||c.ExpiresAt<Time.time)
             {reason="automaticProbeRequiresRecordedCommitment";return false;}
+            // RC171i: the player's crossing may be recorded under a shadow / fresh candidate of the committed edge
+            var e=TraversalEpisodeStream.LastOrDefault(x=>x!=null&&x.EpisodeId==c.EpisodeId&&x.EdgeId==edge)??AliasCapabilityCommitmentEpisode(bot,c,edge);
+            if(e==null){reason="automaticProbeRequiresRecordedCommitment";return false;}
             if(IsCapabilityDebtResolved(bot,c.EpisodeId,c.EdgeId)){reason="automaticProbeEpisodeAlreadyResolved";PruneCapabilityResolvedCommitment(bot);return false;}
-            var e=TraversalEpisodeStream.Last(x=>x!=null&&x.EpisodeId==c.EpisodeId&&x.EdgeId==edge);
             var step=CreateFollowerRouteMissionStep(e);
+            if(step!=null&&e.EdgeId!=edge)step.EdgeId=edge;   // RC171i: an aliased crossing executes the committed (proven) edge
             bool admissionRejected=step==null;
             if(admissionRejected&&IsCapabilityEpisodeRetired(e))
             {
@@ -555,6 +557,36 @@ namespace BotTraversal.Core
                 return false;
             }
             return true;
+        }
+        /// <summary>
+        /// RC171i: the recent recorded episode that is the committed crossing although it is filed under another edge (a
+        /// shadow candidate of the committed native-proven edge, or a candidate at the same two ends): FollowerCapability
+        /// CommitmentAliasPolicy. The commitment is re-bound to that episode (and its chain); null when none matches.
+        /// </summary>
+        private static TraversalEpisodeMetadata? AliasCapabilityCommitmentEpisode(BotOwner bot,LearnedTraversalCommitment c,int edge)
+        {
+            if(bot==null||c==null||edge<=0||TraversalEpisodeStream.Count==0)return null;
+            string kind=c.Kind??LearnedTraversalEdges.FirstOrDefault(x=>x!=null&&x.Id==edge)?.Kind??string.Empty;
+            for(int i=TraversalEpisodeStream.Count-1,n=0;i>=0&&n<FollowerCapabilityCommitmentAliasPolicy.Window;i--,n++)
+            {
+                var e=TraversalEpisodeStream[i];
+                if(e==null||e.EdgeId==edge)continue;
+                var authored=LearnedTraversalEdges.FirstOrDefault(x=>x!=null&&x.Id==e.EdgeId);
+                float entryPlanar=GetPlanarDistance(e.RawStart,c.RawEntry),exitPlanar=GetPlanarDistance(e.RawEnd,c.RawExit);
+                var via=FollowerCapabilityCommitmentAliasPolicy.Match(string.Equals(e.Kind,kind,StringComparison.OrdinalIgnoreCase),false,
+                    authored!=null&&authored.SupersedesProvenEdgeId==edge,Time.time-e.CreatedAt,
+                    entryPlanar,e.RawStart.y-c.RawEntry.y,exitPlanar,e.RawEnd.y-c.RawExit.y);
+                if(via==FollowerCapabilityCommitmentAliasPolicy.Via.None||IsCapabilityDebtResolved(bot,e.EpisodeId,edge))continue;
+                int previous=c.EpisodeId;
+                c.EpisodeId=e.EpisodeId;
+                if(e.ChainId>0)c.ChainId=e.ChainId;
+                if(ShouldEmitDiagnostic("capabilityCommitmentEpisodeAliased:"+e.EpisodeId,bot,2f))
+                    WriteEvent("capabilityCommitmentEpisodeAliased",bot,new{edge,episode=e.EpisodeId,episodeEdge=e.EdgeId,previousEpisode=previous,
+                        via=via.ToString(),chain=e.ChainId,kind,age=Math.Round(Time.time-e.CreatedAt,2),entryGap=Math.Round(entryPlanar,2),
+                        exitGap=Math.Round(exitPlanar,2),nativeSuccessRecorded=false});
+                return e;
+            }
+            return null;
         }
         private static void ReleaseCapabilityPortalWait(FollowerRouteMission m)
         {

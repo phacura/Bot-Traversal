@@ -1,6 +1,72 @@
-# Bot Traversal 1.0.1 / RC171h：Core v2 測試 Bot 的蹲姿步態（含 RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC171i：舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範（含 RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171h 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171i 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC171i：舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局的示範（分析 `20261116-211435-926-Interchange-g2`）
+
+**這局發生什麼事（Interchange 箱型車 Cargo_Gazel）**
+- **箱型車蹲姿 WalkThrough 全部失敗，原因是姿勢被別人改回站姿。**
+  - BT 每一幀都要求姿勢 0（蹲），但失敗的那幾段時間，隊友的 PoseLevel 一直是 1.00；在車頂下是 0.59／0.67。
+  - 例如 Chris 在 181～185 秒、244～251 秒、294～305 秒、322～337 秒，以及 432～441 秒。
+  - 舊核心的蹲姿閘門規則是「PoseLevel 高於要求 + 0.05 就原地等（輸入為零）」，所以隊友站在入口不動，直到 3 秒看門狗判失敗。
+  - 有另一個模組在 BT 之後把姿勢寫回站姿（SAIN／PIT／EFT 本身都有可能）。這局的記錄看不出是誰，所以這版會在守衛擋下時記下來源。
+- **附近的 Climb + Climb + DropDown、Climb + WalkThrough + DropDown 也失敗，原因是承諾與這局的示範對不上編號。**
+  - 隊友跟著你的足跡走到攀爬入口時，被鎖定的是已經實證過的 Climb #4／#3。
+  - 但你這局的攀爬被記成新的候選（#4 的影子候選，或同位置的新 Climb：示範 24、26、29）。
+  - 舊核心要求「承諾的那條邊這局要有一筆示範」，找不到就拒絕：`automaticProbeRequiresRecordedCommitment` 共 43 次。
+  - 所以隊友從沒爬上去，最後被傳送（`automaticRecoveryTeleportCompleted` 11 次）。
+  - Chris 在 365 秒的 DropDown #9 失敗是下游結果：他根本沒爬上去。
+  - Ghost 在 456～464 秒走完一次鏈（chain 38），證明鏈本身可以走。
+- LogOutput.log 沒有 BT 的例外。
+
+**這版做了什麼**
+- **舊版隊友的蹲姿也走 RC171h 的姿勢守衛：**
+  - 舊核心要求蹲下時，改由守衛保住姿勢。
+  - 期間其他模組想把隊友改成站姿，都會被擋下，值先記著。
+  - 隊友的 WalkThrough 不再要蹲（或 0.5 秒沒有再要求）就結束；結束時寫回被擋下的最後一次要求，沒有就站起來。
+  - Core v2 Agent 的守衛優先；Core v2 的重置不會動到舊版隊友的守衛。
+  - 守衛沒裝上時，維持舊的寫法。
+- **Climb 承諾接上這局的示範：**
+  - 承諾的那條邊這局沒有示範時，會在最近 12 筆示範裡找同一次攀爬，條件是：
+    - 30 秒內、同種類；
+    - 是承諾邊的影子候選，或兩端都在 1 m、高度差 0.6 m 以內；
+    - 還沒被處理過。
+  - 找到後，承諾改綁那一筆示範，用已實證的那條邊執行。
+  - 記錄為 `capabilityCommitmentEpisodeAliased`。
+- **記錄：**
+  - `v2.follower.pose` 每次蹲姿兩行：`held`，以及 `restored`。`restored` 帶擋下次數，`refusedBy` 是**被擋下的寫入者**，這就是上一局看不到的那個模組。
+  - `capabilityCrouchPostureAcquisition`／`capabilityCrouchMotion` 多了 `poseGuarded` 和 `guardRefusals`。
+  - 分析報告新增「RC171i」一節，每一局都會出現。
+
+**離線驗證**
+- RC169 QA 第 34 節，共 995 項，涵蓋：
+  - 舊版隊友守衛的保持、跳過、恢復規則；
+  - 20／60／144 fps 下「有站姿寫入者」的模擬：沒有守衛永遠蹲不下去，有守衛 1.5 秒內蹲好；
+  - 承諾對應的每個邊界（影子候選、同位置、超過 30 秒、種類不同、距離或高度超出）；
+  - 守衛 patch、Tick／重置、執行路徑的固定檢查；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- 遷移的舊檢查（都有註解）：版本字串 RC171h → RC171i（RC169 一項、Test-Ingress 兩項）。沒有刪除任何檢查。
+
+**用箱型車測 Scav（F12 測試 Bot，Core v2）要知道的事**
+- 這局 Core v2 發佈的蹲姿 link 只有一條：**#7，從車尾往側門方向**。反方向沒有 link，所以測試要從車尾那側產生、目標設在側門外。
+- 車頂那條 Climb #3／DropDown #5 也有發佈，但只有路線需要經過車頂時才會走。
+- 箱子那條 Climb + Climb + DropDown 鏈 Core v2 還不能走：入口的 link #4 出口不在 NavMesh 上，中段的 Climb 和 DropDown 沒有匯入（沒有穩定落點）。
+- 測試 Bot 的蹲姿在 RC171h 已經由守衛處理；這是第一次在真的蹲姿通道上驗收。
+
+**還沒做**
+- 誰把隊友改成站姿：要看下一局 `v2.follower.pose` 的 `refusedBy`。如果是 SAIN 或 PIT，RC173 的轉接器會改成直接協調。
+- 蹲姿 link 不做雙向（需要你從另一側示範一次）。
+- 箱子鏈的中段匯入。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC171i-SPT416`，而且沒有 `[BT][PoseGuard] patch ... failed／missing`。
+2. 舊版隊友（PIT）：帶隊友在箱型車蹲著穿過去。
+   - 預期：隊友到入口蹲下、穿過、出去後站起來。
+   - 分析報告 RC171i 一節的「Follower crouch holds」應大於 0，「at PoseLevel > 0.95」應接近 0，`refusedBy` 會列出被擋下的模組。
+3. 箱子鏈：帶隊友爬上箱子再跳下。
+   - 預期：`automaticProbeRequiresRecordedCommitment` 明顯減少，出現 `capabilityCommitmentEpisodeAliased`，傳送次數減少。
+4. Scav 測試（F12）：`07 Core v2 範圍` 設 TestBotsOnly，打開 `01`。在車尾後幾公尺產生測試 Bot（Num7），目標設在側門外（Num8）；或用逐條測試（Num6，`16` 填 `7`）跑 ≥ 10 次。
+   - 驗收：通過率 ≥ 90%、`lost` 0、`bypasses` 0、恢復 100%。
 
 ## RC171h：Core v2 測試 Bot 的蹲姿步態（依路線圖「RC171h」一節實作）
 

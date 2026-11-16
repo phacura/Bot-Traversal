@@ -511,6 +511,35 @@
 
 ---
 
+### RC171i（已完成）：舊版隊友蹲姿由守衛保住、Climb 承諾對應本局示範
+
+**實機根因（Interchange g2，箱型車）**
+- 舊版隊友的每次蹲姿 WalkThrough 失敗，都是因為 PoseLevel 停在 1.00 或 0.59／0.67：另一個寫入者把姿勢寫回站姿。舊核心的蹲姿閘門因此一直原地等，直到看門狗判失敗。
+- Climb 鏈失敗是因為 gap 鎖定的承諾指向已實證的邊（#4／#3），但本局示範被記成影子候選或同位置的新候選。舊核心因此拒絕 43 次（`automaticProbeRequiresRecordedCommitment`），隊友最後被傳送。
+
+**做法（RC172 之前的過渡；RC172 會由 Core v2 接手）**
+- **`MotionDriver.FollowerPosture`：** 沒有租約的「隊友持有」。
+  - 舊核心每幀要求蹲下時，由 `HoldFollowerPose` 建立或刷新持有。
+  - 持有一直維持到 `FollowerCrouchPose` 不再要求蹲下，之後再寬限 0.5 秒（`PosturePolicy.FollowerKeep`）。
+  - 守衛 prefix 同時檢查 Agent 持有和隊友持有。BT 自己的蹲姿寫入會跳過（`FollowerConsistent`），不算擋下。
+  - 恢復時用 `FollowerRestore`：被擋下的最後一個值，沒有就站起來。
+  - Agent 持有優先。`ReleaseAll`／`ReleaseAllExcept` 不會動到隊友持有，`ResetRaid` 才會清掉。
+- **`FollowerCapabilityCommitmentAliasPolicy`：** 承諾的邊本局沒有示範時，在最近 12 筆示範裡找同一次跨越，條件是：
+  - 同種類，30 秒內；
+  - 是承諾邊的影子候選，或兩端在 1 m、高度差 0.6 m 以內；
+  - 還沒被處理過。
+  - 找到後承諾改綁該示範，執行的仍然是已實證的邊。
+- **觀測：**
+  - `v2.follower.pose`：held、restored，帶 `refusedBy`。
+  - `capabilityCrouchPostureAcquisition.poseGuarded`／`guardRefusals`。
+  - `capabilityCommitmentEpisodeAliased`。
+  - 分析報告「RC171i」一節，每一局都會出現。
+- **G2：** `FollowerTraversalTestRuntime.cs` 沒有改動；呼叫點在 partial 檔（`FollowerTraversalPhysicalInput`、`FollowerCapabilityCoordinationHost`、`FollowerCapabilityPostureHost`），規則在 pure policy。
+
+**模型：** Opus 5.5／high。
+
+---
+
 ## RC172：PIT 隊友切換到 Core v2（實驗開關）
 
 **目的：** 讓使用者的主要體驗（PIT 隊友）改由 Core v2 處理。預設仍是舊核心，由 F12 切換以便對照。

@@ -1,5 +1,5 @@
 {
-  "dllSha256": "271F585A5EF3B0B0EE1EA85CC7FE8955C417A9E4FCBDC15BC264765EC75CBD54",
+  "dllSha256": "0C7E8A5FA681C61997ADE35E2F2799D419A0E69A3A8438AC58785805EE0D9F96",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[edgeId,kind,completionMode,nativeVerified,successes,nativeSuccesses,assistedSuccesses,teleportFallbacks,disabled,a,b]\u006011::get_a()": {
       "hash": "5F782680B7B2D3F5CDF2453B47110921C435ADF9535ADA3622B2FA66048DCF7E",
@@ -5407,14 +5407,14 @@
       "strings": [],
       "il": null
     },
-    "\u003CactualPose\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::get_actualPose()": {
-      "hash": "FE4994BFCA5C629054C10AF7677C17A31A2C35284DF1CD0888C17C136324DE59",
+    "\u003CactualPose\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::get_actualPose()": {
+      "hash": "0C3561B89ED6288CC63DD5EB656D8118310FB0DB0F9F165B60E92A56B52364B2",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CactualPose\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::get_actualPose()": {
-      "hash": "ABB5C471C916BBE1DA52EA71875938F7E443C256B09010182E4EBE586941E3B1",
+    "\u003CactualPose\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::get_actualPose()": {
+      "hash": "9D1A0E6254C0A28A9A6D2B6F876346F4C93CDE38DF32DA89DAA8394333CB097A",
       "calls": null,
       "strings": [],
       "il": null
@@ -5913,6 +5913,12 @@
     },
     "\u003CafterWalkThroughs\u003Ej__TPar anon[beforeLinks,afterLinks,beforeWalkThroughs,afterWalkThroughs,historicalSemanticRestored,existingKeysRemoved,nativeSuccessCreditBefore,nativeSuccessCreditAfter,destructiveMigrationEnabled,action]\u006010::get_afterWalkThroughs()": {
       "hash": "A761CBD8992FB07F867DB1FA9B7AA04E199A1E6809F29C67D2404F45C24EDC80",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cage\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_age()": {
+      "hash": "BD2646BB2322E45368A8C2FA05B761259F4DB4D34ED2A651F15D2C73056520CF",
       "calls": null,
       "strings": [],
       "il": null
@@ -6555,6 +6561,12 @@
     },
     "\u003Calive\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::get_alive()": {
       "hash": "36451D629358673899481A8AB7CD2631B3CE14DC87535573CE32BC5762B40AB0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Calive\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_alive()": {
+      "hash": "822F6C638DC98278700AC5A6C5EC0EC6B00803DA2CD309CD8130C9793FF91F69",
       "calls": null,
       "strings": [],
       "il": null
@@ -10039,8 +10051,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cbody\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::get_body()": {
-      "hash": "ECCA268707FDB28F1A87C0E86762763025A37C7666EC67CEE80A2E2937DC6F5A",
+    "\u003Cbody\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::get_body()": {
+      "hash": "FABBDEC4422945CD3A9DF2E84FECF40F8C8161EE1205EF254ECF8CFE85357DC9",
       "calls": null,
       "strings": [],
       "il": null
@@ -14241,6 +14253,12 @@
     },
     "\u003Ccf72ExactSuccessorLatchActive\u003Ej__TPar anon[predecessorEdgeId,successorEdgeId,successorEpisodeId,cf72ExactSuccessorLatchActive,currentPosition,successorRawEntry,entryAhead,entryLateral,currentConsumerTarget,movementGenerationChanged,nativeSuccessRecordedForSuccessor,bodyRelocated,action]\u006013::get_cf72ExactSuccessorLatchActive()": {
       "hash": "EB3322A7934756DEE55B295682D231BEC7DAD7F951CA8B65CDF1F23983824690",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cchain\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_chain()": {
+      "hash": "FF5E1DD67A260618A64426C887F864C3D0E1F4BABF424FBBE6EA60A8611FBC28",
       "calls": null,
       "strings": [],
       "il": null
@@ -19447,6 +19465,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cdeferred\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_deferred()": {
+      "hash": "128DD5F7D6A733308C0707C73440E8CF07394BE507E7E371CBAE2FA6EC705988",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CdeferredCount\u003Ej__TPar anon[missionId,previousStepIndex,newStepIndex,edgeId,kind,entryDistance,deferredFor,deferredCount]\u00608::get_deferredCount()": {
       "hash": "42E7F563699F4FD6CF0F76B4DED036BEFCBB77180322238631D558F1865ECBC3",
       "calls": null,
@@ -22351,6 +22375,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cedge\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_edge()": {
+      "hash": "5892CD0226EB00A3C001EC8C35150A19CEC440CAA47A4A41BB441CEEB628B5B0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cedge\u003Ej__TPar anon[edge,episode,newMissionRegistered,nativeSuccessRecorded]\u00604::get_edge()": {
       "hash": "3F94F784BEFDA4E3A7C75BA394ACD4C033AA02D48048849C583224E9CD7353C2",
       "calls": null,
@@ -22371,6 +22401,18 @@
     },
     "\u003Cedge\u003Ej__TPar anon[origin,hz,flagLegend,t,x,y,z,spd,vy,ix,iy,leaderDist,leaderSpd,pose,flags,owner,gen,stage,state,edge]\u006020::get_edge()": {
       "hash": "8DB94A907D9FF8FC83EB4F0C0D5BD5813A6B3C9038EFAA0CDD480CBBC82BB1C6",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cedge\u003Ej__TPar anon[phase,pose,edge]\u00603::get_edge()": {
+      "hash": "DF019195F82AC593783CA89CC17AF82DD146E9D06569E4CA86075D9EE73B9B60",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cedge\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_edge()": {
+      "hash": "A17E0C0B35470DC211D54B1C4DFD95F8D87FD304320FECAA86E9A1CE2592B531",
       "calls": null,
       "strings": [],
       "il": null
@@ -31261,6 +31303,12 @@
       "strings": [],
       "il": null
     },
+    "\u003CentryGap\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_entryGap()": {
+      "hash": "92002AC20F386F03AB6A32526427D7A8BA248AB361F30D50780F011C6F15204B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CentryGate\u003Ej__TPar anon[points,learned,length,entryGate,entryDistance,firstGate,blockedSegment,blockedAt,blocker]\u00609::get_entryGate()": {
       "hash": "B48A259C5E68B32EEE2AC692EB6175E835AFF382D3C442319CBEDE14B4CE8F86",
       "calls": null,
@@ -31339,6 +31387,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cepisode\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_episode()": {
+      "hash": "3C614264A0A71ABF576E791AD0C9FE0ED7A0365F903B591671960C8EEFDBE2F6",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cepisode\u003Ej__TPar anon[edge,episode,newMissionRegistered,nativeSuccessRecorded]\u00604::get_episode()": {
       "hash": "84E7E2F27D711E24D7135FD22460FE926FE0C3B25C8D8920CEEC16D2A1171B4F",
       "calls": null,
@@ -31389,6 +31443,12 @@
     },
     "\u003CepisodeCorridorWitness\u003Ej__TPar anon[edgeId,episodeId,entryDistance,legacyProjection,legacyLateral,legacyVerticalDeviation,episodeCorridorWitness,episodeProjectedS,episodeTotalLength,episodeLateral,episodeVerticalDeviation,allowedLateral,allowedVertical,traversalSuccessRecorded,persistentLearningChanged,action]\u006016::get_episodeCorridorWitness()": {
       "hash": "06D0136D0708CC3A563FDBDE542AD689C68E54885F998C95D01F71CEDCB1C60F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CepisodeEdge\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_episodeEdge()": {
+      "hash": "9F2B87D8B549F2BC765DFE088193CC9831C3A2C23CF50AD7FD13F147F6EAB716",
       "calls": null,
       "strings": [],
       "il": null
@@ -34075,8 +34135,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CexistingProgressWatchdog\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::get_existingProgressWatchdog()": {
-      "hash": "77C278EBEBA91732569A9A9AE5327569A0801EE7CD387AF363776A6A58C241E5",
+    "\u003CexistingProgressWatchdog\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::get_existingProgressWatchdog()": {
+      "hash": "4AF5692056C09125404955C834200590FE19B2DCB75C6480DAA0297A7F9E025E",
       "calls": null,
       "strings": [],
       "il": null
@@ -34767,6 +34827,12 @@
     },
     "\u003CexitDistance\u003Ej__TPar anon[source,exitDistance,nativeFarSide,forwardProjection,requiredProjection,position,requestedExit,navMeshSampled,monotonicOffNavMeshJumpCompletion]\u00609::get_exitDistance()": {
       "hash": "9CCD500F696691FB3DC62B7C5036F09792DBA68E123551ED1C3462A8224103AA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CexitGap\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_exitGap()": {
+      "hash": "92C1CBD6BCE28ECD50D50A26BE2064D7ADAE1405DA6054D2AA42B894FD5AF2FC",
       "calls": null,
       "strings": [],
       "il": null
@@ -40393,6 +40459,12 @@
       "strings": [],
       "il": null
     },
+    "\u003CguardRefusals\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::get_guardRefusals()": {
+      "hash": "8088A92C3C72F719042358603591B62967124F1352AEACEB9AB4F7C64D0ADDFB",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CguardRefused\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,bodyTurns,bodyTurnDegrees,orbitSleep,partials,alternates,teleports,unreachable,posture,arbiter,admission]\u006048::get_guardRefused()": {
       "hash": "651ABD33FBAC00887E03A9DD334548C7F4930E2C8F47D0830137BFAC5A7EBCF4",
       "calls": null,
@@ -41043,6 +41115,12 @@
     },
     "\u003Cheld\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::get_held()": {
       "hash": "68E6CAF1EF169AD6688C6F98FA2EDD5E0182044CA55FF78759B54AB0071C00FC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cheld\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_held()": {
+      "hash": "FBFC7CCAFDED575BCB46E783641D2E789F92697D7CB7D720BC4DEE9203A68795",
       "calls": null,
       "strings": [],
       "il": null
@@ -42585,6 +42663,12 @@
     },
     "\u003Ckind\u003Ej__TPar anon[context,edgeId,kind,stalledFor,recoveryAttempt,action]\u00606::get_kind()": {
       "hash": "CFAE65DFD3DF3A20D274577337B34C80144F98633744D99B7B27E1F05738CD9A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Ckind\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_kind()": {
+      "hash": "C32EDDA6ED903CB076C9C1962880F1A9FB15A30AC85D7AECF452C13672FB9554",
       "calls": null,
       "strings": [],
       "il": null
@@ -45469,8 +45553,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ckind\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::get_kind()": {
-      "hash": "F24CDF7B89564B51098C3C3739C4E293740D3E21438EE837068114798A17B659",
+    "\u003Ckind\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::get_kind()": {
+      "hash": "C72A57D12D6A062ED4A25A8A8938E7E8D48FC8802B1582C99E0D7585B4E2A55D",
       "calls": null,
       "strings": [],
       "il": null
@@ -56281,8 +56365,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CnativeActuatorAllowed\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::get_nativeActuatorAllowed()": {
-      "hash": "9EFB47DD54A8D92E05F9B0C37C97B01A6A82309E15E5BADDACC48B37FD98F532",
+    "\u003CnativeActuatorAllowed\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::get_nativeActuatorAllowed()": {
+      "hash": "B5A7E0631E637C3152CA8E9E61FA645582BDA062D8C17ACE818999A6F95A7687",
       "calls": null,
       "strings": [],
       "il": null
@@ -57409,6 +57493,12 @@
       "strings": [],
       "il": null
     },
+    "\u003CnativeSuccessRecorded\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_nativeSuccessRecorded()": {
+      "hash": "99CFE4CCFB0C4C6363BE36FDE421B7C061BD57819780A598571E531EE0EC76A0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[edge,episode,newMissionRegistered,nativeSuccessRecorded]\u00604::get_nativeSuccessRecorded()": {
       "hash": "E8276669BDB739655C9719DE5CFCECAA80BC273ED3E37E00AE76B7E2A78E728E",
       "calls": null,
@@ -58483,8 +58573,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CnativeSuccessRecorded\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::get_nativeSuccessRecorded()": {
-      "hash": "C96D90B88D932F88BCC11FA711B82523245683580728B361737E16998534A606",
+    "\u003CnativeSuccessRecorded\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::get_nativeSuccessRecorded()": {
+      "hash": "BBA22481CB1BF1A707D86382334841FC0090441DC559448D36D3F3699D3B5E8D",
       "calls": null,
       "strings": [],
       "il": null
@@ -66127,8 +66217,20 @@
       "strings": [],
       "il": null
     },
+    "\u003Cphase\u003Ej__TPar anon[phase,pose,edge]\u00603::get_phase()": {
+      "hash": "159C7B9C24890E31E69215855D4375D2364CF0AD4C7813B9569324739ADCB9B1",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cphase\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::get_phase()": {
       "hash": "74D513B92172CF281380D7078657DE40224558B4B1D8F305ACAAF8BCD3DBC4E3",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cphase\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_phase()": {
+      "hash": "D5DA4422A1BBA07A0E9C7A7E489D6FB002878DB7EBA7D7E382FA43E04BAC1EE5",
       "calls": null,
       "strings": [],
       "il": null
@@ -68221,6 +68323,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cpose\u003Ej__TPar anon[phase,pose,edge]\u00603::get_pose()": {
+      "hash": "E2A498CA89342E97AC9BE31A8D1A2625B218CC1438233A9EEACF73BC4C45CCC0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cpose\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::get_pose()": {
       "hash": "C5BC830DB6FD0B058720E47C65E83C448E0AA363093038B4511856A429700AA6",
       "calls": null,
@@ -68235,6 +68343,18 @@
     },
     "\u003CposeBeforeRelease\u003Ej__TPar anon[missionId,edgeId,entryDistance,lateral,forward,heading,poseBeforeRelease,poseAfterRelease,sprintBeforeRelease,sprintAfterRelease,transitionAfterRelease,stateAfterRelease,nativeSuccessRecorded,action]\u006014::get_poseBeforeRelease()": {
       "hash": "A569F05227C7C9BCBA9881B89FCEB4D670CD62517D028B9131EA5B5E088218CA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CposeGuarded\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::get_poseGuarded()": {
+      "hash": "1A68F6491B07CF3A86C8F47B5D6080F223A47D9B741690B838098A0F8587B9EA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CposeGuarded\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::get_poseGuarded()": {
+      "hash": "7EBE28ED4EF394F2E8C3D230FF572507CA470ABD37190A64B942D6E60B07F931",
       "calls": null,
       "strings": [],
       "il": null
@@ -71487,6 +71607,12 @@
     },
     "\u003CpreviousEntryVertical\u003Ej__TPar anon[reason,edgeId,experienceKey,previousA,repairedA,rawStart,previousEntryVertical,previousDisabled,disabled,resetRecoveryOnlyExperience,previousSuccessful,previousNative,previousAssisted,previousTeleport,previousFailed]\u006015::get_previousEntryVertical()": {
       "hash": "C5DDE164C168FC905E7AC5BC02C16B34C91DF623FA14703533D7D03149718F4C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CpreviousEpisode\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_previousEpisode()": {
+      "hash": "EE9AE0896C35433DF1EF9D286C05D95670D2CE05AB1D1300D5CBCDEA4D80A4CB",
       "calls": null,
       "strings": [],
       "il": null
@@ -76975,6 +77101,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Creason\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_reason()": {
+      "hash": "E34B5B935C6C35987D7EFB61A6BA02AB7952496A8CB038A13B389E02E71F170E",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Creason\u003Ej__TPar anon[previousEdgeId,kind,previousExperienceKey,previousNativeSuccesses,candidateStart,candidateEnd,reason]\u00607::get_reason()": {
       "hash": "7291EFF72274A223B696B12473ACC6C42B0F36FF5E543D554B0A4120A10CCCF5",
       "calls": null,
@@ -78553,6 +78685,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Crefusals\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_refusals()": {
+      "hash": "025D0783148732907DF350FE09C5739358CC095251430534893AD516A1C6D801",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Crefusals\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::get_refusals()": {
       "hash": "D04BF7475AB368A9DE26A0D0CE342C9392B4D5DC196BF6C45A883B12E6F97FB8",
       "calls": null,
@@ -78609,6 +78747,12 @@
     },
     "\u003CrefusedBy\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::get_refusedBy()": {
       "hash": "14ECFFBC56BC75218963804A0FFC183228EB84375ECBDC8043B0EF901064D75D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CrefusedBy\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_refusedBy()": {
+      "hash": "626823CFFB4BB5EC2847802F4E0EE91B6F3ED32A32B7653423E00D0052D2631B",
       "calls": null,
       "strings": [],
       "il": null
@@ -79945,14 +80089,14 @@
       "strings": [],
       "il": null
     },
-    "\u003CrequestedPose\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::get_requestedPose()": {
-      "hash": "DE0444C3A35B7601E8C68FE186C60AA409E3718D8D1C07972D00F99C340F6C2D",
+    "\u003CrequestedPose\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::get_requestedPose()": {
+      "hash": "977ADE58845CF5414D981C78E2DE597A4AEB6B38D583BD02DF5955FD233067F1",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CrequestedPose\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::get_requestedPose()": {
-      "hash": "781FB9098872524EEDC42113F3B12CF8CF1C134009DBC1233078C9E5459A5148",
+    "\u003CrequestedPose\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::get_requestedPose()": {
+      "hash": "9903F4AF46EC19764CD1268AF605C7086CBD101DB8ED355B1E33A35958C51456",
       "calls": null,
       "strings": [],
       "il": null
@@ -81147,6 +81291,12 @@
     },
     "\u003CrestoredTo\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::get_restoredTo()": {
       "hash": "75103DA8371075CC2C9133E64FD1C85556035C2398A501FE4DBDFA6A139002A4",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CrestoredTo\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_restoredTo()": {
+      "hash": "D2726301A865DE2F5F3BF1A066C0F804B83FB3B8FCC950E87B8768CAAA5D3E78",
       "calls": null,
       "strings": [],
       "il": null
@@ -83991,6 +84141,12 @@
     },
     "\u003Cseconds\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::get_seconds()": {
       "hash": "1B6AF40D2883185B7DD6FF5B782EBCD5496E44FAFDCC0E172D8EE20A50EAC194",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cseconds\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::get_seconds()": {
+      "hash": "1C636558A8632D1724A7DF0864C507EBCB35C8090783CA203A75C3527E5D6615",
       "calls": null,
       "strings": [],
       "il": null
@@ -87607,8 +87763,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Csprint\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::get_sprint()": {
-      "hash": "4A5A5FAD139A734ACB054DCA7A5152AA6DF1B95179976D00EBBBBBC405EDC84D",
+    "\u003Csprint\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::get_sprint()": {
+      "hash": "EA9FC2F27A050CDC6F5E5B8B0BF24F03691A43AE10EB80D32B179789848D4BEA",
       "calls": null,
       "strings": [],
       "il": null
@@ -102487,6 +102643,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cvia\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::get_via()": {
+      "hash": "4E56818B529C78C438BCA7F0209B1338FB879C87EDC54BDB890AF9FF88C5CA10",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CvirtualRunupTarget\u003Ej__TPar anon[edgeId,kind,position,virtualRunupTarget,direction,navMeshRunupRequired,physicalProducer,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006011::get_virtualRunupTarget()": {
       "hash": "998BD9523305F6223DE6A6A475B65BB376F5D50EE2851CBFD788A337B125C380",
       "calls": null,
@@ -103616,7 +103778,7 @@
       "il": null
     },
     "BotTraversal.Core.CapabilityMotionCommit BotTraversal.Core.FollowerTraversalTestRuntime::ApplyCollisionActivePhysicalRouteMotion(EFT.BotOwner,EFT.Player,UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Single,System.Boolean,System.Single,System.Boolean,System.Boolean,System.Nullable\u00601\u003CUnityEngine.Vector3\u003E,BotTraversal.Core.CapabilityMotionPurpose)": {
-      "hash": "E731B41D8A20E32C3760F7B50726609482D4B92647EF48E89E36ED8679B627BF",
+      "hash": "31F6BF77A4A4FF968847D4140A7FD73B70F56F4E74E4E749EC929BB8F53FFB30",
       "calls": null,
       "strings": [
         "R1-D3D25D3AA7C2",
@@ -103669,6 +103831,12 @@
     },
     "BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver/Receipt BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver::Commit(BotTraversal.Core.ICapabilityAdjacentLandingPort)": {
       "hash": "06E68B5410D36EFB21B73B38AA801ED3BC53CF3FC5E57DB72DC0FF543F9C037A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy/Via BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy::Match(System.Boolean,System.Boolean,System.Boolean,System.Single,System.Single,System.Single,System.Single,System.Single)": {
+      "hash": "50F9CB9D0B12672C7CD17BE9FF0D004BCF90319BF1D7BA91DE4D79F95760C501",
       "calls": null,
       "strings": [],
       "il": null
@@ -104212,6 +104380,12 @@
     },
     "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEgressSemanticSample BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec::\u003CLoadPersistentTraversalLinks\u003Eb__owner_3(BotTraversal.Core.FollowerTraversalTestRuntime/PersistentTraversalEgressSemanticSample)": {
       "hash": "026C98855A177EC6BC3C9CCC311CA4441D47C9D524254CCD5C28DC1804740109",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata BotTraversal.Core.FollowerTraversalTestRuntime::AliasCapabilityCommitmentEpisode(EFT.BotOwner,BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalCommitment,System.Int32)": {
+      "hash": "A6B46B0B7714688317104749D883265BC2917A070D0FCE099F4EC44A5A0FAEE1",
       "calls": null,
       "strings": [],
       "il": null
@@ -105598,6 +105772,12 @@
     },
     "System.Boolean anon[dy,planar]\u00602::Equals(System.Object)": {
       "hash": "36D79FDFF8CCBBC07543B08EFC8C48B7725C260C6039DDC39F8BDC02A895B348",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::Equals(System.Object)": {
+      "hash": "9B5CBFD680BA0E5B05FA000E9ABB1427121CB3B6B223FA4BA7847FA3C8140105",
       "calls": null,
       "strings": [],
       "il": null
@@ -114050,8 +114230,20 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean anon[phase,pose,edge]\u00603::Equals(System.Object)": {
+      "hash": "EBA2D7788A6ECFDB4A185195B3DBFFEE7E3EF72990A57AC208757EF7924DDA40",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::Equals(System.Object)": {
       "hash": "63BDD111D8EC1DC67261B9DDC2EC37DD45E7028ED171EE876FCCE2D3012AE7A0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::Equals(System.Object)": {
+      "hash": "306E6D9869C1DA69B40016BACAAB27A761B13AB967E43E70E702DE1DA1C37F1F",
       "calls": null,
       "strings": [],
       "il": null
@@ -115166,14 +115358,14 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::Equals(System.Object)": {
-      "hash": "923EF1A6E10D0166904AD193035CC66ADFCAC61E119E84FE697365723537248F",
+    "System.Boolean anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::Equals(System.Object)": {
+      "hash": "F2E4328EB794333C93103D34B5F2DD66889249E230E781D3F9580BD25F40A710",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::Equals(System.Object)": {
-      "hash": "B1B98DCFA15100BD2347AD4AB464663BD9CEEC066212AC23FA1824421D2584CB",
+    "System.Boolean anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::Equals(System.Object)": {
+      "hash": "7063341713C4D7CD3ED1755C62E5531B1171BBB6089F8F5B07A0D3686FBDDB20",
       "calls": null,
       "strings": [],
       "il": null
@@ -116376,6 +116568,12 @@
     },
     "System.Boolean BotTraversal.Core.FollowerCapabilityClimbIngressPolicy::Target(System.Boolean,System.Boolean,System.Single,System.Single,System.Single,System.Single,System.Single)": {
       "hash": "AE96BD4E70FA3B209A6060A39BB0721894742E3FD934BCF4976A28053AA15C01",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy::Finite(System.Single)": {
+      "hash": "D8FEC9C65119599C90A1D584EAF7FB2C46B906FAEA7ADA48C1854F0EC90DEEB5",
       "calls": null,
       "strings": [],
       "il": null
@@ -124439,7 +124637,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.Core.FollowerTraversalTestRuntime::TryPrepareCapabilityAutomaticProbeMission(EFT.BotOwner,System.String,System.Int32,System.String\u0026)": {
-      "hash": "031F525DDF8AA5A440F916A6374AA26F9D960AFA4D1BC140C81969F0BD01AEB4",
+      "hash": "2D11E7016DE75F73432CE5B95F98A4BECEBECF4E6684750E907D03ECC0293722",
       "calls": null,
       "strings": [],
       "il": null
@@ -126470,6 +126668,18 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::AllowFollowerLay(EFT.BotOwner)": {
+      "hash": "17C7FDA48BB3AD68D1B4AE49875DEC38D60EC0166B0A351B41913CD6B297DC37",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::AllowFollowerPoseWrite(BotMover,System.Single)": {
+      "hash": "C33AB7DBF112B4DFBB1E86A77EDC88D934317909E412C2BFF918F6CD2E09061D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::AllowLay(EFT.BotOwner)": {
       "hash": "D74552709C42714D8C90FDCF3F53B6D8238734D7DCD9085C050260456E8D4FE5",
       "calls": null,
@@ -126482,14 +126692,32 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::get_AnyFollowerPoseHold()": {
+      "hash": "C157609E7495F6E208AFC746FDA8F4E14EB3AA828B624013DE640BE3D8B300F9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::get_AnyPoseHold()": {
       "hash": "96D6CB73A64F945C40F7A7FA112BA2B57CC6A9F41299C599196A25F6B68B1A04",
       "calls": null,
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::HoldFollowerPose(EFT.BotOwner,System.Single,System.Int32)": {
+      "hash": "12D129B7F191F33BD5225CC0B40F0D47E035751EE5949F6EF15C1DB6C4F6B747",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::HoldPose(BotTraversal.CoreV2.Agent.MotionLease\u0026,System.Single)": {
-      "hash": "118F8F573C358E9D35885F4B884C7616844699B65EDF970B08995C0F6895760E",
+      "hash": "364E73834A259E3250F17199076534658EC9A3261145B54F1E6627E3194136CA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::HoldsFollowerPose(EFT.BotOwner)": {
+      "hash": "8A223B3D34921073122585170D8A1D11CB38D8622D72DF299B2220D4D44BD2FC",
       "calls": null,
       "strings": [],
       "il": null
@@ -126597,19 +126825,19 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Agent.PoseGuard::MoverSetPosePrefix(BotMover,System.Single)": {
-      "hash": "16E27DFCE252FAF87276916D64115C685FE992E83FF84CE664DEE8CCCFBF45B3",
+      "hash": "CA0018004B24199AF0CE1F0774945C6C356064487CAFCEA2F575BEAA8552A1A6",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Agent.PoseGuard::OwnerSetPosePrefix(EFT.BotOwner,System.Single)": {
-      "hash": "FA0A7FD5BCE92731FD0569BB955F3C9342030EAFA40FB59353951A558E01D466",
+      "hash": "C3D99BE07492DF19C3A17E1A612ED8E8F05101DCCCF1F2EC8AD009DD7434064C",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Agent.PoseGuard::TryLayPrefix(BotLay,System.Boolean\u0026)": {
-      "hash": "743A51178A1DA2DA1A363AAAEACCF90021271AA259E600EABBFA40EA0BED2BC8",
+      "hash": "E5D9110EE3E5DDFB21EEE15D089CB9D0CFDC343B63CF6181C92E37D52C2D9EE4",
       "calls": null,
       "strings": [],
       "il": null
@@ -126628,6 +126856,18 @@
     },
     "System.Boolean BotTraversal.CoreV2.Agent.PosturePolicy::Finite(System.Single)": {
       "hash": "9EB4D3939ACA0E8E29290FA1E49BD2ADD9652F16AA80BCBC4716EF634F5CBD53",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.PosturePolicy::FollowerConsistent(System.Single,System.Single)": {
+      "hash": "0A5EDAB5639DC58311EFBB77DC5A00971C0E8F2A89E5E225FF3B87AB7DEE4573",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.PosturePolicy::FollowerKeep(System.Boolean,System.Single,System.Single)": {
+      "hash": "BC26092F8695F198459B743834A75A74090B8C06975526726B1D5393E5053032",
       "calls": null,
       "strings": [],
       "il": null
@@ -128260,6 +128500,18 @@
     },
     "System.Boolean closure[Admit|now:System.Double,x:System.Double,y:System.Double,z:System.Double,dx:System.Double,dz:System.Double]::\u003CAdmit\u003Eb__1(BotTraversal.Core.FollowerPortalAdmission/Ticket)": {
       "hash": "6CE13080250905BC3BA500F2EB4FE045B991D2A2FB5BEAE8B8E5010984031042",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean closure[AliasCapabilityCommitmentEpisode|e:BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata]::\u003CAliasCapabilityCommitmentEpisode\u003Eb__1(BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge)": {
+      "hash": "22DFF1345DC7BAA1B4CE9AC11CAFB6845FE8518B9DD15B8B9B8F355268656564",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean closure[AliasCapabilityCommitmentEpisode|edge:System.Int32]::\u003CAliasCapabilityCommitmentEpisode\u003Eb__0(BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge)": {
+      "hash": "1D6197C76CA1EDD74B3777CBDE94AE5973A676A950A60DF5F28B52886A412C1D",
       "calls": null,
       "strings": [],
       "il": null
@@ -129962,12 +130214,6 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean closure[TryPrepareCapabilityAutomaticProbeMission|c:BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalCommitment,edge:System.Int32]::\u003CTryPrepareCapabilityAutomaticProbeMission\u003Eb__1(BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata)": {
-      "hash": "BF804FC9E8FA5755FFB1A44FC230A0622151ED92AD248E7E2EDF3EF71368D78F",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
     "System.Boolean closure[TryPromoteLearningV319TransientSkillInstance|commitment:BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalCommitment,template:BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,rawStart:UnityEngine.Vector3,rawEnd:UnityEngine.Vector3,directionalKind:System.Boolean]::\u003CTryPromoteLearningV319TransientSkillInstance\u003Eb__0(BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge)": {
       "hash": "C55C6A11075FF0ADDB84BF069D03936FBE211FB37063FB3E4AAF1EFF478BC5D7",
       "calls": null,
@@ -131212,6 +131458,12 @@
     },
     "System.Int32 anon[dy,planar]\u00602::GetHashCode()": {
       "hash": "BA237899BF8E20F56B58E4C280BB9E18EE48FB0B1D2E94FA3537286C2B785CAA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::GetHashCode()": {
+      "hash": "76978101D5F36F73DFE9C741F27EE67094C14EB90F9F409DA2AF14D3AE234B6E",
       "calls": null,
       "strings": [],
       "il": null
@@ -139664,8 +139916,20 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 anon[phase,pose,edge]\u00603::GetHashCode()": {
+      "hash": "EB94D14E54A5823177E36D49584F3F07317D9792A2EC6691353C23BD2E2D3B96",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::GetHashCode()": {
       "hash": "7AE402C4984ED1FF84AA87F377949738FC9C935167F23FA535648E41A6CE4D41",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::GetHashCode()": {
+      "hash": "93104E5BDF41A5A7FF20B98D6C61060DEDD952A98A736E513562B9A0E523AB4A",
       "calls": null,
       "strings": [],
       "il": null
@@ -140780,14 +141044,14 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::GetHashCode()": {
-      "hash": "41CFDB1C6747BD9114DAAB92D4CD86A6B8CEFDBF68E6A730DD6E7E9D8F3F9659",
+    "System.Int32 anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::GetHashCode()": {
+      "hash": "C922144ED0AC08ED8DC6323E2452D61003EB9C5C8EC95CDE3D519DC4E6ABE626",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::GetHashCode()": {
-      "hash": "83E27421FA87DF78DE957BE31AD64D79E45D14E5A031EEC3C9024E21986ACC8C",
+    "System.Int32 anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::GetHashCode()": {
+      "hash": "72DAB2382F7712145562555DA787C613B314B218BFA7F254999B1FCE25DDBB2B",
       "calls": null,
       "strings": [],
       "il": null
@@ -142822,6 +143086,12 @@
     },
     "System.Int32 BotTraversal.CoreV2.Agent.LanePolicy::NextGate(BotTraversal.CoreV2.Agent.Lane,System.Int32)": {
       "hash": "79BCDE66E5D1E41EA1DBE7621C097625DF05DD81F0DF47591DAA400FE8423410",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::FollowerPoseRefusals(EFT.BotOwner)": {
+      "hash": "AD24F2F9EF5BB12AE8FD4FC8AD4084C43890F745CC1C5C0A8206FFAED0B3DA2B",
       "calls": null,
       "strings": [],
       "il": null
@@ -144918,6 +145188,12 @@
       "strings": [],
       "il": null
     },
+    "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::FollowerCrouchPose(EFT.BotOwner)": {
+      "hash": "42DF6BC227430CDBEE6CB18BE854627FD14A0CC22B5F651BAE157241AA9B1ECF",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::GetAllowedFollowPathLength(System.Single,System.Boolean)": {
       "hash": "BA228569E8D7EA50DD31F79BA87C9FFA848F2E033E0ABB74AEDB61BB7C9BAE16",
       "calls": null,
@@ -145478,6 +145754,12 @@
     },
     "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::CostDuration(System.Single,System.Single)": {
       "hash": "E993459CC43CDCE4C580E52EC3A3CE27309D06F02D54685F1D7AACE6DAA5564D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::FollowerRestore(System.Single)": {
+      "hash": "B1D3B6736CB6CF8C5FD1AB3E398A5D73692574BB90CF50AF2EE095F9FA1BE97B",
       "calls": null,
       "strings": [],
       "il": null
@@ -146708,6 +146990,12 @@
     },
     "System.String anon[dy,planar]\u00602::ToString()": {
       "hash": "D51532CFCAD905F77EE1FEA49CE19679E3633CE4BB1094E653B83D97F7A14490",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::ToString()": {
+      "hash": "3E11FF108C212CED2DAB084DBE918192F3A4A7F83CA98911DD844E29CCE579FF",
       "calls": null,
       "strings": [],
       "il": null
@@ -155160,8 +155448,20 @@
       "strings": [],
       "il": null
     },
+    "System.String anon[phase,pose,edge]\u00603::ToString()": {
+      "hash": "6E507072A5E9DC7F781A2CB2CE9BE479DE78775A64B25D6A3FF95E5255F29E80",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::ToString()": {
       "hash": "4654AC69C6473445E321CA329B8E03C7580DB1C27C18AD44EB70EA98E49EE291",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::ToString()": {
+      "hash": "7D4096E1D69DFB9C9E0CB6BDF7FEA51F9A8D2BD1A1688CE67E3E1ED8DF37D8D2",
       "calls": null,
       "strings": [],
       "il": null
@@ -156276,14 +156576,14 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::ToString()": {
-      "hash": "F64657AFBA5AF557B1DCA83215AC8419A642E40C618B32E7060E593AD6D9921D",
+    "System.String anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::ToString()": {
+      "hash": "FE6211AD7623A98819930CE52BF938E20A0227DB2F9A595EB965BF6BE8B401CC",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "System.String anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::ToString()": {
-      "hash": "4F809057D437A662C8FD748CEE5BEAE070EACE27B696D23DCEDA4C848D1D9444",
+    "System.String anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::ToString()": {
+      "hash": "99282E8FF3F258EADFEF2FB761D9307DEEC690B604C4C5DF6A50D713C6DF2D3B",
       "calls": null,
       "strings": [],
       "il": null
@@ -157578,6 +157878,12 @@
       "strings": [],
       "il": null
     },
+    "System.String BotTraversal.CoreV2.Agent.MotionDriver::WriterSource()": {
+      "hash": "C7C30321D2F7BE6285F5A5E8EC11325C6B679CBBD0BCE822B0F6AB11B8483092",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String BotTraversal.CoreV2.Agent.TraversalAgent::get_Id()": {
       "hash": "1E9774C3008B4B5FFD4F5355B1AA53B25982DCC9D66834FBADB914B2DDC87759",
       "calls": null,
@@ -157791,7 +158097,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "D82B99F069E716668EE2F3F3E9A6D70496F8C447E34503665C0106299F344E39",
+      "hash": "40B258CCB1E7374FD1CBC8FBBD21597D9E8724C06104FF37F2A0E3B2D7F9122F",
       "calls": null,
       "strings": [],
       "il": null
@@ -158794,6 +159100,12 @@
     },
     "System.Void anon[dy,planar]\u00602::.ctor(\u003Cdy\u003Ej__TPar,\u003Cplanar\u003Ej__TPar)": {
       "hash": "0863BF6D76A92D534D4BE57A5510798583C0CD02FDA78DDC9EA8DE76168CDDC3",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::.ctor(\u003Cedge\u003Ej__TPar,\u003Cepisode\u003Ej__TPar,\u003CepisodeEdge\u003Ej__TPar,\u003CpreviousEpisode\u003Ej__TPar,\u003Cvia\u003Ej__TPar,\u003Cchain\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Cage\u003Ej__TPar,\u003CentryGap\u003Ej__TPar,\u003CexitGap\u003Ej__TPar,\u003CnativeSuccessRecorded\u003Ej__TPar)": {
+      "hash": "8F7471E1819610D3201696912E51E6585A9BEF2B2C7709B54213527D2DD2CCBE",
       "calls": null,
       "strings": [],
       "il": null
@@ -167246,8 +167558,20 @@
       "strings": [],
       "il": null
     },
+    "System.Void anon[phase,pose,edge]\u00603::.ctor(\u003Cphase\u003Ej__TPar,\u003Cpose\u003Ej__TPar,\u003Cedge\u003Ej__TPar)": {
+      "hash": "4525A7E1E6BD180133724A0DC685088CB8A952D4BC642EC94399CD7B3F29AF63",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::.ctor(\u003Cphase\u003Ej__TPar,\u003Creason\u003Ej__TPar,\u003Cheld\u003Ej__TPar,\u003CrestoredTo\u003Ej__TPar,\u003Cbefore\u003Ej__TPar,\u003Cdeferred\u003Ej__TPar,\u003Crefusals\u003Ej__TPar,\u003Cseconds\u003Ej__TPar,\u003Calive\u003Ej__TPar)": {
       "hash": "174A8D3DE3701A9F297A4A3A0F78465AC693EFF240EF07F1C7ED650357477373",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::.ctor(\u003Cphase\u003Ej__TPar,\u003Creason\u003Ej__TPar,\u003Cheld\u003Ej__TPar,\u003CrestoredTo\u003Ej__TPar,\u003Cdeferred\u003Ej__TPar,\u003Cedge\u003Ej__TPar,\u003Crefusals\u003Ej__TPar,\u003CrefusedBy\u003Ej__TPar,\u003Cseconds\u003Ej__TPar,\u003Calive\u003Ej__TPar)": {
+      "hash": "6E9C50B51CDD6A9BF46F989915AF12DCC8077031321C133623070B3B3F069248",
       "calls": null,
       "strings": [],
       "il": null
@@ -168362,14 +168686,14 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::.ctor(\u003CrequestedPose\u003Ej__TPar,\u003CactualPose\u003Ej__TPar,\u003CnativeActuatorAllowed\u003Ej__TPar,\u003CexistingProgressWatchdog\u003Ej__TPar)": {
-      "hash": "37154FDB9FE0E3C6E392F4F832461AC410363AFBF2E0C9E9D48D28C05373902E",
+    "System.Void anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::.ctor(\u003CrequestedPose\u003Ej__TPar,\u003CactualPose\u003Ej__TPar,\u003CnativeActuatorAllowed\u003Ej__TPar,\u003CexistingProgressWatchdog\u003Ej__TPar,\u003CposeGuarded\u003Ej__TPar,\u003CguardRefusals\u003Ej__TPar)": {
+      "hash": "6D245D3AAC550D161E490D0E2F02A3192E0D8B6719F148275514794E150D4E52",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "System.Void anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::.ctor(\u003CrequestedPose\u003Ej__TPar,\u003CactualPose\u003Ej__TPar,\u003Csprint\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Cbody\u003Ej__TPar,\u003CnativeSuccessRecorded\u003Ej__TPar)": {
-      "hash": "2209CFB12C2AC0EAB57B3E9356A5642B93C0E7D9390F476C80DD1F64F4DCE188",
+    "System.Void anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::.ctor(\u003CrequestedPose\u003Ej__TPar,\u003CactualPose\u003Ej__TPar,\u003Csprint\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Cbody\u003Ej__TPar,\u003CnativeSuccessRecorded\u003Ej__TPar,\u003CposeGuarded\u003Ej__TPar)": {
+      "hash": "EB5EF71BE6D252EF2621FD36E5B0AC5F60B0317DAEC77E71A7C42AEAEB0BC6D8",
       "calls": null,
       "strings": [],
       "il": null
@@ -169281,7 +169605,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Awake()": {
-      "hash": "45DD1A8D9E5E650E827A35D41796408FF0D1960317001D0BD8624E9A2CF463BF",
+      "hash": "8CB98887FF4A82F24D0379F3001080B0B30128275DE4AAA84F9B9F96A68182F3",
       "calls": null,
       "strings": [],
       "il": null
@@ -173780,7 +174104,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.MotionDriver::.cctor()": {
-      "hash": "4A8D46B53EEC308FAA6D0BDC55707008A2D64A34382E96933EDDDC4132456F69",
+      "hash": "AB8D142998F713A10A6473FE23FEE31BE7D60751A1C31A532E4020A22F43DF59",
       "calls": null,
       "strings": [],
       "il": null
@@ -173797,8 +174121,14 @@
       "strings": [],
       "il": null
     },
+    "System.Void BotTraversal.CoreV2.Agent.MotionDriver::NoteFollowerSource(BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold)": {
+      "hash": "26AF7B57CF8B764CC595699C38FE1D6F3AA4526EE03418A82D57DE010320C40C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void BotTraversal.CoreV2.Agent.MotionDriver::NoteSource()": {
-      "hash": "D03DB36942FF5030886032A0E506D1F20FCC212E4EEE97549798AB4617BE984C",
+      "hash": "04F2C935A96DDBC332075D3E1AE80E968925AF4D2C2D8C03E49F713115BDB60E",
       "calls": null,
       "strings": [],
       "il": null
@@ -173821,8 +174151,20 @@
       "strings": [],
       "il": null
     },
+    "System.Void BotTraversal.CoreV2.Agent.MotionDriver::ReleaseFollowerPoses(System.String)": {
+      "hash": "886C6B6553EDEB30D83D50E0378FA8E1FAD528E3D84B376B8D8CC8AF10B7D582",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void BotTraversal.CoreV2.Agent.MotionDriver::ReleasePoses(System.Collections.Generic.HashSet\u00601\u003CSystem.Int32\u003E,System.String)": {
       "hash": "77E0B7AED9C51DD3B28F25022AC223229A43A141B1772F865406317A44F18B76",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MotionDriver::ResetFollowerPoses()": {
+      "hash": "1C1729FE9F54325B92C2069DBA27D13B3AADE163F1C040E07ABB8DE66908A596",
       "calls": null,
       "strings": [],
       "il": null
@@ -173834,13 +174176,25 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.MotionDriver::ResetRaid()": {
-      "hash": "C505970544A80BA892DE59B13F7818D948759088968CEA6481D75933831B181B",
+      "hash": "8ADC5A52A33D6F3814F5EF3B9C29D66D6CDC0891ADD3392BB12AEA5D6670103D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MotionDriver::RestoreFollower(System.Int32,BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold,System.String)": {
+      "hash": "CA0C77B496E6F538DC48496398D9AE60E4AEAD3F72EFB55F121CCB53B7D6C38C",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.MotionDriver::Tick()": {
-      "hash": "84AEAB396EB64C9C85E1FBEC07AD08D74701F15E754251A09D10AFAACDA0D6B0",
+      "hash": "DF0D58B967FE83F32CDADA83223C38059218B81AA4E9B4F99B20B8CDC60984A5",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MotionDriver::TickFollowerPoses()": {
+      "hash": "E0097596EBB2F48CCFC7779D3FE3A838D93285FE6A8DF4F7B247A423A2A08C19",
       "calls": null,
       "strings": [],
       "il": null
@@ -173859,6 +174213,12 @@
     },
     "System.Void BotTraversal.CoreV2.Agent.MotionDriver/Carry::.ctor()": {
       "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::.ctor()": {
+      "hash": "B12E8D2D291A1E6FB9ACBDE78E54697A6A8462235D6DFD91FD317BFE1257C26D",
       "calls": null,
       "strings": [],
       "il": null
@@ -174736,7 +175096,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticLevels::.cctor()": {
-      "hash": "521533395B0BA0E37CF838451506BBFF1B73A94893DFC8D65D9F8DAA4D6842C8",
+      "hash": "9B6AEE47DD37AFB8F3E289ED06ECD1AB462A4AD24C175BEB5AE43873648A2A2D",
       "calls": null,
       "strings": [],
       "il": null
@@ -174754,7 +175114,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "8468F6C21625CE6F1BD58959A39292810E93192F525DADFD15821F2656162AEF",
+      "hash": "722D57FC6BE743C2923DC9FA6902EC77B970EEC4CC183D0A093A4F5874A65502",
       "calls": null,
       "strings": [],
       "il": null
@@ -175378,7 +175738,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "1E7B20450AACDD3A9816A7EEEF2D7206A9054133FA6D3A9C2B302B297D82045E",
+      "hash": "EBDF1CA7AB335D9DB8DFF8C8FA773E1B0853D7B3A66160A60934DF76DD9A7D3C",
       "calls": null,
       "strings": [],
       "il": null
@@ -176594,6 +176954,18 @@
       "il": null
     },
     "System.Void closure[Admit|now:System.Double,x:System.Double,y:System.Double,z:System.Double,dx:System.Double,dz:System.Double]::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void closure[AliasCapabilityCommitmentEpisode|e:BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata]::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void closure[AliasCapabilityCommitmentEpisode|edge:System.Int32]::.ctor()": {
       "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
       "calls": null,
       "strings": [],
@@ -179404,8 +179776,8 @@
     "\u003CactualNativeTryJumpCalled\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,state,currentGeneration,reservedGeneration,forwardEntryProjection,physicalTakeoffHorizonMeters,lateralEntryOffset,facingDot,movementHeadingDot,measuredPlanarSpeed,requiredSpeed,momentumReady,actualNativeTryJumpCalled,traversalSuccessRecorded,nativeSuccessRecorded,bodyRelocated,action]\u006020::\u003CactualNativeTryJumpCalled\u003Ei__Field": "Private, InitOnly|",
     "\u003CactualParameterChannel\u003Ej__TPar anon[missionId,episodeId,edgeId,successorEdgeId,writer,stage,requestedNativeSprintSpeed,appliedNativeSprintSpeed,targetMoveSpeed,successorEntryAhead,successorLateral,extendedPastEntry,body,actualParameterChannel,nativeSuccessRecorded,bodyRelocated,action]\u006017::\u003CactualParameterChannel\u003Ei__Field": "Private, InitOnly|",
     "\u003CactualPlanarDelta\u003Ej__TPar anon[edgeId,phase,state,grounded,projection,requiredProjection,requestedMotion,requestedDelta,before,after,actualDelta,actualPlanarDelta,responseRatio,target,targetDistance]\u006015::\u003CactualPlanarDelta\u003Ei__Field": "Private, InitOnly|",
-    "\u003CactualPose\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::\u003CactualPose\u003Ei__Field": "Private, InitOnly|",
-    "\u003CactualPose\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::\u003CactualPose\u003Ei__Field": "Private, InitOnly|",
+    "\u003CactualPose\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::\u003CactualPose\u003Ei__Field": "Private, InitOnly|",
+    "\u003CactualPose\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::\u003CactualPose\u003Ei__Field": "Private, InitOnly|",
     "\u003CactualPosition\u003Ej__TPar anon[missionId,edgeId,actualPosition,failedTarget,bestPathCost,progressAge,normalStageRevoked,strictFallback,nativeSuccessRecorded,bodyRelocated,action]\u006011::\u003CactualPosition\u003Ei__Field": "Private, InitOnly|",
     "\u003CactualSchema\u003Ej__TPar anon[path,expectedSchema,actualSchema]\u00603::\u003CactualSchema\u003Ei__Field": "Private, InitOnly|",
     "\u003CactualSpan\u003Ej__TPar anon[source,templateEdgeId,templateExperienceKey,kind,templateNativeSuccesses,nearFrontier,farFrontier,templateSpan,actualSpan,templateVerticalDelta,actualVerticalDelta,destinationProgress,downstreamComplete,downstreamTerminalDistance,persistentEdgeCreated,playerValidatedInherited,learningAuthority]\u006017::\u003CactualSpan\u003Ei__Field": "Private, InitOnly|",
@@ -179489,6 +179861,7 @@
     "\u003CafterOwner\u003Ej__TPar anon[source,previousGeneration,afterGeneration,afterOwner,released,staleTopologyDetail,epochScrubbed,epochScrubDetail,moverHasPath,body,bodyRelocated,traversalSuccessRecorded,persistentLearningChanged,action]\u006014::\u003CafterOwner\u003Ei__Field": "Private, InitOnly|",
     "\u003CafterSamples\u003Ej__TPar anon[reason,edgeId,beforeSamples,afterSamples]\u00604::\u003CafterSamples\u003Ei__Field": "Private, InitOnly|",
     "\u003CafterWalkThroughs\u003Ej__TPar anon[beforeLinks,afterLinks,beforeWalkThroughs,afterWalkThroughs,historicalSemanticRestored,existingKeysRemoved,nativeSuccessCreditBefore,nativeSuccessCreditAfter,destructiveMigrationEnabled,action]\u006010::\u003CafterWalkThroughs\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cage\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003Cage\u003Ei__Field": "Private, InitOnly|",
     "\u003Cage\u003Ej__TPar anon[edgeId,age,moved,leaderDistance,leaderDistanceAtRelease,reason,nativeSuccessRecorded]\u00607::\u003Cage\u003Ei__Field": "Private, InitOnly|",
     "\u003Cage\u003Ej__TPar anon[edgeId,age,moved,nativeSuccessRecorded]\u00604::\u003Cage\u003Ei__Field": "Private, InitOnly|",
     "\u003Cage\u003Ej__TPar anon[EdgeId,EpisodeId,generation,body,candidate,age,bodyRelocated,nativeSuccessRecorded]\u00608::\u003Cage\u003Ei__Field": "Private, InitOnly|",
@@ -179596,6 +179969,7 @@
     "\u003CalignmentMultiplier\u003Ej__TPar anon[edgeId,distance,alignmentAngle,lateralEntryOffset,forwardEntryProjection,maxNativeAlignment,maxNativeLateral,alignmentMultiplier,lateralMultiplier]\u00609::\u003CalignmentMultiplier\u003Ei__Field": "Private, InitOnly|",
     "\u003CalignmentProjectionCeiling\u003Ej__TPar anon[edgeId,position,forwardEntryProjection,targetProjection,alignmentProjectionCeiling,triggerLeadDistance,preparationLeadDistance,lateralEntryOffset,facingDot,movementHeadingDot,planarSpeed,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006015::\u003CalignmentProjectionCeiling\u003Ei__Field": "Private, InitOnly|",
     "\u003Calive\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Calive\u003Ei__Field": "Private, InitOnly|",
+    "\u003Calive\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Calive\u003Ei__Field": "Private, InitOnly|",
     "\u003CallowedLateral\u003Ej__TPar anon[edgeId,episodeId,chainId,source,projectedS,totalLength,lateralDistance,verticalDeviation,routeMissionBodyArc,routeMissionProjectedSequence,recoveredFromCurrentRouteEpoch,allowedLateral,allowedVertical,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006017::\u003CallowedLateral\u003Ei__Field": "Private, InitOnly|",
     "\u003CallowedLateral\u003Ej__TPar anon[edgeId,episodeId,entryDistance,currentEpisodeCorridorAuthority,episodeCorridorWitness,episodeLateral,episodeVerticalDeviation,allowedLateral,allowedVertical,movementGeneration,traversalSuccessRecorded,bodyRelocated,action]\u006013::\u003CallowedLateral\u003Ei__Field": "Private, InitOnly|",
     "\u003CallowedLateral\u003Ej__TPar anon[edgeId,episodeId,entryDistance,legacyProjection,legacyLateral,legacyVerticalDeviation,episodeCorridorWitness,episodeProjectedS,episodeTotalLength,episodeLateral,episodeVerticalDeviation,allowedLateral,allowedVertical,traversalSuccessRecorded,persistentLearningChanged,action]\u006016::\u003CallowedLateral\u003Ei__Field": "Private, InitOnly|",
@@ -180176,7 +180550,7 @@
     "\u003Cbody\u003Ej__TPar anon[reason,retiredProbeEdgeId,retiredProbeKind,traversalGeneration,body,bodyRelocated,stopMoveCalled,traversalSuccessRecorded,persistentLearningChanged,action]\u006010::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[reason,source,followGeneration,body,pathLength,detourRatio,staleTopologyRetireDetail,physicalNavigationEpochSynchronized,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006012::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[reason,source,traversalGeneration,body,tightSampled,tightPlanar,tightVertical,allowedPlanar,allowedVertical,movementOwner,movementGeneration,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006015::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cbody\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cbody\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[routeMissionId,routeMissionStepIndex,semanticEdgeId,physicalStrategyEdgeId,physicalStrategyKind,source,farSideProjection,farSideRequired,physicalPassageReason,body,supported,downstreamConnected,downstreamConnectivityRequiredForCurrentCompletion,semanticFrontierProofSource,persistentSuccessBelongsToPhysicalStrategyOnly,bodyRelocated,action]\u006017::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[routeMissionId,routeMissionStepIndex,semanticEdgeId,semanticKind,physicalStrategyEdgeId,physicalStrategyKind,body,farSideProjection,farSideRequired,physicalPassageReason,persistentLearningChanged,bodyRelocated,action]\u006013::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[routeMissionId,routeMissionStepIndex,semanticEdgeId,semanticKind,physicalStrategyEdgeId,physicalStrategyKind,body,semanticTarget,semanticProjection,semanticRequiredProjection,semanticLateralDistance,physicalHowFarSideProven,originalWhatConsumed,bodyAuthorityReleased,persistentSuccessBelongsToPhysicalStrategyOnly,persistentLearningChanged,bodyRelocated,action]\u006018::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
@@ -180877,6 +181251,7 @@
     "\u003Ccf60OneFrameDistance\u003Ej__TPar anon[missionId,stepIndex,edgeId,position,rawEntry,rawExit,state,movementGeneration,reservationPosition,reservedForwardEntryProjection,currentForwardEntryProjection,maxReservedForwardProjection,lateralEntryOffset,facingDot,alignmentAngle,movementHeadingDot,frontierPlanarSpeed,measuredPlanarSpeed,requiredSpeed,momentumReady,forwardProducer,reservationLeadSeconds,reservationLeadDistance,physicalTriggerLeadDistance,cf60LegalOneFrameForecast,cf60OneFrameDistance,cf60PhysicalTriggerLead,reservationLeadRetainedForOwnershipOnly,traversalSuccessRecorded,persistentLearningChanged,action]\u006031::\u003Ccf60OneFrameDistance\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccf60PhysicalTriggerLead\u003Ej__TPar anon[missionId,stepIndex,edgeId,position,rawEntry,rawExit,state,movementGeneration,reservationPosition,reservedForwardEntryProjection,currentForwardEntryProjection,maxReservedForwardProjection,lateralEntryOffset,facingDot,alignmentAngle,movementHeadingDot,frontierPlanarSpeed,measuredPlanarSpeed,requiredSpeed,momentumReady,forwardProducer,reservationLeadSeconds,reservationLeadDistance,physicalTriggerLeadDistance,cf60LegalOneFrameForecast,cf60OneFrameDistance,cf60PhysicalTriggerLead,reservationLeadRetainedForOwnershipOnly,traversalSuccessRecorded,persistentLearningChanged,action]\u006031::\u003Ccf60PhysicalTriggerLead\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccf72ExactSuccessorLatchActive\u003Ej__TPar anon[predecessorEdgeId,successorEdgeId,successorEpisodeId,cf72ExactSuccessorLatchActive,currentPosition,successorRawEntry,entryAhead,entryLateral,currentConsumerTarget,movementGenerationChanged,nativeSuccessRecordedForSuccessor,bodyRelocated,action]\u006013::\u003Ccf72ExactSuccessorLatchActive\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cchain\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[id,kind,distance,reason,detail,native,raw,chain,filtered]\u00609::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[id,kind,published,reason,native,raw,chain,detail,key,dupOf,evidence,v2,lane,entry,exit,baseline]\u006016::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[missionId,source,EdgeId,EpisodeId,steps,prefixEdge,queuedEdge,chain,nativeSuccessRecorded,routeBindingRequired]\u006010::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
@@ -181744,6 +182119,7 @@
     "\u003CdebugOverlay\u003Ej__TPar anon[traversal,passThrough,debugLog,debugLogDetail,debugOverlay,movingFollowDistance,collisionYield,collisionYieldDistance,privateNavMeshLinks,blackBoxHz,stallWindowSeconds]\u006011::\u003CdebugOverlay\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdecisions\u003Ej__TPar anon[decisions,results,late,staleReissues]\u00604::\u003Cdecisions\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdeferred\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Cdeferred\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cdeferred\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Cdeferred\u003Ei__Field": "Private, InitOnly|",
     "\u003CdeferredCount\u003Ej__TPar anon[missionId,previousStepIndex,newStepIndex,edgeId,kind,entryDistance,deferredFor,deferredCount]\u00608::\u003CdeferredCount\u003Ei__Field": "Private, InitOnly|",
     "\u003CdeferredCount\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,kind,entryDistance,deferredFor,deferredCount,leaderDistance,leaderPathLength,allowedLeaderPath]\u006011::\u003CdeferredCount\u003Ei__Field": "Private, InitOnly|",
     "\u003CdeferredCount\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,kind,entryDistance,deferredFor,deferredCount,leaderRouteUsable,lastPipelineStage,missingEvent,action]\u006012::\u003CdeferredCount\u003Ei__Field": "Private, InitOnly|",
@@ -182228,10 +182604,13 @@
     "\u003Cdy\u003Ej__TPar anon[other,otherPriority,reason,side,stair,dy,latchIgnored,group,madeWay,distance,dir,pathLength,corners,threatMoving,selfMoving,stoppedMover,rejected,playerSpeed,moverDestSpeed,hold,separation,target]\u006022::\u003Cdy\u003Ei__Field": "Private, InitOnly|",
     "\u003CearlyWalkFrontier\u003Ej__TPar anon[missionId,edgeId,body,target,rawEntry,entryDistance,heading,maxHeading,poseOnly,issuedInput,walkAndAlignFrontier,earlyWalkFrontier,nearEntryPose,sprintUnsettled,climbWalkControlOwned,retainClimbWalk,nativeAdmissible,nativeAttemptRecorded,rc58NativeMoverPausedAfterDirectInput,action]\u006020::\u003CearlyWalkFrontier\u003Ei__Field": "Private, InitOnly|",
     "\u003CearlyWalkFrontier\u003Ej__TPar anon[missionId,edgeId,entryDistance,nativeTrigger,heading,maxHeading,forward,lateral,nearEntryPose,walkAndAlignFrontier,earlyWalkFrontier,sprintUnsettled,poseOnly,issuedInput,climbWalkControlOwned,retainClimbWalk,eftSprintEnabled,moverSprinting,actualState,target,actualBody,reason,nativeAttemptRecorded,action]\u006024::\u003CearlyWalkFrontier\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cedge\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003Cedge\u003Ei__Field": "Private, InitOnly|",
     "\u003Cedge\u003Ej__TPar anon[edge,episode,newMissionRegistered,nativeSuccessRecorded]\u00604::\u003Cedge\u003Ei__Field": "Private, InitOnly|",
     "\u003CEdge\u003Ej__TPar anon[Edge,Start,End]\u00603::\u003CEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003Cedge\u003Ej__TPar anon[missionId,edge,episode,reason,nativeActuatorTriggered,nativeSuccessRecorded]\u00606::\u003Cedge\u003Ei__Field": "Private, InitOnly|",
     "\u003Cedge\u003Ej__TPar anon[origin,hz,flagLegend,t,x,y,z,spd,vy,ix,iy,leaderDist,leaderSpd,pose,flags,owner,gen,stage,state,edge]\u006020::\u003Cedge\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cedge\u003Ej__TPar anon[phase,pose,edge]\u00603::\u003Cedge\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cedge\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Cedge\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeAge\u003Ej__TPar anon[edgeId,directDistance,leaderPathLength,detourRatio,entry,exit,entryDistance,edgeAge,recentRouteAdjustment,recentRouteEvidenceAge,routeAuthority,kind]\u006012::\u003CedgeAge\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeCrouch\u003Ej__TPar anon[phase,edgeId,kind,pose,forced,edgeCrouch,state,level,distanceToStaging,crouchDetail]\u006010::\u003CedgeCrouch\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeCrouch\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::\u003CedgeCrouch\u003Ei__Field": "Private, InitOnly|",
@@ -183713,6 +184092,7 @@
     "\u003CentryForwardSpeed\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,owner,generation,entryForwardSpeed,initialNearSideGap,requestedPlanarSpeedFloor,routeAxis,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006014::\u003CentryForwardSpeed\u003Ei__Field": "Private, InitOnly|",
     "\u003CentryFrontier\u003Ej__TPar anon[edgeId,episodeId,source,entryFrontier,witnessed,projectedS,totalLength,remaining,lateralDistance,verticalDeviation,allowedLateral,allowedVertical,traversalSuccessRecorded,persistentLearningChanged,action]\u006015::\u003CentryFrontier\u003Ei__Field": "Private, InitOnly|",
     "\u003CentryFrontierAcquiredAt\u003Ej__TPar anon[edgeId,projection,span,lateral,verticalDeviation,entryFrontierAcquiredAt,traversalSuccessRecorded,persistentLearningChanged,action]\u00609::\u003CentryFrontierAcquiredAt\u003Ei__Field": "Private, InitOnly|",
+    "\u003CentryGap\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003CentryGap\u003Ei__Field": "Private, InitOnly|",
     "\u003CentryGate\u003Ej__TPar anon[points,learned,length,entryGate,entryDistance,firstGate,blockedSegment,blockedAt,blocker]\u00609::\u003CentryGate\u003Ei__Field": "Private, InitOnly|",
     "\u003CentryGate\u003Ej__TPar anon[points,segment,gatesPassed,nextGate,entryPending,entryGate,entryDistance]\u00607::\u003CentryGate\u003Ei__Field": "Private, InitOnly|",
     "\u003CentryGate\u003Ej__TPar anon[slides,overlapsIgnored,headOn,outwardRefused,maxLateral,lanePoints,gatesPassed,entryGate]\u00608::\u003CentryGate\u003Ei__Field": "Private, InitOnly|",
@@ -183726,6 +184106,7 @@
     "\u003CentryPending\u003Ej__TPar anon[points,segment,gatesPassed,nextGate,entryPending,entryGate,entryDistance]\u00607::\u003CentryPending\u003Ei__Field": "Private, InitOnly|",
     "\u003CentryPlanarCorrection\u003Ej__TPar anon[episodeId,chainId,predecessorEpisodeId,parentNativeProvenEdgeId,authoredEdgeId,historicalRawEntry,historicalRawExit,executionRawEntry,executionRawExit,entryPlanarCorrection,exitPlanarCorrection,directionDot,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006016::\u003CentryPlanarCorrection\u003Ei__Field": "Private, InitOnly|",
     "\u003CentryProjection\u003Ej__TPar anon[missionId,completedEpisodeId,completedEdgeId,successorEpisodeId,successorEdgeId,successorKind,consumedBreadcrumbSequence,startBreadcrumbSequence,endBreadcrumbSequence,body,entryProjection,bodyDistance,predecessorGap,movementOwner,nativeSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006018::\u003CentryProjection\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cepisode\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[edge,episode,newMissionRegistered,nativeSuccessRecorded]\u00604::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[missionId,edge,episode,reason,nativeActuatorTriggered,nativeSuccessRecorded]\u00606::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003CepisodeCompleted\u003Ej__TPar anon[missionId,previousStepIndex,currentStepIndex,episodeId,edgeId,kind,endBreadcrumbSequence,projectedSequence,bodyArc,actuatorEndArc,routeLocalDistance,routeLocalEnvelope,previousExecutionFloor,newExecutionFloor,currentRaidRouteAuthority,traversalSuccessRecorded,nativeSuccessRecorded,episodeCompleted,persistentLearningChanged,routeSemanticCursorAdvanced,executionDebtRetired,recoveryTeleportUsed,bodyRelocated,evidenceRole,action]\u006025::\u003CepisodeCompleted\u003Ei__Field": "Private, InitOnly|",
@@ -183735,6 +184116,7 @@
     "\u003CepisodeCorridorWitness\u003Ej__TPar anon[edgeId,episodeId,entryDistance,alignmentAngle,episodeCorridorWitness,episodeProjectedS,episodeLateral,episodeVerticalDeviation,action]\u00609::\u003CepisodeCorridorWitness\u003Ei__Field": "Private, InitOnly|",
     "\u003CepisodeCorridorWitness\u003Ej__TPar anon[edgeId,episodeId,entryDistance,currentEpisodeCorridorAuthority,episodeCorridorWitness,episodeLateral,episodeVerticalDeviation,allowedLateral,allowedVertical,movementGeneration,traversalSuccessRecorded,bodyRelocated,action]\u006013::\u003CepisodeCorridorWitness\u003Ei__Field": "Private, InitOnly|",
     "\u003CepisodeCorridorWitness\u003Ej__TPar anon[edgeId,episodeId,entryDistance,legacyProjection,legacyLateral,legacyVerticalDeviation,episodeCorridorWitness,episodeProjectedS,episodeTotalLength,episodeLateral,episodeVerticalDeviation,allowedLateral,allowedVertical,traversalSuccessRecorded,persistentLearningChanged,action]\u006016::\u003CepisodeCorridorWitness\u003Ei__Field": "Private, InitOnly|",
+    "\u003CepisodeEdge\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003CepisodeEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003CepisodeId\u003Ej__TPar anon[attemptId,edgeId,episodeId,missionId,source,releasePosition,entry,exit,initialLeaderDistance,evaluateEndToEndFollow,completionMode,seconds]\u006012::\u003CepisodeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CepisodeId\u003Ej__TPar anon[chainId,missionId,edgeId,episodeId,generation,kind,nativeState,routeArc,bestRouteArc,bodySampleDistance,physicalMovementDot,producerInvalidated,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006016::\u003CepisodeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CepisodeId\u003Ej__TPar anon[completedEdgeId,nextEdgeId,episodeId,chainId,retirementSource,traversalSuccessRecorded,persistentLearningChanged,action]\u00608::\u003CepisodeId\u003Ei__Field": "Private, InitOnly|",
@@ -184182,7 +184564,7 @@
     "\u003CexistingProgressEpsilon\u003Ej__TPar anon[missionId,stepIndex,edgeId,body,forwardProgress,targetClosure,remaining,existingProgressEpsilon,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006012::\u003CexistingProgressEpsilon\u003Ei__Field": "Private, InitOnly|",
     "\u003CexistingProgressEpsilon\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,forwardEntryProjection,stagingDistance,existingProgressEpsilon,upperOvershoot,traversalSuccessRecorded,persistentLearningChanged,action]\u006011::\u003CexistingProgressEpsilon\u003Ei__Field": "Private, InitOnly|",
     "\u003CexistingProgressEpsilon\u003Ej__TPar anon[missionId,stepIndex,semanticEdgeId,semanticKind,candidateEdgeId,candidateKind,candidateForwardEntryProjection,nativeEntryMaxForwardOvershoot,existingProgressEpsilon,body,candidateEntry,persistentLearningChanged,traversalSuccessRecorded,bodyRelocated,action]\u006015::\u003CexistingProgressEpsilon\u003Ei__Field": "Private, InitOnly|",
-    "\u003CexistingProgressWatchdog\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::\u003CexistingProgressWatchdog\u003Ei__Field": "Private, InitOnly|",
+    "\u003CexistingProgressWatchdog\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::\u003CexistingProgressWatchdog\u003Ei__Field": "Private, InitOnly|",
     "\u003CexistingRetryAt\u003Ej__TPar anon[missionId,stepIndex,episodeId,receipt,nativeResourceOwned,existingRetryAt,traversalSuccessRecorded,action]\u00608::\u003CexistingRetryAt\u003Ei__Field": "Private, InitOnly|",
     "\u003CexistingRunupDistance\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,body,rawEntry,rawExit,target,jumpForwardProjection,jumpLateralOffset,jumpFacingDot,jumpMovementHeadingDot,jumpPlanarSpeed,existingRunupDistance,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006018::\u003CexistingRunupDistance\u003Ei__Field": "Private, InitOnly|",
     "\u003CexistingVerticalProof\u003Ej__TPar anon[missionId,stepIndex,edgeId,position,rawEntry,rawExit,forwardEntryProjection,lateralEntryOffset,verticalDropFromHistoricalEntry,existingVerticalProof,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006014::\u003CexistingVerticalProof\u003Ei__Field": "Private, InitOnly|",
@@ -184298,6 +184680,7 @@
     "\u003CexitDistance\u003Ej__TPar anon[missionId,stepIndex,predecessorEpisodeId,predecessorEdgeId,successorEpisodeId,successorEdgeId,successorKind,proofSource,body,rawEntry,rawExit,entryDistance,exitDistance,projection,requiredProjection,localCorridorDistance,walkThroughLocalityLimit,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006021::\u003CexitDistance\u003Ei__Field": "Private, InitOnly|",
     "\u003CexitDistance\u003Ej__TPar anon[provenForwardEdgeId,reverseEdgeId,reverseSiblingCreated,reverseSiblingNativeProven,forwardNativeSuccesses,startBreadcrumbSequence,endBreadcrumbSequence,observedStart,observedEnd,reverseEntry,reverseExit,entryDistance,exitDistance,reverseSpan,startProjection,endProjection,crossingBoundaryAuthority,forwardAuthorityChanged,routeConsumer]\u006019::\u003CexitDistance\u003Ei__Field": "Private, InitOnly|",
     "\u003CexitDistance\u003Ej__TPar anon[source,exitDistance,nativeFarSide,forwardProjection,requiredProjection,position,requestedExit,navMeshSampled,monotonicOffNavMeshJumpCompletion]\u00609::\u003CexitDistance\u003Ei__Field": "Private, InitOnly|",
+    "\u003CexitGap\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003CexitGap\u003Ei__Field": "Private, InitOnly|",
     "\u003CexitPlanarCorrection\u003Ej__TPar anon[episodeId,chainId,predecessorEpisodeId,parentNativeProvenEdgeId,authoredEdgeId,historicalRawEntry,historicalRawExit,executionRawEntry,executionRawExit,entryPlanarCorrection,exitPlanarCorrection,directionDot,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006016::\u003CexitPlanarCorrection\u003Ei__Field": "Private, InitOnly|",
     "\u003CexitPlanarDistance\u003Ej__TPar anon[edgeId,episodeId,successorEpisodeId,successorEdgeId,successorKind,position,rawExit,forwardProjection,requiredProjection,lateralDeviation,historicalMaxLateralDeviation,exitPlanarDistance,maxExitPlanarDistance,supported,persistentLearningChanged,bodyRelocated,action]\u006017::\u003CexitPlanarDistance\u003Ei__Field": "Private, InitOnly|",
     "\u003CexitPlanarDistance\u003Ej__TPar anon[edgeId,position,forwardProjection,requiredProjection,lateralDeviation,exitPlanarDistance,supported,thresholdsUnchanged]\u00608::\u003CexitPlanarDistance\u003Ei__Field": "Private, InitOnly|",
@@ -185235,6 +185618,7 @@
     "\u003CguardHolds\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003CguardHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardInstalled\u003Ej__TPar anon[level,held,crouchHidden,first,guardInstalled]\u00605::\u003CguardInstalled\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardPatches\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003CguardPatches\u003Ei__Field": "Private, InitOnly|",
+    "\u003CguardRefusals\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::\u003CguardRefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardRefused\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,bodyTurns,bodyTurnDegrees,orbitSleep,partials,alternates,teleports,unreachable,posture,arbiter,admission]\u006048::\u003CguardRefused\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardRetained\u003Ej__TPar anon[edgeId,chainId,position,guardRetained,guardSeconds,safeEntryDistance]\u00606::\u003CguardRetained\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardSeconds\u003Ej__TPar anon[edgeId,chainId,position,guardRetained,guardSeconds,safeEntryDistance]\u00606::\u003CguardSeconds\u003Ei__Field": "Private, InitOnly|",
@@ -185344,6 +185728,7 @@
     "\u003Cheld\u003Ej__TPar anon[edgeId,reason,state,held,dropped]\u00605::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003Cheld\u003Ej__TPar anon[level,held,crouchHidden,first,guardInstalled]\u00605::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003Cheld\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cheld\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003Cheld\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003CheldFor\u003Ej__TPar anon[edgeId,kind,source,heldFor,stuckReason,provenWalkThrough,physicalSuccesses,requiredHeldSeconds,requiredLocalRecoveries]\u00609::\u003CheldFor\u003Ei__Field": "Private, InitOnly|",
     "\u003CheldFor\u003Ej__TPar anon[edgeId,kind,source,recoveryAttempts,heldFor,stuckReason]\u00606::\u003CheldFor\u003Ei__Field": "Private, InitOnly|",
@@ -185601,6 +185986,7 @@
     "\u003Ckind\u003Ej__TPar anon[chainId,missionId,edgeId,episodeId,generation,kind,nativeState,routeArc,bestRouteArc,bodySampleDistance,physicalMovementDot,producerInvalidated,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006016::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[completedEdgeId,nextEdgeId,chainId,kind,entry,exit,planarDistance,persistentDisabled,chainLocalExecutable]\u00609::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[context,edgeId,kind,stalledFor,recoveryAttempt,action]\u00606::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ckind\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[edgeId,authoredEdgeId,episodeId,chainId,kind,rawStart,rawEnd,runtimeOnly,persistentDisabled,currentRaidRouteAuthority]\u006010::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[edgeId,chainId,generation,kind,requestSource]\u00605::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[edgeId,chainId,kind,requestSource]\u00604::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
@@ -186081,7 +186467,7 @@
     "\u003Ckind\u003Ej__TPar anon[reason,experienceKey,kind,previousOutcome,previousReason]\u00605::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[reason,experienceKey,kind,previousPolicyVersion,attempts,teleports,previousConfidence]\u00607::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[reason,kind,start,trigger,landing,landingNavMesh,displacement,anchorStatus,elapsed]\u00609::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ckind\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ckind\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[shadowEdgeId,provenEdgeId,episodeId,chainId,kind,provenExperienceKey,provenNativeSuccesses,reason]\u00608::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[shadowEdgeId,provenEdgeId,episodeId,kind,action]\u00605::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[source,edgeId,kind,role,isFollower,detail,action,testRunLeaks,testRunLeakLimit]\u00609::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
@@ -187883,7 +188269,7 @@
     "\u003CnativeActuatorAllowed\u003Ej__TPar anon[missionId,edgeId,reason,forward,span,lateral,height,nativeActuatorAllowed,nativeSuccessRecorded]\u00609::\u003CnativeActuatorAllowed\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeActuatorAllowed\u003Ej__TPar anon[missionId,edgeId,reason,nativeActuatorAllowed,nativeSuccessRecorded]\u00605::\u003CnativeActuatorAllowed\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeActuatorAllowed\u003Ej__TPar anon[missionId,edgeId,template,entry,exit,completedPrefixRetained,nativeActuatorAllowed,nativeSuccessRecorded]\u00608::\u003CnativeActuatorAllowed\u003Ei__Field": "Private, InitOnly|",
-    "\u003CnativeActuatorAllowed\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::\u003CnativeActuatorAllowed\u003Ei__Field": "Private, InitOnly|",
+    "\u003CnativeActuatorAllowed\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::\u003CnativeActuatorAllowed\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeActuatorStarted\u003Ej__TPar anon[missionId,stepIndex,EdgeId,body,target,entry,distance,join,localJoin,segment,support,blocked,receipt,nativeActuatorStarted,nativeSuccessRecorded]\u006015::\u003CnativeActuatorStarted\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeActuatorStateReady\u003Ej__TPar anon[edgeId,state,position,forwardEntryProjection,lateralEntryOffset,facingDot,movementHeadingDot,planarSpeed,movementGeneration,nativeActuatorStateReady,forwardProducerReady,centerlineReady,reservationAdmissionBeforeCenterline,reservationLeadSeconds,reservationLeadDistance,traversalSuccessRecorded,persistentLearningChanged,action]\u006018::\u003CnativeActuatorStateReady\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeActuatorTriggered\u003Ej__TPar anon[attemptId,parentAttemptId,edgeId,templateEdgeId,kind,requestSource,selectedExecutor,actualExecutor,nativeAttempted,assistedAttempted,teleportUsed,nativeActuatorTriggered,physicalCrossing,assistedPhysicalCompletion,teleportRescue,forcedEgressUsed,forcedEgressDistance,cleanSuccess,stableExit,topologyRejoined,zeroShot,nativePhysicalSuccess,executionTruth,completionMode,success,failureStage,reason,elapsed]\u006028::\u003CnativeActuatorTriggered\u003Ei__Field": "Private, InitOnly|",
@@ -188071,6 +188457,7 @@
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[body,candidate,withExtra,bodyRelocated,nativeSuccessRecorded]\u00605::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[cf60ForecastEligible,cf60BoundaryFrameDistance,cf60BoundaryNativeLead,playerState,isGrounded,canJump,missionId,predecessorStepIndex,successorStepIndex,successorEdgeId,readinessSource,forwardProjection,planarSpeed,velocityHeadingDot,stagingHeadingDot,stagingTargetValid,nativeSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006020::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[current,geometryCaptured,phase,missionId,edgeId,episodeId,probeCurrent,nativeActor,nativeContext,actualGrounded,overridden,NativeDropDownSawAirborne,NativeDropDownSawDescent,NativeDropDownSawFarSide,candidateSince,ahead,lateral,verticalError,requested,body,constrained,nativeSuccessRecorded]\u006022::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
+    "\u003CnativeSuccessRecorded\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[edge,episode,newMissionRegistered,nativeSuccessRecorded]\u00604::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[edgeId,acceptedAt,candidateActive,grounded,moverHasPath,nativeSuccessRecorded,bodyRelocated,action]\u00608::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[edgeId,age,moved,leaderDistance,leaderDistanceAtRelease,reason,nativeSuccessRecorded]\u00607::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
@@ -188250,7 +188637,7 @@
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[previousMissionId,missionId,rootEdge,stepCount,restarts,body,behindEntryMeters,side,vertical,facing,nativeSuccessRecorded]\u006011::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[reason,nativeSuccessRecorded]\u00602::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[reason,resumeFloor,routeDebtRemaining,oldTargetsRemaining,nativeSuccessRecorded]\u00605::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
-    "\u003CnativeSuccessRecorded\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
+    "\u003CnativeSuccessRecorded\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[requestSource,learnedEdgeId,requestedTraversalKind,message,nativeSuccessRecorded]\u00605::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[site,operation,phase,admission,nativeWritePerformed,bodyRelocated,nativeSuccessRecorded]\u00607::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
     "\u003CnativeSuccessRecorded\u003Ej__TPar anon[snapshotEpisode,currentEpisode,published,snapshotPose,currentPose,nativeSuccessRecorded]\u00606::\u003CnativeSuccessRecorded\u003Ei__Field": "Private, InitOnly|",
@@ -189524,7 +189911,9 @@
     "\u003Cphase\u003Ej__TPar anon[phase,error]\u00602::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cphase\u003Ej__TPar anon[phase,fall,airborne,lateral]\u00604::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cphase\u003Ej__TPar anon[phase,kind,played,source,state,animator,layer]\u00607::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cphase\u003Ej__TPar anon[phase,pose,edge]\u00603::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cphase\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cphase\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cphase\u003Ej__TPar anon[reason,phase,elapsed,divergence,position,desired,exit]\u00607::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cphase\u003Ej__TPar anon[reason,phase,elapsed,remaining,actualDisplacement,position,exit]\u00607::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cphase\u003Ej__TPar anon[reason,phase,elapsed,t,divergence,position,desired,exit]\u00608::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
@@ -189873,9 +190262,12 @@
     "\u003Cpose\u003Ej__TPar anon[phase,edgeId,kind,pose,forced,edgeCrouch,state,level,distanceToStaging,crouchDetail]\u006010::\u003Cpose\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpose\u003Ej__TPar anon[phase,edgeId,level,pose,above,along,refusals,bypass]\u00608::\u003Cpose\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpose\u003Ej__TPar anon[phase,edgeId,level,pose,waited,along,refusals]\u00607::\u003Cpose\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpose\u003Ej__TPar anon[phase,pose,edge]\u00603::\u003Cpose\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpose\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::\u003Cpose\u003Ei__Field": "Private, InitOnly|",
     "\u003CposeAfterRelease\u003Ej__TPar anon[missionId,edgeId,entryDistance,lateral,forward,heading,poseBeforeRelease,poseAfterRelease,sprintBeforeRelease,sprintAfterRelease,transitionAfterRelease,stateAfterRelease,nativeSuccessRecorded,action]\u006014::\u003CposeAfterRelease\u003Ei__Field": "Private, InitOnly|",
     "\u003CposeBeforeRelease\u003Ej__TPar anon[missionId,edgeId,entryDistance,lateral,forward,heading,poseBeforeRelease,poseAfterRelease,sprintBeforeRelease,sprintAfterRelease,transitionAfterRelease,stateAfterRelease,nativeSuccessRecorded,action]\u006014::\u003CposeBeforeRelease\u003Ei__Field": "Private, InitOnly|",
+    "\u003CposeGuarded\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::\u003CposeGuarded\u003Ei__Field": "Private, InitOnly|",
+    "\u003CposeGuarded\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::\u003CposeGuarded\u003Ei__Field": "Private, InitOnly|",
     "\u003CposeLevel\u003Ej__TPar anon[edgeId,state,position,planarSpeed,moverSprinting,movementDirection,canSprint,poseLevel,moverHasPath,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006013::\u003CposeLevel\u003Ei__Field": "Private, InitOnly|",
     "\u003CposeOnly\u003Ej__TPar anon[missionId,edgeId,body,target,rawEntry,entryDistance,heading,maxHeading,poseOnly,issuedInput,walkAndAlignFrontier,earlyWalkFrontier,nearEntryPose,sprintUnsettled,climbWalkControlOwned,retainClimbWalk,nativeAdmissible,nativeAttemptRecorded,rc58NativeMoverPausedAfterDirectInput,action]\u006020::\u003CposeOnly\u003Ei__Field": "Private, InitOnly|",
     "\u003CposeOnly\u003Ej__TPar anon[missionId,edgeId,entryDistance,nativeTrigger,heading,maxHeading,forward,lateral,nearEntryPose,walkAndAlignFrontier,earlyWalkFrontier,sprintUnsettled,poseOnly,issuedInput,climbWalkControlOwned,retainClimbWalk,eftSprintEnabled,moverSprinting,actualState,target,actualBody,reason,nativeAttemptRecorded,action]\u006024::\u003CposeOnly\u003Ei__Field": "Private, InitOnly|",
@@ -190418,6 +190810,7 @@
     "\u003CpreviousEndSequence\u003Ej__TPar anon[edgeId,episodeId,chainId,portalSiblingEdgeId,portalSiblingKind,portalReversed,fromSequence,previousEndSequence,toSequence,start,end,sampleCount,persistentLearningChanged,action]\u006014::\u003CpreviousEndSequence\u003Ei__Field": "Private, InitOnly|",
     "\u003CpreviousEntry\u003Ej__TPar anon[edgeId,episodeId,previousEntry,settledEntry,entryDistance,pathLength]\u00606::\u003CpreviousEntry\u003Ei__Field": "Private, InitOnly|",
     "\u003CpreviousEntryVertical\u003Ej__TPar anon[reason,edgeId,experienceKey,previousA,repairedA,rawStart,previousEntryVertical,previousDisabled,disabled,resetRecoveryOnlyExperience,previousSuccessful,previousNative,previousAssisted,previousTeleport,previousFailed]\u006015::\u003CpreviousEntryVertical\u003Ei__Field": "Private, InitOnly|",
+    "\u003CpreviousEpisode\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003CpreviousEpisode\u003Ei__Field": "Private, InitOnly|",
     "\u003CpreviousExecutionFloor\u003Ej__TPar anon[missionId,physicalStepIndex,physicalEpisodeId,physicalEdgeId,successorStepIndex,successorEpisodeId,successorEdgeId,successorKind,physicalChainId,successorChainId,sameAuthoredChain,canonicalMissionAdjacentSuccessor,entryDistance,readinessSource,previousExecutionFloor,newExecutionFloor,commitmentBound,dispatched,dispatchResult,traversalSuccessRecorded,persistentLearningChanged,action]\u006022::\u003CpreviousExecutionFloor\u003Ei__Field": "Private, InitOnly|",
     "\u003CpreviousExecutionFloor\u003Ej__TPar anon[missionId,previousStepIndex,currentStepIndex,episodeId,authoredEpisodeEdgeId,edgeId,projection,span,lateral,body,executionEntry,executionExit,strictPath,previousExecutionFloor,newExecutionFloor,routeDebtConsumed,executionDebtConsumed,source,traversalSuccessRecorded,nativeSuccessRecorded,persistentLearningChanged,recoveryTeleportUsed,bodyRelocated,action]\u006024::\u003CpreviousExecutionFloor\u003Ei__Field": "Private, InitOnly|",
     "\u003CpreviousExecutionFloor\u003Ej__TPar anon[missionId,previousStepIndex,currentStepIndex,episodeId,edgeId,kind,endBreadcrumbSequence,projectedSequence,bodyArc,actuatorEndArc,routeLocalDistance,routeLocalEnvelope,previousExecutionFloor,newExecutionFloor,currentRaidRouteAuthority,traversalSuccessRecorded,nativeSuccessRecorded,episodeCompleted,persistentLearningChanged,routeSemanticCursorAdvanced,executionDebtRetired,recoveryTeleportUsed,bodyRelocated,evidenceRole,action]\u006025::\u003CpreviousExecutionFloor\u003Ei__Field": "Private, InitOnly|",
@@ -191352,6 +191745,7 @@
     "\u003Creason\u003Ej__TPar anon[other,reason,lastRejection,rejected,options,planner,distance]\u00607::\u003Creason\u003Ei__Field": "Private, InitOnly|",
     "\u003Creason\u003Ej__TPar anon[path,loaded,reason]\u00603::\u003Creason\u003Ei__Field": "Private, InitOnly|",
     "\u003Creason\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Creason\u003Ei__Field": "Private, InitOnly|",
+    "\u003Creason\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Creason\u003Ei__Field": "Private, InitOnly|",
     "\u003Creason\u003Ej__TPar anon[previousEdgeId,kind,previousExperienceKey,previousNativeSuccesses,candidateStart,candidateEnd,reason]\u00607::\u003Creason\u003Ei__Field": "Private, InitOnly|",
     "\u003Creason\u003Ej__TPar anon[previousOwner,owner,previousGeneration,generation,reason,leaseSeconds]\u00606::\u003Creason\u003Ei__Field": "Private, InitOnly|",
     "\u003Creason\u003Ej__TPar anon[probeGeneration,currentGeneration,owner,requestedDomain,reason,action]\u00606::\u003Creason\u003Ei__Field": "Private, InitOnly|",
@@ -191615,6 +192009,7 @@
     "\u003Crefusals\u003Ej__TPar anon[phase,edgeId,level,pose,above,along,refusals,bypass]\u00608::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefusals\u003Ej__TPar anon[phase,edgeId,level,pose,waited,along,refusals]\u00607::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefusals\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crefusals\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefusals\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefused\u003Ej__TPar anon[edgeId,index,refused]\u00603::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefused\u003Ej__TPar anon[edgeId,index,spot,distance,source,refused,route]\u00607::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
@@ -191625,6 +192020,7 @@
     "\u003Crefused\u003Ej__TPar anon[owner,refused]\u00602::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefused\u003Ej__TPar anon[strategy,phase,refused,rawStart,forward,lateral,heading,lateralTolerance,approachMode,obstacle,door]\u006011::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
     "\u003CrefusedBy\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003CrefusedBy\u003Ei__Field": "Private, InitOnly|",
+    "\u003CrefusedBy\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003CrefusedBy\u003Ei__Field": "Private, InitOnly|",
     "\u003CrefusedThisRaid\u003Ej__TPar anon[kind,verdict,detail,pose,mode,speed,start,end,refusedThisRaid]\u00609::\u003CrefusedThisRaid\u003Ei__Field": "Private, InitOnly|",
     "\u003CregisteredKind\u003Ej__TPar anon[previousEdgeId,previousKind,edgeId,registeredKind,episodeId,chainId,startBreadcrumbSequence,endBreadcrumbSequence,start,end,horizontalDistance,verticalDelta,airborneSamples,traversalStateSamples,unsampledNavSamples,states,strictPath,obstacle,classification,action]\u006020::\u003CregisteredKind\u003Ei__Field": "Private, InitOnly|",
     "\u003Cregression\u003Ej__TPar anon[edgeId,episodeId,chainId,current,candidate,currentProjection,candidateProjection,regression,tolerance,movementOwner,movementGeneration,learningV418PersistentTraversalConsumer,learningV418LiveMissionId,learningV418LiveMissionStepIndex,watchedMissionId,watchedMissionStepIndex,withExtra,softProjectionGuardActive,freshConsumerPathProven,freshConsumerPathSource,action]\u006021::\u003Cregression\u003Ei__Field": "Private, InitOnly|",
@@ -191847,8 +192243,8 @@
     "\u003CrequestedPlanarSpeedFloor\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,owner,generation,entryForwardSpeed,initialNearSideGap,remainingNearSideGap,remainingGapFraction,requestedPlanarSpeedFloor,geometryMomentumFloor,previousForwardSpeed,publishedPlanarSpeed,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006018::\u003CrequestedPlanarSpeedFloor\u003Ei__Field": "Private, InitOnly|",
     "\u003CrequestedPlanarSpeedFloor\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,owner,generation,entryForwardSpeed,initialNearSideGap,requestedPlanarSpeedFloor,routeAxis,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006014::\u003CrequestedPlanarSpeedFloor\u003Ei__Field": "Private, InitOnly|",
     "\u003CrequestedPlanarSpeedFloor\u003Ej__TPar anon[owner,generation,state,direction,requestedMotionMagnitude,deltaTime,requestedPlanarSpeedFloor,effectiveTransitionForwardFloor,learningV444EpochActive,learningV444GeometryMomentumFloor,learningV444RemainingNearSideGap,learningV444GapFraction,previousBlendVelocity,previousPlanarSpeed,previousForwardSpeed,publishedBlendVelocity,publishedPlanarSpeed,preservedNativeMomentum,nativeMomentumWasClampedDown,playerMoveCalled,bodyRelocated,traversalSuccessRecorded,persistentLearningChanged,action]\u006024::\u003CrequestedPlanarSpeedFloor\u003Ei__Field": "Private, InitOnly|",
-    "\u003CrequestedPose\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog]\u00604::\u003CrequestedPose\u003Ei__Field": "Private, InitOnly|",
-    "\u003CrequestedPose\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::\u003CrequestedPose\u003Ei__Field": "Private, InitOnly|",
+    "\u003CrequestedPose\u003Ej__TPar anon[requestedPose,actualPose,nativeActuatorAllowed,existingProgressWatchdog,poseGuarded,guardRefusals]\u00606::\u003CrequestedPose\u003Ei__Field": "Private, InitOnly|",
+    "\u003CrequestedPose\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::\u003CrequestedPose\u003Ei__Field": "Private, InitOnly|",
     "\u003CrequestedProjection\u003Ej__TPar anon[missionId,edgeId,kind,forwardEntryProjection,requestedProjection,lateralEntryOffset,maxLateral,target,nativeSuccessRecorded,bodyRelocated,action]\u006011::\u003CrequestedProjection\u003Ei__Field": "Private, InitOnly|",
     "\u003CrequestedRawEntry\u003Ej__TPar anon[edgeId,requestedRawEntry,requestedRawExit,rawEntry,rawExit,action]\u00606::\u003CrequestedRawEntry\u003Ei__Field": "Private, InitOnly|",
     "\u003CrequestedRawExit\u003Ej__TPar anon[edgeId,requestedRawEntry,requestedRawExit,rawEntry,rawExit,action]\u00606::\u003CrequestedRawExit\u003Ei__Field": "Private, InitOnly|",
@@ -192048,6 +192444,7 @@
     "\u003Crestored\u003Ej__TPar anon[sourcePath,restored,totalRestored,nativeSuccessCreditIsolated,action]\u00605::\u003Crestored\u003Ei__Field": "Private, InitOnly|",
     "\u003CrestoredPairCount\u003Ej__TPar anon[reason,collider,restoredPairCount,obstacleCount]\u00604::\u003CrestoredPairCount\u003Ei__Field": "Private, InitOnly|",
     "\u003CrestoredTo\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003CrestoredTo\u003Ei__Field": "Private, InitOnly|",
+    "\u003CrestoredTo\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003CrestoredTo\u003Ei__Field": "Private, InitOnly|",
     "\u003CrestoredTo\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::\u003CrestoredTo\u003Ei__Field": "Private, InitOnly|",
     "\u003Crestores\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003Crestores\u003Ei__Field": "Private, InitOnly|",
     "\u003CrestoreSameTraversalProbe\u003Ej__TPar anon[edgeId,kind,source,targetSource,from,requestedExit,teleportedTo,completionMode,restoreSameTraversalProbe,persistentSemanticMutation,action]\u006011::\u003CrestoreSameTraversalProbe\u003Ei__Field": "Private, InitOnly|",
@@ -192522,6 +192919,7 @@
     "\u003Cseconds\u003Ej__TPar anon[other,seconds,minDistance,states,priorities,yieldingDuringContact]\u00606::\u003Cseconds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cseconds\u003Ej__TPar anon[phase,edgeId,seconds,level,along,gateAlong,gateWaited]\u00607::\u003Cseconds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cseconds\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Cseconds\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cseconds\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Cseconds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cseconds\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003Cseconds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cseconds\u003Ej__TPar anon[seconds,blocker,blockerYielded,blockerState]\u00604::\u003Cseconds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cseconds\u003Ej__TPar anon[seconds,minDistance,followerState,followerPriority,yieldedDuringContact,playerSpeedMax]\u00606::\u003Cseconds\u003Ei__Field": "Private, InitOnly|",
@@ -193124,7 +193522,7 @@
     "\u003Csprint\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,chainId,generation,position,target,canonicalTangent,targetForwardDot,driveSpeed,targetMoveSpeed,sprint,locomotionEvidenceAvailable,requestedSprint,dominantState,observedMeanSpeed,targetCapped,originalTargetArc,stepExitArc,cappedTargetArc,moverRetiredThisEpoch,moverRetireDetail,traversalSuccessRecorded,persistentLearningChanged,bodyRelocatedByTeleport,action]\u006027::\u003Csprint\u003Ei__Field": "Private, InitOnly|",
     "\u003Csprint\u003Ej__TPar anon[owner,generation,state,direction,input,requestedMotionMagnitude,deltaTime,sprint,targetMoveSpeed,preserveSprintMode,movementIntentPublished,stalePathRetireDetail,bodyRelocated,traversalSuccessRecorded,persistentLearningChanged,action]\u006016::\u003Csprint\u003Ei__Field": "Private, InitOnly|",
     "\u003Csprint\u003Ej__TPar anon[owner,generation,stateBefore,stateAfter,grounded,motionMagnitude,inputDirection,movementDirection,sprint,targetMoveSpeed,requestedStateTransition,animatorSynchronized,actions,translationChanged,routeTargetChanged,traversalSuccessRecorded,persistentLearningChanged,action]\u006018::\u003Csprint\u003Ei__Field": "Private, InitOnly|",
-    "\u003Csprint\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded]\u00606::\u003Csprint\u003Ei__Field": "Private, InitOnly|",
+    "\u003Csprint\u003Ej__TPar anon[requestedPose,actualPose,sprint,kind,body,nativeSuccessRecorded,poseGuarded]\u00607::\u003Csprint\u003Ei__Field": "Private, InitOnly|",
     "\u003CsprintAfter\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,chainId,generation,locomotionEvidenceAvailable,dominantState,requestedSprint,sprintBefore,sprintAfter,sprintRestored,measuredForwardProgress,measuredPhysicalSpeed,measuredBodySampleDistance,forwardDot,observedMeanSpeed,targetMoveSpeed,target,routeTangent,targetCapped,originalTargetArc,stepExitArc,cappedTargetArc,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006028::\u003CsprintAfter\u003Ei__Field": "Private, InitOnly|",
     "\u003CsprintAfterRelease\u003Ej__TPar anon[missionId,edgeId,entryDistance,lateral,forward,heading,poseBeforeRelease,poseAfterRelease,sprintBeforeRelease,sprintAfterRelease,transitionAfterRelease,stateAfterRelease,nativeSuccessRecorded,action]\u006014::\u003CsprintAfterRelease\u003Ei__Field": "Private, InitOnly|",
     "\u003CsprintAllowed\u003Ej__TPar anon[edgeId,kind,source,stagingArmed,controlledEntryActive,speed,sprintAllowed,retrySeconds,action]\u00609::\u003CsprintAllowed\u003Ei__Field": "Private, InitOnly|",
@@ -195604,6 +196002,7 @@
     "\u003CverticalTargetError\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,kind,breadcrumbSequence,physicalApproachBreadcrumbSequence,target,physicalDisplacement,targetClosure,localProgressBodyAccumulator,localProgressTargetClosureAccumulator,localBreadcrumbProgressTruth,verticalTargetError,threeDimensionalPhysicalPassage,cumulativePhysicalDisplacement,cumulativeRouteForwardProgress,measuredPhysicalProgress,frame,producer,movementGeneration,missionScopedTransaction,action]\u006023::\u003CverticalTargetError\u003Ei__Field": "Private, InitOnly|",
     "\u003CverticalTargetError\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,kind,breadcrumbSequence,target,physicalDisplacement,targetClosure,verticalTargetError,threeDimensionalPhysicalPassage,cumulativePhysicalDisplacement,cumulativeRouteForwardProgress,measuredPhysicalProgress,frame,movementOwner,movementGeneration,traversalOwnedContinuation,locomotionModeLeasePreserved,moverSprinting,playerState,producer,action]\u006023::\u003CverticalTargetError\u003Ei__Field": "Private, InitOnly|",
     "\u003CverticalTolerance\u003Ej__TPar anon[templateEdgeId,templateKind,nearFrontier,farFrontier,breadcrumbSamples,verticalSpread,verticalTolerance,action]\u00608::\u003CverticalTolerance\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cvia\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003Cvia\u003Ei__Field": "Private, InitOnly|",
     "\u003CvirtualRunupTarget\u003Ej__TPar anon[edgeId,kind,position,virtualRunupTarget,direction,navMeshRunupRequired,physicalProducer,traversalSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006011::\u003CvirtualRunupTarget\u003Ei__Field": "Private, InitOnly|",
     "\u003Cvisible\u003Ej__TPar anon[installed,ai,cull,visible,lastAgo]\u00605::\u003Cvisible\u003Ei__Field": "Private, InitOnly|",
     "\u003Cvisible\u003Ej__TPar anon[installed,ai,cull,visible]\u00604::\u003Cvisible\u003Ei__Field": "Private, InitOnly|",
@@ -195808,6 +196207,7 @@
     "BepInEx.Logging.ManualLogSource BotTraversal.Core.Logger::Instance": "Assembly, Static|",
     "BotCreationData closure[ProfileSpawn|spawner:EFT.BotSpawner,data:BotCreationData,userCallback:System.Action\u00601\u003CEFT.BotOwner\u003E,stopWatch:System.Diagnostics.Stopwatch]::data": "Public|",
     "BotDifficulty BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Difficulty": "Assembly|",
+    "BotMover BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Mover": "Assembly|",
     "BotMover BotTraversal.CoreV2.Agent.MotionDriver/PoseHold::Mover": "Assembly|",
     "BotTraversal.BotTraversalPlugin/\u003C\u003Ec BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9": "Public, Static, InitOnly|",
     "BotTraversal.Core.AdjacentLandingGeometry BotTraversal.Core.AdjacentLandingSnapshot::Geometry": "Assembly, InitOnly|",
@@ -195889,6 +196289,9 @@
     "BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver/Receipt BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver/Receipt::Clamped": "Public, Static, Literal, HasDefault|2",
     "BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver/Receipt BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver/Receipt::Rejected": "Public, Static, Literal, HasDefault|0",
     "BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver/Receipt BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver/Receipt::Unconstrained": "Public, Static, Literal, HasDefault|1",
+    "BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy/Via BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy/Via::Geometry": "Public, Static, Literal, HasDefault|2",
+    "BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy/Via BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy/Via::None": "Public, Static, Literal, HasDefault|0",
+    "BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy/Via BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy/Via::ShadowParent": "Public, Static, Literal, HasDefault|1",
     "BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Capability BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Capability::Climb": "Public, Static, Literal, HasDefault|3",
     "BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Capability BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Capability::DropDown": "Public, Static, Literal, HasDefault|2",
     "BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Capability BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Capability::Follow": "Public, Static, Literal, HasDefault|5",
@@ -196339,6 +196742,7 @@
     "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalCompletionMode BotTraversal.Core.FollowerTraversalTestRuntime/TraversalCompletionMode::Native": "Public, Static, Literal, HasDefault|1",
     "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalCompletionMode BotTraversal.Core.FollowerTraversalTestRuntime/TraversalCompletionMode::TeleportFallback": "Public, Static, Literal, HasDefault|3",
     "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata BotTraversal.Core.FollowerTraversalTestRuntime::lastPlayerTraversalEpisode": "Private, Static|",
+    "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata closure[AliasCapabilityCommitmentEpisode|e:BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata]::e": "Public|",
     "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata closure[ApplyLearningV369NestedUnprovenDropDownCanonicalization|drop:BotTraversal.Core.FollowerTraversalTestRuntime/FollowerRouteMissionStep,authoredDropEpisode:BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata]::authoredDropEpisode": "Public|",
     "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata closure[ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry|episode:BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata,\u003C\u003E9__1:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/FollowerRouteMissionStep,System.Boolean\u003E]::episode": "Public|",
     "BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata closure[CreateFollowerRouteMissionStep|episode:BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata]::episode": "Public|",
@@ -196694,6 +197098,7 @@
     "EFT.BotOwner BotTraversal.Core.FollowerTraversalTestRuntime/CapabilityProbeFramePort::bot": "Private|",
     "EFT.BotOwner BotTraversal.Core.FollowerTraversalTestRuntime/ProbeRuntime::Bot": "Public|",
     "EFT.BotOwner BotTraversal.CoreV2.Agent.MotionDriver/Carry::Bot": "Assembly|",
+    "EFT.BotOwner BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Bot": "Assembly|",
     "EFT.BotOwner BotTraversal.CoreV2.Agent.MotionDriver/Held::Bot": "Assembly|",
     "EFT.BotOwner BotTraversal.CoreV2.Agent.MotionDriver/PoseHold::Bot": "Assembly|",
     "EFT.BotOwner BotTraversal.CoreV2.Agent.TraversalAgent::Bot": "Assembly, InitOnly|",
@@ -197423,6 +197828,7 @@
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,BotTraversal.Core.FollowerTraversalTestRuntime/TraversalEpisodeMetadata\u003E BotTraversal.Core.FollowerTraversalTestRuntime::TraversalEpisodesByEdge": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,BotTraversal.Core.FollowerTraversalTestRuntime/TraversalExecutorExplorationLease\u003E BotTraversal.Core.FollowerTraversalTestRuntime::TraversalExecutorExplorationLeases": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,BotTraversal.CoreV2.Agent.MotionDriver/Carry\u003E BotTraversal.CoreV2.Agent.MotionDriver::Carries": "Private, Static, InitOnly|",
+    "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold\u003E BotTraversal.CoreV2.Agent.MotionDriver::FollowerHolds": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,BotTraversal.CoreV2.Agent.MotionDriver/Held\u003E BotTraversal.CoreV2.Agent.MotionDriver::Leases": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,BotTraversal.CoreV2.Agent.MotionDriver/PoseHold\u003E BotTraversal.CoreV2.Agent.MotionDriver::PoseHolds": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,BotTraversal.CoreV2.Host.CoreV2Host/PhysicalTrack\u003E BotTraversal.CoreV2.Host.CoreV2Host::PhysicalTracks": "Private, Static, InitOnly|",
@@ -197509,6 +197915,7 @@
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Int32\u003E BotTraversal.Core.FollowerTraversalTestRuntime/FollowerRouteMission::FailureSignatureCounts": "Public|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Int32\u003E BotTraversal.CoreV2.Agent.JumpExecutor::Blocks": "Assembly, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Int32\u003E BotTraversal.CoreV2.Agent.MotionDriver::RefusalSources": "Private, Static, InitOnly|",
+    "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Int32\u003E BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Sources": "Assembly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Int32\u003E BotTraversal.CoreV2.Agent.VaultClimbExecutor::Blocks": "Assembly, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Int32\u003E BotTraversal.CoreV2.Crowd.YieldController::RejectCounts": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Int32\u003E BotTraversal.CoreV2.Diagnostics.MotionTelemetry/RejoinWatch::StopWriters": "Assembly, InitOnly|",
@@ -197633,6 +198040,7 @@
     "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.Core.FollowerTraversalTestRuntime/ProbeRuntime::CompositeWalkThroughEdgeIds": "Public|",
     "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.Core.FollowerTraversalTestRuntime/ProbeRuntime::CompositeWalkThroughEpisodeIds": "Public|",
     "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Agent.MotionDriver::Ended": "Private, Static, InitOnly|",
+    "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Agent.MotionDriver::FollowerEnded": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Agent.MotionDriver::PoseEnded": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Crowd.PortalAdmission::Empty": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Host.CoreV2Host::Scratch": "Private, Static, InitOnly|",
@@ -198140,6 +198548,8 @@
     "System.Int32 BotTraversal.Core.ControlUpdatePhase::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.Core.DropDownConsumerPhase::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.Core.FollowerCapabilityAdjacentLandingDriver/Receipt::value__": "Public, SpecialName, RTSpecialName|",
+    "System.Int32 BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy::Window": "Assembly, Static, Literal, HasDefault|12",
+    "System.Int32 BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy/Via::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Capability::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Delivery::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.Core.FollowerCapabilityFailureSequence/Stage::value__": "Public, SpecialName, RTSpecialName|",
@@ -198771,6 +199181,10 @@
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::BodyTurns": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::CarriesEndedByMover": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::CarryFrames": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::FollowerHoldsDropped": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::FollowerHoldsStarted": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::FollowerRefusals": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::FollowerRestores": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::InjectionFaults": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::Injections": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::JumpCalls": "Assembly, Static|",
@@ -198785,6 +199199,8 @@
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::SprintRequests": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::ZeroInputViolations": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver/Carry::Frames": "Assembly|",
+    "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Edge": "Assembly|",
+    "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Refusals": "Assembly|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver/PoseHold::Refusals": "Assembly|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver/VaultInjection::EdgeId": "Public|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionLease::BotInstanceId": "Public|",
@@ -199143,6 +199559,7 @@
     "System.Int32 BotTraversal.LegacyPITCompatibility::lastManualRegroupFallbackFrame": "Private, Static|",
     "System.Int32 BotTraversal.LegacyPITCompatibility::lastOriginalManualRegroupFrame": "Private, Static|",
     "System.Int32 closure[|floor:System.Int32,newestNode:BotTraversal.Core.FollowerTraversalTestRuntime/PlayerBreadcrumbNode]::floor": "Public|",
+    "System.Int32 closure[AliasCapabilityCommitmentEpisode|edge:System.Int32]::edge": "Public|",
     "System.Int32 closure[AppendDirectionalWalkThroughRouteStepsFromBreadcrumbs|crossingEndSequence:System.Int32,crossingStartSequence:System.Int32,CS$\u003C\u003E8__locals2:BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec__DisplayClass_1]::crossingEndSequence": "Public|",
     "System.Int32 closure[AppendDirectionalWalkThroughRouteStepsFromBreadcrumbs|crossingEndSequence:System.Int32,crossingStartSequence:System.Int32,CS$\u003C\u003E8__locals2:BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec__DisplayClass_1]::crossingStartSequence": "Public|",
     "System.Int32 closure[AppendDirectionalWalkThroughRouteStepsFromBreadcrumbs|floor:System.Int32,ceilingSequence:System.Int32,\u003C\u003E9__8:System.Func\u00602\u003CBotTraversal.Core.FollowerTraversalTestRuntime/PlayerBreadcrumbNode,System.Boolean\u003E]::ceilingSequence": "Public|",
@@ -199392,6 +199809,9 @@
     "System.Single BotTraversal.Core.DropDownBoundarySnapshot::Required": "Assembly, InitOnly|",
     "System.Single BotTraversal.Core.DropDownBoundarySnapshot::Trigger": "Assembly, InitOnly|",
     "System.Single BotTraversal.Core.DropDownBoundarySnapshot::VerticalError": "Assembly, InitOnly|",
+    "System.Single BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy::MaxAgeSeconds": "Assembly, Static, Literal, HasDefault|30",
+    "System.Single BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy::MaxEndpointPlanar": "Assembly, Static, Literal, HasDefault|1",
+    "System.Single BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy::MaxEndpointRise": "Assembly, Static, Literal, HasDefault|0.6",
     "System.Single BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Snapshot::NoProgressBudget": "Assembly, InitOnly|",
     "System.Single BotTraversal.Core.FollowerCapabilityDeliveryPolicy/Snapshot::NoProgressSeconds": "Assembly, InitOnly|",
     "System.Single BotTraversal.Core.FollowerCapabilityMotionPolicy/Snapshot::Distance": "Assembly, InitOnly|",
@@ -200777,6 +201197,10 @@
     "System.Single BotTraversal.CoreV2.Agent.LanePolicy/Projection::Lateral": "Public|",
     "System.Single BotTraversal.CoreV2.Agent.MotionDriver::BodyTurnDegrees": "Assembly, Static|",
     "System.Single BotTraversal.CoreV2.Agent.MotionDriver/Carry::Until": "Assembly|",
+    "System.Single BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Deferred": "Assembly|",
+    "System.Single BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Pose": "Assembly|",
+    "System.Single BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Since": "Assembly|",
+    "System.Single BotTraversal.CoreV2.Agent.MotionDriver/FollowerHold::Until": "Assembly|",
     "System.Single BotTraversal.CoreV2.Agent.MotionDriver/Held::LastSpeed": "Assembly|",
     "System.Single BotTraversal.CoreV2.Agent.MotionDriver/PoseHold::Before": "Assembly|",
     "System.Single BotTraversal.CoreV2.Agent.MotionDriver/PoseHold::Deferred": "Assembly|",
@@ -200797,6 +201221,7 @@
     "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::CrouchedPose": "Assembly, Static, Literal, HasDefault|0.6",
     "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::FallbackCapsuleRadius": "Assembly, Static, Literal, HasDefault|0.3",
     "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::FallbackCapsuleTop": "Assembly, Static, Literal, HasDefault|0.8",
+    "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::FollowerGraceSeconds": "Assembly, Static, Literal, HasDefault|0.5",
     "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::ForcedPose": "Assembly, Static, Literal, HasDefault|0",
     "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::GateMetres": "Assembly, Static, Literal, HasDefault|0.3",
     "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::LostSeconds": "Assembly, Static, Literal, HasDefault|0.5",
@@ -201733,9 +202158,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Participant::Why": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC171h.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC171i.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC171h-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC171i-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",

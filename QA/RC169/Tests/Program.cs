@@ -1904,7 +1904,8 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC171h-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    // RC171i migration: version marker V2-RC171h-SPT416 -> V2-RC171i-SPT416
+    Check(pl.Contains("V2-RC171i-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -3499,6 +3500,103 @@ float vaultSimWorst = 0f;
     // (the legacy FollowerCapabilityPosturePolicy is the legacy follower's own; Core v2's is CoreV2.Agent.PosturePolicy)
     Check(!Regex.IsMatch(rt33, @"(?<!FollowerCapability)PosturePolicy") && !rt33.Contains("PoseGuard") && !rt33.Contains("HoldPose") && !rt33.Contains("RC171h"),
         "RC171h: no feature logic in FollowerTraversalTestRuntime");
+
+    // 34. RC171i: the RC171h Interchange raid (the Cargo_Gazel van). (a) Every failed legacy crouch WalkThrough stood at
+    // PoseLevel 1.00 (0.59 / 0.67 under the van roof) while BT asked for 0: another pose writer stood the follower up and
+    // the legacy crouch gate waited in place until the watchdog failed it. The legacy crouch is now held by the RC171h pose
+    // guard. (b) 43 Climb starts refused with automaticProbeRequiresRecordedCommitment: the player's crossing was recorded
+    // under a shadow / fresh candidate of the committed native-proven edge. Such an episode is now the commitment's.
+    Check(PosturePolicy.FollowerKeep(true, 10f, 0f) && PosturePolicy.FollowerKeep(false, 10f, 10.2f) && !PosturePolicy.FollowerKeep(false, 10.6f, 10.5f) &&
+          !PosturePolicy.FollowerKeep(false, float.NaN, 10f) && PosturePolicy.FollowerGraceSeconds == 0.5f,
+        "RC171i: a follower hold lives while the legacy follower has a crouch WalkThrough, or 0.5 s after its last request");
+    Check(PosturePolicy.FollowerConsistent(0f, 0f) && PosturePolicy.FollowerConsistent(0.05f, 0f) && !PosturePolicy.FollowerConsistent(0.06f, 0f) &&
+          !PosturePolicy.FollowerConsistent(1f, 0f) && !PosturePolicy.FollowerConsistent(0.67f, 0.4f) && PosturePolicy.FollowerConsistent(0.3f, 0.4f) &&
+          !PosturePolicy.FollowerConsistent(float.NaN, 0f) && !PosturePolicy.FollowerConsistent(-1f, 0f),
+        "RC171i: a write that does not raise the held follower (BT's own legacy crouch) is skipped, never kept; 1.00 / 0.67 are refused");
+    Check(PosturePolicy.FollowerRestore(float.NaN) == 1f && PosturePolicy.FollowerRestore(0.67f) == 0.67f && PosturePolicy.FollowerRestore(2f) == 1f,
+        "RC171i: a follower's restore: the pose another writer asked for during the hold, else standing");
+    // 34.1 a simulated follower crouch at 20 / 60 / 144 fps: BT asks for 0 each frame, another writer asks for 1 each frame
+    // after it (the raid). Without the guard the last writer wins and the body never goes down; with it the body is down
+    // well before the legacy 3 s watchdog.
+    foreach (int fps34 in new[] { 20, 60, 144 })
+    {
+        float dt34 = 1f / fps34;
+        float Run34(bool guarded)
+        {
+            float level = 1f, t = 0f;
+            for (int i = 0; i < fps34 * 3; i++)
+            {
+                float target = 0f;                                             // BT (legacy crouch)
+                bool refused = guarded && !PosturePolicy.FollowerConsistent(1f, 0f);
+                if (!refused) target = 1f;                                     // the other writer, later in the frame
+                level += (target - level) * Math.Min(1f, 3f * dt34);
+                t += dt34;
+                if (level <= PosturePolicy.Tolerance) return t;
+            }
+            return float.PositiveInfinity;
+        }
+        float down34 = Run34(true);
+        Check(float.IsPositiveInfinity(Run34(false)) && down34 <= 1.5f,
+            "RC171i: at " + fps34 + " fps an unguarded follower never goes down against a standing writer; guarded it is down in " + Math.Round(down34, 2) + " s");
+    }
+    // 34.2 the commitment alias (the raid's episodes 24 / 26 / 29 against the proven Climbs 4 / 3)
+    Check(BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, true, 1.1f, 9f, 9f, 9f, 9f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.ShadowParent &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, false, 1.0f, 0.33f, 0.02f, 0.13f, 0.01f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.Geometry &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, false, 0.5f, 0.22f, 0.04f, 0.55f, -0.14f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.Geometry,
+        "RC171i: a shadow candidate of the committed edge, or a candidate at the same two ends, is the committed crossing (raid episodes 24 / 26 / 29)");
+    Check(BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(false, false, true, 1f, 0f, 0f, 0f, 0f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.None &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, true, true, 1f, 0f, 0f, 0f, 0f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.None &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, true, 30.5f, 0f, 0f, 0f, 0f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.None &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, true, float.NaN, 0f, 0f, 0f, 0f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.None &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, true, -1f, 0f, 0f, 0f, 0f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.None &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, false, 1f, 1.2f, 0f, 0f, 0f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.None &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, false, 1f, 0f, 0f, 0f, 0.7f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.None &&
+          BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Match(true, false, false, 1f, float.NaN, 0f, 0f, 0f) == BotTraversal.Core.FollowerCapabilityCommitmentAliasPolicy.Via.None,
+        "RC171i: never another kind, the exact edge (the caller's match), an old (> 30 s) or unknown age, or other ends (> 1 m, > 0.6 m height)");
+    // 34.3 pins
+    string mf34 = Read("CoreV2", "Agent", "MotionDriver.FollowerPosture.cs");
+    string mp34 = Read("CoreV2", "Agent", "MotionDriver.Posture.cs");
+    string md34 = Read("CoreV2", "Agent", "MotionDriver.cs");
+    string pi34 = Read("Core", "FollowerTraversalPhysicalInput.cs");
+    string ph34 = Read("Core", "FollowerCapabilityPostureHost.cs");
+    string co34 = Read("Core", "FollowerCapabilityCoordinationHost.cs");
+    Check(mp34.Contains("MotionDriver.AllowPoseWrite(__instance?.Mover, __0) && MotionDriver.AllowFollowerPoseWrite(__instance?.Mover, __0)") &&
+          mp34.Contains("MotionDriver.AllowPoseWrite(__instance, __0) && MotionDriver.AllowFollowerPoseWrite(__instance, __0)") &&
+          mp34.Contains("if (MotionDriver.AllowLay(owner) && MotionDriver.AllowFollowerLay(owner)) return true;"),
+        "RC171i: the pose guard's prefixes refuse other writers for a follower hold too (BotOwner.SetPose, BotMover.SetPose / TargetPose, TryLay)");
+    Check(Method(md34, "internal static void Tick()").Contains("TickFollowerPoses();") && Method(md34, "internal static void ResetRaid()").Contains("ResetFollowerPoses();") &&
+          !Method(md34, "internal static void ReleaseAll()").Contains("Follower") && !Method(md34, "internal static void ReleaseAllExcept(HashSet<int> keepBotInstanceIds)").Contains("Follower"),
+        "RC171i: follower holds are ticked every frame and reset with the raid; Core v2 agent resets never touch them");
+    string hf34 = Method(mf34, "internal static bool HoldFollowerPose(BotOwner bot, float pose, int edge)");
+    Check(hf34.Contains("if (mover == null || !PoseGuard.Installed || !PosturePolicy.Crouched(pose) || HoldsPose(bot)) return false;") &&
+          hf34.Contains("hold.Until = Time.time + PosturePolicy.FollowerGraceSeconds;") && hf34.Contains("WritePose(mover, pose);") &&
+          Method(mp34, "internal static bool HoldPose(in MotionLease lease, float pose)").Contains("FollowerHolds.Remove(lease.BotInstanceId);"),
+        "RC171i: a follower hold only for a crouch with the guard installed; an agent hold wins");
+    string tf34 = Method(mf34, "private static void TickFollowerPoses()");
+    Check(tf34.Contains("want = Runtime.FollowerCrouchPose(hold.Bot);") && tf34.Contains("if (!PosturePolicy.FollowerKeep(wants, now, hold.Until)) { FollowerEnded.Add(kv.Key); continue; }") &&
+          tf34.Contains("WritePose(hold.Mover, hold.Pose);") && Method(mf34, "private static void RestoreFollower(int id, FollowerHold hold, string reason)").Contains("PosturePolicy.FollowerRestore(hold.Deferred)"),
+        "RC171i: the hold lives while the legacy follower wants the crouch (or its grace) and gives standing / the kept pose back");
+    string aw34 = Method(mf34, "internal static bool AllowFollowerPoseWrite(BotMover mover, float value)");
+    Check(aw34.Contains("if (PosturePolicy.FollowerConsistent(value, hold.Pose)) return false;") && aw34.Contains("hold.Deferred = value;") && aw34.Contains("hold.Refusals++;"),
+        "RC171i: during a follower hold BT's own crouch writes are skipped and the others refused and kept");
+    Check(pi34.Contains("global::BotTraversal.CoreV2.Agent.MotionDriver.HoldFollowerPose(bot,pose,GetCapabilityPostureEdge(bot)?.Id??0);") &&
+          pi34.Contains("if(!poseGuarded)bot.BotOwnerSetPose(\"R1-F395D83EA4B7\",@bot,Mathf.Clamp01(pose));") &&
+          pi34.Contains("guardRefusals=global::BotTraversal.CoreV2.Agent.MotionDriver.FollowerPoseRefusals(bot)") &&
+          ph34.Contains("internal static float FollowerCrouchPose(BotOwner bot)"),
+        "RC171i: the legacy crouch request goes to the guard (the old write only without it); acquisition telemetry says so");
+    string tp34 = Method(co34, "private static bool TryPrepareCapabilityAutomaticProbeMission(BotOwner bot,string source,int edge,out string reason)");
+    Check(tp34.Contains("??AliasCapabilityCommitmentEpisode(bot,c,edge);") && tp34.Contains("if(e==null){reason=\"automaticProbeRequiresRecordedCommitment\";return false;}") &&
+          tp34.Contains("if(step!=null&&e.EdgeId!=edge)step.EdgeId=edge;") &&
+          tp34.IndexOf("??AliasCapabilityCommitmentEpisode(bot,c,edge);") < tp34.LastIndexOf("IsCapabilityDebtResolved(bot,c.EpisodeId,c.EdgeId)"),
+        "RC171i: no recorded episode of the committed edge: an aliased crossing (before the resolved check), which then executes the committed edge");
+    string al34 = Method(co34, "private static TraversalEpisodeMetadata? AliasCapabilityCommitmentEpisode(BotOwner bot,LearnedTraversalCommitment c,int edge)");
+    Check(al34.Contains("FollowerCapabilityCommitmentAliasPolicy.Match(") && al34.Contains("authored!=null&&authored.SupersedesProvenEdgeId==edge") &&
+          al34.Contains("IsCapabilityDebtResolved(bot,e.EpisodeId,edge)") && al34.Contains("c.EpisodeId=e.EpisodeId;") && al34.Contains("WriteEvent(\"capabilityCommitmentEpisodeAliased\""),
+        "RC171i: the alias re-binds the commitment to the newest matching unresolved episode and says so");
+    Check(Read("CoreV2", "Diagnostics", "DiagnosticLevels.cs").Contains("\"v2.follower.pose\""), "RC171i: v2.follower.pose is a summary event");
+    // 34.4 G2: no feature logic in FollowerTraversalTestRuntime
+    Check(!rt33.Contains("RC171i") && !rt33.Contains("HoldFollowerPose") && !rt33.Contains("AliasCapabilityCommitmentEpisode"),
+        "RC171i: no feature logic in FollowerTraversalTestRuntime");
 }
 
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
@@ -3508,6 +3606,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds) + RC171c (yield past a bare legacy terminal recovery latch under Follow, Jump run-up onto a learned Walk lane, Sprint wait from facing and run-up again, far-side and sooner landings with the body walking on) + RC171d (learning intake gate on the legacy learner: crouch records that are not passages, stairs and floor the NavMesh walks; raid-start audit setting flagged WalkThroughs aside, report under Data/CoreV2, Core v2 not publishing them) + RC171e (stair DropDowns held from the legacy follower for the raid through its quarantine check, a steep NavMesh segment keeps a ledge record) + RC171f (the standing body checked along the walked lane, not the straight line) + RC171g (a crouch passage only where a standing body also hits something along the NavMesh path; kept demonstrations and kept crouch passages say why) + RC171h (crouch gait: pose rules, gate and lost-pose limits, simulated crouch walks at 20 - 144 fps, area 26 and the crouch class bit, cost and cooldown slot, pose guard and restore on every release path, F12 forced crouch mode)"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds) + RC171c (yield past a bare legacy terminal recovery latch under Follow, Jump run-up onto a learned Walk lane, Sprint wait from facing and run-up again, far-side and sooner landings with the body walking on) + RC171d (learning intake gate on the legacy learner: crouch records that are not passages, stairs and floor the NavMesh walks; raid-start audit setting flagged WalkThroughs aside, report under Data/CoreV2, Core v2 not publishing them) + RC171e (stair DropDowns held from the legacy follower for the raid through its quarantine check, a steep NavMesh segment keeps a ledge record) + RC171f (the standing body checked along the walked lane, not the straight line) + RC171g (a crouch passage only where a standing body also hits something along the NavMesh path; kept demonstrations and kept crouch passages say why) + RC171h (crouch gait: pose rules, gate and lost-pose limits, simulated crouch walks at 20 - 144 fps, area 26 and the crouch class bit, cost and cooldown slot, pose guard and restore on every release path, F12 forced crouch mode) + RC171i (the legacy follower crouch held by the pose guard with a simulated standing writer at 20 - 144 fps; a Climb commitment takes the player's crossing recorded under a shadow / fresh candidate of its proven edge)"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

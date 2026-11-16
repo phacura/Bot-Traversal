@@ -22,6 +22,15 @@ namespace BotTraversal.Core
         }
         private static float GetCapabilityWalkingPosture(BotOwner bot,float requested)
             =>FollowerCapabilityPosturePolicy.Resolve(requested,GetCapabilityPostureEdge(bot)?.RequiredPose??1f);
+        /// <summary>
+        /// RC171i: the crouch pose this follower's current WalkThrough needs (NaN: none). Read every frame by the pose
+        /// guard's follower hold (CoreV2.Agent.MotionDriver.FollowerPosture), which keeps the crouch while it is wanted.
+        /// </summary>
+        internal static float FollowerCrouchPose(BotOwner bot)
+        {
+            float pose=GetCapabilityPostureEdge(bot)?.RequiredPose??1f;
+            return FollowerCapabilityPosturePolicy.Crouched(pose)?FollowerCapabilityPosturePolicy.Normalize(pose):float.NaN;
+        }
         private static float GetCapabilityProbePosture(ProbeRuntime probe)
         {
             if(probe==null)return 1f;

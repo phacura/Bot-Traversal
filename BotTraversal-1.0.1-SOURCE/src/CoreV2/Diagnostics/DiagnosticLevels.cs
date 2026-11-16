@@ -41,7 +41,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             "v2.arbiter.decision", "v2.arbiter.result", "v2.arbiter.refresh", "v2.agent.queue", "v2.agent.admitted", "v2.agent.waitSpot",
             "v2.agent.alternate", "v2.agent.teleport", "test.forceFailure",
             // RC171h: the crouch gait (a few lines per crossing) and the pose guard bypass
-            "v2.agent.pose", "v2.pose.bypass"
+            "v2.agent.pose", "v2.pose.bypass",
+            // RC171i: the legacy follower crouch hold (two lines per passage)
+            "v2.follower.pose"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume
