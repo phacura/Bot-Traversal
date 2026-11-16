@@ -13,31 +13,66 @@ namespace BotTraversal.Core
     //   WalkThrough / DropDown demonstrations that teach nothing (crouched in place, crouched where a standing body
     //   walks, stairs and floor the plain NavMesh already walks);
     // - a read-only snapshot of the learned records for the raid-start audit;
-    // - flagged WalkThroughs join the legacy follower's own runtime-only disproof set for this raid.
+    // - flagged WalkThroughs join the legacy follower's own runtime-only disproof set for this raid;
+    // - RC171e: flagged stair DropDowns are held: a Harmony postfix on the per-follower quarantine check
+    //   (IsFollowerTraversalEdgeQuarantined: route selection and route-mission steps) reports them quarantined for
+    //   every follower this raid. The legacy follower has no DropDown disproof set.
     // Data/Learning is never written from here.
     internal static partial class FollowerTraversalTestRuntime
     {
-        private static bool learningIntakeGateInstalled;
+        private static bool learningIntakeGateInstalled, learningAuditHoldInstalled, learningIntakeInstallAttempted;
+        private static readonly HashSet<int> LearningAuditHeldDropDowns = new HashSet<int>();
+        private static readonly HashSet<int> LearningAuditHeldReported = new HashSet<int>();
+        internal static int LearningAuditHeldChecks;
 
         internal static void InstallLearningIntakeGate(Harmony harmony)
         {
-            if (learningIntakeGateInstalled || harmony == null) return;
+            if (learningIntakeInstallAttempted || harmony == null) return;
+            learningIntakeInstallAttempted = true;
             try
             {
                 var target = AccessTools.Method(typeof(FollowerTraversalTestRuntime), "RememberLearnedTraversalEdge");
                 var prefix = AccessTools.Method(typeof(FollowerTraversalTestRuntime), nameof(LearningIntakePrefix));
                 if (target == null || prefix == null)
-                {
                     Logger.LogWarning("[BT] RC171d learning intake gate not installed: method not found");
-                    return;
+                else
+                {
+                    harmony.Patch(target, prefix: new HarmonyMethod(prefix));
+                    learningIntakeGateInstalled = true;
                 }
-                harmony.Patch(target, prefix: new HarmonyMethod(prefix));
-                learningIntakeGateInstalled = true;
             }
             catch (Exception ex)
             {
                 Logger.LogWarning("[BT] RC171d learning intake gate not installed: " + ex.Message);
             }
+            try
+            {
+                var quarantine = AccessTools.Method(typeof(FollowerTraversalTestRuntime), "IsFollowerTraversalEdgeQuarantined");
+                var postfix = AccessTools.Method(typeof(FollowerTraversalTestRuntime), nameof(LearningAuditHoldPostfix));
+                if (quarantine == null || postfix == null)
+                {
+                    Logger.LogWarning("[BT] RC171e learning audit DropDown hold not installed: method not found");
+                    return;
+                }
+                harmony.Patch(quarantine, postfix: new HarmonyMethod(postfix));
+                learningAuditHoldInstalled = true;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("[BT] RC171e learning audit DropDown hold not installed: " + ex.Message);
+            }
+        }
+
+        internal static bool LearningAuditHoldInstalled => learningAuditHoldInstalled;
+
+        // RC171e Harmony postfix: a held DropDown is quarantined for every follower this raid (runtime only).
+        private static void LearningAuditHoldPostfix(string profileId, int edgeId, ref bool __result)
+        {
+            if (__result || edgeId <= 0 || string.IsNullOrEmpty(profileId) || !LearningAuditHeldDropDowns.Contains(edgeId)) return;
+            __result = true;
+            LearningAuditHeldChecks++;
+            if (LearningAuditHeldReported.Add(edgeId))
+                WriteEvent("learning.audit.held", null, new { edgeId, kind = "DropDown", verdict = "navMeshWalks", profileId, firstAtRaidTime = Math.Round(Time.time, 1) });
         }
 
         internal static bool LearningIntakeGateInstalled => learningIntakeGateInstalled;
@@ -102,6 +137,23 @@ namespace BotTraversal.Core
                     NativeSuccesses = e.NativeSuccessCount
                 });
             }
+        }
+
+        /// <summary>RC171e: flagged stair DropDowns are quarantined for every follower this raid (runtime only, never saved).</summary>
+        internal static int HoldLearnedDropDowns(List<int> legacyIds)
+        {
+            int added = 0;
+            if (legacyIds == null) return 0;
+            foreach (int id in legacyIds)
+                if (id > 0 && LearningAuditHeldDropDowns.Add(id)) added++;
+            return added;
+        }
+
+        internal static void ClearLearningAuditHolds()
+        {
+            LearningAuditHeldDropDowns.Clear();
+            LearningAuditHeldReported.Clear();
+            LearningAuditHeldChecks = 0;
         }
 
         /// <summary>Flagged WalkThroughs are unusable for the legacy follower this raid (runtime only, never saved).</summary>

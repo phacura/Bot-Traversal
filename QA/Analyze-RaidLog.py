@@ -1799,16 +1799,30 @@ def rc171d_section(events, w, out):
         for x in edge_ev.get('edges') or []:
             if x.get('reason') in ('learningAudit', 'crouchRequired'):
                 v2[(x.get('reason'), str(x.get('detail') or '').split(':')[0], x.get('kind'))] += 1
-    if not (refused or audit or v2):
+    held = [e for e in events if e.get('eventType') == 'learning.audit.held']
+    if not (refused or audit or v2 or held):
         return
     res = {}
     w('')
-    w('### RC171d: learning intake gate and audit')
+    w('### RC171d / RC171e: learning intake gate, audit and held stair DropDowns')
     by = collections.Counter((p.get('kind'), p.get('verdict')) for p in refused)
     w('- Demonstrations refused before learning: %d%s' % (len(refused), (' (' + ', '.join('%s %s x%d' % (k, v, n) for (k, v), n in by.most_common(8)) + ')') if refused else ''))
     for p in refused[:6]:
         s = p.get('start') or {}
         w('  - %s %s at (%.1f, %.2f, %.1f): %s' % (p.get('kind'), p.get('verdict'), s.get('x', 0), s.get('y', 0), s.get('z', 0), p.get('detail')))
+    # RC171e: the legacy learner logs playerNaturalDropDownLearned even when the gate refused the record (nothing stored)
+    refused_at = [(e.get('raidTime') or 0.0, (e.get('payload') or {}).get('start') or {}) for e in events
+                  if e.get('eventType') == 'learning.intake.refused' and (e.get('payload') or {}).get('kind') == 'DropDown']
+    claimed = 0
+    for e in events:
+        if e.get('eventType') != 'playerNaturalDropDownLearned':
+            continue
+        t, s = e.get('raidTime') or 0.0, (e.get('payload') or {}).get('start') or {}
+        if any(abs(t - rt) < 1.0 and abs((s.get('x') or 0) - (rs.get('x') or 0)) < 0.3 and abs((s.get('z') or 0) - (rs.get('z') or 0)) < 0.3 for rt, rs in refused_at):
+            claimed += 1
+    if claimed:
+        w('- Legacy `playerNaturalDropDownLearned` lines for demonstrations the gate refused (nothing stored): %d' % claimed)
+    res['legacyLearnedLinesRefused'] = claimed
     res['intakeRefused'] = len(refused)
     res['intakeByVerdict'] = {'%s/%s' % k: n for k, n in by.items()}
     if audit:
@@ -1816,15 +1830,20 @@ def rc171d_section(events, w, out):
             w('- Raid-start audit FAILED: %s' % audit.get('error'))
             res['auditError'] = audit.get('error')
         else:
-            w('- Raid-start audit: %s records, %s flagged (%s); WalkThroughs set aside this raid %s; DropDowns flagged (report only) %s; report %s' % (
+            w('- Raid-start audit: %s records, %s flagged (%s); WalkThroughs set aside this raid %s; DropDowns flagged %s, held this raid %s; report %s' % (
                 audit.get('audited'), audit.get('flagged'), ', '.join('%s %s' % kv for kv in sorted((audit.get('reasons') or {}).items())) or 'none',
-                audit.get('walkThroughsSetAside'), audit.get('dropDownsFlagged'), audit.get('report')))
+                audit.get('walkThroughsSetAside'), audit.get('dropDownsFlagged'),
+                audit.get('dropDownsHeld') if 'dropDownsHeld' in audit else 'n/a (RC171d: report only)', audit.get('report')))
             for r in (audit.get('records') or [])[:12]:
                 s = r.get('start') or {}
                 w('  - link #%s (legacy %s) %s %s, natives %s: %s at (%.1f, %.2f, %.1f)' % (
                     r.get('link'), r.get('legacyId'), r.get('kind'), r.get('verdict'), r.get('natives'), r.get('detail'), s.get('x', 0), s.get('y', 0), s.get('z', 0)))
             res.update({'audited': audit.get('audited'), 'flagged': audit.get('flagged'), 'walkThroughsSetAside': audit.get('walkThroughsSetAside'),
-                        'dropDownsFlagged': audit.get('dropDownsFlagged'), 'auditReasons': audit.get('reasons')})
+                        'dropDownsFlagged': audit.get('dropDownsFlagged'), 'dropDownsHeld': audit.get('dropDownsHeld'), 'auditReasons': audit.get('reasons')})
+    if held:
+        w('- Held stair DropDowns a follower would have taken (RC171e, legacy edge ids): %s' % ', '.join(
+            '#%s (%s s)' % ((e.get('payload') or {}).get('edgeId'), (e.get('payload') or {}).get('firstAtRaidTime')) for e in held[:12]))
+    res['heldTaken'] = len(held)
     if v2:
         w('- Core v2 not published: %s' % ', '.join('%s %s %s x%d' % (r, d, k, n) for (r, d, k), n in v2.most_common(8)))
         res['v2NotPublished'] = sum(v2.values())

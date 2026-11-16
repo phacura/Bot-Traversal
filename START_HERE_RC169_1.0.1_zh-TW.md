@@ -1,6 +1,75 @@
-# Bot Traversal 1.0.1 / RC171d：學習資料把關與自動清理（含 RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC171e：樓梯 DropDown 本局擱置（含 RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171d 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171e 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC171e：樓梯 DropDown 本局擱置（分析 `20261116-150657-952-bigmap-g2`）
+
+**上一局（RC171d）的結果**
+- 閘門有裝上，這局拒絕了 7 筆示範：
+  - 你在 #298 房間蹲著走的 3 段（2.1～3.2 m，站著的身體塞得進去、NavMesh 直線可走）；
+  - #298 那條 0.44 m 用站姿又走了 2 次；
+  - (634, -131) 用 Sprint 跑下樓梯的 2 段（每段 2.1～2.3 m 下降 1.1～1.4 m）。
+- 學習檔進場 297 筆、離場存檔 297 筆，沒有新增任何一筆。
+  - 舊版仍然會印 `playerNaturalDropDownLearned`，但那 2 筆其實被閘門擋掉、沒有存。分析報告現在會標出來。
+- 進場檢查 188 筆，判定 39 筆：
+  - 17 筆蹲姿 WalkThrough；
+  - 3 筆站姿 WalkThrough（樓梯底部）；
+  - 19 筆 DropDown。
+- 20 筆 WalkThrough 這局被擱置。你走過 #298（舊版 297）和 #221（舊版 296）時，兩個隊友都沒有拿到可執行的步驟，所以沒人再蹲下，也沒有卡住超過 8 秒。
+
+**逐筆確認沒有誤判**
+- 17 筆蹲姿：全部在平地（宿舍二樓 y 7.8、(197, 31)、(19, -26) 等），站著的身體塞得進去，NavMesh 路徑等於直線長度。
+- 19 筆 DropDown 都是一整串樓梯：
+  - (163, 22～26) 4 筆；
+  - (-147, -18) 6 筆；
+  - (-39, -13) 和 (-39, -8)；
+  - (606, -126) 3 筆；
+  - (220, -175)；
+  - (634, -131) 2 筆，舊版自己也把這裡判成「一般 NavMesh 的 DropDown」。
+- 兩端直線坡度 21～48°，NavMesh 路徑只比直線長 0.1～1.3 m。
+- (-6, 0.7, 10) 一帶真正的台階邊緣沒有被判定。
+- 站姿 WalkThrough #165 雖然原生成功 37 次，但它是 (163, 26) 樓梯底部 0.5 m 的一步，NavMesh 路徑 1.5 m 就能走到。擱置後隊友直接走 NavMesh。
+
+**修正**
+1. **樓梯 DropDown 本局擱置：**
+   - 舊版沒有 DropDown 的「本局否決」清單，所以 RC171d 只能列在報告裡。
+   - 現在在舊版「這個隊友是否隔離這條 link」的檢查（`IsFollowerTraversalEdgeQuarantined`，路線選擇和路線任務步驟都會問它）後面加了 Harmony postfix。
+   - 被判定為 `navMeshWalks` 的 DropDown，這局對每個隊友都回答「已隔離」，隊友就直接走 NavMesh 下樓梯。
+   - 只存在這一局（每局進場時清空、重新檢查），不寫檔、不停用。
+   - 第一次有隊友本來要走它時，會記一筆 `learning.audit.held`。
+2. **真的台階不會被當成樓梯（安全網）：**
+   - 如果 NavMesh 路徑裡有一段坡度超過 50°、高低差超過 0.5 m，那是烘焙進 NavMesh 的跳下連結，不是樓梯。
+   - 這種紀錄一律保留（錄製閘門、進場檢查、Core v2 都一樣）。
+   - 用這局的路徑長度估算，最陡的樓梯 (606, -126) 約 47°，仍在門檻內，應該照樣被擱置。如果下局 `DropDownsHeld` 明顯少於 19，代表安全網保留了某些樓梯，請把報告傳給我。
+
+**記錄**
+- `learning.audit` 多了 `dropDownsHeld`；`bigmap.learningaudit.json` 多了 `DropDownsHeld`。
+- `learning.audit.held`：每條被擱置的 DropDown，第一次有隊友本來要走它的時間。
+- 分析報告的 RC171d／RC171e 一節：擱置的 DropDown 數量、隊友本來要走的那幾條，以及舊版「學到了」但其實被擋掉的行數。
+
+**離線驗證**
+- RC169 QA 第 30 節（共 911 項），涵蓋：
+  - 陡坡段的每個邊界，以及這局樓梯的實際數字；
+  - 陡坡時台階保留、蹲姿原地照樣判定；
+  - RC171d 的判定結果完全不變；
+  - 哪些 DropDown 會被擱置；
+  - postfix 只改被擱置的 link、每局清空、不寫檔不停用；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- 沒有遷移或刪除任何既有檢查。
+
+**這版還沒做（下一版）**
+- 學習檔的永久壓縮：再看一兩局沒有誤判之後做。只會在 `Data/CoreV2` 產生建議清單，不直接改 `Data/Learning`。
+- 連鎖動作：上一條 link 走完直接接 Jump 的助跑，不用先停下。
+- 被困偵測 `v2.stranded`，以及「被困一次就隔離那一條 link」。
+- 路線檢查強制化（前方有實體就不嘗試）。
+- 一般 Bot 的 Jump 開關。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC171e-SPT416`，而且沒有 `not installed`（`RC171d learning intake gate` 或 `RC171e learning audit DropDown hold`）。
+2. `Data/CoreV2/bigmap.learningaudit.json` 的 `DropDownsHeld` 應該是 19 左右。
+3. 帶隊友跑下這些樓梯：(606, -126)、(634, -131)、(-147, -18)、(163, 24)。看隊友是不是照一般走路下樓，不再做 DropDown 的動作或卡在樓梯上。
+4. 找一個真的台階往下跳（例如 (-6, 0.7, 10) 一帶），確認隊友還是會跟著跳下去。
+5. 把 `LogOutput.log` 和這局的 jsonl 傳回來。
 
 ## RC171d：學習資料把關與自動清理（分析 `20261116-135548-397-bigmap-g2`）
 

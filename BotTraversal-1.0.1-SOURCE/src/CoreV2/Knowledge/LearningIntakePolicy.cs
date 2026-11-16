@@ -30,6 +30,9 @@ namespace BotTraversal.CoreV2.Knowledge
         // the standing body along the line: a capsule from 0.30 m to 1.70 m above the line, radius 0.25 m, every 0.25 m
         internal const float BodyStep = 0.25f, BodyBottom = 0.55f, BodyTop = 1.45f, BodyRadius = 0.25f;
         internal const int MaxBodySamples = 40;
+        // RC171e: a NavMesh path segment steeper than 50 degrees (and over 0.5 m of height) is a baked drop link, not
+        // stairs (NavMesh surfaces stay under the agent slope): such a path does not "walk" and the record is kept
+        internal const float SteepRatio = 1.2f, SteepMinDrop = 0.5f;
 
         internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
@@ -47,16 +50,32 @@ namespace BotTraversal.CoreV2.Knowledge
         /// <summary>Null: keep the record; else why it teaches nothing (see the class comment).</summary>
         internal static string Verdict(string kind, float pose, string mode, float speed, float planar, float dy,
                                        bool sampled, bool complete, float pathLength, bool bodyBlocked)
+            => Verdict(kind, pose, mode, speed, planar, dy, sampled, complete, pathLength, bodyBlocked, false);
+
+        /// <summary>RC171e: as above; a path with a steep segment (SteepSegment: a baked drop link) does not walk.</summary>
+        internal static string Verdict(string kind, float pose, string mode, float speed, float planar, float dy,
+                                       bool sampled, bool complete, float pathLength, bool bodyBlocked, bool pathSteep)
         {
             if (!Audited(kind)) return null;
+            bool walks = !bodyBlocked && sampled && !pathSteep && PathWalks(complete, pathLength, planar, dy);
             if (IsWalk(kind) && Crouched(pose))
             {
                 if (!string.IsNullOrEmpty(mode) && Finite(speed) && speed < StillSpeed) return "crouchNotMoving";
                 if (Finite(planar) && planar < MinCrouchPassage) return "crouchTooShort";
-                return !bodyBlocked && sampled && PathWalks(complete, pathLength, planar, dy) ? "crouchNotNeeded" : null;
+                return walks ? "crouchNotNeeded" : null;
             }
-            return !bodyBlocked && sampled && PathWalks(complete, pathLength, planar, dy) ? "navMeshWalks" : null;
+            return walks ? "navMeshWalks" : null;
         }
+
+        /// <summary>RC171e: one NavMesh path segment (corner to corner) steeper than 50 degrees over more than 0.5 m of height.</summary>
+        internal static bool SteepSegment(float planar, float dy)
+            => Finite(planar) && Finite(dy) && Math.Abs(dy) > SteepMinDrop && Math.Abs(dy) > Math.Max(0f, planar) * SteepRatio;
+
+        /// <summary>
+        /// RC171e: a flagged DropDown the legacy follower no longer takes this raid (runtime only): stairs and slopes the
+        /// plain NavMesh walks (navMeshWalks). The legacy follower has no DropDown disproof set, so RC171d only reported them.
+        /// </summary>
+        internal static bool HoldDropDown(string kind, string verdict) => IsDrop(kind) && verdict == "navMeshWalks";
 
         /// <summary>
         /// A kept crouch passage a standing body does not fit: Core v2 has no crouch gait, so it is not published (the

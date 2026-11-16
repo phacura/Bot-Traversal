@@ -17,11 +17,12 @@ namespace BotTraversal.CoreV2.Knowledge
     {
         public string Verdict;            // null: keep (LearningIntakePolicy.Verdict)
         public bool Crouched, Sampled, Complete, BodyBlocked;
+        public bool Steep;                // RC171e: the NavMesh path has a segment steeper than 50 degrees (a drop link)
         public float Planar, Dy, PathLength;
 
         internal string Detail() => string.Format(CultureInfo.InvariantCulture, "planar {0:0.00} m, dy {1:0.00}, path {2}, body {3}{4}",
             Planar, Dy, !Sampled ? "notSampled" : Complete ? PathLength.ToString("0.00", CultureInfo.InvariantCulture) + " m" : "incomplete",
-            BodyBlocked ? "blocked" : "clear", Crouched ? ", crouched" : "");
+            BodyBlocked ? "blocked" : "clear", (Crouched ? ", crouched" : "") + (Steep ? ", steep" : ""));
     }
 
     /// <summary>RC171d: one legacy record in the raid-start audit.</summary>
@@ -52,6 +53,7 @@ namespace BotTraversal.CoreV2.Knowledge
         private static readonly NavMeshPath Path = new NavMeshPath();
         private static readonly List<AuditRecord> Records = new List<AuditRecord>();
         private static readonly List<int> SetAside = new List<int>();
+        private static readonly List<int> Hold = new List<int>();   // RC171e: flagged DropDowns held from the legacy follower
         private static string map;
         private static float startAfter;
         private static int cursor;
@@ -61,7 +63,7 @@ namespace BotTraversal.CoreV2.Knowledge
         internal static int IntakeChecked, IntakeRefused;
         internal static readonly Dictionary<string, int> IntakeReasons = new Dictionary<string, int>(StringComparer.Ordinal);
         // raid-start audit results
-        internal static int Audited, Flagged, WalkThroughsSetAside, DropDownsFlagged;
+        internal static int Audited, Flagged, WalkThroughsSetAside, DropDownsFlagged, DropDownsHeld;
         internal static readonly Dictionary<string, int> AuditReasons = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static bool Finished => finished;
 
@@ -86,13 +88,18 @@ namespace BotTraversal.CoreV2.Knowledge
                     {
                         float length = 0f;
                         var c = Path.corners;
-                        for (int i = 1; i < c.Length; i++) length += Vector3.Distance(c[i - 1], c[i]);
+                        for (int i = 1; i < c.Length; i++)
+                        {
+                            length += Vector3.Distance(c[i - 1], c[i]);
+                            float sx = c[i].x - c[i - 1].x, sz = c[i].z - c[i - 1].z;
+                            if (LearningIntakePolicy.SteepSegment(Mathf.Sqrt(sx * sx + sz * sz), c[i].y - c[i - 1].y)) r.Steep = true;   // RC171e
+                        }
                         r.PathLength = length;
                     }
                 }
             }
             r.BodyBlocked = BodyBlocked(start, end);
-            r.Verdict = LearningIntakePolicy.Verdict(kind, pose, mode, speed, r.Planar, r.Dy, r.Sampled, r.Complete, r.PathLength, r.BodyBlocked);
+            r.Verdict = LearningIntakePolicy.Verdict(kind, pose, mode, speed, r.Planar, r.Dy, r.Sampled, r.Complete, r.PathLength, r.BodyBlocked, r.Steep);
             return r;
         }
 
@@ -141,9 +148,11 @@ namespace BotTraversal.CoreV2.Knowledge
             started = finished = false;
             Records.Clear();
             SetAside.Clear();
+            Hold.Clear();
+            Runtime.ClearLearningAuditHolds();   // RC171e: a new raid holds nothing until its own audit finishes
             IntakeChecked = IntakeRefused = 0;
             IntakeReasons.Clear();
-            Audited = Flagged = WalkThroughsSetAside = DropDownsFlagged = 0;
+            Audited = Flagged = WalkThroughsSetAside = DropDownsFlagged = DropDownsHeld = 0;
             AuditReasons.Clear();
         }
 
@@ -185,9 +194,14 @@ namespace BotTraversal.CoreV2.Knowledge
                 AuditReasons.TryGetValue(v, out int n);
                 AuditReasons[v] = n + 1;
                 if (LearningIntakePolicy.IsWalk(r.Kind)) SetAside.Add(r.LegacyId);
-                else DropDownsFlagged++;
+                else
+                {
+                    DropDownsFlagged++;
+                    if (LearningIntakePolicy.HoldDropDown(r.Kind, v)) Hold.Add(r.LegacyId);   // RC171e
+                }
             }
             WalkThroughsSetAside = Runtime.SetAsideLearnedWalkThroughs(SetAside);
+            DropDownsHeld = Runtime.HoldLearnedDropDowns(Hold);   // RC171e
             var list = new List<object>();
             foreach (AuditRecord r in Records)
             {
@@ -201,7 +215,7 @@ namespace BotTraversal.CoreV2.Knowledge
             Runtime.WriteDiagnosticsV2Event("learning.audit", null, new
             {
                 map, audited = Audited, flagged = Flagged, reasons = AuditReasons, walkThroughsSetAside = WalkThroughsSetAside,
-                dropDownsFlagged = DropDownsFlagged, legacyFilesTouched = false, report = Folder + "/" + map + Suffix, records = list
+                dropDownsFlagged = DropDownsFlagged, dropDownsHeld = DropDownsHeld, legacyFilesTouched = false, report = Folder + "/" + map + Suffix, records = list
             });
             WriteReport();
         }
@@ -217,9 +231,10 @@ namespace BotTraversal.CoreV2.Knowledge
                 Directory.CreateDirectory(dir);
                 var sb = new StringBuilder();
                 sb.Append("{\n  \"Release\": \"").Append(DiagnosticsSession.ReleaseMarker).Append("\",\n  \"Map\": \"").Append(map)
-                  .Append("\",\n  \"Note\": \"RC171d learning audit. Data/Learning is not modified: flagged WalkThroughs are set aside for the legacy follower each raid, flagged records are not published by Core v2.\",\n");
+                  .Append("\",\n  \"Note\": \"RC171d learning audit. Data/Learning is not modified: flagged WalkThroughs are set aside and flagged stair DropDowns held from the legacy follower each raid, flagged records are not published by Core v2.\",\n");
                 sb.Append("  \"Audited\": ").Append(Audited).Append(",\n  \"Flagged\": ").Append(Flagged)
-                  .Append(",\n  \"WalkThroughsSetAside\": ").Append(WalkThroughsSetAside).Append(",\n  \"Records\": [");
+                  .Append(",\n  \"WalkThroughsSetAside\": ").Append(WalkThroughsSetAside).Append(",\n  \"DropDownsHeld\": ").Append(DropDownsHeld)
+                  .Append(",\n  \"Records\": [");
                 bool first = true;
                 foreach (AuditRecord r in Records)
                 {
