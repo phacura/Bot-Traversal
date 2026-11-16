@@ -19,11 +19,26 @@ namespace BotTraversal.CoreV2.Knowledge
         public bool Crouched, Sampled, Complete, BodyBlocked;
         public bool Steep;                // RC171e: the NavMesh path has a segment steeper than 50 degrees (a drop link)
         public bool AlongLane;            // RC171f: the body was checked along the walked lane
+        public bool WalkedBlocked;        // RC171g: the standing body hit something along the walked lane (or line)
+        public bool PathBodyChecked;      // RC171g: ... so it was also checked along the NavMesh path between the ends
         public float Planar, Dy, PathLength;
+        public string Kind, Mode;
+        public float Pose, Speed;
 
         internal string Detail() => string.Format(CultureInfo.InvariantCulture, "planar {0:0.00} m, dy {1:0.00}, path {2}, body {3}{4}",
             Planar, Dy, !Sampled ? "notSampled" : Complete ? PathLength.ToString("0.00", CultureInfo.InvariantCulture) + " m" : "incomplete",
-            BodyBlocked ? "blocked" : "clear", (AlongLane ? " along the lane" : "") + (Crouched ? ", crouched" : "") + (Steep ? ", steep" : ""));
+            Body(), (Crouched ? ", crouched" : "") + (Steep ? ", steep" : ""));
+
+        private string Body()
+        {
+            string walked = AlongLane ? "the lane" : "the line";
+            if (!WalkedBlocked) return "clear" + (AlongLane ? " along the lane" : "");
+            if (!BodyBlocked) return "clear along the NavMesh path (" + walked + " hits something)";   // RC171g
+            return "blocked along " + walked + (PathBodyChecked ? " and the NavMesh path" : "");
+        }
+
+        /// <summary>RC171g: why the record was kept (LearningIntakePolicy.KeptReason), null when refused.</summary>
+        internal string KeptReason() => LearningIntakePolicy.KeptReason(Kind, Pose, Mode, Speed, Planar, Dy, Sampled, Complete, PathLength, BodyBlocked, Steep);
     }
 
     /// <summary>RC171d: one legacy record in the raid-start audit.</summary>
@@ -54,6 +69,7 @@ namespace BotTraversal.CoreV2.Knowledge
         internal const float StartDelaySeconds = 3f;
         private static readonly NavMeshPath Path = new NavMeshPath();
         private static readonly List<Vector3> LanePoints = new List<Vector3>();
+        private static readonly List<Vector3> PathCorners = new List<Vector3>();   // RC171g
         private static readonly List<AuditRecord> Records = new List<AuditRecord>();
         private static readonly List<int> SetAside = new List<int>();
         private static readonly List<int> Hold = new List<int>();   // RC171e: flagged DropDowns held from the legacy follower
@@ -63,10 +79,10 @@ namespace BotTraversal.CoreV2.Knowledge
         private static bool started, finished;
 
         // intake gate counters (this raid)
-        internal static int IntakeChecked, IntakeRefused;
+        internal static int IntakeChecked, IntakeRefused, IntakeKeptLogged;
         internal static readonly Dictionary<string, int> IntakeReasons = new Dictionary<string, int>(StringComparer.Ordinal);
         // raid-start audit results
-        internal static int Audited, Flagged, WalkThroughsSetAside, DropDownsFlagged, DropDownsHeld;
+        internal static int Audited, Flagged, WalkThroughsSetAside, DropDownsFlagged, DropDownsHeld, KeptCrouchPassages;
         internal static readonly Dictionary<string, int> AuditReasons = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static bool Finished => finished;
 
@@ -81,8 +97,10 @@ namespace BotTraversal.CoreV2.Knowledge
             var r = new AuditResult
             {
                 Crouched = LearningIntakePolicy.IsWalk(kind) && LearningIntakePolicy.Crouched(pose),
-                Planar = Mathf.Sqrt(dx * dx + dz * dz), Dy = end.y - start.y, PathLength = float.PositiveInfinity
+                Planar = Mathf.Sqrt(dx * dx + dz * dz), Dy = end.y - start.y, PathLength = float.PositiveInfinity,
+                Kind = kind, Mode = mode, Pose = pose, Speed = speed
             };
+            PathCorners.Clear();
             if (!LearningIntakePolicy.Audited(kind)) return r;
             int mask = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
             r.Sampled = SampleNear(start, mask, out Vector3 a) & SampleNear(end, mask, out Vector3 b);
@@ -95,6 +113,7 @@ namespace BotTraversal.CoreV2.Knowledge
                     {
                         float length = 0f;
                         var c = Path.corners;
+                        PathCorners.AddRange(c);   // RC171g
                         for (int i = 1; i < c.Length; i++)
                         {
                             length += Vector3.Distance(c[i - 1], c[i]);
@@ -108,6 +127,12 @@ namespace BotTraversal.CoreV2.Knowledge
             float laneLength = BuildLane(start, end, lane);
             r.AlongLane = LearningIntakePolicy.UseLane(LanePoints.Count, laneLength, Vector3.Distance(start, end));
             r.BodyBlocked = r.AlongLane ? LaneBodyBlocked(laneLength) : BodyBlocked(start, end);
+            r.WalkedBlocked = r.BodyBlocked;
+            if (r.WalkedBlocked && r.Complete && PathCorners.Count >= 2)   // RC171g: a standing body may still walk the NavMesh path
+            {
+                r.PathBodyChecked = true;
+                r.BodyBlocked = LearningIntakePolicy.StandingBlocked(true, r.Complete, PathBodyBlocked());
+            }
             r.Verdict = LearningIntakePolicy.Verdict(kind, pose, mode, speed, r.Planar, r.Dy, r.Sampled, r.Complete, r.PathLength, r.BodyBlocked, r.Steep);
             return r;
         }
@@ -145,22 +170,37 @@ namespace BotTraversal.CoreV2.Knowledge
         /// <summary>RC171f: does a standing body hit the world anywhere along the walked lane (evenly by length)?</summary>
         private static bool LaneBodyBlocked(float laneLength)
         {
-            int mask = LayersMaskController.HighPolyWithTerrainMask;
             int n = LearningIntakePolicy.LaneBodySamples(laneLength);
+            return PolylineBlocked(LanePoints, laneLength, n, LearningIntakePolicy.BodyRadius);
+        }
+
+        /// <summary>RC171g: does a standing body (0.2 m radius) hit the world along the NavMesh path corners of this Judge?</summary>
+        private static bool PathBodyBlocked()
+        {
+            float length = 0f;
+            for (int i = 1; i < PathCorners.Count; i++) length += Vector3.Distance(PathCorners[i - 1], PathCorners[i]);
+            if (length <= 1e-4f) return false;
+            return PolylineBlocked(PathCorners, length, LearningIntakePolicy.LaneBodySamples(length), LearningIntakePolicy.PathBodyRadius);
+        }
+
+        /// <summary>n standing-body capsules evenly by length along a polyline (two or more points).</summary>
+        private static bool PolylineBlocked(List<Vector3> points, float length, int n, float radius)
+        {
+            int mask = LayersMaskController.HighPolyWithTerrainMask;
             int seg = 1;
             float segStart = 0f;
             for (int i = 0; i < n; i++)
             {
-                float at = n == 1 ? 0f : laneLength * i / (n - 1);
-                while (seg < LanePoints.Count - 1 && segStart + Vector3.Distance(LanePoints[seg - 1], LanePoints[seg]) < at)
+                float at = n == 1 ? 0f : length * i / (n - 1);
+                while (seg < points.Count - 1 && segStart + Vector3.Distance(points[seg - 1], points[seg]) < at)
                 {
-                    segStart += Vector3.Distance(LanePoints[seg - 1], LanePoints[seg]);
+                    segStart += Vector3.Distance(points[seg - 1], points[seg]);
                     seg++;
                 }
-                float len = Vector3.Distance(LanePoints[seg - 1], LanePoints[seg]);
-                Vector3 p = len > 1e-4f ? Vector3.Lerp(LanePoints[seg - 1], LanePoints[seg], Mathf.Clamp01((at - segStart) / len)) : LanePoints[seg];
+                float len = Vector3.Distance(points[seg - 1], points[seg]);
+                Vector3 p = len > 1e-4f ? Vector3.Lerp(points[seg - 1], points[seg], Mathf.Clamp01((at - segStart) / len)) : points[seg];
                 if (Physics.CheckCapsule(p + Vector3.up * LearningIntakePolicy.BodyBottom, p + Vector3.up * LearningIntakePolicy.BodyTop,
-                                         LearningIntakePolicy.BodyRadius, mask, QueryTriggerInteraction.Ignore))
+                                         radius, mask, QueryTriggerInteraction.Ignore))
                     return true;
             }
             return false;
@@ -203,9 +243,9 @@ namespace BotTraversal.CoreV2.Knowledge
             SetAside.Clear();
             Hold.Clear();
             Runtime.ClearLearningAuditHolds();   // RC171e: a new raid holds nothing until its own audit finishes
-            IntakeChecked = IntakeRefused = 0;
+            IntakeChecked = IntakeRefused = IntakeKeptLogged = 0;
             IntakeReasons.Clear();
-            Audited = Flagged = WalkThroughsSetAside = DropDownsFlagged = DropDownsHeld = 0;
+            Audited = Flagged = WalkThroughsSetAside = DropDownsFlagged = DropDownsHeld = KeptCrouchPassages = 0;
             AuditReasons.Clear();
         }
 
@@ -265,10 +305,22 @@ namespace BotTraversal.CoreV2.Knowledge
                     detail = r.Result.Detail(), start = new { x = Math.Round(r.Start.x, 2), y = Math.Round(r.Start.y, 2), z = Math.Round(r.Start.z, 2) }
                 });
             }
+            var crouch = new List<object>();   // RC171g: the crouch passages kept, and why
+            foreach (AuditRecord r in Records)
+            {
+                if (r.Result.Verdict != null || !r.Result.Crouched || crouch.Count >= 40) continue;
+                crouch.Add(new
+                {
+                    link = LinkOf(r.Key), legacyId = r.LegacyId, kept = r.Result.KeptReason(), natives = r.NativeSuccesses, detail = r.Result.Detail(),
+                    start = new { x = Math.Round(r.Start.x, 2), y = Math.Round(r.Start.y, 2), z = Math.Round(r.Start.z, 2) }
+                });
+            }
+            KeptCrouchPassages = crouch.Count;
             Runtime.WriteDiagnosticsV2Event("learning.audit", null, new
             {
                 map, audited = Audited, flagged = Flagged, reasons = AuditReasons, walkThroughsSetAside = WalkThroughsSetAside,
-                dropDownsFlagged = DropDownsFlagged, dropDownsHeld = DropDownsHeld, legacyFilesTouched = false, report = Folder + "/" + map + Suffix, records = list
+                dropDownsFlagged = DropDownsFlagged, dropDownsHeld = DropDownsHeld, legacyFilesTouched = false, report = Folder + "/" + map + Suffix, records = list,
+                keptCrouchPassages = crouch
             });
             WriteReport();
         }
@@ -301,7 +353,23 @@ namespace BotTraversal.CoreV2.Knowledge
                       .Append(F(r.Start.x)).Append(", ").Append(F(r.Start.y)).Append(", ").Append(F(r.Start.z)).Append("], \"End\": [")
                       .Append(F(r.End.x)).Append(", ").Append(F(r.End.y)).Append(", ").Append(F(r.End.z)).Append("]}");
                 }
-                sb.Append(first ? "]\n}\n" : "\n  ]\n}\n");
+                sb.Append(first ? "]" : "\n  ]");
+                // RC171g: the crouch WalkThroughs kept (the legacy follower crouches through them), and why
+                sb.Append(",\n  \"KeptCrouchPassages\": [");
+                bool firstKept = true;
+                foreach (AuditRecord r in Records)
+                {
+                    if (r.Result.Verdict != null || !r.Result.Crouched) continue;
+                    sb.Append(firstKept ? "\n" : ",\n");
+                    firstKept = false;
+                    sb.Append("    {\"Link\": ").Append(LinkOf(r.Key)).Append(", \"LegacyId\": ").Append(r.LegacyId)
+                      .Append(", \"ExperienceKey\": \"").Append(Safe(r.Key)).Append("\", \"Kept\": \"").Append(r.Result.KeptReason())
+                      .Append("\", \"NativeSuccesses\": ").Append(r.NativeSuccesses)
+                      .Append(", \"Detail\": \"").Append(Safe(r.Result.Detail())).Append("\", \"Start\": [")
+                      .Append(F(r.Start.x)).Append(", ").Append(F(r.Start.y)).Append(", ").Append(F(r.Start.z)).Append("], \"End\": [")
+                      .Append(F(r.End.x)).Append(", ").Append(F(r.End.y)).Append(", ").Append(F(r.End.z)).Append("]}");
+                }
+                sb.Append(firstKept ? "]\n}\n" : "\n  ]\n}\n");
                 File.WriteAllText(System.IO.Path.Combine(dir, map + Suffix), sb.ToString());
             }
             catch (Exception ex)

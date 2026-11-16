@@ -92,7 +92,26 @@ namespace BotTraversal.Core
                 float speed = motion != null ? motion.ApproachSpeed : float.NaN;
                 AuditResult r = LearningAudit.Judge(kind, rawStart, rawEnd, pose, mode, speed, walk ? walkThroughCorridorSamples : null);   // RC171f
                 LearningAudit.NoteIntake(r.Verdict);
-                if (r.Verdict == null) return true;
+                if (r.Verdict == null)
+                {
+                    // RC171g: say why a demonstration was kept (raid 165636 had to infer it), 60 lines a raid at most
+                    if (LearningAudit.IntakeKeptLogged < LearningIntakePolicy.MaxKeptEvents)
+                    {
+                        LearningAudit.IntakeKeptLogged++;
+                        WriteEvent("learning.intake.kept", null, new
+                        {
+                            kind,
+                            kept = r.KeptReason(),
+                            detail = r.Detail(),
+                            pose = Math.Round(pose, 2),
+                            mode,
+                            speed = float.IsNaN(speed) ? (double?)null : Math.Round(speed, 2),
+                            start = new { x = Math.Round(rawStart.x, 2), y = Math.Round(rawStart.y, 2), z = Math.Round(rawStart.z, 2) },
+                            end = new { x = Math.Round(rawEnd.x, 2), y = Math.Round(rawEnd.y, 2), z = Math.Round(rawEnd.z, 2) }
+                        });
+                    }
+                    return true;
+                }
                 WriteEvent("learning.intake.refused", null, new
                 {
                     kind,

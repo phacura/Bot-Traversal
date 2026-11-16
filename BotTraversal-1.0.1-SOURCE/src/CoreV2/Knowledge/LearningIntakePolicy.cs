@@ -39,6 +39,15 @@ namespace BotTraversal.CoreV2.Knowledge
         // RC171e: a NavMesh path segment steeper than 50 degrees (and over 0.5 m of height) is a baked drop link, not
         // stairs (NavMesh surfaces stay under the agent slope): such a path does not "walk" and the record is kept
         internal const float SteepRatio = 1.2f, SteepMinDrop = 0.5f;
+        // RC171g: crouching is needed only where a standing body cannot get through at all. Raid 20261116-165636 learned
+        // a 2.35 m crouched walk (623.0, -126.9) -> (622.1, -124.7) (legacy 301) through a doorway the plain NavMesh walks
+        // (the demonstrations either side of it: path = planar, body clear), because the walked lane grazed something at
+        // standing height (the door frame, 0.25 m radius): the record was kept as a crouch passage and both followers
+        // crouched through it within 5 s of learning it. A lane (or line) a standing body hits now keeps a crouch passage
+        // only when the standing body also hits something along the NavMesh path between the ends (or there is none).
+        // The NavMesh path keeps the bots' own agent radius off the walls, so its body is a little thinner (0.2 m).
+        internal const float PathBodyRadius = 0.2f;
+        internal const int MaxKeptEvents = 60;   // learning.intake.kept lines per raid
 
         internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
@@ -71,6 +80,25 @@ namespace BotTraversal.CoreV2.Knowledge
                 return walks ? "crouchNotNeeded" : null;
             }
             return walks ? "navMeshWalks" : null;
+        }
+
+        /// <summary>
+        /// RC171g: is the standing body blocked? Only when it hits something along the walked lane (or line) and also along
+        /// the NavMesh path between the ends, or the NavMesh has no complete path.
+        /// </summary>
+        internal static bool StandingBlocked(bool walkedBlocked, bool pathComplete, bool pathBodyBlocked)
+            => walkedBlocked && (!pathComplete || pathBodyBlocked);
+
+        /// <summary>RC171g: why an audited record was kept (Verdict null), for the log and the audit report; null when refused.</summary>
+        internal static string KeptReason(string kind, float pose, string mode, float speed, float planar, float dy,
+                                          bool sampled, bool complete, float pathLength, bool bodyBlocked, bool pathSteep)
+        {
+            if (!Audited(kind) || Verdict(kind, pose, mode, speed, planar, dy, sampled, complete, pathLength, bodyBlocked, pathSteep) != null) return null;
+            if (!sampled) return "endNotOnNavMesh";
+            if (!complete) return "noNavMeshPath";
+            if (pathSteep) return "steepPath";
+            if (!PathWalks(complete, pathLength, planar, dy)) return "navMeshDetour";
+            return bodyBlocked ? "standingBodyBlocked" : "kept";
         }
 
         /// <summary>RC171e: one NavMesh path segment (corner to corner) steeper than 50 degrees over more than 0.5 m of height.</summary>

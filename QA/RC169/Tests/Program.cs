@@ -1900,7 +1900,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC171f-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC171g-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -3256,6 +3256,71 @@ float vaultSimWorst = 0f;
     Check(!rt31.Contains("LaneBodyBlocked") && !rt31.Contains("UseLane(") && !rt31.Contains("RC171f"), "RC171f: no feature logic in FollowerTraversalTestRuntime");
 }
 
+// =====================================================================================================
+// 32. RC171g (raid 20261116-165636): the gate refused 11 crouched demonstrations in the #298 room, but kept one: a 2.35 m
+//     crouched walk (623.03, -126.91) -> (622.14, -124.73) through a doorway (legacy 301). The NavMesh walks it (the
+//     demonstrations either side, through the same doorway: path = planar, body clear); the walked lane grazed the door
+//     frame at standing height, so it was kept as a crouch passage and Chris (208.4 s) / Ghost (212.7 s) crouched through
+//     it within 5 s. Crouching is now needed only when a standing body also hits something along the NavMesh path.
+// =====================================================================================================
+{
+    const string W = "WalkThrough", D = "DropDown";
+    // 32.1 the standing rule
+    Check(!LearningIntakePolicy.StandingBlocked(false, true, true) && !LearningIntakePolicy.StandingBlocked(false, false, false) &&
+          !LearningIntakePolicy.StandingBlocked(true, true, false) && LearningIntakePolicy.StandingBlocked(true, true, true) &&
+          LearningIntakePolicy.StandingBlocked(true, false, false) && LearningIntakePolicy.StandingBlocked(true, false, true),
+        "RC171g: the standing body is blocked only when it hits something along the walked lane and along the NavMesh path (or there is no path)");
+    Check(LearningIntakePolicy.PathBodyRadius > 0.1f && LearningIntakePolicy.PathBodyRadius < LearningIntakePolicy.BodyRadius && LearningIntakePolicy.MaxKeptEvents == 60,
+        "RC171g: the NavMesh path body is a little thinner (it already keeps the agent radius off the walls); 60 kept lines a raid");
+
+    // 32.2 legacy 301 (raid 165636): lane grazes the door frame, NavMesh path through the doorway is clear
+    bool doorway = LearningIntakePolicy.StandingBlocked(true, true, false);
+    Check(LearningIntakePolicy.Verdict(W, 0f, "Run", 0.83f, 2.35f, 0f, true, true, 2.8f, doorway, false) == "crouchNotNeeded" &&
+          LearningIntakePolicy.KeptReason(W, 0f, "Run", 0.83f, 2.35f, 0f, true, true, 2.8f, doorway, false) == null,
+        "RC171g: legacy 301 (lane hits the door frame, the NavMesh path through the doorway is clear) is crouchNotNeeded");
+    bool lowCeiling = LearningIntakePolicy.StandingBlocked(true, true, true);
+    Check(LearningIntakePolicy.Verdict(W, 0f, "Run", 0.83f, 2.35f, 0f, true, true, 2.8f, lowCeiling, false) == null &&
+          LearningIntakePolicy.KeptReason(W, 0f, "Run", 0.83f, 2.35f, 0f, true, true, 2.8f, lowCeiling, false) == "standingBodyBlocked",
+        "RC171g: a passage a standing body cannot walk on the NavMesh path either (a low ceiling) stays a crouch passage");
+    // the other reasons a record is kept
+    Check(LearningIntakePolicy.KeptReason(W, 0f, "Run", 1f, 2f, 0f, false, false, float.PositiveInfinity, true, false) == "endNotOnNavMesh" &&
+          LearningIntakePolicy.KeptReason(W, 0f, "Run", 1f, 2f, 0f, true, false, float.PositiveInfinity, true, false) == "noNavMeshPath" &&
+          LearningIntakePolicy.KeptReason(D, 1f, "Sprint", 5f, 0.61f, -0.67f, true, true, 0.84f, false, true) == "steepPath" &&
+          LearningIntakePolicy.KeptReason(W, 1f, "Run", 3f, 2f, 0f, true, true, 6f, false, false) == "navMeshDetour" &&
+          LearningIntakePolicy.KeptReason(D, 1f, "Walk", 1.2f, 1.2f, -1.2f, true, true, 12f, false, false) == "navMeshDetour",
+        "RC171g: kept records say why: end off the NavMesh, no NavMesh path, steep path (a drop link), NavMesh detour");
+    Check(LearningIntakePolicy.KeptReason(W, 0f, "Run", 0.02f, 1.6f, 0f, true, true, 1.6f, false, false) == null &&
+          LearningIntakePolicy.KeptReason(W, 0f, "Run", 0.82f, 0.44f, 0f, true, true, 0.44f, false, false) == null &&
+          LearningIntakePolicy.KeptReason(D, 1f, "Sprint", 4.1f, 0.58f, -0.6f, true, true, 0.9f, false, false) == null &&
+          LearningIntakePolicy.KeptReason("Vault", 1f, "Run", 2f, 1f, 0.5f, true, true, 1f, false, false) == null &&
+          LearningIntakePolicy.KeptReason("Jump", 1f, "Sprint", 4f, 3f, 0f, false, false, float.PositiveInfinity, true, false) == null,
+        "RC171g: refused records and the unaudited kinds (Vault / Climb / Jump) have no kept reason");
+
+    // 32.3 pins: the audit, the gate, Core v2
+    string la32 = Read("CoreV2/Knowledge/LearningAudit.cs"), br32 = Read("Core/FollowerLearningIntakeBridge.cs"), ev32 = Read("CoreV2/Knowledge/EdgeValidator.cs");
+    string judge32 = Method(la32, "internal static AuditResult Judge(string kind, Vector3 start, Vector3 end, float pose, string mode, float speed, IList<Vector3> lane)");
+    Check(judge32.Contains("PathCorners.Clear();") && judge32.Contains("PathCorners.AddRange(c);") && judge32.Contains("r.WalkedBlocked = r.BodyBlocked;") &&
+          judge32.Contains("if (r.WalkedBlocked && r.Complete && PathCorners.Count >= 2)") &&
+          judge32.Contains("r.BodyBlocked = LearningIntakePolicy.StandingBlocked(true, r.Complete, PathBodyBlocked());") &&
+          Method(la32, "private static bool PathBodyBlocked(").Contains("LearningIntakePolicy.PathBodyRadius") &&
+          Method(la32, "private static bool LaneBodyBlocked(").Contains("LearningIntakePolicy.BodyRadius"),
+        "RC171g: a lane a standing body hits is checked again along the NavMesh path corners of the same Judge (0.2 m body)");
+    Check(Method(la32, "private static void Finish(").Contains("keptCrouchPassages = crouch") && Method(la32, "private static void WriteReport(").Contains("KeptCrouchPassages") && la32.Contains("// RC171g: the crouch WalkThroughs kept (the legacy follower crouches through them), and why") &&
+          la32.Contains("internal string KeptReason() => LearningIntakePolicy.KeptReason(") && la32.Contains("\" hits something)\""),
+        "RC171g: the audit event and Data/CoreV2/{map}.learningaudit.json list the crouch passages kept and why");
+    Check(br32.Contains("WriteEvent(\"learning.intake.kept\"") && br32.Contains("kept = r.KeptReason(),") &&
+          br32.Contains("if (LearningAudit.IntakeKeptLogged < LearningIntakePolicy.MaxKeptEvents)") &&
+          Method(la32, "internal static void ResetRaid(").Contains("IntakeKeptLogged = 0;"),
+        "RC171g: the gate logs why it kept a demonstration (learning.intake.kept), 60 lines a raid");
+    Check(ev32.Contains("LearningIntakePolicy.CoreV2CannotCrouch(e.Kind.ToString(), e.Pose, audit.BodyBlocked)"),
+        "RC171g: Core v2 decides crouchRequired from the same standing rule (lane and NavMesh path)");
+
+    // 32.4 G2: no feature logic in FollowerTraversalTestRuntime
+    string rt32 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt32.Contains("StandingBlocked") && !rt32.Contains("learning.intake.kept") && !rt32.Contains("PathBodyBlocked") && !rt32.Contains("RC171g"),
+        "RC171g: no feature logic in FollowerTraversalTestRuntime");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -3263,6 +3328,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds) + RC171c (yield past a bare legacy terminal recovery latch under Follow, Jump run-up onto a learned Walk lane, Sprint wait from facing and run-up again, far-side and sooner landings with the body walking on) + RC171d (learning intake gate on the legacy learner: crouch records that are not passages, stairs and floor the NavMesh walks; raid-start audit setting flagged WalkThroughs aside, report under Data/CoreV2, Core v2 not publishing them) + RC171e (stair DropDowns held from the legacy follower for the raid through its quarantine check, a steep NavMesh segment keeps a ledge record) + RC171f (the standing body checked along the walked lane, not the straight line)"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds) + RC171c (yield past a bare legacy terminal recovery latch under Follow, Jump run-up onto a learned Walk lane, Sprint wait from facing and run-up again, far-side and sooner landings with the body walking on) + RC171d (learning intake gate on the legacy learner: crouch records that are not passages, stairs and floor the NavMesh walks; raid-start audit setting flagged WalkThroughs aside, report under Data/CoreV2, Core v2 not publishing them) + RC171e (stair DropDowns held from the legacy follower for the raid through its quarantine check, a steep NavMesh segment keeps a ledge record) + RC171f (the standing body checked along the walked lane, not the straight line) + RC171g (a crouch passage only where a standing body also hits something along the NavMesh path; kept demonstrations and kept crouch passages say why)"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

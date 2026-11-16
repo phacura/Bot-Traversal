@@ -1,6 +1,62 @@
-# Bot Traversal 1.0.1 / RC171f：蹲姿檢查改沿著實際走過的路線（含 RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC171g：只有站著真的過不去才算蹲姿通道（含 RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171f 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171g 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC171g：只有站著真的過不去才算蹲姿通道（分析 `20261116-165636-018-bigmap-g2`）
+
+**這局發生什麼事**
+- 閘門在 #298 房間擋下了 11 段蹲姿示範（`crouchNotNeeded` 7、`crouchTooShort` 2、`crouchNotMoving` 1 等）。
+- 只有一段沒擋下：208 秒那段 2.35 m 的蹲走，(623.03, -126.91) → (622.14, -124.73)，中間穿過一道門。它被存成舊版 edge 301。
+  - 存下的那一刻，舊版就把它當成本局可用的路線。Chris 在 208.4 秒、Ghost 在 212.7 秒都蹲著走過去。
+  - 你在 206 秒還在蹲著走的時候，舊版就先替兩個隊友預約了這條路。
+- 之前的 #245、#246 這局進場時都已經被擱置，這次和它們無關。
+
+**為什麼沒擋下**
+- 閘門放行時不會記錄原因，所以這次只能用排除法：
+  - 速度 0.83 m/s、長度 2.35 m，不是原地蹲，也不是太短；
+  - 兩端都在 NavMesh 上，你在門兩側走的其他段落 NavMesh 都是直線可走；
+  - 剩下唯一的可能：沿著你蹲著走的路線，站著的身體（半徑 0.25 m）擦到了門框或家具邊角。
+- RC171d～f 的規則是「你走的那條線站著會撞到，就算需要蹲」，沒有問「旁邊有沒有站著走得通的路」。
+- 存檔裡這筆的路線只剩起點和終點，下一局進場檢查會改用直線，同樣會被判成「需要蹲」，隊友會再蹲。
+
+**修正**
+- 「需要蹲」改成：沿你走的路線**和** NavMesh 路徑，站著的身體都會撞到（或 NavMesh 根本沒有完整路徑），才算蹲姿通道。
+  - 只是你自己的路線擦到東西、NavMesh 路徑站著走得過去：判成 `crouchNotNeeded`（站著的 DropDown／WalkThrough 判成 `navMeshWalks`）。
+  - NavMesh 路徑沿著 bot 的路線檢查，身體半徑用 0.2 m（NavMesh 本身已經離牆一個 agent 半徑）。
+  - 真的要蹲著鑽的地方（頭頂有東西、NavMesh 也穿過那裡，或 NavMesh 要繞很遠）照樣保留。
+- 錄製閘門、進場檢查、Core v2 都用同一套規則。
+- 結果：edge 301 下一局進場應該會被擱置（`crouchNotNeeded`，detail 會寫 `clear along the NavMesh path (the lane hits something)`），隊友不會再在那道門蹲下。這一點要等實機確認，離線測試沒有 Unity 物理。
+
+**新的記錄**
+- 閘門保留一筆示範時，寫 `learning.intake.kept`（每局最多 60 筆），裡面有原因：
+  - `endNotOnNavMesh`：端點不在 NavMesh 上；
+  - `noNavMeshPath`：NavMesh 沒有完整路徑；
+  - `steepPath`：NavMesh 路徑有很陡的一段（台階）；
+  - `navMeshDetour`：NavMesh 要繞很遠；
+  - `standingBodyBlocked`：站著沿路線和 NavMesh 路徑都會撞到（真的要蹲）。
+- `Data/CoreV2/bigmap.learningaudit.json` 新增 `KeptCrouchPassages`：進場檢查後還保留的蹲姿通道和原因。隊友只會在這些地方蹲下。
+- 分析報告新增「閘門保留的示範」和「保留的蹲姿通道」兩行。
+
+**離線驗證**
+- RC169 QA 第 32 節（共 928 項），涵蓋：
+  - 站姿規則的每一種組合；
+  - edge 301 的實際數字（門框 vs. 低矮通道）；
+  - 每一種保留原因；
+  - 閘門、進場檢查、Core v2 的接線；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- 沒有遷移或刪除任何舊檢查。
+
+**還沒做**
+- 蹲姿目前只有舊版 PIT 隊友會做。Core v2 沒有蹲姿步態，需要蹲的通道一律不發佈，路線圖 RC172～RC176 也沒有這一項。
+- 學習檔的永久清理建議清單、連鎖動作、被困偵測 `v2.stranded`（同 RC171f）。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC171g-SPT416`，而且沒有任何 `not installed`。
+2. 打開 `Data/CoreV2/bigmap.learningaudit.json`：
+   - `Records` 裡應該有舊版 301（key `c90ef1e8…`），`crouchNotNeeded`；
+   - `KeptCrouchPassages` 列出還保留的蹲姿通道。如果有哪一筆你覺得站著明明過得去，告訴我它的 link 編號。
+3. 帶隊友走 #298 房間和那道門 (622～623, -124.7～-127)，看他們是不是站著走過去。
+4. 在房間裡蹲著走幾段，包括貼著門框走：都不應該被學到。如果有被學到，log 會有 `learning.intake.kept`，裡面寫著原因。
 
 ## RC171f：蹲姿檢查改沿著實際走過的路線（分析 `20261116-160849-581-bigmap-g2`，另外對照 `20261116-155800-361-bigmap-g2`）
 

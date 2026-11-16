@@ -1792,6 +1792,7 @@ def rc171d_section(events, w, out):
     audit of the learned WalkThrough / DropDown records (WalkThroughs set aside this raid, DropDowns flagged) and the
     Core v2 records not published (learningAudit / crouchRequired)."""
     refused = [e.get('payload') or {} for e in events if e.get('eventType') == 'learning.intake.refused']
+    kept = [e.get('payload') or {} for e in events if e.get('eventType') == 'learning.intake.kept']   # RC171g
     audit = next((e.get('payload') or {} for e in events if e.get('eventType') == 'learning.audit'), None)
     edge_ev = next((e.get('payload') or {} for e in events if e.get('eventType') == 'link.edges'), None)
     v2 = collections.Counter()
@@ -1810,17 +1811,27 @@ def rc171d_section(events, w, out):
         elif t == 'capabilityCrouchPostureAcquisition':
             a = last_attempt.get(nick(e)) or {}
             crouched.append((e.get('raidTime') or 0.0, nick(e), a.get('edgeId'), a.get('kind')))
-    if not (refused or audit or v2 or held or crouched):
+    if not (refused or kept or audit or v2 or held or crouched):
         return
     res = {}
     w('')
-    w('### RC171d - RC171f: learning intake gate, audit, held stair DropDowns, follower crouches')
+    w('### RC171d - RC171g: learning intake gate, audit, held stair DropDowns, follower crouches')
     by = collections.Counter((p.get('kind'), p.get('verdict')) for p in refused)
     w('- Demonstrations refused before learning: %d%s' % (len(refused), (' (' + ', '.join('%s %s x%d' % (k, v, n) for (k, v), n in by.most_common(8)) + ')') if refused else ''))
     for p in refused[:6]:
         s = p.get('start') or {}
         w('  - %s %s at (%.1f, %.2f, %.1f): %s' % (p.get('kind'), p.get('verdict'), s.get('x', 0), s.get('y', 0), s.get('z', 0), p.get('detail')))
     # RC171e: the legacy learner logs playerNaturalDropDownLearned even when the gate refused the record (nothing stored)
+    # RC171g: demonstrations the gate kept, and why (crouch passages first)
+    if kept:
+        kb = collections.Counter((p.get('kind'), p.get('kept'), (p.get('pose') or 1.0) <= 0.6) for p in kept)
+        w('- Demonstrations kept by the gate (RC171g): %d (%s)' % (len(kept), ', '.join(
+            '%s%s %s x%d' % (k, ' crouched' if c else '', r, n) for (k, r, c), n in kb.most_common(8))))
+        for p in sorted(kept, key=lambda q: (q.get('pose') or 1.0) > 0.6)[:6]:
+            s = p.get('start') or {}
+            w('  - %s kept %s at (%.1f, %.2f, %.1f): %s' % (p.get('kind'), p.get('kept'), s.get('x', 0), s.get('y', 0), s.get('z', 0), p.get('detail')))
+    res['intakeKept'] = len(kept)
+    res['intakeKeptByReason'] = dict(collections.Counter('%s/%s' % (p.get('kind'), p.get('kept')) for p in kept))
     refused_at = [(e.get('raidTime') or 0.0, (e.get('payload') or {}).get('start') or {}) for e in events
                   if e.get('eventType') == 'learning.intake.refused' and (e.get('payload') or {}).get('kind') == 'DropDown']
     claimed = 0
@@ -1848,6 +1859,14 @@ def rc171d_section(events, w, out):
                 s = r.get('start') or {}
                 w('  - link #%s (legacy %s) %s %s, natives %s: %s at (%.1f, %.2f, %.1f)' % (
                     r.get('link'), r.get('legacyId'), r.get('kind'), r.get('verdict'), r.get('natives'), r.get('detail'), s.get('x', 0), s.get('y', 0), s.get('z', 0)))
+            kc = audit.get('keptCrouchPassages')
+            if kc is not None:
+                w('- Crouch passages the audit kept (RC171g; followers crouch through these): %d' % len(kc))
+                for r in kc[:8]:
+                    s = r.get('start') or {}
+                    w('  - link #%s (legacy %s) kept %s, natives %s: %s at (%.1f, %.2f, %.1f)' % (
+                        r.get('link'), r.get('legacyId'), r.get('kept'), r.get('natives'), r.get('detail'), s.get('x', 0), s.get('y', 0), s.get('z', 0)))
+                res['keptCrouchPassages'] = len(kc)
             res.update({'audited': audit.get('audited'), 'flagged': audit.get('flagged'), 'walkThroughsSetAside': audit.get('walkThroughsSetAside'),
                         'dropDownsFlagged': audit.get('dropDownsFlagged'), 'dropDownsHeld': audit.get('dropDownsHeld'), 'auditReasons': audit.get('reasons')})
     if held:
