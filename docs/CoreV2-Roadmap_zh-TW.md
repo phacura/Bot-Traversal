@@ -29,7 +29,7 @@
 | RC169 | Drop 執行器、失敗仲裁、入口許可與等待位置 | 測試 Bot：DropDown、多隻排隊 | Opus 5.5／high |
 | RC170 | Vault／Climb 執行器 | 測試 Bot：翻越與攀爬 | Opus 5.5／high |
 | RC171 | Jump 執行器、連續動作 | 測試 Bot：跳躍與動作鏈 | Opus 5.5／high |
-| RC171h | 蹲姿步態與 Crouch link（2026-11-16 新增） | 測試 Bot：蹲著通過站著過不去的通道 | Opus 5.5／high |
+| RC171h | 蹲姿步態與 Crouch link（2026-11-16 新增；已實作，待實機驗收） | 測試 Bot：蹲著通過站著過不去的通道 | Opus 5.5／high |
 | RC172 | PIT 隊友切換到 Core v2（實驗開關） | PIT 隊友：沿自己的路徑流暢通過 | Opus 5.5／high |
 | RC173 | SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot | 一般 Bot 都會用捷徑 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
@@ -483,6 +483,29 @@
   - 在低矮處站起來：0 次。
 - **找不到真的蹲姿通道時：** 這一版只用強制蹲姿模式驗收。area 26 維持只給測試 Bot。RC172 的蹲姿項目標成「未驗證」，不擋 RC172。
 - PIT 隊友的行為與 KPI 不變（仍由舊核心蹲）。
+
+### 13. 實作說明（2026-11-16，Opus 5.5／high）
+
+和上面規劃不同、或規劃沒寫到的地方：
+
+- **類別：** 蹲姿通道仍然是 `EdgeClass.Walk`，在 `TraversalEdge` 加 `Crouch`、`RequiredPose`、`CrouchDetail`。不新增 EdgeClass，所以 Walk 的 25 處判斷都不用改。
+  - 發佈與統計用的類別名稱是 `CrouchWalk`（`link.publish.byClass`）。
+  - 類別遮罩多一個 bit（`LinkRules.CrouchClassBit` = 1<<4）。蹲姿 link 要同時有 Walk bit 和這個 bit 才會被選到（`LinkRules.Selectable`）；看得到 area 26 的規則相同（`AreasOfClassMask`），不會發生「看得到但 Agent 不接手、BotMover 站著走過去」。
+  - 冷卻多一格（`CooldownSlot` 4）：蹲姿失敗只冷卻蹲姿 link，不影響一般 Walk。
+- **頭頂檢查：** 沒有另外做。EFT 的 `MovementContext.SetPoseLevel` 遇到 `CanStandAt` 不允許時本來就不會站起來，所以恢復姿勢時不會把頭撞進天花板。
+- **閘門位置：** 車道上第一個學到的點（入口）往回 0.3 m；沒有學到車道時是 staging 往前 1 m 再往回 0.3 m。
+- **失敗原因：** `postureNotReached` → `EntryInvalid`（沒有嘗試，仲裁者重新排位）；`postureLost` → `ExecuteStalled`。
+- **重試：** 同一條 link 再次 Execute 時，閘門重新判定（恢復期間姿勢可能升高）。
+- **速度上限：** 只在 Execute 套用 0.8。Approach 已經蹲著，但不額外限速（EFT 蹲姿本身就慢）。
+- **守衛：** `PoseGuard` patch `BotOwner.SetPose`、`BotMover.SetPose`、`BotMover.TargetPose` setter、`BotLay.TryLay`（三個姿勢入口都 patch，因為很小的方法可能被 JIT 內聯）。
+  - 擋下的寫入者依組件名稱統計（`v2.agent.summary.posture.refusedBy`）。
+  - 守衛沒裝上，或本局偵測到繞過：所有 Bot 都看不到 area 26，強制蹲姿模式也停用。
+- **恢復：** `MotionDriver.Release`、`ReleaseAll`、`ReleaseAllExcept` 都先恢復姿勢；租約失效但沒釋放的持有，下一幀由 `MotionDriver.Tick` 恢復。Bot 死亡時只計數（`droppedDead`），不寫入。
+- **area 26 檢查：** 程式裡沒有開局檢查 NavMesh 是否用到 26（27～30 也沒有）。RC164 探針在 bigmap 只看到 area 0。之後如果在其他地圖看到原生區域使用 26～30，要補這個檢查。
+- **姿勢區候選：** `link.publish.crouch.zoneCandidates` 只計數（平面 NavMesh 已經連通、蹲姿 link 不會被選到的通道）。
+- **逐條測試：** 沒有新增 `crouch` 關鍵字。蹲姿 link 算在 `walk` 裡，也可以直接填編號。
+- **觀測：** `v2.agent.pose`（hold、reached、notReached、lost、restored）、`v2.pose.bypass`；`v2.agent.crossing／result／failure` 多一個 `posture` 欄位；`v2.agent.summary.posture`；分析報告「RC171h: crouch gait」一節直接列出驗收數字。
+- **還沒做：** SAIN／ORBIT 轉接器的 `poseHold` 檢查與 `IsPostureHeld` API（RC173）、姿勢區、PIT 隊友使用 area 26（RC172）。
 
 **模型：** Opus 5.5／high。
 

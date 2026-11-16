@@ -22,7 +22,7 @@ namespace BotTraversal.CoreV2.Agent
     /// (RC162 LocomotionCarry, folded in for v2 agents), so a handoff does not brake the bot.
     /// RC168 drives F12 test bots only and refuses PIT followers (the legacy core owns them until RC172).
     /// </summary>
-    internal static class MotionDriver
+    internal static partial class MotionDriver
     {
         private sealed class Held
         {
@@ -311,6 +311,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             Held h = Current(lease);
             if (h == null) return;
+            ReleasePose(lease, "leaseReleased");   // RC171h: a held pose never outlives its lease
             Leases.Remove(lease.BotInstanceId);
             if (carryUntilConsumerWrites && h.LastInput.sqrMagnitude > 0.25f && h.Bot != null)
                 Carries[lease.BotInstanceId] = new Carry { Bot = h.Bot, Input = h.LastInput, Until = Time.time + WalkPolicy.CarrySeconds };
@@ -319,6 +320,7 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>Carries: re-publish the last input while the mover has not written yet.</summary>
         internal static void Tick()
         {
+            TickPoses();   // RC171h
             if (Carries.Count == 0) return;
             Ended.Clear();
             float now = Time.time;
@@ -338,6 +340,7 @@ namespace BotTraversal.CoreV2.Agent
 
         internal static void ReleaseAll()
         {
+            ReleasePoses(null, "releaseAll");   // RC171h
             Leases.Clear();
             Carries.Clear();
         }
@@ -346,6 +349,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static void ReleaseAllExcept(HashSet<int> keepBotInstanceIds)
         {
             if (keepBotInstanceIds == null || keepBotInstanceIds.Count == 0) { ReleaseAll(); return; }
+            ReleasePoses(keepBotInstanceIds, "softReset");   // RC171h
             Ended.Clear();
             foreach (int id in Leases.Keys) if (!keepBotInstanceIds.Contains(id)) Ended.Add(id);
             foreach (int id in Ended) Leases.Remove(id);
@@ -362,6 +366,7 @@ namespace BotTraversal.CoreV2.Agent
             SprintReleases = 0; Injections = 0; InjectionFaults = 0;   // RC170
             SprintRequests = 0; JumpCalls = 0; JumpRefusals = 0;        // RC171
             BodyTurns = 0; BodyTurnDegrees = 0f;                       // RC170c
+            ResetPoses();                                              // RC171h
         }
 
         /// <summary>World direction to Player.Move input (same conversion as BT's collision yield).</summary>

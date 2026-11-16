@@ -280,13 +280,19 @@ namespace BotTraversal.CoreV2.Host
             }
             if (cursor < edges.Count) return;
             var byClass = new Dictionary<string, int>(StringComparer.Ordinal);
+            // RC171h: crouch passages the plain NavMesh already connects (a link there is never picked: a "posture zone"
+            // would be needed; counted only, roadmap RC171h section 6)
+            int crouchUnpublished = 0, crouchZone = 0;
+            foreach (var e in edges) if (e.Crouch && e.Reason == "nativeAlreadyConnected") crouchZone++;
             foreach (var e in edges)
             {
                 if (PrivateLinkPublisher.TryGetEdge(e.Id, out _))
                 {
-                    byClass.TryGetValue(e.Class.ToString(), out int c);
-                    byClass[e.Class.ToString()] = c + 1;
+                    string cls = e.Crouch ? "CrouchWalk" : e.Class.ToString();   // RC171h: crouch Walk links counted apart
+                    byClass.TryGetValue(cls, out int c);
+                    byClass[cls] = c + 1;
                 }
+                else if (e.Crouch) crouchUnpublished++;   // RC171h: a crouch passage that did not make it (its reason is in link.edges)
                 else if (e.Reason == "selfCheckFailed" || e.Reason == "addLinkInvalid")
                 {
                     failures.TryGetValue(e.Reason, out int f);
@@ -296,7 +302,8 @@ namespace BotTraversal.CoreV2.Host
             Runtime.WriteDiagnosticsV2Event("link.publish", null, new
             {
                 map, published = PrivateLinkPublisher.Count, byClass, failures,
-                areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump },
+                areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump, crouch = LinkRules.AreaCrouch },
+                crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone },   // RC171h
                 gateMask = NavQueryObserver.BtAreaMask,
                 mode = CoreSelector.Scope == CoreScope.Off ? "observation" : "testBotsWalk", // RC168
                 visibleToBots = CoreSelector.Scope == CoreScope.Off ? "none" : "F12 test bots (Walk, Drop and Vault/Climb links, in BT's own queries for them)"

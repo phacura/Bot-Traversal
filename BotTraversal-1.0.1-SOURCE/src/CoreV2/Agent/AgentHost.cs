@@ -50,9 +50,15 @@ namespace BotTraversal.CoreV2.Agent
         internal static int DoorHandForces, DoorHandForceFaults;   // RC170j
         internal static int JumpsCrossed, JumpTakeoffs, JumpEntryFailures, JumpNoState, JumpFellShort;   // RC171
         internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
+        internal static int PostureHolds, PostureForcedHolds, PostureReached, PostureNotReached, PostureLost, PostureReleased, PostureCrossed, PostureForcedCrossed;   // RC171h
+        internal static readonly List<float> PostureReachSeconds = new List<float>();                                     // RC171h
 
         /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too. RC171: Jump.</summary>
-        internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb) | (1 << LinkRules.AreaJump);
+        // RC171h: + the crouch Walk links (the Walk executor with a posture hold).
+        internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb) | (1 << LinkRules.AreaJump) | (1 << LinkRules.AreaCrouch);
+
+        /// <summary>RC171h: the crouch links are off for everyone (no pose guard, or a pose writer went past it this raid).</summary>
+        internal static int CrouchOffAreas => MotionDriver.CrouchHidden || !PoseGuard.Installed ? 1 << LinkRules.AreaCrouch : 0;
         internal static readonly List<float> RejoinLatencies = new List<float>();
 
         internal static int Count => Agents.Count;
@@ -67,23 +73,18 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (orbitDriven || !LinksLive || !CoreSelector.IsV2(bot)) return 0;
             if (!TestBotTargets.Holds(bot)) return 0; // RC168e: links are bound to the bot's own F12 target run
-            int cooling = 0;
+            int cooling = CrouchOffAreas;   // RC171h
             if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a))
             {
                 if (a.FinishOnly) return 0;
-                cooling = ExecutorAreasMask & ~AreasOfClasses(a.UsableClassMask(Time.time));
+                cooling |= ExecutorAreasMask & ~AreasOfClasses(a.UsableClassMask(Time.time));
             }
             // RC169: Walk and Drop (the classes with an executor), a class cooling down after a failure hidden. RC170: VaultClimb.
             return LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, cooling);
         }
 
-        internal static int AreasOfClasses(int classMask)
-        {
-            int areas = 0;
-            foreach (EdgeClass c in new[] { EdgeClass.Walk, EdgeClass.Drop, EdgeClass.VaultClimb, EdgeClass.Jump })
-                if ((classMask & (1 << (int)c)) != 0) areas |= 1 << LinkRules.AreaOf(c);
-            return areas;
-        }
+        /// <summary>RC171h: LinkRules.AreasOfClassMask (the crouch area with the Walk and the crouch bit).</summary>
+        internal static int AreasOfClasses(int classMask) => LinkRules.AreasOfClassMask(classMask);
 
         /// <summary>BotMover output is paused while an agent drives this bot (the five anti-snap patches).</summary>
         internal static bool OwnsMover(BotMover mover) => Suppressed.Count > 0 && mover != null && Suppressed.Contains(mover);
@@ -102,7 +103,7 @@ namespace BotTraversal.CoreV2.Agent
             int visible = VisibleAreas(bot, false);
             if (visible == 0) return false;
             foreach (int id in linkIds)
-                if (!PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e) || (visible & (1 << LinkRules.AreaOf(e.Class))) == 0) return false;
+                if (!PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e) || (visible & (1 << LinkRules.AreaOf(e.Class, e.Crouch))) == 0) return false;   // RC171h
             return true;
         }
 
@@ -218,7 +219,7 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>RC170c: the link classes the sweep plans a route with (a run's areas, before the run holds them).</summary>
-        internal static int SweepPlanAreas() => LinksLive ? LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, 0) : 0;
+        internal static int SweepPlanAreas() => LinksLive ? LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, CrouchOffAreas) : 0;
 
         internal static void Tick(float now)
         {
@@ -406,6 +407,8 @@ namespace BotTraversal.CoreV2.Agent
             LandingsUnsteady = 0;                                                                              // RC170f
             RoutesNavMesh = RoutesStraight = 0;
             ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
+            PostureHolds = PostureForcedHolds = PostureReached = PostureNotReached = PostureLost = PostureReleased = PostureCrossed = PostureForcedCrossed = 0;   // RC171h
+            PostureReachSeconds.Clear();
             PortalAdmission.Reset();
             FailureArbiter.Reset();
             WaitSpotPlanner.ResetRaid();
@@ -436,6 +439,17 @@ namespace BotTraversal.CoreV2.Agent
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
+                // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
+                // at the exit / crossings walked crouched) and the pose guard (restores of every hold, refusals by writer)
+                posture = new
+                {
+                    holds = PostureHolds, forcedHolds = PostureForcedHolds, reached = PostureReached, notReached = PostureNotReached, lost = PostureLost,
+                    released = PostureReleased, crossed = PostureCrossed, forcedCrossed = PostureForcedCrossed,
+                    reachP90 = Math.Round(P90(PostureReachSeconds), 3), reachSamples = PostureReachSeconds.Count,
+                    guardHolds = MotionDriver.PoseHoldsStarted, restores = MotionDriver.PoseRestores, droppedDead = MotionDriver.PoseHoldsDropped,
+                    refusals = MotionDriver.PoseGuardRefusals, layRefusals = MotionDriver.PoseLayRefusals, refusedBy = MotionDriver.PoseRefusalSources(),
+                    bypasses = MotionDriver.PoseBypasses, crouchHidden = MotionDriver.CrouchHidden, guardPatches = PoseGuard.Patched
+                },
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
@@ -519,7 +533,7 @@ namespace BotTraversal.CoreV2.Agent
         internal AgentState State = AgentState.Idle;
         internal float StateEnteredAt, DistanceAtStateEntry;
         /// <summary>RC169: per-class link cooldown (a link area can only be hidden from a bot as a whole class).</summary>
-        internal readonly float[] CooldownUntil = new float[4];
+        internal readonly float[] CooldownUntil = new float[LinkRules.CooldownSlots];   // RC171h: + the crouch Walk links
         internal int LastCrossedEdge = -1;
         internal float LastCrossedAt = -100f;
 
@@ -577,6 +591,7 @@ namespace BotTraversal.CoreV2.Agent
             if (now >= CooldownUntil[(int)EdgeClass.Drop]) mask |= 1 << (int)EdgeClass.Drop;
             if (now >= CooldownUntil[(int)EdgeClass.VaultClimb]) mask |= 1 << (int)EdgeClass.VaultClimb;   // RC170
             if (now >= CooldownUntil[(int)EdgeClass.Jump]) mask |= 1 << (int)EdgeClass.Jump;               // RC171
+            if (now >= CooldownUntil[LinkRules.CrouchCooldownSlot] && AgentHost.CrouchOffAreas == 0) mask |= LinkRules.CrouchClassBit;   // RC171h
             return mask;
         }
 
@@ -598,12 +613,14 @@ namespace BotTraversal.CoreV2.Agent
         {
             WatchSnap(now);
             Player player = Bot.GetPlayer;
+            TickPostureHold(now);   // RC171h: the crouch hold of Approach / Execute / Recover
             var input = new AgentStateMachine.Input
             {
                 State = State, Now = now, StateEnteredAt = StateEnteredAt, EdgeClass = edge != null ? edgeClass : EdgeClass.Walk,
                 LearnedDuration = edge != null ? edge.LearnedDuration : 1f,
                 // RC169f: a Walk follows its lane and may first walk to the lane's start; the time limit allows for both
-                CorridorLength = edge == null ? 0f : edgeClass == EdgeClass.Walk ? WalkLane.WalkSpan(Planar(staging, settle), edge.Lane) : Planar(staging, settle),
+                // RC171h: a crouch walk is slower and may wait at its gate (PosturePolicy.BudgetLength)
+                CorridorLength = edge == null ? 0f : edgeClass == EdgeClass.Walk ? PostureBudget(WalkLane.WalkSpan(Planar(staging, settle), edge.Lane)) : Planar(staging, settle),
                 DistanceAtStateEntry = DistanceAtStateEntry,
                 Suspend = SuspendNow()
             };
@@ -692,6 +709,7 @@ namespace BotTraversal.CoreV2.Agent
                             exec.BlockedByBody = blockedNow;
                             status = exec.Tick(player, now, out dir);
                             input.ExecutorFailure = exec.FailureReason;
+                            if (TickPostureGate(now, ref status, ref input)) dir = Vector3.zero;   // RC171h: the crouch gate
                         }
                         input.DoorHoldSeconds = doorHoldSeconds;
                     }
@@ -709,13 +727,14 @@ namespace BotTraversal.CoreV2.Agent
                     float minWalk = edgeClass == EdgeClass.Drop && grounded ? DropPolicy.WalkOffMinSpeed : 0.7f;
                     float maxWalk = float.NaN;
                     Vector3 face = dir;
-                    if (edgeClass == EdgeClass.Walk && status == ExecutorStatus.Running && !doorHolding && exec.Precision(player, dir, speed))
+                    if (edgeClass == EdgeClass.Walk && status == ExecutorStatus.Running && !doorHolding && !postureWaiting && exec.Precision(player, dir, speed))
                     {
                         // RC170: the legacy WalkThrough precision gait (WalkPolicy.Precision): walk, sprint released, at most 0.65
                         if (MotionDriver.ReleaseSprint(lease)) { exec.SprintReleased = true; AgentHost.WalkPrecisionReleases++; }
                         exec.PrecisionSeconds += Time.deltaTime;
                         maxWalk = WalkPolicy.PrecisionSpeed;
                     }
+                    if (edgeClass == EdgeClass.Walk) maxWalk = PostureSpeedCap(maxWalk);   // RC171h: crouched, at most 0.8
                     bool preciseFacing = false;
                     if (edgeClass == EdgeClass.VaultClimb)
                     {
@@ -734,7 +753,8 @@ namespace BotTraversal.CoreV2.Agent
                         { face = jump.Direction; preciseFacing = true; }
                     }
                     bool still = (edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f)) ||   // RC170: EFT's action owns the body
-                                 (edgeClass == EdgeClass.Jump && dir.sqrMagnitude < 1e-6f);                                      // RC171: landing
+                                 (edgeClass == EdgeClass.Jump && dir.sqrMagnitude < 1e-6f) ||                                    // RC171: landing
+                                 (edgeClass == EdgeClass.Walk && postureWaiting);                                                // RC171h: stopped at the crouch gate
                     if (doorHolding && status == ExecutorStatus.Running) DriveAtDoor(now);   // RC169d: approach the handle, or hands off
                     else if (status == ExecutorStatus.Running && still) { }
                     else if (status == ExecutorStatus.Running && !MotionDriver.Move(lease, dir, minWalk, maxWalk))
@@ -887,7 +907,10 @@ namespace BotTraversal.CoreV2.Agent
                     else if (edgeClass == EdgeClass.Jump) jump.Begin(edge, staging, settle, Bot.GetPlayer, now);          // RC171
                     else
                     {
+                        if (postureEdge != EdgeId) ChoosePosture(now);                              // RC171h
+                        exec.Pose = PostureHolds && !postureDone ? postureRequired : PosturePolicy.Standing;   // RC171h: the crouch capsule
                         exec.Begin(staging, settle, edge?.Lane, Bot.Position, now, Bot.GetPlayer);   // RC169f: the learned lane
+                        BeginPostureGate();                                                         // RC171h
                         exec.SpeedAtBegin = speed; exec.SprintAtBegin = MotionDriver.IsSprinting(Bot);   // RC170
                     }
                     ResetDoor();   // RC169c
@@ -900,6 +923,7 @@ namespace BotTraversal.CoreV2.Agent
                         sprinting = MotionDriver.IsSprinting(Bot),   // RC170
                         vault = edgeClass == EdgeClass.VaultClimb ? VaultBegin() : null,   // RC170
                         jump = edgeClass == EdgeClass.Jump ? JumpBegin() : null,           // RC171
+                        posture = PostureTrace(),                                          // RC171h
                         trackedSeconds = Math.Round(now - crossingStartedAt, 2), forced = forced?.ToString(),
                         staging = V(staging), settle = V(settle), body = Body(),
                         // RC169f: the lane the Walk executor follows and whether the body must first reach its start
@@ -914,6 +938,7 @@ namespace BotTraversal.CoreV2.Agent
                     return;
                 }
                 case AgentState.Exit:
+                    EndPostureHold("pastExit");   // RC171h: the walk is past the exit; stand again
                     Enter(AgentState.Exit, now, 0f);
                     return;
                 case AgentState.Rejoin:
@@ -923,6 +948,7 @@ namespace BotTraversal.CoreV2.Agent
                     // point before the corridor (method_12 / FindBetterPosition use the stale link).
                     relinked = BotMoverAdapter.Relink(Bot, out relinkGap);
                     if (relinked) AgentHost.Relinks++; else AgentHost.RelinkMisses++;
+                    EndPostureHold("rejoin");   // RC171h
                     AgentHost.Suppress(Bot, false);
                     MotionDriver.Release(lease, true);
                     lease = default(MotionLease);
@@ -1032,6 +1058,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (!partial && edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }   // RC170
             if (!partial && edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;   // RC171
+            if (!partial && postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }   // RC171h
             if (latency >= 0f) AgentHost.RejoinLatencies.Add(latency); else AgentHost.RejoinTimeouts++;
             if (brake) AgentHost.Brakes++;
             Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
@@ -1046,6 +1073,7 @@ namespace BotTraversal.CoreV2.Agent
                 gait = edgeClass == EdgeClass.Walk ? new { precisionSeconds = Math.Round(exec.PrecisionSeconds, 2), sprintReleased = exec.SprintReleased, sprintAtTakeover = exec.SprintAtBegin, speedAtTakeover = Math.Round(exec.SpeedAtBegin, 2) } : null,   // RC170
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,                             // RC170
                 jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,                                     // RC171
+                posture = PostureTrace(),                                                                    // RC171h
                 drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2) } : null,
                 ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(),
@@ -1069,7 +1097,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentHost.Failed++;
             AgentHost.Detours++;
             float until = now + cooldownSeconds;
-            if (CooldownUntil[(int)edgeClass] < until) CooldownUntil[(int)edgeClass] = until;
+            if (CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;   // RC171h: a crouch link cools down apart
             if (lease.Valid && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d
             AgentHost.Suppress(Bot, false);
             if (lease.Valid) MotionDriver.Release(lease, false);
@@ -1079,7 +1107,7 @@ namespace BotTraversal.CoreV2.Agent
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = "failed", reason, attempts,
                 seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1,
-                ladder = FailureArbiter.StepsOf(Id), cooldownSeconds = Math.Round(cooldownSeconds, 0),
+                ladder = FailureArbiter.StepsOf(Id), cooldownSeconds = Math.Round(cooldownSeconds, 0), posture = PostureTrace(),   // RC171h
                 walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips }
             });
             if (EdgeId >= 0) TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "failed:" + reason);
@@ -1188,6 +1216,7 @@ namespace BotTraversal.CoreV2.Agent
             approachVia = null; arriveMetres = 0f;
             waitSpot = null; spotIndex = -1;
             recoverTarget = null;
+            ResetPosture();   // RC171h (the hold itself ends with the lease)
         }
 
         private void Enter(AgentState s, float now, float distance)

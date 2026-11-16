@@ -58,6 +58,15 @@ namespace BotTraversal.CoreV2.Agent
         private static readonly NavMeshPath ExitPath = new NavMeshPath();
 
         internal float Length => length;
+
+        /// <summary>RC171h: the pose this walk holds (set by the agent before Begin; 1 = standing). Crouched: the wall
+        /// checks and the lane check use the crouched body (legacy GetCapabilityCorridorCapsule).</summary>
+        internal float Pose = PosturePolicy.Standing;
+        private bool crouchCapsule;
+        private float capBottom, capTop, capRadius;
+
+        /// <summary>RC171h: lane arc of the passage's start (the learned entry; a straight walk: the staging distance).</summary>
+        internal float LaneStartArc => lane == null ? 0f : lane.Count > 2 ? lane.Arc[1] : Mathf.Min(1f, length);
         internal float Fraction => length > 1e-3f ? Mathf.Clamp01(Along / length) : 1f;
 
         internal void Begin(Vector3 staging, Vector3 settle, Vector3 position, float now) => Begin(staging, settle, null, position, now, null);
@@ -82,6 +91,7 @@ namespace BotTraversal.CoreV2.Agent
             LaneSegment = 0;
             Along = p0.Arc; Lateral = p0.Lateral;
             PrecisionSeconds = 0f; SprintReleased = false;   // RC170 (SpeedAtBegin / SprintAtBegin: set by the agent)
+            CrouchCapsule(player);   // RC171h
             CheckLane(player);
         }
 
@@ -100,7 +110,9 @@ namespace BotTraversal.CoreV2.Agent
                     float len = d.magnitude;
                     if (len < 0.05f) continue;
                     Vector3 dir = d / len;
-                    if (!Sweep(player, a + Vector3.up * (radius + 0.35f), a + Vector3.up * (1.45f - radius), radius, dir, len, out RaycastHit hit)) continue;
+                    // RC171h: a crouch walk sweeps the crouched body (its top below a standing head)
+                    float top = crouchCapsule ? Mathf.Max(radius + 0.35f, capTop) : 1.45f - radius;
+                    if (!Sweep(player, a + Vector3.up * (radius + 0.35f), a + Vector3.up * top, radius, dir, len, out RaycastHit hit)) continue;
                     if (hit.distance <= 0.001f) continue;   // starts inside a thin collider: not a verdict
                     Vector3 planar = new Vector3(dir.x, 0f, dir.z);
                     if (planar.sqrMagnitude < 1e-6f) continue;
@@ -269,8 +281,38 @@ namespace BotTraversal.CoreV2.Agent
             try { if (c != null) { var d = c.GetComponentInParent<EFT.Interactive.Door>(); if (d != null) HitDoor = d; } } catch { }
         }
 
-        private static void Capsule(Vector3 pos, out Vector3 bottom, out Vector3 top, out float radius)
+        /// <summary>
+        /// RC171h: the crouched body for this walk's sweeps: EFT's capsule of the held pose (MovementContext
+        /// .CalculatePoseLevelValues, the legacy query capsule), its bottom kept above a step; the fixed crouch values when
+        /// the body cannot be read.
+        /// </summary>
+        private void CrouchCapsule(Player player)
         {
+            crouchCapsule = PosturePolicy.Holds(Pose);
+            if (!crouchCapsule) return;
+            float height = float.NaN, centerY = float.NaN, bodyRadius = float.NaN, skin = float.NaN;
+            try
+            {
+                var cc = player?.CharacterController;
+                if (cc != null)
+                {
+                    MovementContext.CalculatePoseLevelValues(PosturePolicy.Normalize(Pose), cc.center, cc.skinWidth, false, out height, out Vector3 center);
+                    centerY = center.y; bodyRadius = cc.radius; skin = cc.skinWidth;
+                }
+            }
+            catch { height = float.NaN; }
+            PosturePolicy.SweepCapsule(height, centerY, bodyRadius, skin, out capBottom, out capTop, out capRadius);
+        }
+
+        private void Capsule(Vector3 pos, out Vector3 bottom, out Vector3 top, out float radius)
+        {
+            if (crouchCapsule)
+            {
+                radius = capRadius;
+                bottom = pos + Vector3.up * capBottom;
+                top = pos + Vector3.up * capTop;
+                return;
+            }
             radius = 0.3f;
             bottom = pos + Vector3.up * (radius + 0.3f);   // above a step
             top = pos + Vector3.up * (1.55f - radius);

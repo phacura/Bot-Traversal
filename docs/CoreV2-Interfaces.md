@@ -471,7 +471,8 @@ namespace BotTraversal.CoreV2.Agent
 
     public enum BodySide { EntrySide, Middle, ExitSide }
 
-    public enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead }
+    // RC169c 加 DoorInteraction、RC170 加 NativeAction、RC171h 加 PostureChange（蹲姿閘門等身體蹲下）
+    public enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead, DoorInteraction, NativeAction, PostureChange }
 
     /// 唯一的移動寫入者。所有寫入經過 FollowerControlBackend 的登記呼叫點。
     public interface IMotionDriver
@@ -487,6 +488,18 @@ namespace BotTraversal.CoreV2.Agent
         void Stop(in MotionLease lease, StopIntent intent);
 
         bool IsLeased(EFT.BotOwner bot);
+
+        // ---- RC171h 姿勢通道（實作：MotionDriver.Posture.cs）----
+        /// 租約期間把 Bot 維持在 pose（0 最低～1 站立）。每幀呼叫，可重複。第一次呼叫記下持有前的姿勢，趴著的 Bot 先起身。
+        /// 持有期間姿勢守衛擋下其他寫入者（BotOwner.SetPose、BotMover.SetPose／TargetPose、BotLay.TryLay），記下最後一次要求的值。
+        bool HoldPose(in MotionLease lease, float pose);
+        /// 結束持有，把延後的姿勢（沒有就用持有前的姿勢，再沒有就站立）寫回。回傳寫回的值，沒有持有回傳 NaN。
+        /// Release、ReleaseAll、ReleaseAllExcept 與「租約已失效」的下一幀都會自動做這件事，所以任何離開路徑都會恢復姿勢。
+        float ReleasePose(in MotionLease lease, string reason);
+        /// 持有期間守衛擋下的次數（沒有持有回傳 -1）。
+        int PoseRefusals(in MotionLease lease);
+        /// 持有的姿勢在守衛沒擋任何寫入的情況下升高 = 有寫入者繞過守衛。本局隱藏 area 26（CrouchHidden），記 v2.pose.bypass。
+        bool NotePoseLost(in MotionLease lease, float level);
     }
 
     public struct MotionLease { public int BotInstanceId; public long Generation; public bool Valid; }
@@ -870,5 +883,6 @@ namespace BotTraversal.Api
 | ORBIT `MovementSystem.AssignPath`、`UpdateMovement(Agent)` | postfix、prefix | ORBIT 轉接器 | 找不到成員就停用轉接器 |
 | ABPS `AbpsExternalExemptions`（不是 patch，是呼叫） | — | TestTools | 找不到就退回 Harmony 修補 despawn 與上限 |
 | `BotsGroup.IsPlayerEnemy`、`AddEnemy`、`CheckAndAddEnemy` | prefix（`Priority.First`） | TestTools | 測試 Bot 的友好關係 |
+| `BotOwner.SetPose(float)`、`BotMover.SetPose(float)`、`BotMover.TargetPose` setter、`BotLay.TryLay()` | prefix（`Priority.First`） | `PoseGuard`（RC171h） | 只在 Core v2 Agent 持有蹲姿時擋下其他寫入者，值留到恢復時寫回；沒有持有時只做一次字典計數 |
 
 所有 patch 都在外掛 `Awake` 套用（早於任何 Bot 程式第一次執行），並把套用結果寫入 `session.header`。

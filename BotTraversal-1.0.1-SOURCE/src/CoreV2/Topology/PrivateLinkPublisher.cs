@@ -58,10 +58,10 @@ namespace BotTraversal.CoreV2.Topology
             if (Disabled) { reason = "disabled:" + DisabledReason; return false; }
             if (NavQueryObserver.BtAreaMask == 0) { reason = "gateNotArmed"; return false; }
             if (Links.ContainsKey(e.Id)) { reason = "alreadyPublished"; return false; }
-            int area = LinkRules.AreaOf(e.Class);
+            int area = LinkRules.AreaOf(e.Class, e.Crouch);   // RC171h: crouch passages in their own area
             Vector3 start = U(e.StagingIn), end = U(e.SettleOut);
             float length = Vector3.Distance(start, end);
-            float costMetres = PublishPolicy.CostMetres(e.Class, e.LearnedDuration, e.NativeSuccesses, e.Failures);
+            float costMetres = PublishPolicy.CostMetres(e.Class, e.Crouch, e.LearnedDuration, (e.Exit - e.Entry).PlanarLength, e.NativeSuccesses, e.Failures);
             var data = new NavMeshLinkData
             {
                 startPosition = start,
@@ -233,7 +233,7 @@ namespace BotTraversal.CoreV2.Topology
         /// given class. Returns the corner index of the link start, or -1.
         /// </summary>
         internal static int FindPair(Vector3[] corners, int fromIndex, EdgeClass edgeClass, out int edgeId)
-            => FindPair(corners, fromIndex, 1 << (int)edgeClass, out edgeId);
+            => FindPair(corners, fromIndex, LinkRules.ClassMask(edgeClass), out edgeId);   // RC171h: Walk includes its crouch links
 
         /// <summary>RC169: the first link pair of any class in the mask (bit = 1 &lt;&lt; (int)EdgeClass).</summary>
         internal static int FindPair(Vector3[] corners, int fromIndex, int classMask, out int edgeId)
@@ -248,7 +248,7 @@ namespace BotTraversal.CoreV2.Topology
                 foreach (int id in near)
                 {
                     var p = Links[id];
-                    if ((classMask & (1 << (int)p.Edge.Class)) == 0) continue;
+                    if (!LinkRules.Selectable(classMask, p.Edge.Class, p.Edge.Crouch)) continue;   // RC171h
                     if (LinkRules.Near(corners[i + 1].x, corners[i + 1].y, corners[i + 1].z, p.End.X, p.End.Y, p.End.Z)) { edgeId = id; return i; }
                 }
             }
@@ -257,7 +257,7 @@ namespace BotTraversal.CoreV2.Topology
 
         /// <summary>RC168: the n published links of a class nearest to a point (start point distance).</summary>
         internal static void Nearest(Vector3 point, EdgeClass edgeClass, int n, List<KeyValuePair<float, TraversalEdge>> into)
-            => Nearest(point, 1 << (int)edgeClass, n, into);
+            => Nearest(point, LinkRules.ClassMask(edgeClass), n, into);   // RC171h: Walk includes its crouch links
 
         /// <summary>RC169: the n published links of the classes in the mask nearest to a point.</summary>
         internal static void Nearest(Vector3 point, int classMask, int n, List<KeyValuePair<float, TraversalEdge>> into)
@@ -265,7 +265,7 @@ namespace BotTraversal.CoreV2.Topology
             into.Clear();
             foreach (var p in Links.Values)
             {
-                if ((classMask & (1 << (int)p.Edge.Class)) == 0) continue;
+                if (!LinkRules.Selectable(classMask, p.Edge.Class, p.Edge.Crouch)) continue;   // RC171h
                 float d = Vector3.Distance(point, U(p.Start));
                 into.Add(new KeyValuePair<float, TraversalEdge>(d, p.Edge));
             }

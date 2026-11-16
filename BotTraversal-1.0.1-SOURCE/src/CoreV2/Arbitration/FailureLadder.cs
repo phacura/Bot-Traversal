@@ -273,6 +273,10 @@ namespace BotTraversal.CoreV2.Arbitration
                 case "jumpCannotSprint":
                 case "jumpDataMissing": return FailureCause.ExecutorRefusedBegin;
                 case "jumpNoState": return FailureCause.EngineRejected;
+                // RC171h crouch passage: the body did not go down at the gate (nothing walked: no attempt); the pose rose
+                // while walking (the passage was not walked as learned)
+                case "postureNotReached": return FailureCause.EntryInvalid;
+                case "postureLost": return FailureCause.ExecuteStalled;
                 case "jumpFellShort":
                 case "jumpLandedShort": return FailureCause.FellShort;
                 default: return FailureCause.ExecuteStalled; // noProgress, executeTimeout, executorFailed

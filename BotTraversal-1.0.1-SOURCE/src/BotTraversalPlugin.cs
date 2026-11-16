@@ -40,7 +40,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC171g-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC171h-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -87,6 +87,8 @@ namespace BotTraversal
                 global::BotTraversal.CoreV2.Host.CoreV2Host.InstallLeakPatch(new HarmonyLib.Harmony("bottraversal.linkleak"));
                 // RC167: friendly-neutral test bots (BotsGroup enemy checks) and the ABPS despawn guard.
                 global::BotTraversal.CoreV2.TestTools.TestBotHostility.Install(new HarmonyLib.Harmony("bottraversal.testbots"));
+                // RC171h: the pose guard (refuses other pose writers only while a Core v2 agent holds a crouch)
+                global::BotTraversal.CoreV2.Agent.PoseGuard.Install(new HarmonyLib.Harmony("bottraversal.poseguard"));
                 FollowerTraversalTestRuntime.InstallLearningIntakeGate(new HarmonyLib.Harmony("bottraversal.learningintake")); // RC171d
                 FollowerTraversalTestRuntime.Initialize();
             }
@@ -141,6 +143,8 @@ namespace BotTraversal
                     new ConfigurationManagerAttributes { DispName = "15 Link Sweep Attempts", Order = -15 }));
             t.SweepEdges = Config.Bind(section, "16 逐條Link測試範圍", "",
                 F12("RC169h: which links the sweep tests. Empty or 'all': every published Walk, Drop and Vault/Climb link. Otherwise ids ('153,159'), ranges ('150-160') and class names (walk, drop, vault/climb), separated by commas.", "16 Link Sweep Links", -16));
+            t.CrouchWalk = Config.Bind(section, "17 以蹲姿走Walk Link", false,
+                F12("RC171h: test bots crouch-walk every Walk link (the posture gait of the crouch passages: crouch before the lane, wait at most 1.5 s for the body to go down, at most 0.8 speed, no sprint, stand again past the exit). Off: only the learned crouch passages are walked crouched.", "17 Crouch-Walk Walk Links", -17));
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)

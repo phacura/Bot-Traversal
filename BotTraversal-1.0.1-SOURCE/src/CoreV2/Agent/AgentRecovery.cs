@@ -41,7 +41,8 @@ namespace BotTraversal.CoreV2.Agent
             FailureClass cls = reason != null && reason.StartsWith("forced:", StringComparison.Ordinal)
                 ? FailureLadder.ClassOf(cause)
                 : inside && !(edgeClass == EdgeClass.VaultClimb && VaultClimbPolicy.IsNoAttempt(reason)) &&
-                  !(edgeClass == EdgeClass.Jump && JumpPolicy.IsNoAttempt(reason)) ? FailureClass.Attempted : FailureClass.NoAttempt;   // RC170: nothing injected; RC171: no takeoff
+                  !(edgeClass == EdgeClass.Jump && JumpPolicy.IsNoAttempt(reason)) &&
+                  !PosturePolicy.IsNoAttempt(reason) ? FailureClass.Attempted : FailureClass.NoAttempt;   // RC170: nothing injected; RC171: no takeoff; RC171h: never went down
             if (inside && edgeClass == EdgeClass.Jump)
             {
                 // RC171 counters (summary "jumps")
@@ -58,6 +59,7 @@ namespace BotTraversal.CoreV2.Agent
                 side = side.ToString(), attempt = attempts, state = State.ToString(), blocked = blockedNow, step = ticket.Valid ? ticket.Step.ToString() : null,
                 along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), body = Body(),
                 walk = !inside || edgeClass != EdgeClass.Walk ? null : WalkTrace(),   // RC169e: only for a failure inside the crossing
+                posture = PostureTrace(),                                             // RC171h: null without a posture hold
                 vault = inside && edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,   // RC170 (G6)
                 jump = inside && edgeClass == EdgeClass.Jump ? JumpTrace() : null,           // RC171 (G6)
                 approach = State == AgentState.Approach || State == AgentState.Queue ? ApproachTrace() : null,   // RC169g
@@ -183,7 +185,7 @@ namespace BotTraversal.CoreV2.Agent
                 case RecoveryStep.ReturnAndRouteAround:
                 {
                     float cooldown = FailureLadder.CooldownSeconds(RecoveryStep.ReturnAndRouteAround);
-                    if (CooldownUntil[(int)edgeClass] < now + cooldown) CooldownUntil[(int)edgeClass] = now + cooldown;
+                    if (CooldownUntil[CooldownSlot] < now + cooldown) CooldownUntil[CooldownSlot] = now + cooldown;   // RC171h: crouch links apart
                     // Walk back to the staging point first (still on the NavMesh), then route around from there.
                     if (lease.Valid && AgentHost.Alive(Bot) && Planar(Bot.Position, staging) > AgentStateMachine.ApproachArriveMetres)
                     {
@@ -283,7 +285,7 @@ namespace BotTraversal.CoreV2.Agent
             pre.BodyOffNavMesh = !OnPlainNavMesh(body, 0.35f, 0.4f);
             pre.HasRoomToRestage = edge != null && RestagePoint(out _);
             // RC168b: a finishing agent never walks the link again.
-            pre.EntryStillValid = !FinishOnly && EdgeId >= 0 && PrivateLinkPublisher.TryGetEdge(EdgeId, out _) && now >= CooldownUntil[(int)edgeClass];
+            pre.EntryStillValid = !FinishOnly && EdgeId >= 0 && PrivateLinkPublisher.TryGetEdge(EdgeId, out _) && now >= CooldownUntil[CooldownSlot];
             pre.PathExistsWithoutEdge = PathWithoutLinks(body);
             pre.HasAlternateTemplate = !FinishOnly && edge != null && FindAlternate() != null;
             pre.RescueAllowed = pre.IsFollower || pre.MayTeleport;

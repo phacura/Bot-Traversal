@@ -927,6 +927,7 @@ def agents_section(events, w, out):
     rc171_section(events, w, out)
     rc171b_section(events, w, out)
     rc171c_section(events, w, out)
+    rc171h_section(events, w, out)
     w('')
 
 
@@ -1657,6 +1658,67 @@ def rc171_section(events, w, out):
                 'attempted': attempted, 'noAttempt': no_attempt, 'reasons': dict(reasons.most_common(8)),
                 'perLink': {str(k): v for k, v in per.items()}, 'summary': last})
     out['rc171'] = res
+
+
+def rc171h_section(events, w, out):
+    """RC171h: the crouch gait - crouch links published (area 26), pose holds (v2.agent.pose: hold / reached / notReached /
+    lost / restored), crossings walked crouched (forced F12 mode apart), the pose guard (refusals by writer, bypasses),
+    and the acceptance numbers of the roadmap (forced >= 20 passes, reach p90 <= 1.0 s, restore 100 %, lost 0, bypass 0)."""
+    pub = next((e['payload'] for e in events if e.get('eventType') == 'link.publish'), None) or {}
+    poses = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.pose']
+    bypass = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.pose.bypass']
+    held = lambda p: (p.get('posture') or {}).get('held')
+    cross = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.crossing' and held(e['payload'] or {})]
+    results = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.result' and held(e['payload'] or {})]
+    fails = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.failure' and held(e['payload'] or {})]
+    summaries = [e['payload'] or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = (summaries[-1].get('posture') or {}) if summaries else {}
+    by_class = pub.get('byClass') or {}
+    crouch_pub = pub.get('crouch') or {}
+    if not (poses or bypass or cross or results or fails or by_class.get('CrouchWalk') or crouch_pub.get('unpublished') or crouch_pub.get('zoneCandidates') or (last and last.get('holds'))):
+        return
+    w('')
+    w('### RC171h: crouch gait (area 26, pose guard)')
+    w('- Crouch links published %s (area %s); crouch passages not published %s; posture-zone candidates (plain NavMesh already connects) %s' % (
+        by_class.get('CrouchWalk', 0), (pub.get('areas') or {}).get('crouch'), crouch_pub.get('unpublished', 0), crouch_pub.get('zoneCandidates', 0)))
+    phases = collections.Counter(p.get('phase') for p in poses)
+    w('- v2.agent.pose: %s' % (', '.join('%s %d' % kv for kv in phases.most_common()) or 'none'))
+    forced_x = sum(1 for r in results if r.get('outcome') in ('crossed', 'partial') and (r.get('posture') or {}).get('forced'))
+    real_x = sum(1 for r in results if r.get('outcome') in ('crossed', 'partial') and not (r.get('posture') or {}).get('forced'))
+    real_tried = real_x + sum(1 for f in fails if f.get('failure') == 'Attempted' and not (f.get('posture') or {}).get('forced'))
+    forced_tried = forced_x + sum(1 for f in fails if f.get('failure') == 'Attempted' and (f.get('posture') or {}).get('forced'))
+    w('- Crossings walked crouched: forced (F12 17) %d / %d attempted (target >= 20 passes); real crouch links %d / %d (target >= 10 at >= 90%%)' % (
+        forced_x, forced_tried, real_x, real_tried))
+    reach = sorted(float(p.get('seconds')) for p in poses if p.get('phase') == 'reached' and p.get('seconds') is not None)
+    if reach:
+        w('- Time to go down (hold start -> PoseLevel <= pose + 0.05): median %.2f s, p90 %.2f s, max %.2f s over %d (target p90 <= 1.0 s)' % (
+            reach[len(reach) // 2], pct(reach, 0.9), reach[-1], len(reach)))
+    gate = [float(p.get('gateWaited') or 0) for p in poses if p.get('phase') == 'reached']
+    if gate:
+        w('- Waited at the gate: %d of %d crossings, longest %.2f s' % (sum(1 for g in gate if g > 0), len(gate), max(gate)))
+    restored = [p for p in poses if p.get('phase') == 'restored']
+    holds = [p for p in poses if p.get('phase') == 'hold']
+    if holds or restored:
+        alive_restored = sum(1 for p in restored if p.get('alive'))
+        w('- Holds %d, restored %d (alive %d); reasons %s' % (len(holds), len(restored), alive_restored,
+            ', '.join('`%s` %d' % kv for kv in collections.Counter(p.get('reason') for p in restored).most_common(6))))
+    for p in [q for q in poses if q.get('phase') in ('notReached', 'lost')][:10]:
+        w('  - #%s %s: level %s (pose %s), waited %s, above %s, along %s, guard refusals %s, bypass %s' % (
+            p.get('edgeId'), p.get('phase'), p.get('level'), p.get('pose'), p.get('waited'), p.get('above'), p.get('along'), p.get('refusals'), p.get('bypass')))
+    if bypass:
+        w('- **Pose guard bypassed %d time(s)**: crouch links hidden for the raid (%s)' % (len(bypass), bypass[0]))
+    reasons = collections.Counter(f.get('reason') for f in fails)
+    if reasons:
+        w('- Failures with a pose hold: %s' % ', '.join('`%s` %d' % kv for kv in reasons.most_common(8)))
+    if last:
+        w('- Summary posture: %s' % ', '.join('%s %s' % kv for kv in last.items()))
+        started = last.get('guardHolds') or 0
+        ends = (last.get('restores') or 0) + (last.get('droppedDead') or 0)
+        if started:
+            w('- Restore rate: %d / %d holds given back (target 100%%), lost %s, bypasses %s' % (ends, started, last.get('lost'), last.get('bypasses')))
+    out['rc171h'] = {'crouchLinks': by_class.get('CrouchWalk', 0), 'crouchPublish': crouch_pub, 'phases': dict(phases),
+                     'forcedCrossed': forced_x, 'forcedAttempted': forced_tried, 'realCrossed': real_x, 'realAttempted': real_tried,
+                     'reachP90': pct(reach, 0.9) if reach else None, 'bypasses': len(bypass), 'failures': dict(reasons), 'summary': last}
 
 
 def rc171b_section(events, w, out):

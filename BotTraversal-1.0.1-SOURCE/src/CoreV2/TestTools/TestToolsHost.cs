@@ -27,6 +27,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal ConfigEntry<KeyboardShortcut> SweepKey;            // RC169h
         internal ConfigEntry<int> SweepAttempts;                    // RC169h
         internal ConfigEntry<string> SweepEdges;                    // RC169h
+        internal ConfigEntry<bool> CrouchWalk;                      // RC171h
     }
 
     /// <summary>
@@ -304,7 +305,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         private const float UnusedHintMetres = 15f;
         internal const int HintLinks = 4;            // RC170g: was 3
-        internal const int HintClassMask = 0xF;      // RC170g: Walk, Drop, VaultClimb, Jump (was Walk | Drop)
+        internal const int HintClassMask = 0x1F;     // RC170g: Walk, Drop, VaultClimb, Jump (was Walk | Drop); RC171h: + the crouch Walk links
 
         /// <summary>
         /// RC169: arm one forced failure for the next Core v2 test-bot attempt (F12 "12" type; Cycle walks through all

@@ -8,6 +8,17 @@ namespace BotTraversal.CoreV2.Topology
     internal static class LinkRules
     {
         internal const int AreaWalk = 30, AreaDrop = 29, AreaVaultClimb = 28, AreaJump = 27;
+        /// <summary>
+        /// RC171h: crouch passages (a Walk edge a standing body does not fit) get an area of their own (architecture 2.3
+        /// reserved 26 - 30): an area can only be hidden as a whole, and crouching must be switched off on its own - per
+        /// mover that cannot hold a pose, per bot after a crouch failure - without hiding the standing Walk links.
+        /// </summary>
+        internal const int AreaCrouch = 26;
+        /// <summary>RC171h: class-mask bit of the crouch Walk links (EdgeClass bits are 0 - 3). A crouch link needs this and the Walk bit.</summary>
+        internal const int CrouchClassBit = 1 << 4;
+        /// <summary>RC171h: per-agent cooldown slots: one per EdgeClass, plus one for the crouch Walk links.</summary>
+        internal const int CooldownSlots = 5, CrouchCooldownSlot = 4;
+        internal static int CooldownSlot(EdgeClass c, bool crouch) => crouch && c == EdgeClass.Walk ? CrouchCooldownSlot : (int)c;
         internal const float MatchXZ = 0.35f, MatchY = 0.8f;
         internal const float ImpossibleSpeed = 7f;        // faster than any sprint along the NavMesh
         internal const float PhysicalNearMetres = 1.0f;
@@ -23,7 +34,30 @@ namespace BotTraversal.CoreV2.Topology
             }
         }
 
-        internal static int AllAreasMask => (1 << AreaWalk) | (1 << AreaDrop) | (1 << AreaVaultClimb) | (1 << AreaJump);
+        /// <summary>RC171h: the area of one edge (a crouch Walk edge: AreaCrouch).</summary>
+        internal static int AreaOf(EdgeClass c, bool crouch) => crouch && c == EdgeClass.Walk ? AreaCrouch : AreaOf(c);
+
+        internal static int AllAreasMask => (1 << AreaWalk) | (1 << AreaDrop) | (1 << AreaVaultClimb) | (1 << AreaJump) | (1 << AreaCrouch);
+
+        /// <summary>RC171h: a class mask of one class (the Walk class includes its crouch links).</summary>
+        internal static int ClassMask(EdgeClass c) => (1 << (int)c) | (c == EdgeClass.Walk ? CrouchClassBit : 0);
+
+        /// <summary>RC171h: may an edge of this class (crouch or not) be picked under the class mask?</summary>
+        internal static bool Selectable(int classMask, EdgeClass c, bool crouch)
+            => (classMask & (1 << (int)c)) != 0 && (!crouch || (classMask & CrouchClassBit) != 0);
+
+        /// <summary>
+        /// RC171h: the link areas of a class mask. The crouch area only with both the Walk and the crouch bit, the same
+        /// rule as <see cref="Selectable"/>: a bot never sees a link its agent would not pick up (BotMover would walk it standing).
+        /// </summary>
+        internal static int AreasOfClassMask(int classMask)
+        {
+            int areas = 0;
+            for (int c = 0; c <= (int)EdgeClass.Jump; c++)
+                if ((classMask & (1 << c)) != 0) areas |= 1 << AreaOf((EdgeClass)c);
+            if ((classMask & (1 << (int)EdgeClass.Walk)) != 0 && (classMask & CrouchClassBit) != 0) areas |= 1 << AreaCrouch;
+            return areas;
+        }
 
         internal static bool Near(float ax, float ay, float az, float bx, float by, float bz)
         {

@@ -39,7 +39,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             "v2.agent.crossing", "v2.agent.result", "v2.agent.failure", "v2.agent.release", "v2.agent.finishing", "v2.agent.snapBack", "v2.agent.summary", "v2.agent.door", "v2.agent.lookBack", "v2.zeroInput.violation",
             // RC169
             "v2.arbiter.decision", "v2.arbiter.result", "v2.arbiter.refresh", "v2.agent.queue", "v2.agent.admitted", "v2.agent.waitSpot",
-            "v2.agent.alternate", "v2.agent.teleport", "test.forceFailure"
+            "v2.agent.alternate", "v2.agent.teleport", "test.forceFailure",
+            // RC171h: the crouch gait (a few lines per crossing) and the pose guard bypass
+            "v2.agent.pose", "v2.pose.bypass"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

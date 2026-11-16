@@ -46,6 +46,11 @@ namespace BotTraversal.CoreV2.Knowledge
         public float Pose = 1f, ApproachSpeed = float.NaN;
         public string ApproachMode;
         public V3 RawStart = new V3(float.NaN, float.NaN, float.NaN), RawEnd = new V3(float.NaN, float.NaN, float.NaN);
+        // RC171h: a crouch passage (Walk class): the learning audit found a standing body does not fit along the walked
+        // lane and the NavMesh path (RC171g rule). Published in LinkRules.AreaCrouch; the Walk executor holds RequiredPose.
+        public bool Crouch;
+        public float RequiredPose = 1f;
+        public string CrouchDetail;
 
         // RC170e learning hygiene (LearningHygiene): what the record says about itself and what the evidence says
         public V3 Approach = new V3(float.NaN, float.NaN, float.NaN);
@@ -507,6 +512,18 @@ namespace BotTraversal.CoreV2.Knowledge
             // RC171: a Jump link needs the takeoff and landing points the executor runs to
             if (e.Class == EdgeClass.Jump && e.Jump == null) return "jumpDataMissing";
             return null;
+        }
+
+        /// <summary>
+        /// RC171h: a crouch Walk link: walked at the crouch speed cap (PosturePolicy.CostDuration) and a bonus of 2
+        /// (between Walk 1 and Drop 3), so it is taken only where it saves a real detour.
+        /// </summary>
+        internal static float CostMetres(EdgeClass c, bool crouch, float duration, float planarLength, int successes, int failures)
+        {
+            if (!crouch || c != EdgeClass.Walk) return CostMetres(c, duration, successes, failures);
+            int attempts = successes + failures;
+            float failRate = attempts > 0 ? (float)failures / attempts : 0f;
+            return Agent.PosturePolicy.CostDuration(duration, planarLength) * 4.5f + Agent.PosturePolicy.CostBonus + 10f * failRate;
         }
 
         /// <summary>Equivalent metres for the link (architecture 2.3): duration x 4.5 + class bonus + 10 x failure rate.</summary>

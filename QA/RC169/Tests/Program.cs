@@ -620,14 +620,17 @@ string Method(string text, string signature)
         Check(!Regex.IsMatch(t, @"MotionDriver\.Stop\([^)]*StopIntent\.(None|PlayerCommand|Combat|Medical|Dead)"), "agents stop a body only at a wait spot or a door (" + Path.GetFileName(f) + ")");
     }
     // RC169c migration: a second reason, the body standing while a door in a Walk corridor opens
-    Check(stops == 2 && crowd.Contains("MotionDriver.Stop(lease, StopIntent.ArrivedAtWaitSpot)") &&
-          Read("CoreV2", "Agent", "AgentDoors.cs").Contains("MotionDriver.Stop(lease, StopIntent.DoorInteraction)"),
-        "the zero inputs an agent writes: ArrivedAtWaitSpot (queue) and DoorInteraction (a door opening, RC169c)");
+    // RC171h migration: a third, the body standing at the crouch gate until it is down (AgentPosture, PostureChange)
+    Check(stops == 3 && crowd.Contains("MotionDriver.Stop(lease, StopIntent.ArrivedAtWaitSpot)") &&
+          Read("CoreV2", "Agent", "AgentDoors.cs").Contains("MotionDriver.Stop(lease, StopIntent.DoorInteraction)") &&
+          Read("CoreV2", "Agent", "AgentPosture.cs").Contains("MotionDriver.Stop(lease, StopIntent.PostureChange)"),
+        "the zero inputs an agent writes: ArrivedAtWaitSpot (queue), DoorInteraction (a door opening, RC169c) and PostureChange (the crouch gate, RC171h)");
     Check(md.Contains("intent == StopIntent.None") && Regex.Matches(md, @"\.Move\(\s*Vector2\.zero\s*\)").Count == 1, "MotionDriver.Stop still owns the one zero write and refuses a reason-less stop");
 
     // link visibility: Walk and Drop, per-class cooldown (RC170 migration: and Vault/Climb; RC171 migration: and Jump)
+    // RC171h migration: and the crouch Walk links (area 26)
     Check(host.Contains("LinkRules.VisibleAreas(false, true, ExecutorAreasMask, LinkRules.AllAreasMask, cooling)") &&
-          host.Contains("internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb) | (1 << LinkRules.AreaJump);"),
+          host.Contains("internal const int ExecutorAreasMask = (1 << LinkRules.AreaWalk) | (1 << LinkRules.AreaDrop) | (1 << LinkRules.AreaVaultClimb) | (1 << LinkRules.AreaJump) | (1 << LinkRules.AreaCrouch);"),
         "test bots see Walk, Drop, (RC170) Vault/Climb and (RC171) Jump links (the classes with an executor), a class cooling down hidden");
     Check(host.Contains("if (!TestBotTargets.Holds(bot)) return 0;"), "links stay bound to the bot's own F12 target run (RC168e)");
 
@@ -658,7 +661,8 @@ string Method(string text, string signature)
     Check(plugin.Contains("\"12 強制失敗類型\"") && plugin.Contains("\"13 強制失敗快捷鍵\"") && plugin.Contains("KeyCode.Keypad4"), "F12 12 / 13: forced failure type and hotkey (Keypad4)");
     Check(Method(targets, "private static void WatchStuck(Run r, Vector3 p, float now)").Contains("AgentHost.Waits(r.Bot)"), "a bot waiting in line is not stuck");
     Check(Method(tools, "internal static string RouteText(BotOwner bot)").Contains("\"route: no link\""), "the route text covers Drop links too");
-    Check(Method(tools, "private static void OnLinkKey(GameWorld world)").Contains("HintClassMask") && (0xF & (1 << 1)) != 0 && tools.Contains("internal const int HintClassMask = 0xF;"), "the link hint lists Drop links too (RC170g: every class, HintClassMask)");
+    // RC171h migration: HintClassMask 0xF -> 0x1F (the crouch Walk links too)
+    Check(Method(tools, "private static void OnLinkKey(GameWorld world)").Contains("HintClassMask") && (0x1F & (1 << 1)) != 0 && tools.Contains("internal const int HintClassMask = 0x1F;"), "the link hint lists Drop links too (RC170g: every class, HintClassMask)");
 
     // no feature logic in the runtime
     foreach (string word in new[] { "FailureArbiter", "PortalAdmission", "DropExecutor", "TestFailureInjector", "WaitSpotPlanner" })
@@ -1900,7 +1904,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC171g-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC171h-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2529,7 +2533,8 @@ float vaultSimWorst = 0f;
 
     // 22.7 Num5 and the sweep
     string th22 = Read("CoreV2", "TestTools", "TestToolsHost.cs");
-    Check(th22.Contains("PrivateLinkPublisher.Nearest(here, HintClassMask, HintLinks, NearLinks);") && th22.Contains("internal const int HintClassMask = 0xF;") &&
+    // RC171h migration: HintClassMask 0xF -> 0x1F (the crouch Walk links too)
+    Check(th22.Contains("PrivateLinkPublisher.Nearest(here, HintClassMask, HintLinks, NearLinks);") && th22.Contains("internal const int HintClassMask = 0x1F;") &&
           th22.Contains("internal const int HintLinks = 4;") && th22.Contains("(sweepable ? \"\" : \" (not swept)\")") && !th22.Contains("EdgeClass.Drop), 3, NearLinks"),
         "RC170g: Num5 lists the four nearest links of every class (Vault / Climb at the gate included); Jump is marked as not swept");
     Check(LinkSweepPolicy.NotSweptReason(122, true, false, "Vault", 2, "tooFewNativeSuccesses") == "#122 (Vault) is not published this raid: tooFewNativeSuccesses" &&
@@ -3149,9 +3154,12 @@ float vaultSimWorst = 0f;
           host29.IndexOf("LearningAudit.ResetRaid(mapId, Time.time);") < host29.IndexOf("if (!Enabled) { phase = Phase.Off; return; }"),
         "RC171d: the raid-start audit runs every raid, with Core v2 links off too");
     string val29 = Method(ev29, "internal static void Validate(");
-    Check(val29.Contains("e.Reason = \"learningAudit\"") && val29.Contains("e.Reason = \"crouchRequired\"") && val29.IndexOf("learningAudit") < val29.IndexOf("entryOffNavMesh") &&
+    // RC171h migration: a crouch passage a standing body does not fit is no longer refused (crouchRequired) but published
+    // as a crouch link (e.Crouch, area 26) and validated on; the audit-flagged records are still not published
+    Check(val29.Contains("e.Reason = \"learningAudit\"") && !val29.Contains("e.Reason = \"crouchRequired\"") && val29.Contains("e.Crouch = true;") &&
+          val29.IndexOf("learningAudit") < val29.IndexOf("entryOffNavMesh") && val29.IndexOf("e.Crouch = true;") < val29.IndexOf("entryOffNavMesh") &&
           val29.IndexOf("PublishPolicy.Eligibility(e)") < val29.IndexOf("learningAudit") && val29.Contains("e.Chain == null"),
-        "RC171d: Core v2 publishes no record the audit flags and no crouch passage a standing body does not fit");
+        "RC171d: Core v2 publishes no record the audit flags; RC171h: a crouch passage a standing body does not fit becomes a crouch link");
     Check(tg29.Split("ReadMotion(result.Edges[result.Edges.Count - 1], link);").Length == 3 && tg29.Contains("e.Pose = e.Kind == EdgeKind.WalkThrough"),
         "RC171d: the importer reads the pose, gait, speed and raw ends of both settled and raw-end records");
 
@@ -3312,13 +3320,185 @@ float vaultSimWorst = 0f;
           br32.Contains("if (LearningAudit.IntakeKeptLogged < LearningIntakePolicy.MaxKeptEvents)") &&
           Method(la32, "internal static void ResetRaid(").Contains("IntakeKeptLogged = 0;"),
         "RC171g: the gate logs why it kept a demonstration (learning.intake.kept), 60 lines a raid");
-    Check(ev32.Contains("LearningIntakePolicy.CoreV2CannotCrouch(e.Kind.ToString(), e.Pose, audit.BodyBlocked)"),
-        "RC171g: Core v2 decides crouchRequired from the same standing rule (lane and NavMesh path)");
+    // RC171h migration: the same standing rule now marks the crouch link (was: the crouchRequired refusal)
+    Check(ev32.Contains("LearningIntakePolicy.CoreV2CannotCrouch(e.Kind.ToString(), e.Pose, audit.BodyBlocked)") &&
+          ev32.Contains("{ e.Crouch = true; e.RequiredPose = Agent.PosturePolicy.Normalize(e.Pose); e.CrouchDetail = audit.Detail(); }"),
+        "RC171g: Core v2 decides the crouch passages from the same standing rule (lane and NavMesh path); RC171h: as crouch links");
 
     // 32.4 G2: no feature logic in FollowerTraversalTestRuntime
     string rt32 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt32.Contains("StandingBlocked") && !rt32.Contains("learning.intake.kept") && !rt32.Contains("PathBodyBlocked") && !rt32.Contains("RC171g"),
         "RC171g: no feature logic in FollowerTraversalTestRuntime");
+}
+
+// =====================================================================================================
+// 33. RC171h: the crouch gait (docs/CoreV2-Roadmap_zh-TW.md, RC171h). A crouch passage is a Walk link a standing body
+//     does not fit (the RC171g rule), published in its own area 26 and walked by the Walk executor holding a pose:
+//     crouch on the way, a gate 0.3 m before the lane start (1.5 s, no attempt), lost after 0.5 s up, 0.8 speed cap,
+//     stand again at the exit. The pose guard refuses other pose writers during the hold and gives their pose back.
+// =====================================================================================================
+{
+    // 33.1 the pose rules
+    Check(PosturePolicy.Normalize(float.NaN) == 1f && PosturePolicy.Normalize(-0.1f) == 1f && PosturePolicy.Normalize(1.2f) == 1f && PosturePolicy.Normalize(0.3f) == 0.3f &&
+          PosturePolicy.Crouched(0.6f) && !PosturePolicy.Crouched(0.61f) && !PosturePolicy.Crouched(float.NaN),
+        "RC171h: an invalid pose is standing; crouched = at most 0.6 (the legacy rule)");
+    Check(PosturePolicy.Required(true, true, 0f, false) == 0f && PosturePolicy.Required(true, true, 0.4f, false) == 0.4f &&
+          PosturePolicy.Required(true, false, 1f, true) == PosturePolicy.ForcedPose && PosturePolicy.Required(true, false, 1f, false) == 1f &&
+          PosturePolicy.Required(true, true, 1f, false) == 1f && PosturePolicy.Required(false, true, 0f, true) == 1f,
+        "RC171h: the pose of a crossing: the crouch edge's pose, else the forced test pose on a Walk; never for Drop / Vault / Climb / Jump");
+    Check(PosturePolicy.Holds(0f) && PosturePolicy.Holds(0.6f) && !PosturePolicy.Holds(1f) && !PosturePolicy.Holds(0.7f),
+        "RC171h: a hold only for a crouched pose");
+    Check(PosturePolicy.Reached(0.05f, 0f) && !PosturePolicy.Reached(0.06f, 0f) && PosturePolicy.Reached(0.4f, 0.4f) && !PosturePolicy.Reached(float.NaN, 0f),
+        "RC171h: down = PoseLevel at most the pose + 0.05 (legacy acquisition rule)");
+    Check(Math.Abs(PosturePolicy.GateAlong(1f) - 0.7f) < 1e-5f && PosturePolicy.GateAlong(0.2f) == 0f && PosturePolicy.GateAlong(float.NaN) == 0f,
+        "RC171h: the gate stands 0.3 m before the lane start (never behind the staging point)");
+    Check(PosturePolicy.Gate(true, 5f, 0.7f, 9f) == PostureGate.Go && PosturePolicy.Gate(false, 0.5f, 0.7f, 0f) == PostureGate.Go &&
+          PosturePolicy.Gate(false, 0.7f, 0.7f, 0f) == PostureGate.Wait && PosturePolicy.Gate(false, 0.9f, 0.7f, 1.49f) == PostureGate.Wait &&
+          PosturePolicy.Gate(false, 0.9f, 0.7f, 1.5f) == PostureGate.NotReached && PosturePolicy.Gate(false, float.NaN, 0.7f, 0f) == PostureGate.Wait,
+        "RC171h: the gate: down goes; short of it walks on crouching; at it waits; 1.5 s waited is postureNotReached");
+    Check(!PosturePolicy.Lost(false, 9f) && !PosturePolicy.Lost(true, 0.49f) && PosturePolicy.Lost(true, 0.5f) && !PosturePolicy.Lost(true, float.NaN),
+        "RC171h: lost = once down, 0.5 s above the pose");
+    Check(PosturePolicy.SpeedCap(float.NaN) == 0.8f && PosturePolicy.SpeedCap(0.65f) == 0.65f && PosturePolicy.SpeedCap(1f) == 0.8f,
+        "RC171h: crouched walk at most 0.8 (a lower cap, the precision gait 0.65, stays)");
+    Check(PosturePolicy.Restore(0.3f, float.NaN) == 0.3f && PosturePolicy.Restore(0.3f, 0.7f) == 0.7f && PosturePolicy.Restore(float.NaN, float.NaN) == 1f &&
+          PosturePolicy.Restore(2f, -1f) == 1f && PosturePolicy.Restore(1f, 0f) == 0f,
+        "RC171h: the restore: the pose another writer asked for during the hold, else the pose before it, else standing (a deferral, not a drop)");
+    Check(PosturePolicy.Bypass(true, 0) && !PosturePolicy.Bypass(true, 3) && !PosturePolicy.Bypass(false, 0),
+        "RC171h: a bypass = the pose lost while the guard refused nothing");
+    Check(Math.Abs(PosturePolicy.BudgetLength(4f) - 9.5f) < 1e-4f && PosturePolicy.BudgetLength(-1f) == 1.5f && PosturePolicy.BudgetLength(float.NaN) == 1.5f,
+        "RC171h: the Execute budget of a crouch walk: at 0.5 m/s plus the gate wait");
+    Check(Math.Abs(PosturePolicy.CostDuration(0f, 2f) - 2.5f) < 1e-4f && PosturePolicy.CostDuration(3f, 2f) == 3f && Math.Abs(PosturePolicy.CostDuration(1f, 2f) - 2.5f) < 1e-4f &&
+          Math.Abs(PosturePolicy.CostDuration(float.NaN, float.NaN) - 1.25f) < 1e-4f,
+        "RC171h: the link cost duration: never shorter than the walk at 0.8");
+    Check(PosturePolicy.IsNoAttempt("postureNotReached") && !PosturePolicy.IsNoAttempt("postureLost") && !PosturePolicy.IsNoAttempt(null),
+        "RC171h: postureNotReached never walked the passage (no attempt); postureLost did");
+    PosturePolicy.SweepCapsule(1.1f, 0.55f, 0.32f, 0.02f, out float cb, out float ct, out float cr);
+    Check(Math.Abs(cr - 0.28f) < 1e-4f && Math.Abs(ct - 0.8f) < 1e-4f && Math.Abs(cb - 0.58f) < 1e-4f,
+        "RC171h: the crouched sweep capsule from EFT's body (legacy QueryCapsule: radius at most 0.3 less 2 cm skin), bottom above a step");
+    PosturePolicy.SweepCapsule(float.NaN, 0.5f, 0.3f, 0.02f, out cb, out ct, out cr);
+    Check(cr == 0.3f && ct == 0.8f && Math.Abs(cb - 0.6f) < 1e-4f, "RC171h: an unreadable body: the fixed crouch capsule (top 0.8 m)");
+    PosturePolicy.SweepCapsule(0.5f, 0.25f, 0.2f, 0.02f, out cb, out ct, out cr);
+    Check(cb <= ct, "RC171h: the capsule bottom never rises above its top (a very low pose)");
+
+    // 33.2 a simulated crouch walk at 20 / 60 / 144 fps: EFT's pose follows the target by a share of the gap per frame
+    // (BotMover.method_18); the agent starts crouching on the way to the staging point. Body down before the gate, a stop
+    // only while it is not; a body that does not go down at all fails at 1.5 s, never later.
+    foreach (int fps in new[] { 20, 60, 144 })
+    {
+        float dt = 1f / fps, level = 1f, along = -1.5f, t = 0f, gateAlong = PosturePolicy.GateAlong(1f), waited = 0f, firstDown = -1f;
+        bool stopped = false, failed = false;
+        for (int i = 0; i < fps * 10 && along < 4f; i++)
+        {
+            level += (0f - level) * Math.Min(1f, 3f * dt);   // about 1 s from standing to 0.05
+            bool reached = PosturePolicy.Reached(level, 0f);
+            if (reached && firstDown < 0f) firstDown = t;
+            var g = along >= 0f ? PosturePolicy.Gate(reached, along, gateAlong, waited) : PostureGate.Go;
+            if (g == PostureGate.Wait) { stopped = true; waited += dt; }
+            else if (g == PostureGate.NotReached) { failed = true; break; }
+            else along += PosturePolicy.SpeedCap(float.NaN) * dt * 1.2f;
+            t += dt;
+        }
+        Check(!failed && firstDown > 0f && firstDown <= 1.5f && waited < PosturePolicy.ReachTimeoutSeconds,
+            "RC171h: a simulated crouch walk at " + fps + " fps goes down before the 1.5 s gate limit (stopped " + stopped + ")");
+        float w = 0f; PostureGate last = PostureGate.Go;
+        for (int i = 0; i < fps * 3; i++) { last = PosturePolicy.Gate(false, 1f, gateAlong, w); if (last != PostureGate.Wait) break; w += dt; }
+        Check(last == PostureGate.NotReached && w >= 1.5f - 1e-3f && w <= 1.5f + dt + 1e-3f,
+            "RC171h: a body that never goes down fails at the gate after 1.5 s at " + fps + " fps (no attempt)");
+    }
+
+    // 33.3 area 26 and the class mask
+    Check(BotTraversal.CoreV2.Topology.LinkRules.AreaCrouch == 26 &&
+          (BotTraversal.CoreV2.Topology.LinkRules.AllAreasMask & (1 << 26)) != 0 && (BotTraversal.CoreV2.Topology.LinkRules.AllAreasMask & (1 << 30)) != 0 &&
+          BotTraversal.CoreV2.Topology.LinkRules.AreaOf(EdgeClass.Walk, true) == 26 && BotTraversal.CoreV2.Topology.LinkRules.AreaOf(EdgeClass.Walk, false) == 30 &&
+          BotTraversal.CoreV2.Topology.LinkRules.AreaOf(EdgeClass.Drop, true) == 29,
+        "RC171h: crouch Walk links in area 26 (architecture 2.3 reserved 26 - 30); the gate mask covers it");
+    Check(BotTraversal.CoreV2.Topology.LinkRules.ClassMask(EdgeClass.Walk) == (1 | 16) && BotTraversal.CoreV2.Topology.LinkRules.ClassMask(EdgeClass.Drop) == 2 &&
+          !BotTraversal.CoreV2.Topology.LinkRules.Selectable(1, EdgeClass.Walk, true) && BotTraversal.CoreV2.Topology.LinkRules.Selectable(1 | 16, EdgeClass.Walk, true) &&
+          BotTraversal.CoreV2.Topology.LinkRules.Selectable(1, EdgeClass.Walk, false) && !BotTraversal.CoreV2.Topology.LinkRules.Selectable(16, EdgeClass.Walk, true) &&
+          BotTraversal.CoreV2.Topology.LinkRules.Selectable(2 | 16, EdgeClass.Drop, false),
+        "RC171h: a crouch link needs the Walk and the crouch bit; the Walk class mask carries both");
+    Check(BotTraversal.CoreV2.Topology.LinkRules.AreasOfClassMask(1) == (1 << 30) && BotTraversal.CoreV2.Topology.LinkRules.AreasOfClassMask(1 | 16) == ((1 << 30) | (1 << 26)) &&
+          BotTraversal.CoreV2.Topology.LinkRules.AreasOfClassMask(16) == 0 &&
+          BotTraversal.CoreV2.Topology.LinkRules.AreasOfClassMask(0xF) == ((1 << 30) | (1 << 29) | (1 << 28) | (1 << 27)),
+        "RC171h: a bot sees area 26 only when it may pick a crouch link (same rule as the selection)");
+    Check(BotTraversal.CoreV2.Topology.LinkRules.CooldownSlot(EdgeClass.Walk, true) == 4 && BotTraversal.CoreV2.Topology.LinkRules.CooldownSlot(EdgeClass.Walk, false) == 0 &&
+          BotTraversal.CoreV2.Topology.LinkRules.CooldownSlot(EdgeClass.Jump, true) == 3 && BotTraversal.CoreV2.Topology.LinkRules.CooldownSlots == 5,
+        "RC171h: a crouch failure cools down the crouch links only, not the standing Walk links");
+    Check(PublishPolicy.CostMetres(EdgeClass.Walk, true, 0f, 2f, 0, 0) > PublishPolicy.CostMetres(EdgeClass.Walk, 0f, 0, 0) &&
+          Math.Abs(PublishPolicy.CostMetres(EdgeClass.Walk, true, 0f, 2f, 0, 0) - (2.5f * 4.5f + 2f)) < 1e-3f &&
+          PublishPolicy.CostMetres(EdgeClass.Drop, true, 1f, 2f, 1, 1) == PublishPolicy.CostMetres(EdgeClass.Drop, 1f, 1, 1),
+        "RC171h: a crouch link costs the walk at 0.8 plus a bonus of 2 (between Walk and Drop); other classes unchanged");
+    Check(FailureLadder.CauseOf("postureNotReached") == FailureCause.EntryInvalid && FailureLadder.ClassOf(FailureLadder.CauseOf("postureNotReached")) == FailureClass.NoAttempt &&
+          FailureLadder.CauseOf("postureLost") == FailureCause.ExecuteStalled,
+        "RC171h: the arbiter causes: postureNotReached (no attempt, restage) and postureLost (ExecuteStalled)");
+
+    // 33.4 pins: publish, validator, guard, agent
+    string ev33 = Read("CoreV2", "Knowledge", "EdgeValidator.cs");
+    string pub33 = Read("CoreV2", "Topology", "PrivateLinkPublisher.cs");
+    string md33 = Read("CoreV2", "Agent", "MotionDriver.cs");
+    string mp33 = Read("CoreV2", "Agent", "MotionDriver.Posture.cs");
+    string ap33 = Read("CoreV2", "Agent", "AgentPosture.cs");
+    string ah33 = Read("CoreV2", "Agent", "AgentHost.cs");
+    string ar33 = Read("CoreV2", "Agent", "AgentRecovery.cs");
+    string we33 = Read("CoreV2", "Agent", "WalkExecutor.cs");
+    string pl33 = Read("BotTraversalPlugin.cs");
+    string ch33 = Read("CoreV2", "Host", "CoreV2Host.cs");
+    Check(Method(ev33, "internal static void Validate(").Contains("e.Crouch = false; e.RequiredPose = 1f; e.CrouchDetail = null;"),
+        "RC171h: every validation starts standing (a re-validated edge never keeps an old crouch mark)");
+    Check(pub33.Contains("int area = LinkRules.AreaOf(e.Class, e.Crouch);") && Regex.Matches(pub33, @"LinkRules\.Selectable\(classMask, p\.Edge\.Class, p\.Edge\.Crouch\)").Count == 2 &&
+          pub33.Contains("PublishPolicy.CostMetres(e.Class, e.Crouch, e.LearnedDuration,"),
+        "RC171h: the publisher puts crouch links in area 26 at their own cost; FindPair and Nearest pick them only with the crouch bit");
+    Check(ch33.Contains("string cls = e.Crouch ? \"CrouchWalk\" : e.Class.ToString();") && ch33.Contains("crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone }"),
+        "RC171h: link.publish counts CrouchWalk apart, and the crouch passages the plain NavMesh already connects (posture-zone candidates)");
+    string rel33 = Method(md33, "internal static void Release(in MotionLease lease, bool carryUntilConsumerWrites)");
+    Check(rel33.IndexOf("ReleasePose(lease, \"leaseReleased\");") >= 0 && rel33.IndexOf("ReleasePose(lease, \"leaseReleased\");") < rel33.IndexOf("Leases.Remove(lease.BotInstanceId);") &&
+          Method(md33, "internal static void ReleaseAll()").Contains("ReleasePoses(null, \"releaseAll\");") &&
+          Method(md33, "internal static void ReleaseAllExcept(HashSet<int> keepBotInstanceIds)").Contains("ReleasePoses(keepBotInstanceIds, \"softReset\");") &&
+          Method(md33, "internal static void Tick()").Contains("TickPoses();") && Method(md33, "internal static void ResetRaid()").Contains("ResetPoses();"),
+        "RC171h: a held pose never outlives its lease: every release path gives it back (restore 100 %)");
+    Check(Method(mp33, "private static void TickPoses()").Contains("if (!leased || dead) { PoseEnded.Add(kv.Key); continue; }") &&
+          Method(mp33, "private static float Restore(int id, PoseHold hold, string reason)").Contains("PosturePolicy.Restore(hold.Before, hold.Deferred)"),
+        "RC171h: a hold whose lease ended without a release is restored on the next tick; the restore writes the deferred pose back");
+    string ins33 = Method(mp33, "internal static void Install(Harmony harmony)");
+    Check(ins33.Contains("typeof(BotOwner), \"SetPose\"") && ins33.Contains("typeof(BotMover), \"SetPose\"") && ins33.Contains("AccessTools.PropertySetter(typeof(BotMover), \"TargetPose\")") &&
+          ins33.Contains("typeof(BotLay), \"TryLay\"") && mp33.Contains("{ priority = Priority.First }") &&
+          pl33.Contains("global::BotTraversal.CoreV2.Agent.PoseGuard.Install(new HarmonyLib.Harmony(\"bottraversal.poseguard\"));"),
+        "RC171h: the pose guard patches BotOwner.SetPose, BotMover.SetPose / TargetPose and BotLay.TryLay first, installed with the plugin");
+    string allow33 = Method(mp33, "internal static bool AllowPoseWrite(BotMover mover, float value)");
+    Check(allow33.Contains("if (poseWriting || PoseHolds.Count == 0 || mover == null) return true;") && allow33.Contains("hold.Deferred = value;") && allow33.Contains("return false;"),
+        "RC171h: with no hold the guard lets every write through; during a hold it refuses and keeps the value for the restore");
+    Check(Method(mp33, "internal static bool NotePoseLost(in MotionLease lease, float level)").Contains("CrouchHidden = true;") &&
+          ah33.Contains("internal static int CrouchOffAreas => MotionDriver.CrouchHidden || !PoseGuard.Installed ? 1 << LinkRules.AreaCrouch : 0;") &&
+          ah33.Contains("int cooling = CrouchOffAreas;") && ah33.Contains("mask |= LinkRules.CrouchClassBit;"),
+        "RC171h: a bypass (or no guard) hides area 26 from every bot and the agents stop picking crouch links");
+    string tick33 = Method(ah33, "internal void Tick(float now)");
+    Check(tick33.IndexOf("TickPostureHold(now);") >= 0 && tick33.IndexOf("TickPostureHold(now);") < tick33.IndexOf("var input = new AgentStateMachine.Input") &&
+          tick33.Contains("PostureBudget(WalkLane.WalkSpan(") && tick33.Contains("if (TickPostureGate(now, ref status, ref input)) dir = Vector3.zero;") &&
+          tick33.Contains("if (edgeClass == EdgeClass.Walk) maxWalk = PostureSpeedCap(maxWalk);") && tick33.Contains("(edgeClass == EdgeClass.Walk && postureWaiting)"),
+        "RC171h: the agent holds the pose before the state's work, gates the Walk, caps its speed and stands still while waiting");
+    Check(ah33.Contains("EndPostureHold(\"pastExit\");") && ah33.Contains("EndPostureHold(\"rejoin\");") &&
+          Method(ah33, "private void ClearCrossing()").Contains("ResetPosture();") &&
+          ah33.Contains("if (CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;") && ar33.Contains("now >= CooldownUntil[CooldownSlot]"),
+        "RC171h: the pose is given back past the exit; a crossing's posture state ends with it; crouch links cool down in their own slot");
+    Check(Method(ar33, "private void Failure(string reason, float now)").Contains("!PosturePolicy.IsNoAttempt(reason)") && ar33.Contains("posture = PostureTrace(),"),
+        "RC171h: postureNotReached is no attempt; v2.agent.failure carries the posture trace");
+    Check(Method(ap33, "private void TickPostureHold(float now)").Contains("if (State != AgentState.Approach && State != AgentState.Execute && State != AgentState.Recover) return;") &&
+          Method(ap33, "private void TickPostureHold(float now)").Contains("MotionDriver.ReleaseSprint(lease);") &&
+          Method(ap33, "private void ChoosePosture(float now)").Contains("TestBotRoster.IsTest(Bot) && ForcedCrouchOn()"),
+        "RC171h: the hold runs in Approach / Execute / Recover with sprint off; the forced mode is for test bots only");
+    Check(we33.Contains("MovementContext.CalculatePoseLevelValues(PosturePolicy.Normalize(Pose), cc.center, cc.skinWidth, false, out height, out Vector3 center);") &&
+          we33.Contains("float top = crouchCapsule ? Mathf.Max(radius + 0.35f, capTop) : 1.45f - radius;"),
+        "RC171h: a crouch walk's wall checks and lane check use the crouched body");
+    Check(pl33.Contains("\"17 以蹲姿走Walk Link\"") && Read("CoreV2", "TestTools", "TestToolsHost.cs").Contains("internal ConfigEntry<bool> CrouchWalk;"),
+        "RC171h: F12 17 crouch-walks every Walk link for test bots");
+    Check(Read("CoreV2", "Diagnostics", "DiagnosticLevels.cs").Contains("\"v2.agent.pose\", \"v2.pose.bypass\""), "RC171h: v2.agent.pose and v2.pose.bypass are summary events");
+    Check(Regex.Matches(ah33 + ap33 + ar33, @"MotionDriver\.Stop\(lease, StopIntent\.PostureChange\)").Count == 1, "RC171h: the crouch gate is the one PostureChange stop");
+
+    // 33.5 G2: no feature logic in FollowerTraversalTestRuntime
+    string rt33 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    // (the legacy FollowerCapabilityPosturePolicy is the legacy follower's own; Core v2's is CoreV2.Agent.PosturePolicy)
+    Check(!Regex.IsMatch(rt33, @"(?<!FollowerCapability)PosturePolicy") && !rt33.Contains("PoseGuard") && !rt33.Contains("HoldPose") && !rt33.Contains("RC171h"),
+        "RC171h: no feature logic in FollowerTraversalTestRuntime");
 }
 
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
@@ -3328,6 +3508,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds) + RC171c (yield past a bare legacy terminal recovery latch under Follow, Jump run-up onto a learned Walk lane, Sprint wait from facing and run-up again, far-side and sooner landings with the body walking on) + RC171d (learning intake gate on the legacy learner: crouch records that are not passages, stairs and floor the NavMesh walks; raid-start audit setting flagged WalkThroughs aside, report under Data/CoreV2, Core v2 not publishing them) + RC171e (stair DropDowns held from the legacy follower for the raid through its quarantine check, a steep NavMesh segment keeps a ledge record) + RC171f (the standing body checked along the walked lane, not the straight line) + RC171g (a crouch passage only where a standing body also hits something along the NavMesh path; kept demonstrations and kept crouch passages say why)"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds) + RC171c (yield past a bare legacy terminal recovery latch under Follow, Jump run-up onto a learned Walk lane, Sprint wait from facing and run-up again, far-side and sooner landings with the body walking on) + RC171d (learning intake gate on the legacy learner: crouch records that are not passages, stairs and floor the NavMesh walks; raid-start audit setting flagged WalkThroughs aside, report under Data/CoreV2, Core v2 not publishing them) + RC171e (stair DropDowns held from the legacy follower for the raid through its quarantine check, a steep NavMesh segment keeps a ledge record) + RC171f (the standing body checked along the walked lane, not the straight line) + RC171g (a crouch passage only where a standing body also hits something along the NavMesh path; kept demonstrations and kept crouch passages say why) + RC171h (crouch gait: pose rules, gate and lost-pose limits, simulated crouch walks at 20 - 144 fps, area 26 and the crouch class bit, cost and cooldown slot, pose guard and restore on every release path, F12 forced crouch mode)"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

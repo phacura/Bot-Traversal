@@ -1,0 +1,134 @@
+#nullable disable
+using System;
+
+namespace BotTraversal.CoreV2.Agent
+{
+    /// <summary>What the crouch entry gate tells the Walk executor this frame.</summary>
+    internal enum PostureGate { Go, Wait, NotReached }
+
+    /// <summary>
+    /// RC171h pure posture rules (docs/CoreV2-Roadmap_zh-TW.md, RC171h), offline-tested. A crouch passage is a posture
+    /// condition of the Walk executor, not another executor (the legacy FollowerCapabilityPosturePolicy: "posture is a
+    /// constraint on the existing walking capability, never another movement owner").
+    /// - Which pose: the learned RequiredPose of a crouch WalkThrough a standing body does not fit (RC171g rule), or the
+    ///   F12 forced-crouch test mode on any Walk link (test bots only). 1 = standing = no posture hold.
+    /// - The legacy numbers: crouched = PoseLevel at most 0.6, no sprint, target speed at most 0.8, wait in place until the
+    ///   body is down (FollowerTraversalPhysicalInput: PoseLevel above the request + 0.05 writes a zero input).
+    /// - New in v2: the wait is a gate 0.3 m before the lane start with a 1.5 s limit (a no-attempt failure after it), the
+    ///   pose must stay down while walking (0.5 s above it is a failure), and the hold is given back on the exit.
+    /// </summary>
+    internal static class PosturePolicy
+    {
+        internal const float Standing = 1f;
+        internal const float CrouchedPose = 0.6f;          // FollowerCapabilityPosturePolicy.Crouched
+        internal const float Tolerance = 0.05f;            // legacy: PoseLevel > pose + 0.05 still acquiring
+        internal const float MaxSpeed = 0.8f;              // legacy: targetMoveSpeed = min(.., 0.8) while crouched
+        internal const float GateMetres = 0.3f;            // the body is down before it is this close to the lane start
+        internal const float ReachTimeoutSeconds = 1.5f;   // waited at the gate this long: postureNotReached (no attempt)
+        internal const float LostSeconds = 0.5f;           // above the pose this long while walking: postureLost
+        internal const float ForcedPose = 0f;              // the F12 forced-crouch mode (every learned crouch record has 0)
+        // Execute time budget: AgentStateMachine reads CorridorLength as seconds at 1 m/s; a crouch walk is slower
+        internal const float BudgetSpeed = 0.5f;
+        // Link cost: a crouch link is walked at MaxSpeed, plus a class bonus between Walk (1) and Drop (3)
+        internal const float CostBonus = 2f;
+
+        internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+
+        /// <summary>An invalid pose is standing (FollowerCapabilityPosturePolicy.Normalize).</summary>
+        internal static float Normalize(float pose) => !Finite(pose) || pose < 0f || pose > 1f ? Standing : pose;
+
+        internal static bool Crouched(float pose) => Normalize(pose) <= CrouchedPose;
+
+        /// <summary>
+        /// The pose this crossing holds: the edge's crouch pose, or the forced test pose on a Walk link; Standing (no
+        /// hold) for anything else. Only the Walk class has a posture (Drop / Vault / Climb / Jump never crouch).
+        /// </summary>
+        internal static float Required(bool walkClass, bool edgeCrouch, float edgePose, bool forcedCrouch)
+        {
+            if (!walkClass) return Standing;
+            if (edgeCrouch && Crouched(edgePose)) return Normalize(edgePose);
+            if (forcedCrouch) return ForcedPose;
+            return Standing;
+        }
+
+        internal static bool Holds(float required) => Crouched(required);
+
+        /// <summary>The body is down: PoseLevel at most the request + 0.05.</summary>
+        internal static bool Reached(float level, float required) => Finite(level) && level <= Normalize(required) + Tolerance;
+
+        /// <summary>Lane arc (from the staging point) where the gate stands: 0.3 m before the lane's start.</summary>
+        internal static float GateAlong(float stagingToLaneStart) => Math.Max(0f, (Finite(stagingToLaneStart) ? stagingToLaneStart : 0f) - GateMetres);
+
+        /// <summary>
+        /// The crouch entry gate. Down: go. Not down and short of the gate: walk on (crouching on the way). Not down at the
+        /// gate: wait (a stop with StopIntent.PostureChange) until ReachTimeoutSeconds, then postureNotReached.
+        /// </summary>
+        internal static PostureGate Gate(bool reached, float along, float gateAlong, float waitedSeconds)
+        {
+            if (reached) return PostureGate.Go;
+            if (Finite(along) && along < gateAlong) return PostureGate.Go;
+            return Finite(waitedSeconds) && waitedSeconds >= ReachTimeoutSeconds ? PostureGate.NotReached : PostureGate.Wait;
+        }
+
+        /// <summary>Lost while walking: once down, above the pose for LostSeconds.</summary>
+        internal static bool Lost(bool everReached, float aboveSeconds) => everReached && Finite(aboveSeconds) && aboveSeconds >= LostSeconds;
+
+        /// <summary>The walk speed cap while the hold is on (EFT move speed 0..1); NaN (no cap) stays MaxSpeed.</summary>
+        internal static float SpeedCap(float otherCap) => Finite(otherCap) ? Math.Min(otherCap, MaxSpeed) : MaxSpeed;
+
+        /// <summary>The body may stand again: the walk is past the exit (Exit / Rejoin), or nothing holds the crossing.</summary>
+        internal static bool Release(bool pastExit, bool crossingHeld) => pastExit || !crossingHeld;
+
+        /// <summary>
+        /// What the guard gives back when the hold ends: the last pose another writer asked for during the hold, else
+        /// the pose before the hold, else standing. EFT itself keeps the body down under a ceiling (MovementContext
+        /// .SetPoseLevel refuses a level CanStandAt says no to), so no overhead check is needed here.
+        /// </summary>
+        internal static float Restore(float before, float deferred)
+        {
+            if (Finite(deferred) && deferred >= 0f && deferred <= 1f) return deferred;
+            if (Finite(before) && before >= 0f && before <= 1f) return before;
+            return Standing;
+        }
+
+        /// <summary>A bypass: the pose rose although the guard refused nothing (someone wrote the body, not BotMover).</summary>
+        internal static bool Bypass(bool lost, int guardRefusalsDuringHold) => lost && guardRefusalsDuringHold == 0;
+
+        /// <summary>Execute budget input (CorridorLength, read as seconds at 1 m/s) for a crouch walk: slower, plus the gate wait.</summary>
+        internal static float BudgetLength(float corridorLength) =>
+            (Finite(corridorLength) && corridorLength > 0f ? corridorLength : 0f) / BudgetSpeed + ReachTimeoutSeconds;
+
+        /// <summary>Learned duration for the link cost when the record has none: the walk at MaxSpeed.</summary>
+        internal static float CostDuration(float learned, float planarLength)
+        {
+            float walk = (Finite(planarLength) && planarLength > 0f ? planarLength : 1f) / MaxSpeed;
+            return Finite(learned) && learned > 0f ? Math.Max(learned, walk) : walk;
+        }
+
+        // The crouched sweep capsule when EFT's own cannot be read (a crouched body is about 1.1 m)
+        internal const float FallbackCapsuleTop = 0.8f, FallbackCapsuleRadius = 0.3f, StepClearance = 0.3f;
+
+        /// <summary>
+        /// The crouched body for the Walk executor's sweeps (heights above the feet): EFT's crouched capsule (the legacy
+        /// FollowerCapabilityPosturePolicy.QueryCapsule of height / centre / radius / skin), its bottom raised to clear a
+        /// step (radius + 0.3, as the standing sweep) but never above its top. Unreadable values: the fixed crouch capsule.
+        /// </summary>
+        internal static void SweepCapsule(float height, float centerY, float bodyRadius, float skin, out float bottom, out float top, out float radius)
+        {
+            bool ok = Finite(height) && Finite(centerY) && Finite(bodyRadius) && Finite(skin) && height >= 0.2f && height <= 3f &&
+                      bodyRadius >= 0.05f && bodyRadius <= height * 0.5f && skin >= 0f && skin <= 0.5f;
+            if (ok)
+            {
+                radius = Math.Max(0.03f, Math.Min(0.30f, bodyRadius) - Math.Min(0.02f, skin));
+                top = centerY + height * 0.5f - Math.Min(0.30f, bodyRadius);
+                ok = top > radius && top < 2f;
+            }
+            else { radius = 0f; top = 0f; }
+            if (!ok) { radius = FallbackCapsuleRadius; top = FallbackCapsuleTop; }
+            bottom = Math.Min(top, radius + StepClearance);
+        }
+
+        /// <summary>Crouch failures that never started the walk (no attempt: the arbiter restages).</summary>
+        internal static bool IsNoAttempt(string reason) => reason == "postureNotReached";
+    }
+}

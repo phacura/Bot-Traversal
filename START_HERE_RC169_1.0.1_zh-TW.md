@@ -1,14 +1,59 @@
-# Bot Traversal 1.0.1 / RC171g：只有站著真的過不去才算蹲姿通道（含 RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC171h：Core v2 測試 Bot 的蹲姿步態（含 RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171g 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171h 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
 
-## 下一版：RC171h 蹲姿步態（規劃完成，還沒實作）
+## RC171h：Core v2 測試 Bot 的蹲姿步態（依路線圖「RC171h」一節實作）
 
+**背景**
 - RC171g 的實機（`20261116-195646-897-bigmap-g2`）確認：隊友整局沒有蹲下，舊版 301 被擱置，`KeptCrouchPassages` 是 0，沒有發現新的問題。
-- 蹲姿給所有 Bot 使用的規劃寫在 `docs/CoreV2-Roadmap_zh-TW.md` 的「RC171h」一節，RC172、RC173 也各補了一段。架構文件 2.3、第 4 節、7.3 同步更新。
-- 順序：RC171h（測試 Bot）→ RC172（PIT 隊友）→ RC173（一般 Bot、SAIN、ORBIT）。
-- RC171h 要驗收真的蹲姿通道，需要你示範至少一處**站著過不去**的通道。示範後 `Data/CoreV2/bigmap.learningaudit.json` 的 `KeptCrouchPassages` 會列出它。找不到也可以先做，改用 F12 的強制蹲姿模式驗收。
-- 實作模型：Opus 5.5／high。
+- 之前 Core v2 遇到「站著過不去」的通道一律不發佈（`crouchRequired`），只有舊版 PIT 隊友會蹲。PIT 隊友切到 Core v2（RC172）之前，Core v2 要先會蹲，否則切換後會少一種能力。
+
+**這版做了什麼**
+- **蹲姿 link：** 站著過不去的蹲姿 WalkThrough 不再擋下，改發佈成蹲姿 link，放在 NavMesh area 26（Walk 30、Drop 29、Vault／Climb 28、Jump 27 不變）。
+  - 只有 F12 測試 Bot 看得到，而且只在牠的 Agent 會接手時才看得到。
+  - 成本比一般 Walk 高（以 0.8 速度計時，再加 2），只有真的省路時才會走。
+- **蹲著走：** Walk 執行器多了姿勢條件（照舊核心的規則）：
+  - 往入口走（Approach）時就開始蹲，關掉衝刺；
+  - 入口前 0.3 m 有一道閘門：身體還沒蹲到位就停下來等，最多 1.5 秒；超過算 `postureNotReached`（沒有嘗試，仲裁者重新排位）；
+  - 走的時候速度最多 0.8；蹲到位以後姿勢升高超過 0.5 秒算 `postureLost`；
+  - 牆壁檢查和車道檢查改用蹲下的身體大小；
+  - 走過出口就站起來。
+- **姿勢守衛：** 蹲著的期間，其他模組（SAIN、ORBIT、PIT、EFT 自己）想改姿勢都會被擋下，值先記著；結束時寫回最後一次要求的姿勢（沒有就回到接手前的姿勢）。所以是延後，不是丟掉。
+  - EFT 不會讓身體在低矮處站起來，所以恢復時不會撞頭。
+  - 任何離開方式（正常通過、失敗繞路、重置、例外）都會恢復姿勢。
+  - 如果姿勢在守衛沒擋任何東西的情況下被改掉（有人繞過守衛），本局所有 Bot 都看不到蹲姿 link，並記錄 `v2.pose.bypass`。
+- **F12 新選項 `17 以蹲姿走Walk Link`：** 打開後，測試 Bot 走**每一條** Walk link 都用蹲姿步態。目前還沒有真的蹲姿通道，用這個驗收。
+- **記錄：**
+  - `v2.agent.pose`：hold（開始蹲）、reached（蹲到位，花了幾秒）、notReached、lost、restored（恢復成多少、擋下幾次）；
+  - `v2.pose.bypass`；
+  - `v2.agent.crossing／result／failure` 多一個 `posture` 欄位；`v2.agent.summary` 多一個 `posture` 區塊；
+  - `link.publish` 的 `byClass` 會有 `CrouchWalk`，另外列出沒發佈的蹲姿通道數和「平面 NavMesh 已經連通」的數量；
+  - 分析報告新增「RC171h: crouch gait」一節，直接列出驗收數字。
+
+**離線驗證**
+- RC169 QA 第 33 節（共 976 項），涵蓋：
+  - 姿勢規則的每個邊界（蹲到位、閘門、1.5 秒、0.5 秒、速度上限、恢復的優先順序、繞過判定）；
+  - 20、60、144 fps 的模擬蹲走；
+  - area 26 與類別遮罩、成本、冷卻；
+  - 守衛的 patch、每一條釋放路徑都會恢復姿勢；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- 遷移的舊檢查（都有註解）：零輸入原因從 2 種變 3 種（多了蹲姿閘門）、`ExecutorAreasMask` 多 area 26、`HintClassMask` 0xF → 0x1F、Core v2 不再用 `crouchRequired` 擋下蹲姿通道。沒有刪除任何檢查。
+- 離線測試沒有 Unity 物理，EFT 實際蹲下的速度要看實機。
+
+**還沒做**
+- PIT 隊友仍由舊核心蹲（RC172 才切換）。
+- SAIN、ORBIT 轉接器的姿勢檢查、公開 API `IsPostureHeld`（RC173）。
+- 姿勢區（平面 NavMesh 已經連通的蹲姿通道）只計數。
+- 學習檔的永久清理建議清單、連鎖動作、被困偵測 `v2.stranded`。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC171h-SPT416`，而且沒有 `[BT][PoseGuard] patch ... failed／missing`。
+2. F12：`07 Core v2 範圍` 設 TestBotsOnly，打開 `01 啟用測試工具` 和 `17 以蹲姿走Walk Link`。
+3. 在一條 Walk link（WalkThrough）入口前幾公尺產生測試 Bot（Num7），目標設在出口後面（Num8）。
+   - 預期：Bot 往入口走時蹲下，到入口通常已經蹲好；蹲著走過去；過了出口站起來，接著照原路走。
+   - 也可以用逐條測試（Num6，`16` 填 `walk` 或編號），一次跑多條。
+4. 驗收（看分析報告的 RC171h 一節）：強制蹲姿通過 ≥ 20 次、蹲到位 p90 ≤ 1.0 秒、恢復 100%、`lost` 0、`bypasses` 0；Walk、Drop、Vault／Climb、Jump 的逐條結果不比 RC171g 差。
+5. 如果你示範了一處真的站著過不去的通道：`Data/CoreV2/bigmap.learningaudit.json` 的 `KeptCrouchPassages` 會列出它，`link.publish.byClass.CrouchWalk` 會是 1 以上。關掉 `17`，用逐條測試填它的編號跑 ≥ 10 次。
 
 ## RC171g：只有站著真的過不去才算蹲姿通道（分析 `20261116-165636-018-bigmap-g2`）
 
@@ -55,7 +100,7 @@
 - 沒有遷移或刪除任何舊檢查。
 
 **還沒做**
-- 蹲姿目前只有舊版 PIT 隊友會做。Core v2 沒有蹲姿步態，需要蹲的通道一律不發佈，路線圖 RC172～RC176 也沒有這一項。
+- 蹲姿目前只有舊版 PIT 隊友會做。Core v2 沒有蹲姿步態，需要蹲的通道一律不發佈，路線圖 RC172～RC176 也沒有這一項。（RC171h 已補上測試 Bot 的蹲姿步態。）
 - 學習檔的永久清理建議清單、連鎖動作、被困偵測 `v2.stranded`（同 RC171f）。
 
 **測試方式**
