@@ -1,6 +1,83 @@
-# Bot Traversal 1.0.1 / RC171c：隊友讓路、斜坡助跑、跳過水管、落地後繼續走（含 RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC171d：學習資料把關與自動清理（含 RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171c 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171d 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC171d：學習資料把關與自動清理（分析 `20261116-135548-397-bigmap-g2`）
+
+**上一局（RC171c）的結果**
+- Jump：12/12 成功（100%）。#89 三次都從 #197 的坡上（4.0 m）開始助跑；落在另一側 1 次、高起平台 4 次、不穩落地 0 次。
+- 逐條測試 4/4 通過。
+- 沒有任何一次因為 legacyRecovery 而不讓路。
+- 舊版隊友唯一的失敗：Chris 在 605 秒和 611 秒卡在 WalkThrough #298。
+
+**學習資料裡不該學的東西**
+1. **蹲下的 WalkThrough：**
+   - 舊版錄製端只要你蹲著移動，就直接把那一段當成 WalkThrough 候選，完全不檢查 NavMesh 能不能走。
+   - 這局學到的 #298：在房間裡蹲著移動 0.44 m，NavMesh 路徑本來就是 0.44 m。539 秒學到，Chris 605 秒和 611 秒都卡在它上面。
+   - 另一筆：蹲著從樓梯走下去 5.2 m，樓梯每一段 NavMesh 都通。
+   - 學習檔裡共有 17 筆蹲姿 WalkThrough（#204～#213、#216～#221 和 #298）：
+     - 10 筆示範速度不到 0.3 m/s（0.00～0.29），就是蹲著站在原地；
+     - 1 筆只有 0.44 m；
+     - 另外 6 筆（0.4～0.8 m/s）要看現場 NavMesh 與頭頂空間才能判斷，交給遊戲內的檢查。
+   - 隊友走這些 link 時會照著蹲下，這就是「莫名其妙的 Crouch」。
+2. **樓梯被學成 DropDown：**
+   - 跑下樓梯時腳會短暫離地，錄製端就記成 DropDown。
+   - 例如 (606, -126) 的 #66、#68、#69：在 0.54～0.61 m 的距離裡下降 0.58～0.67 m，Sprint。RC171b 時 Chris 就卡在這個樓梯。
+   - 舊版本身已經擋掉不少（這局 `playerNaturalDropDownRejected` 53 次），但還是有漏網的。
+   - (-6, 0.7, 10) 一帶 1.1～1.27 m 的 DropDown 是真的台階邊緣，保留。
+
+**修正（三層，都不改 `Data/Learning` 的檔案）**
+1. **錄製閘門（不再學到）：**
+   - 舊版學習的唯一入口 `RememberLearnedTraversalEdge` 前面加了一道 Harmony 檢查，新學和更新的紀錄都會經過。
+   - 只檢查 WalkThrough 和 DropDown（Vault／Climb／Jump 是 NavMesh 做不到的動作，照常學）。
+   - 拒絕的情況：
+     - `crouchNotMoving`：蹲姿、示範速度低於 0.3 m/s；
+     - `crouchTooShort`：蹲姿、不到 0.6 m；
+     - `crouchNotNeeded`：蹲姿，但站著的身體塞得進去，而且 NavMesh 本來就走得到；
+     - `navMeshWalks`：站姿的 WalkThrough／DropDown，站著的身體塞得進去，而且一般 NavMesh（藏起 BT 自己的 link）路徑完整、長度不超過「平面距離 × 1.6 ＋ 高低差 ＋ 0.5 m」，也就是樓梯和一般地板。
+   - 一定保留的情況：端點不在 NavMesh 上（0.6 m 內、高低差 0.4 m 內，台階頂不會被投影到下面的地板）、路徑不完整或要繞遠路、站著會撞到東西（例如要蹲著鑽過的低矮通道）。
+   - 判斷規則在 `LearningIntakePolicy`（純函式，離線測試），量測在 `LearningAudit`。
+2. **每局自動清理已經學到的：**
+   - 進場 3 秒後，把學習檔裡所有 WalkThrough／DropDown 用同一套規則檢查一次（每格 6 筆）。
+   - 被判定的 WalkThrough：這局交給舊版自己的「本局否決」清單（runtime-only，從不存檔），隊友這局不會再走、也不會再蹲。
+   - 被判定的 DropDown：舊版沒有對應的機制，只列在報告裡。
+   - 清單寫到 `Data/CoreV2/bigmap.learningaudit.json`（每筆有 link 編號、舊版 id、原因、量測細節和座標）。
+3. **Core v2 不發佈：**
+   - 被判定的紀錄，驗證結果是 `learningAudit`。
+   - 保留下來但站著塞不進去的蹲姿通道，驗證結果是 `crouchRequired`。Core v2 沒有蹲姿步態，這種只交給舊版隊友。
+
+**為什麼不直接刪檔**
+- 學習檔是唯讀的（舊版可能還在寫）。永久壓縮之後再做：先看幾局 `learningaudit.json` 確認沒有誤判。
+
+**記錄**
+- `learning.intake.refused`：每一筆被拒絕的示範（種類、原因、量測、座標、這局第幾筆）。
+- `learning.audit`：進場檢查的結果（檢查幾筆、判定幾筆、各原因數量、這局擱置的 WalkThrough 數、DropDown 數、報告路徑、前 80 筆清單）。
+- 分析報告新增「RC171d」一節：拒絕學習的示範、進場檢查結果、Core v2 沒發佈的紀錄。不論有沒有用測試 Bot 都會出現。
+
+**離線驗證**
+- RC169 QA 第 29 節（共 903 項），涵蓋：
+  - 蹲姿判定、只檢查 WalkThrough／DropDown；
+  - NavMesh 路徑長度規則的每個邊界；
+  - #298、樓梯蹲走、示範速度 0.02 m/s、低矮通道、沒有步態資料的紀錄；
+  - (606, -126) 的樓梯 DropDown、真的台階邊緣（要繞遠路、沒有路徑、台階頂不在 NavMesh 上、身體會撞到邊緣）；
+  - 站著的身體檢查次數；
+  - 閘門裝在學習入口、出錯時保留紀錄、清理不刪不停用不存檔、報告只寫到 `Data/CoreV2`、Core v2 驗證順序、`FollowerTraversalTestRuntime` 沒有功能邏輯。
+- 沒有遷移或刪除任何既有檢查。
+
+**這版還沒做（下一版）**
+- 學習檔的永久壓縮（確認幾局沒有誤判之後）。
+- 舊版 DropDown 的本局擱置（目前只列在報告裡）。
+- 連鎖動作：上一條 link 走完直接接 Jump 的助跑，不用先停下。
+- 被困偵測 `v2.stranded`，以及「被困一次就隔離那一條 link」。
+- 路線檢查強制化（前方有實體就不嘗試）。
+- 一般 Bot 的 Jump 開關。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC171d-SPT416`，而且沒有 `RC171d learning intake gate not installed`。
+2. 進場後打開 `Data/CoreV2/bigmap.learningaudit.json`，看被判定的紀錄是不是真的不該學（蹲姿原地、樓梯）。如果有真的台階或通道被誤判，告訴我它的 link 編號。
+3. 帶隊友走到 #298 那個房間（622, 1.4, -126）附近和 (606, -126) 的樓梯，看隊友還會不會蹲下或卡住。
+4. 自己試著蹲著走幾步、跑下樓梯：這些不應該再被學到（log 裡會有 `learning.intake.refused`）。真的台階往下跳、真的要蹲著鑽的通道還是要學得到。
+5. 把 `LogOutput.log` 和這局的 jsonl 傳回來。
 
 ## RC171c：隊友讓路、斜坡助跑、跳過水管、落地後繼續走（分析 `20261116-122626-891-bigmap-g2`）
 

@@ -41,6 +41,11 @@ namespace BotTraversal.CoreV2.Knowledge
         public List<V3> Lane;       // RC169f: Walk class: entry, the recorded lane points, exit (WalkLane.Build); null otherwise
         public VaultData Vault;     // RC170: VaultClimb class: what the native action needs (null when the record has none)
         public JumpData Jump;       // RC171: Jump class: the takeoff and landing points and the demonstrated gait (null when the record has none)
+        // RC171d learning audit inputs (LearningIntakePolicy): the demonstrated pose (WalkThrough only, 1 = standing),
+        // gait and speed, and the raw demonstrated ends (NaN when missing; the audit then uses Entry / Exit)
+        public float Pose = 1f, ApproachSpeed = float.NaN;
+        public string ApproachMode;
+        public V3 RawStart = new V3(float.NaN, float.NaN, float.NaN), RawEnd = new V3(float.NaN, float.NaN, float.NaN);
 
         // RC170e learning hygiene (LearningHygiene): what the record says about itself and what the evidence says
         public V3 Approach = new V3(float.NaN, float.NaN, float.NaN);
@@ -148,6 +153,7 @@ namespace BotTraversal.CoreV2.Knowledge
                     Jump = JumpOf(link, kind),   // RC171
                     Approach = approach, PlayerValidated = MiniJson.Bool(link, "PlayerValidated", true), ObstacleName = ObstacleNameOf(link)   // RC170e
                 });
+                ReadMotion(result.Edges[result.Edges.Count - 1], link);   // RC171d
                 if (WalkLane.HasShape(result.Edges[result.Edges.Count - 1].Lane)) result.ImportedLanes++;
                 if (result.Edges[result.Edges.Count - 1].Vault != null) result.ImportedVaults++;
                 if (result.Edges[result.Edges.Count - 1].Jump != null) result.ImportedJumps++;   // RC171
@@ -183,6 +189,7 @@ namespace BotTraversal.CoreV2.Knowledge
                     Lane = LaneOf(link, kind, entry, exit),
                     Approach = approach, PlayerValidated = MiniJson.Bool(link, "PlayerValidated", true), ObstacleName = ObstacleNameOf(link)   // RC170e
                 });
+                ReadMotion(result.Edges[result.Edges.Count - 1], link);   // RC171d
                 if (WalkLane.HasShape(result.Edges[result.Edges.Count - 1].Lane)) result.ImportedLanes++;
                 result.Imported++;
                 result.ImportedRawEndpoints++;
@@ -242,6 +249,20 @@ namespace BotTraversal.CoreV2.Knowledge
                 ApproachMode = mode == "Sprint" ? "Sprint" : "Run",   // a Walk or missing gait jumps from Run (EFT needs Run or Sprint)
                 ApproachSpeed = (float)MiniJson.Num(link, "ApproachSpeed", 0.0)
             };
+        }
+
+        /// <summary>
+        /// RC171d: what the learning audit reads of a record: RequiredPose (WalkThrough only; an invalid pose is standing,
+        /// FollowerCapabilityPosturePolicy.Normalize), ApproachMode, ApproachSpeed and the raw ends.
+        /// </summary>
+        internal static void ReadMotion(TraversalEdge e, object link)
+        {
+            float pose = (float)MiniJson.Num(link, "RequiredPose", 1.0);
+            e.Pose = e.Kind == EdgeKind.WalkThrough && !float.IsNaN(pose) && !float.IsInfinity(pose) && pose >= 0f && pose <= 1f ? pose : 1f;
+            e.ApproachMode = MiniJson.Str(link, "ApproachMode");
+            e.ApproachSpeed = (float)MiniJson.Num(link, "ApproachSpeed");
+            e.RawStart = Vec(MiniJson.Obj(link, "RawStart"));
+            e.RawEnd = Vec(MiniJson.Obj(link, "RawEnd"));
         }
 
         /// <summary>RC170e: the recorded obstacle's name (ObstacleFingerprint.Name), or null.</summary>

@@ -1,0 +1,248 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.AI;
+using BotTraversal.CoreV2.Diagnostics;
+using BotTraversal.CoreV2.Topology;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Knowledge
+{
+    /// <summary>RC171d: what the audit measured for one WalkThrough / DropDown demonstration.</summary>
+    internal struct AuditResult
+    {
+        public string Verdict;            // null: keep (LearningIntakePolicy.Verdict)
+        public bool Crouched, Sampled, Complete, BodyBlocked;
+        public float Planar, Dy, PathLength;
+
+        internal string Detail() => string.Format(CultureInfo.InvariantCulture, "planar {0:0.00} m, dy {1:0.00}, path {2}, body {3}{4}",
+            Planar, Dy, !Sampled ? "notSampled" : Complete ? PathLength.ToString("0.00", CultureInfo.InvariantCulture) + " m" : "incomplete",
+            BodyBlocked ? "blocked" : "clear", Crouched ? ", crouched" : "");
+    }
+
+    /// <summary>RC171d: one legacy record in the raid-start audit.</summary>
+    internal sealed class AuditRecord
+    {
+        public int LegacyId;
+        public string Key, Kind, Mode;
+        public Vector3 Start, End;
+        public float Pose = 1f, Speed = float.NaN;
+        public int NativeSuccesses;
+        public AuditResult Result;
+    }
+
+    /// <summary>
+    /// RC171d learning audit (LearningIntakePolicy decides; this measures). Three uses:
+    /// 1. the intake gate: Runtime.LearningIntakePrefix (a Harmony prefix on the legacy learner's
+    ///    RememberLearnedTraversalEdge) asks Judge before a WalkThrough / DropDown demonstration is learned;
+    /// 2. the raid-start audit of the legacy records already learned: WalkThroughs that teach nothing are set aside for
+    ///    this raid through the legacy follower's own runtime-only disproof set (never written to Data/Learning);
+    /// 3. Core v2's validator: such records are not published (EdgeValidator, reason learningAudit).
+    /// The audit list is written to Data/CoreV2/{map}.learningaudit.json (Data/Learning stays read only).
+    /// </summary>
+    internal static class LearningAudit
+    {
+        internal const string Folder = "CoreV2", Suffix = ".learningaudit.json";
+        internal const int PerFrame = 6;
+        internal const float StartDelaySeconds = 3f;
+        private static readonly NavMeshPath Path = new NavMeshPath();
+        private static readonly List<AuditRecord> Records = new List<AuditRecord>();
+        private static readonly List<int> SetAside = new List<int>();
+        private static string map;
+        private static float startAfter;
+        private static int cursor;
+        private static bool started, finished;
+
+        // intake gate counters (this raid)
+        internal static int IntakeChecked, IntakeRefused;
+        internal static readonly Dictionary<string, int> IntakeReasons = new Dictionary<string, int>(StringComparer.Ordinal);
+        // raid-start audit results
+        internal static int Audited, Flagged, WalkThroughsSetAside, DropDownsFlagged;
+        internal static readonly Dictionary<string, int> AuditReasons = new Dictionary<string, int>(StringComparer.Ordinal);
+        internal static bool Finished => finished;
+
+        /// <summary>Measure one demonstration (main thread; NavMesh and physics of the loaded map).</summary>
+        internal static AuditResult Judge(string kind, Vector3 start, Vector3 end, float pose, string mode, float speed)
+        {
+            float dx = end.x - start.x, dz = end.z - start.z;
+            var r = new AuditResult
+            {
+                Crouched = LearningIntakePolicy.IsWalk(kind) && LearningIntakePolicy.Crouched(pose),
+                Planar = Mathf.Sqrt(dx * dx + dz * dz), Dy = end.y - start.y, PathLength = float.PositiveInfinity
+            };
+            if (!LearningIntakePolicy.Audited(kind)) return r;
+            int mask = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+            r.Sampled = SampleNear(start, mask, out Vector3 a) & SampleNear(end, mask, out Vector3 b);
+            if (r.Sampled)
+            {
+                using (NavQueryObserver.Scope(0))
+                {
+                    r.Complete = NavMesh.CalculatePath(a, b, mask, Path) && Path.status == NavMeshPathStatus.PathComplete;
+                    if (r.Complete)
+                    {
+                        float length = 0f;
+                        var c = Path.corners;
+                        for (int i = 1; i < c.Length; i++) length += Vector3.Distance(c[i - 1], c[i]);
+                        r.PathLength = length;
+                    }
+                }
+            }
+            r.BodyBlocked = BodyBlocked(start, end);
+            r.Verdict = LearningIntakePolicy.Verdict(kind, pose, mode, speed, r.Planar, r.Dy, r.Sampled, r.Complete, r.PathLength, r.BodyBlocked);
+            return r;
+        }
+
+        /// <summary>The plain NavMesh at the point: within 0.6 m and 0.4 m of height (a ledge top never snaps to the floor below).</summary>
+        private static bool SampleNear(Vector3 p, int mask, out Vector3 hit)
+        {
+            hit = p;
+            if (!NavMesh.SamplePosition(p, out NavMeshHit h, LearningIntakePolicy.SampleRadius, mask)) return false;
+            if (Mathf.Abs(h.position.y - p.y) > LearningIntakePolicy.SampleMaxDy) return false;
+            hit = h.position;
+            return true;
+        }
+
+        /// <summary>Does a standing body hit the world (HighPolyWithTerrain) anywhere along the straight line?</summary>
+        private static bool BodyBlocked(Vector3 a, Vector3 b)
+        {
+            int mask = LayersMaskController.HighPolyWithTerrainMask;
+            int n = LearningIntakePolicy.BodySamples(Vector3.Distance(a, b));
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 p = n == 1 ? a : Vector3.Lerp(a, b, i / (float)(n - 1));
+                if (Physics.CheckCapsule(p + Vector3.up * LearningIntakePolicy.BodyBottom, p + Vector3.up * LearningIntakePolicy.BodyTop,
+                                         LearningIntakePolicy.BodyRadius, mask, QueryTriggerInteraction.Ignore))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The intake gate's book (Runtime.LearningIntakePrefix).</summary>
+        internal static void NoteIntake(string verdict)
+        {
+            IntakeChecked++;
+            if (verdict == null) return;
+            IntakeRefused++;
+            IntakeReasons.TryGetValue(verdict, out int n);
+            IntakeReasons[verdict] = n + 1;
+        }
+
+        // ---------------- raid-start audit of the legacy records ----------------
+
+        internal static void ResetRaid(string mapId, float now)
+        {
+            map = mapId;
+            startAfter = now + StartDelaySeconds;
+            cursor = 0;
+            started = finished = false;
+            Records.Clear();
+            SetAside.Clear();
+            IntakeChecked = IntakeRefused = 0;
+            IntakeReasons.Clear();
+            Audited = Flagged = WalkThroughsSetAside = DropDownsFlagged = 0;
+            AuditReasons.Clear();
+        }
+
+        /// <summary>A few records per frame once the legacy learner has loaded its records (3 s after the raid start).</summary>
+        internal static void Tick(float now)
+        {
+            if (finished || map == null || now < startAfter) return;
+            try
+            {
+                if (!started)
+                {
+                    Runtime.SnapshotLearningAuditRecords(Records);
+                    started = true;
+                }
+                for (int n = 0; n < PerFrame && cursor < Records.Count; n++)
+                {
+                    AuditRecord r = Records[cursor++];
+                    r.Result = Judge(r.Kind, r.Start, r.End, r.Pose, r.Mode, r.Speed);
+                }
+                if (cursor >= Records.Count) Finish();
+            }
+            catch (Exception ex)
+            {
+                finished = true;
+                Core.Logger.LogWarning("[BT] learning audit failed: " + ex.Message);
+                Runtime.WriteDiagnosticsV2Event("learning.audit", null, new { map, error = ex.GetType().Name + ": " + ex.Message });
+            }
+        }
+
+        private static void Finish()
+        {
+            finished = true;
+            Audited = Records.Count;
+            foreach (AuditRecord r in Records)
+            {
+                string v = r.Result.Verdict;
+                if (v == null) continue;
+                Flagged++;
+                AuditReasons.TryGetValue(v, out int n);
+                AuditReasons[v] = n + 1;
+                if (LearningIntakePolicy.IsWalk(r.Kind)) SetAside.Add(r.LegacyId);
+                else DropDownsFlagged++;
+            }
+            WalkThroughsSetAside = Runtime.SetAsideLearnedWalkThroughs(SetAside);
+            var list = new List<object>();
+            foreach (AuditRecord r in Records)
+            {
+                if (r.Result.Verdict == null || list.Count >= 80) continue;
+                list.Add(new
+                {
+                    link = LinkOf(r.Key), legacyId = r.LegacyId, kind = r.Kind, verdict = r.Result.Verdict, natives = r.NativeSuccesses,
+                    detail = r.Result.Detail(), start = new { x = Math.Round(r.Start.x, 2), y = Math.Round(r.Start.y, 2), z = Math.Round(r.Start.z, 2) }
+                });
+            }
+            Runtime.WriteDiagnosticsV2Event("learning.audit", null, new
+            {
+                map, audited = Audited, flagged = Flagged, reasons = AuditReasons, walkThroughsSetAside = WalkThroughsSetAside,
+                dropDownsFlagged = DropDownsFlagged, legacyFilesTouched = false, report = Folder + "/" + map + Suffix, records = list
+            });
+            WriteReport();
+        }
+
+        /// <summary>The Core v2 link number of a record (the number the F12 tool and the reports use), or -1.</summary>
+        private static int LinkOf(string key) => Host.CoreV2Host.LinkIdOfKey(key);
+
+        private static void WriteReport()
+        {
+            try
+            {
+                string dir = System.IO.Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, Folder);
+                Directory.CreateDirectory(dir);
+                var sb = new StringBuilder();
+                sb.Append("{\n  \"Release\": \"").Append(DiagnosticsSession.ReleaseMarker).Append("\",\n  \"Map\": \"").Append(map)
+                  .Append("\",\n  \"Note\": \"RC171d learning audit. Data/Learning is not modified: flagged WalkThroughs are set aside for the legacy follower each raid, flagged records are not published by Core v2.\",\n");
+                sb.Append("  \"Audited\": ").Append(Audited).Append(",\n  \"Flagged\": ").Append(Flagged)
+                  .Append(",\n  \"WalkThroughsSetAside\": ").Append(WalkThroughsSetAside).Append(",\n  \"Records\": [");
+                bool first = true;
+                foreach (AuditRecord r in Records)
+                {
+                    if (r.Result.Verdict == null) continue;
+                    sb.Append(first ? "\n" : ",\n");
+                    first = false;
+                    sb.Append("    {\"Link\": ").Append(LinkOf(r.Key)).Append(", \"LegacyId\": ").Append(r.LegacyId)
+                      .Append(", \"ExperienceKey\": \"").Append(Safe(r.Key)).Append("\", \"Kind\": \"").Append(r.Kind)
+                      .Append("\", \"Verdict\": \"").Append(r.Result.Verdict).Append("\", \"NativeSuccesses\": ").Append(r.NativeSuccesses)
+                      .Append(", \"Detail\": \"").Append(Safe(r.Result.Detail())).Append("\", \"Start\": [")
+                      .Append(F(r.Start.x)).Append(", ").Append(F(r.Start.y)).Append(", ").Append(F(r.Start.z)).Append("], \"End\": [")
+                      .Append(F(r.End.x)).Append(", ").Append(F(r.End.y)).Append(", ").Append(F(r.End.z)).Append("]}");
+                }
+                sb.Append(first ? "]\n}\n" : "\n  ]\n}\n");
+                File.WriteAllText(System.IO.Path.Combine(dir, map + Suffix), sb.ToString());
+            }
+            catch (Exception ex)
+            {
+                Core.Logger.LogWarning("[BT] learning audit report not written: " + ex.Message);
+            }
+        }
+
+        private static string F(float v) => v.ToString("0.00", CultureInfo.InvariantCulture);
+        private static string Safe(string s) => (s ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"");
+    }
+}

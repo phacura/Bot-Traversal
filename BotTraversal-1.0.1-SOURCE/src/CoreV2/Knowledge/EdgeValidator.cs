@@ -25,6 +25,17 @@ namespace BotTraversal.CoreV2.Knowledge
             e.ReasonDetail = null;
             string gate = PublishPolicy.Eligibility(e);
             if (gate != null) { e.Reason = gate; return; }
+            // RC171d: a WalkThrough / DropDown demonstration that teaches nothing is not published (LearningIntakePolicy),
+            // and a crouch passage a standing body does not fit is left to the legacy follower (no crouch gait here)
+            if (e.Chain == null && LearningIntakePolicy.Audited(e.Kind.ToString()))
+            {
+                bool raw = !float.IsNaN(e.RawStart.X) && !float.IsNaN(e.RawEnd.X);
+                AuditResult audit = LearningAudit.Judge(e.Kind.ToString(), PrivateLinkPublisher.U(raw ? e.RawStart : e.Entry),
+                    PrivateLinkPublisher.U(raw ? e.RawEnd : e.Exit), e.Pose, e.ApproachMode, e.ApproachSpeed);
+                if (audit.Verdict != null) { e.Reason = "learningAudit"; e.ReasonDetail = audit.Verdict + ": " + audit.Detail(); return; }
+                if (LearningIntakePolicy.CoreV2CannotCrouch(e.Kind.ToString(), e.Pose, audit.BodyBlocked))
+                { e.Reason = "crouchRequired"; e.ReasonDetail = audit.Detail(); return; }
+            }
             Vector3 entry = PrivateLinkPublisher.U(e.Entry), exit = PrivateLinkPublisher.U(e.Exit);
             Vector3 axis = new Vector3(e.Axis.X, 0f, e.Axis.Z);
             if (axis.sqrMagnitude < 0.25f) { e.Reason = "noAxis"; return; }

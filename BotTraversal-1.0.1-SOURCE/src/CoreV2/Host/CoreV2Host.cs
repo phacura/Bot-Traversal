@@ -61,6 +61,7 @@ namespace BotTraversal.CoreV2.Host
             ResetShadowStats();
             AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0;
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
+            LearningAudit.ResetRaid(mapId, Time.time);   // RC171d: audit the legacy records 3 s in (runs with Core v2 off too)
             agentsReported = false;
             edges = new List<TraversalEdge>();
             cursor = 0;
@@ -94,6 +95,14 @@ namespace BotTraversal.CoreV2.Host
             }
         }
 
+        /// <summary>RC171d: the Core v2 link number of a legacy record (ExperienceKey), or -1 when not imported.</summary>
+        internal static int LinkIdOfKey(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return -1;
+            foreach (TraversalEdge e in edges) if (e.Key == key) return e.Id;
+            return -1;
+        }
+
         internal static void Shutdown(string reason)
         {
             OutcomeLedgerStore.Flush("shutdown:" + reason);   // RC170e: the ledger of the raid that ends
@@ -123,6 +132,7 @@ namespace BotTraversal.CoreV2.Host
             {
                 float now = Time.time;
                 OutcomeLedgerStore.Tick(now);   // RC170e
+                LearningAudit.Tick(now);        // RC171d
                 switch (phase)
                 {
                     case Phase.AgentsFirstScan:

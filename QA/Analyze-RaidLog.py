@@ -257,6 +257,7 @@ def analyze(parts, source):
     # RC166 private links (observation mode)
     links_section(events, w, out)
     agents_section(events, w, out)
+    rc171d_section(events, w, out)   # learning data: every raid, with or without test bots
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -1784,6 +1785,51 @@ def rc171c_section(events, w, out):
         res.update({'runUpLanes': sum(lanes.values()), 'sprintRunUpsAgain': sprint_again, 'farSideLandings': far,
                     'raisedLandings': raised, 'unsteadyLandings': unsteady, 'cannotSprint': sum(cannot.values())})
     out['rc171c'] = res
+
+
+def rc171d_section(events, w, out):
+    """RC171d: the learning intake gate (demonstrations refused before the legacy learner kept them), the raid-start
+    audit of the learned WalkThrough / DropDown records (WalkThroughs set aside this raid, DropDowns flagged) and the
+    Core v2 records not published (learningAudit / crouchRequired)."""
+    refused = [e.get('payload') or {} for e in events if e.get('eventType') == 'learning.intake.refused']
+    audit = next((e.get('payload') or {} for e in events if e.get('eventType') == 'learning.audit'), None)
+    edge_ev = next((e.get('payload') or {} for e in events if e.get('eventType') == 'link.edges'), None)
+    v2 = collections.Counter()
+    if edge_ev:
+        for x in edge_ev.get('edges') or []:
+            if x.get('reason') in ('learningAudit', 'crouchRequired'):
+                v2[(x.get('reason'), str(x.get('detail') or '').split(':')[0], x.get('kind'))] += 1
+    if not (refused or audit or v2):
+        return
+    res = {}
+    w('')
+    w('### RC171d: learning intake gate and audit')
+    by = collections.Counter((p.get('kind'), p.get('verdict')) for p in refused)
+    w('- Demonstrations refused before learning: %d%s' % (len(refused), (' (' + ', '.join('%s %s x%d' % (k, v, n) for (k, v), n in by.most_common(8)) + ')') if refused else ''))
+    for p in refused[:6]:
+        s = p.get('start') or {}
+        w('  - %s %s at (%.1f, %.2f, %.1f): %s' % (p.get('kind'), p.get('verdict'), s.get('x', 0), s.get('y', 0), s.get('z', 0), p.get('detail')))
+    res['intakeRefused'] = len(refused)
+    res['intakeByVerdict'] = {'%s/%s' % k: n for k, n in by.items()}
+    if audit:
+        if audit.get('error'):
+            w('- Raid-start audit FAILED: %s' % audit.get('error'))
+            res['auditError'] = audit.get('error')
+        else:
+            w('- Raid-start audit: %s records, %s flagged (%s); WalkThroughs set aside this raid %s; DropDowns flagged (report only) %s; report %s' % (
+                audit.get('audited'), audit.get('flagged'), ', '.join('%s %s' % kv for kv in sorted((audit.get('reasons') or {}).items())) or 'none',
+                audit.get('walkThroughsSetAside'), audit.get('dropDownsFlagged'), audit.get('report')))
+            for r in (audit.get('records') or [])[:12]:
+                s = r.get('start') or {}
+                w('  - link #%s (legacy %s) %s %s, natives %s: %s at (%.1f, %.2f, %.1f)' % (
+                    r.get('link'), r.get('legacyId'), r.get('kind'), r.get('verdict'), r.get('natives'), r.get('detail'), s.get('x', 0), s.get('y', 0), s.get('z', 0)))
+            res.update({'audited': audit.get('audited'), 'flagged': audit.get('flagged'), 'walkThroughsSetAside': audit.get('walkThroughsSetAside'),
+                        'dropDownsFlagged': audit.get('dropDownsFlagged'), 'auditReasons': audit.get('reasons')})
+    if v2:
+        w('- Core v2 not published: %s' % ', '.join('%s %s %s x%d' % (r, d, k, n) for (r, d, k), n in v2.most_common(8)))
+        res['v2NotPublished'] = sum(v2.values())
+    w('')
+    out['rc171d'] = res
 
 
 def _planar(a, b):
