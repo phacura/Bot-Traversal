@@ -23,7 +23,7 @@ namespace BotTraversal.CoreV2.Agent
         private Vector3 rawStart, rawEnd, dir, staging, settle, leadIn;
         private JumpData data;
         private bool sprintJump;
-        private float length, span;
+        private float length, span, runUp;
         private float entryStartedAt, entryBudget, lastProgressAt, bestForward, runUpStartedAt, sprintAskedAt = -1f;
         private float triggeredAt, airborneAt, landingSince = -1f, groundedStableSince = -1f, settleBest, settleProgressAt;
 
@@ -43,6 +43,10 @@ namespace BotTraversal.CoreV2.Agent
         internal bool SawJumpState, LandingUnsteady;
         internal float ToRunUp;            // lead-in distance left to the run-up point (facing rule)
         internal float SprintSeconds;      // run-up time spent in the Sprint state
+        internal float RunUp => runUp;     // RC171b: the run-up length of the current entry
+        internal float StartSpeedAlong;    // RC171b: speed along the jump line when taken over
+        internal bool RunUpShortened;      // RC171b: the NavMesh behind the takeoff point is shorter than the run-up
+        internal bool RaisedLanding;       // RC171b: came down on a raised surface between the two sides
 
         internal float Length => length;
         internal float Span => span;
@@ -63,7 +67,7 @@ namespace BotTraversal.CoreV2.Agent
             Triggered = Started = JumpNow = WantsSprint = false;
             SawJumpState = LandingUnsteady = false;
             Corrections = 0; SpeedCap = float.NaN; StateLatency = -1f; AirSeconds = 0f; LandForward = 0f; LandDrop = 0f; LandToSettle = -1f; MaxHeight = 0f;
-            ToRunUp = 0f; SprintSeconds = 0f; sprintAskedAt = -1f;
+            ToRunUp = 0f; SprintSeconds = 0f; sprintAskedAt = -1f; runUp = 0f; StartSpeedAlong = 0f; RunUpShortened = RaisedLanding = false;
             AtForward = AtLateral = AtFacing = AtHeading = AtSpeed = AtLead = AtDistance = 0f; AtState = null; AtSprinting = false;
             Vector3 pos = player.Position;
             length = Planar(staging, settle);
@@ -80,14 +84,35 @@ namespace BotTraversal.CoreV2.Agent
             if (dir.sqrMagnitude < 1e-6f) { dir = settle - staging; dir.y = 0f; }
             dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
             span = Vector3.Dot(rawEnd - rawStart, dir);
-            leadIn = rawStart - dir * JumpPolicy.RunUpMetres(sprintJump);
-            // only the height comes from the NavMesh (the run-up stays on the jump line)
-            if (NavMesh.SamplePosition(leadIn, out NavMeshHit hit, 0.6f, NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask)) leadIn.y = hit.position.y;
-            entryStartedAt = now;
             Measure(player);
+            Vector3 v = player.Velocity; v.y = 0f;
+            StartSpeedAlong = Vector3.Dot(v, dir);
+            // RC171b: the standing run-up unless the body already runs along the line far enough back
+            PlaceLeadIn(JumpPolicy.RunUpFor(sprintJump, 0, Forward, Lateral, StartSpeedAlong));
+            entryStartedAt = now;
             entryBudget = JumpPolicy.EntryBudget(Planar(pos, leadIn));
-            Enter(JumpPolicy.NeedsLeadIn(Forward, Lateral, sprintJump) ? JumpPhase.LeadIn : JumpPhase.RunUp, pos, now);
+            Enter(JumpPolicy.NeedsLeadIn(Forward, Lateral, runUp) ? JumpPhase.LeadIn : JumpPhase.RunUp, pos, now);
             return true;
+        }
+
+        /// <summary>
+        /// RC171b: the run-up point on the jump line behind the takeoff point. Shortened (to the RC171 run-up at least) where
+        /// the NavMesh behind the takeoff point ends sooner (a wall); only the height comes from the NavMesh.
+        /// </summary>
+        private void PlaceLeadIn(float metres)
+        {
+            runUp = metres;
+            int mask = NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask;
+            Vector3 from = rawStart;
+            if (NavMesh.SamplePosition(rawStart, out NavMeshHit start, 0.6f, mask)) from = start.position;
+            if (NavMesh.Raycast(from, from - dir * metres, out NavMeshHit edgeHit, mask))
+            {
+                float room = Planar(from, edgeHit.position) - 0.3f;
+                float shortened = Mathf.Max(JumpPolicy.RunUpMetres(sprintJump), room);
+                if (shortened < metres) { runUp = shortened; RunUpShortened = true; }
+            }
+            leadIn = rawStart - dir * runUp;
+            if (NavMesh.SamplePosition(leadIn, out NavMeshHit hit, 0.6f, mask)) leadIn.y = hit.position.y;
         }
 
         private void Enter(JumpPhase p, Vector3 pos, float now)
@@ -137,7 +162,7 @@ namespace BotTraversal.CoreV2.Agent
                     float d = Planar(pos, leadIn);
                     ToRunUp = d;
                     if (-d >= bestForward + JumpPolicy.ProgressEpsilon) { bestForward = -d; lastProgressAt = now; }
-                    if (d <= JumpPolicy.LeadInArriveMetres || !JumpPolicy.NeedsLeadIn(Forward, Lateral, sprintJump))
+                    if (d <= JumpPolicy.LeadInArriveMetres || !JumpPolicy.NeedsLeadIn(Forward, Lateral, runUp))
                     {
                         Enter(JumpPhase.RunUp, pos, now);
                         return ExecutorStatus.Running;
@@ -186,6 +211,10 @@ namespace BotTraversal.CoreV2.Agent
                     {
                         // past the takeoff point without jumping (legacy MissedJumpWindow): back to the run-up point, at most twice
                         if (++Corrections > JumpPolicy.MaxCorrections) return Fail("jumpTakeoffMissed", "overshot:" + block);
+                        // RC171b: each correction runs up from further back, with a fresh entry budget
+                        PlaceLeadIn(JumpPolicy.StandingRunUpMetres(sprintJump, Corrections));
+                        entryStartedAt = now;
+                        entryBudget = JumpPolicy.EntryBudget(Planar(pos, leadIn));
                         Enter(JumpPhase.LeadIn, pos, now);
                         return ExecutorStatus.Running;
                     }
@@ -236,7 +265,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (now - landingSince > JumpPolicy.LandingMaxSeconds)
                     {
                         // no stable landing seen (rubble): settle from where the body stands if that is a landing
-                        if (JumpPolicy.Landed(Forward, span, pos.y, rawEnd.y, settle.y) != null || Mathf.Abs(vy) > VaultClimbPolicy.DismountMaxVerticalSpeed)
+                        if (JumpPolicy.Landed(Forward, span, pos.y, rawEnd.y, settle.y, rawStart.y) != null || Mathf.Abs(vy) > VaultClimbPolicy.DismountMaxVerticalSpeed)
                             return Fail("landingInvalid", null);
                         LandingUnsteady = true;
                         Land(pos, now);
@@ -246,7 +275,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (!grounded || !slow) { groundedStableSince = -1f; return ExecutorStatus.Running; }
                     if (groundedStableSince < 0f) groundedStableSince = now;
                     if (now - groundedStableSince < DropPolicy.LandingStableSeconds) return ExecutorStatus.Running;
-                    string landed = JumpPolicy.Landed(Forward, span, pos.y, rawEnd.y, settle.y);
+                    string landed = JumpPolicy.Landed(Forward, span, pos.y, rawEnd.y, settle.y, rawStart.y);   // RC171b: raised landing
                     LandForward = Forward; LandDrop = rawEnd.y - pos.y;
                     if (landed != null) return Fail(landed, null);
                     Land(pos, now);
@@ -268,6 +297,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private void Land(Vector3 pos, float now)
         {
+            if (JumpPolicy.Landed(Forward, span, pos.y, rawEnd.y, settle.y) != null) RaisedLanding = true;   // RC171b
             LandForward = Forward; LandDrop = rawEnd.y - pos.y;
             Phase = JumpPhase.Settling; settleBest = -Planar(pos, settle); settleProgressAt = now;
         }

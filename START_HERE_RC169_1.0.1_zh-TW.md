@@ -1,6 +1,105 @@
-# Bot Traversal 1.0.1 / RC171：Jump 執行器（助跑、原生起跳、落地判定；含 RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC171b：PIT 更新後照常運作、樓梯讓路、Jump 助跑修正（含 RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.1（ORBIT 3.1.1 相容性檢查已更新）。包含 RC159～RC171 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171b 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC171b：PIT 更新後照常運作、樓梯讓路、Jump 助跑修正（分析 `20261116-103339-489-bigmap-g2`）
+
+**上一局（RC171）的結果**
+- Jump：接手 20 次，起跳 11 次，成功 9 次（已起跳的 82%，目標 ≥ 90%）。
+  - #88（Sprint）3/3、#90（Sprint）2/2、#100（Run）3/3：起跳樣本很漂亮（橫向 0～0.24 m、朝向 ≥ 0.995、Sprint 4.8～5.2 m/s）。
+  - **#89（Sprint，跳 7 m）0 次起跳，9 次失敗**：
+    - 接手時已經離起跳點只剩 1～2 m（staging 點只在起跳點前 0.7 m），只好往回走 2.4 m，再從站著開始助跑；
+    - 2.4 m 不夠進入衝刺狀態（衝刺時間 0 秒），兩次衝過起跳點，最後 `entryTimeout`。
+    - 成功的 #88／#90 是在起跳點前約 3.5 m、已經以 2.5 m/s 在跑的狀態接手，0.55 秒內進入衝刺。
+  - **#104（Run）2 次 `jumpLandedShort` 是誤判**：
+    - 起跳完美（橫向 0.02、速度 2.73～3.02 m/s）；
+    - 落在前方 1.71 m、比起跳點**高 0.64 m** 的地方：這是溝中間凸起的平台，不是掉進溝裡。
+  - 逐條測試 5 條 `routeDoesNotUseLink`：路線改走旁邊的 Vault（#102 走 #130、#96 走 #142、#97 走 #133、#101 走 #111、#99 走 #146）。
+- **PIT Fireteam 1.1.2：隊友的 Traversal 全部失效。** 原因：
+  - BT 只認完全相同的 PIT 版本字串（`0.9.1`、`1.1.1`）和兩個審查過的模組識別碼（MVID）。
+  - 1.1.2 一出來，BT 讀的成員其實一個都沒變，但版本與 MVID 變了：
+    - 橋接沒啟用（adapter 狀態 `notAttached`）；
+    - Follow 交接、RC160 移動中跟隨、步態滯後全部關掉（log：`[RC105 Follow gait] PIT build differs`）。
+  - 另外 1.1.2 有兩個行為變更：
+    - Follow 路徑改成直接寫 `BotPathController.GoToByWay`，繞過 BT 的寫入守門；
+    - PIT 有自己的衝刺滯後，並且會衝刺到新的隊形位置。
+- **隊友在樓梯前被卡住（Chris_Redfield 在 (606.1, 4.45, -126.2) 的最上一階停了 19 秒）：**
+  - 碰撞讓路找地方時，只在身體同一高度找 NavMesh（半徑 0.5 m）。
+  - 往下 0.6～2 m 的階梯都找不到，每次搜尋有 37～48 個點是「不在 NavMesh 上」，結果一直「沒有地方可讓」，所以不會往樓梯下走。
+
+**修正**
+1. **PIT 改成「看契約，不看版本」**（新文件 `docs/PIT-Compatibility_zh-TW.md`）：
+   - 任何三段純數字、≥ 0.9.1 的獨立版 PIT 都會進入契約檢查。
+   - BT 讀的型別、指令讀取、Follow 的三個方法簽章都在 → 全部功能照常啟用。
+   - 缺了哪一個，log 會寫出來（例：`contractMissing:commandReader`），並把隊友完整交還 PIT，不會只接一半。
+   - 審查過的 MVID 只寫進 log（`reviewed build`／`not a reviewed build: contract only`）。
+2. **PIT 1.1.2 的直接路徑也要經過 BT 守門：**
+   - `BotPathController.GoToByWay` 加上守門。只有「PIT 隊友 ＋ PIT 原本的 Follow 呼叫」會被判定，規則和 `BotOwner.GoToPoint` 完全一樣。
+   - EFT 自己的 GoToPoint 內部也會走到 GoToByWay。這種已經判定過的路徑直接放行，不會判兩次。
+   - 其他呼叫（BT、EFT、其他 mod、PIT 的避險移動）一律放行。
+3. **PIT 有自己的衝刺滯後時，BT 不再覆寫步態**，避免取消 PIT 的隊形衝刺。
+4. **碰撞讓路會走樓梯：**
+   - 身體高度找不到 NavMesh 時，往下／往上 0.6、1.2、1.8 m 再找一次（最多 2.2 m 高低差）。
+   - 樓梯上的點只接受「沿著樓梯走過去」的路徑：長度 ≤ 平面距離 × 1.6 ＋ 高低差 ＋ 0.5 m，不接受繞到另一層。
+   - 「單線前方讓路」（lead-ahead）也一樣，玩家在 2.2 m 高低差內都會考慮。
+5. **Jump 助跑：**
+   - 從站著開始：Sprint 助跑 4 m（每次衝過起跳點再加 1 m，最多 6 m）；Run 維持 1.6 m（每次加 0.8 m，最多 3.2 m）。
+   - 已經沿路線以 ≥ 2 m/s 在跑、而且距離夠：沿用 RC171 的短助跑（Sprint 2.4 m）。
+   - 助跑起點後方是牆（NavMesh 提早結束）就縮短，但不短於 RC171 的長度。
+   - **接手提早**：Jump link 在起跳點前「站立助跑長度 ＋ 0.5 m」就接手（#89：3.8 m），不用再往回走。
+   - 每次修正重新給接近時間；Jump 整體時間上限 18 → 24 秒。
+   - 離路線很遠時，橫向容許隨距離放寬到 1.5 m（助跑的追蹤會把線拉直）。
+6. **Jump 落在高起的平台不再判失敗**：前進 ≥ 0.8 m 且比起跳點高 ≥ 0.3 m → 繼續走到完成點（走不到由原本的「沒有進展」規則結束）。掉進溝裡仍然是 `jumpFellShort`。
+7. **逐條測試的競爭 link：** 規劃的路線沒有用到要測的 link 時，暫時隱藏路線上搶走它的非 Walk link（入口與出口都在 8 m 內），再算一次路，最多 2 輪。
+
+**記錄**
+- `adapter.status` 的 PIT 一列：
+  - 真實狀態（`active`／`contractMissing:…`）；
+  - `standaloneVersion`、`contract`；
+  - `gait`（`PIT's own hysteresis`／`BT hysteresis`）。
+- `link.gate.stats`：`pitFollowWays`／`pitFollowWaysRefused`（PIT 1.1.2 直接路徑被判定／被拒絕的次數）。
+- `yield.start`：`stair`、`dy`；被拒原因新增 `stairDetour`／`leadStairDetour`。
+- Jump 記錄：`runUp`、`runUpShortened`、`speedAlong`、`raisedLanding`。
+- `test.sweep.attempt`：`competitors`；`test.sweep.done`：`competitorHolds`、`attemptsWithCompetitors`、`routedAfterCompetitorHold`。
+- 分析報告新增「RC171b」一節。PIT 已安裝但橋接沒啟用時，會用粗體警告。
+
+**離線驗證**
+- RC169 QA 第 27 節（共 866 項），涵蓋：
+  - PIT 版本准入與契約；
+  - GoToByWay 守門順序與不重複判定；
+  - 樓梯點規則；
+  - Jump 助跑長度、接手半徑（#89 實際數字）、#104 落點（實際數字）；
+  - 競爭 link；
+  - `FollowerTraversalTestRuntime` 沒有功能邏輯。
+- Compatibility416 直接讀已安裝的 `pitFireTeam.dll`（1.1.2）檢查契約：
+  - 版本與 MVID 只回報；
+  - PIT 用 GoToByWay 時，BT 必須有對應的守門。
+- 遷移、沒有刪除的檢查：
+  - Replay 的「1.1.0／1.1.2／2.0.0 必須被拒」→ 改成「必須被接受」；
+  - Test-Ingress／Test-FaultDetection 的 MVID 檢查 → 改成契約檢查；
+  - Compatibility416 的 1.1.1 版本、MVID 固定值；
+  - RC169 的路線檢查寫法、Jump 時間上限 18 → 24 秒。
+
+**這版還沒做（下一版 RC171c）**
+- 連鎖動作：下一條 link 在 6 m 內時，跳完直接接下一個接近。
+- 被困偵測 `v2.stranded`，以及「被困一次就隔離那一條 link」。
+- 路線檢查強制化（前方有實體就不嘗試）。
+- 一般 Bot 的 Jump 開關。
+
+**測試方式**
+1. `LogOutput.log` 應出現：
+   - `Bot Traversal 1.0.1 loaded: V2-RC171b-SPT416`；
+   - `[PIT compatibility] Standalone PIT 1.1.2 detected; follower contract verified`；
+   - `[RC171b Follow gait] PIT FollowAction contract verified (… not a reviewed build: contract only); … gait left to PIT's own hysteresis`。
+   - 如果出現 `not admitted` 或 `contract incomplete`，把 log 傳回來，裡面會寫缺哪個成員。
+2. **PIT 隊友**：帶隊友走一段有學過的 link 的路線（例如你之前測過的 Vault／Drop），看隊友有沒有照學過的路線過去。
+3. **樓梯**：在樓梯上和隊友擦身而過或擋住隊友，看隊友會不會往樓梯上下讓開，而不是停在最上一階。
+4. **Jump**：Customs，F12 測試工具：
+   - 「16 範圍」填 `jump`（或只測 `89,104,102,96`）；
+   - 「15 次數」維持 3；
+   - 按 Num6。
+   - 特別看 #89：有沒有從更遠的地方開始衝刺、有沒有跳過去。
+5. 把 `LogOutput.log` 和這局的 jsonl 傳回來。
 
 ## RC171：Jump 執行器（分析 `20261115-224138-025-bigmap-g2`）
 

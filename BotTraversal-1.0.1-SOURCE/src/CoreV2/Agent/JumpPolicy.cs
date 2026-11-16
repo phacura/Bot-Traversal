@@ -44,6 +44,19 @@ namespace BotTraversal.CoreV2.Agent
         internal const float CrossedFraction = 0.5f;            // landed at least half the jump forward of the takeoff point
         internal const float LandingMaxSeconds = 3.0f;
         internal const float SettleMetres = 0.6f, SettleMaxRise = 1.0f, SettleNoProgressSeconds = 1.2f;
+        // RC171b (raid 20261116-103339): #89, a Sprint jump taken over 1-2 m before the takeoff, walked back 2.4 m and
+        // ran up from a standstill: it never reached the Sprint state (sprintSeconds 0), overshot twice and timed out.
+        // The Sprint jumps that crossed (#88, #90) began the run-up ~3.5 m back at 2.5 m/s and were sprinting after 0.55 s.
+        internal const float StandingRunUpSprintMetres = 4.0f, StandingRunUpRunMetres = 1.6f;
+        internal const float RunUpPerCorrectionSprint = 1.0f, RunUpPerCorrectionRun = 0.8f;
+        internal const float MaxRunUpSprintMetres = 6.0f, MaxRunUpRunMetres = 3.2f;
+        internal const float MovingAlongSpeed = 2.0f;            // already running along the line: the short run-up is enough
+        internal const float FarBackLateralSlope = 0.3f, MaxLeadInLateral = 1.5f;
+        internal const float MaxJumpTakeoverMetres = 5.0f, TakeoverMarginMetres = 0.5f;
+        internal const float MaxExecuteSeconds = 24f;            // was 18: the longer run-up and a reset entry budget per correction
+        // RC171b: #104 (Run, 4.34 m) came down twice 1.71 m forward 0.64 m ABOVE the takeoff point (landDrop -1.12): a
+        // raised surface between the two sides, not a fall into the gap. The crossing goes on to the settle point.
+        internal const float RaisedLandingRise = 0.3f, RaisedLandingForward = 0.8f;
 
         internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
@@ -92,6 +105,52 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool NeedsLeadIn(float forward, float lateral, bool sprint)
             => forward > -(RunUpMetres(sprint) - 0.4f) || Math.Abs(lateral) > LeadInLateral;
 
+        /// <summary>
+        /// RC171b: the run-up from a standstill (and after each overshoot, one metre / 0.8 m more): a Sprint jump needs
+        /// room to reach the Sprint state before the takeoff window.
+        /// </summary>
+        internal static float StandingRunUpMetres(bool sprint, int corrections)
+        {
+            int c = Math.Max(0, corrections);
+            return sprint ? Math.Min(MaxRunUpSprintMetres, StandingRunUpSprintMetres + RunUpPerCorrectionSprint * c)
+                          : Math.Min(MaxRunUpRunMetres, StandingRunUpRunMetres + RunUpPerCorrectionRun * c);
+        }
+
+        /// <summary>
+        /// RC171b: the run-up this entry uses. A body already running along the line (at least 2 m/s) far enough back keeps
+        /// the short run-up (RC171); one that must walk back, stands, or overshot before takes the standing run-up.
+        /// </summary>
+        internal static float RunUpFor(bool sprint, int corrections, float forward, float lateral, float speedAlong)
+        {
+            if (corrections <= 0 && Finite(speedAlong) && speedAlong >= MovingAlongSpeed && !NeedsLeadIn(forward, lateral, sprint))
+                return RunUpMetres(sprint);
+            return StandingRunUpMetres(sprint, corrections);
+        }
+
+        /// <summary>
+        /// RC171b: NeedsLeadIn for a given run-up length. Further back than the run-up the lateral slack grows (the run-up's
+        /// pure pursuit straightens the line before the takeoff window), at most 1.5 m.
+        /// </summary>
+        internal static bool NeedsLeadIn(float forward, float lateral, float runUpMetres)
+        {
+            if (!Finite(forward) || !Finite(lateral)) return true;
+            float slack = Math.Min(MaxLeadInLateral - LeadInLateral, Math.Max(0f, (-forward - runUpMetres) * FarBackLateralSlope));
+            return forward > -(runUpMetres - 0.4f) || Math.Abs(lateral) > LeadInLateral + slack;
+        }
+
+        /// <summary>
+        /// RC171b: the Jump takeover radius around the staging point: the body is taken over at least the standing run-up
+        /// (plus 0.5 m) before the takeoff point, so it does not walk back (the staging point is often only 0.7 m before it).
+        /// Never below the Walk radius, at most 5 m.
+        /// </summary>
+        internal static float TakeoverRadius(float walkRadius, bool sprint, float stagingToRawStart)
+        {
+            float w = Finite(walkRadius) ? walkRadius : 0f;
+            float s = Finite(stagingToRawStart) ? Math.Max(0f, stagingToRawStart) : 0f;
+            float need = Math.Min(MaxJumpTakeoverMetres, StandingRunUpMetres(sprint, 0) + TakeoverMarginMetres - s);
+            return Math.Max(w, need);
+        }
+
         /// <summary>Time allowed to reach the takeoff: 5 s plus the walk back to the run-up point at 1 m/s.</summary>
         internal static float EntryBudget(float leadInMetres) => EntryTimeoutSeconds + (Finite(leadInMetres) ? Math.Max(0f, leadInMetres) : 0f);
 
@@ -114,6 +173,22 @@ namespace BotTraversal.CoreV2.Agent
             float need = CrossedFraction * (Finite(jumpSpan) ? Math.Max(0f, jumpSpan) : 0f);
             if (!(forwardOfRawStart >= need)) return "jumpLandedShort";
             return null;
+        }
+
+        /// <summary>RC171b: came down at least 0.8 m forward on something 0.3 m or more above the takeoff point.</summary>
+        internal static bool RaisedLanding(float forwardOfRawStart, float bodyY, float rawStartY)
+            => Finite(forwardOfRawStart) && Finite(bodyY) && Finite(rawStartY) &&
+               bodyY >= rawStartY + RaisedLandingRise && forwardOfRawStart >= RaisedLandingForward;
+
+        /// <summary>
+        /// RC171b: Landed, except that a short landing on a raised surface (RaisedLanding) is no failure: the body goes on to
+        /// the settle point (whose own no-progress rule ends it if that surface is a dead end).
+        /// </summary>
+        internal static string Landed(float forwardOfRawStart, float jumpSpan, float bodyY, float rawEndY, float settleY, float rawStartY)
+        {
+            string verdict = Landed(forwardOfRawStart, jumpSpan, bodyY, rawEndY, settleY);
+            if (verdict == "jumpLandedShort" && RaisedLanding(forwardOfRawStart, bodyY, rawStartY)) return null;
+            return verdict;
         }
 
         internal static bool Settled(float planarToSettle, float dy) => planarToSettle <= SettleMetres && Math.Abs(dy) <= SettleMaxRise;

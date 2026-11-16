@@ -36,24 +36,33 @@ namespace BotTraversal.Core
     internal static class FollowerCapabilityFollowGaitPatch
     {
         private static MethodInfo FollowDistance;
+        internal static bool NativeGaitHysteresis;
         internal static void Apply(Harmony harmony)
         {
             var type=AccessTools.TypeByName("pitTeam.BigBrain.Actions.FollowAction");
             if(type==null)return; // Optional compatibility with the installed PIT assembly.
-            if(!string.Equals(type.Assembly.GetName().Name,"pitFireTeam",StringComparison.OrdinalIgnoreCase)||
-                !typeof(CustomLogic).IsAssignableFrom(type))return;
-            if(!PITCompatibilityPolicy.ReviewedFollowBuild(type.Module.ModuleVersionId))
+            // RC171b: the members decide, not the module identity of two reviewed builds (PIT 1.1.2 was refused by
+            // identity in RC171 although every member below was unchanged: Follow handoff, RC160 moving-leader chase
+            // and the gait hysteresis were all off for PIT's teammates)
+            var method=AccessTools.DeclaredMethod(type,"ApplyFollowChaseMovementState",new[]{typeof(bool)});
+            var distance=AccessTools.DeclaredMethod(type,"GetEffectiveFollowDistance",Type.EmptyTypes);
+            var follow=AccessTools.DeclaredMethod(type,"Follow",new[]{typeof(bool),typeof(float)});
+            bool reviewed=PITCompatibilityPolicy.ReviewedFollowBuild(type.Module.ModuleVersionId);
+            if(!PITCompatibilityPolicy.FollowGaitContractHolds(string.Equals(type.Assembly.GetName().Name,"pitFireTeam",StringComparison.OrdinalIgnoreCase),
+                typeof(CustomLogic).IsAssignableFrom(type),distance!=null&&distance.ReturnType==typeof(float)&&!distance.IsStatic,
+                method!=null&&method.ReturnType==typeof(void),follow!=null&&follow.ReturnType==typeof(void)))
             {
-                Logger.LogRuntimeInfo("[RC105 Follow gait] PIT build differs from the reviewed getter contract; original gait retained.");
+                Logger.LogRuntimeInfo("[RC171b Follow gait] PIT FollowAction contract incomplete (distance getter "+(distance!=null)+", gait "+(method!=null)+
+                    ", Follow "+(follow!=null)+"); PIT's own Follow and gait retained.");
                 return;
             }
-            var method=AccessTools.DeclaredMethod(type,"ApplyFollowChaseMovementState",new[]{typeof(bool)});
-            FollowDistance=AccessTools.DeclaredMethod(type,"GetEffectiveFollowDistance",Type.EmptyTypes);
-            if(method==null||FollowDistance==null||FollowDistance.ReturnType!=typeof(float))
-                throw new MissingMethodException("PIT FollowAction gait/config contract changed");
+            FollowDistance=distance;
+            // RC171b: PIT 1.1.2 keeps its own sprint hysteresis (followSprintRequested, the same +1 / -2 m margins as
+            // RC105) and sprints toward its new formation slots; BT's leader-distance override would cancel those
+            NativeGaitHysteresis=AccessTools.Field(type,"followSprintRequested")?.FieldType==typeof(bool);
+            Logger.LogRuntimeInfo("[RC171b Follow gait] PIT FollowAction contract verified ("+type.Assembly.GetName().Version+(reviewed?", reviewed build":", not a reviewed build: contract only")+
+                "); Follow handoff and moving-leader chase active; gait "+(NativeGaitHysteresis?"left to PIT's own hysteresis":"hysteresis by BT")+".");
             harmony.Patch(method,prefix:new HarmonyMethod(AccessTools.Method(typeof(FollowerCapabilityFollowGaitPatch),nameof(Prefix))){priority=Priority.Last});
-            var follow=AccessTools.DeclaredMethod(type,"Follow",new[]{typeof(bool),typeof(float)});
-            if(follow==null)throw new MissingMethodException("PIT ordinary Follow boundary changed");
             harmony.Patch(follow,prefix:new HarmonyMethod(AccessTools.Method(typeof(FollowerCapabilityFollowGaitPatch),nameof(FollowPrefix))){priority=Priority.Last},
                 postfix:new HarmonyMethod(AccessTools.Method(typeof(FollowerCapabilityFollowGaitPatch),nameof(FollowPostfix))){priority=Priority.Last},
                 finalizer:new HarmonyMethod(AccessTools.Method(typeof(FollowerCapabilityFollowGaitPatch),nameof(FollowFinalizer))){priority=Priority.Last});
@@ -62,6 +71,7 @@ namespace BotTraversal.Core
         {
             __state=null;if(__instance==null||FollowDistance==null)return;
             float distance;try{distance=(float)FollowDistance.Invoke(__instance,null);}catch{return;}
+            if(!PITCompatibilityPolicy.FollowDistanceSane(distance))return;   // RC171b: an implausible getter leaves PIT's arguments alone
             __state=FollowerTraversalTestRuntime.PrepareCapabilityGenericFollowHandoff(__instance.BotOwner,distance,ref __0,ref __1);
             // RC160: when the generic handoff did not apply, let PIT chase inside its radius
             // while the leader is moving (only adjusts PIT's own Follow arguments).
@@ -81,10 +91,11 @@ namespace BotTraversal.Core
         private static void Prefix(CustomLogic __instance,ref bool __0)
         {
             // The verified getter only reads/clamps the existing ConfigEntry<int>.
-            if(__instance==null||FollowDistance==null||!FollowDistance.DeclaringType.IsInstanceOfType(__instance))return;
+            if(__instance==null||FollowDistance==null||NativeGaitHysteresis||!FollowDistance.DeclaringType.IsInstanceOfType(__instance))return;
             float distance;
             try { distance=(float)FollowDistance.Invoke(__instance,null); }
             catch { return; }
+            if(!PITCompatibilityPolicy.FollowDistanceSane(distance))return;
             __0=FollowerTraversalTestRuntime.SelectCapabilityOrdinaryFollowGait(__instance.BotOwner,__0,distance);
         }
     }

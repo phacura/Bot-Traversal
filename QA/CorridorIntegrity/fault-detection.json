@@ -159,7 +159,17 @@
                    {
                        "method":  "Apply",
                        "detected":  true,
-                       "removedCall":  "ReviewedFollowBuild"
+                       "removedCall":  "FollowGaitContractHolds"
+                   },
+                   {
+                       "method":  "PatchBotPathControllerGoToByWay",
+                       "detected":  true,
+                       "removedCall":  "Allow"
+                   },
+                   {
+                       "method":  "Apply",
+                       "detected":  true,
+                       "removedCall":  "PatchPathControllerGoToByWay"
                    },
                    {
                        "method":  "*HasStandalonePluginIdentity*",
@@ -2728,6 +2738,6 @@
                    }
                ],
     "gameExecuted":  false,
-    "checks":  545,
+    "checks":  547,
     "passed":  true
 }

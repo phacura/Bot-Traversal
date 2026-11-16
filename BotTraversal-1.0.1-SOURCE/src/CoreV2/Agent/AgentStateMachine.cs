@@ -185,7 +185,8 @@ namespace BotTraversal.CoreV2.Agent
                         return Clamp(VaultClimbPolicy.EntryBudget(VaultClimbPolicy.LeadInMetres + 1.5f) + learned * 2f + 1f + VaultClimbPolicy.LandingMaxSeconds + len / 1.0f, 8f, 18f);
                     // RC171: Jump = reaching the takeoff (5 s plus the walk back to the run-up point), the jump (2 x learned + 1 s),
                     // the landing window and the walk to the settle point; the executor's own limits end it first.
-                    return Clamp(JumpPolicy.EntryBudget(JumpPolicy.RunUpSprintMetres + 1.5f) + learned * 2f + 1f + JumpPolicy.LandingMaxSeconds + len / 1.0f, 8f, 18f);
+                    // RC171b: the standing Sprint run-up, up to 24 s (each correction restarts the entry budget)
+                    return Clamp(JumpPolicy.EntryBudget(JumpPolicy.StandingRunUpSprintMetres + 1.5f) + learned * 2f + 1f + JumpPolicy.LandingMaxSeconds + len / 1.0f, 8f, JumpPolicy.MaxExecuteSeconds);
                 case AgentState.Exit: return 1.0f;
                 case AgentState.Rejoin: return 1.0f;
                 case AgentState.Recover: return Arbitration.FailureLadder.GuaranteeSeconds;

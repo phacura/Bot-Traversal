@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC171-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC170.SPT416";
+        internal const string ReleaseMarker = "V2-RC171b-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC171b.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -131,8 +131,15 @@ namespace BotTraversal.CoreV2.Diagnostics
                     name = "PIT Fireteam (legacy follower bridge)",
                     installed = IsInstalled("xyz.pit.fireteam"),
                     version = VersionOf("xyz.pit.fireteam"),
-                    status = global::BotTraversal.LegacyPITCompatibility.Attached ? "active" : "notAttached",
+                    // RC171b: the standalone PIT's bridge is the real state (RC171 read only the V475 handoff and wrote
+                    // "notAttached" for every standalone build, also when its bridge was active)
+                    status = global::BotTraversal.LegacyPITCompatibility.Attached ? "active (V475 handoff)" :
+                        global::BotTraversal.LegacyPITCompatibility.SupportsOriginalFollowBridge ? "active" :
+                        global::BotTraversal.LegacyPITCompatibility.ContractStatus ?? (IsInstalled("xyz.pit.fireteam") ? "notAttached" : "notInstalled"),
                     originalFollowBridge = global::BotTraversal.LegacyPITCompatibility.SupportsOriginalFollowBridge,
+                    standaloneVersion = global::BotTraversal.LegacyPITCompatibility.StandaloneVersion,
+                    contract = global::BotTraversal.LegacyPITCompatibility.ContractStatus,
+                    gait = global::BotTraversal.Core.FollowerCapabilityFollowGaitPatch.NativeGaitHysteresis ? "PIT's own hysteresis" : "BT hysteresis",
                     movingFollowDistance = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance,
                     movingFollow = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance > 0f ? "active (RC160, yields to traversal work ahead since RC161)" : "disabled"
                 },

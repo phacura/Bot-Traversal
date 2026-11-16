@@ -924,6 +924,7 @@ def agents_section(events, w, out):
     rc170i_section(events, w, out)
     rc170j_section(events, w, out)
     rc171_section(events, w, out)
+    rc171b_section(events, w, out)
     w('')
 
 
@@ -1654,6 +1655,82 @@ def rc171_section(events, w, out):
                 'attempted': attempted, 'noAttempt': no_attempt, 'reasons': dict(reasons.most_common(8)),
                 'perLink': {str(k): v for k, v in per.items()}, 'summary': last})
     out['rc171'] = res
+
+
+def rc171b_section(events, w, out):
+    """RC171b: PIT admitted by contract (version, contract, gait owner, GoToByWay Follow paths judged), collision
+    yields on stairs, the Jump run-up / raised landings, sweep competitor holds."""
+    res = {}
+    header = next((e['payload'] for e in events if e.get('eventType') == 'session.header'), None) or {}
+    adapters = next((e['payload'] for e in events if e.get('eventType') == 'adapter.status'), None) or {}
+    pit_row = next((a for a in adapters.get('adapters', []) if 'PIT' in str(a.get('name'))), None)
+    gate = [e['payload'] or {} for e in events if e.get('eventType') == 'link.gate.stats']
+    last_gate = gate[-1] if gate else {}
+    yields = [e for e in events if e.get('eventType') == 'yield.start']
+    stair = [e for e in yields if (e.get('payload') or {}).get('stair')]
+    rejected = collections.Counter()
+    for e in yields:
+        for k, n in ((e.get('payload') or {}).get('rejected') or {}).items():
+            if k in ('stairDetour', 'leadStairDetour', 'offNavMesh', 'heightChange', 'leadOffNavMesh', 'leadHeightChange'):
+                rejected[k] += n
+    jump_traces = []
+    for e in events:
+        if e.get('eventType') in ('v2.agent.crossing', 'v2.agent.result', 'v2.agent.failure'):
+            j = (e.get('payload') or {}).get('jump') or {}
+            if 'runUp' in j:
+                jump_traces.append((e.get('eventType'), (e.get('payload') or {}).get('edgeId'), j))
+    sweep_done = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.done']
+    comp_attempts = [e['payload'] or {} for e in events if e.get('eventType') == 'test.sweep.attempt' and (e.get('payload') or {}).get('competitors')]
+    if not (pit_row or stair or jump_traces or comp_attempts or 'pitFollowWays' in last_gate):
+        return
+    w('')
+    w('### RC171b: PIT contract, stairs, Jump run-up, sweep competitors')
+    pit_installed = (header.get('pit') or {}).get('installed')
+    if pit_row:
+        status = str(pit_row.get('status'))
+        w('- PIT adapter: status `%s`, standalone version %s, contract `%s`, gait %s, original Follow bridge %s' % (
+            status, pit_row.get('standaloneVersion'), pit_row.get('contract'), pit_row.get('gait'), pit_row.get('originalFollowBridge')))
+        if (pit_installed or pit_row.get('installed')) and not status.startswith('active'):
+            w('- **WARNING: PIT is installed but the follower bridge is NOT active (`%s`) - teammates get no learned-route Follow integration. '
+              'Look for "[PIT compatibility]" / "[RC171b Follow gait]" in LogOutput.log for the missing member.**' % status)
+        res['pit'] = {'status': status, 'version': pit_row.get('standaloneVersion'), 'contract': pit_row.get('contract'), 'gait': pit_row.get('gait')}
+    if 'pitFollowWays' in last_gate:
+        w('- PIT Follow paths through BotPathController.GoToByWay (PIT 1.1.2 direct commits): judged %s, refused %s' % (
+            last_gate.get('pitFollowWays'), last_gate.get('pitFollowWaysRefused')))
+        res['pitFollowWays'] = last_gate.get('pitFollowWays'); res['pitFollowWaysRefused'] = last_gate.get('pitFollowWaysRefused')
+    by = collections.Counter(nick(e) for e in stair)
+    w('- Collision yields %d, on stairs %d%s; ring rejections (summed per yield) %s' % (
+        len(yields), len(stair), (' (' + ', '.join('%s %d' % kv for kv in by.most_common(5)) + ')') if stair else '',
+        ', '.join('`%s` %d' % kv for kv in rejected.most_common()) or 'none'))
+    for e in stair[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s: stair yield dy %s, path %s m, side %s, other %s' % (e.get('raidTime') or 0, nick(e), pl.get('dy'), pl.get('pathLength'), pl.get('side'), pl.get('other')))
+    res['stairYields'] = len(stair)
+    if jump_traces:
+        runups = collections.Counter()
+        shortened = raised = 0
+        for kind, eid, j in jump_traces:
+            if kind == 'v2.agent.crossing':
+                runups['%s m' % j.get('runUp')] += 1
+                if j.get('runUpShortened'):
+                    shortened += 1
+            if kind != 'v2.agent.crossing' and j.get('raisedLanding'):
+                raised += 1
+        w('- Jump run-ups at takeover: %s; shortened by a wall %d; raised landings settled on %d' % (
+            ', '.join('%s x%d' % kv for kv in runups.most_common()), shortened, raised))
+        for kind, eid, j in [t for t in jump_traces if t[0] == 'v2.agent.crossing'][:10]:
+            w('  - #%s run-up %s m (speed along %s m/s, forward %s, lateral %s)%s' % (eid, j.get('runUp'), j.get('speedAlong'), j.get('forward'), j.get('lateral'),
+                ' shortened' if j.get('runUpShortened') else ''))
+        res['jumpRunUps'] = dict(runups); res['raisedLandings'] = raised
+    if sweep_done or comp_attempts:
+        d = sweep_done[-1] if sweep_done else {}
+        w('- Sweep competitor holds: %s links held in %s attempts, routed after a hold %s' % (
+            d.get('competitorHolds', sum(len(a.get('competitors') or []) for a in comp_attempts)), d.get('attemptsWithCompetitors', len(comp_attempts)),
+            d.get('routedAfterCompetitorHold')))
+        for a in comp_attempts[:8]:
+            w('  - #%s: held competitors %s -> %s (%s)' % (a.get('edgeId'), a.get('competitors'), a.get('outcome'), a.get('reason')))
+        res['competitorAttempts'] = len(comp_attempts)
+    out['rc171b'] = res
 
 
 def _planar(a, b):

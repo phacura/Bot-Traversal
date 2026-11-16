@@ -35,7 +35,9 @@ $cases=@(
  @('IsLearningV349CurrentRaidOrdinaryWalkThroughDisproof','Crouched'),
 
  @('TryAttach','HasStandalonePluginIdentity','LegacyPITCompatibility'),
- @('Apply','ReviewedFollowBuild','FollowerCapabilityFollowGaitPatch'),
+ @('Apply','FollowGaitContractHolds','FollowerCapabilityFollowGaitPatch'),   # RC171b migration: was ReviewedFollowBuild (now log only)
+ @('PatchBotPathControllerGoToByWay','Allow','FollowerMovementWriterAuthorityPatch'),   # RC171b
+ @('Apply','PatchPathControllerGoToByWay','FollowerMovementWriterAuthorityPatch'),   # RC171b
  @('*HasStandalonePluginIdentity*','SupportedStandalone','*'),
  @('*InstallOriginalPITCommandReader*','CommandClaim','*'),
 

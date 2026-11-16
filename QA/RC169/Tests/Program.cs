@@ -1900,7 +1900,7 @@ float vaultSimWorst = 0f;
           Regex.IsMatch(vx2, @"string busy = BodyBusy\(bot, player\);\s*if \(busy != null\) return Fail\(""vaultBodyBusy"", busy\);\s*AtDistance"),
         "RC170: the legacy pre-start gates (already in an action, door, healing, grenade in hand) refuse the injection as vaultBodyBusy (no attempt)");
     string pl = Read("BotTraversalPlugin.cs");
-    Check(pl.Contains("V2-RC171-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    Check(pl.Contains("V2-RC171b-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -2059,8 +2059,10 @@ float vaultSimWorst = 0f;
     string sw18 = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
     string plan = Method(sw18, "private static bool PlanAndPlace(TraversalEdge edge, float now, out string why)");
     Check(plan.IndexOf("using (NavQueryObserver.Scope(areas)) ok = NavMesh.CalculatePath(") > 0 &&
-          plan.IndexOf("if (!RouteScratch.Contains(current.Id)) continue;") > plan.IndexOf("NavMesh.CalculatePath(") &&
-          plan.IndexOf("bot.Mover.Teleport(free);") > plan.IndexOf("if (!RouteScratch.Contains(current.Id)) continue;") &&
+          // RC171b migration: "if (!RouteScratch.Contains(current.Id)) continue;" became a block that first holds the
+          // competing link and plans the same target again; the teleport still comes only after a route that uses the link
+          plan.IndexOf("if (!RouteScratch.Contains(current.Id))") > plan.IndexOf("NavMesh.CalculatePath(") &&
+          plan.IndexOf("bot.Mover.Teleport(free);") > plan.IndexOf("if (!RouteScratch.Contains(current.Id))") &&
           Regex.Matches(plan, @"\.Teleport\(").Count == 1 && plan.Contains("return true;") && Regex.Matches(sw18, @"\.Teleport\(").Count == 2 && LinkSweepPolicy.MaxPlaceRetries == 1,   // RC170h: plus at most one re-placement on the same point
         "RC170c: the sweep teleports once per attempt (RC170h: put back once on the same point if it drifted), only to a start point whose planned route (BT's scoped areas) uses the link");
     string placing = Method(sw18, "private static void TickPlacing(float now)");
@@ -2803,8 +2805,10 @@ float vaultSimWorst = 0f;
 
     // 26.6 the agent, the state machine, the sweep
     float jb = AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Jump, 1.4f, 7f, 0f);
-    Check(jb >= 8f && jb <= 18f && AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Jump, 0.3f, 1f, 0f) >= 8f,
-        "RC171: Jump Execute budget = the takeoff, the jump, the landing window and the walk to settle, within 8 - 18 s");
+    // RC171b migration: upper bound 18 s -> JumpPolicy.MaxExecuteSeconds (24 s): the standing Sprint run-up (4 m) and an
+    // entry budget restarted after each correction
+    Check(jb >= 8f && jb <= JumpPolicy.MaxExecuteSeconds && JumpPolicy.MaxExecuteSeconds == 24f && AgentStateMachine.Budget(AgentState.Execute, EdgeClass.Jump, 0.3f, 1f, 0f) >= 8f,
+        "RC171: Jump Execute budget = the takeoff, the jump, the landing window and the walk to settle, within 8 - 24 s (RC171b)");
     Check(LinkSweepPolicy.Executable(3) && LinkSweepPolicy.ParseFilter("jump").ClassMask == (1 << 3) &&
           LinkSweepPolicy.HoldsNeighbour(3, 3, 3f, 3f, 0.9f) && !LinkSweepPolicy.HoldsNeighbour(3, 3, 3f, 3f, -0.9f) && !LinkSweepPolicy.HoldsNeighbour(3, 3, 6.1f, 3f, 0.9f),
         "RC171: Jump links are swept ('jump' filter); the parallel Jump links crossing the same way within 6 m are held");
@@ -2845,6 +2849,115 @@ float vaultSimWorst = 0f;
         "RC171: G4 - the legacy Jump contract table exists before the executor");
 }
 
+// =====================================================================================================
+// 27. RC171b (raid 20261116-103339, PIT Fireteam 1.1.2): PIT admitted by its follower contract (any plain release
+// version), PIT 1.1.2's direct GoToByWay Follow paths guarded, PIT's own gait hysteresis respected; collision yields
+// on stairs; Jump standing run-up, takeover before the run-up, raised landings; sweep holds competing links.
+// =====================================================================================================
+{
+    // 27.1 PIT contract admission
+    foreach (string v in new[] { "0.9.1", "1.1.1", "1.1.2", "1.2.0", "2.0.0", "10.0.0" })
+        Check(BotTraversal.Core.PITCompatibilityPolicy.SupportedStandalone(v), "RC171b: standalone PIT " + v + " goes on to the contract check");
+    foreach (string v in new[] { "", "0.9.1.242", "1.1.1-other", "0.9.0", "abc", "1.1", "1.1.1.1", "1234567.0.0" })
+        Check(!BotTraversal.Core.PITCompatibilityPolicy.SupportedStandalone(v), "RC171b: embedded, older or malformed PIT identity refused: '" + v + "'");
+    Check(BotTraversal.Core.PITCompatibilityPolicy.FollowGaitContractHolds(true, true, true, true, true) &&
+          !BotTraversal.Core.PITCompatibilityPolicy.FollowGaitContractHolds(true, true, false, true, true) &&
+          !BotTraversal.Core.PITCompatibilityPolicy.FollowGaitContractHolds(false, true, true, true, true),
+        "RC171b: the Follow gait handoff needs every FollowAction member (not a reviewed module identity)");
+    Check(BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(12f) && !BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(float.PositiveInfinity) &&
+          !BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(0.5f) && !BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(101f),
+        "RC171b: a follow distance read from PIT is used only when plausible");
+    string lpc = Read("LegacyPITCompatibility.cs");
+    string gait = Read("Core", "FollowerCapabilityFollowGaitHost.cs");
+    string apply27 = Method(gait, "internal static void Apply(Harmony harmony)");
+    Check(apply27.IndexOf("FollowGaitContractHolds(") > 0 && apply27.IndexOf("FollowGaitContractHolds(") < apply27.IndexOf("harmony.Patch(") &&
+          !Regex.IsMatch(apply27, @"if\s*\(\s*!\s*PITCompatibilityPolicy\.ReviewedFollowBuild") && apply27.Contains("NativeGaitHysteresis=AccessTools.Field(type,\"followSprintRequested\")"),
+        "RC171b: the gait patch is admitted by the contract before patching; the reviewed MVID only names the build in the log; PIT's own hysteresis detected");
+    Check(Method(gait, "private static void Prefix(CustomLogic __instance,ref bool __0)").Contains("NativeGaitHysteresis"),
+        "RC171b: with PIT's own hysteresis (1.1.2 formation sprinting) BT's gait override stands aside");
+    Check(lpc.Contains("ContractStatus = \"active\";") && lpc.Contains("ContractStatus = \"contractMissing:\" + missing;") && lpc.Contains("ContractStatus = \"contractMissing:commandReader\";") &&
+          lpc.Contains("\"pitTeam.Modules.BossPlayers\"") && lpc.Contains("\"pitTeam.Components.BotFollowerPlayer\""),
+        "RC171b: a standalone PIT is attached only with its members present; a refusal names the missing member");
+    string mw = Read("Core", "FollowerMovementWriterAuthorityPatch.cs");
+    string way = Method(mw, "private static bool PatchBotPathControllerGoToByWay(BotPathController __instance, Vector3[] __0, out long __state)");
+    Check(way.IndexOf("IsOriginalPITFollowCall()") > 0 && way.IndexOf("Allow(") > way.IndexOf("IsOriginalPITFollowCall()") &&
+          way.Contains("PrepareCapabilityOriginalFollowPath") && way.Contains("PitFollowWaysRefused++") && way.Contains("return false;") &&
+          Method(mw, "internal static void Apply(Harmony harmony)").Contains("PatchPathControllerGoToByWay(harmony)") &&
+          way.IndexOf("if (goToPointDepth > 0) return true;") > 0 && way.IndexOf("if (goToPointDepth > 0) return true;") < way.IndexOf("IsOriginalPITFollowCall()") &&
+          mw.Contains("goToPointDepth++;   // RC171b") && Regex.Matches(mw, @"goToPointDepth\+\+;").Count == 2 && mw.Contains("finalizer:finalizer"),
+        "RC171b: PIT 1.1.2's Follow path (BotPathController.GoToByWay, past BotOwner.GoToPoint) passes the same follower writer guard; other callers pass through");
+    Check(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs").Contains("standaloneVersion = global::BotTraversal.LegacyPITCompatibility.StandaloneVersion,") &&
+          Read("CoreV2", "Diagnostics", "PerfSampler.cs").Contains("pitFollowWays = BotTraversal.Core.FollowerMovementWriterAuthorityPatch.PitFollowWays,"),
+        "RC171b: adapter.status reports the standalone PIT version and contract; link.gate.stats counts PIT's GoToByWay Follow paths");
+
+    // 27.2 collision yield on stairs (Chris_Redfield 19 s on the top step: offNavMesh 37 - 48 per search)
+    Check(YieldPolicy.StairProbeOffsets.Contains(-0.6f) && YieldPolicy.StairProbeOffsets.Contains(-1.8f) && YieldPolicy.StairProbeOffsets.Contains(1.8f) &&
+          YieldPolicy.MaxStairSpotHeight >= 1.8f && YieldPolicy.FlatSpotHeight == 1.0f,
+        "RC171b: the ring is probed again 0.6 / 1.2 / 1.8 m down and up (stair steps), within 2.2 m of height");
+    Check(YieldPolicy.StairSpotOk(0.5f, 1f, 9f) && YieldPolicy.StairSpotOk(1.5f, 2f, 5.2f) && !YieldPolicy.StairSpotOk(1.5f, 2f, 5.3f) &&
+          !YieldPolicy.StairSpotOk(2.3f, 2f, 2.5f) && !YieldPolicy.StairSpotOk(float.NaN, 2f, 2f) && YieldPolicy.StairSpotOk(-1.8f, 1.5f, 3.5f),
+        "RC171b: a stair spot only along the flight (path <= 1.6 x planar + height + 0.5 m), not a walk round to another floor");
+    string yc = Read("CoreV2", "Crowd", "YieldController.cs");
+    Check(Regex.Matches(yc, @"SampleSpot\(center \+ dir \* radius, center\.y,").Count == 2 && yc.Contains("Count(\"stairDetour\")") && yc.Contains("Count(\"leadStairDetour\")") &&
+          yc.Contains("stair = option.Stair,") && yc.Contains("if (option.Stair) StairYields++;"),
+        "RC171b: the ring and the lead-ahead search both take stair spots; the yield log says when a yield used the stairs");
+
+    // 27.3 Jump: standing run-up, takeover before it, raised landing (#89 Sprint walked back and never sprinted; #104 landed on a ledge)
+    Check(JumpPolicy.StandingRunUpMetres(true, 0) == 4f && JumpPolicy.StandingRunUpMetres(true, 1) == 5f && JumpPolicy.StandingRunUpMetres(true, 2) == 6f && JumpPolicy.StandingRunUpMetres(true, 9) == 6f &&
+          JumpPolicy.StandingRunUpMetres(false, 0) == 1.6f && Math.Abs(JumpPolicy.StandingRunUpMetres(false, 1) - 2.4f) < Eps && Math.Abs(JumpPolicy.StandingRunUpMetres(false, 2) - 3.2f) < Eps &&
+          JumpPolicy.StandingRunUpMetres(false, 9) == 3.2f && JumpPolicy.StandingRunUpMetres(true, -1) == 4f,
+        "RC171b: from a standstill a Sprint jump runs up 4 m (one more per correction, 6 m at most); a Run jump 1.6 m (+0.8, 3.2 m at most)");
+    Check(JumpPolicy.RunUpFor(true, 0, -3f, 0f, 2.5f) == 2.4f && JumpPolicy.RunUpFor(true, 0, -1.5f, 0f, 2.5f) == 4f && JumpPolicy.RunUpFor(true, 0, -3f, 0f, 1.0f) == 4f &&
+          JumpPolicy.RunUpFor(true, 0, -3f, 0f, float.NaN) == 4f && JumpPolicy.RunUpFor(true, 1, -3f, 0f, 3f) == 5f && JumpPolicy.RunUpFor(false, 0, -3f, 0f, 0f) == 1.6f,
+        "RC171b: a body already running along the line (>= 2 m/s) far enough back keeps the RC171 run-up; otherwise the standing one");
+    Check(!JumpPolicy.NeedsLeadIn(-3.6f, 0f, 4f) && JumpPolicy.NeedsLeadIn(-3.5f, 0f, 4f) && !JumpPolicy.NeedsLeadIn(-6f, 1.0f, 4f) && JumpPolicy.NeedsLeadIn(-6f, 1.2f, 4f) &&
+          !JumpPolicy.NeedsLeadIn(-20f, 1.5f, 4f) && JumpPolicy.NeedsLeadIn(-20f, 1.51f, 4f) && JumpPolicy.NeedsLeadIn(float.NaN, 0f, 4f) &&
+          !JumpPolicy.NeedsLeadIn(-2.0f, 0f, true) && JumpPolicy.NeedsLeadIn(-1.9f, 0f, true),
+        "RC171b: lead-in for a run-up length; further back the lateral slack grows to 1.5 m; the RC171 overload is unchanged");
+    Check(Math.Abs(JumpPolicy.TakeoverRadius(1.2f, true, 0.7f) - 3.8f) < Eps && Math.Abs(JumpPolicy.TakeoverRadius(1.2f, false, 0.7f) - 1.4f) < Eps &&
+          JumpPolicy.TakeoverRadius(1.6f, false, 2f) == 1.6f && Math.Abs(JumpPolicy.TakeoverRadius(0.9f, true, float.NaN) - 4.5f) < Eps && JumpPolicy.TakeoverRadius(0.9f, true, -3f) <= JumpPolicy.MaxJumpTakeoverMetres &&
+          !JumpPolicy.NeedsLeadIn(-(0.7f + JumpPolicy.TakeoverRadius(1.2f, true, 0.7f)), 0f, JumpPolicy.StandingRunUpMetres(true, 0)),
+        "RC171b: a Jump is taken over a standing run-up (+0.5 m) before its takeoff point (#89: staging 0.7 m before it -> 3.8 m), so it runs up without walking back");
+    Check(JumpPolicy.Landed(1.71f, 4.34f, 0.02f, -1.10f, -1.10f) == "jumpLandedShort" && JumpPolicy.Landed(1.71f, 4.34f, 0.02f, -1.10f, -1.10f, -0.62f) == null &&
+          JumpPolicy.RaisedLanding(1.71f, 0.02f, -0.62f) && !JumpPolicy.RaisedLanding(0.5f, 0.02f, -0.62f) && !JumpPolicy.RaisedLanding(1.71f, -0.4f, -0.62f) &&
+          JumpPolicy.Landed(1.71f, 4.34f, -0.62f, -1.10f, -1.10f, -0.62f) == "jumpLandedShort" && JumpPolicy.Landed(3f, 4.34f, -2.2f, -1.10f, -1.10f, -0.62f) == "jumpFellShort" &&
+          JumpPolicy.Landed(2.31f, 4.34f, -1.1f, -1.10f, -1.10f, -0.62f) == null && JumpPolicy.Landed(1.71f, 4.34f, float.NaN, -1.1f, -1.1f, -0.62f) == "jumpLandedShort",
+        "RC171b: #104 came down 1.71 m forward 0.64 m above the takeoff (a ledge between the sides): settle on, no jumpLandedShort; falling short stays a failure");
+    string jx27 = Read("CoreV2", "Agent", "JumpExecutor.cs");
+    string jt27 = Method(jx27, "internal ExecutorStatus Tick(BotOwner bot, Player player, float now, bool blockedByBody, out Vector3 direction)");
+    Check(jx27.Contains("PlaceLeadIn(JumpPolicy.RunUpFor(sprintJump, 0, Forward, Lateral, StartSpeedAlong));") &&
+          jt27.IndexOf("PlaceLeadIn(JumpPolicy.StandingRunUpMetres(sprintJump, Corrections));") > jt27.IndexOf("if (++Corrections > JumpPolicy.MaxCorrections)") &&
+          jt27.IndexOf("entryStartedAt = now;") > jt27.IndexOf("PlaceLeadIn(JumpPolicy.StandingRunUpMetres(sprintJump, Corrections));") &&
+          Regex.Matches(jt27, @"JumpPolicy\.Landed\(Forward, span, pos\.y, rawEnd\.y, settle\.y, rawStart\.y\)").Count == 2 &&
+          jt27.Contains("!JumpPolicy.NeedsLeadIn(Forward, Lateral, runUp)") && jx27.Contains("NavMesh.Raycast(from, from - dir * metres,"),
+        "RC171b: the executor places the run-up for the body's motion, runs up further after each overshoot with a fresh entry budget, shortens at a wall, settles a raised landing");
+    string ah27 = Read("CoreV2", "Agent", "AgentHost.cs");
+    Check(ah27.IndexOf("input.TakeoverRadius = JumpPolicy.TakeoverRadius(input.TakeoverRadius, edge.Jump.Sprint,") > ah27.IndexOf("input.TakeoverRadius = WalkPolicy.TakeoverRadius(speed);") &&
+          ah27.IndexOf("input.TakeoverRadius = JumpPolicy.TakeoverRadius(") < ah27.IndexOf("input.EntryLineBlocked = !pastStaging"),
+        "RC171b: the Jump takeover radius is set before the entry-line wall check reads it");
+    string aj27 = Read("CoreV2", "Agent", "AgentJump.cs");
+    Check(aj27.Contains("runUp = Math.Round(jump.RunUp, 2)") && aj27.Contains("raisedLanding = jump.RaisedLanding"), "RC171b: the jump trace (G6) carries the run-up and the raised landing");
+
+    // 27.4 sweep: competing links on the planned route are held (#102 over Vault #130, #96 over #142, ...)
+    Check(LinkSweepPolicy.HoldsCompetitor(3, 2, 4f, 4f) && LinkSweepPolicy.HoldsCompetitor(2, 3, 8f, 8f) && LinkSweepPolicy.HoldsCompetitor(3, 1, 2f, 2f) &&
+          !LinkSweepPolicy.HoldsCompetitor(3, 0, 1f, 1f) && !LinkSweepPolicy.HoldsCompetitor(0, 2, 1f, 1f) && !LinkSweepPolicy.HoldsCompetitor(3, 2, 8.1f, 1f) &&
+          !LinkSweepPolicy.HoldsCompetitor(3, 2, 1f, float.NaN) && LinkSweepPolicy.MaxCompetitorRounds == 2,
+        "RC171b: a non-Walk link the route takes instead of the tested one, entry and exit within 8 m, is held and the route planned again (twice at most)");
+    string sw27 = Read("CoreV2", "TestTools", "TestLinkSweep.cs");
+    string plan27 = Method(sw27, "private static bool PlanAndPlace(TraversalEdge edge, float now, out string why)");
+    Check(plan27.IndexOf("HoldCompetitors(edge)") > plan27.IndexOf("if (!RouteScratch.Contains(current.Id))") && plan27.Contains("targetCursor--;") &&
+          plan27.IndexOf("bot.Mover.Teleport(free);") > plan27.IndexOf("HoldCompetitors(edge)") && Regex.Matches(plan27, @"\.Teleport\(").Count == 1 &&
+          Method(sw27, "private static void ReleaseHolds(string why)").Contains("CompetitorsNow.Clear();") && sw27.Contains("competitors = CompetitorsNow.ToArray(),"),
+        "RC171b: competitors are held before the single placement teleport, released with the attempt and logged");
+
+    // 27.5 G2: no feature logic in FollowerTraversalTestRuntime
+    string rt27 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt27.Contains("StairProbeOffsets") && !rt27.Contains("HoldsCompetitor") && !rt27.Contains("StandingRunUpMetres") && !rt27.Contains("FollowGaitContractHolds") &&
+          !rt27.Contains("PatchBotPathControllerGoToByWay") && !rt27.Contains("RC171b"),
+        "RC171b: no feature logic in FollowerTraversalTestRuntime");
+    Check(File.Exists(Path.Combine(src, "..", "..", "docs", "PIT-Compatibility_zh-TW.md")), "RC171b: the PIT compatibility contract is documented");
+}
+
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
 File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Serialize(new
 {
@@ -2852,6 +2965,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry)"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds)"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

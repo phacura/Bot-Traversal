@@ -633,6 +633,10 @@ namespace BotTraversal.CoreV2.Agent
                     input.MoverPastStaging = pastStaging;
                     input.DistanceToStaging = WalkPolicy.StagingDistance(Planar(Bot.Position, staging), Bot.Position.y - staging.y);
                     input.TakeoverRadius = WalkPolicy.TakeoverRadius(speed);
+                    // RC171b: a Jump is taken over a standing run-up before its takeoff point (raid 20261116-103339 #89)
+                    if (edgeClass == EdgeClass.Jump && edge?.Jump != null)
+                        input.TakeoverRadius = JumpPolicy.TakeoverRadius(input.TakeoverRadius, edge.Jump.Sprint,
+                            Planar(staging, new Vector3(edge.Jump.RawStart.X, edge.Jump.RawStart.Y, edge.Jump.RawStart.Z)));
                     // RC170c: within the radius but a wall between the body and the staging point (raid 20261113-214038:
                     // #154 taken over 1.56 m away on the far side of a concrete fence, then walked into it head-on)
                     input.EntryLineBlocked = !pastStaging && input.DistanceToStaging <= input.TakeoverRadius && EntryLineBlocked();

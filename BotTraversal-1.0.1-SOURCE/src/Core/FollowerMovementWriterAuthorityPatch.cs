@@ -68,6 +68,7 @@ namespace BotTraversal.Core
                 patched += PatchOne(harmony, pauseSetter, nameof(PatchBotMoverPause));
             }
 
+            patched += PatchPathControllerGoToByWay(harmony);   // RC171b: PIT 1.1.2 Follow writes its path here directly
             patched += PatchAll(harmony, typeof(Player), "Teleport", nameof(PatchPlayerTeleport));
             patched += PatchAll(harmony, typeof(Player), "EnableSprint", nameof(PatchPlayerEnableSprint));
 
@@ -140,7 +141,11 @@ namespace BotTraversal.Core
                 }
                 var postfix=prefixName==nameof(PatchBotOwnerGoToPointStatus)
                     ?new HarmonyMethod(AccessTools.Method(typeof(FollowerMovementWriterAuthorityPatch),nameof(ObserveNativeFollowPathResult))){priority=Priority.Last}:null;
-                harmony.Patch(target, prefix: new HarmonyMethod(prefix) { priority = Priority.First },postfix:postfix);
+                // RC171b: BotOwner.GoToPoint reaches BotPathController.GoToByWay itself (Mover.GoToPoint -> PathFinder.GoToPosition);
+                // the depth tells the GoToByWay guard that this way was already judged as a GoToPoint
+                bool goToPoint=prefixName==nameof(PatchBotOwnerGoToPointStatus)||prefixName==nameof(PatchBotOwnerGoToPointVoid);
+                var finalizer=goToPoint?new HarmonyMethod(AccessTools.Method(typeof(FollowerMovementWriterAuthorityPatch),nameof(LeaveGoToPoint))){priority=Priority.Last}:null;
+                harmony.Patch(target, prefix: new HarmonyMethod(prefix) { priority = Priority.First },postfix:postfix,finalizer:finalizer);
                 return 1;
             }
             catch (Exception ex)
@@ -161,8 +166,12 @@ namespace BotTraversal.Core
             }
             return null;
         }
+        // RC171b: BotOwner.GoToPoint frames on this thread (entered in its first prefix, left in its finalizer)
+        [ThreadStatic] private static int goToPointDepth;
+        private static void LeaveGoToPoint() { if (goToPointDepth > 0) goToPointDepth--; }
         private static bool PatchBotOwnerGoToPointStatus(BotOwner __instance, ref NavMeshPathStatus __result,object[] __args,out long __state)
         {
+            goToPointDepth++;   // RC171b
             __state=0;
             var target=ReadCapabilityDestination(__args);
             if (Allow(__instance, "BotOwner.GoToPoint",target))
@@ -179,8 +188,65 @@ namespace BotTraversal.Core
                 FollowerTraversalTestRuntime.CompleteCapabilityOriginalFollowPath(__instance,ReadCapabilityDestination(__args),__result,__state);
         }
 
+        // RC171b: PIT 1.1.2 FollowAction.SetFollowPath (route continuation and its new formation slots) prepares the
+        // path itself and commits it with BotPathController.GoToByWay, not BotOwner.GoToPoint. That bypassed every
+        // BotOwner.GoToPoint rule for PIT's Follow: the BT route lease (CF12), the collision-yield and rest refusals
+        // (RC165e / RC166f) and the original-Follow epoch receipt. A PIT FollowAction way to a follower is now judged
+        // exactly as that GoToPoint (its last corner is the destination). Other callers (BT, EFT, other mods) keep
+        // their own guards; refused, the follower keeps the path it has (PreStartWay only stood the body up).
+        private static readonly FieldInfo BotDataOwnerField = AccessTools.Field(typeof(BotData), "_owner");
+        internal static int PitFollowWays, PitFollowWaysRefused;
+        private static int PatchPathControllerGoToByWay(Harmony harmony)
+        {
+            MethodInfo target = AccessTools.Method(typeof(BotPathController), "GoToByWay", new[] { typeof(Vector3[]), typeof(float) });
+            if (target == null || BotDataOwnerField == null)
+            {
+                Logger.LogRuntimeInfo("[MovementWriterAuthority] BotPathController.GoToByWay guard unavailable (EFT signature changed).");
+                return 0;
+            }
+            try
+            {
+                harmony.Patch(target,
+                    prefix: new HarmonyMethod(AccessTools.Method(typeof(FollowerMovementWriterAuthorityPatch), nameof(PatchBotPathControllerGoToByWay))) { priority = Priority.First },
+                    postfix: new HarmonyMethod(AccessTools.Method(typeof(FollowerMovementWriterAuthorityPatch), nameof(ObservePitFollowWayResult))) { priority = Priority.Last });
+                return 1;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"[MovementWriterAuthority] Failed patch BotPathController.GoToByWay: {ex.Message}");
+                return 0;
+            }
+        }
+        private static bool PatchBotPathControllerGoToByWay(BotPathController __instance, Vector3[] __0, out long __state)
+        {
+            __state = 0;
+            if (__0 == null || __0.Length == 0) return true;
+            if (goToPointDepth > 0) return true;   // inside a BotOwner.GoToPoint: already judged (and prepared) there
+            BotOwner bot;
+            try { bot = BotDataOwnerField.GetValue(__instance) as BotOwner; } catch { return true; }
+            if (bot == null || !BossPlayers.IsFollower(bot)) return true;
+            if (!global::BotTraversal.LegacyOriginalPITFollowBridge.IsOriginalPITFollowCall()) return true;
+            PitFollowWays++;
+            Vector3 target = __0[__0.Length - 1];
+            if (Allow(bot, "BotOwner.GoToPoint", target))
+            {
+                __state = FollowerTraversalTestRuntime.PrepareCapabilityOriginalFollowPath(bot, target);
+                return true;
+            }
+            PitFollowWaysRefused++;
+            return false;
+        }
+        private static void ObservePitFollowWayResult(BotPathController __instance, Vector3[] __0, long __state, bool __runOriginal)
+        {
+            if (!__runOriginal || __state <= 0 || __0 == null || __0.Length == 0) return;
+            BotOwner bot;
+            try { bot = BotDataOwnerField.GetValue(__instance) as BotOwner; } catch { return; }
+            if (bot != null) FollowerTraversalTestRuntime.CompleteCapabilityOriginalFollowPath(bot, __0[__0.Length - 1], NavMeshPathStatus.PathComplete, __state);
+        }
+
         private static bool PatchBotOwnerGoToPointVoid(BotOwner __instance,object[] __args)
         {
+            goToPointDepth++;   // RC171b
             return Allow(__instance, "BotOwner.GoToPoint",ReadCapabilityDestination(__args));
         }
 

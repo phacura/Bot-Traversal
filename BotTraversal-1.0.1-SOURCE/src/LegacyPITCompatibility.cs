@@ -66,16 +66,26 @@ namespace BotTraversal
             if (runtime == null)
             {
                 Type originalPlugin = legacy.GetType("pitTeam.pitFireTeam", false);
-                bool isOriginalBeta = HasStandalonePluginIdentity(originalPlugin) &&
-                    legacy.GetType("pitTeam.Modules.BossPlayers", false) != null &&
-                    legacy.GetType("pitTeam.Components.BotFollowerPlayer", false) != null;
-                if (isOriginalBeta)
+                StandaloneVersion = PluginVersion(originalPlugin);
+                // RC171b: admitted by the contract, not an exact version (PIT 1.1.2 was refused by name in RC171)
+                string missing = !HasStandalonePluginIdentity(originalPlugin) ? "pluginIdentity:" + (StandaloneVersion ?? "none") :
+                    legacy.GetType("pitTeam.Modules.BossPlayers", false) == null ? "pitTeam.Modules.BossPlayers" :
+                    legacy.GetType("pitTeam.Components.BotFollowerPlayer", false) == null ? "pitTeam.Components.BotFollowerPlayer" : null;
+                if (missing == null)
                 {
                     originalPITWithoutTraversal = true;
                     InstallOriginalPITCommandReader(legacy);
-                    if(!legacyCommandReaderReady)return;
+                    if (!legacyCommandReaderReady) { ContractStatus = "contractMissing:commandReader"; return; }
                     InstallOriginalPITManualRegroupHook(legacy);
-                    Core.Logger.LogInfo("[PIT compatibility] Supported standalone PIT detected (0.9.1 / 1.1.1); learned-route Follow integration ready. PIT retains combat, explicit commands and manual regroup.");
+                    ContractStatus = "active";
+                    Core.Logger.LogInfo("[PIT compatibility] Standalone PIT " + StandaloneVersion + " detected; follower contract verified (types, command reader, " +
+                        "manual regroup " + (originalManualRegroupPatchInstalled ? "hooked" : "not hooked") + "); learned-route Follow integration ready. PIT retains combat, explicit commands and manual regroup.");
+                }
+                else
+                {
+                    ContractStatus = "contractMissing:" + missing;
+                    WarnOnce("[PIT compatibility] Standalone PIT " + (StandaloneVersion ?? "?") + " not admitted: " + missing +
+                        ". Bot Traversal leaves PIT's teammates to PIT (no learned-route Follow integration).");
                 }
                 return;
             }
@@ -131,6 +141,20 @@ namespace BotTraversal
                 attached = false;
                 warned = true;
             }
+        }
+
+        /// <summary>RC171b: the installed standalone PIT version (BepInPlugin) and whether its contract held ("active", "contractMissing:...").</summary>
+        internal static string StandaloneVersion { get; private set; }
+        internal static string ContractStatus { get; private set; }
+
+        private static string PluginVersion(Type plugin)
+        {
+            try
+            {
+                var attribute = plugin?.GetCustomAttributesData().FirstOrDefault(a => a.AttributeType.FullName == "BepInEx.BepInPlugin" && a.ConstructorArguments.Count >= 3);
+                return attribute?.ConstructorArguments[2].Value as string;
+            }
+            catch { return null; }
         }
 
         private static bool HasStandalonePluginIdentity(Type plugin)

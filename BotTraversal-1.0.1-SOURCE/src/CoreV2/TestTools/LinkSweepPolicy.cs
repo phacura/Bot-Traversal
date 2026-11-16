@@ -82,6 +82,20 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static bool Drifted(float metres) => metres > PlaceDriftMetres;
 
+        /// <summary>
+        /// RC171b: a link the planned route takes INSTEAD of the one under test (raid 20261116-103339: Jump #102 routed over
+        /// Vault #130, #96 over #142, #97 over #133, #101 over #111, #99 over #146 - all "routeDoesNotUseLink"). Held and the
+        /// route planned again, at most twice per start point: a non-Walk link (Walk chains may be needed in series) whose
+        /// entry and exit both lie within 8 m of the tested link's, in the same direction. Any class (Vault for a Jump).
+        /// </summary>
+        internal const float CompetitorMetres = 8f;
+        internal const int MaxCompetitorRounds = 2;
+
+        internal static bool HoldsCompetitor(int testedClass, int otherClass, float entryMetres, float exitMetres)
+            => testedClass != 0 && otherClass != 0 &&
+               !float.IsNaN(entryMetres) && !float.IsNaN(exitMetres) &&
+               entryMetres <= CompetitorMetres && exitMetres <= CompetitorMetres;
+
         /// <summary>RC170f: a neighbour whose entry and exit both lie this close to the tested link's is held off the NavMesh for the attempt.</summary>
         internal const float HoldNeighbourMetres = 6f;
         /// <summary>RC170f: ... and that crosses the same way (cosine of the angle between the two link axes).</summary>

@@ -827,8 +827,16 @@ Check(BotTraversal.Core.FollowerCapabilityLearningPolicy.RecoveryRank(3,2,.7,tru
 Check(BotTraversal.Core.FollowerCapabilityLearningPolicy.RecoveryRank(3,2,.7,true,0,0,0,0,1)==BotTraversal.Core.FollowerCapabilityFailureSequence.Rank(3,2,.7,1),"empty persisted evidence cannot supply an artificial zero evaluation");
 Check(!double.IsNaN(BotTraversal.Core.FollowerCapabilityLearningPolicy.RecoveryRank(3,2,.7,true,5,3,2,double.NaN,1)),"corrupt persisted score follows original finite ranking fallback");
 // RC156 standalone PIT identity, reviewed gait build, and explicit command ownership.
-foreach(string version in new[]{"0.9.1","1.1.1"})Check(BotTraversal.Core.PITCompatibilityPolicy.SupportedStandalone(version),"reviewed standalone PIT identity "+version);
-foreach(string version in new[]{"","0.9.1.242","1.1.0","1.1.2","2.0.0","1.1.1-other"})Check(!BotTraversal.Core.PITCompatibilityPolicy.SupportedStandalone(version),"unknown or embedded PIT build cannot obtain standalone takeover "+version);
+// RC171b migration: PIT 1.1.2 (raid 20261116-103339) left every teammate without the bridge because only the exact
+// versions 0.9.1 / 1.1.1 were admitted. Since RC171b any plain x.y.z standalone PIT >= 0.9.1 is admitted and the
+// follower contract (types, members, signatures) decides; the old pin "1.1.0 / 1.1.2 / 2.0.0 are refused" is migrated
+// to "they are admitted", the embedded (4-part) and non-numeric identities stay refused.
+foreach(string version in new[]{"0.9.1","1.1.1","1.1.0","1.1.2","1.2.0","2.0.0"})Check(BotTraversal.Core.PITCompatibilityPolicy.SupportedStandalone(version),"standalone PIT identity admitted for the contract check "+version);
+foreach(string version in new[]{"","0.9.1.242","1.1.1-other","0.9.0","0.8.9","abc","1..1",null})Check(!BotTraversal.Core.PITCompatibilityPolicy.SupportedStandalone(version),"embedded, older or malformed PIT identity cannot obtain standalone takeover "+(version??"null"));
+Check(BotTraversal.Core.PITCompatibilityPolicy.FollowGaitContractHolds(true,true,true,true,true),"RC171b: full FollowAction contract admits the gait handoff");
+for(int bit=0;bit<5;bit++)Check(!BotTraversal.Core.PITCompatibilityPolicy.FollowGaitContractHolds(bit!=0,bit!=1,bit!=2,bit!=3,bit!=4),"RC171b: any missing FollowAction contract member keeps PIT's own controller "+bit);
+Check(BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(12f)&&BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(8f)&&BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(30f),"RC171b: PIT's clamped follow distances are sane");
+Check(!BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(float.NaN)&&!BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(0f)&&!BotTraversal.Core.PITCompatibilityPolicy.FollowDistanceSane(500f),"RC171b: an implausible follow distance leaves PIT's arguments alone");
 Check(BotTraversal.Core.PITCompatibilityPolicy.ReviewedFollowBuild(new Guid("084ae5d2-4ba7-4f08-ad73-d22b300816e8")),"PIT1.1.1 actual installed gait module recognized");
 Check(BotTraversal.Core.PITCompatibilityPolicy.ReviewedFollowBuild(new Guid("e77f8971-589a-4c6d-bee9-07a778a2b081")),"previous reviewed original gait contract retained");
 Check(!BotTraversal.Core.PITCompatibilityPolicy.ReviewedFollowBuild(Guid.Empty),"unreviewed gait implementation retains PIT's original controller");

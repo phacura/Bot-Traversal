@@ -57,7 +57,8 @@ namespace BotTraversal.CoreV2.Agent
                 gait = d?.ApproachMode, demonstratedSpeed = d == null ? 0 : Math.Round(d.ApproachSpeed, 2), phase = jump.Phase.ToString(), refused = jump.FailureReason,
                 rawStart = d == null ? null : V(new Vector3(d.RawStart.X, d.RawStart.Y, d.RawStart.Z)),
                 rawEnd = d == null ? null : V(new Vector3(d.RawEnd.X, d.RawEnd.Y, d.RawEnd.Z)),
-                span = Math.Round(jump.Span, 2), forward = Math.Round(jump.Forward, 2), lateral = Math.Round(jump.Lateral, 2)
+                span = Math.Round(jump.Span, 2), forward = Math.Round(jump.Forward, 2), lateral = Math.Round(jump.Lateral, 2),
+                runUp = Math.Round(jump.RunUp, 2), runUpShortened = jump.RunUpShortened, speedAlong = Math.Round(jump.StartSpeedAlong, 2)   // RC171b
             };
         }
 
@@ -70,7 +71,9 @@ namespace BotTraversal.CoreV2.Agent
             takeoff = jump.Triggered ? TakeoffSample() : null, sprintSeconds = Math.Round(jump.SprintSeconds, 2),
             air = Math.Round(jump.AirSeconds, 2), maxHeight = Math.Round(jump.MaxHeight, 2), span = Math.Round(jump.Span, 2),
             landForward = Math.Round(jump.LandForward, 2), landDrop = Math.Round(jump.LandDrop, 2), toSettle = Math.Round(jump.LandToSettle, 2),
-            unsteady = jump.LandingUnsteady, completion = jump.Completion, facing = FacingTrace()
+            unsteady = jump.LandingUnsteady, completion = jump.Completion, facing = FacingTrace(),
+            runUp = Math.Round(jump.RunUp, 2), runUpShortened = jump.RunUpShortened, speedAlong = Math.Round(jump.StartSpeedAlong, 2),   // RC171b
+            raisedLanding = jump.RaisedLanding
         };
     }
 }

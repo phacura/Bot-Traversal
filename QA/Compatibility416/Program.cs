@@ -13,10 +13,15 @@ using var pit=ModuleDefMD.Load(plugins+"/pitFireTeam/pitFireTeam.dll",new Module
 var checks=new List<string>();void Check(bool ok,string name){if(!ok)throw new Exception(name);checks.Add(name);}
 TypeDef T(ModuleDef m,string name)=>m.Find(name,false)??throw new Exception("Missing type "+name);
 MethodDef M(TypeDef t,string name,params string[] p)=>t.Methods.SingleOrDefault(m=>m.Name==name&&m.MethodSig.Params.Select(x=>x.FullName).SequenceEqual(p))??throw new Exception("Missing signature "+t.FullName+"::"+name+"("+string.Join(",",p)+")");
-Check(pit.Assembly.Version==new Version(1,1,1,0),"PIT assembly 1.1.1.0");
-Check(pit.Mvid==new Guid("084ae5d2-4ba7-4f08-ad73-d22b300816e8"),"reviewed PIT module identity");
+// RC171b migration: these were exact pins (assembly 1.1.1.0, MVID 084ae5d2..., plugin "1.1.1") and failed with PIT 1.1.2
+// installed although every member BT reads was unchanged. BT admits a standalone PIT by its contract since RC171b, so
+// the version / module identity are reported, and the contract below (signatures, read-only getter, lookups) decides.
 var plugin=T(pit,"pitTeam.pitFireTeam");var attr=plugin.CustomAttributes.Single(a=>a.AttributeType.FullName=="BepInEx.BepInPlugin");
-Check(attr.ConstructorArguments[0].Value.ToString()=="xyz.pit.fireteam"&&attr.ConstructorArguments[2].Value.ToString()=="1.1.1","PIT GUID and plugin version");
+var pitVersion=attr.ConstructorArguments[2].Value.ToString()!;
+Check(attr.ConstructorArguments[0].Value.ToString()=="xyz.pit.fireteam","PIT GUID");
+Check(pitVersion.Split('.').Length==3&&Version.TryParse(pitVersion,out var pv)&&pv>=new Version(0,9,1),"PIT plugin version "+pitVersion+" is a plain standalone release >= 0.9.1 (contract-admitted)");
+bool reviewedMvid=pit.Mvid==new Guid("084ae5d2-4ba7-4f08-ad73-d22b300816e8")||pit.Mvid==new Guid("e77f8971-589a-4c6d-bee9-07a778a2b081");
+checks.Add("PIT module "+pit.Mvid+(reviewedMvid?" (reviewed build)":" (not a reviewed build: contract only)"));
 Check(pit.Find("pitTeam.Modules.FollowerTraversalTestRuntime",false)==null,"PIT has no competing embedded traversal runtime");
 var follow=T(pit,"pitTeam.BigBrain.Actions.FollowAction");
 var distance=M(follow,"GetEffectiveFollowDistance");Check(distance.ReturnType.FullName=="System.Single","follow distance getter float");
@@ -24,6 +29,15 @@ Check(!distance.Body.Instructions.Any(i=>i.OpCode.Name is "stfld" or "stsfld"),"
 Check(distance.Body.Instructions.Where(i=>i.Operand is IMethod).Select(i=>((IMethod)i.Operand).Name.ToString()).All(n=>n is "get_Value" or "Clamp" or ".ctor" or "get_HasValue" or "GetValueOrDefault"),"follow distance getter has only configuration and clamp calls");
 M(follow,"Follow","System.Boolean","System.Single");checks.Add("PIT ordinary Follow signature");
 M(follow,"ApplyFollowChaseMovementState","System.Boolean");checks.Add("PIT gait signature");
+Check(follow.BaseType!=null&&follow.BaseType.FullName=="DrakiaXYZ.BigBrain.Brains.CustomLogic","PIT FollowAction stays a BigBrain CustomLogic");
+// RC171b: PIT 1.1.2 commits its Follow path through BotPathController.GoToByWay, past BotOwner.GoToPoint (BT's writer
+// guard); BT must then guard GoToByWay too
+var followWrites=follow.Methods.Concat(follow.NestedTypes.SelectMany(n=>n.Methods)).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Where(i=>i.Operand is IMethod).Select(i=>(IMethod)i.Operand).ToList();
+bool pitGoToByWay=followWrites.Any(m=>m.Name=="GoToByWay"&&m.DeclaringType.FullName=="BotPathController");
+M(T(g,"BotPathController"),"GoToByWay","UnityEngine.Vector3[]","System.Single");checks.Add("game BotPathController::GoToByWay(Vector3[], float)");
+Check(!pitGoToByWay||module.GetTypes().Any(t=>t.Name=="FollowerMovementWriterAuthorityPatch"&&t.Methods.Any(m=>m.Name=="PatchBotPathControllerGoToByWay")),"PIT FollowAction GoToByWay path writes are guarded by BT ("+(pitGoToByWay?"PIT uses GoToByWay":"PIT uses GoToPoint only")+")");
+bool nativeHysteresis=follow.Fields.Any(f=>f.Name=="followSprintRequested"&&f.FieldType.FullName=="System.Boolean");
+checks.Add("PIT gait hysteresis: "+(nativeHysteresis?"PIT's own (followSprintRequested)":"none (BT keeps RC105 hysteresis)"));
 var follower=T(pit,"pitTeam.Components.BotFollowerPlayer");var peek=M(follower,"TryPeekActiveCommand","pitTeam.Components.FollowerCommandType&","UnityEngine.Vector3&","System.Single&");Check(peek.ReturnType.FullName=="System.Boolean","command reader signature and return type");
 var lookup=M(T(pit,"pitTeam.Modules.BossPlayers"),"GetFollowerByProfileId","System.String");Check(lookup.IsStatic&&lookup.ReturnType.FullName==follower.FullName,"follower lookup stays authoritative");
 var teleport=M(plugin,"_BotTeleport");Check(!teleport.IsStatic&&teleport.ReturnType.FullName=="System.Void","manual regroup instance void boundary");
@@ -57,5 +71,5 @@ foreach(var mr in module.GetMemberRefs()){
 }
 Check(missing.Count==0,"all direct game member references resolve against installed 4.1.6: "+string.Join(";",missing.Take(5)));
 string Hash(string p)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p)));
-File.WriteAllText(output,JsonSerializer.Serialize(new{passed=true,checks=checks.Count,cases=checks,gameMembersResolved=resolved,unresolvedGameMembers=missing,dllSha256=Hash(dll),nativeGameSha256=Hash(game+"/Assembly-CSharp.dll"),pitSha256=Hash(plugins+"/pitFireTeam/pitFireTeam.dll"),pitMvid=pit.Mvid,orbitSha256=Hash(plugins+"/ORBIT/ORBIT.dll"),gameExecuted=false,physicsSimulated=false},new JsonSerializerOptions{WriteIndented=true}));
-Console.WriteLine($"PASS {checks.Count} installed SPT4.1.6/PIT1.1.1/ORBIT3.1.1 metadata contracts; {resolved} game members resolved; no game method executed");
+File.WriteAllText(output,JsonSerializer.Serialize(new{passed=true,checks=checks.Count,cases=checks,gameMembersResolved=resolved,unresolvedGameMembers=missing,dllSha256=Hash(dll),nativeGameSha256=Hash(game+"/Assembly-CSharp.dll"),pitSha256=Hash(plugins+"/pitFireTeam/pitFireTeam.dll"),pitMvid=pit.Mvid,pitVersion,pitReviewedBuild=reviewedMvid,pitGoToByWay,pitNativeHysteresis=nativeHysteresis,orbitSha256=Hash(plugins+"/ORBIT/ORBIT.dll"),gameExecuted=false,physicsSimulated=false},new JsonSerializerOptions{WriteIndented=true}));
+Console.WriteLine($"PASS {checks.Count} installed SPT4.1.6/PIT{pitVersion}/ORBIT3.1.1 metadata contracts; {resolved} game members resolved; no game method executed");

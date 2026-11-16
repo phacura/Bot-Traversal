@@ -114,7 +114,10 @@ namespace BotTraversal.CoreV2.Diagnostics
                     gateMask = NavQueryObserver.BtAreaMask,
                     strippedQueries = NavQueryObserver.StrippedQueries,
                     scopedQueries = NavQueryObserver.ScopedQueries,
-                    mode = NavQueryObserver.BtAreaMask != 0 ? "gate:observation" : "observeOnly"
+                    mode = NavQueryObserver.BtAreaMask != 0 ? "gate:observation" : "observeOnly",
+                    // RC171b: PIT 1.1.2 Follow paths committed through BotPathController.GoToByWay (cumulative this session)
+                    pitFollowWays = BotTraversal.Core.FollowerMovementWriterAuthorityPatch.PitFollowWays,
+                    pitFollowWaysRefused = BotTraversal.Core.FollowerMovementWriterAuthorityPatch.PitFollowWaysRefused
                 });
             }
             gateCallsAtFlush = calls;

@@ -222,6 +222,32 @@ namespace BotTraversal.CoreV2.Crowd
         internal static readonly float[] OuterRings = { 1.2f, 1.8f, 2.5f, 3.5f };
         internal const int RingDirections = 16;
 
+        /// <summary>
+        /// RC171b stairs. A ring point is sampled at the yielding body's own height (0.5 m radius); on a staircase the
+        /// steps 1.2 - 3.5 m away lie 0.6 - 2 m lower or higher and every one of them was "offNavMesh" (raid
+        /// 20261116-103339: Chris_Redfield on the top step at Customs (606.1, 4.45, -126.2), the player beside him,
+        /// 19 s of "groupNoSpot" with 37 - 48 offNavMesh rejections each time, never down the stairs). A point that
+        /// misses at the body's height is probed again at these heights (metres from the body).
+        /// </summary>
+        internal static readonly float[] StairProbeOffsets = { -0.6f, -1.2f, -1.8f, 0.6f, 1.2f, 1.8f };
+        /// <summary>The flat-ground height limit of a yield spot (RC165) and the limit on a staircase.</summary>
+        internal const float FlatSpotHeight = 1.0f, MaxStairSpotHeight = 2.2f;
+        /// <summary>A stair spot's NavMesh path may be at most this times the planar distance, plus the climb and 0.5 m.</summary>
+        internal const float StairPathRatio = 1.6f;
+
+        /// <summary>
+        /// A spot more than a metre above or below the body is used only when the NavMesh path to it is the flight of
+        /// steps itself (about as long as the distance plus the climb), not a walk round to another floor.
+        /// </summary>
+        internal static bool StairSpotOk(float dy, float planar, float pathLength)
+        {
+            float ady = Math.Abs(dy);
+            if (float.IsNaN(ady) || float.IsNaN(planar) || float.IsNaN(pathLength)) return false;
+            if (ady <= FlatSpotHeight) return true;
+            if (ady > MaxStairSpotHeight) return false;
+            return pathLength <= planar * StairPathRatio + ady + 0.5f;
+        }
+
         internal struct SpotInput
         {
             public float SelfX, SelfZ;

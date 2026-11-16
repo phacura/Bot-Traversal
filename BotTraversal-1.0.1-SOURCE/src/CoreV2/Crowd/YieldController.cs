@@ -76,6 +76,36 @@ namespace BotTraversal.CoreV2.Crowd
         {
             public Vector3 Point;
             public float PreCost;
+            public bool Stair;   // RC171b
+        }
+
+        /// <summary>RC171b: yields that went up or down a staircase (spots found by the height probes).</summary>
+        internal static int StairYields { get; private set; }
+
+        /// <summary>
+        /// RC171b: the NavMesh under a ring point. First at the body's own height (as before); a miss is probed again
+        /// at the stair heights (YieldPolicy.StairProbeOffsets), so the steps of a staircase are candidates too.
+        /// </summary>
+        private static bool SampleSpot(Vector3 probe, float bodyY, float radius, out Vector3 point, out bool stair)
+        {
+            stair = false;
+            if (NavMesh.SamplePosition(probe, out NavMeshHit hit, radius, NavMesh.AllAreas) && Mathf.Abs(hit.position.y - bodyY) <= YieldPolicy.FlatSpotHeight)
+            {
+                point = hit.position;
+                return true;
+            }
+            foreach (float off in YieldPolicy.StairProbeOffsets)
+            {
+                Vector3 p = new Vector3(probe.x, bodyY + off, probe.z);
+                if (!NavMesh.SamplePosition(p, out NavMeshHit h, radius, NavMesh.AllAreas)) continue;
+                if (new Vector2(h.position.x - probe.x, h.position.z - probe.z).magnitude > radius) continue;
+                if (Mathf.Abs(h.position.y - bodyY) > YieldPolicy.MaxStairSpotHeight) continue;
+                point = h.position;
+                stair = Mathf.Abs(point.y - bodyY) > YieldPolicy.FlatSpotHeight;
+                return true;
+            }
+            point = probe;
+            return false;
         }
 
         private static readonly NavMeshPath SearchPath = new NavMeshPath();
@@ -327,6 +357,8 @@ namespace BotTraversal.CoreV2.Crowd
             public float Length, Cost;
             /// <summary>RC166c: walk-ahead spot down a single-file lane.</summary>
             public bool LeadAhead;
+            /// <summary>RC171b: a spot up or down a staircase (found by the height probes).</summary>
+            public bool Stair;
             /// <summary>RC166f: keep walking the yield already under way.</summary>
             public bool Continue;
         }
@@ -599,16 +631,16 @@ namespace BotTraversal.CoreV2.Crowd
                 for (int k = 0; k < YieldPolicy.RingDirections; k++)
                 {
                     Vector3 dir = Quaternion.Euler(0f, k * (360f / YieldPolicy.RingDirections), 0f) * away;
-                    if (!NavMesh.SamplePosition(center + dir * radius, out NavMeshHit hit, 0.5f, NavMesh.AllAreas)) { Count("offNavMesh"); continue; }
-                    Vector3 point = hit.position;
-                    if (Mathf.Abs(point.y - center.y) > MaxSpotHeight) { Count("heightChange"); continue; }
+                    // RC171b: a miss at the body's height is probed again on the stair heights
+                    if (!SampleSpot(center + dir * radius, center.y, 0.5f, out Vector3 point, out bool stair)) { Count("offNavMesh"); continue; }
+                    if (Mathf.Abs(point.y - center.y) > (stair ? YieldPolicy.MaxStairSpotHeight : MaxSpotHeight)) { Count("heightChange"); continue; }
                     if (new Vector2(point.x - center.x, point.z - center.z).magnitude < 0.4f) { Count("tooNear"); continue; }
                     if (Runtime.IsInsideTraversalLane(point)) { Count("traversalLane"); continue; }
                     float straight = Vector3.Distance(center, point);
                     var spot = Spot(from, threat, tdx, tdz, threatMoving, tSpeed, other.Body.IsPlayer, point, straight, NearestFixed(point, self.Bot), memory, hasLastDir);
                     if (!YieldPolicy.ScoreSpot(spot, out float preCost, out string reject)) { Count(reject); continue; }
                     if (!OutsidePlayerZone(point)) { Count("inPlayerPath"); continue; }
-                    RingCandidates.Add(new Candidate { Point = point, PreCost = preCost });
+                    RingCandidates.Add(new Candidate { Point = point, PreCost = preCost, Stair = stair });
                 }
                 RingCandidates.Sort((a, b) => a.PreCost.CompareTo(b.PreCost));
                 foreach (var c in RingCandidates)
@@ -619,13 +651,16 @@ namespace BotTraversal.CoreV2.Crowd
                     { Count("noPath"); continue; }
                     Vector3[] corners = SearchPath.corners;
                     float length = PathLength(corners);
+                    // RC171b: a stair spot only along the flight itself (not a walk round to another floor)
+                    if (c.Stair && !YieldPolicy.StairSpotOk(c.Point.y - center.y, new Vector2(c.Point.x - center.x, c.Point.z - center.z).magnitude, length))
+                    { Count("stairDetour"); continue; }
                     // RC165e: the whole path, not only the spot, must keep clear of the player (and the threat).
                     if (!PathClear(corners, PlayerPosition())) { Count("pathCrossesPlayer"); continue; }
                     if (!OwnSide(corners)) { Count("pathPassesPlayer"); continue; }
                     if (!other.Body.IsPlayer && !PathClear(corners, threat)) { Count("pathCrossesThreat"); continue; }
                     var spot = Spot(from, threat, tdx, tdz, threatMoving, tSpeed, other.Body.IsPlayer, c.Point, length, NearestFixed(c.Point, self.Bot), memory, hasLastDir);
                     if (!YieldPolicy.ScoreSpot(spot, out float cost, out string reject)) { Count(reject); continue; }
-                    result.Add(new SpotOption { Point = c.Point, Corners = (Vector3[])corners.Clone(), Length = length, Cost = cost });
+                    result.Add(new SpotOption { Point = c.Point, Corners = (Vector3[])corners.Clone(), Length = length, Cost = cost, Stair = c.Stair });
                     ringOptions++;
                 }
                 if (pathCalcs >= GroupPathCalculationsPerAgent) break;
@@ -645,7 +680,7 @@ namespace BotTraversal.CoreV2.Crowd
             if (Bodies.Count == 0) return;
             Participant pl = Bodies[0];
             Vector3 ppos = pl.Position;
-            if (Mathf.Abs(ppos.y - center.y) > 1.5f) return;
+            if (Mathf.Abs(ppos.y - center.y) > YieldPolicy.MaxStairSpotHeight) return;   // RC171b: was 1.5 m (a player on the next steps)
             float pSpeed = Mathf.Sqrt(pl.Body.VX * pl.Body.VX + pl.Body.VZ * pl.Body.VZ);
             Vector3 away = new Vector3(center.x - ppos.x, 0f, center.z - ppos.z);
             float d0 = away.magnitude;
@@ -662,9 +697,9 @@ namespace BotTraversal.CoreV2.Crowd
                 {
                     if (calcs >= LeadAheadPathCalculations || added >= OptionsPerRing) return;
                     Vector3 dir = Quaternion.Euler(0f, angle, 0f) * away;
-                    if (!NavMesh.SamplePosition(center + dir * radius, out NavMeshHit hit, 0.8f, NavMesh.AllAreas)) { Count("leadOffNavMesh"); continue; }
-                    Vector3 point = hit.position;
-                    if (Mathf.Abs(point.y - center.y) > MaxSpotHeight) { Count("leadHeightChange"); continue; }
+                    // RC171b: a single-file lane is often a stairwell: probe the stair heights too
+                    if (!SampleSpot(center + dir * radius, center.y, 0.8f, out Vector3 point, out bool stair)) { Count("leadOffNavMesh"); continue; }
+                    if (Mathf.Abs(point.y - center.y) > (stair ? YieldPolicy.MaxStairSpotHeight : MaxSpotHeight)) { Count("leadHeightChange"); continue; }
                     if (Runtime.IsInsideTraversalLane(point)) { Count("leadTraversalLane"); continue; }
                     if (NearestFixed(point, self.Bot) < YieldPolicy.SpotOccupiedMetres) { Count("leadOccupied"); continue; }
                     bool duplicate = false;
@@ -680,10 +715,12 @@ namespace BotTraversal.CoreV2.Crowd
                     for (int i = 0; i < corners.Length; i++) { pathXs[i] = corners[i].x; pathZs[i] = corners[i].z; }
                     if (!YieldPolicy.LeadAheadPathOk(pathXs, pathZs, corners.Length, ppos.x, ppos.z, reach, out string why)) { Count(why); continue; }
                     if (!PathClear(corners, ppos)) { Count("pathCrossesPlayer"); continue; }
+                    if (stair && !YieldPolicy.StairSpotOk(point.y - center.y, new Vector2(point.x - center.x, point.z - center.z).magnitude, length))
+                    { Count("leadStairDetour"); continue; }
                     result.Add(new SpotOption
                     {
                         Point = point, Corners = (Vector3[])corners.Clone(), Length = length,
-                        Cost = YieldPolicy.LeadAheadCost + length, LeadAhead = true
+                        Cost = YieldPolicy.LeadAheadCost + length, LeadAhead = true, Stair = stair
                     });
                     added++;
                 }
@@ -724,6 +761,7 @@ namespace BotTraversal.CoreV2.Crowd
             memory.LastDirZ = stepDir.z;
             memory.LastDirAt = now;
             Starts++;
+            if (option.Stair) StairYields++;   // RC171b
             if (other.Body.IsPlayer && playerBlockedSince >= 0f) playerBlockerYielded = true;
             Runtime.WriteDiagnosticsV2Event("yield.start", self.Bot, new
             {
@@ -731,6 +769,8 @@ namespace BotTraversal.CoreV2.Crowd
                 otherPriority = other.Body.Priority.ToString(),
                 reason = decision.Reason,
                 side = option.LeadAhead ? "leadAhead" : "navMesh",
+                stair = option.Stair,   // RC171b: the spot is up or down a staircase
+                dy = Math.Round(option.Point.y - from.y, 2),
                 group = Conflicts.Count > 1 || madeWay,
                 madeWay,
                 distance = decision.Distance,
