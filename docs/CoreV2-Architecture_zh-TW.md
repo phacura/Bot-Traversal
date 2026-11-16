@@ -195,7 +195,7 @@ Prefix(sourcePosition, ref areaMask):
 - **終點（站穩點）：** 出口沿離開方向往前 0.8～1.5m。
 - **成本：** `等效公尺 = 預估耗時 × 4.5 + 種類加成 + 10 × 最近失敗率`，再換算成 `costModifier`。種類加成：Walk 1、Drop 3、Vault／Climb 4、Jump 8。效果是：只有捷徑確實省下這麼多路程時才會被選用。
 - **發布時機：** 開局後等 Waypoints 換完 NavMesh 再發布。每條 link 發布後用一次明確範圍的查詢確認「起點到終點的路徑就是這條 link」，不符合就撤銷。每幀最多處理 20 條。
-- **Area 編號：** 預設用 26～30。開局先檢查 NavMesh 沒有用到這些編號，有衝突就換其他空的；不夠用就停用 link 功能並記錄。
+- **Area 編號：** 預設用 26～30。開局先檢查 NavMesh 沒有用到這些編號，有衝突就換其他空的；不夠用就停用 link 功能並記錄。現用：Walk 30、Drop 29、Vault／Climb 28、Jump 27。26 留給蹲姿通道 `CrouchWalk`（路線圖 RC171h）。
 
 ### 2.4 三道防線（對應 R8.3）
 
@@ -244,6 +244,7 @@ Prefix(sourcePosition, ref areaMask):
   - 另外在 `Player.Move` 加一道守衛：有租約的 Bot 只接受 `MotionDriver` 的寫入。這是最後一道保險，不依賴個別轉接器是否完整。
 - **所有寫入仍經過 `FollowerControlBackend`**（新的呼叫點 ID 要登記進 catalog）。舊的寫入權限檢查只認 PIT 隊友，要把判斷式擴充成「PIT 隊友，或持有 Core v2 租約」；這是 `FollowerMovementWriterAuthorityPatch.cs` 中 4 處判斷式的小修改。
 - **速度延續：** 接手時從 Bot 當下的水平速度方向開始，以每秒最多 360° 轉向目標方向；步態（走、跑、衝刺）和姿勢沿用接手當下的值。
+- **姿勢持有（路線圖 RC171h 規劃）：** 蹲姿通道由 `MotionDriver.HoldPose` 寫姿勢。持有期間其他來源的姿勢寫入被守衛擋下並記住，交還時套用；頭頂淨空才站起來。新增停止原因 `PostureChange`（入口前等身體蹲到位）。和 SAIN、ORBIT、PIT 的協調規則見路線圖 RC171h 第 8 節。
 - **零輸入只有一個寫入點，而且必須帶停止原因：** 抵達等待位置、玩家指令、戰鬥、醫療、死亡。其他情況一律不能寫零。QA 會以靜態檢查確認 CoreV2 只有這一個零輸入寫入點；執行期若出現沒有原因的零輸入，記錄 `v2.zeroInput.violation`。
 - **離開 NavMesh 時的保護：** 舊核心有 5 個 patch 防止 EFT 把離開 NavMesh 的 Bot 拉回去（`BotMover.ManualFixedUpdate`、`method_12`、`SetPlayerToNavMesh`、`CastFromPos`、`BotMoverImpostor.OnMotionApplied`）。Core v2 沿用這些 patch，只把生效條件擴充成「舊核心的動作進行中，或 Core v2 在 Execute／Exit」。
 
@@ -371,7 +372,7 @@ Prefix(sourcePosition, ref areaMask):
 |---|---|---|
 | PIT 隊友 | 所有種類加候選 edge；戰鬥中暫停 | 戰鬥中是否允許 |
 | 測試 Bot | 所有種類 | — |
-| 一般 Bot（原生、SAIN、ORBIT、BlackDiv、RUAF、UNTAR） | Walk、Drop、Vault、Climb、Jump；不含候選 edge；戰鬥中暫停 | 各種類個別開關；戰鬥中是否允許；整類開關 |
+| 一般 Bot（原生、SAIN、ORBIT、BlackDiv、RUAF、UNTAR） | Walk、Drop、Vault、Climb、Jump、Crouch（RC173 起；SAIN、ORBIT 驅動中的 Bot 要先通過姿勢檢查，見路線圖 RC171h）；不含候選 edge；戰鬥中暫停 | 各種類個別開關；戰鬥中是否允許；整類開關 |
 | 感染者（殭屍） | 不使用 | 可開啟 |
 | ORBIT Ghost、休眠 Bot、LOD 範圍外 | 不使用（看不到 link） | — |
 

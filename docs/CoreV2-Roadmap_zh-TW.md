@@ -29,6 +29,7 @@
 | RC169 | Drop 執行器、失敗仲裁、入口許可與等待位置 | 測試 Bot：DropDown、多隻排隊 | Opus 5.5／high |
 | RC170 | Vault／Climb 執行器 | 測試 Bot：翻越與攀爬 | Opus 5.5／high |
 | RC171 | Jump 執行器、連續動作 | 測試 Bot：跳躍與動作鏈 | Opus 5.5／high |
+| RC171h | 蹲姿步態與 Crouch link（2026-11-16 新增） | 測試 Bot：蹲著通過站著過不去的通道 | Opus 5.5／high |
 | RC172 | PIT 隊友切換到 Core v2（實驗開關） | PIT 隊友：沿自己的路徑流暢通過 | Opus 5.5／high |
 | RC173 | SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot | 一般 Bot 都會用捷徑 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
@@ -39,7 +40,7 @@
 
 1. **RC164 之後：** 探針結果決定 NavMesh Link 走「私有 link」還是退回「私有規劃器」。
 2. **RC168 之後：** 第一個完整的 Agent 實機結果。接回延遲或交接急煞不達標時，先調整 `MotionDriver` 與接回策略，再往下做其他執行器。
-3. **RC172 之前：** PIT 切換是風險最高的一步。建議先用一個設計檢查 session，依 RC168～RC171 的實機數據複審 PIT 專屬的部分（候選 link、後備路線、跟隨整合）。模型：Fable 5.2／high（仍可使用時），否則 Opus 5.5／xhigh。
+3. **RC172 之前：** PIT 切換是風險最高的一步。蹲姿步態（RC171h）要先在測試 Bot 上完成，理由見 RC171h 一節。建議先用一個設計檢查 session，依 RC168～RC171 的實機數據複審 PIT 專屬的部分（候選 link、後備路線、跟隨整合）。模型：Fable 5.2／high（仍可使用時），否則 Opus 5.5／xhigh。
 
 ---
 
@@ -321,6 +322,172 @@
 
 ---
 
+## RC171h：蹲姿步態與 Crouch link（測試 Bot）
+
+> 2026-11-16 規劃（Fable 5.2／high）。依據：RC171d～g 的四局實機、舊核心的蹲姿程式、PIT 1.1.1 與 ORBIT 3.1.1 的原始碼。
+> SAIN 沒有原始碼，只看了組件裡的型別與方法名稱，相關項目列在「動工前要確認」。
+
+**目的：** Core v2 的 Bot 能蹲著通過「站著過不去」的通道。這一版只給測試 Bot；PIT 隊友在 RC172、其他 Bot 在 RC173 取得。
+
+### 1. 排程：排在 RC172 之前，不併入 RC172
+
+- RC172 的驗收是「不比舊核心差」（G2）。舊核心的隊友會蹲，Core v2 不會，PIT 一切換過去就少一種能力，對照表會直接出現 WORSE。
+- RC172 已經是風險最高的一步，不在同一版加入新的身體控制。出問題時也分不清是切換造成的，還是蹲姿造成的。
+- 每個執行器都是先在測試 Bot 上用逐條測試量到 G1，才交給 PIT。蹲姿照同樣的順序。
+- 工作量比一個執行器小：蹲姿不是新的執行器，是 Walk 執行器的姿勢條件（舊核心的設計也是這樣：姿勢是走路的限制，不是另一個移動擁有者）。
+
+### 2. 現況（RC171g）
+
+- bigmap 經審核的 191 筆紀錄裡，蹲姿 WalkThrough 有 20 筆，全部被判成不需要蹲。`KeptCrouchPassages` 是 0。**目前沒有任何一條真的蹲姿通道可以拿來驗收。**
+- Core v2：站著過不去的蹲姿紀錄標成 `crouchRequired`，不發佈。`MotionDriver` 不寫姿勢。
+- 舊核心：只有 PIT 隊友會蹲。
+- `global.traversalprofiles.json` 已經有 `Crouch` 種類的保守種子（嘗試 0 次）。RC174 匯入樣板時把它對應到這一版的類別。
+
+### 3. 舊核心的蹲姿契約（G4 對照表）
+
+| 項目 | 舊核心的做法 | Core v2 |
+|---|---|---|
+| 什麼算蹲 | `PoseLevel` ≤ 0.6；`RequiredPose` 取示範兩端較低的值 | 沿用（`LearningIntakePolicy.Crouched`） |
+| 何時套用 | Bot 目前的 probe 或路線步驟是這條 WalkThrough 時，姿勢 = min(原本要求, `RequiredPose`) | 改寫：身體在通道範圍內（含接近段）就持有，不看 Agent 狀態 |
+| 怎麼寫 | 每幀 `BotOwner.SetPose` | 移植到 `MotionDriver.HoldPose` |
+| 先蹲好才走 | 實際 `PoseLevel` 比要求高 0.05 以上時寫零輸入等待 | 移植：通道入口前的關卡，加上新的停止原因 |
+| 步態 | 不衝刺；目標速度 ≤ 0.8 | 移植（`Move` 的 `maxSpeed`、`ReleaseSprint`） |
+| 掃掠用的膠囊 | 用該姿勢的身體膠囊（`MovementContext.CalculatePoseLevelValues`） | 移植到 `WalkExecutor` 的路線檢查與貼牆滑動。不移植的話，RC171 的「路線檢查強制」會拒絕每一條蹲姿通道 |
+| 出口 | 示範的終點是第一個站起來的點，蹲到那裡為止 | 沿用，另外加上「頭頂淨空才站起來」 |
+| 站回去 | 舊核心不處理，靠 PIT Follow 自己 `Mover.SetPose(1)` | 改寫：`MotionDriver` 交還時還原 |
+| 擋掉其他寫入者 | 寫入權限 patch 擋 `BotMover.SetPose`／`SetTargetPose`，只認 PIT 隊友 | 改寫：姿勢守衛，對象是持有姿勢的 Bot |
+| 反向 edge | 沿用同一個 `RequiredPose` | 沿用（匯入時已經有） |
+| 蹲姿 edge 不受最短距離與便宜繞路檢查 | 有 | 不搬。RC171d～g 的錄製閘門已經取代它 |
+
+### 4. `MotionDriver`：姿勢持有
+
+- **`HoldPose(lease, pose)`**
+  - 第一次呼叫時記下接手前的 `Mover.TargetPose`。
+  - 每幀寫 `BotOwner.SetPose(pose)`，回報目前的 `PoseLevel`。
+- **還原（`ReleasePose`，`Release` 時也會自動做）**
+  - 還原成「持有期間別的模組最後要求的值」；沒有人要求過就還原成接手前的值。
+  - 只有身體上方的站姿膠囊淨空才寫。不淨空就維持蹲姿交還，記錄 `restore = blockedOverhead`，由原本的移動器接手之後自己處理。
+- **姿勢守衛**（和 `Player.Move` 守衛同一個想法，不依賴個別轉接器）
+  - 持有期間，其他來源對 `BotMover.SetPose`、`BotMover.SetTargetPose` 的寫入不生效，但值會記下來，交還時套用。
+  - 趴下（`BotLay.TryLay`）在持有期間同樣擋下。
+  - 依來源組件計數 `poseWritesDeferred`。
+- **零輸入**
+  - 新增第三種允許的停止原因 `StopIntent.PostureChange`（前兩種是抵達等待位置、開門）。只用在入口前等身體蹲到位。
+- **純函式 `PosturePolicy`**（離線測試）
+  - 這條 edge 要不要蹲、蹲到位了沒（`PoseLevel` ≤ 要求 + 0.05）、速度上限 0.8、什麼時候可以還原、各個逾時。
+- **介面文件：** `IMotionDriver.Move(..., gait, pose)` 的 `pose` 參數實作時沒有採用（現在是 `minSpeed`／`maxSpeed`）。這一版以 `HoldPose`／`ReleasePose` 補上，並同步修改 `CoreV2-Interfaces.md`。
+
+### 5. Agent 與 `WalkExecutor` 的流程
+
+| 階段 | 行為 |
+|---|---|
+| 接手（Approach） | 開始蹲，邊走邊蹲，不停下來。放掉衝刺。 |
+| 入口關卡 | 到通道起點前 0.3 m 還沒蹲到位：`Stop(PostureChange)` 原地等。等超過 1.5 秒：沒嘗試的失敗 `postureNotReached`，交給仲裁者（Restage）。 |
+| 通過（Execute） | 速度上限 0.8。每幀讀 `PoseLevel`；被拉高就重寫並記 `poseLost`；連續 0.5 秒守不住：`ExecuteStalled`。路線檢查與貼牆滑動用蹲姿膠囊。 |
+| 離開（Exit） | 過了示範終點，而且頭頂淨空，才還原姿勢。 |
+| 脫困（Recover） | 身體還在通道範圍內就繼續持有姿勢。傳送救援之前釋放。 |
+| 中途被打斷 | 戰鬥暫停或玩家指令在通道中途到來：先走到比較近的一端再交還。不在低矮處放手。 |
+
+- 入口許可比照 Walk 走廊（間隔 1.5 m 跟隨）。等待位置的規則不變（本來就不會排在通道內）。
+
+### 6. 發佈：新類別 `CrouchWalk`，NavMesh area 26
+
+- **類別：** `EdgeClass.CrouchWalk`。執行器仍是 `WalkExecutor`。
+- **Area：** 26。架構文件 2.3 本來就預留 26～30（現用 Walk 30、Drop 29、Vault／Climb 28、Jump 27）。閘門遮罩擴成 26～30。開局照舊檢查 NavMesh 沒有用到 26（RC164 探針在 bigmap 只看到 area 0）。
+- **為什麼不和 Walk 共用 area 30：** area 只能整類隱藏。蹲姿需要單獨的開關，而且不能連累一般的 Walk link：
+  - F12 對一般 Bot 個別關閉；
+  - 某個移動器守不住姿勢時，只對它隱藏蹲姿；
+  - 失敗後的冷卻是以類別為單位。
+- **發佈條件**
+  - 蹲姿示範，而且 RC171g 的站姿規則判定站著過不去（現在的 `crouchRequired`）。
+  - 兩端都在 NavMesh 上；助跑點與站穩點用站姿檢查（它們在通道外）。
+  - 原生成功次數門檻 1，和 Walk 相同。
+  - 成本加成 2（Walk 1、Drop 3）；預估耗時用速度 0.8 計算。
+- **逐條測試：** `LinkSweepPolicy.Executable` 納入 `CrouchWalk`。
+- **暫不處理的情況：** NavMesh 本來就接通，但站著會撞到（`nativeAlreadyConnected` 加上站姿被擋）。這種 link 不會被路徑選用，Bot 會照一般路徑站著走進去。
+  - 這一版只統計 `crouchZoneCandidates`。
+  - 實機出現這種紀錄，才做「姿勢區」（路徑經過通道就接手，不靠 link）。預期很少見：NavMesh 烘焙時通常已經排除站不下的地方。
+
+### 7. 哪些 Bot 看得到 Crouch link
+
+| Bot | 預設 | 從哪一版開始 |
+|---|---|---|
+| 測試 Bot | 看得到 | RC171h |
+| PIT 隊友 | 看得到，包含剛示範的候選 link | RC172 |
+| 一般 Bot，由 BotMover 驅動（原生、BlackDiv、RUAF、UNTAR、QB、LB） | 開啟；F12 可以單獨關閉 Crouch | RC173 |
+| SAIN 或 ORBIT 正在驅動的 Bot | 該轉接器的姿勢檢查通過才看得到；沒通過只隱藏 area 26，其他 link 不受影響 | RC173 |
+| 感染者、ORBIT Ghost、休眠、LOD 範圍外 | 看不到 | — |
+
+- 戰鬥中暫停，和其他類別相同。
+- 一般 Bot 沒有傳送當保險，所以沿用 Jump 的做法：`v2.stranded` 受困偵測，受困一次就對一般 Bot 隔離該 edge。這兩項是 RC171 原訂的項目，目前還沒做，**RC173 開放給一般 Bot 之前必須完成**。
+- 不做趴姿通道。趴下是另一種狀態（`BotLay`），錄製端也不會錄到。
+
+### 8. 和 SAIN、ORBIT、PIT 的姿勢控制怎麼協調
+
+**查到的事實**
+
+| 模組 | 怎麼寫姿勢 | 來源 |
+|---|---|---|
+| PIT 1.1.1 | 跟隨時只要 `Mover.TargetPose` 不是 1 就 `Mover.SetPose(1)`；戰鬥動作裡多處 `BotOwner.SetPose` | 原始碼（安裝的是 1.1.2，動工時用組件再對一次） |
+| ORBIT 3.1.1 | `MovementSystem.UpdateMovement` 每個 tick 把 `agent.Movement.Pose` 寫回（`bot.SetPose`），並處理趴下（`BotLay.TryLay`）；搜刮與撤離時 `SetPose(0～0.25)` | 原始碼 |
+| SAIN | 有自己的姿勢控制（`PoseClass`、`SetPoseToCover`、`SetTargetPose`、`FindCrouchFromCover`、`GetIndoorsSpeedPose`）和 patch（`PlayerSetPosePatch`、`PoseStaminaPatch`） | 只有組件裡的名稱，沒有讀邏輯 |
+| 原生腦 | 姿勢由腦的邏輯節點寫，不是 BotMover 的每幀更新寫的。所以暫停 BotMover 擋不住姿勢寫入 | 推論，動工時確認 |
+
+**規則**
+
+1. **BT 不改任何模組的姿勢邏輯，只在 EFT 這一層守住。** 姿勢守衛對所有模組一視同仁，包含 BT 不認識的模組。
+2. **延後，不丟棄。** 持有期間被擋下的姿勢要求會記住，交還時套用。其他模組的意圖只晚幾秒生效。
+3. **ORBIT：** 轉接器暫停該 agent 的 `UpdateMovement` 時，姿勢和趴下本來就不會寫。交還後它下一個 tick 會自己把 `Movement.Pose` 寫回去。BT 不改 `agent.Movement.Pose`。
+4. **SAIN：** 預設戰鬥中不接手，所以要處理的主要是非戰鬥時的姿勢（潛行、室內）。守衛擋得住就照規則 2 處理；擋不住（見下面的偵測）就不給 SAIN 驅動中的 Bot 看 area 26。
+5. **PIT：** RC172 把寫入權限 patch 的 `SetPose`／`SetTargetPose` 判斷式擴充成「PIT 隊友或持有 Core v2 租約」，PIT Follow 的 `SetPose(1)` 在持有期間就寫不進去。
+6. **繞過守衛的偵測：** 持有期間 `PoseLevel` 被拉高超過 0.05，而守衛沒有擋到任何寫入，表示有人走別的路徑寫姿勢。
+   - 記錄 `v2.pose.bypass`，附呼叫端組件的抽樣。
+   - 該移動器本局不再看得到 area 26。
+   - `adapter.status` 新增 `poseHold` 欄位，寫入第一次持有的結果。開局不做自我測試（不能平白讓 Bot 蹲一下）。
+7. **公開 API（RC173）：** 新增唯讀的 `IsPostureHeld(bot)` 與開始、結束事件，讓其他模組知道這段時間不要改姿勢。
+
+### 9. 測試工具
+
+- F12「以蹲姿走 Walk link」（只影響測試 Bot）：把任何一條 Walk link 當成 Crouch link 來走。
+  - 沒有低矮通道也能量到：蹲到位的時間、速度、還原、守衛擋下的寫入。
+  - 搭配「ORBIT 接管」的測試 Bot，可以提前看到 ORBIT 的互動，不用等 RC173。
+
+### 10. 觀測與離線測試
+
+- 事件 `v2.agent.pose`：要求的姿勢、蹲到位花的時間、`poseLost` 次數、還原結果、被延後的寫入（依來源）。摘要與分析報告新增「Crouch links」一節。
+- `link.edges` 的不發佈原因 `crouchRequired` 在這一版之後應該消失；改列在 `CrouchWalk` 的可發佈數量裡。
+- 離線測試：
+  - `PosturePolicy` 的每一種輸入組合；
+  - 守衛的延後與還原順序；
+  - area 遮罩與可見範圍（測試 Bot 看得到 26，PIT 與一般 Bot 這一版看不到）；
+  - 靜態檢查：Core v2 只有 `MotionDriver` 寫姿勢；零輸入寫入點仍然只有一個。
+
+### 11. 動工前要確認（第一步，讀組件或原始碼）
+
+1. `BotOwner.SetPose` 是不是一定經過 `BotMover.SetPose`。不是的話，守衛要多掛一個點。
+2. EFT 把姿勢調高時，自己會不會檢查頭頂（玩家在低矮處站不起來）。會的話，「頭頂淨空才還原」可以簡化。
+3. 蹲到位需要多久（決定入口關卡的 1.5 秒夠不夠）。用測試 Bot 實測。
+4. PIT 1.1.2 的 Follow 姿勢寫入和 1.1.1 是否相同。
+5. SAIN（RC173 之前）：`Pause` 會不會同時停掉姿勢；`PlayerSetPosePatch` 會不會改寫或擋掉 BT 的寫入；有沒有直接寫 `MovementContext.SetPoseLevel`。
+
+### 12. 驗收
+
+- **強制蹲姿模式（一定要做）**
+  - 通過 ≥ 20 次，蹲到位 p90 ≤ 1.0 秒。
+  - 頭頂淨空時，通過後 1 秒內回到接手前的姿勢：100%。
+  - `poseLost` 0 次；`v2.pose.bypass` 0 次。
+  - Walk、Drop、Vault／Climb、Jump 的逐條結果不比 RC171g 差。
+- **真的蹲姿通道（需要使用者示範至少一處站著過不去的通道）**
+  - 示範後 `KeptCrouchPassages` 會列出它和保留原因。
+  - 逐條測試 ≥ 10 次，成功率 ≥ 90%（G1）。
+  - 在低矮處站起來：0 次。
+- **找不到真的蹲姿通道時：** 這一版只用強制蹲姿模式驗收。area 26 維持只給測試 Bot。RC172 的蹲姿項目標成「未驗證」，不擋 RC172。
+- PIT 隊友的行為與 KPI 不變（仍由舊核心蹲）。
+
+**模型：** Opus 5.5／high。
+
+---
+
 ## RC172：PIT 隊友切換到 Core v2（實驗開關）
 
 **目的：** 讓使用者的主要體驗（PIT 隊友）改由 Core v2 處理。預設仍是舊核心，由 F12 切換以便對照。
@@ -336,6 +503,13 @@
 - 候選 link 必須帶著這一次示範的路線，隊友優先走它（等同舊核心的 `moveOnExactCurrentEpisodePhysicalLane`）。
 - v2 的示範記錄器以 ≤ 0.5 m 間距保存路線（現有學習檔的 WalkThrough 77 筆中只有 8 筆超過 2 個取樣）。
 - 「不比舊核心差」直接使用 G2 的對照表。
+
+**蹲姿（RC171h 規劃新增）：**
+- PIT 隊友看得到 area 26。候選 link 帶著示範的姿勢。
+- v2 的示範記錄器每個取樣都存 `PoseLevel`；`RequiredPose` 取通道內的最低值。錄製閘門沿用 RC171d～g 的規則（原地蹲、太短、站著過得去都不學）。
+- 寫入權限 patch 的 `SetPose`／`SetTargetPose` 判斷式和其他 4 處一起擴充（RC171h 第 8 節規則 5）。
+- 後備路線 `TrailRouteSource` 的足跡帶著姿勢。
+- G2 對照表新增「蹲姿通道」一列。RC171h 沒有實機驗證過真的蹲姿通道時，這一列標「未驗證」。
 
 **實機測試方式：** 同一張地圖、同一條路線，各跑一局舊核心與 Core v2（4 隻 Bot、PassThrough OFF）。
 
@@ -356,8 +530,10 @@
 | 公開橋接 API | `BotTraversal.Api.TraversalApi`（介面文件第 10 節）：簡易登記、完整登記、唯讀查詢與事件、暫時抑制。附 `docs/Api-ForModAuthors.md` 與一個範例。內建的 SAIN、ORBIT 轉接器也改成透過同一條內部路徑登記，確保 API 真的夠用。 |
 | 範圍 | F12「Core v2 範圍」可設為「所有非 PIT 的 Bot」。各類 Bot 的預設政策見架構文件 7.3。 |
 | LOD 與效能 | `AgentScheduler` 的分級更新與每幀預算全部啟用。 |
+| 蹲姿（RC171h 規劃新增） | 一般 Bot 預設看得到 Crouch link（area 26），F12 可以單獨關閉。SAIN 與 ORBIT 轉接器各自通過姿勢檢查才開放（RC171h 第 8 節）。`adapter.status` 新增 `poseHold`。公開 API 新增 `IsPostureHeld`。前置條件：`v2.stranded` 與受困隔離已經完成。 |
 
 **驗收：**
+- 蹲姿：ORBIT 接管與 SAIN 驅動的測試 Bot 各以強制蹲姿模式通過 ≥ 10 次，`v2.pose.bypass` 0 次；交還後 2 秒內姿勢回到該模組要求的值。沒通過的移動器維持隱藏 area 26，並在交付說明標明。
 - ORBIT 接管的測試 Bot：> 100m、至少經過 2 條 edge 的路線，10 次中 ≥ 9 次抵達。
 - SAIN：開啟「戰鬥中允許」做一次專門測試，轉接器能接手與接回；預設關閉時戰鬥中的 Bot 不受影響。
 - QB、LB：離線簽名驗證報告全部通過；模擬模式的測試 Bot 走同樣的路線 ≥ 9/10 抵達。交付說明標明這兩者沒有在實際安裝下測試。
@@ -417,4 +593,4 @@
 - **Opus 5.5／high（大部分 RC）：** 需要在既有的寫入權限層、控制呼叫點與 QA 結構檢查之間精確接線，也要處理幾何與時序的邊界條件。
 - **Sonnet 5.5／high（RC167）：** 以 BepInEx 設定、EFT 產生 API、SPT server 路由為主，規格明確。
 - **Sonnet 5.5／medium（RC175 的彙整腳本、日常 log 統計）：** 腳本化之後成本很低。
-- **Fable 5.2／high（決策點的設計複審）：** 只在需要重新審視整體設計時使用，不用在逐 RC 的實作上。
+- **Fable 5.2／high（決策點的設計複審）：** 只在需要重新審視整體設計時使用，不用在逐 RC 的實作上。RC171h 的蹲姿規劃（2026-11-16）屬於這一類；RC171h 的實作用 Opus 5.5／high。

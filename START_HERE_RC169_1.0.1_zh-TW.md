@@ -2,6 +2,14 @@
 
 適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC171g 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
 
+## 下一版：RC171h 蹲姿步態（規劃完成，還沒實作）
+
+- RC171g 的實機（`20261116-195646-897-bigmap-g2`）確認：隊友整局沒有蹲下，舊版 301 被擱置，`KeptCrouchPassages` 是 0，沒有發現新的問題。
+- 蹲姿給所有 Bot 使用的規劃寫在 `docs/CoreV2-Roadmap_zh-TW.md` 的「RC171h」一節，RC172、RC173 也各補了一段。架構文件 2.3、第 4 節、7.3 同步更新。
+- 順序：RC171h（測試 Bot）→ RC172（PIT 隊友）→ RC173（一般 Bot、SAIN、ORBIT）。
+- RC171h 要驗收真的蹲姿通道，需要你示範至少一處**站著過不去**的通道。示範後 `Data/CoreV2/bigmap.learningaudit.json` 的 `KeptCrouchPassages` 會列出它。找不到也可以先做，改用 F12 的強制蹲姿模式驗收。
+- 實作模型：Opus 5.5／high。
+
 ## RC171g：只有站著真的過不去才算蹲姿通道（分析 `20261116-165636-018-bigmap-g2`）
 
 **這局發生什麼事**
