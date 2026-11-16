@@ -192,6 +192,19 @@ namespace BotTraversal.CoreV2.Topology
             into.Sort((a, b) => a.Id.CompareTo(b.Id));
         }
 
+        /// <summary>RC171c: published Walk links whose exit is within the planar radius of the point (a jump's run-up lane).</summary>
+        internal static void WalksEndingNear(Vector3 point, float radius, List<TraversalEdge> into)
+        {
+            into.Clear();
+            foreach (var p in Links.Values)
+            {
+                var e = p.Edge;
+                if (e == null || e.Class != EdgeClass.Walk) continue;
+                float dx = e.Exit.X - point.x, dz = e.Exit.Z - point.z;
+                if (dx * dx + dz * dz <= radius * radius) into.Add(e);
+            }
+        }
+
         /// <summary>Published link ids whose start is near the point (1 m).</summary>
         internal static void NearStarts(Vector3 point, List<int> into) => Near(StartCells, point, true, into);
         internal static void NearEnds(Vector3 point, List<int> into) => Near(EndCells, point, false, into);

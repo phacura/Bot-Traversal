@@ -82,6 +82,9 @@ namespace BotTraversal.CoreV2.Crowd
         /// <summary>RC171b: yields that went up or down a staircase (spots found by the height probes).</summary>
         internal static int StairYields { get; private set; }
 
+        /// <summary>RC171c: yields made past a bare legacy terminal recovery latch (YieldPolicy.LegacyRecoveryBlocksYield).</summary>
+        internal static int LatchIgnoredYields { get; private set; }
+
         /// <summary>
         /// RC171b: the NavMesh under a ring point. First at the body's own height (as before); a miss is probed again
         /// at the stair heights (YieldPolicy.StairProbeOffsets), so the steps of a staircase are candidates too.
@@ -762,6 +765,8 @@ namespace BotTraversal.CoreV2.Crowd
             memory.LastDirAt = now;
             Starts++;
             if (option.Stair) StairYields++;   // RC171b
+            bool latchIgnored = Runtime.YieldLatchIgnored(self.Bot);   // RC171c
+            if (latchIgnored) LatchIgnoredYields++;
             if (other.Body.IsPlayer && playerBlockedSince >= 0f) playerBlockerYielded = true;
             Runtime.WriteDiagnosticsV2Event("yield.start", self.Bot, new
             {
@@ -771,6 +776,7 @@ namespace BotTraversal.CoreV2.Crowd
                 side = option.LeadAhead ? "leadAhead" : "navMesh",
                 stair = option.Stair,   // RC171b: the spot is up or down a staircase
                 dy = Math.Round(option.Point.y - from.y, 2),
+                latchIgnored,   // RC171c: yielded past a bare legacy terminal recovery latch (Follow owns the writer)
                 group = Conflicts.Count > 1 || madeWay,
                 madeWay,
                 distance = decision.Distance,

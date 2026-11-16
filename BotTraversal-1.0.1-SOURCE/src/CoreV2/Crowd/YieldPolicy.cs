@@ -36,6 +36,17 @@ namespace BotTraversal.CoreV2.Crowd
 
         internal const int SideLeft = 1, SideRight = -1, SideBack = 0;
 
+        /// <summary>
+        /// RC171c (raid 20261116-122626: Chris did not yield to the player 12 times, "legacyRecovery"): the legacy terminal
+        /// recovery latch (LearningV350TerminalRecoveryEligible) stayed set from 490 s to 991 s while ordinary Follow owned
+        /// the movement writer and the bot stood idle near the leader. The latch alone, under Follow, is no recovery at
+        /// work; a failure strategy or capability return, a lifecycle recovery mission, a low step or a jump landing still
+        /// is, and so is the latch while another writer (Recovery) owns the body.
+        /// </summary>
+        internal static bool LegacyRecoveryBlocksYield(bool strategyOrReturn, bool lifecycleMission, bool lowStep, bool jumpLanding,
+                                                       bool terminalLatched, bool followOwnsWriter)
+            => strategyOrReturn || lifecycleMission || lowStep || jumpLanding || (terminalLatched && !followOwnsWriter);
+
         internal struct Body
         {
             public int Id;

@@ -57,6 +57,20 @@ namespace BotTraversal.CoreV2.Agent
         // RC171b: #104 (Run, 4.34 m) came down twice 1.71 m forward 0.64 m ABOVE the takeoff point (landDrop -1.12): a
         // raised surface between the two sides, not a fall into the gap. The crossing goes on to the settle point.
         internal const float RaisedLandingRise = 0.3f, RaisedLandingForward = 0.8f;
+        // RC171c (raid 20261116-122626): #89 runs up a ramp (WalkThrough #197, 40 native successes, ends at its takeoff
+        // point); the NavMesh behind the takeoff point is only ~3 m (the ramp itself is a learned lane), so the run-up was
+        // cut to 2.9 m, and the body, turning 180 degrees after the walk back (1.3 - 2.8 s), never reached the Sprint state
+        // within 1.5 s (jumpCannotSprint x7). A learned Walk lane ending at the takeoff point along the jump line is run-up
+        // room too; the Sprint wait counts from when the body faces the line; a body still not sprinting near the takeoff
+        // point runs up again from further back (a correction) instead of failing.
+        internal const float LaneExitGap = 0.75f, LaneExitRise = 0.6f, LaneAxisDot = 0.9f, LaneMaxLateral = 0.6f, LaneClearance = 0.3f;
+        internal const float SprintFacingDot = 0.7f, SprintLateMetres = 0.5f, SprintGiveUpSeconds = 4.0f;
+        // RC171c: the pipe #102 (Run, span 4.54) came down 1.33 m forward at the landing height on the far side of a narrow
+        // pipe (the player jumped much further than needed): jumpLandedShort, and the arbiter walked it back to the entry
+        // (3 of 3). A short landing whose NavMesh line to the settle point is clear is across. #101 stood still on rubble
+        // for the whole 3 s landing window: the body now walks on while the landing settles and is judged sooner.
+        internal const float FarSideMaxDy = 0.6f;
+        internal const float RaisedReadySeconds = 0.1f, GroundedReadySeconds = 0.6f;
 
         internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
@@ -189,6 +203,55 @@ namespace BotTraversal.CoreV2.Agent
             string verdict = Landed(forwardOfRawStart, jumpSpan, bodyY, rawEndY, settleY);
             if (verdict == "jumpLandedShort" && RaisedLanding(forwardOfRawStart, bodyY, rawStartY)) return null;
             return verdict;
+        }
+
+        /// <summary>
+        /// RC171c: the run-up room a learned Walk lane gives behind the takeoff point (0: not a run-up lane). The lane ends
+        /// within 0.75 m (and 0.6 m of height) of the takeoff point, runs along the jump direction (dot 0.9), stays within
+        /// 0.6 m of the jump line; the room reaches back to its entry (entryForward: negative behind the takeoff point),
+        /// less 0.3 m.
+        /// </summary>
+        internal static float LaneRoom(float exitGap, float exitRise, float axisDot, float entryForward, float maxLateral)
+        {
+            if (!(exitGap <= LaneExitGap) || !(Math.Abs(exitRise) <= LaneExitRise) || !(axisDot >= LaneAxisDot) ||
+                !(maxLateral <= LaneMaxLateral) || !Finite(entryForward)) return 0f;
+            return Math.Max(0f, -entryForward - LaneClearance);
+        }
+
+        /// <summary>
+        /// RC171c: a Sprint run-up that has not reached the Sprint state. sinceFacing: seconds since the body first faced
+        /// the line (negative: not yet). Null: run on. "correct": within the takeoff lead + 0.5 m of the takeoff point and
+        /// never sprinting - run up again from further back (while corrections are left). "canSprintFalse": EFT refuses
+        /// sprinting for 1.5 s. "noSprintState": corrections exhausted, or 4 s facing the line without sprinting.
+        /// </summary>
+        internal static string SprintLate(float forward, float speed, float sinceFacing, float sprintSeconds, bool canSprint, int corrections)
+        {
+            if (sprintSeconds > 0f || !(sinceFacing >= 0f)) return null;
+            if (!canSprint && sinceFacing > SprintWaitSeconds) return "canSprintFalse";
+            if (Finite(forward) && forward > -(TakeoffLead(speed) + SprintLateMetres))
+                return corrections < MaxCorrections ? "correct" : "noSprintState";
+            if (sinceFacing > SprintGiveUpSeconds) return "noSprintState";
+            return null;
+        }
+
+        /// <summary>
+        /// RC171c: a jumpLandedShort that is across after all: at least 0.8 m forward of the takeoff point, standing on the
+        /// NavMesh (within 0.6 m of height), with a clear NavMesh line to the settle point (no obstacle left between).
+        /// </summary>
+        internal static bool FarSide(float forwardOfRawStart, float bodyToNavMeshDy, bool lineToSettleClear)
+            => lineToSettleClear && Finite(forwardOfRawStart) && forwardOfRawStart >= RaisedLandingForward &&
+               Finite(bodyToNavMeshDy) && Math.Abs(bodyToNavMeshDy) <= FarSideMaxDy;
+
+        /// <summary>
+        /// RC171c: when the landing is judged, groundedSeconds after the body touched down for good (any vertical speed: it
+        /// walks on meanwhile). A raised landing at once (0.1 s), a still body after 0.3 s, any grounded body after 0.6 s.
+        /// </summary>
+        internal static bool LandingReady(float groundedSeconds, bool slow, bool raised)
+        {
+            if (!Finite(groundedSeconds) || groundedSeconds < 0f) return false;
+            if (raised && groundedSeconds >= RaisedReadySeconds) return true;
+            if (slow && groundedSeconds >= DropPolicy.LandingStableSeconds) return true;
+            return groundedSeconds >= GroundedReadySeconds;
         }
 
         internal static bool Settled(float planarToSettle, float dy) => planarToSettle <= SettleMetres && Math.Abs(dy) <= SettleMaxRise;

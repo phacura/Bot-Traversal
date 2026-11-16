@@ -58,7 +58,8 @@ namespace BotTraversal.CoreV2.Agent
                 rawStart = d == null ? null : V(new Vector3(d.RawStart.X, d.RawStart.Y, d.RawStart.Z)),
                 rawEnd = d == null ? null : V(new Vector3(d.RawEnd.X, d.RawEnd.Y, d.RawEnd.Z)),
                 span = Math.Round(jump.Span, 2), forward = Math.Round(jump.Forward, 2), lateral = Math.Round(jump.Lateral, 2),
-                runUp = Math.Round(jump.RunUp, 2), runUpShortened = jump.RunUpShortened, speedAlong = Math.Round(jump.StartSpeedAlong, 2)   // RC171b
+                runUp = Math.Round(jump.RunUp, 2), runUpShortened = jump.RunUpShortened, speedAlong = Math.Round(jump.StartSpeedAlong, 2),   // RC171b
+                runUpLane = jump.RunUpLane   // RC171c
             };
         }
 
@@ -73,7 +74,8 @@ namespace BotTraversal.CoreV2.Agent
             landForward = Math.Round(jump.LandForward, 2), landDrop = Math.Round(jump.LandDrop, 2), toSettle = Math.Round(jump.LandToSettle, 2),
             unsteady = jump.LandingUnsteady, completion = jump.Completion, facing = FacingTrace(),
             runUp = Math.Round(jump.RunUp, 2), runUpShortened = jump.RunUpShortened, speedAlong = Math.Round(jump.StartSpeedAlong, 2),   // RC171b
-            raisedLanding = jump.RaisedLanding
+            raisedLanding = jump.RaisedLanding,
+            runUpLane = jump.RunUpLane, farSide = jump.FarSide, sprintCorrections = jump.SprintCorrections   // RC171c
         };
     }
 }

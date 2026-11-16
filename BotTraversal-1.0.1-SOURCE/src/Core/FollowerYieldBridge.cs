@@ -42,7 +42,7 @@ namespace BotTraversal.Core
             if (HasActiveTraversalProbe(bot)) { why = "traversalProbe"; return false; }
             if (TryGetActiveFollowerRouteMission(bot, out _)) { why = "routeMission"; return false; }
             if (IsCapabilityPortalWaiting(bot)) { why = "portalQueue"; return false; }
-            if (IsLivenessLegacyRecoveryActive(bot)) { why = "legacyRecovery"; return false; }
+            if (LegacyRecoveryBlocksYield(bot, out _)) { why = "legacyRecovery"; return false; }   // RC171c: a bare latch under Follow does not
             if (IsTeleportTransactionActive(bot)) { why = "teleport"; return false; }
             if (bot.Memory?.HaveEnemy == true || FollowerStateAuthorityCoordinator.HasCombatMovementClaim(bot, out _)) { why = "combat"; return false; }
             if (FollowerMedical.IsUsingMedical(bot) || FollowerMedical.IsHandsInteractionActiveForAuthority(player)) { why = "medicalOrHands"; return false; }
@@ -56,6 +56,32 @@ namespace BotTraversal.Core
             }
             return true;
         }
+
+        /// <summary>
+        /// RC171c: legacy recovery as the yield sees it (YieldPolicy.LegacyRecoveryBlocksYield). latchIgnored: the terminal
+        /// recovery latch is set but ordinary Follow owns the movement writer, so it does not hold the bot.
+        /// </summary>
+        internal static bool LegacyRecoveryBlocksYield(BotOwner bot, out bool latchIgnored)
+        {
+            latchIgnored = false;
+            string id = bot?.ProfileId ?? string.Empty;
+            bool strategyOrReturn = HasCapabilityFailureStrategy(bot) || IsCapabilityReturnInProgress(bot);
+            FollowerMovementRecoveryStates.TryGetValue(id, out var state);
+            bool latched = state != null && state.LearningV350TerminalRecoveryEligible;
+            bool followOwns = false;
+            if (latched)
+            {
+                FollowerMovementWriterAuthority.GetCurrentGeneration(bot, out FollowerMovementWriterAuthority.WriterDomain owner);
+                followOwns = owner == FollowerMovementWriterAuthority.WriterDomain.Follow;
+            }
+            bool blocks = YieldPolicy.LegacyRecoveryBlocksYield(strategyOrReturn, state != null && state.LifecycleRecoveryMission != null,
+                state != null && state.LowStepActive, state != null && state.JumpLandingSince >= 0f, latched, followOwns);
+            latchIgnored = latched && !blocks;
+            return blocks;
+        }
+
+        /// <summary>RC171c: yield.start says when the bot yielded past a bare terminal recovery latch.</summary>
+        internal static bool YieldLatchIgnored(BotOwner bot) { LegacyRecoveryBlocksYield(bot, out bool ignored); return ignored; }
 
         internal static YieldPriority YieldPriorityOf(BotOwner bot, float planarSpeed)
         {

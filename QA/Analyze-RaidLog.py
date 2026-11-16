@@ -925,6 +925,7 @@ def agents_section(events, w, out):
     rc170j_section(events, w, out)
     rc171_section(events, w, out)
     rc171b_section(events, w, out)
+    rc171c_section(events, w, out)
     w('')
 
 
@@ -1731,6 +1732,58 @@ def rc171b_section(events, w, out):
             w('  - #%s: held competitors %s -> %s (%s)' % (a.get('edgeId'), a.get('competitors'), a.get('outcome'), a.get('reason')))
         res['competitorAttempts'] = len(comp_attempts)
     out['rc171b'] = res
+
+
+def rc171c_section(events, w, out):
+    """RC171c: yields past a bare legacy terminal recovery latch (and the yields still refused for legacy recovery), Jump
+    run-ups onto a learned Walk lane, Sprint run-ups started again, far-side landings, unsteady / raised landings."""
+    res = {}
+    yields = [e for e in events if e.get('eventType') == 'yield.start']
+    latch = [e for e in yields if (e.get('payload') or {}).get('latchIgnored')]
+    refused = collections.Counter()
+    for e in events:
+        pl = e.get('payload') or {}
+        if e.get('eventType') == 'yield.contact' and isinstance(pl, dict) and pl.get('followerState') == 'legacyRecovery' and not pl.get('yieldedDuringContact'):
+            refused[nick(e)] += 1
+    traces = []
+    for e in events:
+        if e.get('eventType') in ('v2.agent.crossing', 'v2.agent.result', 'v2.agent.failure'):
+            j = (e.get('payload') or {}).get('jump') or {}
+            if 'runUpLane' in j:
+                traces.append((e.get('eventType'), (e.get('payload') or {}).get('edgeId'), e.get('payload') or {}, j))
+    if not (latch or refused or traces):
+        return
+    w('')
+    w('### RC171c: yield latch, Jump run-up lane, Sprint run-up again, far-side landings')
+    w('- Yields past a bare terminal recovery latch (Follow owns the writer): %d%s; player contacts not yielded (legacyRecovery): %s' % (
+        len(latch), (' (' + ', '.join('%s %d' % kv for kv in collections.Counter(nick(e) for e in latch).most_common(5)) + ')') if latch else '',
+        ', '.join('%s %d' % kv for kv in refused.most_common(5)) or 'none'))
+    res['latchIgnoredYields'] = len(latch); res['legacyRecoveryRefusals'] = sum(refused.values())
+    if traces:
+        lanes = collections.Counter()
+        far = sprint_again = unsteady = raised = 0
+        cannot = collections.Counter()
+        for kind, eid, pl, j in traces:
+            if kind == 'v2.agent.crossing' and (j.get('runUpLane') or -1) >= 0:
+                lanes['#%s on lane #%s (%s m)' % (eid, j.get('runUpLane'), j.get('runUp'))] += 1
+            if kind == 'v2.agent.crossing':
+                continue
+            if j.get('farSide'):
+                far += 1
+            sprint_again += j.get('sprintCorrections') or 0
+            if j.get('unsteady'):
+                unsteady += 1
+            if j.get('raisedLanding'):
+                raised += 1
+            if kind == 'v2.agent.failure' and str(pl.get('reason') or pl.get('failure') or '').startswith('jumpCannotSprint'):
+                cannot['#%s %s' % (eid, j.get('takeoffBlock'))] += 1
+        w('- Jump run-ups onto a learned Walk lane: %s' % (', '.join('%s x%d' % kv for kv in lanes.most_common(8)) or 'none'))
+        w('- Sprint run-ups started again (not sprinting near the takeoff): %d; jumpCannotSprint: %s' % (
+            sprint_again, ', '.join('%s x%d' % kv for kv in cannot.most_common(6)) or 'none'))
+        w('- Landings: across on the far side %d, raised %d, unsteady (3 s window) %d' % (far, raised, unsteady))
+        res.update({'runUpLanes': sum(lanes.values()), 'sprintRunUpsAgain': sprint_again, 'farSideLandings': far,
+                    'raisedLandings': raised, 'unsteadyLandings': unsteady, 'cannotSprint': sum(cannot.values())})
+    out['rc171c'] = res
 
 
 def _planar(a, b):
