@@ -563,6 +563,15 @@
 - 後備路線 `TrailRouteSource` 的足跡帶著姿勢。
 - G2 對照表新增「蹲姿通道」一列。RC171h 沒有實機驗證過真的蹲姿通道時，這一列標「未驗證」。
 
+**RC171i 實機結論（`20261116-223134-918-Interchange-g2`，設計 RC172 時要用）：**
+- 擋下的姿勢寫入者是 **PIT 本身**：舊版隊友 6 次蹲姿持有的 `refusedBy` 都是 `pitFireTeam`；Core v2 測試 Bot 的 `refusedBy` 是 `DrakiaXYZ-BigBrain`。
+  - 所以 PIT 隊友切到 Core v2 時，PIT 一定會跟蹲姿持有搶姿勢，守衛必須擋住 PIT 的 SetPose。
+  - 6 次持有全部恢復，PIT 隊友全部通過；Core v2 測試 Bot #3／#5／#7 各 3／3，對照表三列都 ok。
+- Core v2 還不能走、要由 RC172 的 `TrailRouteSource`／候選 link 補上的兩處（都是中間點不在 NavMesh 上）：
+  - **箱型車反方向（側門 → 車尾）：** 舊版 #10（進車廂）+ #11（從車尾出去）。車廂地板不在 NavMesh 上，兩段都發佈不了（`exitOffNavMesh`／`entryOffNavMesh`）。
+  - **箱子 Climb + Climb + DropDown：** 第一段 Climb #4 的出口在箱頂，最近的 NavMesh 在 1.33 m 外；第二段 Climb 沒有起點的穩定落點，沒有匯入。
+- 舊版 Climb 承諾這局沒有被拒（`automaticProbeRequiresRecordedCommitment` 0），也沒有需要對應的情況（`capabilityCommitmentEpisodeAliased` 0）。
+
 **實機測試方式：** 同一張地圖、同一條路線，各跑一局舊核心與 Core v2（4 隻 Bot、PassThrough OFF）。
 
 **驗收（Core v2 那一局）：**
