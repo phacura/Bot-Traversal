@@ -1,4 +1,5 @@
 #nullable disable
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using BotTraversal.CoreV2.Topology;
@@ -30,8 +31,14 @@ namespace BotTraversal.CoreV2.Knowledge
             if (e.Chain == null && LearningIntakePolicy.Audited(e.Kind.ToString()))
             {
                 bool raw = !float.IsNaN(e.RawStart.X) && !float.IsNaN(e.RawEnd.X);
+                List<Vector3> lane = null;   // RC171f: the body along the walked lane (WalkLane: entry, samples, exit)
+                if (e.Kind == EdgeKind.WalkThrough && e.Lane != null && e.Lane.Count >= 2)
+                {
+                    lane = new List<Vector3>(e.Lane.Count);
+                    foreach (V3 q in e.Lane) lane.Add(PrivateLinkPublisher.U(q));
+                }
                 AuditResult audit = LearningAudit.Judge(e.Kind.ToString(), PrivateLinkPublisher.U(raw ? e.RawStart : e.Entry),
-                    PrivateLinkPublisher.U(raw ? e.RawEnd : e.Exit), e.Pose, e.ApproachMode, e.ApproachSpeed);
+                    PrivateLinkPublisher.U(raw ? e.RawEnd : e.Exit), e.Pose, e.ApproachMode, e.ApproachSpeed, lane);
                 if (audit.Verdict != null) { e.Reason = "learningAudit"; e.ReasonDetail = audit.Verdict + ": " + audit.Detail(); return; }
                 if (LearningIntakePolicy.CoreV2CannotCrouch(e.Kind.ToString(), e.Pose, audit.BodyBlocked))
                 { e.Reason = "crouchRequired"; e.ReasonDetail = audit.Detail(); return; }

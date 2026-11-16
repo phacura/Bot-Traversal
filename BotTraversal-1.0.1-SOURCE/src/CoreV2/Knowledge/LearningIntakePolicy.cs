@@ -30,6 +30,12 @@ namespace BotTraversal.CoreV2.Knowledge
         // the standing body along the line: a capsule from 0.30 m to 1.70 m above the line, radius 0.25 m, every 0.25 m
         internal const float BodyStep = 0.25f, BodyBottom = 0.55f, BodyTop = 1.45f, BodyRadius = 0.25f;
         internal const int MaxBodySamples = 40;
+        // RC171f: the standing body is checked along the lane the player walked (start, corridor samples, end), not the
+        // straight line between the ends: raid 20261116-155800 learned an L-shaped crouched walk in the #298 room
+        // (618.6, -125.2) -> corner (621.2, -125.5) -> (622.5, -127.6) whose straight line cuts the room corner, so the body
+        // "hit" the wall there and the record was kept as a crouch passage; both followers crouched through it next raid.
+        internal const int MaxLaneBodySamples = 120;
+        internal const float LaneMinSpacing = 0.05f;
         // RC171e: a NavMesh path segment steeper than 50 degrees (and over 0.5 m of height) is a baked drop link, not
         // stairs (NavMesh surfaces stay under the agent slope): such a path does not "walk" and the record is kept
         internal const float SteepRatio = 1.2f, SteepMinDrop = 0.5f;
@@ -82,6 +88,20 @@ namespace BotTraversal.CoreV2.Knowledge
         /// legacy follower crouches through it). One a standing body fits is walked standing like any other Walk link.
         /// </summary>
         internal static bool CoreV2CannotCrouch(string kind, float pose, bool bodyBlocked) => IsWalk(kind) && Crouched(pose) && bodyBlocked;
+
+        /// <summary>RC171f: how many body checks along a walked lane of this length (one every 0.25 m, both ends included, 120 at most).</summary>
+        internal static int LaneBodySamples(float laneLength)
+        {
+            if (!Finite(laneLength) || laneLength <= 0f) return 1;
+            return Math.Min(MaxLaneBodySamples, (int)Math.Ceiling(laneLength / BodyStep) + 1);
+        }
+
+        /// <summary>
+        /// RC171f: the body is checked along the lane when the demonstration has one (two or more points, as long as the
+        /// straight line at least); otherwise along the straight line.
+        /// </summary>
+        internal static bool UseLane(int lanePoints, float laneLength, float straight)
+            => lanePoints >= 2 && Finite(laneLength) && laneLength > 0f && (!Finite(straight) || laneLength + 1e-3f >= straight);
 
         /// <summary>How many body checks along a line of this length (one every 0.25 m, both ends included, 40 at most).</summary>
         internal static int BodySamples(float length)

@@ -1,5 +1,5 @@
 {
-  "dllSha256": "7EC107A4863E12492DEFEBC4C4F3BD7AAB744F7427AB6A57CE94115F64CD826B",
+  "dllSha256": "BA8D78CEC61A7C835D113C6DE29546576C64E54D2582058344FEA79CAEBC6FDA",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[edgeId,kind,completionMode,nativeVerified,successes,nativeSuccesses,assistedSuccesses,teleportFallbacks,disabled,a,b]\u006011::get_a()": {
       "hash": "5F782680B7B2D3F5CDF2453B47110921C435ADF9535ADA3622B2FA66048DCF7E",
@@ -104054,8 +104054,14 @@
       "strings": [],
       "il": null
     },
+    "BotTraversal.CoreV2.Knowledge.AuditResult BotTraversal.CoreV2.Knowledge.LearningAudit::Judge(System.String,UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.String,System.Single,System.Collections.Generic.IList\u00601\u003CUnityEngine.Vector3\u003E)": {
+      "hash": "9DEFF59C4F23F3E80DE3813F5FA4894868C995F94A2D1A85713BE8B3ADB6AE56",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "BotTraversal.CoreV2.Knowledge.AuditResult BotTraversal.CoreV2.Knowledge.LearningAudit::Judge(System.String,UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.String,System.Single)": {
-      "hash": "AE8544911EF884628EC56EC25B9911B905DD9241A722D5F0059C4C3929D5E245",
+      "hash": "9115761287019F90AB48BE3816500FAC1A4CFA286DCD198C751F8CF889DCD255",
       "calls": null,
       "strings": [],
       "il": null
@@ -121155,8 +121161,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean BotTraversal.Core.FollowerTraversalTestRuntime::LearningIntakePrefix(UnityEngine.Vector3,UnityEngine.Vector3,System.String,BotTraversal.Core.FollowerTraversalTestRuntime/PlayerTraversalMotionProfile,System.Boolean,System.Int32\u0026)": {
-      "hash": "1095BBFE430E5261FE5FA401DBF5A4885C1917E0C486E78D0C0B95782C47147B",
+    "System.Boolean BotTraversal.Core.FollowerTraversalTestRuntime::LearningIntakePrefix(UnityEngine.Vector3,UnityEngine.Vector3,System.String,BotTraversal.Core.FollowerTraversalTestRuntime/PlayerTraversalMotionProfile,System.Collections.Generic.List\u00601\u003CUnityEngine.Vector3\u003E,System.Boolean,System.Int32\u0026)": {
+      "hash": "75D333CAAB7C5BD127141B7BCD34AE03D172B2BE7FC655E618DF39388A6203DA",
       "calls": null,
       "strings": [],
       "il": null
@@ -126578,6 +126584,12 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Knowledge.LearningAudit::LaneBodyBlocked(System.Single)": {
+      "hash": "AA79234AA0E830471A7DB0D86657E745F3142A7933C2F4E20BD7C4AF4C9E11DD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Knowledge.LearningAudit::SampleNear(UnityEngine.Vector3,System.Int32,UnityEngine.Vector3\u0026)": {
       "hash": "527E89DEBE77702E25DC63DE1808CBBA38E0527561A77DA949051C923C0186B1",
       "calls": null,
@@ -126658,6 +126670,12 @@
     },
     "System.Boolean BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::SteepSegment(System.Single,System.Single)": {
       "hash": "1AE02F3AC2EDB55566D5F49EC9414AC28A1D4D8A3912FACFFC7D46D7FA19E7F2",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::UseLane(System.Int32,System.Single,System.Single)": {
+      "hash": "094B199A2B2339127A361F5324B6353D67F7CEF08D1A5BE651C2507B8680D22F",
       "calls": null,
       "strings": [],
       "il": null
@@ -142058,6 +142076,12 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::LaneBodySamples(System.Single)": {
+      "hash": "F198D3515DB30D9696CE417596F85E083E1A4039FC7CABB27C598B004EAB693D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 BotTraversal.CoreV2.Knowledge.LinkIdRegistry/\u003C\u003Ec::\u003CToJson\u003Eb__owner_0(System.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,System.Int32\u003E,System.Collections.Generic.KeyValuePair\u00602\u003CSystem.String,System.Int32\u003E)": {
       "hash": "948B18E383E6E79E24DE6AFDA4D33E2682A8D72EE8E296F126F718D4410915C5",
       "calls": null,
@@ -144770,6 +144794,12 @@
     },
     "System.Single BotTraversal.CoreV2.Host.CoreV2Host::Length(UnityEngine.Vector3[])": {
       "hash": "E8C7E33EE40F09EFBC2523EC2B02851DA726F2E13FA014449F42738DF5550056",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Single BotTraversal.CoreV2.Knowledge.LearningAudit::BuildLane(UnityEngine.Vector3,UnityEngine.Vector3,System.Collections.Generic.IList\u00601\u003CUnityEngine.Vector3\u003E)": {
+      "hash": "992AA14A466411A8C6B14AE170180A0BF6724C5C66594B4780D090BDFB337D70",
       "calls": null,
       "strings": [],
       "il": null
@@ -156645,7 +156675,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "AF9470A249D40B2D07F386AA1FCF607391CD052A1FD29383D80AE021DF584395",
+      "hash": "92A2CC957AFDF9C16601DA31E52C8AF6D7C2CDDBB9EB5A26483BDFC84040DFB3",
       "calls": null,
       "strings": [],
       "il": null
@@ -156663,7 +156693,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Knowledge.AuditResult::Detail()": {
-      "hash": "44C587A99BF78BF63FFEAA5738CCB741C685E2C837CFEAA05B8BE14BADA0B159",
+      "hash": "CE4F773574D8DB6942CEB58F8B5151E03F806090D36D3EC8029A80DD0623718C",
       "calls": null,
       "strings": [],
       "il": null
@@ -168051,7 +168081,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Awake()": {
-      "hash": "F248F387D955ADE32923C17EFBD50E6EBAF98980FE020ED843ACE8AAC1A5BA70",
+      "hash": "1011D09FE1C281037959879C371C00044FD1E43D6105AB6040B7A705DAA3EE69",
       "calls": null,
       "strings": [],
       "il": null
@@ -170903,7 +170933,7 @@
       "il": null
     },
     "System.Void BotTraversal.Core.FollowerTraversalTestRuntime::SnapshotLearningAuditRecords(System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.AuditRecord\u003E)": {
-      "hash": "EBD19FD5673206457F076B7608CE0A182E7FF1033EC607793361EBB815CBDD94",
+      "hash": "42B301207E3F23497098183B1D671787B1B3EE38E3AAAC0AE1A8129EBCB6EEC7",
       "calls": null,
       "strings": [],
       "il": null
@@ -173434,7 +173464,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "52127917E3FFD81C0FB8409F97698BA39388B96B4CE672226EB4ABC6B3EA5C00",
+      "hash": "E48687D02522FC59C7B0D2B4DCE75F65CC5A15ED38B0E3930062A4E1934E6A2B",
       "calls": null,
       "strings": [],
       "il": null
@@ -174010,7 +174040,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.EdgeValidator::Validate(BotTraversal.CoreV2.Knowledge.TraversalEdge)": {
-      "hash": "5530C2334C3AEFB8339764474B98945DA1F5BAC7003E55FEB18FA9372CBD80A8",
+      "hash": "A4B489260FCB4047F12619B7505F18EB591D18927EB836661200D755A3EC05A3",
       "calls": null,
       "strings": [],
       "il": null
@@ -174022,7 +174052,13 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::.cctor()": {
-      "hash": "D093D5EACF2444FBF4C43592DD377765E8EC4AFFE046DD42E0FC000BA8276054",
+      "hash": "F886443F265D24764C4B55DBA9EF9FAAFDF53A5ED43ABF26DDDF8DB4D7A2A256",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::AddLanePoint(UnityEngine.Vector3)": {
+      "hash": "4C7F5DBAC220C95FF222FD21C37AA7FC9889A04A1EF5C3BF1F1209A0CA4B959B",
       "calls": null,
       "strings": [],
       "il": null
@@ -174046,13 +174082,13 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::Tick(System.Single)": {
-      "hash": "67CE4B481183E2AC47FAFE00158EFE52111B8F5A59DB3739B8B9555E64FDAB34",
+      "hash": "49D49F057F27D78947BBBA6F98F17EC54240CD2E9D2BE7B8A556E09E1179F360",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "9F2F7BF3C40203D4EF91FC26A2CFFC762C795D187C33863A89732F89FD8F479F",
+      "hash": "99155A41B2617527B861C296F8C9CC55E6E3D577CFC598AEA89A197F106228E0",
       "calls": null,
       "strings": [],
       "il": null
@@ -195888,6 +195924,7 @@
     "System.Boolean BotTraversal.CoreV2.Host.CullingExemption::Present": "Assembly, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.OrbitSleepGuard::Present": "Assembly, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.OrbitSleepGuard::resolved": "Private, Static|",
+    "System.Boolean BotTraversal.CoreV2.Knowledge.AuditResult::AlongLane": "Public|",
     "System.Boolean BotTraversal.CoreV2.Knowledge.AuditResult::BodyBlocked": "Public|",
     "System.Boolean BotTraversal.CoreV2.Knowledge.AuditResult::Complete": "Public|",
     "System.Boolean BotTraversal.CoreV2.Knowledge.AuditResult::Crouched": "Public|",
@@ -196220,6 +196257,8 @@
     "System.Collections.Generic.List\u00601\u003CUnityEngine.Vector3\u003E BotTraversal.Core.FollowerTraversalTestRuntime/ProbeRuntime::WalkThroughAuthoredCorridorPoints": "Public|",
     "System.Collections.Generic.List\u00601\u003CUnityEngine.Vector3\u003E BotTraversal.Core.FollowerTraversalTestRuntime/ProbeRuntime::WalkThroughCorridorPoints": "Public|",
     "System.Collections.Generic.List\u00601\u003CUnityEngine.Vector3\u003E BotTraversal.Core.FollowerTraversalTestRuntime/WalkThroughEpisodeBuilder::CorridorSamples": "Public|",
+    "System.Collections.Generic.List\u00601\u003CUnityEngine.Vector3\u003E BotTraversal.CoreV2.Knowledge.AuditRecord::Lane": "Public|",
+    "System.Collections.Generic.List\u00601\u003CUnityEngine.Vector3\u003E BotTraversal.CoreV2.Knowledge.LearningAudit::LanePoints": "Private, Static, InitOnly|",
     "System.Collections.Generic.Queue\u00601\u003CBotTraversal.Core.FollowerTraversalTestRuntime/DiagnosticEnvelope\u003E BotTraversal.Core.FollowerTraversalTestRuntime::DiagnosticWriteQueue": "Private, Static, InitOnly|",
     "System.Collections.Generic.Queue\u00601\u003CBotTraversal.CoreV2.Arbitration.FailureCause\u003E BotTraversal.CoreV2.TestTools.TestFailureInjector::Armed": "Private, Static, InitOnly|",
     "System.Comparison\u00601\u003CBotTraversal.Core.FollowerTraversalTestRuntime/PlayerBreadcrumbNode\u003E BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec::\u003C\u003E9__CaptureCapabilityRouteRetryPlan_1": "Public, Static|",
@@ -197519,6 +197558,7 @@
     "System.Int32 BotTraversal.CoreV2.Knowledge.LearningHygiene::LegacyMinAttempts": "Assembly, Static, Literal, HasDefault|3",
     "System.Int32 BotTraversal.CoreV2.Knowledge.LearningHygiene::V2MinAttempts": "Assembly, Static, Literal, HasDefault|4",
     "System.Int32 BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::MaxBodySamples": "Assembly, Static, Literal, HasDefault|40",
+    "System.Int32 BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::MaxLaneBodySamples": "Assembly, Static, Literal, HasDefault|120",
     "System.Int32 BotTraversal.CoreV2.Knowledge.LegacyLearningImporter::ChainMinNativeSuccesses": "Assembly, Static, Literal, HasDefault|3",
     "System.Int32 BotTraversal.CoreV2.Knowledge.LegacyLearningImporter::RawMinNativeSuccesses": "Assembly, Static, Literal, HasDefault|3",
     "System.Int32 BotTraversal.CoreV2.Knowledge.LegacyLearningImporter/ChainPart::Failures": "Public|",
@@ -199813,6 +199853,7 @@
     "System.Single BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::BodyStep": "Assembly, Static, Literal, HasDefault|0.25",
     "System.Single BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::BodyTop": "Assembly, Static, Literal, HasDefault|1.45",
     "System.Single BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::CrouchedPose": "Assembly, Static, Literal, HasDefault|0.6",
+    "System.Single BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::LaneMinSpacing": "Assembly, Static, Literal, HasDefault|0.05",
     "System.Single BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::MinCrouchPassage": "Assembly, Static, Literal, HasDefault|0.6",
     "System.Single BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::PathSlack": "Assembly, Static, Literal, HasDefault|0.5",
     "System.Single BotTraversal.CoreV2.Knowledge.LearningIntakePolicy::PathSlope": "Assembly, Static, Literal, HasDefault|1.6",
@@ -200210,9 +200251,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Participant::Why": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC171e.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC171f.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC171e-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC171f-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",

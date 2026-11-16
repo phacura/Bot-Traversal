@@ -18,11 +18,12 @@ namespace BotTraversal.CoreV2.Knowledge
         public string Verdict;            // null: keep (LearningIntakePolicy.Verdict)
         public bool Crouched, Sampled, Complete, BodyBlocked;
         public bool Steep;                // RC171e: the NavMesh path has a segment steeper than 50 degrees (a drop link)
+        public bool AlongLane;            // RC171f: the body was checked along the walked lane
         public float Planar, Dy, PathLength;
 
         internal string Detail() => string.Format(CultureInfo.InvariantCulture, "planar {0:0.00} m, dy {1:0.00}, path {2}, body {3}{4}",
             Planar, Dy, !Sampled ? "notSampled" : Complete ? PathLength.ToString("0.00", CultureInfo.InvariantCulture) + " m" : "incomplete",
-            BodyBlocked ? "blocked" : "clear", (Crouched ? ", crouched" : "") + (Steep ? ", steep" : ""));
+            BodyBlocked ? "blocked" : "clear", (AlongLane ? " along the lane" : "") + (Crouched ? ", crouched" : "") + (Steep ? ", steep" : ""));
     }
 
     /// <summary>RC171d: one legacy record in the raid-start audit.</summary>
@@ -31,6 +32,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public int LegacyId;
         public string Key, Kind, Mode;
         public Vector3 Start, End;
+        public List<Vector3> Lane;                   // RC171f: the walked corridor (WalkThrough), null when none
         public float Pose = 1f, Speed = float.NaN;
         public int NativeSuccesses;
         public AuditResult Result;
@@ -51,6 +53,7 @@ namespace BotTraversal.CoreV2.Knowledge
         internal const int PerFrame = 6;
         internal const float StartDelaySeconds = 3f;
         private static readonly NavMeshPath Path = new NavMeshPath();
+        private static readonly List<Vector3> LanePoints = new List<Vector3>();
         private static readonly List<AuditRecord> Records = new List<AuditRecord>();
         private static readonly List<int> SetAside = new List<int>();
         private static readonly List<int> Hold = new List<int>();   // RC171e: flagged DropDowns held from the legacy follower
@@ -69,6 +72,10 @@ namespace BotTraversal.CoreV2.Knowledge
 
         /// <summary>Measure one demonstration (main thread; NavMesh and physics of the loaded map).</summary>
         internal static AuditResult Judge(string kind, Vector3 start, Vector3 end, float pose, string mode, float speed)
+            => Judge(kind, start, end, pose, mode, speed, null);
+
+        /// <summary>RC171f: as above, with the walked lane (corridor samples) the standing body is checked along.</summary>
+        internal static AuditResult Judge(string kind, Vector3 start, Vector3 end, float pose, string mode, float speed, IList<Vector3> lane)
         {
             float dx = end.x - start.x, dz = end.z - start.z;
             var r = new AuditResult
@@ -98,7 +105,9 @@ namespace BotTraversal.CoreV2.Knowledge
                     }
                 }
             }
-            r.BodyBlocked = BodyBlocked(start, end);
+            float laneLength = BuildLane(start, end, lane);
+            r.AlongLane = LearningIntakePolicy.UseLane(LanePoints.Count, laneLength, Vector3.Distance(start, end));
+            r.BodyBlocked = r.AlongLane ? LaneBodyBlocked(laneLength) : BodyBlocked(start, end);
             r.Verdict = LearningIntakePolicy.Verdict(kind, pose, mode, speed, r.Planar, r.Dy, r.Sampled, r.Complete, r.PathLength, r.BodyBlocked, r.Steep);
             return r;
         }
@@ -111,6 +120,50 @@ namespace BotTraversal.CoreV2.Knowledge
             if (Mathf.Abs(h.position.y - p.y) > LearningIntakePolicy.SampleMaxDy) return false;
             hit = h.position;
             return true;
+        }
+
+        /// <summary>RC171f: start, the finite lane points (5 cm apart at least), end; returns the polyline length.</summary>
+        private static float BuildLane(Vector3 start, Vector3 end, IList<Vector3> lane)
+        {
+            LanePoints.Clear();
+            if (lane == null || lane.Count == 0) return 0f;
+            LanePoints.Add(start);
+            foreach (Vector3 q in lane) AddLanePoint(q);
+            AddLanePoint(end);
+            float length = 0f;
+            for (int i = 1; i < LanePoints.Count; i++) length += Vector3.Distance(LanePoints[i - 1], LanePoints[i]);
+            return length;
+        }
+
+        private static void AddLanePoint(Vector3 q)
+        {
+            if (float.IsNaN(q.x) || float.IsInfinity(q.x) || float.IsNaN(q.y) || float.IsNaN(q.z)) return;
+            if (Vector3.Distance(LanePoints[LanePoints.Count - 1], q) < LearningIntakePolicy.LaneMinSpacing) return;
+            LanePoints.Add(q);
+        }
+
+        /// <summary>RC171f: does a standing body hit the world anywhere along the walked lane (evenly by length)?</summary>
+        private static bool LaneBodyBlocked(float laneLength)
+        {
+            int mask = LayersMaskController.HighPolyWithTerrainMask;
+            int n = LearningIntakePolicy.LaneBodySamples(laneLength);
+            int seg = 1;
+            float segStart = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float at = n == 1 ? 0f : laneLength * i / (n - 1);
+                while (seg < LanePoints.Count - 1 && segStart + Vector3.Distance(LanePoints[seg - 1], LanePoints[seg]) < at)
+                {
+                    segStart += Vector3.Distance(LanePoints[seg - 1], LanePoints[seg]);
+                    seg++;
+                }
+                float len = Vector3.Distance(LanePoints[seg - 1], LanePoints[seg]);
+                Vector3 p = len > 1e-4f ? Vector3.Lerp(LanePoints[seg - 1], LanePoints[seg], Mathf.Clamp01((at - segStart) / len)) : LanePoints[seg];
+                if (Physics.CheckCapsule(p + Vector3.up * LearningIntakePolicy.BodyBottom, p + Vector3.up * LearningIntakePolicy.BodyTop,
+                                         LearningIntakePolicy.BodyRadius, mask, QueryTriggerInteraction.Ignore))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>Does a standing body hit the world (HighPolyWithTerrain) anywhere along the straight line?</summary>
@@ -170,7 +223,7 @@ namespace BotTraversal.CoreV2.Knowledge
                 for (int n = 0; n < PerFrame && cursor < Records.Count; n++)
                 {
                     AuditRecord r = Records[cursor++];
-                    r.Result = Judge(r.Kind, r.Start, r.End, r.Pose, r.Mode, r.Speed);
+                    r.Result = Judge(r.Kind, r.Start, r.End, r.Pose, r.Mode, r.Speed, r.Lane);   // RC171f: along the walked lane
                 }
                 if (cursor >= Records.Count) Finish();
             }

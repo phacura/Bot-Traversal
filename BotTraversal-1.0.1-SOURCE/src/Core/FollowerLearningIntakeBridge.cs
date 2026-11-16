@@ -80,7 +80,7 @@ namespace BotTraversal.Core
         // Harmony prefix: false skips the learner (returns 0, "not learned"). Runtime-only alternatives are never
         // persisted and stay untouched; Vault / Climb / Jump are actions the NavMesh cannot do and pass.
         private static bool LearningIntakePrefix(Vector3 rawStart, Vector3 rawEnd, string kind,
-            PlayerTraversalMotionProfile motion, bool runtimeOnlyTraversal, ref int __result)
+            PlayerTraversalMotionProfile motion, List<Vector3> walkThroughCorridorSamples, bool runtimeOnlyTraversal, ref int __result)
         {
             try
             {
@@ -90,7 +90,7 @@ namespace BotTraversal.Core
                 float pose = walk ? FollowerCapabilityPosturePolicy.Normalize(motion?.RequiredPose ?? 1f) : 1f;
                 string mode = motion?.ApproachMode;
                 float speed = motion != null ? motion.ApproachSpeed : float.NaN;
-                AuditResult r = LearningAudit.Judge(kind, rawStart, rawEnd, pose, mode, speed);
+                AuditResult r = LearningAudit.Judge(kind, rawStart, rawEnd, pose, mode, speed, walk ? walkThroughCorridorSamples : null);   // RC171f
                 LearningAudit.NoteIntake(r.Verdict);
                 if (r.Verdict == null) return true;
                 WriteEvent("learning.intake.refused", null, new
@@ -134,6 +134,8 @@ namespace BotTraversal.Core
                     Pose = walk ? FollowerCapabilityPosturePolicy.Normalize(e.RequiredPose) : 1f,
                     Start = e.RawStart,
                     End = e.RawEnd,
+                    Lane = walk && e.WalkThroughCorridorSamples != null && e.WalkThroughCorridorSamples.Count > 0
+                        ? new List<Vector3>(e.WalkThroughCorridorSamples) : null,   // RC171f
                     NativeSuccesses = e.NativeSuccessCount
                 });
             }

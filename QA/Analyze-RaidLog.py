@@ -1800,11 +1800,21 @@ def rc171d_section(events, w, out):
             if x.get('reason') in ('learningAudit', 'crouchRequired'):
                 v2[(x.get('reason'), str(x.get('detail') or '').split(':')[0], x.get('kind'))] += 1
     held = [e for e in events if e.get('eventType') == 'learning.audit.held']
-    if not (refused or audit or v2 or held):
+    # RC171f: which learned link a follower crouched on (capabilityCrouchPostureAcquisition after its attempt start)
+    crouched = []
+    last_attempt = {}
+    for e in events:
+        t = e.get('eventType')
+        if t == 'learningV322TraversalAttemptStarted':
+            last_attempt[nick(e)] = (e.get('payload') or {})
+        elif t == 'capabilityCrouchPostureAcquisition':
+            a = last_attempt.get(nick(e)) or {}
+            crouched.append((e.get('raidTime') or 0.0, nick(e), a.get('edgeId'), a.get('kind')))
+    if not (refused or audit or v2 or held or crouched):
         return
     res = {}
     w('')
-    w('### RC171d / RC171e: learning intake gate, audit and held stair DropDowns')
+    w('### RC171d - RC171f: learning intake gate, audit, held stair DropDowns, follower crouches')
     by = collections.Counter((p.get('kind'), p.get('verdict')) for p in refused)
     w('- Demonstrations refused before learning: %d%s' % (len(refused), (' (' + ', '.join('%s %s x%d' % (k, v, n) for (k, v), n in by.most_common(8)) + ')') if refused else ''))
     for p in refused[:6]:
@@ -1841,9 +1851,13 @@ def rc171d_section(events, w, out):
             res.update({'audited': audit.get('audited'), 'flagged': audit.get('flagged'), 'walkThroughsSetAside': audit.get('walkThroughsSetAside'),
                         'dropDownsFlagged': audit.get('dropDownsFlagged'), 'dropDownsHeld': audit.get('dropDownsHeld'), 'auditReasons': audit.get('reasons')})
     if held:
-        w('- Held stair DropDowns a follower would have taken (RC171e, legacy edge ids): %s' % ', '.join(
+        w('- Held stair DropDowns first checked by a follower (RC171e, legacy edge ids; a route scan checks them all at once): %s' % ', '.join(
             '#%s (%s s)' % ((e.get('payload') or {}).get('edgeId'), (e.get('payload') or {}).get('firstAtRaidTime')) for e in held[:12]))
     res['heldTaken'] = len(held)
+    if crouched:
+        w('- Followers crouching for a learned link (RC171f; legacy edge id of the attempt before): %s' % ', '.join(
+            '%s %.1f s #%s %s' % (n, t, eid, k) for t, n, eid, k in crouched[:10]))
+    res['followerCrouches'] = len(crouched)
     if v2:
         w('- Core v2 not published: %s' % ', '.join('%s %s %s x%d' % (r, d, k, n) for (r, d, k), n in v2.most_common(8)))
         res['v2NotPublished'] = sum(v2.values())
