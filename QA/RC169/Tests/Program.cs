@@ -1912,7 +1912,8 @@ float vaultSimWorst = 0f;
     // RC171i migration: version marker V2-RC171h-SPT416 -> V2-RC171i-SPT416
     // RC172a migration: version marker V2-RC171i-SPT416 -> V2-RC172a-SPT416
     // RC172a2 migration: version marker V2-RC172a-SPT416 -> V2-RC172a2-SPT416
-    Check(pl.Contains("V2-RC172a2-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    // RC172a3 migration: V2-RC172a2-SPT416 -> V2-RC172a3-SPT416
+    Check(pl.Contains("V2-RC172a3-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -3486,7 +3487,8 @@ float vaultSimWorst = 0f;
         "RC171h: the agent holds the pose before the state's work, gates the Walk, caps its speed and stands still while waiting");
     Check(ah33.Contains("EndPostureHold(\"pastExit\");") && ah33.Contains("EndPostureHold(\"rejoin\");") &&
           Method(ah33, "private void ClearCrossing()").Contains("ResetPosture();") &&
-          ah33.Contains("if (CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;") && ar33.Contains("now >= CooldownUntil[CooldownSlot]"),
+          // RC172a3 migration: only a learned link's failure cools the class (was: "if (CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;")
+          ah33.Contains("CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;") && ar33.Contains("now >= CooldownUntil[CooldownSlot]"),
         "RC171h: the pose is given back past the exit; a crossing's posture state ends with it; crouch links cool down in their own slot");
     Check(Method(ar33, "private void Failure(string reason, float now)").Contains("!PosturePolicy.IsNoAttempt(reason)") && ar33.Contains("posture = PostureTrace(),"),
         "RC171h: postureNotReached is no attempt; v2.agent.failure carries the posture trace");
@@ -3765,7 +3767,8 @@ float vaultSimWorst = 0f;
     Check(tb35.Contains("areas = plain ? 0 : global::BotTraversal.CoreV2.Agent.AgentHost.VisibleAreas(bot, mode == TestTargetMode.Orbit);") &&
           tb35.Contains("string error = Issue(r.Bot, order.Target, TestTargetMode.FollowPlayer, out string status, out _, true, true);") &&
           Regex.IsMatch(tb35, @"case TestTargetMode\.Native:\s*case TestTargetMode\.FollowPlayer:") &&
-          tb35.Contains("if (r.Mode == TestTargetMode.FollowPlayer) return FollowDecide(r, Time.time, true);") &&
+          // RC172a3 migration: with nothing to walk the resume stops the mover (was: "if (r.Mode == TestTargetMode.FollowPlayer) return FollowDecide(r, Time.time, true);")
+          tb35.Contains("if (FollowDecide(r, Time.time, true)) return true;") &&
           // RC172a2 migration: a follower at its walk target is not stuck either (was: "if (!waitsNearLeader && !busy) WatchStuck(r, p, now);")
           Method(tb35, "private static string TickFollow(Run r, Vector3 p, float now)").Contains("if (!waitsNearLeader && !waitsAtTarget && !busy) WatchStuck(r, p, now);"),
         "RC172a: a staging route is plain NavMesh, a leader route sees the run's links, GoToPoint like PIT; the agent's resume asks the trail; a bot waiting near you is not stuck");
@@ -3885,12 +3888,79 @@ float vaultSimWorst = 0f;
     var dv36 = Regex.Match(ds36, "DetailedVersion = \"([^\"]+)\"");
     string av36 = Read("AssemblyVersion.cs");
     Check(rm36.Success && dv36.Success && Read("BotTraversalPlugin.cs").Contains("loaded: " + rm36.Groups[1].Value + "\"") &&
-          av36.Contains("AssemblyInformationalVersion(\"" + dv36.Groups[1].Value + "\")") && rm36.Groups[1].Value == "V2-RC172a2-SPT416",
+          av36.Contains("AssemblyInformationalVersion(\"" + dv36.Groups[1].Value + "\")") && rm36.Groups[1].Value == "V2-RC172a3-SPT416",   // RC172a3 migration: V2-RC172a2-SPT416 -> V2-RC172a3-SPT416
         "RC172a2: the startup label, the diagnostics release marker and the assembly version name the same release");
     // 36.6 G2
     string rt36 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt36.Contains("RC172a2") && !rt36.Contains("LeaderStandIn") && !rt36.Contains("ChainHead") && !rt36.Contains("TurnInPlace"),
         "RC172a2: no feature logic in FollowerTraversalTestRuntime");
+
+    // 37. RC172a3: the RC172a2 raid (20261117-125731-460-Interchange-g2). Followers went over the van's roof on the way back
+    // (the mover's old staging path pulled one back after the trail said Stop; a lane's failure cooled every Walk link for
+    // 120 s and the next van passage was chased over the roof); the trail sent a follower back for a Climb its route had
+    // just crossed and it timed out twice on the roof; a failed in-place Jump and an in-and-out-the-same-side pair of
+    // WalkThroughs were followed like real demonstrations.
+    // 37.1 futile demonstrations (pure; the raid's episodes)
+    TrailEpisode E37(int id, int edge, int s, int e, string kind, V3 a, V3 b) => new TrailEpisode { EpisodeId = id, EdgeId = edge, StartSeq = s, EndSeq = e, Kind = kind, RawStart = a, RawEnd = b, Entry = a, Exit = b };
+    var van37 = new List<TrailEpisode>
+    {
+        E37(28, 21, 591, 600, "WalkThrough", new V3(-169.38f, 21.78f, -117.84f), new V3(-169.86f, 22.03f, -120.92f)),
+        E37(30, 20, 600, 611, "WalkThrough", new V3(-169.67f, 22.03f, -120.82f), new V3(-171.11f, 21.36f, -122.02f)),
+        E37(88, 38, 1584, 1586, "WalkThrough", new V3(-170.52f, 21.87f, -121.07f), new V3(-169.73f, 22.02f, -121.07f)),
+        E37(90, 39, 1586, 1594, "WalkThrough", new V3(-169.73f, 22.02f, -121.07f), new V3(-171.04f, 21.37f, -121.02f)),
+        E37(116, 40, 1611, 1613, "Jump", new V3(-171.31f, 21.41f, -121.75f), new V3(-171.44f, 21.72f, -121.83f)),
+        E37(126, 3, 1737, 1741, "Climb", new V3(-169.86f, 21.37f, -124.22f), new V3(-169.75f, 22.54f, -123.42f)),
+        E37(130, 99, 1800, 1803, "Climb", new V3(-150f, 21.4f, -100f), new V3(-150.2f, 21.6f, -101f)),
+        E37(131, 98, 1810, 1812, "DropDown", new V3(-140f, 23.4f, -90f), new V3(-140.1f, 21.4f, -90.3f))
+    };
+    Check(TrailPolicy.Futile(van37, 4) == "inPlace" && TrailPolicy.Futile(van37, 6) == "noRise" &&
+          TrailPolicy.Futile(van37, 2) == "roundTrip" && TrailPolicy.Futile(van37, 3) == "roundTrip",
+        "RC172a3: a 0.16 m Jump is in place, a Climb that gained 0.2 m did not rise, into the van's side and out the same side is a round trip");
+    Check(TrailPolicy.Futile(van37, 0) == null && TrailPolicy.Futile(van37, 1) == null && TrailPolicy.Futile(van37, 5) == null && TrailPolicy.Futile(van37, 7) == null &&
+          TrailPolicy.Futile(van37, -1) == null && TrailPolicy.Futile(van37, 8) == null && TrailPolicy.Futile(null, 0) == null,
+        "RC172a3: the van passage (in one side, out the other), the rear Climb and a 2 m DropDown stay owed");
+    Check(TrailPolicy.RoundTrip(van37[2], van37[3]) && !TrailPolicy.RoundTrip(van37[3], van37[2]) && !TrailPolicy.RoundTrip(van37[0], van37[1]) &&
+          !TrailPolicy.RoundTrip(van37[2], van37[2]) && !TrailPolicy.RoundTrip(null, van37[3]),
+        "RC172a3: a round trip is the next demonstration (within 2 breadcrumbs, from the exit) ending within 1 m (0.6 m height) of the start");
+    // 37.2 a crossing on the route stands for the owed demonstration of the same crossing (the follower over Climb #3 at 617.8 s)
+    Func<TrailEpisode, bool> rear37 = e => e.EdgeId == 3;
+    Check(TrailPolicy.RouteCredit(van37, 1700, 1800, rear37) == 5 && TrailPolicy.RouteCredit(van37, 1741, 1800, rear37) == -1 &&
+          TrailPolicy.RouteCredit(van37, 1700, 1739, rear37) == -1 && TrailPolicy.RouteCredit(van37, 1700, 1800, e => false) == -1 &&
+          TrailPolicy.RouteCredit(van37, 0, 2000, e => e.Kind == "WalkThrough") == 0 && TrailPolicy.RouteCredit(null, 0, 1, rear37) == -1,
+        "RC172a3: the earliest owed demonstration of the same crossing is credited; nothing past the cursor or not yet complete");
+    // 37.3 a trail step's failure is counted per demonstration, not by cooling its class
+    Check(!TrailPolicy.FailureCoolsClass(TrailEdges.EpisodeIdBase + 3) && !TrailPolicy.FailureCoolsClass(TrailEdges.LaneIdBase + 7) && TrailPolicy.FailureCoolsClass(3) && TrailPolicy.FailureCoolsClass(40),
+        "RC172a3: a lane (2000007 at 405.9 s) or a trail edge failing does not hide the Walk links for 120 s; a learned link still does");
+    // 37.4 pins
+    string th37 = Read("CoreV2", "Follow", "TrailHost.cs");
+    string tb37 = Read("CoreV2", "TestTools", "TestBotTargets.cs");
+    string ah37 = Read("CoreV2", "Agent", "AgentHost.cs");
+    string ar37 = Read("CoreV2", "Agent", "AgentRecovery.cs");
+    Check(th37.Contains("while (oi >= 0 && RetireFutile(bot, f, oi)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);") &&
+          th37.Contains("while (ni >= 0 && RetireFutile(bot, f, ni)) ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);") &&
+          Method(th37, "private static bool RetireFutile(BotOwner bot, Follower f, int index)").Contains("\"v2.trail.futile\""),
+        "RC172a3: a futile owed demonstration is retired before a decision and before a chain's next step, with v2.trail.futile");
+    Check(Method(th37, "internal static void NoteRouteCrossed(BotOwner bot, TraversalEdge edge, float now)").Contains("TrailPolicy.RouteCredit(Episodes, f.Cursor, leaderSeq,") &&
+          Method(th37, "internal static void NoteRouteCrossed(BotOwner bot, TraversalEdge edge, float now)").Contains("TrailEdges.SameCrossing(edge.Class, edge.Entry, edge.Exit, PublishPolicy.ClassOf(kind), entry, exit)") &&
+          Read("CoreV2", "Agent", "AgentTrail.cs").Contains("if (!Planned) { TrailHost.NoteRouteCrossed(Bot, edge, now); return false; }"),
+        "RC172a3: a route crossing (not a trail step) moves the cursor past the owed demonstration of the same crossing");
+    Check(th37.Contains("bool crouch = kind == EdgeKind.WalkThrough && PosturePolicy.Crouched(TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq));") &&
+          th37.Contains("if (!LinkRules.Selectable(AgentHost.UsableClassMaskOf(bot), cls, crouch)) { refused = \"classCooling\"; return null; }"),
+        "RC172a3: a trail step is refused only when its own cooldown slot (crouch or not) is cooling");
+    Check(ah37.Contains("if (TrailPolicy.FailureCoolsClass(EdgeId) && CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;") &&
+          ar37.Contains("TrailPolicy.FailureCoolsClass(EdgeId) && CooldownUntil[CooldownSlot] < now + cooldown"),
+        "RC172a3: the detour and the route-around cool the class only for learned links");
+    Check(tb37.Contains("if (FollowDecide(r, Time.time, true)) return true;") && tb37.Contains("StopMover(r);") &&
+          tb37.Contains("if (!fromAgent && r.FollowStaging && r.FollowPending == null && !global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot)) StopMover(r);") &&
+          Method(tb37, "private static void StopMover(Run r)").Contains("r.Bot.Mover?.Stop();"),
+        "RC172a3: the agent's resume with nothing to walk and the trail's Stop after a staging walk stop the mover (the old path pulled the bot back to the roof)");
+    // 37.5 one release identity
+    var rm37 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
+    Check(rm37.Success && rm37.Groups[1].Value == "V2-RC172a3-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC172a3.SPT416"),
+        "RC172a3: the release marker and the assembly version name RC172a3");
+    // 37.6 G2
+    Check(!rt36.Contains("RC172a3") && !rt36.Contains("Futile") && !rt36.Contains("RouteCredit") && !rt36.Contains("StopMover"),
+        "RC172a3: no feature logic in FollowerTraversalTestRuntime");
 }
 
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");
@@ -3900,6 +3970,6 @@ File.WriteAllText(args.Length > 0 ? args[0] : "rc169.json", JsonSerializer.Seria
     ladderFinals = finals, ladderResolved = resolvedRuns, ladderRoutedAround = immediateEnds, ladderAtDeadline = deadlineEnds,
     cases = checks.Distinct().Take(400).ToArray(), physicsSimulated = false,
     vaultEntrySimulations = vaultSims, vaultEntryInjected = vaultSimInjected, vaultEntryCorrections = vaultSimCorrections, vaultEntryWorstSeconds = Math.Round(vaultSimWorst, 2),
-    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds) + RC171c (yield past a bare legacy terminal recovery latch under Follow, Jump run-up onto a learned Walk lane, Sprint wait from facing and run-up again, far-side and sooner landings with the body walking on) + RC171d (learning intake gate on the legacy learner: crouch records that are not passages, stairs and floor the NavMesh walks; raid-start audit setting flagged WalkThroughs aside, report under Data/CoreV2, Core v2 not publishing them) + RC171e (stair DropDowns held from the legacy follower for the raid through its quarantine check, a steep NavMesh segment keeps a ledge record) + RC171f (the standing body checked along the walked lane, not the straight line) + RC171g (a crouch passage only where a standing body also hits something along the NavMesh path; kept demonstrations and kept crouch passages say why) + RC171h (crouch gait: pose rules, gate and lost-pose limits, simulated crouch walks at 20 - 144 fps, area 26 and the crouch class bit, cost and cooldown slot, pose guard and restore on every release path, F12 forced crouch mode) + RC171i (the legacy follower crouch held by the pose guard with a simulated standing writer at 20 - 144 fps; a Climb commitment takes the player's crossing recorded under a shadow / fresh candidate of its proven edge) + RC172a (trail-first following: the cursor, owed demonstrations, the skip rule, the decision table, chain steps and the lane back to the NavMesh, temporary edges through the importer, a simulated follower over the Interchange box chain, F12 FollowPlayer, read-only trail bridge) + RC172a2 (confined Climb start, turn in place, stand-in follow target, skip reaches the player, chain head, staging partial, waits at target, one release identity)"
+    scope = "RC169 + RC169b (lane clearance, Recover holds the link, path change in line, per-place queue allowance, handoff gap, test-tool body spacing) + RC169c (forced re-path, look-back guard, entry-level admission, Walk doors) + RC169d (door approach and hands-off, door timeout retried, raw-end WalkThrough import, per-edge link log) + RC169e (Walk slides bounded to the line, exit-side completion, Walk -> Drop chain links, queue enrolment with the same-chain step, link hint from the camera, validator details, Walk failure trace) + RC169f (Walk executor follows the learned lane: entry first, gates at sharp vertices) + RC169g (Queue / Approach walk NavMesh corners, wait spots on the arrival route, reachable without a detour) + RC169h (F12 per-link sweep: filter, start and target points, per-link G1 book, simulated sweep, pins) + RC170 (Vault / Climb executor: entry rules at every boundary, lateral tolerance from the obstacle bounds, injection outcome, landing, importer and publish gate, simulated entries from 8 starts at 60 / 30 / 20 fps, injection order and single call site pins; Walk precision gait: braking distance, precision rule, next lane bend) + RC170b (Adaptive Bot Culling exemption for test bots and bots in a traversal, late install of the ABPS / ORBIT guards, culling telemetry) + RC170c (direct body turns with a simulated turn at 20 - 144 fps, lead-in facing, Climb dismount, sweep plan-first single placement and at-once give-up, entry line behind a wall, ORBIT Ghost Mode sleep through its API) + RC170d (sweep forces a new path and starts only with the link ahead, idle scan memory, closer start points, deferred run end while the agent crosses, doors on Vault / Climb links before the injection) + RC170e (learning hygiene: skill evidence, quarantine rules, one Vault / Climb link per crossing, Core v2 outcome ledger outside Data/Learning; doors kept open with EFT's LastOpenByBotTime, closing leaf waited for, open gate found by its door link, facing and sprint off before the interaction) + RC170f (sweep holds the parallel Vault / Climb neighbours of the link under test, landing timeout on rubble settles, filtered records in the hint) + RC170g (link numbers kept from raid to raid by ExperienceKey, link hint lists every class, sweep says why an asked number is not swept): failure ladder (exhaustive, simulated clock), arbiter tickets and episodes, portal admission with 2-6 simulated bots, wait spots, Drop executor rules, Queue/Approach/Recover, forced-failure tool, static pins + RC170h (sweep placement stops the last path and checks drift, Drop twin held, door interaction from a standing body with BotMover paused) + RC170i (door hands: EFT's hand gate before the request, sprint kept off, LayHand started again once) + RC170j (door hands: weapon animator state logged, EFT's hand steps taken directly when only its weapon-idle check fails) + RC171 (Jump executor: takeoff window at every boundary, gait rules, lead-in and corrections, landing verdicts, arbiter causes, simulated run-ups at 20 - 144 fps, importer and publish gate, sweep and neighbour hold, single TryJump call site, telemetry) + RC171b (PIT admitted by its follower contract for any plain release version, PIT 1.1.2 GoToByWay Follow paths guarded, PIT's own gait hysteresis respected, collision yields on stairs, Jump standing run-up / takeover before it / raised landing, sweep competitor holds) + RC171c (yield past a bare legacy terminal recovery latch under Follow, Jump run-up onto a learned Walk lane, Sprint wait from facing and run-up again, far-side and sooner landings with the body walking on) + RC171d (learning intake gate on the legacy learner: crouch records that are not passages, stairs and floor the NavMesh walks; raid-start audit setting flagged WalkThroughs aside, report under Data/CoreV2, Core v2 not publishing them) + RC171e (stair DropDowns held from the legacy follower for the raid through its quarantine check, a steep NavMesh segment keeps a ledge record) + RC171f (the standing body checked along the walked lane, not the straight line) + RC171g (a crouch passage only where a standing body also hits something along the NavMesh path; kept demonstrations and kept crouch passages say why) + RC171h (crouch gait: pose rules, gate and lost-pose limits, simulated crouch walks at 20 - 144 fps, area 26 and the crouch class bit, cost and cooldown slot, pose guard and restore on every release path, F12 forced crouch mode) + RC171i (the legacy follower crouch held by the pose guard with a simulated standing writer at 20 - 144 fps; a Climb commitment takes the player's crossing recorded under a shadow / fresh candidate of its proven edge) + RC172a (trail-first following: the cursor, owed demonstrations, the skip rule, the decision table, chain steps and the lane back to the NavMesh, temporary edges through the importer, a simulated follower over the Interchange box chain, F12 FollowPlayer, read-only trail bridge) + RC172a2 (confined Climb start, turn in place, stand-in follow target, skip reaches the player, chain head, staging partial, waits at target, one release identity) + RC172a3 (futile demonstrations retired, route crossings credited, trail failures do not cool the class, mover stopped after staging)"
 }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine($"PASS {checks.Count} RC169 checks");

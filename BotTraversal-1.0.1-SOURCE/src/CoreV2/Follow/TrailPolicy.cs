@@ -298,6 +298,68 @@ namespace BotTraversal.CoreV2.Follow
         /// <summary>A follower at its walk target (within 1.5 m, 1 m height) waits there; it is not stuck.</summary>
         internal static bool Arrived(float planar, float dy) => Finite(planar) && Finite(dy) && planar <= ArrivedMetres && Math.Abs(dy) <= ArrivedVertical;
 
+        // ---------------- RC172a3: demonstrations that went nowhere, crossings the route made (raid 20261117-125731) ----------------
+
+        internal const float FutileSpanMetres = 0.5f, FutileSpanVertical = 0.5f, ClimbMinRise = 0.4f;
+        internal const float RoundTripMetres = 1.0f, RoundTripVertical = 0.6f;
+
+        /// <summary>
+        /// Why an owed demonstration is not worth following, or null. "inPlace": it ends within 0.5 m (0.5 m height) of where
+        /// it started (the Jump at 587.8 s: 0.16 m, a failed jump that the legacy follower then failed too); "noRise": a Climb
+        /// that did not get 0.4 m up; "roundTrip": it and the demonstration chained to it (before or after) come back to where
+        /// the first one started (into the van's side and out the same side, 585 - 586 s).
+        /// </summary>
+        internal static string Futile(IList<TrailEpisode> episodes, int index)
+        {
+            if (episodes == null || index < 0 || index >= episodes.Count) return null;
+            TrailEpisode e = episodes[index];
+            V3 span = e.RawEnd - e.RawStart;
+            if (!Finite(span.X) || !Finite(span.Y) || !Finite(span.Z)) return null;
+            if (span.PlanarLength < FutileSpanMetres && Math.Abs(span.Y) < FutileSpanVertical) return "inPlace";
+            if (string.Equals(e.Kind, "Climb", StringComparison.Ordinal) && span.Y < ClimbMinRise) return "noRise";
+            for (int j = 0; j < episodes.Count; j++)
+            {
+                if (j == index) continue;
+                TrailEpisode o = episodes[j];
+                if (RoundTrip(e, o) || RoundTrip(o, e)) return "roundTrip";
+            }
+            return null;
+        }
+
+        /// <summary>RC172a3: b continues a (starts within 2 breadcrumbs of a's end, at a's exit) and ends back at a's start.</summary>
+        internal static bool RoundTrip(TrailEpisode a, TrailEpisode b)
+        {
+            if (a == null || b == null || ReferenceEquals(a, b)) return false;
+            if (b.StartSeq < a.EndSeq - ChainOverlapBreadcrumbs || b.StartSeq > a.EndSeq + ChainOverlapBreadcrumbs) return false;
+            if (Planar(a.RawEnd, b.RawStart) > ChainNextMetres || Math.Abs(a.RawEnd.Y - b.RawStart.Y) > ChainNextVertical) return false;
+            return Planar(b.RawEnd, a.RawStart) <= RoundTripMetres && Math.Abs(b.RawEnd.Y - a.RawStart.Y) <= RoundTripVertical;
+        }
+
+        /// <summary>
+        /// RC172a3: the owed demonstration a crossing on the bot's own route stands for (the same crossing), or -1. The route
+        /// took a follower over the van's roof link while the trail still owed it; the trail then sent the bot back to the
+        /// ground to do it again and it timed out twice on the roof (633 s, 645 s).
+        /// </summary>
+        internal static int RouteCredit(IList<TrailEpisode> episodes, int cursor, int leaderSeq, Func<TrailEpisode, bool> sameCrossing)
+        {
+            int best = -1;
+            if (episodes == null || sameCrossing == null) return best;
+            for (int i = 0; i < episodes.Count; i++)
+            {
+                TrailEpisode e = episodes[i];
+                if (!Owed(e, cursor, leaderSeq) || !sameCrossing(e)) continue;
+                if (best < 0 || e.StartSeq < episodes[best].StartSeq) best = i;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// RC172a3: a failure on this edge hides its class from the bot for the cooldown. Not a trail step's temporary edge or
+        /// lane: the trail counts those per demonstration (two failures: given up). A lane's failure (405.9 s) hid every Walk
+        /// link for 120 s and the next van passage was chased over the roof.
+        /// </summary>
+        internal static bool FailureCoolsClass(int edgeId) => !TrailEdges.IsTrail(edgeId);
+
         internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         private static TrailDecision D(TrailAction a, string why) => new TrailDecision { Action = a, Reason = why };

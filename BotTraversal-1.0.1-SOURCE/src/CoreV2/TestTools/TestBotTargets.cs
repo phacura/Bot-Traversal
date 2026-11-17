@@ -112,6 +112,8 @@ namespace BotTraversal.CoreV2.TestTools
             internal global::BotTraversal.CoreV2.Knowledge.TraversalEdge FollowPending;
             internal string FollowOrder;
             internal int FollowIssues, FollowStops;
+            internal int FollowMoverStops;   // RC172a3: the mover's path stopped (nothing to send after a crossing, or a stop over a staging route)
+            internal bool FollowStaging;     // RC172a3: the mover's path leads to a trail step's staging point
         }
 
         /// <summary>RC168f: a run whose body moved less than this ...</summary>
@@ -189,11 +191,31 @@ namespace BotTraversal.CoreV2.TestTools
         internal static bool Reissue(BotOwner bot)
         {
             if (bot == null || !Runs.TryGetValue(bot.ProfileId ?? string.Empty, out Run r) || r.Mode == TestTargetMode.Orbit) return false;
-            if (r.Mode == TestTargetMode.FollowPlayer) return FollowDecide(r, Time.time, true);   // RC172a: the trail picks the next target
+            if (r.Mode == TestTargetMode.FollowPlayer)
+            {
+                // RC172a: the trail picks the next target. RC172a3: with nothing to send (stop near the player, a staging point
+                // without a plain path) the mover's old path is stopped: in raid 20261117-125731 it led back to the van's side
+                // (the last staging point), BotMover snapped the bot into the pocket beside the van and the way out was its roof.
+                if (FollowDecide(r, Time.time, true)) return true;
+                StopMover(r);
+                r.FollowNextAt = Mathf.Min(r.FollowNextAt, Time.time + FollowRetrySeconds);
+                return true;
+            }
             string error = Issue(bot, r.Target, r.Mode, out _, out int areas, true);   // RC169c: re-path even for the same target
             if (error != null) return false;
             r.LinkAreas = areas;
             return true;
+        }
+
+        private const float FollowRetrySeconds = 0.5f;
+        internal static int FollowMoverStops;
+
+        /// <summary>RC172a3: the follow run has nothing to send: BotMover's path (a staging route, the last target) is dropped.</summary>
+        private static void StopMover(Run r)
+        {
+            r.FollowStaging = false;
+            try { using (TestBotMotionGuard.Issue()) r.Bot.Mover?.Stop(); } catch { return; }
+            r.FollowMoverStops++; FollowMoverStops++;
         }
 
         /// <summary>RC168: links the agent crossed (or failed) during the run, for test.result.</summary>
@@ -212,7 +234,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static int Active => Runs.Count;
 
-        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; }
+        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; FollowMoverStops = 0; }
 
         internal static void Cancel(string profileId, string reason)
         {
@@ -515,7 +537,7 @@ namespace BotTraversal.CoreV2.TestTools
                 resends = r.Resends, endDistance = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(r.Target.x, r.Target.z)), 1),
                 timeoutSeconds = Math.Round(r.Tracker.TimeoutSeconds, 0), pathStatus = r.PathStatus,
                 linkAreas = r.LinkAreas, edges = r.Edges, // RC168: Walk links crossed or failed by the Core v2 agent
-                follow = r.Mode == TestTargetMode.FollowPlayer ? new { issues = r.FollowIssues, stops = r.FollowStops } : null,   // RC172a
+                follow = r.Mode == TestTargetMode.FollowPlayer ? new { issues = r.FollowIssues, stops = r.FollowStops, moverStops = r.FollowMoverStops } : null,   // RC172a; RC172a3 moverStops
                 jumps = r.Jumps,                          // RC168d: one-tick jumps over JumpMetres (BotMover snaps)
                 unsticks = r.Unsticks,                    // RC168f: stuck watch
                 navLinkFails = new { fail = r.NavFailTotal, superFail = r.NavSuperFailTotal },
@@ -611,7 +633,7 @@ namespace BotTraversal.CoreV2.TestTools
                         global::BotTraversal.CoreV2.Follow.TrailHost.NoteFailed(r.Bot, order.Edge.Id, "stagingRoute:" + error, false, now);
                         return false;
                     }
-                    r.FollowIssues++;
+                    r.FollowIssues++; r.FollowStaging = true;
                     if (fromAgent || !global::BotTraversal.CoreV2.Agent.AgentHost.AssignTrail(r.Bot, order.Edge, now)) r.FollowPending = order.Edge;
                     return true;
                 }
@@ -624,11 +646,13 @@ namespace BotTraversal.CoreV2.TestTools
                     string error = Issue(r.Bot, order.Target, TestTargetMode.FollowPlayer, out string status, out int areas, true);
                     r.PathStatus = status;
                     if (error != null) return false;
-                    r.LinkAreas = areas; r.FollowIssues++;
+                    r.LinkAreas = areas; r.FollowIssues++; r.FollowStaging = false;
                     return true;
                 }
                 case global::BotTraversal.CoreV2.Follow.TrailOrderKind.Stop:
                     r.FollowStops++;
+                    // RC172a3: a stop while the mover still walks to a staging point (the step was skipped or given up) ends that walk
+                    if (!fromAgent && r.FollowStaging && r.FollowPending == null && !global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot)) StopMover(r);
                     return false;
                 default:
                     return false;

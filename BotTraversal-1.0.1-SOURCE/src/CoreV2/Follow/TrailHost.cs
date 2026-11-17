@@ -58,6 +58,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int Decisions, Crosses, CrossesPublished, CrossesTemporary, Skips, Chases, Stops, Follows;
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
+        internal static int Futiles, RouteCredits;   // RC172a3
         internal static readonly List<float> ChainGaps = new List<float>();
         internal static readonly List<float> DemoLags = new List<float>();
 
@@ -69,6 +70,7 @@ namespace BotTraversal.CoreV2.Follow
             snapshotFrame = -1; laneIds = 0; nextSummaryAt = 0f;
             Decisions = Crosses = CrossesPublished = CrossesTemporary = Skips = Chases = Stops = Follows = 0;
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
+            Futiles = RouteCredits = 0;
             ChainGaps.Clear(); DemoLags.Clear();
         }
 
@@ -115,6 +117,8 @@ namespace BotTraversal.CoreV2.Follow
             int cap = TrailPolicy.CursorCap(Episodes, f.Cursor, leaderSeq);
             f.Cursor = TrailPolicy.AdvanceCursor(Points, f.Cursor, V(body), cap);
             int oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
+            // RC172a3: a demonstration that went nowhere (in place, a Climb without rise, there and back) is not followed
+            while (oi >= 0 && RetireFutile(bot, f, oi)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
             // RC172a2: an owed step whose entry is off the NavMesh starts from the head of its chain (the box's first Climb)
             int head = oi >= 0 ? TrailPolicy.ChainHead(Episodes, oi, EntryOffNavMesh) : -1;
             TrailEpisode owed = oi >= 0 ? Episodes[oi] : null;
@@ -227,6 +231,52 @@ namespace BotTraversal.CoreV2.Follow
             ClearActive(f);
         }
 
+        /// <summary>
+        /// RC172a3: the agent crossed a link found on the bot's own route (not a trail step). When it is the same crossing as
+        /// an owed demonstration the cursor moves past that demonstration, as if the trail had handed it.
+        /// </summary>
+        internal static void NoteRouteCrossed(BotOwner bot, TraversalEdge edge, float now)
+        {
+            if (edge == null || bot?.ProfileId == null || !Followers.TryGetValue(bot.ProfileId, out Follower f)) return;
+            Refresh();
+            int leaderSeq = NewestSeq;
+            int i = TrailPolicy.RouteCredit(Episodes, f.Cursor, leaderSeq, ep =>
+            {
+                EdgeKind kind = LegacyLearningImporter.ParseKind(ep.Kind);
+                if (kind == EdgeKind.Unknown) return false;
+                V3 entry = TrailEdges.End(ep.HasSettledStart, ep.Entry, ep.RawStart), exit = TrailEdges.End(ep.HasSettledEnd, ep.Exit, ep.RawEnd);
+                return TrailEdges.SameCrossing(edge.Class, edge.Entry, edge.Exit, PublishPolicy.ClassOf(kind), entry, exit);
+            });
+            if (i < 0) return;
+            TrailEpisode e = Episodes[i];
+            int from = f.Cursor;
+            f.Cursor = Math.Max(f.Cursor, e.EndSeq);
+            f.LastCrossedEpisode = e.EpisodeId;
+            RouteCredits++;
+            Runtime.WriteDiagnosticsV2Event("v2.trail.routeCrossed", bot, new
+            {
+                episode = e.EpisodeId, legacyEdge = e.EdgeId, kind = e.Kind, edgeId = edge.Id, cursorFrom = from, cursorTo = f.Cursor,
+                sinceDemo = Math.Round(now - e.At, 2)
+            });
+        }
+
+        /// <summary>RC172a3: retire an owed demonstration that is not worth following (the cursor moves past it).</summary>
+        private static bool RetireFutile(BotOwner bot, Follower f, int index)
+        {
+            string why = TrailPolicy.Futile(Episodes, index);
+            if (why == null) return false;
+            TrailEpisode e = Episodes[index];
+            int from = f.Cursor;
+            f.Cursor = Math.Max(f.Cursor, e.EndSeq);
+            Futiles++;
+            Runtime.WriteDiagnosticsV2Event("v2.trail.futile", bot, new
+            {
+                episode = e.EpisodeId, legacyEdge = e.EdgeId, kind = e.Kind, reason = why, cursorFrom = from, cursorTo = f.Cursor,
+                span = Round((e.RawEnd - e.RawStart).PlanarLength), rise = Math.Round(e.RawEnd.Y - e.RawStart.Y, 2)
+            });
+            return f.Cursor > from;
+        }
+
         /// <summary>The trail step failed or was given up (released before or during the crossing).</summary>
         internal static void NoteFailed(BotOwner bot, int edgeId, string reason, bool attempted, float now)
         {
@@ -256,6 +306,7 @@ namespace BotTraversal.CoreV2.Follow
             int leaderSeq = NewestSeq;
             int previousEpisode = f.LastCrossedEpisode;
             int ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);
+            while (ni >= 0 && RetireFutile(bot, f, ni)) ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);   // RC172a3
             TrailEpisode next = ni >= 0 ? Episodes[ni] : null;
             TraversalEdge edge = null;
             string source = null, refused = null;
@@ -317,7 +368,9 @@ namespace BotTraversal.CoreV2.Follow
             EdgeKind kind = LegacyLearningImporter.ParseKind(ep.Kind);
             if (kind == EdgeKind.Unknown) { refused = "unknownKind"; return null; }
             EdgeClass cls = PublishPolicy.ClassOf(kind);
-            if ((AgentHost.UsableClassMaskOf(bot) & (1 << (int)cls)) == 0) { refused = "classCooling"; return null; }
+            // RC172a3: a crouch passage is usable under the crouch cooldown slot as well (LinkRules.Selectable, as for routes)
+            bool crouch = kind == EdgeKind.WalkThrough && PosturePolicy.Crouched(TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq));
+            if (!LinkRules.Selectable(AgentHost.UsableClassMaskOf(bot), cls, crouch)) { refused = "classCooling"; return null; }
             V3 entry = TrailEdges.End(ep.HasSettledStart, ep.Entry, ep.RawStart), exit = TrailEdges.End(ep.HasSettledEnd, ep.Exit, ep.RawEnd);
             PrivateLinkPublisher.All(Published);
             foreach (TraversalEdge p in Published)
@@ -475,6 +528,7 @@ namespace BotTraversal.CoreV2.Follow
                 results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
+                futile = Futiles, routeCredits = RouteCredits,   // RC172a3
                 demoLagMedian = Math.Round(Median(DemoLags), 2), demoLagSamples = DemoLags.Count
             });
         }

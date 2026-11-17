@@ -1117,7 +1117,8 @@ namespace BotTraversal.CoreV2.Agent
             AgentHost.Detours++;
             TrailFailed("detour:" + reason, now);   // RC172a
             float until = now + cooldownSeconds;
-            if (CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;   // RC171h: a crouch link cools down apart
+            // RC171h: a crouch link cools down apart. RC172a3: a trail step's own edge does not cool its class (the trail counts it)
+            if (TrailPolicy.FailureCoolsClass(EdgeId) && CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;
             if (lease.Valid && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d
             AgentHost.Suppress(Bot, false);
             if (lease.Valid) MotionDriver.Release(lease, false);

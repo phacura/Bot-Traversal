@@ -1824,6 +1824,20 @@ def rc172a_section(events, w, out, window=120.0):
         stand_in, len(heads), ', '.join('ep%s for ep%s' % (p.get('episode'), p.get('headOf')) for p in heads[:6]) or 'none',
         len(standing), fmt(max([x.get('turnSeconds') or 0 for x in standing]) if standing else None), len(short_lead)))
     res.update({'standInDecisions': stand_in, 'chainHeads': len(heads), 'standingStarts': len(standing), 'shortLeadIns': len(short_lead), 'mergedDemos': merged})
+    # RC172a3: futile demonstrations retired, route crossings credited, class-cooling chases, mover stops after staging
+    futile = collections.Counter((e.get('payload') or {}).get('reason') for e in events if e.get('eventType') == 'v2.trail.futile')
+    credits = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.trail.routeCrossed']
+    cooling = sum(1 for _, _, p in chases if p.get('reason') == 'classCooling')
+    mover_stops = 0
+    for e in events:
+        if e.get('eventType') == 'test.result':
+            fol = (e.get('payload') or {}).get('follow') or {}
+            mover_stops = max(mover_stops, int(fol.get('moverStops') or 0))
+    w('- RC172a3: futile demonstrations retired %d (%s); route crossings credited %d (%s); classCooling chases %d%s; follow mover stops %d' % (
+        sum(futile.values()), ', '.join('%s %d' % kv for kv in futile.most_common()) or 'none',
+        len(credits), ', '.join('ep%s via #%s' % (p.get('episode'), p.get('edgeId')) for p in credits[:6]) or 'none',
+        cooling, ' **(a trail lane or edge should not cool a class)**' if cooling else '', mover_stops))
+    res.update({'futileRetired': sum(futile.values()), 'routeCredits': len(credits), 'classCoolingChases': cooling, 'followMoverStops': mover_stops})
     stuck = sum(1 for e in events if e.get('eventType') == 'test.stuck')
     decisions = collections.Counter((e.get('payload') or {}).get('action') for e in events if e.get('eventType') == 'v2.trail.decision')
     w('- Decisions %s; test bot unsticks %d%s' % (', '.join('%s %d' % kv for kv in decisions.most_common()) or 'none', stuck, ' **(acceptance: 0)**' if stuck else ''))

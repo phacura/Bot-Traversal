@@ -185,7 +185,8 @@ namespace BotTraversal.CoreV2.Agent
                 case RecoveryStep.ReturnAndRouteAround:
                 {
                     float cooldown = FailureLadder.CooldownSeconds(RecoveryStep.ReturnAndRouteAround);
-                    if (CooldownUntil[CooldownSlot] < now + cooldown) CooldownUntil[CooldownSlot] = now + cooldown;   // RC171h: crouch links apart
+                    // RC171h: crouch links apart. RC172a3: not for a trail step's own edge
+                    if (global::BotTraversal.CoreV2.Follow.TrailPolicy.FailureCoolsClass(EdgeId) && CooldownUntil[CooldownSlot] < now + cooldown) CooldownUntil[CooldownSlot] = now + cooldown;
                     // Walk back to the staging point first (still on the NavMesh), then route around from there.
                     if (lease.Valid && AgentHost.Alive(Bot) && Planar(Bot.Position, staging) > AgentStateMachine.ApproachArriveMetres)
                     {

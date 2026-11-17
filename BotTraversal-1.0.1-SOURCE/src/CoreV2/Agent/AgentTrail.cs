@@ -67,7 +67,7 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         private bool ContinueTrail(float now, float speed)
         {
-            if (!Planned) return false;
+            if (!Planned) { TrailHost.NoteRouteCrossed(Bot, edge, now); return false; }   // RC172a3: a crossing on the route can stand for an owed step
             float gap = State == AgentState.Exit ? now - StateEnteredAt : 0f;
             TrailHost.NoteCrossed(Bot, EdgeId, now);
             if (!lease.Valid || FinishOnly || ticket.Valid || !AgentHost.Alive(Bot) || SuspendNow() != SuspendReason.None) return false;
