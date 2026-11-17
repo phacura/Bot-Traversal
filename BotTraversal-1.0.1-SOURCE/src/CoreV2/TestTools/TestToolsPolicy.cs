@@ -5,7 +5,8 @@ using System.Text;
 namespace BotTraversal.CoreV2.TestTools
 {
     /// <summary>How a test bot is sent to its target (F12 "Target Mode").</summary>
-    internal enum TestTargetMode { Native, QuestingBotsSim, LootingBotsSim, Orbit }
+    // RC172a: FollowPlayer - the bot follows you along your trail (Core v2 trail-first following, docs/CoreV2-RC172-DesignReview_zh-TW.md)
+    internal enum TestTargetMode { Native, QuestingBotsSim, LootingBotsSim, Orbit, FollowPlayer }
 
     /// <summary>Which test bots the target hotkey applies to (F12 "Apply To").</summary>
     internal enum TestApplyTo { NearestToCrosshair, LastSpawned, AllTestBots }

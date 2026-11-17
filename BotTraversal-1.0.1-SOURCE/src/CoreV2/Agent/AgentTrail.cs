@@ -1,0 +1,111 @@
+#nullable disable
+using System;
+using EFT;
+using UnityEngine;
+using BotTraversal.CoreV2.Arbitration;
+using BotTraversal.CoreV2.Follow;
+using BotTraversal.CoreV2.Knowledge;
+using BotTraversal.CoreV2.Routing;
+using BotTraversal.CoreV2.TestTools;
+using BotTraversal.CoreV2.Topology;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Agent
+{
+    /// <summary>
+    /// RC172a: a crossing handed to the agent by the leader's trail (TrailHost) instead of found on the mover's path. BT
+    /// sent the mover to the edge's staging point on the plain NavMesh; the agent tracks it there and takes over as for a
+    /// link. The edge is a published link or a temporary edge of this trail (never published, so it is on no path):
+    /// "still on the path" means "still the trail's current step". At the Exit -> Rejoin boundary the trail is told the
+    /// step crossed and may hand the next one (a chain within 2 m, or the trail walked back to the NavMesh): the agent
+    /// keeps the bot and starts it at once.
+    /// </summary>
+    internal sealed partial class TraversalAgent
+    {
+        private TraversalEdge plannedEdge;
+
+        /// <summary>The current crossing came from the trail (and is still the same edge).</summary>
+        internal bool Planned => plannedEdge != null && edge != null && ReferenceEquals(edge, plannedEdge);
+
+        internal bool AssignTrail(TraversalEdge e, float now)
+        {
+            if (e == null || State != AgentState.Idle || FinishOnly || SuspendNow() != SuspendReason.None) return false;
+            ClearCrossing();
+            EdgeId = e.Id; edge = e; edgeClass = e.Class; plannedEdge = e;
+            if (BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out _))
+            {
+                path = p; pathCorners = corners;
+                startIndex = corners != null ? corners.Length - 1 : -1;
+            }
+            staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
+            destination = null; attempts = 0; trigger = "trail"; executeStartedAt = -1f; detourAfterApproach = false;
+            crossingStartedAt = now;
+            Enter(AgentState.Tracking, now, Planar(Bot.Position, staging));
+            AgentHost.TrailAssigned++;
+            Runtime.WriteDiagnosticsV2Event("v2.agent.trail", Bot, new
+            {
+                edgeId = EdgeId, kind = e.Kind.ToString(), cls = edgeClass.ToString(), temporary = TrailEdges.IsTrail(EdgeId),
+                distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), staging = V(staging), settle = V(settle), body = Body()
+            });
+            return true;
+        }
+
+        /// <summary>The crossing still exists: the published link, or the trail's current step.</summary>
+        private bool EdgeLive() => Planned ? TrailHost.StillWanted(Bot, EdgeId) : PrivateLinkPublisher.TryGetEdge(EdgeId, out _);
+
+        /// <summary>A trail step ended without crossing (released, routed around, dropped): the trail counts it.</summary>
+        private void TrailFailed(string reason, float now)
+        {
+            if (plannedEdge == null || EdgeId < 0) return;
+            TrailHost.NoteFailed(Bot, EdgeId, reason, executeStartedAt >= 0f, now);
+        }
+
+        /// <summary>
+        /// At the Exit -> Rejoin boundary of a trail step: the trail is told it crossed, then the next step of a chain (or
+        /// the trail walked back to the NavMesh) starts at once, the bot still held. False: rejoin as usual.
+        /// </summary>
+        private bool ContinueTrail(float now, float speed)
+        {
+            if (!Planned) return false;
+            float gap = State == AgentState.Exit ? now - StateEnteredAt : 0f;
+            TrailHost.NoteCrossed(Bot, EdgeId, now);
+            if (!lease.Valid || FinishOnly || ticket.Valid || !AgentHost.Alive(Bot) || SuspendNow() != SuspendReason.None) return false;
+            if (!BotMoverAdapter.TryPosition(Bot, out Vector3 body)) return false;
+            bool onNavMesh = OnPlainNavMesh(body, 0.35f, 0.4f);
+            TraversalEdge next = TrailHost.NextStep(Bot, body, onNavMesh, gap, now, out string step);
+            if (next == null) return false;
+            ChainCrossed(now, step, gap);
+            LeavePortal("trailChain");
+            EdgeId = next.Id; edge = next; edgeClass = next.Class; plannedEdge = next;
+            staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);
+            executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;
+            ResetPosture();
+            AgentHost.TrailChained++;
+            Transition(new AgentStateMachine.Decision { Next = AgentState.Execute, Reason = "trailChain:" + step }, now, speed);
+            return State == AgentState.Execute;
+        }
+
+        /// <summary>The result of a chain step that hands straight on to the next one (no rejoin in between).</summary>
+        private void ChainCrossed(float now, string step, float gap)
+        {
+            AgentHost.Crossed++;
+            if (edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
+            if (edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }
+            if (edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;
+            if (postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }
+            LastCrossedEdge = EdgeId; LastCrossedAt = now;
+            Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
+            {
+                edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = "crossed", attempts,
+                seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1, trigger,
+                chained = step, chainGap = Math.Round(gap, 3), temporary = TrailEdges.IsTrail(EdgeId),
+                completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : edgeClass == EdgeClass.Jump ? jump.Completion : exec.Completion,
+                vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null, jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null, posture = PostureTrace(),
+                ladder = FailureArbiter.StepsOf(Id), body = Body(), navMesh = Gap()
+            });
+            TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "crossed");
+            NoteOutcome("crossed");
+            FailureArbiter.EndEpisode(Id);
+        }
+    }
+}

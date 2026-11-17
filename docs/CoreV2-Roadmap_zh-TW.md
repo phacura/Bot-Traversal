@@ -30,7 +30,7 @@
 | RC170 | Vault／Climb 執行器 | 測試 Bot：翻越與攀爬 | Opus 5.5／high |
 | RC171 | Jump 執行器、連續動作 | 測試 Bot：跳躍與動作鏈 | Opus 5.5／high |
 | RC171h | 蹲姿步態與 Crouch link（2026-11-16 新增；已實作，待實機驗收） | 測試 Bot：蹲著通過站著過不去的通道 | Opus 5.5／high |
-| RC172a | 足跡來源：跟著玩家示範走（測試 Bot 的「跟隨玩家」模式；2026-11-16 設計複審後新增） | 測試 Bot：新示範、端點不在 NavMesh 上的通道、連續動作 | Opus 5.5／high |
+| RC172a | 足跡來源：跟著玩家示範走（測試 Bot 的「跟隨玩家」模式；2026-11-16 設計複審後新增；2026-11-17 已實作，待實機驗收） | 測試 Bot：新示範、端點不在 NavMesh 上的通道、連續動作 | Opus 5.5／high |
 | RC172b | PIT 隊友切換到 Core v2（實驗開關，可只切一半） | PIT 隊友：由 Core v2 執行動作 | Opus 5.5／high |
 | RC172c | Core v2 學習存檔與發佈門檻 | 全部隊友歸 Core v2 時新示範仍會保留 | Opus 5.5／high |
 | RC173 | SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot | 一般 Bot 都會用捷徑 | Opus 5.5／high |

@@ -432,7 +432,7 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     string holds = Body(targets, "internal static bool Holds(BotOwner bot)");
     Check(holds.Contains("if (id == issuingId) return true;") && holds.Contains("if (!GuardsRun(id)) return false;") && holds.Contains("if (kv.Key == id) return false;"),
         "the run holds the links while issued, while running (not ORBIT) and not once it was ended");
-    string issue = Body(targets, "private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas, bool force = false)");   // RC169c migration: force (re-path) parameter
+    string issue = Body(targets, "private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas, bool force = false, bool plain = false)");   // RC169c migration: force (re-path) parameter; RC172a migration: plain (staging route on the plain NavMesh) parameter
     Check(Regex.IsMatch(issue, @"issuingId = bot\?\.ProfileId;[\s\S]*VisibleAreas[\s\S]*finally \{ issuingId = outer; \}"),
         "the first issue of a new target already sees the links (the run is created after it)");
     string tick = Body(targets, "internal static void Tick(float now)");

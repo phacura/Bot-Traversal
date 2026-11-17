@@ -140,7 +140,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private void TickQueue(ref AgentStateMachine.Input input, float now)
         {
-            input.HasCrossing = EdgeId >= 0 && PrivateLinkPublisher.TryGetEdge(EdgeId, out _) && !FinishOnly;
+            input.HasCrossing = EdgeId >= 0 && EdgeLive() && !FinishOnly;   // RC172a: or the trail's current step
             if (!input.HasCrossing) return;
             // RC169b: a new destination whose route no longer runs over this link ends the wait (not during a step).
             input.PathChanged = !ticket.Valid && !detourAfterApproach && RouteLeftLink();

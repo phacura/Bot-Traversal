@@ -107,6 +107,11 @@ namespace BotTraversal.CoreV2.TestTools
             internal int NavComplete, NavExtra, NavFail, NavSuperFail; // since the body last moved
             internal int NavFailTotal, NavSuperFailTotal;
             internal string LastNav;
+            // RC172a FollowPlayer: the trail decides every 1 - 2 s; a crossing waits here until the agent is idle
+            internal float FollowNextAt;
+            internal global::BotTraversal.CoreV2.Knowledge.TraversalEdge FollowPending;
+            internal string FollowOrder;
+            internal int FollowIssues, FollowStops;
         }
 
         /// <summary>RC168f: a run whose body moved less than this ...</summary>
@@ -184,6 +189,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal static bool Reissue(BotOwner bot)
         {
             if (bot == null || !Runs.TryGetValue(bot.ProfileId ?? string.Empty, out Run r) || r.Mode == TestTargetMode.Orbit) return false;
+            if (r.Mode == TestTargetMode.FollowPlayer) return FollowDecide(r, Time.time, true);   // RC172a: the trail picks the next target
             string error = Issue(bot, r.Target, r.Mode, out _, out int areas, true);   // RC169c: re-path even for the same target
             if (error != null) return false;
             r.LinkAreas = areas;
@@ -206,7 +212,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static int Active => Runs.Count;
 
-        internal static void Reset() { Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; }
+        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; }
 
         internal static void Cancel(string profileId, string reason)
         {
@@ -221,6 +227,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal static string SetTarget(BotOwner bot, Vector3 target, TestTargetMode mode, float now, bool force = false)
         {
             if (bot == null || bot.IsDead) return "botUnavailable";
+            if (mode == TestTargetMode.FollowPlayer) return StartFollow(bot, now);   // RC172a: the target is the player, not the point
             if (NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) target = hit.position;
             else return "targetNotOnNavMesh";
             string status = Issue(bot, target, mode, out string pathStatus, out int areas, force);
@@ -254,13 +261,14 @@ namespace BotTraversal.CoreV2.TestTools
         /// The mode's own call, inside the motion guard's issue scope (never refused) and, for Core v2 test bots,
         /// inside a query scope where the bot's link areas are visible (RC168: Walk links).
         /// </summary>
-        private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas, bool force = false)
+        /// <param name="plain">RC172a: the plain NavMesh only (a trail step's staging point: the agent takes the crossing over there)</param>
+        private static string Issue(BotOwner bot, Vector3 target, TestTargetMode mode, out string pathStatus, out int areas, bool force = false, bool plain = false)
         {
             string outer = issuingId;
             issuingId = bot?.ProfileId; // RC168e: the run being issued holds its links
             try
             {
-                areas = global::BotTraversal.CoreV2.Agent.AgentHost.VisibleAreas(bot, mode == TestTargetMode.Orbit);
+                areas = plain ? 0 : global::BotTraversal.CoreV2.Agent.AgentHost.VisibleAreas(bot, mode == TestTargetMode.Orbit);
                 using (TestBotMotionGuard.Issue())
                 using (global::BotTraversal.CoreV2.Topology.NavQueryObserver.Scope(areas))
                     return IssueCore(bot, target, mode, force, out pathStatus);
@@ -281,6 +289,7 @@ namespace BotTraversal.CoreV2.TestTools
                 switch (mode)
                 {
                     case TestTargetMode.Native:
+                    case TestTargetMode.FollowPlayer:   // RC172a: PIT 1.1.2 follows with BotOwner.GoToPoint too
                         pathStatus = bot.GoToPoint(target, true, -1f, false, true, true, false, force).ToString();
                         return pathStatus == NavMeshPathStatus.PathInvalid.ToString() ? "pathInvalid" : null;
                     case TestTargetMode.LootingBotsSim:
@@ -326,6 +335,7 @@ namespace BotTraversal.CoreV2.TestTools
                     continue;
                 }
                 WatchJump(r, p, now);
+                if (r.Mode == TestTargetMode.FollowPlayer) { string ended = TickFollow(r, p, now); if (ended != null) Finished.Add(new KeyValuePair<string, string>(kv.Key, ended)); continue; }   // RC172a
                 string end = r.Tracker.Update(now, p.x, p.y, p.z);
                 if (end != null) { Finished.Add(new KeyValuePair<string, string>(kv.Key, end)); continue; }
                 if (r.Mode != TestTargetMode.Orbit) WatchStuck(r, p, now); // RC168f
@@ -494,6 +504,7 @@ namespace BotTraversal.CoreV2.TestTools
         private static void Finish(string id, Run r, string outcome, float now)
         {
             if (outcome == "arrived") Arrived++; else if (outcome == "timeout") TimedOut++;
+            if (r.Mode == TestTargetMode.FollowPlayer) global::BotTraversal.CoreV2.Follow.TrailHost.End(id);   // RC172a
             Vector3 p = global::BotTraversal.CoreV2.Routing.BotMoverAdapter.TryPosition(r.Bot, out Vector3 body) ? body : r.Target;
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.result", r.Bot, new
             {
@@ -504,6 +515,7 @@ namespace BotTraversal.CoreV2.TestTools
                 resends = r.Resends, endDistance = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(r.Target.x, r.Target.z)), 1),
                 timeoutSeconds = Math.Round(r.Tracker.TimeoutSeconds, 0), pathStatus = r.PathStatus,
                 linkAreas = r.LinkAreas, edges = r.Edges, // RC168: Walk links crossed or failed by the Core v2 agent
+                follow = r.Mode == TestTargetMode.FollowPlayer ? new { issues = r.FollowIssues, stops = r.FollowStops } : null,   // RC172a
                 jumps = r.Jumps,                          // RC168d: one-tick jumps over JumpMetres (BotMover snaps)
                 unsticks = r.Unsticks,                    // RC168f: stuck watch
                 navLinkFails = new { fail = r.NavFailTotal, superFail = r.NavSuperFailTotal },
@@ -512,6 +524,110 @@ namespace BotTraversal.CoreV2.TestTools
             TestLinkSweep.OnRunFinished(r.Bot, outcome);   // RC169h
             if (!outcome.StartsWith("sweep", StringComparison.Ordinal))   // the sweep ends its own runs: one line per link instead
                 TestToolsHost.Notify("Test run " + outcome + ": " + r.Mode + ", " + Math.Round(now - r.Tracker.StartedAt, 0) + " s", outcome != "arrived");
+        }
+
+        // ---------------- RC172a: follow the player ----------------
+
+        /// <summary>A bot this close to the player (and on about its level) is not watched for being stuck: it waits on purpose.</summary>
+        internal const float FollowStillMetres = 6f;
+
+        private static Player Leader() => Comfort.Common.Singleton<GameWorld>.Instance?.MainPlayer;
+
+        /// <summary>RC172a: a run that follows the player along its trail (F12 06 Target Mode = FollowPlayer). Never arrives.</summary>
+        private static string StartFollow(BotOwner bot, float now)
+        {
+            Player leader = Leader();
+            if (leader == null || !leader.HealthController.IsAlive) return "noPlayer";
+            string id = bot.ProfileId;
+            if (Runs.TryGetValue(id, out Run old)) Finish(id, old, "replaced", now);
+            Vector3 p = bot.Position, t = leader.Position;
+            global::BotTraversal.CoreV2.Follow.TrailHost.Begin(bot);
+            var r = new Run
+            {
+                Bot = bot, Mode = TestTargetMode.FollowPlayer, Target = t, NextResend = float.MaxValue, PathStatus = "follow",
+                StillAnchor = p, StillSince = now, FollowNextAt = now,
+                Tracker = new TestToolsPolicy.RunTracker(now, p.x, p.y, p.z, t.x, t.y, t.z)
+            };
+            Runs[id] = r;
+            Started++;
+            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.target", bot, new
+            {
+                mode = TestTargetMode.FollowPlayer.ToString(), ok = true, from = V(p), to = V(t), straight = Math.Round(Vector3.Distance(p, t), 1),
+                coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), trailNewest = Core.FollowerTraversalTestRuntime.LeaderTrailNewestSequence
+            });
+            return null;
+        }
+
+        /// <summary>RC172a: one tick of a follow run; the end reason, or null while it goes on.</summary>
+        private static string TickFollow(Run r, Vector3 p, float now)
+        {
+            Player leader = Leader();
+            if (leader == null || !leader.HealthController.IsAlive) return "leaderGone";
+            r.Tracker.Update(now, p.x, p.y, p.z);   // walked / stalls only: a follow run never arrives
+            bool busy = global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot);
+            if (r.FollowPending != null && !busy)
+            {
+                global::BotTraversal.CoreV2.Agent.AgentHost.AssignTrail(r.Bot, r.FollowPending, now);
+                r.FollowPending = null;
+                busy = global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot);
+            }
+            Vector3 lp = leader.Position;
+            bool waitsNearLeader = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(lp.x, lp.z)) <= FollowStillMetres && Mathf.Abs(lp.y - p.y) <= 1.75f;
+            if (!waitsNearLeader && !busy) WatchStuck(r, p, now);
+            else { r.StillAnchor = p; r.StillSince = now; r.UnstickStage = 0; }
+            if (now >= r.FollowNextAt && !busy)
+            {
+                r.FollowNextAt = now + global::BotTraversal.CoreV2.Follow.TrailPolicy.DecisionInterval(UnityEngine.Random.value);
+                FollowDecide(r, now, false);
+            }
+            global::BotTraversal.CoreV2.Follow.TrailHost.Summary(now);
+            return null;
+        }
+
+        /// <summary>
+        /// RC172a: the trail's order for a follow run. <paramref name="fromAgent"/>: the agent asks for the next target right
+        /// after a crossing (Rejoin); false then means nothing to send.
+        /// </summary>
+        private static bool FollowDecide(Run r, float now, bool fromAgent)
+        {
+            Player leader = Leader();
+            if (leader == null) return false;
+            var order = global::BotTraversal.CoreV2.Follow.TrailHost.Decide(r.Bot, leader, now, fromAgent);
+            r.FollowOrder = order.Kind.ToString();
+            switch (order.Kind)
+            {
+                case global::BotTraversal.CoreV2.Follow.TrailOrderKind.Staging:
+                {
+                    r.Target = order.Target;
+                    string error = Issue(r.Bot, order.Target, TestTargetMode.FollowPlayer, out string status, out _, true, true);
+                    r.PathStatus = status;
+                    if (error != null)
+                    {
+                        global::BotTraversal.CoreV2.Follow.TrailHost.NoteFailed(r.Bot, order.Edge.Id, "stagingRoute:" + error, false, now);
+                        return false;
+                    }
+                    r.FollowIssues++;
+                    if (fromAgent || !global::BotTraversal.CoreV2.Agent.AgentHost.AssignTrail(r.Bot, order.Edge, now)) r.FollowPending = order.Edge;
+                    return true;
+                }
+                case global::BotTraversal.CoreV2.Follow.TrailOrderKind.Leader:
+                {
+                    // a new path only when the player moved on (PIT re-paths a moving target too) or the agent asks
+                    bool moving = r.Bot.Mover != null && r.Bot.Mover.IsMoving;
+                    if (!fromAgent && moving && Vector3.Distance(order.Target, r.Target) < 1.5f) return true;
+                    r.Target = order.Target;
+                    string error = Issue(r.Bot, order.Target, TestTargetMode.FollowPlayer, out string status, out int areas, true);
+                    r.PathStatus = status;
+                    if (error != null) return false;
+                    r.LinkAreas = areas; r.FollowIssues++;
+                    return true;
+                }
+                case global::BotTraversal.CoreV2.Follow.TrailOrderKind.Stop:
+                    r.FollowStops++;
+                    return false;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>Test bots nearest to the camera ray, or the last spawned one, or all.</summary>

@@ -285,7 +285,7 @@ namespace BotTraversal.CoreV2.Agent
             pre.BodyOffNavMesh = !OnPlainNavMesh(body, 0.35f, 0.4f);
             pre.HasRoomToRestage = edge != null && RestagePoint(out _);
             // RC168b: a finishing agent never walks the link again.
-            pre.EntryStillValid = !FinishOnly && EdgeId >= 0 && PrivateLinkPublisher.TryGetEdge(EdgeId, out _) && now >= CooldownUntil[CooldownSlot];
+            pre.EntryStillValid = !FinishOnly && EdgeId >= 0 && EdgeLive() && now >= CooldownUntil[CooldownSlot];   // RC172a: EdgeLive
             pre.PathExistsWithoutEdge = PathWithoutLinks(body);
             pre.HasAlternateTemplate = !FinishOnly && edge != null && FindAlternate() != null;
             pre.RescueAllowed = pre.IsFollower || pre.MayTeleport;

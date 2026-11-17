@@ -1,0 +1,353 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using BotTraversal.CoreV2.Knowledge;
+
+namespace BotTraversal.CoreV2.Follow
+{
+    /// <summary>RC172a: one breadcrumb of the leader (the legacy recorder's PlayerBreadcrumbNode, copied).</summary>
+    internal struct TrailPoint
+    {
+        public int Seq;
+        public V3 Pos;
+        public bool OnNavMesh, Grounded;
+        public float Pose, At;
+    }
+
+    /// <summary>RC172a: one demonstration of the leader (the legacy recorder's TraversalEpisodeMetadata, copied).</summary>
+    internal sealed class TrailEpisode
+    {
+        public int EpisodeId, EdgeId, ChainId, StartSeq, EndSeq;
+        public string Kind;
+        public V3 RawStart, RawEnd, Entry, Exit;
+        public bool HasSettledStart, HasSettledEnd;
+        public float At;
+    }
+
+    internal enum TrailAction { None, StopNearLeader, FollowLeader, Skip, Cross, Chase }
+
+    /// <summary>What the follower does at a decision (RC172a TrailFollowPolicy).</summary>
+    internal struct TrailInput
+    {
+        public bool AgentBusy, Suspended;
+        public bool HasOwed, OwedUsable;
+        public bool PlainComplete;
+        public float PlainLength, TrailLength;
+        public float LeaderPlanar, LeaderDy;
+    }
+
+    internal struct TrailDecision
+    {
+        public TrailAction Action;
+        public string Reason;
+    }
+
+    internal enum ChainStep { Rejoin, Next, LaneBack }
+
+    /// <summary>
+    /// RC172a trail-first following (docs/CoreV2-RC172-DesignReview_zh-TW.md 3.1, 3.2). Pure rules, offline-tested:
+    ///  - a cursor per follower: the newest breadcrumb its body has reached (1.5 m, 1 m height), never past the start
+    ///    of a demonstration it still owes;
+    ///  - owed demonstrations: the leader's demonstrations that end after the cursor;
+    ///  - an owed demonstration is skipped when the plain NavMesh to the leader walks it without a long detour
+    ///    (length &lt;= trail x 1.3 + 5 m: the legacy "ordinary NavMesh proves no action is needed");
+    ///  - otherwise BT sends the follower to the demonstration's entry and the agent crosses it (Cross); one that cannot
+    ///    be used (no edge, failed twice, held by the learning audit) gives the trail up and follows the leader with the
+    ///    links (Chase);
+    ///  - with nothing owed the follower follows the leader and stops within 5 m (the F12 "follow the player" test mode;
+    ///    PIT 1.1.2's own rhythm: a decision every 1 - 2 s);
+    ///  - after a crossing the next owed step within 2 m starts without handing the bot back (ChainStep.Next); a body
+    ///    left off the NavMesh walks the trail on (LaneBack) to the NavMesh or to the next owed entry, whichever is first.
+    /// </summary>
+    internal static class TrailPolicy
+    {
+        internal const float CursorReachMetres = 1.5f, CursorReachVertical = 1.0f;
+        internal const float SkipRatio = 1.3f, SkipExtraMetres = 5f;
+        internal const float ChainNextMetres = 2f, ChainNextVertical = 1.5f;
+        internal const float StopNearLeaderMetres = 5f, StopNearLeaderVertical = 1.75f;
+        internal const float DecisionMinSeconds = 1f, DecisionMaxSeconds = 2f;
+        internal const int MaxFailuresPerEpisode = 2;
+        internal const float LaneBackMaxMetres = 15f;     // PublishPolicy.SpanPlausible(Walk)
+        internal const int LaneBackMaxPoints = 24;        // WalkLane.MaxPoints
+        internal const float LaneMinSpacingMetres = 0.3f;
+        internal const float EpisodeKeepSeconds = 120f;   // demonstrations older than this are not read (the trail keeps 60 s)
+        internal const int ChainOverlapBreadcrumbs = 2;
+
+        internal static float Planar(V3 a, V3 b) => (a - b).PlanarLength;
+
+        /// <summary>
+        /// The newest breadcrumb (sequence above <paramref name="cursor"/>, at most <paramref name="cap"/>) within reach of
+        /// the body, or the cursor when none is. Never goes back.
+        /// </summary>
+        internal static int AdvanceCursor(IList<TrailPoint> points, int cursor, V3 body, int cap)
+        {
+            int best = cursor;
+            if (points == null) return best;
+            for (int i = 0; i < points.Count; i++)
+            {
+                TrailPoint p = points[i];
+                if (p.Seq <= best || p.Seq > cap) continue;
+                if (Planar(p.Pos, body) <= CursorReachMetres && Math.Abs(p.Pos.Y - body.Y) <= CursorReachVertical) best = p.Seq;
+            }
+            return best;
+        }
+
+        /// <summary>An episode is owed when it ends after the cursor, has ended by the leader's newest breadcrumb and is not done.</summary>
+        internal static bool Owed(TrailEpisode e, int cursor, int leaderSeq)
+            => e != null && e.EndSeq > cursor && e.StartSeq <= leaderSeq && e.EndSeq <= leaderSeq && e.StartSeq > 0 && e.EndSeq >= e.StartSeq;
+
+        /// <summary>Index of the first owed episode (smallest start), or -1.</summary>
+        internal static int FirstOwed(IList<TrailEpisode> episodes, int cursor, int leaderSeq)
+        {
+            int best = -1;
+            if (episodes == null) return best;
+            for (int i = 0; i < episodes.Count; i++)
+            {
+                TrailEpisode e = episodes[i];
+                if (!Owed(e, cursor, leaderSeq)) continue;
+                if (best < 0 || e.StartSeq < episodes[best].StartSeq || (e.StartSeq == episodes[best].StartSeq && e.EpisodeId < episodes[best].EpisodeId)) best = i;
+            }
+            return best;
+        }
+
+        /// <summary>The next owed episode after <paramref name="afterSeq"/> (its start at or past it), or -1.</summary>
+        internal static int NextOwedAfter(IList<TrailEpisode> episodes, int afterSeq, int leaderSeq, int excludeEpisode)
+        {
+            int best = -1;
+            if (episodes == null) return best;
+            for (int i = 0; i < episodes.Count; i++)
+            {
+                TrailEpisode e = episodes[i];
+                // the recorder may start the next episode up to 2 breadcrumbs before the last one ended (TraversalChainImmediateMaxBreadcrumbGap)
+                if (e.EpisodeId == excludeEpisode || !Owed(e, afterSeq, leaderSeq) || e.StartSeq < afterSeq - ChainOverlapBreadcrumbs) continue;
+                if (best < 0 || e.StartSeq < episodes[best].StartSeq) best = i;
+            }
+            return best;
+        }
+
+        /// <summary>The cursor may not pass the start of the first owed episode (a breadcrumb on the far side of a wall is near).</summary>
+        internal static int CursorCap(IList<TrailEpisode> episodes, int cursor, int leaderSeq)
+        {
+            int i = FirstOwed(episodes, cursor, leaderSeq);
+            return i < 0 ? leaderSeq : Math.Max(cursor, episodes[i].StartSeq);
+        }
+
+        /// <summary>Length of the trail from <paramref name="fromSeq"/> to <paramref name="toSeq"/> (straight segments between breadcrumbs).</summary>
+        internal static float TrailLength(IList<TrailPoint> points, int fromSeq, int toSeq)
+        {
+            if (points == null) return 0f;
+            float length = 0f;
+            bool have = false;
+            V3 last = default(V3);
+            for (int i = 0; i < points.Count; i++)
+            {
+                TrailPoint p = points[i];
+                if (p.Seq < fromSeq || p.Seq > toSeq) continue;
+                if (have)
+                {
+                    V3 d = p.Pos - last;
+                    length += (float)Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z);
+                }
+                last = p.Pos;
+                have = true;
+            }
+            return length;
+        }
+
+        /// <summary>The plain NavMesh to the leader walks the owed stretch without a long detour.</summary>
+        internal static bool ShouldSkip(bool plainComplete, float plainLength, float trailLength)
+            => plainComplete && Finite(plainLength) && Finite(trailLength) && plainLength <= Math.Max(0f, trailLength) * SkipRatio + SkipExtraMetres;
+
+        internal static TrailDecision Decide(in TrailInput i)
+        {
+            if (i.AgentBusy) return D(TrailAction.None, "agentBusy");
+            if (i.Suspended) return D(TrailAction.None, "suspended");
+            if (i.HasOwed)
+            {
+                if (ShouldSkip(i.PlainComplete, i.PlainLength, i.TrailLength)) return D(TrailAction.Skip, "plainNavMeshWalks");
+                if (!i.OwedUsable) return D(TrailAction.Chase, "owedUnusable");
+                return D(TrailAction.Cross, "owed");
+            }
+            if (Finite(i.LeaderPlanar) && i.LeaderPlanar <= StopNearLeaderMetres && Math.Abs(i.LeaderDy) <= StopNearLeaderVertical)
+                return D(TrailAction.StopNearLeader, "nearLeader");
+            return D(TrailAction.FollowLeader, "leaderAway");
+        }
+
+        /// <summary>
+        /// After a crossing held by the trail: go on to the next owed step without handing back (it starts within 2 m), walk
+        /// the trail on while the body stands off the NavMesh (to the NavMesh or the next entry), or rejoin.
+        /// </summary>
+        internal static ChainStep AfterCrossing(bool bodyOnNavMesh, bool hasNext, float nextPlanar, float nextDy)
+        {
+            // a next entry further away is reached along the trail first (LaneBack stops at it), never in a straight line
+            if (hasNext && Finite(nextPlanar) && nextPlanar <= ChainNextMetres && Math.Abs(nextDy) <= ChainNextVertical) return ChainStep.Next;
+            if (!bodyOnNavMesh) return ChainStep.LaneBack;
+            return ChainStep.Rejoin;
+        }
+
+        /// <summary>
+        /// The breadcrumbs after <paramref name="fromSeq"/> up to the first one that is on the NavMesh and grounded (included),
+        /// or up to <paramref name="stopSeq"/> (the next owed entry). Points nearer than 0.3 m to the last are the same point.
+        /// False when no such end is found within 15 m of trail (a Walk link's plausible span).
+        /// </summary>
+        internal static bool LaneBack(IList<TrailPoint> points, V3 body, int fromSeq, int stopSeq, List<V3> into, out int endSeq)
+        {
+            into.Clear();
+            endSeq = fromSeq;
+            if (points == null) return false;
+            into.Add(body);
+            float walked = 0f;
+            V3 last = body;
+            for (int i = 0; i < points.Count; i++)
+            {
+                TrailPoint p = points[i];
+                if (p.Seq <= fromSeq) continue;
+                float step = Planar(p.Pos, last);
+                bool end = (p.OnNavMesh && p.Grounded) || (stopSeq > 0 && p.Seq >= stopSeq);
+                if (step >= LaneMinSpacingMetres || end)
+                {
+                    walked += step;
+                    if (walked > LaneBackMaxMetres) return false;
+                    if (step >= 1e-3f) into.Add(p.Pos);
+                    last = p.Pos;
+                }
+                endSeq = p.Seq;
+                if (end) return into.Count >= 2 && into.Count <= LaneBackMaxPoints + 1;
+            }
+            return false;
+        }
+
+        /// <summary>The lowest pose along a demonstration's breadcrumbs (a crouch passage is walked at its lowest pose).</summary>
+        internal static float LowestPose(IList<TrailPoint> points, int fromSeq, int toSeq)
+        {
+            float pose = 1f;
+            if (points == null) return pose;
+            for (int i = 0; i < points.Count; i++)
+            {
+                TrailPoint p = points[i];
+                if (p.Seq < fromSeq || p.Seq > toSeq || !Finite(p.Pose) || p.Pose < 0f || p.Pose > 1f) continue;
+                if (p.Pose < pose) pose = p.Pose;
+            }
+            return pose;
+        }
+
+        /// <summary>A decision interval in [1, 2] s from a 0..1 value (PIT 1.1.2 FollowAction decides every 1 - 2 s).</summary>
+        internal static float DecisionInterval(float unit)
+        {
+            float u = Finite(unit) ? Math.Max(0f, Math.Min(1f, unit)) : 0.5f;
+            return DecisionMinSeconds + (DecisionMaxSeconds - DecisionMinSeconds) * u;
+        }
+
+        internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+
+        private static TrailDecision D(TrailAction a, string why) => new TrailDecision { Action = a, Reason = why };
+    }
+
+    /// <summary>
+    /// RC172a temporary edges: a demonstration of this raid that is not a published link (new, or an end off the NavMesh)
+    /// becomes an edge for this trail only. It goes through the legacy importer's own readers (VaultOf / JumpOf / ReadMotion)
+    /// and is never published. Ids are kept apart from the published links.
+    /// </summary>
+    internal static class TrailEdges
+    {
+        internal const int EpisodeIdBase = 1000000;
+        internal const int LaneIdBase = 2000000;
+        internal const float SettledNearRawMetres = 1.5f;
+        internal const float PublishedMatchMetres = 1.5f, PublishedMatchVertical = 0.6f;
+
+        internal static int IdOf(int episodeId) => EpisodeIdBase + Math.Max(0, episodeId);
+        internal static bool IsTrail(int id) => id >= EpisodeIdBase;
+        internal static bool IsLane(int id) => id >= LaneIdBase;
+
+        /// <summary>The settled point when it is near the raw one (the same crossing), else the raw point.</summary>
+        internal static V3 End(bool hasSettled, V3 settled, V3 raw)
+        {
+            if (float.IsNaN(raw.X)) return settled;
+            if (!hasSettled || float.IsNaN(settled.X)) return raw;
+            return (settled - raw).PlanarLength <= SettledNearRawMetres && Math.Abs(settled.Y - raw.Y) <= 1f ? settled : raw;
+        }
+
+        /// <summary>Does a published edge cross the same place in the same direction (entry and exit within 1.5 m / 0.6 m)?</summary>
+        internal static bool SameCrossing(EdgeClass publishedClass, V3 publishedEntry, V3 publishedExit, EdgeClass cls, V3 entry, V3 exit)
+            => publishedClass == cls &&
+               (publishedEntry - entry).PlanarLength <= PublishedMatchMetres && Math.Abs(publishedEntry.Y - entry.Y) <= PublishedMatchVertical &&
+               (publishedExit - exit).PlanarLength <= PublishedMatchMetres && Math.Abs(publishedExit.Y - exit.Y) <= PublishedMatchVertical;
+
+        /// <summary>
+        /// The edge of one demonstration. <paramref name="record"/> is the legacy record in nativeproven.json form (RawStart /
+        /// RawEnd of this demonstration, NativeVaultParameters, ObstacleFingerprint, ApproachMode, ...); null leaves Vault /
+        /// Jump data out. <paramref name="lowestPose"/> is the lowest pose along the demonstration's breadcrumbs.
+        /// </summary>
+        internal static TraversalEdge FromEpisode(TrailEpisode ep, object record, List<V3> crossing, float lowestPose, out string reason)
+        {
+            reason = null;
+            EdgeKind kind = LegacyLearningImporter.ParseKind(ep?.Kind);
+            if (ep == null || kind == EdgeKind.Unknown) { reason = "unknownKind"; return null; }
+            V3 entry = End(ep.HasSettledStart, ep.Entry, ep.RawStart), exit = End(ep.HasSettledEnd, ep.Exit, ep.RawEnd);
+            if (float.IsNaN(entry.X) || float.IsNaN(exit.X)) { reason = "noEnds"; return null; }
+            EdgeClass cls = PublishPolicy.ClassOf(kind);
+            V3 approach = record != null ? Vec(MiniJson.Obj(record, "ApproachDirection")) : new V3(float.NaN, float.NaN, float.NaN);
+            var e = new TraversalEdge
+            {
+                Id = IdOf(ep.EpisodeId),
+                Key = "trail:" + ep.EpisodeId,
+                Kind = kind,
+                Class = cls,
+                Entry = entry,
+                Exit = exit,
+                Axis = PublishPolicy.AxisFor(kind, entry, exit, approach),
+                LearnedDuration = record != null ? (float)MiniJson.Num(record, "TraversalDuration", 1.0) : 1f,
+                Chain = "trail",
+                RawEndpoints = true
+            };
+            if (record != null)
+            {
+                e.Vault = LegacyLearningImporter.VaultOf(record, kind);
+                e.Jump = LegacyLearningImporter.JumpOf(record, kind);
+                LegacyLearningImporter.ReadMotion(e, record);
+            }
+            e.RawStart = ep.RawStart; e.RawEnd = ep.RawEnd;
+            if (cls == EdgeClass.Walk)
+            {
+                e.Lane = WalkLane.Build(entry, exit, ep.RawStart, ep.RawEnd, crossing);
+                float pose = Agent.PosturePolicy.Normalize(Math.Min(lowestPose, e.Pose));
+                if (Agent.PosturePolicy.Crouched(pose)) { e.Crouch = true; e.RequiredPose = pose; e.CrouchDetail = "trail: lowest pose " + pose.ToString("0.00"); }
+            }
+            reason = Eligibility(e);
+            return reason == null ? e : null;
+        }
+
+        /// <summary>A Walk edge along the trail (body first), walked back to the NavMesh after a landing off it.</summary>
+        internal static TraversalEdge Lane(int id, List<V3> points)
+        {
+            if (points == null || points.Count < 2) return null;
+            V3 entry = points[0], exit = points[points.Count - 1];
+            V3 span = exit - entry;
+            V3 axis = span.PlanarLength > 0.3f ? span.PlanarUnit : (points[points.Count - 1] - points[points.Count - 2]).PlanarUnit;
+            float length = WalkLane.PlanarLength(points);
+            return new TraversalEdge
+            {
+                Id = id, Key = "trailLane:" + id, Kind = EdgeKind.PhysicalCorridor, Class = EdgeClass.Walk,
+                Entry = entry, Exit = exit, Axis = axis, LearnedDuration = Math.Max(0.5f, length / 1.5f),
+                Lane = new List<V3>(points), Chain = "trailLane", RawEndpoints = true,
+                RawStart = entry, RawEnd = exit
+            };
+        }
+
+        /// <summary>The temporary edge's gate: the publish gate without the proof counts (this raid's demonstration is the proof).</summary>
+        internal static string Eligibility(TraversalEdge e)
+        {
+            if (e == null) return "noEdge";
+            V3 span = e.Exit - e.Entry;
+            if (!PublishPolicy.SpanPlausible(e.Class, span.PlanarLength, span.Y)) return "spanImplausible";
+            if (e.Axis.PlanarLength < 0.5f) return "noAxis";
+            if (e.Class == EdgeClass.VaultClimb && (e.Vault == null || !Agent.VaultClimbPolicy.ParametersValid(e.Vault.Height, e.Vault.Length))) return "vaultParametersInvalid";
+            if (e.Class == EdgeClass.Jump && e.Jump == null) return "jumpDataMissing";
+            return null;
+        }
+
+        private static V3 Vec(Dictionary<string, object> o) =>
+            o == null ? new V3(float.NaN, float.NaN, float.NaN)
+                : new V3((float)MiniJson.Num(o, "x"), (float)MiniJson.Num(o, "y"), (float)MiniJson.Num(o, "z"));
+    }
+}

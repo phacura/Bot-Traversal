@@ -5,6 +5,7 @@ using EFT;
 using UnityEngine;
 using BotTraversal.CoreV2.Arbitration;
 using BotTraversal.CoreV2.Crowd;
+using BotTraversal.CoreV2.Follow;
 using BotTraversal.CoreV2.Host;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
@@ -52,6 +53,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int ArbiterDecisions, ArbiterResults, ArbiterLate;                                                  // RC169
         internal static int PostureHolds, PostureForcedHolds, PostureReached, PostureNotReached, PostureLost, PostureReleased, PostureCrossed, PostureForcedCrossed;   // RC171h
         internal static readonly List<float> PostureReachSeconds = new List<float>();                                     // RC171h
+        internal static int TrailAssigned, TrailChained;                                                                  // RC172a
 
         /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too. RC171: Jump.</summary>
         // RC171h: + the crouch Walk links (the Walk executor with a posture hold).
@@ -85,6 +87,15 @@ namespace BotTraversal.CoreV2.Agent
 
         /// <summary>RC171h: LinkRules.AreasOfClassMask (the crouch area with the Walk and the crouch bit).</summary>
         internal static int AreasOfClasses(int classMask) => LinkRules.AreasOfClassMask(classMask);
+
+        /// <summary>RC172a: hand a crossing of the leader's trail to this bot's agent (idle agents only).</summary>
+        internal static bool AssignTrail(BotOwner bot, TraversalEdge e, float now)
+            => bot != null && e != null && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.AssignTrail(e, now);
+
+        /// <summary>RC172a: the link classes this bot's agent may use now (all executor classes without an agent).</summary>
+        internal static int UsableClassMaskOf(BotOwner bot)
+            => bot != null && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.UsableClassMask(Time.time)
+               : (1 << (int)EdgeClass.Walk) | (1 << (int)EdgeClass.Drop) | (1 << (int)EdgeClass.VaultClimb) | (1 << (int)EdgeClass.Jump) | LinkRules.CrouchClassBit;
 
         /// <summary>BotMover output is paused while an agent drives this bot (the five anti-snap patches).</summary>
         internal static bool OwnsMover(BotMover mover) => Suppressed.Count > 0 && mover != null && Suppressed.Contains(mover);
@@ -409,6 +420,8 @@ namespace BotTraversal.CoreV2.Agent
             ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
             PostureHolds = PostureForcedHolds = PostureReached = PostureNotReached = PostureLost = PostureReleased = PostureCrossed = PostureForcedCrossed = 0;   // RC171h
             PostureReachSeconds.Clear();
+            TrailAssigned = TrailChained = 0;   // RC172a
+            global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid();
             PortalAdmission.Reset();
             FailureArbiter.Reset();
             WaitSpotPlanner.ResetRaid();
@@ -451,6 +464,7 @@ namespace BotTraversal.CoreV2.Agent
                     bypasses = MotionDriver.PoseBypasses, crouchHidden = MotionDriver.CrouchHidden, guardPatches = PoseGuard.Patched
                 },
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
+                trail = new { assigned = TrailAssigned, chained = TrailChained },   // RC172a
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
                                   queuePathChanged = QueuePathChanged,
@@ -830,6 +844,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool StillOnPath(out bool pastStaging)
         {
             pastStaging = false;
+            if (Planned) return TrailHost.StillWanted(Bot, EdgeId);   // RC172a: on no path; the trail's current step
             if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) return false;
             if (!ReferenceEquals(p, path) || !ReferenceEquals(corners, pathCorners))
             {
@@ -850,6 +865,7 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         private bool RouteLeftLink()
         {
+            if (Planned) return !TrailHost.StillWanted(Bot, EdgeId);   // RC172a
             if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) return false;
             if (ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners)) return false;
             int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
@@ -942,6 +958,7 @@ namespace BotTraversal.CoreV2.Agent
                     Enter(AgentState.Exit, now, 0f);
                     return;
                 case AgentState.Rejoin:
+                    if (ContinueTrail(now, speed)) return;   // RC172a: the next trail step within 2 m (or back to the NavMesh), bot still held
                     speedBefore = speed; minSpeed = speed;
                     LastCrossedEdge = EdgeId; LastCrossedAt = now;
                     // RC168d: re-anchor BotMover at the body first, or its first frame back pulls the bot to the
@@ -958,7 +975,8 @@ namespace BotTraversal.CoreV2.Agent
                                     ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners);
                     if (ticket.Valid) StepOutcome(true, partial ? "partialSettled" : "settled", now);
                     Enter(AgentState.Rejoin, now, 0f);
-                    ApplyStrategy(WalkPolicy.FirstResume(samePath, samePath, corners != null ? corners.Length : 0, startIndex + 1), now);
+                    // RC172a: a trail step's path ended at its staging point: the follow run is asked for the next target
+                    ApplyStrategy(Planned ? ResumeStrategy.ReissueDestination : WalkPolicy.FirstResume(samePath, samePath, corners != null ? corners.Length : 0, startIndex + 1), now);
                     return;
                 case AgentState.Idle:
                     if (from == AgentState.Rejoin) { Crossed(d.Reason, now); return; }
@@ -1045,6 +1063,7 @@ namespace BotTraversal.CoreV2.Agent
         private void NoteOutcome(string outcome)
         {
             if (edge == null || executeStartedAt < 0f) return;
+            if (TrailEdges.IsTrail(edge.Id)) return;   // RC172a: a temporary trail edge has no link key across raids
             if (forcedEpisode) { AgentHost.LedgerForcedSkipped++; return; }
             global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome);
         }
@@ -1096,6 +1115,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             AgentHost.Failed++;
             AgentHost.Detours++;
+            TrailFailed("detour:" + reason, now);   // RC172a
             float until = now + cooldownSeconds;
             if (CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;   // RC171h: a crouch link cools down apart
             if (lease.Valid && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d
@@ -1131,6 +1151,7 @@ namespace BotTraversal.CoreV2.Agent
             if (EdgeId >= 0 || held)
                 Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason, state = State.ToString(), held, body = Body(), navMesh = Gap() });
             if (ticket.Valid) FinishTicket("released:" + reason, now);
+            TrailFailed("released:" + reason, now);   // RC172a
             LeavePortal(reason);
             ClearCrossing();
             Enter(AgentState.Idle, now, 0f);
@@ -1209,6 +1230,8 @@ namespace BotTraversal.CoreV2.Agent
 
         private void ClearCrossing()
         {
+            TrailFailed("cleared", Time.time);   // RC172a: a step still active here was given up (a crossed one was noted first)
+            plannedEdge = null;
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;
             executeStartedAt = -1f; attempts = 0; detourAfterApproach = false;
             lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null;

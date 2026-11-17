@@ -259,6 +259,7 @@ def analyze(parts, source):
     agents_section(events, w, out)
     rc171d_section(events, w, out)   # learning data: every raid, with or without test bots
     rc171i_section(events, w, out)   # RC171i: legacy follower crouch hold, Climb commitment alias (every raid)
+    rc172a_section(events, w, out)   # RC172a: trail-first following, follow rate per demonstration (every raid)
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -1703,6 +1704,108 @@ def rc171i_section(events, w, out):
         w('- Probe admissions still blocked: %s (RC171h raid: automaticProbeRequiresRecordedCommitment 43)' % ', '.join('`%s` %d' % kv for kv in reasons.most_common(6)))
     out['rc171i'] = {'followerHolds': len(held), 'followerRestored': len(restored), 'refusedBy': dict(sources),
                      'acquisitionWaits': len(acq), 'aliased': len(alias), 'blocked': dict(reasons)}
+
+
+def rc172a_section(events, w, out, window=120.0):
+    """RC172a: trail-first following (docs/CoreV2-RC172-DesignReview_zh-TW.md 4.1). Per demonstration of the player
+    (playerTraversalEpisodeRegistered): did a legacy follower take it (learningV322TraversalAttemptStarted / Summary of
+    the same legacy edge within 120 s) and did a Core v2 trail follower (v2.trail.cross / result of the episode; a skip
+    walks the plain NavMesh instead), and how long after the demonstration. Then the acceptance numbers: v2 follow rate
+    within 10 points of legacy, per edge >= 3 attempts success >= 90 %, lag median within 1 s of legacy, chain gap p90
+    <= 0.2 s, test.stuck 0."""
+    demos = [(e.get('raidTime') or 0.0, e.get('payload') or {}) for e in events if e.get('eventType') == 'playerTraversalEpisodeRegistered']
+    trail = [e for e in events if str(e.get('eventType') or '').startswith('v2.trail.') or e.get('eventType') == 'v2.agent.trail']
+    if not trail:
+        return
+    res = {}
+    w('')
+    w('### RC172a: trail-first following (follow rate per demonstration)')
+    starts = [(e.get('raidTime') or 0.0, nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'learningV322TraversalAttemptStarted']
+    summaries = [(e.get('raidTime') or 0.0, nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'learningV322TraversalAttemptSummary']
+    def of(t):
+        return [(e.get('raidTime') or 0.0, nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == t]
+    crosses, results, skips, chases = of('v2.trail.cross'), of('v2.trail.result'), of('v2.trail.skip'), of('v2.trail.chase')
+    rows = []
+    leg_lags, v2_lags = [], []
+    leg_followed = v2_followed = v2_skipped = 0
+    for t0, d in demos:
+        ep, edge = d.get('episodeId'), d.get('edgeId')
+        leg = [(t, n, p) for t, n, p in starts if edge and p.get('edgeId') == edge and t0 <= t <= t0 + window]
+        leg_ok = [(t, n, p) for t, n, p in summaries if edge and p.get('edgeId') == edge and t0 <= t <= t0 + window and p.get('success')]
+        v2c = [(t, n, p) for t, n, p in crosses if p.get('episode') == ep]
+        v2ok = [(t, n, p) for t, n, p in results if p.get('episode') == ep and p.get('outcome') == 'crossed']
+        v2s = [(t, n, p) for t, n, p in skips if p.get('episode') == ep]
+        if leg:
+            leg_lags.append(min(t for t, _, _ in leg) - t0)
+        if leg_ok:
+            leg_followed += 1
+        if v2c:
+            v2_lags.append(min(t for t, _, _ in v2c) - t0)
+        if v2ok:
+            v2_followed += 1
+        elif v2s:
+            v2_skipped += 1
+        rows.append((t0, ep, edge, d.get('kind'), len(leg), len(leg_ok), len(v2c), len(v2ok), len(v2s),
+                     (min(t for t, _, _ in leg) - t0) if leg else None, (min(t for t, _, _ in v2c) - t0) if v2c else None))
+    n = len(demos)
+    def rate(k):
+        return 100.0 * k / n if n else 0.0
+    def med(v):
+        v = sorted(v)
+        return v[len(v) // 2] if v else None
+    v2_rate = rate(v2_followed + v2_skipped)
+    w('- Demonstrations %d: legacy followed %d (%.0f %%), Core v2 crossed %d + skipped on the plain NavMesh %d (%.0f %%)%s' % (
+        n, leg_followed, rate(leg_followed), v2_followed, v2_skipped, v2_rate,
+        ('; **v2 more than 10 points below legacy**' if n and v2_rate < rate(leg_followed) - 10 else '')))
+    lm, vm = med(leg_lags), med(v2_lags)
+    w('- Demonstration -> start lag median: legacy %s s (n %d), v2 %s s (n %d)%s' % (
+        fmt(lm), len(leg_lags), fmt(vm), len(v2_lags), ('; **v2 more than 1 s slower**' if lm is not None and vm is not None and vm > lm + 1.0 else '')))
+    for r in rows[:30]:
+        w('  - %.1f s episode %s (legacy edge #%s %s): legacy %d start / %d ok%s; v2 %d cross / %d ok / %d skip%s' % (
+            r[0], r[1], r[2], r[3], r[4], r[5], (' after %.1f s' % r[9]) if r[9] is not None else '', r[6], r[7], r[8], (' after %.1f s' % r[10]) if r[10] is not None else ''))
+    # results per v2 edge (published link or temporary edge of the trail)
+    per = collections.defaultdict(lambda: [0, 0])
+    by_source = collections.Counter()
+    for t, nk, p in results:
+        if p.get('outcome') == 'abandoned':
+            continue
+        key = '%s #%s' % (p.get('source'), p.get('edgeId'))
+        per[key][0] += 1
+        if p.get('outcome') == 'crossed':
+            per[key][1] += 1
+        by_source[(p.get('source'), p.get('outcome'))] += 1
+    weak = ['%s %d/%d' % (k, v[1], v[0]) for k, v in sorted(per.items()) if v[0] >= 3 and v[1] < 0.9 * v[0]]
+    w('- v2 trail results: %s; edges >= 3 attempts below 90 %%: %s' % (
+        ', '.join('%s %s %d' % (s_, o, c) for (s_, o), c in sorted(by_source.items(), key=lambda kv: str(kv[0]))) or 'none', ', '.join(weak) or 'none'))
+    fails = collections.Counter(p.get('reason') for _, _, p in results if p.get('outcome') != 'crossed')
+    if fails:
+        w('- Not crossed: %s' % ', '.join('`%s` %d' % kv for kv in fails.most_common(8)))
+    if chases:
+        w('- Chased (owed step unusable, links visible): %d (%s)' % (len(chases), ', '.join('`%s` %d' % kv for kv in collections.Counter(p.get('reason') for _, _, p in chases).most_common(6))))
+    refused = collections.Counter((e.get('payload') or {}).get('reason') for e in events if e.get('eventType') == 'v2.trail.refused')
+    if refused:
+        w('- Temporary edges refused: %s' % ', '.join('`%s` %d' % kv for kv in refused.most_common(8)))
+    built = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.edge']
+    if built:
+        w('- Temporary edges built: %d (%s)' % (len(built), ', '.join('%s %d' % kv for kv in collections.Counter('%s%s' % (p.get('cls'), ' crouch' if p.get('crouch') else '') for p in built).most_common(6))))
+    chain = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.chain']
+    gaps = [float(p.get('chainGap')) for p in (e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.result') if p.get('chained') and p.get('chainGap') is not None]
+    gp = pct(gaps, 0.9) if gaps else None
+    w('- Chains: %s; handoff gap p90 %s s (n %d)%s' % (
+        ', '.join('%s %d' % kv for kv in collections.Counter(p.get('step') for p in chain).most_common()) or 'none', fmt(gp, 3), len(gaps),
+        '; **over 0.2 s**' if gp is not None and gp > 0.2 else ''))
+    stuck = sum(1 for e in events if e.get('eventType') == 'test.stuck')
+    decisions = collections.Counter((e.get('payload') or {}).get('action') for e in events if e.get('eventType') == 'v2.trail.decision')
+    w('- Decisions %s; test bot unsticks %d%s' % (', '.join('%s %d' % kv for kv in decisions.most_common()) or 'none', stuck, ' **(acceptance: 0)**' if stuck else ''))
+    last = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.trail.summary'), None)
+    if last:
+        w('- Last summary: crosses %s, results %s, chain %s' % (last.get('crosses'), last.get('results'), last.get('chain')))
+    res.update({'demonstrations': n, 'legacyFollowed': leg_followed, 'v2Crossed': v2_followed, 'v2Skipped': v2_skipped,
+                'legacyRate': round(rate(leg_followed), 1), 'v2Rate': round(v2_rate, 1),
+                'legacyLagMedian': lm, 'v2LagMedian': vm, 'perEdge': {k: v for k, v in per.items()}, 'weakEdges': weak,
+                'notCrossed': dict(fails), 'refused': dict(refused), 'chainGapP90': gp, 'chainGaps': len(gaps), 'testStuck': stuck,
+                'decisions': dict(decisions), 'summary': last})
+    out['rc172a'] = res
 
 
 def rc171h_section(events, w, out):

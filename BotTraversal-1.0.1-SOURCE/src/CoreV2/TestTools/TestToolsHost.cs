@@ -163,6 +163,7 @@ namespace BotTraversal.CoreV2.TestTools
         {
             Camera camera = CurrentCamera();
             if (camera == null) return;
+            if (Options.TargetMode.Value == TestTargetMode.FollowPlayer) { OnFollowKey(camera); return; }   // RC172a
             Ray ray = camera.ScreenPointToRay(AimScreenPoint());
             if (!Physics.Raycast(ray, out RaycastHit hit, 400f, LayersMaskController.HighPolyWithTerrainMask)) { Notify("Target: aim at the ground.", true); return; }
             TestBotTargets.Select(Options.ApplyTo.Value, camera, Selected);
@@ -183,6 +184,23 @@ namespace BotTraversal.CoreV2.TestTools
             string route = sent > 0 && Options.TargetMode.Value != TestTargetMode.Orbit ? RouteText(firstSent) : null;
             Notify("Target (" + Options.TargetMode.Value + "): " + sent + "/" + Selected.Count + " sent" + (firstError != null ? " - " + firstError : "") +
                    (route != null ? "; " + route : ""), sent == 0);
+        }
+
+        /// <summary>RC172a: the selected test bots follow you along your trail (no target point).</summary>
+        private static void OnFollowKey(Camera camera)
+        {
+            TestBotTargets.Select(Options.ApplyTo.Value, camera, Selected);
+            if (Selected.Count == 0) { Notify("Follow: no test bot selected (" + Options.ApplyTo.Value + ").", true); return; }
+            int sent = 0; string firstError = null;
+            float now = Time.time;
+            foreach (BotOwner bot in Selected)
+            {
+                string error = TestBotTargets.SetTarget(bot, bot.Position, TestTargetMode.FollowPlayer, now);
+                if (error == null) sent++; else if (firstError == null) firstError = error;
+            }
+            string off = LinksOffReason();
+            Notify("Follow the player: " + sent + "/" + Selected.Count + (firstError != null ? " - " + firstError : "") +
+                   (off != null ? "; links off (" + off + ")" : ""), sent == 0 || off != null);
         }
 
         private static readonly List<int> RouteScratch = new List<int>();

@@ -83,6 +83,35 @@ namespace BotTraversal.CoreV2.Knowledge
             e.Reason = "ok";
         }
 
+        /// <summary>
+        /// RC172a: the staging and settle points of a temporary (trail) edge. Unlike a link, either end may stand off the
+        /// NavMesh: an entry off it starts from <paramref name="approach"/> (the last breadcrumb on the NavMesh before the
+        /// demonstration, or the body when the step continues a chain), an exit off it settles on the exit itself (the
+        /// agent then walks the trail back to the NavMesh before it hands the bot back). Null when ready, else why not.
+        /// </summary>
+        internal static string PrepareTrail(TraversalEdge e, Vector3? approach, out bool entryOnNavMesh, out bool exitOnNavMesh)
+        {
+            entryOnNavMesh = exitOnNavMesh = false;
+            Vector3 entry = PrivateLinkPublisher.U(e.Entry), exit = PrivateLinkPublisher.U(e.Exit);
+            Vector3 axis = new Vector3(e.Axis.X, 0f, e.Axis.Z);
+            if (axis.sqrMagnitude < 0.25f) return "noAxis";
+            axis.Normalize();
+            Vector3 staging;
+            entryOnNavMesh = NavMesh.SamplePosition(entry, out NavMeshHit entryHit, EndpointSample, NavMesh.AllAreas) && Mathf.Abs(entryHit.position.y - entry.y) <= MaxStepY;
+            if (approach.HasValue) staging = approach.Value;
+            else if (entryOnNavMesh && TryStand(entryHit.position, -axis, PublishPolicy.StagingBack(e.Class), out Vector3 stand, out _)) staging = stand;
+            else if (entryOnNavMesh) staging = entryHit.position;
+            else return "entryOffNavMesh";
+            exitOnNavMesh = NavMesh.SamplePosition(exit, out NavMeshHit exitHit, EndpointSample, NavMesh.AllAreas) && Mathf.Abs(exitHit.position.y - exit.y) <= MaxStepY;
+            Vector3 settle = exit;
+            if (exitOnNavMesh) settle = TryStand(exitHit.position, axis, PublishPolicy.SettleAhead(e.Class), out Vector3 ahead, out _) ? ahead : exitHit.position;
+            e.StagingIn = new V3(staging.x, staging.y, staging.z);
+            e.SettleOut = new V3(settle.x, settle.y, settle.z);
+            e.Validated = true;
+            e.Reason = "trail";
+            return null;
+        }
+
         /// <summary>RC169e: the nearest NavMesh within 2 m of an endpoint that failed (height difference), for link.edges.</summary>
         private static string OffDetail(Vector3 p)
         {

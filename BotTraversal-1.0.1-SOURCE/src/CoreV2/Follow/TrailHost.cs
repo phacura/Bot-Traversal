@@ -1,0 +1,455 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using EFT;
+using UnityEngine;
+using UnityEngine.AI;
+using BotTraversal.CoreV2.Agent;
+using BotTraversal.CoreV2.Knowledge;
+using BotTraversal.CoreV2.Topology;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+
+namespace BotTraversal.CoreV2.Follow
+{
+    internal enum TrailOrderKind { None, Stop, Leader, Staging }
+
+    /// <summary>What the follower's mover is sent to (RC172a).</summary>
+    internal struct TrailOrder
+    {
+        public TrailOrderKind Kind;
+        public Vector3 Target;
+        public TraversalEdge Edge;      // Staging: the crossing the agent takes over at the staging point
+        public string Reason;
+    }
+
+    /// <summary>
+    /// RC172a trail-first following, the Unity side (docs/CoreV2-RC172-DesignReview_zh-TW.md 3.1). The rules are
+    /// TrailPolicy's; this keeps one cursor per follower, reads the leader's trail through the legacy read bridge, finds
+    /// the edge of each owed demonstration (the published link of the same crossing, or a temporary edge built for this
+    /// trail only, never published), and hands crossings to the follower's Core v2 agent. RC172a drives only F12 test bots
+    /// in the "FollowPlayer" target mode; PIT followers stay with the legacy core (RC172b switches them).
+    /// </summary>
+    internal static class TrailHost
+    {
+        private sealed class Follower
+        {
+            internal string Id;
+            internal int Cursor;
+            internal readonly Dictionary<int, int> Failures = new Dictionary<int, int>();   // episode id -> failed / abandoned crossings
+            internal int ActiveEdgeId = -1, ActiveEpisode = -1, ActiveEndSeq;
+            internal string ActiveSource;
+            internal float ActiveSince, ActiveDemoAt;
+            internal TrailAction LastAction = TrailAction.None;
+            internal int LastEpisode = -1;
+            internal int ChainSteps;
+            internal int LastCrossedEpisode = -1;
+        }
+
+        private static readonly Dictionary<string, Follower> Followers = new Dictionary<string, Follower>(StringComparer.Ordinal);
+        private static readonly List<TrailPoint> Points = new List<TrailPoint>(256);
+        private static readonly List<TrailEpisode> Episodes = new List<TrailEpisode>(64);
+        private static readonly Dictionary<int, TraversalEdge> Temporary = new Dictionary<int, TraversalEdge>();
+        private static readonly Dictionary<int, string> Refused = new Dictionary<int, string>();
+        private static readonly List<TraversalEdge> Published = new List<TraversalEdge>();
+        private static readonly List<V3> Scratch = new List<V3>(32);
+        private static readonly NavMeshPath PlainPath = new NavMeshPath();
+        private static int snapshotFrame = -1, laneIds;
+        private static float nextSummaryAt;
+
+        internal static int Decisions, Crosses, CrossesPublished, CrossesTemporary, Skips, Chases, Stops, Follows;
+        internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
+        internal static readonly List<float> ChainGaps = new List<float>();
+        internal static readonly List<float> DemoLags = new List<float>();
+
+        private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+
+        internal static void ResetRaid()
+        {
+            Followers.Clear(); Points.Clear(); Episodes.Clear(); Temporary.Clear(); Refused.Clear();
+            snapshotFrame = -1; laneIds = 0; nextSummaryAt = 0f;
+            Decisions = Crosses = CrossesPublished = CrossesTemporary = Skips = Chases = Stops = Follows = 0;
+            Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
+            ChainGaps.Clear(); DemoLags.Clear();
+        }
+
+        /// <summary>A follow run starts: nothing before the leader's newest breadcrumb is owed.</summary>
+        internal static void Begin(BotOwner bot)
+        {
+            if (bot?.ProfileId == null) return;
+            Followers[bot.ProfileId] = new Follower { Id = bot.ProfileId, Cursor = Runtime.LeaderTrailNewestSequence };
+        }
+
+        internal static void End(string profileId)
+        {
+            if (profileId != null) Followers.Remove(profileId);
+        }
+
+        internal static bool IsFollowing(BotOwner bot) => bot?.ProfileId != null && Followers.ContainsKey(bot.ProfileId);
+
+        /// <summary>The agent's planned crossing is still this follower's current trail step.</summary>
+        internal static bool StillWanted(BotOwner bot, int edgeId)
+            => bot?.ProfileId != null && Followers.TryGetValue(bot.ProfileId, out Follower f) && f.ActiveEdgeId == edgeId;
+
+        private static void Refresh()
+        {
+            if (Time.frameCount == snapshotFrame) return;
+            snapshotFrame = Time.frameCount;
+            Runtime.SnapshotLeaderTrail(Points);
+            Runtime.SnapshotLeaderEpisodes(Episodes, TrailPolicy.EpisodeKeepSeconds);
+        }
+
+        private static int NewestSeq => Points.Count > 0 ? Points[Points.Count - 1].Seq : 0;
+
+        // ---------------- the decision (every 1 - 2 s while the agent is idle; and the agent's own re-issue) ----------------
+
+        internal static TrailOrder Decide(BotOwner bot, Player leader, float now, bool fromAgent)
+        {
+            var order = new TrailOrder { Kind = TrailOrderKind.None };
+            if (bot?.ProfileId == null || leader == null) return order;
+            if (!Followers.TryGetValue(bot.ProfileId, out Follower f)) { Begin(bot); f = Followers[bot.ProfileId]; }
+            Refresh();
+            Decisions++;
+            Vector3 body = bot.Position, lp = leader.Position;
+            int leaderSeq = NewestSeq;
+            bool busy = !fromAgent && AgentHost.IsBusy(bot);
+            int cap = TrailPolicy.CursorCap(Episodes, f.Cursor, leaderSeq);
+            f.Cursor = TrailPolicy.AdvanceCursor(Points, f.Cursor, V(body), cap);
+            int oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
+            TrailEpisode owed = oi >= 0 ? Episodes[oi] : null;
+            bool plainComplete = false;
+            float plainLength = float.PositiveInfinity, trailLength = 0f;
+            TraversalEdge edge = null;
+            string refused = null, source = null;
+            if (owed != null && !busy)
+            {
+                Plain(body, lp, out plainComplete, out plainLength);
+                trailLength = TrailFrom(body, f.Cursor, leaderSeq, lp);
+                if (!TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength))
+                    edge = Resolve(bot, f, owed, null, out source, out refused);
+            }
+            var input = new TrailInput
+            {
+                AgentBusy = busy, Suspended = Suspended(bot), HasOwed = owed != null, OwedUsable = edge != null,
+                PlainComplete = plainComplete, PlainLength = plainLength, TrailLength = trailLength,
+                LeaderPlanar = Planar(body, lp), LeaderDy = lp.y - body.y
+            };
+            TrailDecision d = TrailPolicy.Decide(input);
+            switch (d.Action)
+            {
+                case TrailAction.Cross:
+                    Activate(f, owed, edge, source, now);
+                    order = new TrailOrder { Kind = TrailOrderKind.Staging, Target = PrivateLinkPublisher.U(edge.StagingIn), Edge = edge, Reason = d.Reason };
+                    Crosses++;
+                    if (source == "published") CrossesPublished++; else CrossesTemporary++;
+                    DemoLags.Add(now - owed.At);
+                    Runtime.WriteDiagnosticsV2Event("v2.trail.cross", bot, new
+                    {
+                        episode = owed.EpisodeId, legacyEdge = owed.EdgeId, chainId = owed.ChainId, kind = owed.Kind, edgeId = edge.Id, source,
+                        cls = edge.Class.ToString(), crouch = edge.Crouch, demoAge = Math.Round(now - owed.At, 2), cursor = f.Cursor, leaderSeq,
+                        start = owed.StartSeq, end = owed.EndSeq, staging = Vec(edge.StagingIn), settle = Vec(edge.SettleOut),
+                        plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) }, fromAgent
+                    });
+                    break;
+                case TrailAction.Skip:
+                case TrailAction.Chase:
+                    if (d.Action == TrailAction.Skip) Skips++; else Chases++;
+                    Runtime.WriteDiagnosticsV2Event(d.Action == TrailAction.Skip ? "v2.trail.skip" : "v2.trail.chase", bot, new
+                    {
+                        episode = owed.EpisodeId, legacyEdge = owed.EdgeId, kind = owed.Kind, reason = d.Action == TrailAction.Skip ? d.Reason : refused,
+                        demoAge = Math.Round(now - owed.At, 2), cursorFrom = f.Cursor, cursorTo = leaderSeq,
+                        plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) },
+                        owedAfter = CountOwed(leaderSeq, leaderSeq)
+                    });
+                    f.Cursor = Math.Max(f.Cursor, leaderSeq);   // the owed stretch is retired: the plain NavMesh (Skip) or the links (Chase) take the bot on
+                    order = LeaderOrder(body, lp, d.Action == TrailAction.Skip ? "skipped" : "chase");
+                    break;
+                case TrailAction.StopNearLeader:
+                    Stops++;
+                    order = new TrailOrder { Kind = TrailOrderKind.Stop, Reason = d.Reason };
+                    break;
+                case TrailAction.FollowLeader:
+                    order = LeaderOrder(body, lp, d.Reason);
+                    break;
+            }
+            if (order.Kind == TrailOrderKind.Leader) Follows++;
+            if (d.Action != f.LastAction || (owed?.EpisodeId ?? -1) != f.LastEpisode)
+            {
+                f.LastAction = d.Action;
+                f.LastEpisode = owed?.EpisodeId ?? -1;
+                Runtime.WriteDiagnosticsV2Event("v2.trail.decision", bot, new
+                {
+                    action = d.Action.ToString(), reason = d.Reason, order = order.Kind.ToString(), cursor = f.Cursor, leaderSeq,
+                    owed = owed?.EpisodeId, kind = owed?.Kind, refused, leader = Round(input.LeaderPlanar), leaderDy = Round(input.LeaderDy), fromAgent
+                });
+            }
+            return order;
+        }
+
+        private static TrailOrder LeaderOrder(Vector3 body, Vector3 leader, string reason)
+        {
+            if (Planar(body, leader) <= TrailPolicy.StopNearLeaderMetres && Mathf.Abs(leader.y - body.y) <= TrailPolicy.StopNearLeaderVertical)
+                return new TrailOrder { Kind = TrailOrderKind.Stop, Reason = reason };
+            if (!NavMesh.SamplePosition(leader, out NavMeshHit hit, 2.5f, NavMesh.AllAreas))
+                return new TrailOrder { Kind = TrailOrderKind.None, Reason = "leaderOffNavMesh" };
+            return new TrailOrder { Kind = TrailOrderKind.Leader, Target = hit.position, Reason = reason };
+        }
+
+        // ---------------- the agent's side: results and the next step of a chain ----------------
+
+        /// <summary>The agent finished the trail step (before it hands the bot back or goes on): the cursor moves past it.</summary>
+        internal static void NoteCrossed(BotOwner bot, int edgeId, float now)
+        {
+            if (!TryActive(bot, edgeId, out Follower f)) return;
+            Crossed++;
+            f.Cursor = Math.Max(f.Cursor, f.ActiveEndSeq);
+            Runtime.WriteDiagnosticsV2Event("v2.trail.result", bot, new
+            {
+                episode = f.ActiveEpisode, edgeId, source = f.ActiveSource, outcome = "crossed", seconds = Math.Round(now - f.ActiveSince, 2),
+                sinceDemo = Math.Round(now - f.ActiveDemoAt, 2), chainStep = f.ChainSteps, cursor = f.Cursor
+            });
+            ClearActive(f);
+        }
+
+        /// <summary>The trail step failed or was given up (released before or during the crossing).</summary>
+        internal static void NoteFailed(BotOwner bot, int edgeId, string reason, bool attempted, float now)
+        {
+            if (!TryActive(bot, edgeId, out Follower f)) return;
+            if (attempted) Failed++; else Abandoned++;
+            int n = 0;
+            if (f.ActiveEpisode > 0) { f.Failures.TryGetValue(f.ActiveEpisode, out n); f.Failures[f.ActiveEpisode] = ++n; }
+            else f.Cursor = Math.Max(f.Cursor, f.ActiveEndSeq);   // a lane back to the NavMesh is not retried
+            Runtime.WriteDiagnosticsV2Event("v2.trail.result", bot, new
+            {
+                episode = f.ActiveEpisode, edgeId, source = f.ActiveSource, outcome = attempted ? "failed" : "abandoned", reason,
+                seconds = Math.Round(now - f.ActiveSince, 2), failures = n, givesUp = n >= TrailPolicy.MaxFailuresPerEpisode, chainStep = f.ChainSteps
+            });
+            ClearActive(f);
+        }
+
+        /// <summary>
+        /// Right after a trail step crossed: the next owed step when it starts within 2 m, the trail back to the NavMesh when
+        /// the body stands off it, or null (hand the bot back). <paramref name="gap"/> is the time since the last executor
+        /// completed (the chain's handoff delay).
+        /// </summary>
+        internal static TraversalEdge NextStep(BotOwner bot, Vector3 body, bool bodyOnNavMesh, float gap, float now, out string step)
+        {
+            step = "rejoin";
+            if (bot?.ProfileId == null || !Followers.TryGetValue(bot.ProfileId, out Follower f)) return null;
+            Refresh();
+            int leaderSeq = NewestSeq;
+            int previousEpisode = f.LastCrossedEpisode;
+            int ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);
+            TrailEpisode next = ni >= 0 ? Episodes[ni] : null;
+            TraversalEdge edge = null;
+            string source = null, refused = null;
+            float nextPlanar = float.PositiveInfinity, nextDy = 0f;
+            if (next != null)
+            {
+                edge = Resolve(bot, f, next, body, out source, out refused);
+                if (edge != null) { Vector3 entry = PrivateLinkPublisher.U(edge.Entry); nextPlanar = Planar(body, entry); nextDy = entry.y - body.y; }
+            }
+            ChainStep s = TrailPolicy.AfterCrossing(bodyOnNavMesh, edge != null, nextPlanar, nextDy);
+            if (s == ChainStep.Next)
+            {
+                step = "next";
+                Activate(f, next, edge, source, now);
+                f.ChainSteps++;
+                ChainNext++;
+                ChainGaps.Add(gap);
+            }
+            else if (s == ChainStep.LaneBack)
+            {
+                if (TrailPolicy.LaneBack(Points, V(body), f.Cursor, next != null ? next.StartSeq : 0, Scratch, out int endSeq))
+                {
+                    step = "laneBack";
+                    edge = TrailEdges.Lane(TrailEdges.LaneIdBase + ++laneIds, Scratch);
+                    if (edge != null && EdgeValidator.PrepareTrail(edge, body, out _, out _) == null)
+                    {
+                        f.ActiveEdgeId = edge.Id; f.ActiveEpisode = -1; f.ActiveEndSeq = endSeq; f.ActiveSource = "lane"; f.ActiveSince = now;
+                        f.ChainSteps++;
+                        ChainLanes++;
+                        ChainGaps.Add(gap);
+                    }
+                    else { edge = null; step = "laneRefused"; ChainLaneMisses++; }
+                }
+                else { edge = null; step = "noLane"; ChainLaneMisses++; }
+            }
+            else edge = null;
+            Runtime.WriteDiagnosticsV2Event("v2.trail.chain", bot, new
+            {
+                step, after = previousEpisode, next = next?.EpisodeId, kind = next?.Kind, edgeId = edge?.Id, source = edge == null ? null : f.ActiveSource,
+                refused, gap = Math.Round(gap, 3), bodyOnNavMesh, nextDistance = Round(nextPlanar), nextDy = Math.Round(nextDy, 2), lane = edge != null && TrailEdges.IsLane(edge.Id) ? edge.Lane.Count : 0,
+                chainSteps = f.ChainSteps, cursor = f.Cursor
+            });
+            if (edge == null) f.ChainSteps = 0;
+            return edge;
+        }
+
+        // ---------------- edges ----------------
+
+        /// <summary>
+        /// The edge of an owed demonstration, ready to cross: the published link of the same crossing, else the temporary
+        /// edge (built once per demonstration). Null when it cannot be crossed (reason in <paramref name="refused"/>).
+        /// <paramref name="chainFrom"/>: the step continues a chain from the body there (its staging point is the body).
+        /// </summary>
+        private static TraversalEdge Resolve(BotOwner bot, Follower f, TrailEpisode ep, Vector3? chainFrom, out string source, out string refused)
+        {
+            source = null; refused = null;
+            if (f.Failures.TryGetValue(ep.EpisodeId, out int failures) && failures >= TrailPolicy.MaxFailuresPerEpisode) { refused = "failedTwice"; return null; }
+            if (Runtime.LeaderEpisodeHeld(ep.EdgeId)) { refused = "learningAuditHeld"; return null; }
+            EdgeKind kind = LegacyLearningImporter.ParseKind(ep.Kind);
+            if (kind == EdgeKind.Unknown) { refused = "unknownKind"; return null; }
+            EdgeClass cls = PublishPolicy.ClassOf(kind);
+            if ((AgentHost.UsableClassMaskOf(bot) & (1 << (int)cls)) == 0) { refused = "classCooling"; return null; }
+            V3 entry = TrailEdges.End(ep.HasSettledStart, ep.Entry, ep.RawStart), exit = TrailEdges.End(ep.HasSettledEnd, ep.Exit, ep.RawEnd);
+            PrivateLinkPublisher.All(Published);
+            foreach (TraversalEdge p in Published)
+            {
+                if (!TrailEdges.SameCrossing(p.Class, p.Entry, p.Exit, cls, entry, exit)) continue;
+                if (p.Crouch && AgentHost.CrouchOffAreas != 0) continue;
+                source = "published";
+                return p;   // its own staging / settle; a chain step starts it from the body (the agent's side)
+            }
+            if (Refused.TryGetValue(ep.EpisodeId, out refused)) return null;
+            if (!Temporary.TryGetValue(ep.EpisodeId, out TraversalEdge e))
+            {
+                Scratch.Clear();
+                foreach (TrailPoint p in Points) if (p.Seq >= ep.StartSeq && p.Seq <= ep.EndSeq) Scratch.Add(p.Pos);
+                object record = Runtime.LeaderEpisodeRecord(ep.EdgeId, ep.RawStart, ep.RawEnd);
+                e = TrailEdges.FromEpisode(ep, record, new List<V3>(Scratch), TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq), out refused);
+                if (e == null) { Refuse(bot, ep, refused, record != null); return null; }
+                Temporary[ep.EpisodeId] = e;
+                TemporaryBuilt++;
+            }
+            Vector3? approach = chainFrom ?? ApproachPoint(ep, PrivateLinkPublisher.U(e.Entry));
+            refused = EdgeValidator.PrepareTrail(e, approach, out bool entryOn, out bool exitOn);
+            if (refused != null) { if (!chainFrom.HasValue) Refuse(bot, ep, refused, true); return null; }
+            source = "temporary";
+            Runtime.WriteDiagnosticsV2Event("v2.trail.edge", bot, new
+            {
+                episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, edgeId = e.Id, cls = e.Class.ToString(), entryOnNavMesh = entryOn, exitOnNavMesh = exitOn,
+                chain = chainFrom.HasValue, crouch = e.Crouch, pose = Math.Round(e.RequiredPose, 2), lane = e.Lane != null ? e.Lane.Count : 0,
+                vault = e.Vault != null, jump = e.Jump != null, staging = Vec(e.StagingIn), settle = Vec(e.SettleOut), entry = Vec(e.Entry), exit = Vec(e.Exit)
+            });
+            return e;
+        }
+
+        private static void Refuse(BotOwner bot, TrailEpisode ep, string reason, bool record)
+        {
+            if (Refused.ContainsKey(ep.EpisodeId)) return;
+            Refused[ep.EpisodeId] = reason;
+            TemporaryRefused++;
+            Runtime.WriteDiagnosticsV2Event("v2.trail.refused", bot, new { episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, reason, record });
+        }
+
+        /// <summary>The last breadcrumb on the NavMesh before the demonstration, within 4 m of its entry (an entry off the NavMesh).</summary>
+        private static Vector3? ApproachPoint(TrailEpisode ep, Vector3 entry)
+        {
+            for (int i = Points.Count - 1; i >= 0; i--)
+            {
+                TrailPoint p = Points[i];
+                if (p.Seq > ep.StartSeq) continue;
+                if (Planar(PrivateLinkPublisher.U(p.Pos), entry) > 4f) break;
+                if (p.OnNavMesh && p.Grounded && NavMesh.SamplePosition(PrivateLinkPublisher.U(p.Pos), out NavMeshHit hit, 0.6f, NavMesh.AllAreas)) return hit.position;
+            }
+            return null;   // PrepareTrail: an entry on the NavMesh stands behind it; off it, refused
+        }
+
+        private static void Activate(Follower f, TrailEpisode ep, TraversalEdge e, string source, float now)
+        {
+            f.ActiveEdgeId = e.Id; f.ActiveEpisode = ep.EpisodeId; f.ActiveEndSeq = ep.EndSeq; f.ActiveSource = source;
+            f.ActiveSince = now; f.ActiveDemoAt = ep.At;
+        }
+
+        private static bool TryActive(BotOwner bot, int edgeId, out Follower f)
+        {
+            f = null;
+            return bot?.ProfileId != null && Followers.TryGetValue(bot.ProfileId, out f) && f.ActiveEdgeId == edgeId && edgeId >= 0;
+        }
+
+        private static void ClearActive(Follower f)
+        {
+            f.LastCrossedEpisode = f.ActiveEpisode;
+            f.ActiveEdgeId = -1; f.ActiveEpisode = -1; f.ActiveEndSeq = 0; f.ActiveSource = null;
+        }
+
+        // ---------------- measures ----------------
+
+        private static void Plain(Vector3 from, Vector3 to, out bool complete, out float length)
+        {
+            complete = false; length = float.PositiveInfinity;
+            try
+            {
+                if (!NavMesh.SamplePosition(from, out NavMeshHit a, 1.5f, PlainAreas) || !NavMesh.SamplePosition(to, out NavMeshHit b, 2.5f, PlainAreas)) return;
+                using (NavQueryObserver.Scope(0))
+                {
+                    if (!NavMesh.CalculatePath(a.position, b.position, PlainAreas, PlainPath) || PlainPath.status != NavMeshPathStatus.PathComplete) return;
+                    Vector3[] c = PlainPath.corners;
+                    float l = 0f;
+                    for (int i = 1; i < c.Length; i++) l += Vector3.Distance(c[i - 1], c[i]);
+                    complete = true; length = l;
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>Body to the cursor's breadcrumb, the trail to the newest one, then to the leader.</summary>
+        private static float TrailFrom(Vector3 body, int cursor, int leaderSeq, Vector3 leader)
+        {
+            float length = 0f;
+            bool first = true;
+            V3 last = default(V3);
+            foreach (TrailPoint p in Points)
+            {
+                if (p.Seq < cursor) continue;
+                if (first) { length += Vector3.Distance(body, PrivateLinkPublisher.U(p.Pos)); first = false; }
+                break;
+            }
+            length += TrailPolicy.TrailLength(Points, cursor, leaderSeq);
+            if (Points.Count > 0) { last = Points[Points.Count - 1].Pos; length += Vector3.Distance(PrivateLinkPublisher.U(last), leader); }
+            return length;
+        }
+
+        private static int CountOwed(int cursor, int leaderSeq)
+        {
+            int n = 0;
+            foreach (TrailEpisode e in Episodes) if (TrailPolicy.Owed(e, cursor, leaderSeq)) n++;
+            return n;
+        }
+
+        private static bool Suspended(BotOwner bot)
+        {
+            try { return bot.IsDead || (bot.Memory != null && bot.Memory.HaveEnemy); } catch { return false; }
+        }
+
+        /// <summary>v2.trail.summary every 60 s while a follow run exists.</summary>
+        internal static void Summary(float now)
+        {
+            if (now < nextSummaryAt || (Followers.Count == 0 && Decisions == 0)) return;
+            nextSummaryAt = now + 60f;
+            Runtime.WriteDiagnosticsV2Event("v2.trail.summary", null, new
+            {
+                followers = Followers.Count, decisions = Decisions,
+                crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
+                skips = Skips, chases = Chases, stops = Stops, follows = Follows,
+                results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
+                chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
+                temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
+                demoLagMedian = Math.Round(Median(DemoLags), 2), demoLagSamples = DemoLags.Count
+            });
+        }
+
+        private static float Median(List<float> v)
+        {
+            if (v.Count == 0) return -1f;
+            var c = new List<float>(v);
+            c.Sort();
+            return c[c.Count / 2];
+        }
+
+        private static float Planar(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+        private static V3 V(Vector3 v) => new V3(v.x, v.y, v.z);
+        private static object Vec(V3 v) => new { x = Math.Round(v.X, 2), y = Math.Round(v.Y, 2), z = Math.Round(v.Z, 2) };
+        private static double? Round(float v) => float.IsNaN(v) || float.IsInfinity(v) ? (double?)null : Math.Round(v, 1);
+    }
+}
