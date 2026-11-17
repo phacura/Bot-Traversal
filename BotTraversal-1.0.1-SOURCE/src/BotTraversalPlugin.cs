@@ -25,6 +25,7 @@ namespace BotTraversal
         internal static ConfigEntry<float> CollisionYieldDistance;
         internal static ConfigEntry<bool> PrivateNavMeshLinks;
         internal static ConfigEntry<global::BotTraversal.CoreV2.Host.CoreScope> CoreV2Scope;
+        internal static ConfigEntry<global::BotTraversal.CoreV2.Host.PitFollowerCore> PitFollowersCore;   // RC172b
         internal static readonly global::BotTraversal.CoreV2.TestTools.TestToolsOptions TestTools = new global::BotTraversal.CoreV2.TestTools.TestToolsOptions();
         internal static bool LegacyPITCompatibilityEnabled => true;
         internal static string DataRoot;
@@ -40,7 +41,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC172a3-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC172b-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -59,10 +60,12 @@ namespace BotTraversal
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
                 F12("Core v2 private NavMesh links (RC166 observation mode): learned traversal edges are published as NavMesh links that no bot can see; BT only measures how follower paths would change and watches for leaks. Turning this off removes every link at once.", "08 Private NavMesh Links", -8));
             CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.TestBotsOnly,
-                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) and, RC170, Vault/Climb links (VaultClimb) - their agent crosses the link, queues when another bot holds it, and hands the bot back. PIT followers, ORBIT-driven bots and all other bots are never affected.", "07 Core v2 Scope", -7));
+                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) and, RC170, Vault/Climb links (VaultClimb) - their agent crosses the link, queues when another bot holds it, and hands the bot back. ORBIT-driven bots and all other bots are never affected; PIT followers only through 11 PIT Followers Core (RC172b).", "07 Core v2 Scope", -7));
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
+            PitFollowersCore = Config.Bind("Bot Traversal", "11 PIT 隊友核心", global::BotTraversal.CoreV2.Host.PitFollowerCore.None,
+                F12("RC172b experiment: which PIT followers Core v2 drives (07 must not be Off). None: all stay with the legacy core. EveryOther: the 2nd, 4th ... follower BT registers; the legacy ones keep saving demonstrations, and one raid compares both. All: every follower (until RC172c this raid's new demonstrations are not kept for the next raid). Core v2 followers follow your trail (RC172a rules); PIT follows its own way between steps; combat, healing, a PIT command or busy hands stop new BT routes. Applies from the next raid.", "11 PIT Followers Core", -11));
             BindTestTools();
             Config.Remove(new ConfigDefinition("Bot Traversal", "04 Legacy PIT Compatibility"));
             DataRoot=Path.Combine(BepInEx.Paths.PluginPath,"BotTraversal","Data");
@@ -202,6 +205,8 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();
                     global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
+                    global::BotTraversal.CoreV2.Host.FollowerOwnership.ResetRaid(); // RC172b
+                    global::BotTraversal.CoreV2.Follow.PitTrailDriver.ResetRaid(); // RC172b
                     global::BotTraversal.CoreV2.Host.CullingExemption.ResetRaid(); // RC170b
                     global::BotTraversal.CoreV2.Host.OrbitSleepGuard.ResetRaid();  // RC170c
                     ResetRc164RaidState();
@@ -250,14 +255,17 @@ namespace BotTraversal
                     FollowerTraversalTestRuntime.TickMainThread();
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.TickLeader(world.MainPlayer);
                     // Every registered follower receives one update per frame; no PIT bot list is consumed.
+                    // RC172b: the legacy update runs for the legacy core's followers only; Core v2's keep the black box.
                     foreach(BotOwner bot in followers)
-                        if(FollowerEnvironment.Owns(bot))
+                        if(BossPlayers.IsFollower(bot))
                         {
                             BotOwnerUpdateHub.Invoke(bot);
                             if (LegacyPITCompatibilityEnabled)
                                 LegacyOriginalPITFollowBridge.Tick(bot);
                             FollowerTraversalTestRuntime.TickCapabilityReleasedFollowStuckGuard(bot); // RC163
                         }
+                        else if(BossPlayers.IsPitFollower(bot))
+                            FollowerTraversalTestRuntime.RecordCoreV2FollowerSnapshot(bot);
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Tick(); // RC162
                 }
                 // RC164: eight-second guarantee (stage 1 cancel legacy work, stage 2 recovery teleport).
@@ -272,7 +280,9 @@ namespace BotTraversal
                 using(PerfSampler.Measure(PerfSampler.CoreV2))
                 {
                     global::BotTraversal.CoreV2.Host.CoreV2Host.Tick(followers,world.MainPlayer);
-                    // RC168: Core v2 agents (F12 test bots only) walk the Walk links their movers' paths use.
+                    // RC172b: Core v2's PIT followers follow the player's trail (before their agents tick)
+                    global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tick(followers,world.MainPlayer,Time.time);
+                    // RC168: Core v2 agents (F12 test bots, RC172b Core v2 PIT followers) cross the links and trail steps.
                     global::BotTraversal.CoreV2.Agent.AgentHost.Tick(Time.time);
                 }
                 using(PerfSampler.Measure(PerfSampler.Probe))

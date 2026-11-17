@@ -40,6 +40,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int TakeoversDeferredBlocked, ClimbDismounts;   // RC170c
         internal static int LandingsUnsteady;                          // RC170f: landing window ran out on rubble, settled from there
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
+        internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
         internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
@@ -74,7 +75,8 @@ namespace BotTraversal.CoreV2.Agent
         internal static int VisibleAreas(BotOwner bot, bool orbitDriven)
         {
             if (orbitDriven || !LinksLive || !CoreSelector.IsV2(bot)) return 0;
-            if (!TestBotTargets.Holds(bot)) return 0; // RC168e: links are bound to the bot's own F12 target run
+            // RC168e: links are bound to the bot's own F12 target run; RC172b: or to a Core v2 PIT follower's BT chase route
+            if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot)) return 0;
             int cooling = CrouchOffAreas;   // RC171h
             if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a))
             {
@@ -247,6 +249,7 @@ namespace BotTraversal.CoreV2.Agent
                 if (now - lastTickAt > 0.5f && Agents.Count > 0) ResetAll("tickGap");
                 lastTickAt = now;
                 TestBotRoster.Snapshot(Roster);
+                global::BotTraversal.CoreV2.Follow.PitTrailDriver.AddFollowers(Roster);   // RC172b: Core v2's PIT followers
                 foreach (BotOwner bot in Roster)
                 {
                     if (!CoreSelector.IsV2(bot) || string.IsNullOrEmpty(bot.ProfileId)) continue;
@@ -1019,6 +1022,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool Reissue()
         {
             if (TestBotTargets.Reissue(Bot)) return true;
+            if (global::BotTraversal.CoreV2.Follow.PitTrailDriver.Reissue(Bot)) return true;   // RC172b: the trail's next step, else PIT follows
             if (!destination.HasValue) return false;
             try
             {

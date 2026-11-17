@@ -428,7 +428,8 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
 
     // links bound to the target run
     string visible = Body(host, "internal static int VisibleAreas(BotOwner bot, bool orbitDriven)");
-    Check(visible.Contains("if (!TestBotTargets.Holds(bot)) return 0;"), "a test bot sees the Walk links only inside its own F12 target run");
+    // RC172b migration: or inside a Core v2 PIT follower's BT route (was: "if (!TestBotTargets.Holds(bot)) return 0;")
+    Check(visible.Contains("if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot)) return 0;"), "a test bot sees the Walk links only inside its own F12 target run");
     string holds = Body(targets, "internal static bool Holds(BotOwner bot)");
     Check(holds.Contains("if (id == issuingId) return true;") && holds.Contains("if (!GuardsRun(id)) return false;") && holds.Contains("if (kv.Key == id) return false;"),
         "the run holds the links while issued, while running (not ORBIT) and not once it was ended");

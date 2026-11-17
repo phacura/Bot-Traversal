@@ -260,6 +260,7 @@ def analyze(parts, source):
     rc171d_section(events, w, out)   # learning data: every raid, with or without test bots
     rc171i_section(events, w, out)   # RC171i: legacy follower crouch hold, Climb commitment alias (every raid)
     rc172a_section(events, w, out)   # RC172a: trail-first following, follow rate per demonstration (every raid)
+    rc172b_section(events, w, out)   # RC172b: PIT followers on Core v2, mixed-mode comparison (raids with v2.owner)
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -1850,6 +1851,125 @@ def rc172a_section(events, w, out, window=120.0):
                 'notCrossed': dict(fails), 'refused': dict(refused), 'chainGapP90': gp, 'chainGaps': len(gaps), 'testStuck': stuck,
                 'decisions': dict(decisions), 'summary': last})
     out['rc172a'] = res
+
+
+def rc172b_section(events, w, out):
+    """RC172b: PIT followers switched to Core v2 (docs/CoreV2-RC172-DesignReview_zh-TW.md 4.2). Owners per follower
+    (v2.owner), ownership conflicts, BT routes and PIT paths refused while they held, holds by reason (combat, a PIT command,
+    healing) with no new BT route inside a hold, and per core: trail / legacy crossings, the eight-second guarantee's kicks
+    and teleports, and how often a follower stood still while the player walked (followerSnapshot)."""
+    owners = {}
+    mode = None
+    for e in events:
+        if e.get('eventType') == 'v2.owner':
+            p = e.get('payload') or {}
+            owners[_bot_id(e)] = p.get('owner')
+            mode = p.get('mode')
+    if not owners:
+        return
+    res = {}
+    w('')
+    w('## RC172b PIT followers on Core v2')
+    names = {}
+    for e in events:
+        b = e.get('bot')
+        if isinstance(b, dict) and b.get('profileId'):
+            names[b['profileId']] = b.get('nickname')
+    conflicts = [e for e in events if e.get('eventType') == 'v2.owner.conflict']
+    for e in conflicts:
+        owners[_bot_id(e)] = 'legacy(handedBack)'
+    w('- Mode %s; owners: %s; conflicts %d%s' % (mode, ', '.join('%s %s' % (names.get(k, k[:6]), v) for k, v in owners.items()),
+      len(conflicts), ' **(acceptance: 0)**' if conflicts else ''))
+    v2ids = {k for k, v in owners.items() if v == 'coreV2'}
+    # BT routes and holds
+    routes = [e for e in events if e.get('eventType') == 'v2.pit.route']
+    releases = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.pit.release']
+    holds = collections.Counter()
+    in_hold = {}
+    routes_in_hold = []
+    for e in events:
+        t = e.get('eventType')
+        bid = _bot_id(e)
+        if t == 'v2.pit.hold':
+            p = e.get('payload') or {}
+            if p.get('phase') == 'start':
+                in_hold[bid] = p.get('reason')
+                holds[str(p.get('reason')).split(':')[0] if not str(p.get('reason')).startswith('command:') else p.get('reason')] += 1
+            else:
+                in_hold.pop(bid, None)
+        elif t == 'v2.pit.route' and in_hold.get(bid):
+            routes_in_hold.append((e.get('raidTime'), names.get(bid), in_hold.get(bid)))
+    kinds = collections.Counter((e.get('payload') or {}).get('kind') for e in routes)
+    why = collections.Counter(str(p.get('why')).split(':')[0] for p in releases)
+    last = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.pit.summary'), {})
+    w('- BT routes %d (%s); given back %d (%s); PIT paths / stops refused while held %s; mover stops %s' % (
+        len(routes), ', '.join('%s %d' % kv for kv in kinds.most_common()) or 'none', len(releases),
+        ', '.join('%s %d' % kv for kv in why.most_common(8)) or 'none', last.get('guardRefused', 0), last.get('moverStops', 0)))
+    need = ['combat', 'command:HoldPosition', 'medical']
+    seen = {k: holds.get(k, 0) for k in need}
+    w('- Holds: %s; BT routes inside a hold %d%s; acceptance (each at least once): %s' % (
+        ', '.join('%s %d' % kv for kv in holds.most_common()) or 'none', len(routes_in_hold),
+        ' **(acceptance: 0)** ' + ', '.join('%.1f s %s (%s)' % r for r in routes_in_hold[:4]) if routes_in_hold else '',
+        ', '.join('%s %s' % (k, 'ok' if v else '**not seen**') for k, v in seen.items())))
+    # per core: crossings, watchdog, standing still while the player walks
+    def core_of(bid):
+        return 'coreV2' if bid in v2ids else 'legacy'
+    v2cross = collections.Counter()
+    for e in events:
+        if e.get('eventType') == 'v2.trail.result':
+            p = e.get('payload') or {}
+            v2cross[(names.get(_bot_id(e)), p.get('outcome'))] += 1
+    leg = collections.Counter()
+    for e in events:
+        if e.get('eventType') == 'learningV322TraversalAttemptStarted':
+            leg[names.get(_bot_id(e))] += 1
+    watch = collections.Counter()
+    for e in events:
+        if e.get('eventType') == 'v2.watchdog':
+            p = e.get('payload') or {}
+            watch[(core_of(_bot_id(e)), p.get('stage'))] += 1
+    still = collections.defaultdict(lambda: [0, 0])
+    prev = {}
+    for e in events:
+        if e.get('eventType') != 'followerSnapshot':
+            continue
+        p = e.get('payload') or {}
+        bid = _bot_id(e)
+        lp = p.get('leaderPosition') or {}
+        t = e.get('raidTime') or 0.0
+        if bid in prev and isinstance(lp, dict) and 'x' in lp:
+            t0, l0 = prev[bid]
+            dt = t - t0
+            if 0.5 <= dt <= 2.5:
+                moved = math.hypot(lp['x'] - l0['x'], lp['z'] - l0['z']) / dt
+                if moved >= 1.0 and (p.get('leaderDistance') or 0) > 5.0:
+                    c = still[core_of(bid)]
+                    c[0] += 1
+                    if (p.get('displacement') or 0) < 0.2 * dt:
+                        c[1] += 1
+        if isinstance(lp, dict) and 'x' in lp:
+            prev[bid] = (t, lp)
+    tele = collections.Counter(core_of(_bot_id(e)) for e in events if e.get('eventType') == 'v2.agent.teleport')
+    for core in ('legacy', 'coreV2'):
+        n, st = still.get(core, [0, 0])
+        w('- %s: watchdog kicks %d, teleports %d%s; still while the player walks %s (n %d)' % (
+            core, watch.get((core, 1), 0), watch.get((core, 2), 0), (', agent teleports %d' % tele.get(core, 0)) if core == 'coreV2' else '',
+            ('%.0f %%' % (100.0 * st / n)) if n else 'n/a', n))
+    w('- Trail results per bot: %s; legacy starts per bot: %s' % (
+        ', '.join('%s %s %d' % (k[0], k[1], v) for k, v in sorted(v2cross.items(), key=lambda kv: str(kv[0]))) or 'none',
+        ', '.join('%s %d' % kv for kv in leg.most_common()) or 'none'))
+    stalled = sum(1 for e in events if e.get('eventType') == 'v2.agent.failure' and 'queueStalled' in str((e.get('payload') or {}).get('reason')))
+    w('- Entries held for a legacy crossing %s; queue stalls %d' % (last.get('legacyOccupied', 0), stalled))
+    res.update({'mode': mode, 'owners': owners, 'conflicts': len(conflicts), 'routes': len(routes), 'routeKinds': dict(kinds),
+                'releases': dict(why), 'guardRefused': last.get('guardRefused', 0), 'holds': dict(holds), 'routesInHold': len(routes_in_hold),
+                'watchdog': {'%s/%s' % k: v for k, v in watch.items()}, 'stillWhileLeaderWalks': {k: v for k, v in still.items()},
+                'legacyOccupied': last.get('legacyOccupied', 0), 'queueStalls': stalled})
+    out['rc172b'] = res
+
+
+def _bot_id(e):
+    b = e.get('bot')
+    return b.get('profileId') if isinstance(b, dict) else None
 
 
 def rc171h_section(events, w, out):

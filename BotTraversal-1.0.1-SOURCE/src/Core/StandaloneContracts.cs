@@ -124,6 +124,7 @@ namespace BotTraversal.Core
                 if (!Owns(bot) || string.IsNullOrEmpty(bot.ProfileId) || !alive.Add(bot.ProfileId)) continue;
                 bots.Add(bot);
                 if (!Members.ContainsKey(bot.ProfileId)) Members[bot.ProfileId] = new BotFollowerPlayer(bot);
+                global::BotTraversal.CoreV2.Host.FollowerOwnership.Note(bot);   // RC172b: the first sight decides the core
             }
             Stale.Clear();
             foreach (var kv in Members)
@@ -141,7 +142,10 @@ namespace BotTraversal.Core
     internal static class BossPlayers
     {
         internal static object Instance => FollowerEnvironment.IsActive ? new object() : null;
-        internal static bool IsFollower(BotOwner bot) => FollowerEnvironment.Owns(bot);
+        /// <summary>RC172b: a PIT follower the legacy core manages (Core v2's PIT followers are not: FollowerOwnership).</summary>
+        internal static bool IsFollower(BotOwner bot) => FollowerEnvironment.Owns(bot) && !global::BotTraversal.CoreV2.Host.FollowerOwnership.IsV2(bot);
+        /// <summary>RC172b: any PIT follower of the player, whichever core manages it.</summary>
+        internal static bool IsPitFollower(BotOwner bot) => FollowerEnvironment.Owns(bot);
         internal static BotFollowerPlayer GetFollowerByProfileId(string profileId) => FollowerEnvironment.Lookup(profileId);
         internal static List<BotFollowerPlayer> GetFollowersByBoss(string leaderId) =>
             FollowerEnvironment.LocalPlayer?.ProfileId == leaderId ? FollowerEnvironment.GetAll() : new List<BotFollowerPlayer>();

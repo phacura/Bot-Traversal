@@ -31,7 +31,7 @@
 | RC171 | Jump 執行器、連續動作 | 測試 Bot：跳躍與動作鏈 | Opus 5.5／high |
 | RC171h | 蹲姿步態與 Crouch link（2026-11-16 新增；已實作，待實機驗收） | 測試 Bot：蹲著通過站著過不去的通道 | Opus 5.5／high |
 | RC172a | 足跡來源：跟著玩家示範走（測試 Bot 的「跟隨玩家」模式；2026-11-16 設計複審後新增；2026-11-17 已實作；RC172a 實機箱子鏈 0／4、箱型車反向前幾次失敗，RC172a2 修正（Climb 原地起爬、跟隨目標的替代點、鏈的第一步）；RC172a2 實機大致成功，RC172a3 修正（白做的示範不跟、路線經過的通道算數、足跡步驟失敗不冷卻整類、準備後停住），待實機驗收） | 測試 Bot：新示範、端點不在 NavMesh 上的通道、連續動作 | Opus 5.5／high |
-| RC172b | PIT 隊友切換到 Core v2（實驗開關，可只切一半） | PIT 隊友：由 Core v2 執行動作 | Opus 5.5／high |
+| RC172b | PIT 隊友切換到 Core v2（實驗開關，可只切一半；2026-11-17 已實作：F12 `11 PIT 隊友核心` None／EveryOther／All，預設 None，待實機驗收） | PIT 隊友：由 Core v2 執行動作 | Opus 5.5／high |
 | RC172c | Core v2 學習存檔與發佈門檻 | 全部隊友歸 Core v2 時新示範仍會保留 | Opus 5.5／high |
 | RC173 | SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot | 一般 Bot 都會用捷徑 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |

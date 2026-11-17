@@ -401,7 +401,7 @@ namespace BotTraversal.CoreV2.Host
                 Player p = players[i];
                 BotOwner bot = p?.AIData?.BotOwner;
                 if (bot == null || bot.IsDead) continue;
-                if (BossPlayers.IsFollower(bot)) continue; // the legacy core executes followers' traversals
+                if (BossPlayers.IsFollower(bot)) continue; // the legacy core executes its followers' traversals (RC172b: Core v2's are checked)
                 Vector3 pos = p.Position;
                 if ((pos - origin).sqrMagnitude > PhysicalRangeMetres * PhysicalRangeMetres) continue;
                 int key = p.Id;
@@ -454,7 +454,7 @@ namespace BotTraversal.CoreV2.Host
             Runtime.WriteDiagnosticsV2Event("link.leak", bot, new
             {
                 source, edgeId, kind = e?.Kind.ToString(), role = bot?.Profile?.Info?.Settings?.Role.ToString(),
-                isFollower = bot != null && BossPlayers.IsFollower(bot), detail,
+                isFollower = bot != null && BossPlayers.IsPitFollower(bot), coreV2Follower = bot != null && FollowerOwnership.IsV2(bot), detail,
                 action = testRun ? "endTestRun" : "disableAllLinksForRaid", testRunLeaks = TestRunLeaks, testRunLeakLimit = TestRunLeakLimit
             });
             if (testRun)

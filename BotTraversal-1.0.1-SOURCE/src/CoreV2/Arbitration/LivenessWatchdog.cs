@@ -73,7 +73,9 @@ namespace BotTraversal.CoreV2.Arbitration
             float leaderDistance = Vector3.Distance(botPos, leaderPos);
             bool hasDir = TryGetDesiredDirection(botPos, leaderPos, out float dirX, out float dirZ, out string pathStatus);
             var sample = new LivenessPolicy.Sample(now, botPos.x, botPos.z, dirX, dirZ, hasDir);
-            if (Runtime.TryGetLivenessMissionTarget(bot, out Vector3 missionTarget) &&
+            bool v2 = global::BotTraversal.CoreV2.Host.FollowerOwnership.IsV2(bot);   // RC172b: Core v2's PIT follower
+            Vector3 missionTarget;
+            if ((v2 ? PitTrailDriver.TryGetLivenessTarget(bot, out missionTarget) : Runtime.TryGetLivenessMissionTarget(bot, out missionTarget)) &&
                 LivenessPolicy.TryDirection(botPos.x, botPos.z, missionTarget.x, missionTarget.z, out float m2x, out float m2z))
                 sample = sample.WithSecond(m2x, m2z, true);
             Append(track, sample);
@@ -84,7 +86,7 @@ namespace BotTraversal.CoreV2.Arbitration
                 MovingLeaderFollowPolicy.LeaderMovingSpeed, MovingLeaderFollow.MovingFollowDistance);
             string why = "noGoal";
             LivenessPolicy.Exemption exemption = goal
-                ? Runtime.LivenessExemption(bot, out why)
+                ? (v2 ? PitTrailDriver.LivenessExemption(bot, out why) : Runtime.LivenessExemption(bot, out why))
                 : LivenessPolicy.Exemption.Hard;
 
             LivenessPolicy.Verdict verdict = LivenessPolicy.Evaluate(track.Samples, track.Count, now, out float progress, out float span);
@@ -116,13 +118,13 @@ namespace BotTraversal.CoreV2.Arbitration
             {
                 track.Kicks++;
                 TotalKicks++;
-                action = Runtime.LivenessKick(bot, step.Reason);
+                action = v2 ? PitTrailDriver.LivenessKick(bot, step.Reason) : Runtime.LivenessKick(bot, step.Reason);
             }
             else
             {
                 track.Finals++;
                 TotalFinals++;
-                action = Runtime.LivenessTeleport(bot, step.Reason);
+                action = v2 ? PitTrailDriver.LivenessTeleport(bot, step.Reason) : Runtime.LivenessTeleport(bot, step.Reason);
             }
             Runtime.WriteDiagnosticsV2Event("v2.watchdog", bot, new
             {
@@ -138,7 +140,8 @@ namespace BotTraversal.CoreV2.Arbitration
                 exemption = exemption.ToString(),
                 exemptionDetail = why,
                 action,
-                legacy = Runtime.LivenessDescribe(bot),
+                legacy = v2 ? PitTrailDriver.Describe(bot) : Runtime.LivenessDescribe(bot),
+                core = v2 ? "coreV2" : "legacy",
                 nativeSuccessRecorded = false
             });
         }

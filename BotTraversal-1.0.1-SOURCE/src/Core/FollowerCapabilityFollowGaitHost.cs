@@ -72,14 +72,16 @@ namespace BotTraversal.Core
             __state=null;if(__instance==null||FollowDistance==null)return;
             float distance;try{distance=(float)FollowDistance.Invoke(__instance,null);}catch{return;}
             if(!PITCompatibilityPolicy.FollowDistanceSane(distance))return;   // RC171b: an implausible getter leaves PIT's arguments alone
-            __state=FollowerTraversalTestRuntime.PrepareCapabilityGenericFollowHandoff(__instance.BotOwner,distance,ref __0,ref __1);
+            // RC172b: the legacy Follow handoff is for the legacy core's followers; Core v2's get the moving-leader chase only
+            if(BossPlayers.IsFollower(__instance.BotOwner))
+                __state=FollowerTraversalTestRuntime.PrepareCapabilityGenericFollowHandoff(__instance.BotOwner,distance,ref __0,ref __1);
             // RC160: when the generic handoff did not apply, let PIT chase inside its radius
             // while the leader is moving (only adjusts PIT's own Follow arguments).
             if(__state==null)global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Apply(__instance,__instance.BotOwner,distance,ref __0,ref __1);
         }
         private static void FollowPostfix(CustomLogic __instance,object? __state,bool __runOriginal)
         {
-            if(__instance==null)return;
+            if(__instance==null||!BossPlayers.IsFollower(__instance.BotOwner))return;   // RC172b
             FollowerTraversalTestRuntime.CompleteCapabilityGenericFollowHandoff(__instance.BotOwner,__state,__runOriginal);
             FollowerTraversalTestRuntime.QuiesceCapabilityOriginalFollowIdle(__instance.BotOwner);
         }

@@ -102,7 +102,8 @@ namespace BotTraversal.CoreV2.Follow
                 Vector3 leaderPosition = boss.Position;
                 float now = Time.time;
                 BotState state = Get(bot.ProfileId);
-                bool eligible = Runtime.IsCapabilityOrdinaryFollowEligible(bot);
+                bool v2 = global::BotTraversal.CoreV2.Host.FollowerOwnership.IsV2(bot);   // RC172b: Core v2's PIT follower
+                bool eligible = v2 ? PitTrailDriver.MovingFollowEligible(bot) : Runtime.IsCapabilityOrdinaryFollowEligible(bot);
                 float distance = Vector3.Distance(bot.Position, leaderPosition);
                 BotMover mover = bot.Mover;
                 bool moverHasPath = mover != null && mover.HasPathAndNoComplete;
@@ -112,7 +113,7 @@ namespace BotTraversal.CoreV2.Follow
                     leaderStoppedSince < 0f ? 0f : now - leaderStoppedSince,
                     now - state.LastAttemptAt <= PostTraversalWindowSeconds,
                     state.Active, IsDecisionDue(followAction, now), moverHasPath, staleness, now - state.LastForceAt,
-                    eligible && Runtime.IsCapabilityTraversalWorkAhead(bot));
+                    eligible && (v2 ? PitTrailDriver.WorkAhead(bot) : Runtime.IsCapabilityTraversalWorkAhead(bot)));
                 MovingLeaderFollowPolicy.Output output = MovingLeaderFollowPolicy.Decide(input);
 
                 if (output.Active != state.Active)

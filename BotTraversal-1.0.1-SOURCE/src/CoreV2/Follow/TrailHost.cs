@@ -26,8 +26,8 @@ namespace BotTraversal.CoreV2.Follow
     /// RC172a trail-first following, the Unity side (docs/CoreV2-RC172-DesignReview_zh-TW.md 3.1). The rules are
     /// TrailPolicy's; this keeps one cursor per follower, reads the leader's trail through the legacy read bridge, finds
     /// the edge of each owed demonstration (the published link of the same crossing, or a temporary edge built for this
-    /// trail only, never published), and hands crossings to the follower's Core v2 agent. RC172a drives only F12 test bots
-    /// in the "FollowPlayer" target mode; PIT followers stay with the legacy core (RC172b switches them).
+    /// trail only, never published), and hands crossings to the follower's Core v2 agent. RC172a drives F12 test bots in the
+    /// "FollowPlayer" target mode; RC172b also Core v2's PIT followers (PitTrailDriver).
     /// </summary>
     internal static class TrailHost
     {
@@ -87,6 +87,14 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         internal static bool IsFollowing(BotOwner bot) => bot?.ProfileId != null && Followers.ContainsKey(bot.ProfileId);
+
+        /// <summary>RC172b: this follower still owes a demonstration of the trail (RC161's work-ahead for Core v2).</summary>
+        internal static bool HasOwed(BotOwner bot)
+        {
+            if (bot?.ProfileId == null || !Followers.TryGetValue(bot.ProfileId, out Follower f)) return false;
+            Refresh();
+            return TrailPolicy.FirstOwed(Episodes, f.Cursor, NewestSeq) >= 0;
+        }
 
         /// <summary>The agent's planned crossing is still this follower's current trail step.</summary>
         internal static bool StillWanted(BotOwner bot, int edgeId)

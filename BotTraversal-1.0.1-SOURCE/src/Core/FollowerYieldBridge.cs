@@ -40,6 +40,7 @@ namespace BotTraversal.Core
             else if (!YieldLastGroundedAt.TryGetValue(bot.ProfileId, out float groundedAt) || now - groundedAt > YieldAirborneGraceSeconds)
             { why = "airborne"; return false; }
             if (HasActiveTraversalProbe(bot)) { why = "traversalProbe"; return false; }
+            if (global::BotTraversal.CoreV2.Follow.PitTrailDriver.Guards(bot)) { why = "coreV2Route"; return false; }   // RC172b
             if (TryGetActiveFollowerRouteMission(bot, out _)) { why = "routeMission"; return false; }
             if (IsCapabilityPortalWaiting(bot)) { why = "portalQueue"; return false; }
             if (LegacyRecoveryBlocksYield(bot, out _)) { why = "legacyRecovery"; return false; }   // RC171c: a bare latch under Follow does not

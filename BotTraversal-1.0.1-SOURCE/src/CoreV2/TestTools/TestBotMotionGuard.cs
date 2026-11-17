@@ -14,6 +14,8 @@ namespace BotTraversal.CoreV2.TestTools
     /// RC167b raid (a QB run walked 40 m and ended 80 m from its target). Destination writes and StopMove from
     /// anyone else are dropped while the run lasts; the test tool's own calls and Core v2's rejoin run inside
     /// <see cref="Issue"/>. ORBIT runs are left alone (ORBIT owns that bot). PIT followers are never test bots.
+    /// RC172b: a Core v2 PIT follower is guarded the same way while a BT route or its agent holds it (PitTrailDriver.Guards);
+    /// PIT 1.1.2 writes its follow way to BotPathController.GoToByWay directly, refused here too for those followers only.
     /// </summary>
     internal static class TestBotMotionGuard
     {
@@ -40,6 +42,7 @@ namespace BotTraversal.CoreV2.TestTools
             Patch(harmony, AccessTools.Method(typeof(BotOwner), "StopMove"), nameof(StopMovePrefix));
             Patch(harmony, AccessTools.Method(typeof(BotMover), "GoToByWay", new[] { typeof(Vector3[]), typeof(float) }), nameof(GoToByWayPrefix));
             Patch(harmony, AccessTools.Method(typeof(BotMover), "GoToPointNoWay"), nameof(MoverPrefix));
+            Patch(harmony, AccessTools.Method(typeof(BotPathController), "GoToByWay", new[] { typeof(Vector3[]), typeof(float) }), nameof(PathControllerPrefix));   // RC172b
         }
 
         private static void Patch(Harmony harmony, MethodBase target, string prefix)
@@ -52,7 +55,15 @@ namespace BotTraversal.CoreV2.TestTools
         /// <summary>A foreign write to this bot is dropped.</summary>
         internal static bool Refuses(BotOwner bot)
         {
-            if (issuing > 0 || bot == null || !TestBotRoster.Any || !TestBotRoster.IsTest(bot)) return false;
+            if (issuing > 0 || bot == null) return false;
+            if (global::BotTraversal.CoreV2.Follow.PitTrailDriver.Any && global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tracks(bot))
+            {
+                // RC172b: a Core v2 PIT follower: PIT's paths and stops wait while BT's route or the agent holds it
+                if (!global::BotTraversal.CoreV2.Follow.PitTrailDriver.Guards(bot)) return false;
+                global::BotTraversal.CoreV2.Follow.PitTrailDriver.NoteRefused(bot);
+                return true;
+            }
+            if (!TestBotRoster.Any || !TestBotRoster.IsTest(bot)) return false;
             if (global::BotTraversal.CoreV2.Agent.MotionDriver.IsLeased(bot)) return true;
             return TestBotTargets.GuardsRun(bot.ProfileId);
         }
@@ -73,6 +84,21 @@ namespace BotTraversal.CoreV2.TestTools
         }
 
         private static bool GoToByWayPrefix(BotMover __instance) => MoverPrefix(__instance);
+
+        private static readonly FieldInfo BotDataOwnerField = AccessTools.Field(typeof(BotData), "_owner");
+
+        /// <summary>RC172b: PIT's follow way to a Core v2 follower (BotPathController.GoToByWay); test bots keep BotMover's own re-paths.</summary>
+        private static bool PathControllerPrefix(BotPathController __instance)
+        {
+            if (issuing > 0 || BotDataOwnerField == null || !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Any) return true;
+            BotOwner bot;
+            try { bot = BotDataOwnerField.GetValue(__instance) as BotOwner; } catch { return true; }
+            if (bot == null || !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Guards(bot)) return true;
+            if (!global::BotTraversal.LegacyOriginalPITFollowBridge.IsOriginalPITFollowCall()) return true;   // only PIT's follow way (a stack walk: last)
+            global::BotTraversal.CoreV2.Follow.PitTrailDriver.NoteRefused(bot);
+            Refused++;
+            return false;
+        }
 
         private static bool MoverPrefix(BotMover __instance)
         {

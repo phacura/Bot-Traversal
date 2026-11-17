@@ -281,7 +281,7 @@ namespace BotTraversal.CoreV2.Agent
             var pre = new FailureLadder.Input { EdgeClass = edgeClass };
             bool alive = AgentHost.Alive(Bot);
             Vector3 body = alive && BotMoverAdapter.TryPosition(Bot, out Vector3 b) ? b : staging;
-            pre.IsFollower = Core.BossPlayers.IsFollower(Bot);
+            pre.IsFollower = Core.BossPlayers.IsPitFollower(Bot);   // RC172b: Core v2's PIT followers too
             pre.MayTeleport = TestBotRoster.IsTest(Bot);
             pre.BodyOffNavMesh = !OnPlainNavMesh(body, 0.35f, 0.4f);
             pre.HasRoomToRestage = edge != null && RestagePoint(out _);
@@ -363,6 +363,7 @@ namespace BotTraversal.CoreV2.Agent
                 Vector3 end = NearerEndIsSettle() ? settle : staging;
                 if (!NavMesh.SamplePosition(end, out NavMeshHit hit, 1.5f, PlainAreas)) return false;
                 to = hit.position;
+                Core.BossPlayers.GetFollowerByProfileId(Bot.ProfileId)?.BeginTeleportGrace(to);   // RC172b: PIT hears of it
                 Bot.Mover.Teleport(to);
                 return true;
             }

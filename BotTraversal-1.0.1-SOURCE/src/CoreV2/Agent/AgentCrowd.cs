@@ -28,6 +28,7 @@ namespace BotTraversal.CoreV2.Agent
         internal const float AdmissionCheckMetres = 4f;
         internal const float PortalHoldAfterCrossingSeconds = 6f;
         internal const float StagingBlockMetres = 0.8f;
+        internal const float LegacyOccupantMetres = 1.2f;   // RC172b
         private const float WaitInPlaceMetres = 2.5f;
         private const float WaitMoveStallSeconds = 1.5f;
 
@@ -117,6 +118,12 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>A non-holder body standing on the staging point blocks the first in line (RC163: wait, not fail).</summary>
         private float StagingBlocked()
         {
+            // RC172b: in a mixed raid a legacy follower crossing this passage holds it like a body at the staging point
+            if (global::BotTraversal.CoreV2.Host.FollowerOwnership.Mixed && Runtime.LegacyTraversalOccupies(staging, settle, Bot, LegacyOccupantMetres))
+            {
+                AgentHost.LegacyOccupied++;
+                return 0f;
+            }
             float ahead = AgentHost.BodyNear(Bot, staging, StagingBlockMetres);
             return ahead <= StagingBlockMetres ? 0f : float.PositiveInfinity;
         }
