@@ -307,7 +307,8 @@ Check ($fileVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1.0') 'Bet
 $infoVersion=$m.Assembly.CustomAttributes|Where-Object {$_.AttributeType.Name -eq 'AssemblyInformationalVersionAttribute'}
 # RC171i migration: release identity 1.0.1+RC171h.SPT416 -> 1.0.1+RC171i.SPT416
 # RC172a migration: release identity 1.0.1+RC171i.SPT416 -> 1.0.1+RC172a.SPT416
-Check ($infoVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1+RC172a.SPT416') 'Beta release identity retained in assembly metadata'
+# RC172a2 migration: release identity 1.0.1+RC172a.SPT416 -> 1.0.1+RC172a2.SPT416
+Check ($infoVersion.ConstructorArguments[0].Value.ToString() -eq '1.0.1+RC172a2.SPT416') 'Beta release identity retained in assembly metadata'
 
 $f=M 'TryDriveCapabilityObstacleEntry';Check ((C $f 'ObstacleNear').Count -eq 1 -and (C $f 'ObstacleNear')[0].Offset -lt (C $f 'ApplyCollisionActivePhysicalRouteMotion')[0].Offset) 'near entry selects precision before sprint flags and shared physical governor'
 
@@ -559,7 +560,8 @@ $f=M 'FinalizeActiveWalkThroughEpisode';Check ((C $f 'ApplyLearningV372CurrentEp
 Check ((C $f 'RegisterTraversalEpisodeForEdge')[0].Offset -lt (C $f 'ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry')[0].Offset -and (C $f 'RegisterTraversalEpisodeForEdge')[-1].Offset -lt (C $f 'ApplyLearningV372CurrentEpisodeWalkThroughExecutionGeometry')[-1].Offset) 'current lane binding consumes the actual registered episode identity'
 # RC171i migration: startup label V2-RC171h-SPT416 -> V2-RC171i-SPT416
 # RC172a migration: startup label V2-RC171i-SPT416 -> V2-RC172a-SPT416
-$f=($m.GetTypes()|Where-Object Name -eq 'BotTraversalPlugin').Methods|Where-Object Name -eq 'Awake';Check (@($f.Body.Instructions|Where-Object{$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq 'Bot Traversal 1.0.1 loaded: V2-RC172a-SPT416'}).Count -eq 1) 'startup human Beta label matches release marker'
+# RC172a2 migration: startup label V2-RC172a-SPT416 -> V2-RC172a2-SPT416
+$f=($m.GetTypes()|Where-Object Name -eq 'BotTraversalPlugin').Methods|Where-Object Name -eq 'Awake';Check (@($f.Body.Instructions|Where-Object{$_.OpCode.Name -eq 'ldstr' -and $_.Operand -eq 'Bot Traversal 1.0.1 loaded: V2-RC172a2-SPT416'}).Count -eq 1) 'startup human Beta label matches release marker'
 $f=M 'TryGetCapabilityRouteSprint';Check ((C $f 'WalkingGaitCorrection').Count -eq 1) 'only entry precision can force Run; in-passage Sprint intent survives bends'
 $f=M 'TryPublishLearningV414PathlessNativeInputLease';foreach($n in @('WalkingTurnSpeed','NeedsCapabilityWalkThroughPrecision')){Check ((C $f $n).Count -eq 1 -and (C $f $n)[0].Offset -lt (C $f 'TryCommitV2ProbePhysicalMotion')[-1].Offset) ('predictive bend tapers existing native Sprint speed before same bound writer '+$n)}
 $f=M 'ApplyCollisionActivePhysicalRouteMotion';foreach($n in @('WalkingTurnSpeed','NeedsCapabilityWalkThroughPrecision')){Check ((C $f $n).Count -eq 1 -and (C $f $n)[0].Offset -gt (C $f 'TryGetCapabilityRouteSprint')[0].Offset -and (C $f $n)[0].Offset -lt (C $f 'BotOwnerSetTargetMoveSpeed')[0].Offset) ('central Sprint full-speed restoration cannot overwrite finite WT envelope '+$n)}

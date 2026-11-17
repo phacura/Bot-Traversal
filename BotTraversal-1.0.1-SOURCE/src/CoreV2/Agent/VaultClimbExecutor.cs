@@ -88,14 +88,19 @@ namespace BotTraversal.CoreV2.Agent
             dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
             float half = VaultClimbPolicy.HalfWidth(data.ObstacleSize.X, data.ObstacleSize.Z, dir.x, dir.z);
             lateralTolerance = VaultClimbPolicy.LateralTolerance(climb, half);
-            leadIn = rawStart - dir * VaultClimbPolicy.LeadInMetres;
+            // RC172a2: the lead-in ends where the surface behind the raw start ends (a Climb from the top of a box)
+            RoomBehind = MeasureRoomBehind(player);
+            LeadInLength = VaultClimbPolicy.LeadInFor(climb, RoomBehind);
+            Standing = VaultClimbPolicy.StandingStart(LeadInLength);
+            TurnInPlace = false; TurnedSeconds = 0f; turnSince = -1f;
+            leadIn = rawStart - dir * (Standing ? VaultClimbPolicy.StandPointMetres : LeadInLength);
             // only the height comes from the NavMesh: a sampled point off the line would start the run-in off it, and the
             // staging point (about the raw start itself) leaves no room to run in
-            if (NavMesh.SamplePosition(leadIn, out NavMeshHit hit, 0.6f, NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask)) leadIn.y = hit.position.y;
+            if (!Standing && NavMesh.SamplePosition(leadIn, out NavMeshHit hit, 0.6f, NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask)) leadIn.y = hit.position.y;
             entryStartedAt = now;
             Measure(pos);
-            entryBudget = VaultClimbPolicy.EntryBudget(Planar(pos, leadIn));
-            Enter(VaultClimbPolicy.NeedsLeadIn(Forward, Lateral) ? VaultPhase.LeadIn : VaultPhase.RunIn, pos, now);
+            entryBudget = VaultClimbPolicy.EntryBudget(Planar(pos, leadIn)) + (Standing ? VaultClimbPolicy.TurnInPlaceMaxSeconds : 0f);
+            Enter(VaultClimbPolicy.NeedsLeadIn(Forward, Lateral, LeadInLength) ? VaultPhase.LeadIn : VaultPhase.RunIn, pos, now);
             CheckObstacle(player);
             return true;
         }
@@ -141,7 +146,7 @@ namespace BotTraversal.CoreV2.Agent
                     float d = Planar(pos, leadIn);
                     ToRunIn = d;
                     if (-d >= bestForward + VaultClimbPolicy.ProgressEpsilon) { bestForward = -d; lastProgressAt = now; }
-                    if (d <= VaultClimbPolicy.LeadInArriveMetres || (!VaultClimbPolicy.NeedsLeadIn(Forward, Lateral) && Forward <= -VaultClimbPolicy.LeadInMetres + 0.3f))
+                    if (d <= VaultClimbPolicy.LeadInArriveMetres || (!VaultClimbPolicy.NeedsLeadIn(Forward, Lateral, LeadInLength) && (Standing || Forward <= -LeadInLength + 0.3f)))
                     {
                         Enter(VaultPhase.RunIn, pos, now);
                         return ExecutorStatus.Running;
@@ -155,6 +160,17 @@ namespace BotTraversal.CoreV2.Agent
                 case VaultPhase.RunIn:
                 {
                     if (EntryTimedOut(now)) return Fail("vaultEntryNotAcquired", "entryTimeout");
+                    // RC172a2: a standing Climb turns in place first (no input: walking while turning took it off the box)
+                    TurnInPlace = VaultClimbPolicy.TurnInPlace(climb, LeadInLength, Heading);
+                    if (TurnInPlace)
+                    {
+                        if (turnSince < 0f) turnSince = now;
+                        TurnedSeconds = now - turnSince;
+                        if (TurnedSeconds > VaultClimbPolicy.TurnInPlaceMaxSeconds) return Fail("vaultEntryNotAcquired", "turnInPlaceTimeout");
+                        lastProgressAt = now; stableSince = -1f; runInForward0 = Forward;
+                        EntryBlock = "turnInPlace";
+                        return ExecutorStatus.Running;
+                    }
                     var e = new VaultClimbPolicy.Entry
                     {
                         Distance = Planar(pos, rawStart), Forward = Forward, Lateral = Mathf.Abs(Lateral), Heading = Heading,
@@ -284,6 +300,37 @@ namespace BotTraversal.CoreV2.Agent
             FailureReason = reason;
             if (detail != null) EntryBlock = detail;
             return ExecutorStatus.Failed;
+        }
+
+        // RC172a2: the confined start
+        internal float RoomBehind = float.NaN, LeadInLength = VaultClimbPolicy.LeadInMetres, TurnedSeconds;
+        internal bool Standing, TurnInPlace;
+        private float turnSince = -1f;
+        private static readonly float[] GroundBehind = new float[(int)(VaultClimbPolicy.LeadInMetres / VaultClimbPolicy.RoomStepMetres) + 2];
+
+        /// <summary>RC172a2: ground heights every 0.15 m behind the raw start (down from 0.5 m above it), as far as the surface goes.</summary>
+        private float MeasureRoomBehind(Player player)
+        {
+            try
+            {
+                Transform self = player?.Transform?.Original;
+                int count = GroundBehind.Length;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 at = rawStart - dir * ((i + 1) * VaultClimbPolicy.RoomStepMetres) + Vector3.up * 0.5f;
+                    GroundBehind[i] = float.NaN;
+                    int n = Physics.RaycastNonAlloc(at, Vector3.down, Hits, 1.5f, LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
+                    float best = float.MaxValue;
+                    for (int k = 0; k < n; k++)
+                    {
+                        Collider c = Hits[k].collider;
+                        if (c == null || (self != null && c.transform.IsChildOf(self))) continue;
+                        if (Hits[k].distance < best) { best = Hits[k].distance; GroundBehind[i] = Hits[k].point.y; }
+                    }
+                }
+                return VaultClimbPolicy.RoomBehind(rawStart.y, GroundBehind, count);
+            }
+            catch { return float.NaN; }
         }
 
         private static readonly NavMeshPath ExitPath = new NavMeshPath();

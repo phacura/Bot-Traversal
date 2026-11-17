@@ -238,6 +238,66 @@ namespace BotTraversal.CoreV2.Follow
             return DecisionMinSeconds + (DecisionMaxSeconds - DecisionMinSeconds) * u;
         }
 
+        // ---------------- RC172a2 (raid 20261117-104951) ----------------
+
+        internal const float ReachMetres = 1.0f, ReachVertical = 0.6f;
+        internal const float LeaderOnNavMeshVertical = 0.5f;
+        internal const int StandInMaxPoints = 40;
+        internal const int ChainHeadMaxSteps = 4;
+        internal const float ArrivedMetres = 1.5f, ArrivedVertical = 1.0f;
+
+        /// <summary>
+        /// The plain NavMesh reaches the target only where the point the query snapped the target to is the target itself
+        /// (within 1 m, 0.6 m height). With the player on top of the box the target snapped 1.1 m down to the ground, the
+        /// path counted as complete and the box's first Climb was skipped (793 s).
+        /// </summary>
+        internal static bool Reaches(float snappedPlanar, float snappedDy)
+            => Finite(snappedPlanar) && Finite(snappedDy) && snappedPlanar <= ReachMetres && Math.Abs(snappedDy) <= ReachVertical;
+
+        /// <summary>
+        /// Where a follower walks to while the player stands off the NavMesh (on a box, inside the van): the newest
+        /// breadcrumb on the NavMesh and grounded, among the last 40; -1 when none. The player inside the van snapped to
+        /// the van's roof and the followers climbed it (601 s, 610 s).
+        /// </summary>
+        internal static int LeaderStandIn(IList<TrailPoint> points)
+        {
+            if (points == null) return -1;
+            int stop = Math.Max(0, points.Count - StandInMaxPoints);
+            for (int i = points.Count - 1; i >= stop; i--)
+                if (points[i].OnNavMesh && points[i].Grounded) return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// The first step of the chain an owed demonstration belongs to: while its entry is off the NavMesh, the earlier
+        /// demonstration that ends at that entry (within 2 m, 1.5 m height; ending at most 2 breadcrumbs after this one
+        /// starts) - at most 4 steps back. The box's second Climb was staged on the ground below its entry (795 s).
+        /// </summary>
+        internal static int ChainHead(IList<TrailEpisode> episodes, int index, Func<TrailEpisode, bool> entryOffNavMesh)
+        {
+            if (episodes == null || index < 0 || index >= episodes.Count || entryOffNavMesh == null) return index;
+            int head = index;
+            for (int step = 0; step < ChainHeadMaxSteps; step++)
+            {
+                TrailEpisode e = episodes[head];
+                if (!entryOffNavMesh(e)) break;
+                int best = -1;
+                for (int j = 0; j < episodes.Count; j++)
+                {
+                    TrailEpisode p = episodes[j];
+                    if (j == head || p.StartSeq >= e.StartSeq || p.EndSeq > e.StartSeq + ChainOverlapBreadcrumbs) continue;
+                    if (Planar(p.Exit, e.Entry) > ChainNextMetres || Math.Abs(p.Exit.Y - e.Entry.Y) > ChainNextVertical) continue;
+                    if (best < 0 || p.EndSeq > episodes[best].EndSeq) best = j;
+                }
+                if (best < 0) break;
+                head = best;
+            }
+            return head;
+        }
+
+        /// <summary>A follower at its walk target (within 1.5 m, 1 m height) waits there; it is not stuck.</summary>
+        internal static bool Arrived(float planar, float dy) => Finite(planar) && Finite(dy) && planar <= ArrivedMetres && Math.Abs(dy) <= ArrivedVertical;
+
         internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         private static TrailDecision D(TrailAction a, string why) => new TrailDecision { Action = a, Reason = why };

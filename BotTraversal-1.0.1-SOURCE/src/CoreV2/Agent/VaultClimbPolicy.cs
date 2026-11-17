@@ -114,6 +114,53 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>Walk back to the run-in point first: past or too close to the raw start, or well off the line.</summary>
         internal static bool NeedsLeadIn(float forward, float lateral) => forward > -0.6f || Math.Abs(lateral) > LeadInLateral;
 
+        // ---------------- RC172a2: a confined start (raid 20261117-104951, the box chain's second Climb) ----------------
+        // The chained Climb from the top of the first box walked back 1.2 m for its run-in, fell off the box (airborne 21,
+        // runInStalled) and tried the second box from the ground. It stood 0.23 m before the raw start, 54 degrees off:
+        // a Climb within 0.30 m may stand (legacy), so it only had to turn. The lead-in now ends where the surface behind
+        // the raw start ends; a Climb without room for a short lead-in stands, turns in place and climbs.
+
+        internal const float RoomStepMetres = 0.15f, RoomSurfaceDy = 0.3f, RoomMargin = 0.15f, ShortLeadInMinMetres = 0.6f;
+        internal const float StandPointMetres = 0.1f, StandForwardMin = -0.35f, TurnInPlaceMaxSeconds = 2.5f;
+
+        /// <summary>
+        /// The lead-in length for the room behind the raw start on its own surface (NaN: not measured): the full 1.2 m
+        /// with room for it; a Climb with less gets room - 0.15 m (at least 0.6 m), or 0 - a standing start - below that.
+        /// A Vault keeps 1.2 m (it needs the run gait).
+        /// </summary>
+        internal static float LeadInFor(bool climb, float roomBehind)
+        {
+            if (!climb || !Finite(roomBehind) || roomBehind >= LeadInMetres + RoomMargin) return LeadInMetres;
+            float shortLeadIn = roomBehind - RoomMargin;
+            return shortLeadIn >= ShortLeadInMinMetres ? shortLeadIn : 0f;
+        }
+
+        internal static bool StandingStart(float leadInMetres) => !(leadInMetres > 0f);
+
+        /// <summary>RC172a2: NeedsLeadIn for a given lead-in; a standing start walks only to its stand point (just before the raw start).</summary>
+        internal static bool NeedsLeadIn(float forward, float lateral, float leadInMetres)
+        {
+            if (StandingStart(leadInMetres)) return !(forward >= StandForwardMin && forward <= MaxOvershoot && Math.Abs(lateral) <= ClimbMinLateral);
+            if (leadInMetres >= LeadInMetres) return NeedsLeadIn(forward, lateral);
+            return forward > -Math.Min(0.6f, leadInMetres - 0.3f) || Math.Abs(lateral) > LeadInLateral;
+        }
+
+        /// <summary>RC172a2: a standing Climb at its stand point turns in place (no input) until the heading is within the Climb's 12 degrees.</summary>
+        internal static bool TurnInPlace(bool climb, float leadInMetres, float headingDegrees)
+            => climb && StandingStart(leadInMetres) && !(headingDegrees <= ClimbMaxHeading);
+
+        /// <summary>RC172a2: how far back the surface goes, from ground heights sampled every 0.15 m behind the raw start (NaN: no ground).</summary>
+        internal static float RoomBehind(float rawStartY, float[] groundY, int count)
+        {
+            float room = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                if (!Finite(groundY[i]) || Math.Abs(groundY[i] - rawStartY) > RoomSurfaceDy) break;
+                room = (i + 1) * RoomStepMetres;
+            }
+            return room;
+        }
+
         internal static float RunInSpeed(float headingDegrees) => headingDegrees <= AlignedDegrees ? AlignedSpeed : UnalignedSpeed;
 
         /// <summary>Time allowed to acquire the entry: 4 s plus the walk back to the run-in point at 1 m/s.</summary>

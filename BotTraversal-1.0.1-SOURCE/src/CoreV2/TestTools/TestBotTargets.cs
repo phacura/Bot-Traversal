@@ -573,7 +573,10 @@ namespace BotTraversal.CoreV2.TestTools
             }
             Vector3 lp = leader.Position;
             bool waitsNearLeader = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(lp.x, lp.z)) <= FollowStillMetres && Mathf.Abs(lp.y - p.y) <= 1.75f;
-            if (!waitsNearLeader && !busy) WatchStuck(r, p, now);
+            // RC172a2: told to stop, or at its walk target (the stand-in below the player on a box / in the van): waiting, not stuck
+            bool waitsAtTarget = r.FollowOrder == "Stop" ||
+                (r.FollowOrder == "Leader" && global::BotTraversal.CoreV2.Follow.TrailPolicy.Arrived(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(r.Target.x, r.Target.z)), r.Target.y - p.y));
+            if (!waitsNearLeader && !waitsAtTarget && !busy) WatchStuck(r, p, now);
             else { r.StillAnchor = p; r.StillSince = now; r.UnstickStage = 0; }
             if (now >= r.FollowNextAt && !busy)
             {
@@ -601,6 +604,8 @@ namespace BotTraversal.CoreV2.TestTools
                     r.Target = order.Target;
                     string error = Issue(r.Bot, order.Target, TestTargetMode.FollowPlayer, out string status, out _, true, true);
                     r.PathStatus = status;
+                    // RC172a2: no plain path to the staging point (the bot on the van's roof): failed at once, not after 11.6 s of tracking
+                    if (error == null && status == NavMeshPathStatus.PathPartial.ToString()) error = "partial";
                     if (error != null)
                     {
                         global::BotTraversal.CoreV2.Follow.TrailHost.NoteFailed(r.Bot, order.Edge.Id, "stagingRoute:" + error, false, now);

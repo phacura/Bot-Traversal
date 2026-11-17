@@ -159,6 +159,8 @@ G7 照舊：任何一段的 G1、G2 沒過，下一版是修正版。
 
 ### 4.1 RC172a 的驗收
 
+> **2026-11-17（RC172a2）：** RC172a 實機（`20261117-104951-443-Interchange-g2`）箱子鏈 0／4。原因與修正：鏈中第二段 Climb 照常往後退 1.2 m 助跑而掉下箱子 → 依起點後方同一平面的長度縮短助跑或站著起爬（先原地轉身）；玩家在箱子上／車廂裡時一般 NavMesh 把玩家吸到地面或車頂 → 「跳過」要求吸附點就在玩家旁、跟隨目標改用最新在 NavMesh 上的足跡點；入口不在 NavMesh 上的欠步驟 → 從同一條鏈的第一步開始。細節見 START_HERE 的 RC172a2 一節。
+>
 > **2026-11-17：RC172a 已實作，待實機驗收。** 程式在 `src/CoreV2/Follow/TrailPolicy.cs`（純政策）、`TrailHost.cs`（每個跟隨者的游標與決策）、`src/Core/FollowerLeaderTrailBridge.cs`（唯讀橋接）、`src/CoreV2/Agent/AgentTrail.cs`（Agent 接手與鏈）。和本節原文的差別：
 > - 暫時 edge 一律不發佈，Agent 把它當成「這次跟隨的目前這一步」追蹤；BT 先用一般 NavMesh（看不到 link）把 Bot 送到入口。
 > - 已發佈、同方向、兩端在 1.5 m（高度 0.6 m）內的 link 直接沿用，不另建。

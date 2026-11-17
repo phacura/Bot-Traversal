@@ -10,7 +10,7 @@ namespace BotTraversal.CoreV2.Agent
 
     internal enum ExecutorStatus { NotStarted, Running, Completed, Failed }
 
-    internal enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead, DoorInteraction, NativeAction, PostureChange }   // RC169c: DoorInteraction; RC170: NativeAction (Vault / Climb injection); RC171h: PostureChange (the crouch entry gate waits for the body to go down)
+    internal enum StopIntent { None, ArrivedAtWaitSpot, PlayerCommand, Combat, Medical, Dead, DoorInteraction, NativeAction, PostureChange, TurnInPlace }   // RC169c: DoorInteraction; RC170: NativeAction (Vault / Climb injection); RC171h: PostureChange (the crouch entry gate waits for the body to go down); RC172a2: TurnInPlace (a standing Climb turns before it climbs)
 
     /// <summary>
     /// RC168 pure state machine of one traversal agent (interfaces doc 5). The host gathers the input each frame;

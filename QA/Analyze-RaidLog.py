@@ -1713,7 +1713,25 @@ def rc172a_section(events, w, out, window=120.0):
     walks the plain NavMesh instead), and how long after the demonstration. Then the acceptance numbers: v2 follow rate
     within 10 points of legacy, per edge >= 3 attempts success >= 90 %, lag median within 1 s of legacy, chain gap p90
     <= 0.2 s, test.stuck 0."""
-    demos = [(e.get('raidTime') or 0.0, e.get('payload') or {}) for e in events if e.get('eventType') == 'playerTraversalEpisodeRegistered']
+    raw_demos = [(e.get('raidTime') or 0.0, e.get('payload') or {}) for e in events if e.get('eventType') == 'playerTraversalEpisodeRegistered']
+    # RC172a2: the recorder registers one passage many times (raid 20261117-104951: 22 WalkThroughs of the van's rear in 1.2 s);
+    # one demonstration per legacy edge within 5 s; the merged episodes count for it
+    demos, last_at, merged = [], {}, 0
+    # only demonstrations while a FollowPlayer run was on (before it no Core v2 follower could follow)
+    follow_from = min([e.get('raidTime') or 0.0 for e in events if e.get('eventType') == 'test.target'
+                       and (e.get('payload') or {}).get('mode') == 'FollowPlayer'] or [0.0])
+    before = sum(1 for t0, _ in raw_demos if t0 < follow_from)
+    raw_demos = [(t0, d) for t0, d in raw_demos if t0 >= follow_from]
+    for t0, d in raw_demos:
+        edge = d.get('edgeId')
+        if edge and edge in last_at and t0 - last_at[edge][0] < 5.0:
+            last_at[edge][1].setdefault('_also', []).append(d.get('episodeId'))
+            merged += 1
+            continue
+        d = dict(d)
+        demos.append((t0, d))
+        if edge:
+            last_at[edge] = (t0, d)
     trail = [e for e in events if str(e.get('eventType') or '').startswith('v2.trail.') or e.get('eventType') == 'v2.agent.trail']
     if not trail:
         return
@@ -1730,11 +1748,12 @@ def rc172a_section(events, w, out, window=120.0):
     leg_followed = v2_followed = v2_skipped = 0
     for t0, d in demos:
         ep, edge = d.get('episodeId'), d.get('edgeId')
+        eps = set([ep] + list(d.get('_also') or []))
         leg = [(t, n, p) for t, n, p in starts if edge and p.get('edgeId') == edge and t0 <= t <= t0 + window]
         leg_ok = [(t, n, p) for t, n, p in summaries if edge and p.get('edgeId') == edge and t0 <= t <= t0 + window and p.get('success')]
-        v2c = [(t, n, p) for t, n, p in crosses if p.get('episode') == ep]
-        v2ok = [(t, n, p) for t, n, p in results if p.get('episode') == ep and p.get('outcome') == 'crossed']
-        v2s = [(t, n, p) for t, n, p in skips if p.get('episode') == ep]
+        v2c = [(t, n, p) for t, n, p in crosses if p.get('episode') in eps]
+        v2ok = [(t, n, p) for t, n, p in results if p.get('episode') in eps and p.get('outcome') == 'crossed']
+        v2s = [(t, n, p) for t, n, p in skips if p.get('episode') in eps]
         if leg:
             leg_lags.append(min(t for t, _, _ in leg) - t0)
         if leg_ok:
@@ -1754,8 +1773,8 @@ def rc172a_section(events, w, out, window=120.0):
         v = sorted(v)
         return v[len(v) // 2] if v else None
     v2_rate = rate(v2_followed + v2_skipped)
-    w('- Demonstrations %d: legacy followed %d (%.0f %%), Core v2 crossed %d + skipped on the plain NavMesh %d (%.0f %%)%s' % (
-        n, leg_followed, rate(leg_followed), v2_followed, v2_skipped, v2_rate,
+    w('- Demonstrations %d after the first FollowPlayer run (%d before it not counted; %d recorder duplicates of the same legacy edge within 5 s merged): legacy followed %d (%.0f %%), Core v2 crossed %d + skipped on the plain NavMesh %d (%.0f %%)%s' % (
+        n, before, merged, leg_followed, rate(leg_followed), v2_followed, v2_skipped, v2_rate,
         ('; **v2 more than 10 points below legacy**' if n and v2_rate < rate(leg_followed) - 10 else '')))
     lm, vm = med(leg_lags), med(v2_lags)
     w('- Demonstration -> start lag median: legacy %s s (n %d), v2 %s s (n %d)%s' % (
@@ -1794,6 +1813,17 @@ def rc172a_section(events, w, out, window=120.0):
     w('- Chains: %s; handoff gap p90 %s s (n %d)%s' % (
         ', '.join('%s %d' % kv for kv in collections.Counter(p.get('step') for p in chain).most_common()) or 'none', fmt(gp, 3), len(gaps),
         '; **over 0.2 s**' if gp is not None and gp > 0.2 else ''))
+    # RC172a2: stand-in targets, chains started from their head, standing Climb starts
+    stand_in = sum(1 for e in events if e.get('eventType') == 'v2.trail.decision' and (e.get('payload') or {}).get('standIn'))
+    heads = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.trail.cross' and (e.get('payload') or {}).get('headOf')]
+    starts = [((e.get('payload') or {}).get('vault') or {}).get('start') or {} for e in events
+              if e.get('eventType') in ('v2.agent.result', 'v2.agent.failure') and ((e.get('payload') or {}).get('vault') or {}).get('start')]
+    standing = [x for x in starts if x.get('standing')]
+    short_lead = [x for x in starts if not x.get('standing') and (x.get('leadIn') or 1.2) < 1.2]
+    w('- RC172a2: stand-in decisions %d; crosses from the chain head %d (%s); Vault/Climb starts standing %d (turn max %s s), short lead-in %d' % (
+        stand_in, len(heads), ', '.join('ep%s for ep%s' % (p.get('episode'), p.get('headOf')) for p in heads[:6]) or 'none',
+        len(standing), fmt(max([x.get('turnSeconds') or 0 for x in standing]) if standing else None), len(short_lead)))
+    res.update({'standInDecisions': stand_in, 'chainHeads': len(heads), 'standingStarts': len(standing), 'shortLeadIns': len(short_lead), 'mergedDemos': merged})
     stuck = sum(1 for e in events if e.get('eventType') == 'test.stuck')
     decisions = collections.Counter((e.get('payload') or {}).get('action') for e in events if e.get('eventType') == 'v2.trail.decision')
     w('- Decisions %s; test bot unsticks %d%s' % (', '.join('%s %d' % kv for kv in decisions.most_common()) or 'none', stuck, ' **(acceptance: 0)**' if stuck else ''))

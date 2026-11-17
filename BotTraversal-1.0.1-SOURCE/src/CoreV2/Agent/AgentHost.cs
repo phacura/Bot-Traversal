@@ -770,7 +770,7 @@ namespace BotTraversal.CoreV2.Agent
                                  (edgeClass == EdgeClass.Jump && dir.sqrMagnitude < 1e-6f) ||                                    // RC171: landing
                                  (edgeClass == EdgeClass.Walk && postureWaiting);                                                // RC171h: stopped at the crouch gate
                     if (doorHolding && status == ExecutorStatus.Running) DriveAtDoor(now);   // RC169d: approach the handle, or hands off
-                    else if (status == ExecutorStatus.Running && still) { }
+                    else if (status == ExecutorStatus.Running && still) { if (edgeClass == EdgeClass.VaultClimb && vault.TurnInPlace) TurnInPlaceTick(now); }   // RC172a2
                     else if (status == ExecutorStatus.Running && !MotionDriver.Move(lease, dir, minWalk, maxWalk))
                     {
                         input.Executor = ExecutorStatus.Failed;

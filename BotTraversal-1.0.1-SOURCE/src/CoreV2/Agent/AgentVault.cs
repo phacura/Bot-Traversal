@@ -78,6 +78,14 @@ namespace BotTraversal.CoreV2.Agent
             faceTurnSeconds += Time.deltaTime;
         }
 
+        /// <summary>RC172a2: a standing Climb (no room behind its raw start) turns in place: no input, the body turned toward the obstacle.</summary>
+        private void TurnInPlaceTick(float now)
+        {
+            MotionDriver.Stop(lease, StopIntent.TurnInPlace);
+            MotionDriver.Face(lease, vault.Direction);
+            TurnFacing(vault.Direction, true, now);
+        }
+
         private object FacingTrace() => new { turnFrames = faceTurnFrames, turnSeconds = Math.Round(faceTurnSeconds, 2), maxError = Math.Round(faceMaxError, 1) };
 
         private object EntrySample() => new
@@ -98,7 +106,8 @@ namespace BotTraversal.CoreV2.Agent
                 forward = Math.Round(vault.Forward, 2), lateral = Math.Round(vault.Lateral, 2), heading = Math.Round(vault.Heading, 1),
                 lateralTolerance = Math.Round(vault.LateralTolerance, 2), approachMode = d?.ApproachMode,
                 obstacle = new { recorded = d?.ObstacleName, hit = vault.ObstacleHit, matches = vault.ObstacleMatches, at = Math.Round(vault.ObstacleAt, 2) },
-                door = DoorOnLine()   // RC170d
+                door = DoorOnLine(),   // RC170d
+                start = StartTrace()   // RC172a2
             };
         }
 
@@ -129,7 +138,15 @@ namespace BotTraversal.CoreV2.Agent
             landing = new { frames = vault.LandingFrames, grounded = vault.LandingGroundedFrames, maxVy = Math.Round(vault.LandingMaxVerticalSpeed, 2), unsteady = vault.LandingUnsteady },   // RC170f
             facing = FacingTrace(),                                                       // RC170c: body turns while lining up
             doorHeld = Math.Round(vault.DoorHeldSeconds, 2), doorAfter = vault.Injected ? DoorOnLineAfter() : null,   // RC170d
-            culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(Bot)   // RC170b: did ABC try to cull this bot
+            culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(Bot),   // RC170b: did ABC try to cull this bot
+            start = StartTrace()   // RC172a2
+        };
+
+        /// <summary>RC172a2: the room behind the raw start, the lead-in it allowed, and the standing start's turn.</summary>
+        private object StartTrace() => new
+        {
+            room = float.IsNaN(vault.RoomBehind) ? -1 : Math.Round(vault.RoomBehind, 2), leadIn = Math.Round(vault.LeadInLength, 2),
+            standing = vault.Standing, turnSeconds = Math.Round(vault.TurnedSeconds, 2)
         };
     }
 }

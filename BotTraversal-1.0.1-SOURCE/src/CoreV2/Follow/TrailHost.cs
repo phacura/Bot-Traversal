@@ -115,7 +115,12 @@ namespace BotTraversal.CoreV2.Follow
             int cap = TrailPolicy.CursorCap(Episodes, f.Cursor, leaderSeq);
             f.Cursor = TrailPolicy.AdvanceCursor(Points, f.Cursor, V(body), cap);
             int oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
+            // RC172a2: an owed step whose entry is off the NavMesh starts from the head of its chain (the box's first Climb)
+            int head = oi >= 0 ? TrailPolicy.ChainHead(Episodes, oi, EntryOffNavMesh) : -1;
             TrailEpisode owed = oi >= 0 ? Episodes[oi] : null;
+            int headOf = -1;
+            if (head >= 0 && head != oi) { headOf = owed.EpisodeId; owed = Episodes[head]; }
+            Vector3 target = LeaderTarget(lp, out bool standIn);
             bool plainComplete = false;
             float plainLength = float.PositiveInfinity, trailLength = 0f;
             TraversalEdge edge = null;
@@ -125,7 +130,15 @@ namespace BotTraversal.CoreV2.Follow
                 Plain(body, lp, out plainComplete, out plainLength);
                 trailLength = TrailFrom(body, f.Cursor, leaderSeq, lp);
                 if (!TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength))
+                {
                     edge = Resolve(bot, f, owed, null, out source, out refused);
+                    if (edge == null && headOf >= 0)
+                    {
+                        // the head cannot be crossed: the owed step itself (staged as before), else chase
+                        owed = Episodes[oi]; headOf = -1;
+                        edge = Resolve(bot, f, owed, null, out source, out refused);
+                    }
+                }
             }
             var input = new TrailInput
             {
@@ -147,7 +160,8 @@ namespace BotTraversal.CoreV2.Follow
                         episode = owed.EpisodeId, legacyEdge = owed.EdgeId, chainId = owed.ChainId, kind = owed.Kind, edgeId = edge.Id, source,
                         cls = edge.Class.ToString(), crouch = edge.Crouch, demoAge = Math.Round(now - owed.At, 2), cursor = f.Cursor, leaderSeq,
                         start = owed.StartSeq, end = owed.EndSeq, staging = Vec(edge.StagingIn), settle = Vec(edge.SettleOut),
-                        plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) }, fromAgent
+                        plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) }, fromAgent,
+                        headOf = headOf >= 0 ? (int?)headOf : null   // RC172a2: started from the head of the owed step's chain
                     });
                     break;
                 case TrailAction.Skip:
@@ -161,14 +175,14 @@ namespace BotTraversal.CoreV2.Follow
                         owedAfter = CountOwed(leaderSeq, leaderSeq)
                     });
                     f.Cursor = Math.Max(f.Cursor, leaderSeq);   // the owed stretch is retired: the plain NavMesh (Skip) or the links (Chase) take the bot on
-                    order = LeaderOrder(body, lp, d.Action == TrailAction.Skip ? "skipped" : "chase");
+                    order = LeaderOrder(body, target, d.Action == TrailAction.Skip ? "skipped" : "chase", standIn);
                     break;
                 case TrailAction.StopNearLeader:
                     Stops++;
                     order = new TrailOrder { Kind = TrailOrderKind.Stop, Reason = d.Reason };
                     break;
                 case TrailAction.FollowLeader:
-                    order = LeaderOrder(body, lp, d.Reason);
+                    order = LeaderOrder(body, target, d.Reason, standIn);
                     break;
             }
             if (order.Kind == TrailOrderKind.Leader) Follows++;
@@ -179,16 +193,19 @@ namespace BotTraversal.CoreV2.Follow
                 Runtime.WriteDiagnosticsV2Event("v2.trail.decision", bot, new
                 {
                     action = d.Action.ToString(), reason = d.Reason, order = order.Kind.ToString(), cursor = f.Cursor, leaderSeq,
-                    owed = owed?.EpisodeId, kind = owed?.Kind, refused, leader = Round(input.LeaderPlanar), leaderDy = Round(input.LeaderDy), fromAgent
+                    owed = owed?.EpisodeId, kind = owed?.Kind, refused, leader = Round(input.LeaderPlanar), leaderDy = Round(input.LeaderDy), fromAgent,
+                    standIn = standIn ? Vec(V(target)) : null   // RC172a2: the player off the NavMesh: walk to the last breadcrumb on it
                 });
             }
             return order;
         }
 
-        private static TrailOrder LeaderOrder(Vector3 body, Vector3 leader, string reason)
+        private static TrailOrder LeaderOrder(Vector3 body, Vector3 leader, string reason, bool standIn = false)
         {
-            if (Planar(body, leader) <= TrailPolicy.StopNearLeaderMetres && Mathf.Abs(leader.y - body.y) <= TrailPolicy.StopNearLeaderVertical)
-                return new TrailOrder { Kind = TrailOrderKind.Stop, Reason = reason };
+            // RC172a2: at the stand-in point (the player off the NavMesh) the follower waits there
+            if (standIn ? TrailPolicy.Arrived(Planar(body, leader), leader.y - body.y)
+                        : Planar(body, leader) <= TrailPolicy.StopNearLeaderMetres && Mathf.Abs(leader.y - body.y) <= TrailPolicy.StopNearLeaderVertical)
+                return new TrailOrder { Kind = TrailOrderKind.Stop, Reason = standIn ? reason + ":standIn" : reason };
             if (!NavMesh.SamplePosition(leader, out NavMeshHit hit, 2.5f, NavMesh.AllAreas))
                 return new TrailOrder { Kind = TrailOrderKind.None, Reason = "leaderOffNavMesh" };
             return new TrailOrder { Kind = TrailOrderKind.Leader, Target = hit.position, Reason = reason };
@@ -350,6 +367,7 @@ namespace BotTraversal.CoreV2.Follow
                 TrailPoint p = Points[i];
                 if (p.Seq > ep.StartSeq) continue;
                 if (Planar(PrivateLinkPublisher.U(p.Pos), entry) > 4f) break;
+                if (Mathf.Abs(p.Pos.Y - entry.y) > TrailPolicy.ReachVertical) continue;   // RC172a2: not from the ground below a raised entry
                 if (p.OnNavMesh && p.Grounded && NavMesh.SamplePosition(PrivateLinkPublisher.U(p.Pos), out NavMeshHit hit, 0.6f, NavMesh.AllAreas)) return hit.position;
             }
             return null;   // PrepareTrail: an entry on the NavMesh stands behind it; off it, refused
@@ -375,12 +393,34 @@ namespace BotTraversal.CoreV2.Follow
 
         // ---------------- measures ----------------
 
+        /// <summary>RC172a2: an entry off the plain NavMesh (on a box, a van's floor).</summary>
+        private static bool EntryOffNavMesh(TrailEpisode e)
+        {
+            Vector3 entry = PrivateLinkPublisher.U(e.Entry);
+            return !(NavMesh.SamplePosition(entry, out NavMeshHit hit, 0.6f, PlainAreas) && Mathf.Abs(hit.position.y - entry.y) <= TrailPolicy.LeaderOnNavMeshVertical
+                     && Planar(hit.position, entry) <= 0.5f);
+        }
+
+        /// <summary>RC172a2: the player on the plain NavMesh, or the newest breadcrumb on it (the player on a box, in the van).</summary>
+        private static Vector3 LeaderTarget(Vector3 lp, out bool standIn)
+        {
+            standIn = false;
+            if (NavMesh.SamplePosition(lp, out NavMeshHit hit, 0.6f, PlainAreas) && Mathf.Abs(hit.position.y - lp.y) <= TrailPolicy.LeaderOnNavMeshVertical) return lp;
+            int i = TrailPolicy.LeaderStandIn(Points);
+            if (i < 0) return lp;
+            Vector3 p = PrivateLinkPublisher.U(Points[i].Pos);
+            if (NavMesh.SamplePosition(p, out NavMeshHit at, 0.6f, PlainAreas)) p = at.position;
+            standIn = true;
+            return p;
+        }
+
         private static void Plain(Vector3 from, Vector3 to, out bool complete, out float length)
         {
             complete = false; length = float.PositiveInfinity;
             try
             {
                 if (!NavMesh.SamplePosition(from, out NavMeshHit a, 1.5f, PlainAreas) || !NavMesh.SamplePosition(to, out NavMeshHit b, 2.5f, PlainAreas)) return;
+                if (!TrailPolicy.Reaches(Planar(b.position, to), b.position.y - to.y)) return;   // RC172a2: the target snapped elsewhere
                 using (NavQueryObserver.Scope(0))
                 {
                     if (!NavMesh.CalculatePath(a.position, b.position, PlainAreas, PlainPath) || PlainPath.status != NavMeshPathStatus.PathComplete) return;
