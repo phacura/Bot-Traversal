@@ -421,7 +421,9 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     Check(Regex.IsMatch(leak, @"else global::BotTraversal\.CoreV2\.Agent\.AgentHost\.ResetAll\(reason\);") &&
           Regex.IsMatch(leak, @"return;\s*\}\s*PrivateLinkPublisher\.DisableForRaid\(reason\);\s*phase = Phase\.Off;"),
         "every other leak still resets all agents and revokes every link for the raid");
-    Check(leak.Contains("action = testRun ? \"endTestRun\" : \"disableAllLinksForRaid\""), "link.leak records which action was taken");
+    // RC172b2 migration: a Core v2 PIT follower's leak is bound to that follower (endFollowerRoute)
+    // (was: "action = testRun ? \"endTestRun\" : \"disableAllLinksForRaid\"")
+    Check(leak.Contains("action = testRun ? \"endTestRun\" : v2Follower ? \"endFollowerRoute\" : \"disableAllLinksForRaid\""), "link.leak records which action was taken");
     Check(BotTraversal.CoreV2.Host.CoreV2Host.TestRunLeakLimit >= 1 && BotTraversal.CoreV2.Host.CoreV2Host.TestRunLeakLimit <= 10 &&
           v2host.Contains("AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0;"),
         "the limit is small and resets each raid");
@@ -429,7 +431,9 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     // links bound to the target run
     string visible = Body(host, "internal static int VisibleAreas(BotOwner bot, bool orbitDriven)");
     // RC172b migration: or inside a Core v2 PIT follower's BT route (was: "if (!TestBotTargets.Holds(bot)) return 0;")
-    Check(visible.Contains("if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot)) return 0;"), "a test bot sees the Walk links only inside its own F12 target run");
+    // RC172b2 migration: PitTrailDriver.LinksBound (the BT route also while issued, or the follower's own fight moves)
+    // (was: "... !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot)) return 0;")
+    Check(visible.Contains("if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.LinksBound(bot)) return 0;"), "a test bot sees the Walk links only inside its own F12 target run");
     string holds = Body(targets, "internal static bool Holds(BotOwner bot)");
     Check(holds.Contains("if (id == issuingId) return true;") && holds.Contains("if (!GuardsRun(id)) return false;") && holds.Contains("if (kv.Key == id) return false;"),
         "the run holds the links while issued, while running (not ORBIT) and not once it was ended");

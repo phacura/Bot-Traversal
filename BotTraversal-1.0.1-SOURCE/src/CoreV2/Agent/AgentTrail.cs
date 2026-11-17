@@ -41,6 +41,7 @@ namespace BotTraversal.CoreV2.Agent
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
             destination = null; attempts = 0; trigger = "trail"; executeStartedAt = -1f; detourAfterApproach = false;
             crossingStartedAt = now;
+            trackingStillSince = -1f;   // RC172b2
             Enter(AgentState.Tracking, now, Planar(Bot.Position, staging));
             AgentHost.TrailAssigned++;
             Runtime.WriteDiagnosticsV2Event("v2.agent.trail", Bot, new

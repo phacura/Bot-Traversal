@@ -59,7 +59,7 @@ namespace BotTraversal.CoreV2.Host
             PrivateLinkPublisher.ResetRaid();
             PhysicalTracks.Clear();
             ResetShadowStats();
-            AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0;
+            AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0; FollowerLeaks = 0;   // RC172b2
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
             LearningAudit.ResetRaid(mapId, Time.time);   // RC171d: audit the legacy records 3 s in (runs with Core v2 off too)
             agentsReported = false;
@@ -435,6 +435,14 @@ namespace BotTraversal.CoreV2.Host
         internal const int TestRunLeakLimit = 5;
         internal static int TestRunLeaks;
 
+        /// <summary>
+        /// RC172b2 (raid 20261117-150620: a Core v2 follower's own chase counted as a leak, every link was off for the rest of
+        /// the raid and the player's Scav test bots read "links off"): a Core v2 PIT follower's leak is bound to that follower,
+        /// as RC168e binds a test bot's to its run - its route ends, its links cool for a minute, the raid's links stay on.
+        /// </summary>
+        internal const int FollowerLeakLimit = 5;
+        internal static int FollowerLeaks;
+
         private static void Leak(string source, BotOwner bot, int edgeId, object detail)
         {
             string reason = "leak:" + source;
@@ -443,11 +451,19 @@ namespace BotTraversal.CoreV2.Host
             // or a test bot past the limit, still revokes every link for the raid.
             bool testRun = bot != null && global::BotTraversal.CoreV2.TestTools.TestBotRoster.IsTest(bot) &&
                            !BossPlayers.IsFollower(bot) && TestRunLeaks < TestRunLeakLimit;
+            bool v2Follower = !testRun && bot != null && FollowerOwnership.IsV2(bot) &&
+                              global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tracks(bot) && FollowerLeaks < FollowerLeakLimit;   // RC172b2
             if (testRun)
             {
                 TestRunLeaks++;
                 global::BotTraversal.CoreV2.Agent.AgentHost.EndFor(bot, reason);
                 global::BotTraversal.CoreV2.TestTools.TestBotTargets.End(bot.ProfileId, reason);
+            }
+            else if (v2Follower)
+            {
+                FollowerLeaks++;
+                global::BotTraversal.CoreV2.Agent.AgentHost.EndFor(bot, reason);
+                global::BotTraversal.CoreV2.Follow.PitTrailDriver.NoteLeak(bot, reason);
             }
             else global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168
             PrivateLinkPublisher.TryGetEdge(edgeId, out var e);
@@ -455,8 +471,10 @@ namespace BotTraversal.CoreV2.Host
             {
                 source, edgeId, kind = e?.Kind.ToString(), role = bot?.Profile?.Info?.Settings?.Role.ToString(),
                 isFollower = bot != null && BossPlayers.IsPitFollower(bot), coreV2Follower = bot != null && FollowerOwnership.IsV2(bot), detail,
-                action = testRun ? "endTestRun" : "disableAllLinksForRaid", testRunLeaks = TestRunLeaks, testRunLeakLimit = TestRunLeakLimit
+                action = testRun ? "endTestRun" : v2Follower ? "endFollowerRoute" : "disableAllLinksForRaid", testRunLeaks = TestRunLeaks, testRunLeakLimit = TestRunLeakLimit,
+                followerLeaks = FollowerLeaks, followerLeakLimit = FollowerLeakLimit   // RC172b2
             });
+            if (v2Follower) return;   // RC172b2: the links stay on
             if (testRun)
             {
                 global::BotTraversal.CoreV2.TestTools.TestToolsHost.Notify("Link leak by test bot (#" + edgeId + " " + e?.Kind +

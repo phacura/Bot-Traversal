@@ -55,6 +55,16 @@ namespace BotTraversal.CoreV2.Topology
             return new ScopeToken(true);
         }
 
+        /// <summary>RC172b2: a scope opened in a Harmony prefix and closed in its finalizer (PitOwnPathScope). False: not opened.</summary>
+        internal static bool PushScope(int visibleAreas)
+        {
+            if (scopeDepth >= scopeStack.Length) return false;
+            scopeStack[scopeDepth++] = visibleAreas;
+            return true;
+        }
+
+        internal static void PopScope() { if (scopeDepth > 0) scopeDepth--; }
+
         private static int CurrentVisible => scopeDepth > 0 ? scopeStack[scopeDepth - 1] : 0;
         private static int callerSamplesThisFlush;
         internal static readonly Dictionary<string, int> CallerSamples = new Dictionary<string, int>(StringComparer.Ordinal);

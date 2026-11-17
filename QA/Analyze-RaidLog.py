@@ -261,6 +261,7 @@ def analyze(parts, source):
     rc171i_section(events, w, out)   # RC171i: legacy follower crouch hold, Climb commitment alias (every raid)
     rc172a_section(events, w, out)   # RC172a: trail-first following, follow rate per demonstration (every raid)
     rc172b_section(events, w, out)   # RC172b: PIT followers on Core v2, mixed-mode comparison (raids with v2.owner)
+    rc172b2_section(events, w, out)  # RC172b2: follower leaks, hand-backs, fights, stalled steps (raids with a Core v2 follower)
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -1865,9 +1866,21 @@ def rc172b_section(events, w, out):
             p = e.get('payload') or {}
             owners[_bot_id(e)] = p.get('owner')
             mode = p.get('mode')
+    inferred = False
     if not owners:
-        return
-    res = {}
+        # RC172b2: RC172b lost the owner events of followers registered before the log opened (raids 20261117-144955 /
+        # -150620 had none). Core v2's followers are the ones its driver began; every other follower is the legacy core's.
+        for e in events:
+            if e.get('eventType') == 'v2.pit.begin':
+                owners[_bot_id(e)] = 'coreV2'
+                mode = (e.get('payload') or {}).get('mode') or mode
+        if not owners:
+            return
+        for e in events:
+            if e.get('eventType') == 'followerSnapshot' and _bot_id(e) and _bot_id(e) not in owners:
+                owners[_bot_id(e)] = 'legacy'
+        inferred = True
+    res = {'ownersInferred': inferred}
     w('')
     w('## RC172b PIT followers on Core v2')
     names = {}
@@ -1878,7 +1891,8 @@ def rc172b_section(events, w, out):
     conflicts = [e for e in events if e.get('eventType') == 'v2.owner.conflict']
     for e in conflicts:
         owners[_bot_id(e)] = 'legacy(handedBack)'
-    w('- Mode %s; owners: %s; conflicts %d%s' % (mode, ', '.join('%s %s' % (names.get(k, k[:6]), v) for k, v in owners.items()),
+    w('- Mode %s; owners%s: %s; conflicts %d%s' % (mode, ' (inferred: no v2.owner in this log)' if inferred else '',
+      ', '.join('%s %s' % (names.get(k, k[:6]), v) for k, v in owners.items()),
       len(conflicts), ' **(acceptance: 0)**' if conflicts else ''))
     v2ids = {k for k, v in owners.items() if v == 'coreV2'}
     # BT routes and holds
@@ -1965,6 +1979,87 @@ def rc172b_section(events, w, out):
                 'watchdog': {'%s/%s' % k: v for k, v in watch.items()}, 'stillWhileLeaderWalks': {k: v for k, v in still.items()},
                 'legacyOccupied': last.get('legacyOccupied', 0), 'queueStalls': stalled})
     out['rc172b'] = res
+
+
+def rc172b2_section(events, w, out):
+    """RC172b2 (raid 20261117-150620 and the player's request): a Core v2 follower's leaks bound to it, BT routes handed back
+    (fresh route / stop), trail steps walked to a staging point the mover stopped short of, the trail in a fight and the
+    follower's own fight moves over the links, chases where the plain NavMesh does not reach the player, owners switched by
+    an F12 change in the raid, steps the agent refused, agents running with the links off, snap-backs and look-backs."""
+    begins = [e for e in events if e.get('eventType') == 'v2.pit.begin']
+    if not begins:
+        return
+    names = {}
+    for e in events:
+        b = e.get('bot')
+        if isinstance(b, dict) and b.get('profileId'):
+            names[b['profileId']] = b.get('nickname')
+    v2ids = {_bot_id(e) for e in begins}
+    w('')
+    w('## RC172b2 Core v2 followers: leaks, hand-backs, fights')
+    res = {}
+    leaks = [e for e in events if e.get('eventType') == 'link.leak']
+    actions = collections.Counter((e.get('payload') or {}).get('action', 'disableAllLinksForRaid') for e in leaks)
+    v2leaks = [e for e in leaks if _bot_id(e) in v2ids]
+    off = actions.get('disableAllLinksForRaid', 0)
+    w('- Leaks %d (%s); by Core v2 followers %d; links revoked for the raid %d%s' % (
+        len(leaks), ', '.join('%s %d' % kv for kv in actions.most_common()) or 'none', len(v2leaks), off,
+        ' **(acceptance: 0)**' if off else ''))
+    hb = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.pit.handback']
+    modes = collections.Counter(p.get('mode') for p in hb)
+    hb_why = collections.Counter('%s/%s' % (str(p.get('why')).split(':')[0], p.get('mode')) for p in hb)
+    failed = collections.Counter(str(p.get('status')) for p in hb if p.get('mode') == 'Stop' and p.get('status'))
+    w('- Hand-backs %d (%s); by why/mode: %s; route not possible: %s' % (
+        len(hb), ', '.join('%s %d' % kv for kv in modes.most_common()) or 'none',
+        ', '.join('%s %d' % kv for kv in hb_why.most_common(8)) or 'none', ', '.join('%s %d' % kv for kv in failed.most_common(5)) or 'none'))
+    adm = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.admitted' and (e.get('payload') or {}).get('reason') == 'moverStoppedShort']
+    tto = sum(1 for e in events if e.get('eventType') == 'v2.trail.result' and 'trackingTimeout' in str((e.get('payload') or {}).get('reason')) and _bot_id(e) in v2ids)
+    w('- Stalled trail steps walked to their staging point %d; Tracking timeouts of Core v2 followers %d' % (len(adm), tto))
+    # fights
+    spells = collections.Counter()
+    in_fight = {}
+    routes_fight = collections.Counter()
+    cross_fight = collections.Counter()
+    for e in events:
+        t = e.get('eventType')
+        bid = _bot_id(e)
+        p = e.get('payload') or {}
+        if t == 'v2.pit.combat':
+            if p.get('phase') == 'end':
+                in_fight.pop(bid, None)
+            else:
+                if p.get('phase') == 'start':
+                    spells[p.get('reason')] += 1
+                in_fight[bid] = p.get('reason')
+        elif t == 'v2.pit.route' and in_fight.get(bid):
+            routes_fight[p.get('kind')] += 1
+        elif t == 'v2.agent.crossing' and in_fight.get(bid):
+            cross_fight['planned' if p.get('planned') else 'ownPath'] += 1
+        elif t == 'v2.trail.result' and in_fight.get(bid):
+            cross_fight['trail:' + str(p.get('outcome'))] += 1
+    last = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.pit.summary'), {})
+    w('- Fights %d (%s); BT routes in a fight %s; crossings / trail results in a fight %s; own fight moves over the links %s' % (
+        sum(spells.values()), ', '.join('%s %d' % kv for kv in spells.most_common()) or 'none',
+        ', '.join('%s %d' % kv for kv in routes_fight.most_common()) or '0',
+        ', '.join('%s %d' % kv for kv in cross_fight.most_common()) or '0', last.get('ownPathScopes', 0)))
+    partial = sum(1 for e in events if e.get('eventType') == 'v2.trail.chase' and (e.get('payload') or {}).get('reason') == 'plainPartial')
+    switches = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.owner' and (e.get('payload') or {}).get('reason') == 'settingChanged']
+    agent_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary'), {})
+    lo = agent_sum.get('linksOff') or {}
+    w('- Chases with no plain way to the player %d; owner switches in the raid %d (%s); steps the agent refused %s; agent ticks with the links off %s (resets %s)' % (
+        partial, len(switches), ', '.join('%s->%s' % (s.get('from'), s.get('owner')) for s in switches[:4]) or 'none',
+        last.get('assignRefusals', 0), lo.get('ticks', 0), lo.get('resets', 0)))
+    snaps = collections.Counter(names.get(_bot_id(e)) for e in events if e.get('eventType') == 'v2.agent.snapBack' and _bot_id(e) in v2ids)
+    looks = collections.Counter(names.get(_bot_id(e)) for e in events if e.get('eventType') == 'v2.agent.lookBack' and _bot_id(e) in v2ids)
+    w('- Snap-backs per follower %s; look-backs %s' % (
+        ', '.join('%s %d' % kv for kv in snaps.most_common()) or '0', ', '.join('%s %d' % kv for kv in looks.most_common()) or '0'))
+    res.update({'leaks': len(leaks), 'leakActions': dict(actions), 'followerLeaks': len(v2leaks), 'linksRevoked': off,
+                'handBacks': dict(modes), 'handBackWhy': dict(hb_why), 'stalledStepsWalked': len(adm), 'trackingTimeouts': tto,
+                'fights': dict(spells), 'routesInFight': dict(routes_fight), 'crossingsInFight': dict(cross_fight),
+                'ownPathScopes': last.get('ownPathScopes', 0), 'plainPartialChases': partial, 'ownerSwitches': len(switches),
+                'assignRefusals': last.get('assignRefusals', 0), 'agentTicksWithoutLinks': lo.get('ticks', 0),
+                'snapBacks': dict(snaps), 'lookBacks': dict(looks)})
+    out['rc172b2'] = res
 
 
 def _bot_id(e):

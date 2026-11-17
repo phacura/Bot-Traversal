@@ -57,6 +57,7 @@ namespace BotTraversal.CoreV2.Follow
         private static float nextSummaryAt;
 
         internal static int Decisions, Crosses, CrossesPublished, CrossesTemporary, Skips, Chases, Stops, Follows;
+        internal static int PlainChecks, PlainPartialChases;   // RC172b2
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
         internal static int Futiles, RouteCredits;   // RC172a3
         internal static readonly List<float> ChainGaps = new List<float>();
@@ -69,6 +70,7 @@ namespace BotTraversal.CoreV2.Follow
             Followers.Clear(); Points.Clear(); Episodes.Clear(); Temporary.Clear(); Refused.Clear();
             snapshotFrame = -1; laneIds = 0; nextSummaryAt = 0f;
             Decisions = Crosses = CrossesPublished = CrossesTemporary = Skips = Chases = Stops = Follows = 0;
+            PlainChecks = PlainPartialChases = 0;
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             Futiles = RouteCredits = 0;
             ChainGaps.Clear(); DemoLags.Clear();
@@ -133,13 +135,14 @@ namespace BotTraversal.CoreV2.Follow
             int headOf = -1;
             if (head >= 0 && head != oi) { headOf = owed.EpisodeId; owed = Episodes[head]; }
             Vector3 target = LeaderTarget(lp, out bool standIn);
-            bool plainComplete = false;
+            bool plainComplete = false, plainKnown = false;
             float plainLength = float.PositiveInfinity, trailLength = 0f;
             TraversalEdge edge = null;
             string refused = null, source = null;
             if (owed != null && !busy)
             {
                 Plain(body, lp, out plainComplete, out plainLength);
+                plainKnown = true;
                 trailLength = TrailFrom(body, f.Cursor, leaderSeq, lp);
                 if (!TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength))
                 {
@@ -152,10 +155,17 @@ namespace BotTraversal.CoreV2.Follow
                     }
                 }
             }
+            // RC172b2: with nothing owed and the player beyond the stop distance, is there a plain way to the player at all?
+            if (owed == null && !busy && !plainKnown && !TrailPolicy.NearLeader(Planar(body, lp), lp.y - body.y))
+            {
+                Plain(body, lp, out plainComplete, out plainLength);
+                plainKnown = true;
+                PlainChecks++;
+            }
             var input = new TrailInput
             {
                 AgentBusy = busy, Suspended = Suspended(bot), HasOwed = owed != null, OwedUsable = edge != null,
-                PlainComplete = plainComplete, PlainLength = plainLength, TrailLength = trailLength,
+                PlainComplete = plainComplete, PlainKnown = plainKnown, PlainLength = plainLength, TrailLength = trailLength,
                 LeaderPlanar = Planar(body, lp), LeaderDy = lp.y - body.y
             };
             TrailDecision d = TrailPolicy.Decide(input);
@@ -179,10 +189,11 @@ namespace BotTraversal.CoreV2.Follow
                 case TrailAction.Skip:
                 case TrailAction.Chase:
                     if (d.Action == TrailAction.Skip) Skips++; else Chases++;
+                    if (owed == null) PlainPartialChases++;   // RC172b2: nothing owed, no plain way to the player
                     Runtime.WriteDiagnosticsV2Event(d.Action == TrailAction.Skip ? "v2.trail.skip" : "v2.trail.chase", bot, new
                     {
-                        episode = owed.EpisodeId, legacyEdge = owed.EdgeId, kind = owed.Kind, reason = d.Action == TrailAction.Skip ? d.Reason : refused,
-                        demoAge = Math.Round(now - owed.At, 2), cursorFrom = f.Cursor, cursorTo = leaderSeq,
+                        episode = owed?.EpisodeId, legacyEdge = owed?.EdgeId, kind = owed?.Kind, reason = d.Action == TrailAction.Skip ? d.Reason : refused ?? d.Reason,
+                        demoAge = owed != null ? Math.Round(now - owed.At, 2) : (double?)null, cursorFrom = f.Cursor, cursorTo = leaderSeq,
                         plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) },
                         owedAfter = CountOwed(leaderSeq, leaderSeq)
                     });
@@ -518,9 +529,10 @@ namespace BotTraversal.CoreV2.Follow
             return n;
         }
 
+        /// <summary>RC172b2: only a dead follower stops its trail (combat no longer does: the player's request, raid 20261117-150620).</summary>
         private static bool Suspended(BotOwner bot)
         {
-            try { return bot.IsDead || (bot.Memory != null && bot.Memory.HaveEnemy); } catch { return false; }
+            try { return bot.IsDead; } catch { return false; }
         }
 
         /// <summary>v2.trail.summary every 60 s while a follow run exists.</summary>
@@ -532,7 +544,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 followers = Followers.Count, decisions = Decisions,
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
-                skips = Skips, chases = Chases, stops = Stops, follows = Follows,
+                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases,
                 results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },

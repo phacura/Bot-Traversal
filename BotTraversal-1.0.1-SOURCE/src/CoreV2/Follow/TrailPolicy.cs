@@ -32,6 +32,7 @@ namespace BotTraversal.CoreV2.Follow
         public bool AgentBusy, Suspended;
         public bool HasOwed, OwedUsable;
         public bool PlainComplete;
+        public bool PlainKnown;   // RC172b2: the plain path to the leader was measured (also with nothing owed)
         public float PlainLength, TrailLength;
         public float LeaderPlanar, LeaderDy;
     }
@@ -170,7 +171,30 @@ namespace BotTraversal.CoreV2.Follow
             }
             if (Finite(i.LeaderPlanar) && i.LeaderPlanar <= StopNearLeaderMetres && Math.Abs(i.LeaderDy) <= StopNearLeaderVertical)
                 return D(TrailAction.StopNearLeader, "nearLeader");
+            // RC172b2 (raid 20261117-150620: 10 of 15 teleports had nothing owed and only a partial plain path to the player):
+            // the plain NavMesh does not reach the player, so PIT's own follow cannot either - the links take the bot on
+            if (i.PlainKnown && !i.PlainComplete) return D(TrailAction.Chase, "plainPartial");
             return D(TrailAction.FollowLeader, "leaderAway");
+        }
+
+        /// <summary>
+        /// RC172b2: the point <paramref name="metres"/> before the end of a corner path (the hand-back route stops short of
+        /// the player, as PIT's formation does). The start corner when the path is shorter; null without corners.
+        /// </summary>
+        internal static V3? PointBeforeEnd(IList<V3> corners, float metres)
+        {
+            if (corners == null || corners.Count == 0) return null;
+            if (corners.Count == 1 || !Finite(metres) || metres <= 0f) return corners[corners.Count - 1];
+            float left = metres;
+            for (int i = corners.Count - 1; i > 0; i--)
+            {
+                V3 b = corners[i], a = corners[i - 1];
+                V3 d = a - b;
+                float len = (float)Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z);
+                if (len >= left && len > 1e-4f) return b + d * (left / len);
+                left -= len;
+            }
+            return corners[0];
         }
 
         /// <summary>
@@ -296,6 +320,9 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>A follower at its walk target (within 1.5 m, 1 m height) waits there; it is not stuck.</summary>
+        /// <summary>RC172b2: within the stop distance of the leader (no plain-path check needed there).</summary>
+        internal static bool NearLeader(float planar, float dy) => Finite(planar) && Finite(dy) && planar <= StopNearLeaderMetres && Math.Abs(dy) <= StopNearLeaderVertical;
+
         internal static bool Arrived(float planar, float dy) => Finite(planar) && Finite(dy) && planar <= ArrivedMetres && Math.Abs(dy) <= ArrivedVertical;
 
         // ---------------- RC172a3: demonstrations that went nowhere, crossings the route made (raid 20261117-125731) ----------------

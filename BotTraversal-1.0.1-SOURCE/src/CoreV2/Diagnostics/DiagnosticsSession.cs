@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC172b-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC172b.SPT416";
+        internal const string ReleaseMarker = "V2-RC172b2-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC172b2.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -91,6 +91,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                         collisionYield = BotTraversalPlugin.CollisionYield?.Value.ToString(),
                         collisionYieldDistance = BotTraversalPlugin.CollisionYieldDistance?.Value,
                         privateNavMeshLinks = BotTraversalPlugin.PrivateNavMeshLinks?.Value,
+                        pitFollowersCore = BotTraversalPlugin.PitFollowersCore?.Value.ToString(),   // RC172b2
                         blackBoxHz = 20,
                         stallWindowSeconds = new[] { -4, 2 }
                     },

@@ -49,6 +49,7 @@ namespace BotTraversal.CoreV2.TestTools
             lateHarmony = harmony;
             Core.Logger.Instance?.LogInfo("[BT][TestTools] test bot hostility guards: memory=" + MemoryGuardInstalled + " pitMakeEnemy=" + PitGuardInstalled + " (PIT " + (makeEnemy != null ? "present" : "absent") + ")");
             TestBotMotionGuard.Install(harmony);
+            global::BotTraversal.CoreV2.Follow.PitOwnPathScope.Install(harmony);   // RC172b2: a follower's own moves in a fight may use the links
         }
 
         internal static bool OrbitExclusionInstalled, AbpsDespawnGuardInstalled;

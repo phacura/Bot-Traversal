@@ -1,4 +1,5 @@
 #nullable disable
+using System;
 
 namespace BotTraversal.CoreV2.Follow
 {
@@ -18,10 +19,17 @@ namespace BotTraversal.CoreV2.Follow
         public string CommandName;
     }
 
+    /// <summary>RC172b2: what BT does with a Core v2 follower's mover when its route ends.</summary>
+    internal enum HandBackMode { None, Stop, Route }
+
     /// <summary>
-    /// RC172b (docs/CoreV2-RC172-DesignReview_zh-TW.md 3.4): when BT must not route a Core v2 PIT follower. In combat,
-    /// healing, under a PIT command (Hold, go to a point, loot), with busy hands or an EFT animation: no new BT route; a
-    /// crossing already in its corridor is finished (the agent's FinishOnly, as for F12 test bots). Pure.
+    /// RC172b (docs/CoreV2-RC172-DesignReview_zh-TW.md 3.4): when BT must not route a Core v2 PIT follower. Healing, a PIT
+    /// command (Hold, go to a point, loot), busy hands or an EFT animation: no new BT route; a crossing already in its
+    /// corridor is finished (the agent's FinishOnly, as for F12 test bots). Pure.
+    /// RC172b2 (raid 20261117-150620, the player's request): combat is no longer a hold. Under fire, with an enemy, a grenade
+    /// or a survival threat the follower still follows the player's trail over a crossing (the player hides behind a van:
+    /// the teammates come along), and its own combat moves may run over the links too (<see cref="OwnPathLinks"/>).
+    /// Combat still keeps the moving-leader chase off and exempts the eight-second guarantee (the fight moves the bot).
     /// </summary>
     internal static class PitFollowerPolicy
     {
@@ -32,10 +40,6 @@ namespace BotTraversal.CoreV2.Follow
         internal static string HoldReason(in PitFollowerState s, bool agentBusy)
         {
             if (!s.Alive) return "dead";
-            if (s.Enemy) return "combat";
-            if (s.UnderFire) return "underFire";
-            if (s.Grenade) return "grenade";
-            if (s.SurvivalThreat) return "threat";
             if (s.Medical) return "medical";
             if (s.Command != 0) return "command:" + (string.IsNullOrEmpty(s.CommandName) ? s.Command.ToString() : s.CommandName);
             if (agentBusy) return null;
@@ -45,22 +49,84 @@ namespace BotTraversal.CoreV2.Follow
             return null;
         }
 
+        /// <summary>RC172b2: the follower is fighting (not a hold: its trail and crossings go on).</summary>
+        internal static string CombatReason(in PitFollowerState s)
+        {
+            if (!s.Alive) return null;
+            if (s.Enemy) return "combat";
+            if (s.UnderFire) return "underFire";
+            if (s.Grenade) return "grenade";
+            if (s.SurvivalThreat) return "threat";
+            return null;
+        }
+
+        /// <summary>
+        /// RC172b2: the follower's own moves (EFT's combat layers, a PIT command's walk) may plan over the links, and its agent
+        /// crosses them: in combat or under a PIT command, alive and not healing. Plain PIT following never does (the trail).
+        /// </summary>
+        internal static bool OwnPathLinks(in PitFollowerState s)
+            => s.Alive && !s.Medical && (CombatReason(s) != null || s.Command != 0);
+
         /// <summary>A hold ends the BT route (the agent finishes a corridor it is in, then hands the bot back to PIT).</summary>
         internal static bool EndsRoute(string holdReason) => holdReason != null;
 
         /// <summary>
-        /// RC160 moving-leader chase for a Core v2 follower: no hold, no BT route or agent, on the ground. Work ahead (an owed
-        /// demonstration, or a BT route) keeps PIT's direct chase off the entry, as RC161 does for the legacy core.
+        /// RC160 moving-leader chase for a Core v2 follower: no hold, not fighting, no BT route or agent, on the ground. Work
+        /// ahead (an owed demonstration, or a BT route) keeps PIT's direct chase off the entry, as RC161 does for the legacy core.
         /// </summary>
-        internal static bool MovingFollowEligible(string holdReason, bool btRoute, bool agentBusy, bool grounded)
-            => holdReason == null && !btRoute && !agentBusy && grounded;
+        internal static bool MovingFollowEligible(string holdReason, string combatReason, bool btRoute, bool agentBusy, bool grounded)
+            => holdReason == null && combatReason == null && !btRoute && !agentBusy && grounded;
 
-        /// <summary>The eight-second guarantee's exemption for a Core v2 follower (2 hard, 1 soft, 0 none).</summary>
-        internal static int LivenessExemption(string holdReason, bool agentBusy, bool agentWaits)
+        /// <summary>The eight-second guarantee's exemption for a Core v2 follower (2 hard, 1 soft, 0 none). Combat is hard.</summary>
+        internal static int LivenessExemption(string holdReason, string combatReason, bool agentBusy, bool agentWaits)
         {
-            if (holdReason != null) return 2;
+            if (holdReason != null || combatReason != null) return 2;
             if (agentBusy || agentWaits) return 1;
             return 0;
+        }
+
+        internal const float HandBackStopMetres = 4f;      // TrailPolicy.StopNearLeaderMetres less a step: near the player PIT's formation takes over
+        internal const float HandBackShortOfLeaderMetres = 2.5f;
+
+        /// <summary>
+        /// RC172b2 (raid 20261117-150620): when BT's route ends, the mover must not keep BT's old target. The mover kept the
+        /// staging route of the first van step after the agent crossed the whole chain; the bot walked back into the van,
+        /// BotMover snapped it to the staging side and it stood there until the watchdog teleported it (3 snap-backs). PIT
+        /// only re-paths on its own rhythm (a stop left the bot still for 46 s in that raid while the player walked on).
+        /// None: the bot is teleported or dead; Stop: a hold (PIT's command, healing), Core v2 giving the bot up (as before
+        /// RC172b2), the player within 4 m, or a fight (the fight's own moves follow at once; a route toward the player could
+        /// lead it into the open); Route: a fresh plain route to 2.5 m short of the player (PIT may replace it at once).
+        /// </summary>
+        internal static HandBackMode AfterRoute(string why, float leaderPlanar, bool combat)
+        {
+            string head = Head(why);
+            switch (head)
+            {
+                case "livenessTeleport":
+                case "teleport":
+                case "dead":
+                    return HandBackMode.None;
+                case "hold":
+                case "nearLeader":
+                case "stop":
+                case "off":
+                case "notOwned":
+                case "ownerConflict":
+                case "ownerChanged":
+                    return HandBackMode.Stop;
+            }
+            if (combat) return HandBackMode.Stop;
+            if (float.IsNaN(leaderPlanar) || float.IsInfinity(leaderPlanar)) return HandBackMode.Stop;
+            return leaderPlanar <= HandBackStopMetres ? HandBackMode.Stop : HandBackMode.Route;
+        }
+
+        internal static HandBackMode AfterRoute(string why, float leaderPlanar) => AfterRoute(why, leaderPlanar, false);
+
+        private static string Head(string reason)
+        {
+            if (string.IsNullOrEmpty(reason)) return string.Empty;
+            int c = reason.IndexOf(':');
+            return c > 0 ? reason.Substring(0, c) : reason;
         }
     }
 }

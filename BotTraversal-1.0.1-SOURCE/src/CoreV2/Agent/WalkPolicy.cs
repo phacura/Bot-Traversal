@@ -82,6 +82,17 @@ namespace BotTraversal.CoreV2.Agent
             return r < 0.9f ? 0.9f : r > 1.6f ? 1.6f : r;
         }
 
+        internal const float StoppedShortSeconds = 0.75f, StoppedShortMetres = 4f;
+
+        /// <summary>
+        /// RC172b2 (raid 20261117-150620): a trail step (planned by BT, not the mover's own route) whose mover stopped short of
+        /// the staging point is walked there by the agent. BotMover stood 1-1.8 m before the van's entry with no path (the
+        /// route ended there) and Tracking waited out its 11 s budget, then the trail failed the step and teleported the bot.
+        /// Only a planned step (a bot standing near a link its own route merely passes is not taken over), only on the same floor.
+        /// </summary>
+        internal static bool StoppedShort(bool planned, float stillSeconds, float distanceToStaging)
+            => planned && stillSeconds >= StoppedShortSeconds && !float.IsNaN(distanceToStaging) && distanceToStaging <= StoppedShortMetres;
+
         /// <summary>Staging is "reached" only on about the same floor.</summary>
         internal static float StagingDistance(float planar, float dy) => Math.Abs(dy) <= StagingMatchVertical ? planar : float.PositiveInfinity;
 

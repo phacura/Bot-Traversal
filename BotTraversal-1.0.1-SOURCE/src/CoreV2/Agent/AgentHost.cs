@@ -32,6 +32,9 @@ namespace BotTraversal.CoreV2.Agent
         private static readonly List<BotOwner> Roster = new List<BotOwner>();
         private static readonly List<string> Gone = new List<string>();
         private static float lastTickAt = -10f, nextSummaryAt;
+        private static float lastAgentTickAt = -10f;   // RC172b2: agents tick with the links off too (trail steps); the tick-gap reset reads this
+        private static bool linksWereOn;               // RC172b2: the links going off ends link-route work once, not every frame
+        internal static int TicksWithoutLinks, LinksOffResets, StoppedShortAdmissions;   // RC172b2
         private static bool ticking;
         private static string pendingReset;
 
@@ -75,8 +78,10 @@ namespace BotTraversal.CoreV2.Agent
         internal static int VisibleAreas(BotOwner bot, bool orbitDriven)
         {
             if (orbitDriven || !LinksLive || !CoreSelector.IsV2(bot)) return 0;
-            // RC168e: links are bound to the bot's own F12 target run; RC172b: or to a Core v2 PIT follower's BT chase route
-            if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot)) return 0;
+            // RC168e: links are bound to the bot's own F12 target run; RC172b: or to a Core v2 PIT follower's BT chase route.
+            // RC172b2: LinksBound - the BT route (also while it is being issued), or the follower's own moves in combat / under
+            // a PIT command; never while its links cool after a leak.
+            if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.LinksBound(bot)) return 0;
             int cooling = CrouchOffAreas;   // RC171h
             if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a))
             {
@@ -114,9 +119,14 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (bot == null || linkIds == null || linkIds.Count == 0) return false;
             int visible = VisibleAreas(bot, false);
-            if (visible == 0) return false;
+            float now = Time.time;
             foreach (int id in linkIds)
-                if (!PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e) || (visible & (1 << LinkRules.AreaOf(e.Class, e.Crouch))) == 0) return false;   // RC171h
+            {
+                // RC172b2: a link this bot's own agent is crossing (or just crossed) is its own, whatever it may see now: BotMover
+                // re-sets the old path at the hand-over (Relink) after BT's route was given back
+                if (CrossedByAgent(bot, id, now)) continue;
+                if (visible == 0 || !PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e) || (visible & (1 << LinkRules.AreaOf(e.Class, e.Crouch))) == 0) return false;   // RC171h
+            }
             return true;
         }
 
@@ -200,6 +210,17 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool IsBusy(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle;
 
+        /// <summary>RC172b2: this bot's agent works on a step of the leader's trail (planned by BT).</summary>
+        internal static bool OnTrailStep(BotOwner bot)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle && a.Planned;
+
+        /// <summary>
+        /// RC172b2: this bot's agent only watches a link on the bot's own route (Tracking, not a trail step). The bot's own
+        /// moves (a fight) may still replace that route: the agent then lets the link go (pathChanged).
+        /// </summary>
+        internal static bool TracksOwnPath(BotOwner bot)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State == AgentState.Tracking && !a.Planned;
+
         /// <summary>
         /// RC169h: the F12 link sweep starts every attempt fresh. This idle test bot's class cooldowns (a failure hides the
         /// class for 30 s) and the arbiter's ladder of the last attempt are cleared. False when the agent is not idle.
@@ -238,16 +259,26 @@ namespace BotTraversal.CoreV2.Agent
         {
             try
             {
-                if (CoreSelector.Scope == CoreScope.Off || PrivateLinkPublisher.Count == 0 || PrivateLinkPublisher.Disabled || NavQueryObserver.BtAreaMask == 0)
+                if (CoreSelector.Scope == CoreScope.Off)
                 {
                     // RC168b: no new crossings, but a bot in a corridor is walked to its end first (soft reset).
-                    if (Agents.Count > 0) { ResetAll(CoreSelector.Scope == CoreScope.Off ? "scopeOff" : "linksOff"); TickAgents(now, false); }
+                    if (Agents.Count > 0) { ResetAll("scopeOff"); TickAgents(now, false); }
                     MotionDriver.Tick();
-                    lastTickAt = -10f;
+                    lastTickAt = lastAgentTickAt = -10f;
+                    linksWereOn = false;
                     return;
                 }
-                if (now - lastTickAt > 0.5f && Agents.Count > 0) ResetAll("tickGap");
-                lastTickAt = now;
+                // RC172b2 (raid 20261117-150620): a leak revoked the links and every later trail step was refused - the agents
+                // stopped ticking, the follower was routed to the staging point every 1.2 s and teleported 8 s later, box after
+                // box. A trail step needs no NavMesh link (the agent walks the demonstration), so the agents keep running with
+                // the links off; only what rides on the links stops: their scan finds no link, VisibleAreas is 0 (LinksLive).
+                bool linksOn = PrivateLinkPublisher.Count > 0 && !PrivateLinkPublisher.Disabled && NavQueryObserver.BtAreaMask != 0;
+                if (linksWereOn && !linksOn && Agents.Count > 0) { LinksOffResets++; ResetAll("linksOff"); }
+                linksWereOn = linksOn;
+                if (now - lastAgentTickAt > 0.5f && Agents.Count > 0) ResetAll("tickGap");
+                lastAgentTickAt = now;
+                lastTickAt = linksOn ? now : -10f;
+                if (!linksOn) TicksWithoutLinks++;
                 TestBotRoster.Snapshot(Roster);
                 global::BotTraversal.CoreV2.Follow.PitTrailDriver.AddFollowers(Roster);   // RC172b: Core v2's PIT followers
                 foreach (BotOwner bot in Roster)
@@ -303,7 +334,7 @@ namespace BotTraversal.CoreV2.Agent
             {
                 Fault("[BT] Core v2 agents (detached): ", ex);
             }
-            lastTickAt = -10f;
+            lastTickAt = lastAgentTickAt = -10f;
         }
 
         private static void TickAgents(float now, bool live)
@@ -429,7 +460,9 @@ namespace BotTraversal.CoreV2.Agent
             FailureArbiter.Reset();
             WaitSpotPlanner.ResetRaid();
             RejoinLatencies.Clear();
-            lastTickAt = -10f;
+            lastTickAt = lastAgentTickAt = -10f;
+            linksWereOn = false;
+            TicksWithoutLinks = LinksOffResets = StoppedShortAdmissions = 0;   // RC172b2
             nextSummaryAt = 0f;
         }
 
@@ -467,7 +500,8 @@ namespace BotTraversal.CoreV2.Agent
                     bypasses = MotionDriver.PoseBypasses, crouchHidden = MotionDriver.CrouchHidden, guardPatches = PoseGuard.Patched
                 },
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
-                trail = new { assigned = TrailAssigned, chained = TrailChained },   // RC172a
+                trail = new { assigned = TrailAssigned, chained = TrailChained, stoppedShort = StoppedShortAdmissions },   // RC172a; RC172b2 stoppedShort
+                linksOff = new { ticks = TicksWithoutLinks, resets = LinksOffResets },   // RC172b2: agents running with the links off
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
                                   queuePathChanged = QueuePathChanged,
@@ -585,6 +619,8 @@ namespace BotTraversal.CoreV2.Agent
         private string strategiesTried;
 
         private float groundedSince = -1f, nextScanAt;
+        private float trackingStillSince = -1f;     // RC172b2: since when the Tracking body stands still (WalkPolicy.StoppedShort)
+        private const float StillSpeed = 0.25f;
         private AbstractBotPath lastScannedPath;
         private int lastScannedIndex = -2;
         private Vector3[] lastScannedCorners;   // RC170d: BotMover may reuse the path object for a new corner list
@@ -675,8 +711,12 @@ namespace BotTraversal.CoreV2.Agent
                     // #154 taken over 1.56 m away on the far side of a concrete fence, then walked into it head-on)
                     input.EntryLineBlocked = !pastStaging && input.DistanceToStaging <= input.TakeoverRadius && EntryLineBlocked();
                     if (input.EntryLineBlocked) NoteEntryLineBlocked(now);
+                    // RC172b2: a trail step's mover that stopped short of the staging point
+                    if (speed >= StillSpeed || trackingStillSince < 0f) trackingStillSince = speed >= StillSpeed ? -1f : now;
+                    input.MoverStoppedShort = !pastStaging && trackingStillSince >= 0f &&
+                        WalkPolicy.StoppedShort(Planned, now - trackingStillSince, input.DistanceToStaging);
                     if (input.HasCrossing && input.PathStillContainsCrossing)
-                        AdmitTracking(ref input, now, pastStaging || (input.DistanceToStaging <= input.TakeoverRadius && !input.EntryLineBlocked));
+                        AdmitTracking(ref input, now, pastStaging || input.MoverStoppedShort || (input.DistanceToStaging <= input.TakeoverRadius && !input.EntryLineBlocked));
                     break;
                 }
                 case AgentState.Queue:
@@ -814,12 +854,15 @@ namespace BotTraversal.CoreV2.Agent
             if (d.Next != State || d.Failure) Transition(d, now, speed);
         }
 
+        /// <summary>
+        /// RC172b2: only death suspends a crossing. Combat no longer does (the player's request after raid 20261117-150620:
+        /// teammates come along over a van while the player fights from behind it; a test bot's run crosses in a fight too).
+        /// </summary>
         private SuspendReason SuspendNow()
         {
             try
             {
                 if (Bot.IsDead) return SuspendReason.Dead;
-                if (Bot.Memory != null && Bot.Memory.HaveEnemy) return SuspendReason.Combat;
             }
             catch { }
             return SuspendReason.None;
@@ -888,6 +931,7 @@ namespace BotTraversal.CoreV2.Agent
             {
                 case AgentState.Tracking:
                     crossingStartedAt = now;
+                    trackingStillSince = -1f;   // RC172b2
                     Enter(AgentState.Tracking, now, Planar(Bot.Position, staging));
                     return;
                 case AgentState.Queue:
@@ -896,10 +940,13 @@ namespace BotTraversal.CoreV2.Agent
                 case AgentState.Approach:
                     // RC169: admitted from the line (the crossing is reserved for this bot).
                     if (!EnsureLease(now)) return;
+                    bool stoppedShort = from == AgentState.Tracking && d.Reason == "moverStoppedShort";   // RC172b2
+                    if (stoppedShort) AgentHost.StoppedShortAdmissions++;
                     EnterApproach(now, null, 0f);
                     Runtime.WriteDiagnosticsV2Event("v2.agent.admitted", Bot, new
                     {
-                        edgeId = EdgeId, kind = edge?.Kind.ToString(), waited = Math.Round(now - queueEnteredAt, 2),
+                        edgeId = EdgeId, kind = edge?.Kind.ToString(), reason = d.Reason, planned = Planned,   // RC172b2
+                        waited = stoppedShort ? 0.0 : Math.Round(now - queueEnteredAt, 2),
                         distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2),
                         route = RouteInfo(Bot.Position)   // RC169g: the NavMesh route back to the staging point
                     });
@@ -937,6 +984,7 @@ namespace BotTraversal.CoreV2.Agent
                     Runtime.WriteDiagnosticsV2Event("v2.agent.crossing", Bot, new
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), attempt = attempts, trigger = d.Reason,
+                        planned = Planned,   // RC172b2: a trail step (else the bot's own route: a fight, a chase)
                         distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), speed = Math.Round(speed, 2),
                         corridor = Math.Round(Length, 2), drop = edgeClass == EdgeClass.Drop ? Math.Round(staging.y - settle.y, 2) : 0,
                         sprinting = MotionDriver.IsSprinting(Bot),   // RC170
@@ -1022,7 +1070,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool Reissue()
         {
             if (TestBotTargets.Reissue(Bot)) return true;
-            if (global::BotTraversal.CoreV2.Follow.PitTrailDriver.Reissue(Bot)) return true;   // RC172b: the trail's next step, else PIT follows
+            if (global::BotTraversal.CoreV2.Follow.PitTrailDriver.Reissue(Bot, Planned)) return true;   // RC172b: the trail's next step, else PIT follows (RC172b2: a fresh route)
             if (!destination.HasValue) return false;
             try
             {

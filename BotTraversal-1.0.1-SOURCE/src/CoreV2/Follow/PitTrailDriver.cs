@@ -18,8 +18,14 @@ namespace BotTraversal.CoreV2.Follow
     /// RC172b (docs/CoreV2-RC172-DesignReview_zh-TW.md 3.2 - 3.4): Core v2's PIT followers follow the player's trail. PIT
     /// keeps following its own way; BT routes the follower only for a step of the trail (to its staging point, then the
     /// agent crosses) or a chase over the links, and while that BT route or the agent holds the bot, PIT's follow paths
-    /// are refused (TestBotMotionGuard). Combat, healing, a PIT command, busy hands: no BT route (PitFollowerPolicy).
+    /// are refused (TestBotMotionGuard). Healing, a PIT command, busy hands: no BT route (PitFollowerPolicy).
     /// The trail rules are RC172a's (TrailHost / TrailPolicy), the same as the F12 test bots' FollowPlayer mode.
+    /// RC172b2 (raid 20261117-150620, the player's request): a fight no longer stops the trail (the player hides behind a
+    /// van: the teammates come along), and the follower's own moves in a fight or under a PIT command may run over the links
+    /// (<see cref="OwnPathAreas"/>, PitOwnPathScope). The links are bound to the follower while a BT route is held or issued
+    /// (<see cref="LinksBound"/>): the chase was issued before its hold was set and its own route counted as a leak, which
+    /// turned the links off for the whole raid. When BT's route ends the mover is given a fresh plain route or stopped
+    /// (PitFollowerPolicy.AfterRoute), never left on BT's old target.
     /// </summary>
     internal static class PitTrailDriver
     {
@@ -34,10 +40,23 @@ namespace BotTraversal.CoreV2.Follow
             internal string PolicyHold;        // why BT holds off now (PitFollowerPolicy), or null
             internal float PolicySince;
             internal int Issues, Releases, Refused;
+            // RC172b2
+            internal bool Issuing;             // a BT route is being issued (the links are bound to it already)
+            internal bool OwnLinks;            // its own moves may run over the links (a fight, a PIT command)
+            internal float OwnLinksUntil;      // a path planned in the fight stays its own a little after it
+            internal string Combat;            // PitFollowerPolicy.CombatReason, or null
+            internal float CombatSince;
+            internal float LinksCoolUntil;     // after a leak: no links for this follower until then
+            internal string HandBackPending;   // BT's route ended while the agent held the bot: given back once it is idle
+            internal float LastHandBackAt = -1f;
+            internal int PendingTries;
         }
 
         internal const float StagingIdleSeconds = 1f;    // a staging walk the agent is not on (it took the step at once, or refused it)
         internal const float ChaseHoldSeconds = 12f;
+        internal const float LeakCoolSeconds = 60f;      // RC172b2: a follower's links after a leak
+        internal const int PendingAssignTries = 2;       // RC172b2: an agent that refuses a trail step twice: the step is abandoned
+        internal const float OwnLinksGraceSeconds = 5f;  // RC172b2: BotMover may re-set a fight's path after the fight
 
         private static readonly Dictionary<string, Run> Runs = new Dictionary<string, Run>(StringComparer.Ordinal);
         private static readonly List<string> Gone = new List<string>();
@@ -45,25 +64,58 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int Begun, Issues, StagingIssues, ChaseIssues, Releases, MoverStops, GuardRefused, PolicyHolds, RoutesEndedByHold;
         internal static int LivenessKicks, LivenessTeleports;
+        internal static int HandBacks, HandBackStops, HandBacksFailed, CombatRoutes, CombatSpells, FollowerLeaks, AssignRefusals, OwnPathScopes;   // RC172b2
         internal static readonly Dictionary<string, int> HoldReasons = new Dictionary<string, int>(StringComparer.Ordinal);
+        internal static readonly Dictionary<string, int> CombatReasons = new Dictionary<string, int>(StringComparer.Ordinal);   // RC172b2
+        private static readonly NavMeshPath HandBackPath = new NavMeshPath();
+        private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
 
         internal static bool Any => Runs.Count > 0;
 
         internal static void ResetRaid()
         {
-            Runs.Clear(); HoldReasons.Clear(); nextSummaryAt = 0f;
+            Runs.Clear(); HoldReasons.Clear(); CombatReasons.Clear(); nextSummaryAt = 0f;
             Begun = Issues = StagingIssues = ChaseIssues = Releases = MoverStops = GuardRefused = PolicyHolds = RoutesEndedByHold = 0;
             LivenessKicks = LivenessTeleports = 0;
+            HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
         }
 
         /// <summary>This Core v2 follower is driven here (its trail and BT route).</summary>
         internal static bool Tracks(BotOwner bot) => bot?.ProfileId != null && Runs.Count > 0 && Runs.ContainsKey(bot.ProfileId);
 
-        /// <summary>A BT route holds this follower (a trail step's staging walk, or a chase over the links).</summary>
-        internal static bool Holds(BotOwner bot) => bot?.ProfileId != null && Runs.Count > 0 && Runs.TryGetValue(bot.ProfileId, out Run r) && r.Hold != null;
+        /// <summary>A BT route holds this follower (a trail step's staging walk, or a chase over the links; RC172b2: or is being issued).</summary>
+        internal static bool Holds(BotOwner bot) => bot?.ProfileId != null && Runs.Count > 0 && Runs.TryGetValue(bot.ProfileId, out Run r) && (r.Hold != null || r.Issuing);
 
-        /// <summary>PIT's follow paths and stops are refused: a BT route, or the agent holds the bot.</summary>
-        internal static bool Guards(BotOwner bot) => Tracks(bot) && (Holds(bot) || MotionDriver.IsLeased(bot) || AgentHost.IsBusy(bot));
+        /// <summary>
+        /// PIT's follow paths and stops are refused: a BT route, or the agent holds the bot. RC172b2: not while the agent only
+        /// watches a link on the bot's own route (a fight may still change its mind; the agent then lets the link go).
+        /// </summary>
+        internal static bool Guards(BotOwner bot)
+            => Tracks(bot) && (Holds(bot) || MotionDriver.IsLeased(bot) || (AgentHost.IsBusy(bot) && !AgentHost.TracksOwnPath(bot)));
+
+        /// <summary>
+        /// RC172b2: the links are bound to this follower (AgentHost.VisibleAreas, the leak check): a BT route held or being
+        /// issued, or its own moves in a fight / under a PIT command - never while its links cool after a leak.
+        /// </summary>
+        internal static bool LinksBound(BotOwner bot)
+        {
+            if (bot?.ProfileId == null || Runs.Count == 0 || !Runs.TryGetValue(bot.ProfileId, out Run r)) return false;
+            float now = Time.time;
+            if (now < r.LinksCoolUntil) return false;
+            // the agent's own work (it watches or crosses a link of the bot's route) and a fight's path just after it stay bound
+            return r.Hold != null || r.Issuing || r.OwnLinks || now < r.OwnLinksUntil || AgentHost.IsBusy(bot);
+        }
+
+        /// <summary>
+        /// RC172b2: the link areas the follower's own GoToPoint may plan over (PitOwnPathScope): in a fight or under a PIT
+        /// command, with no BT route; 0 otherwise (PIT's plain following never sees a link: the trail decides those).
+        /// </summary>
+        internal static int OwnPathAreas(BotOwner bot)
+        {
+            if (bot?.ProfileId == null || Runs.Count == 0 || !Runs.TryGetValue(bot.ProfileId, out Run r)) return 0;
+            if (!r.OwnLinks || r.Hold != null || r.Issuing || Time.time < r.LinksCoolUntil) return 0;
+            return AgentHost.VisibleAreas(bot, false);
+        }
 
         internal static void NoteRefused(BotOwner bot)
         {
@@ -81,6 +133,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             try
             {
+                FollowerOwnership.Tick(now);   // RC172b2: waiting owner events, an F12 change applied in the raid
                 if (followers == null) return;
                 bool on = CoreSelector.Scope != CoreScope.Off && FollowerOwnership.AnyV2 && leader != null && leader.HealthController?.IsAlive == true;
                 Gone.Clear();
@@ -117,7 +170,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             string id = bot?.ProfileId;
             if (id == null || !Runs.TryGetValue(id, out Run r)) return;
-            Release(r, why, Time.time);
+            Release(r, why, Time.time, true);   // RC172b2: the run ends now (no hand-back waits for a gone run)
             Runs.Remove(id);
             TrailHost.End(id);
         }
@@ -126,7 +179,28 @@ namespace BotTraversal.CoreV2.Follow
         {
             BotOwner bot = r.Bot;
             bool busy = AgentHost.IsBusy(bot);
-            string hold = PitFollowerPolicy.HoldReason(Read(bot), busy);
+            PitFollowerState st = Read(bot);
+            string hold = PitFollowerPolicy.HoldReason(st, busy);
+            string combat = PitFollowerPolicy.CombatReason(st);
+            r.OwnLinks = PitFollowerPolicy.OwnPathLinks(st);   // RC172b2
+            if (r.OwnLinks) r.OwnLinksUntil = now + OwnLinksGraceSeconds;
+            if (combat != r.Combat)
+            {
+                // RC172b2: a fight is not a hold; it is logged (the trail and the crossings go on)
+                if (combat != null && r.Combat == null)
+                {
+                    CombatSpells++;
+                    CombatReasons.TryGetValue(combat, out int c); CombatReasons[combat] = c + 1;
+                }
+                Runtime.WriteDiagnosticsV2Event("v2.pit.combat", bot, new
+                {
+                    reason = combat ?? r.Combat, phase = combat != null ? (r.Combat != null ? "change" : "start") : "end",
+                    seconds = r.Combat != null ? Math.Round(now - r.CombatSince, 1) : 0.0,
+                    btRoute = r.Hold, agent = AgentHost.StateOf(bot), ownLinks = r.OwnLinks
+                });
+                if (combat == null || r.Combat == null) r.CombatSince = now;
+                r.Combat = combat;
+            }
             if (hold != r.PolicyHold)
             {
                 if (hold != null)
@@ -142,24 +216,37 @@ namespace BotTraversal.CoreV2.Follow
                 });
                 r.PolicyHold = hold; r.PolicySince = now;
             }
+            // RC172b2: BT's route ended while the agent held the bot: the mover is given back now
+            if (r.HandBackPending != null && !busy && r.Hold == null) ApplyHandBack(r, r.HandBackPending, now);
             if (PitFollowerPolicy.EndsRoute(hold))
             {
-                // no new BT route; a corridor in progress is finished by the agent (FinishOnly), the rest is PIT's
+                // no new BT route; a corridor in progress is finished by the agent (FinishOnly), the rest is PIT's.
+                // RC172b2: only a trail step is ended - a crossing on the bot's own route (a PIT command's walk) goes on.
                 if (r.Hold != null) { RoutesEndedByHold++; Release(r, "hold:" + hold, now); }
-                if (busy) AgentHost.EndFor(bot, "pitHold:" + hold);
-                r.Pending = null;
+                if (busy && AgentHost.OnTrailStep(bot)) AgentHost.EndFor(bot, "pitHold:" + hold);
+                r.Pending = null; r.PendingTries = 0;
                 return;
             }
             if (r.Pending != null && !busy)
             {
-                AgentHost.AssignTrail(bot, r.Pending, now);
-                r.Pending = null;
+                if (AgentHost.AssignTrail(bot, r.Pending, now)) { r.Pending = null; r.PendingTries = 0; }
+                else if (++r.PendingTries >= PendingAssignTries)
+                {
+                    // RC172b2: an agent that will not take the step (finishing, cooling) - the step is given up, not left owed
+                    AssignRefusals++;
+                    TrailHost.NoteFailed(bot, r.Pending.Id, "agentRefused", false, now);
+                    r.Pending = null; r.PendingTries = 0;
+                    Release(r, "agentRefused", now);
+                }
                 busy = AgentHost.IsBusy(bot);
             }
             if (busy) return;
             // the agent took the step at once (Approach): idle again without asking for the next one, it is over
-            if (r.Hold == "staging" && now - r.HoldSince > StagingIdleSeconds) Release(r, "agentIdle", now);
-            else if (r.Hold == "chase" && now - r.HoldSince > ChaseHoldSeconds) Release(r, "chaseDone", now);
+            if (r.Pending == null)
+            {
+                if (r.Hold == "staging" && now - r.HoldSince > StagingIdleSeconds) Release(r, "agentIdle", now);
+                else if (r.Hold == "chase" && now - r.HoldSince > ChaseHoldSeconds) Release(r, "chaseDone", now);
+            }
             if (now < r.NextAt) return;
             r.NextAt = now + TrailPolicy.DecisionInterval(UnityEngine.Random.value);
             Decide(r, leader, now, false);
@@ -175,37 +262,49 @@ namespace BotTraversal.CoreV2.Follow
             {
                 case TrailOrderKind.Staging:
                 {
-                    string error = Issue(bot, order.Target, 0, out string status);
+                    string error, status;
+                    r.Issuing = true;   // RC172b2: bound before the route is set (the leak check runs inside GoToPoint)
+                    try { error = Issue(bot, order.Target, 0, out status); }
+                    finally { r.Issuing = false; }
                     if (error == null && status == NavMeshPathStatus.PathPartial.ToString()) error = "partial";
                     if (error != null)
                     {
                         TrailHost.NoteFailed(bot, order.Edge.Id, "stagingRoute:" + error, false, now);
-                        Release(r, "stagingRoute:" + error, now);
+                        Release(r, "stagingRoute:" + error, now, fromAgent);
                         return false;
                     }
                     Hold(r, "staging", order.Target, now);
                     StagingIssues++;
+                    r.PendingTries = 0;
                     if (fromAgent || !AgentHost.AssignTrail(bot, order.Edge, now)) r.Pending = order.Edge;
                     return true;
                 }
                 case TrailOrderKind.Leader:
                 {
-                    // the plain way to the player is PIT's own follow; a chase (the owed step unusable) goes over the links
-                    bool chase = string.Equals(order.Reason, "chase", StringComparison.Ordinal) || r.Hold == "chase";
-                    if (!chase) { Release(r, order.Reason ?? "leader", now); return false; }
-                    string prior = r.Hold;
-                    r.Hold = "chase";   // VisibleAreas: the links are bound to a BT route
-                    int areas = AgentHost.VisibleAreas(bot, false);
-                    r.Hold = prior;
-                    if (areas == 0) { Release(r, "chase:noLinks", now); return false; }
-                    string error = Issue(bot, order.Target, areas, out string status);
-                    if (error != null) { Release(r, "chase:" + error, now); return false; }
+                    // the plain way to the player is PIT's own follow; a chase (the owed step unusable, RC172b2: or the plain
+                    // NavMesh does not reach the player) goes over the links
+                    bool chase = string.Equals(order.Reason, "chase", StringComparison.Ordinal) || string.Equals(order.Reason, "plainPartial", StringComparison.Ordinal) || r.Hold == "chase";
+                    if (!chase) { Release(r, order.Reason ?? "leader", now, fromAgent); return false; }
+                    if (now < r.LinksCoolUntil) { Release(r, "chase:linksCooling", now, fromAgent); return false; }   // RC172b2
+                    string error = null, status = null;
+                    int areas;
+                    // RC172b2 (raid 20261117-150620): the route is bound to the follower while it is issued - its hold was set
+                    // after the GoToPoint, so its own chase counted as a leak and turned the links off for the raid
+                    r.Issuing = true;
+                    try
+                    {
+                        areas = AgentHost.VisibleAreas(bot, false);
+                        if (areas != 0) error = Issue(bot, order.Target, areas, out status);
+                    }
+                    finally { r.Issuing = false; }
+                    if (areas == 0) { Release(r, "chase:noLinks", now, fromAgent); return false; }
+                    if (error != null) { Release(r, "chase:" + error, now, fromAgent); return false; }
                     if (r.Hold != "chase") { Hold(r, "chase", order.Target, now); ChaseIssues++; }
                     else { r.Target = order.Target; r.Issues++; Issues++; }
                     return true;
                 }
                 default:
-                    Release(r, order.Reason ?? order.Kind.ToString(), now);
+                    Release(r, order.Reason ?? order.Kind.ToString(), now, fromAgent);
                     return false;
             }
         }
@@ -214,40 +313,127 @@ namespace BotTraversal.CoreV2.Follow
         {
             r.Hold = kind; r.HoldSince = now; r.Target = target;
             r.Issues++; Issues++;
+            r.HandBackPending = null;   // RC172b2: a new BT route replaces a hand-back that was waiting
+            if (r.Combat != null) CombatRoutes++;
             Runtime.WriteDiagnosticsV2Event("v2.pit.route", r.Bot, new
             {
-                kind, target = V(target), distance = Math.Round(Vector3.Distance(r.Bot.Position, target), 1)
+                kind, target = V(target), distance = Math.Round(Vector3.Distance(r.Bot.Position, target), 1), combat = r.Combat
             });
         }
 
-        /// <summary>BT's route ends: PIT follows again. A staging walk the agent did not take is stopped (RC172a3).</summary>
-        private static void Release(Run r, string why, float now)
+        /// <summary>
+        /// BT's route ends: PIT follows again. RC172b2: the mover is given a fresh plain route or stopped
+        /// (<see cref="ApplyHandBack"/>) - at once when <paramref name="immediate"/> (the agent asks for its next target) or
+        /// the agent is idle, else once the agent lets the bot go; <paramref name="defer"/>: always on a later tick (inside
+        /// a mover call).
+        /// </summary>
+        private static void Release(Run r, string why, float now, bool immediate = false, bool defer = false)
         {
             if (r == null || r.Hold == null) return;
             string kind = r.Hold;
-            r.Hold = null; r.Pending = null;
+            r.Hold = null; r.Pending = null; r.PendingTries = 0;
             r.Releases++; Releases++;
-            bool stopped = false;
-            if (!AgentHost.IsBusy(r.Bot))
-            {
-                try { using (TestBotMotionGuard.Issue()) r.Bot.Mover?.Stop(); stopped = true; MoverStops++; } catch { }
-            }
+            bool later = defer || !immediate && AgentHost.IsBusy(r.Bot);
             Runtime.WriteDiagnosticsV2Event("v2.pit.release", r.Bot, new
             {
-                kind, why, held = Math.Round(now - r.HoldSince, 1), moverStopped = stopped, refused = r.Refused
+                kind, why, held = Math.Round(now - r.HoldSince, 1), handBack = later ? "pending" : "now", refused = r.Refused
+            });
+            if (later) r.HandBackPending = why;
+            else ApplyHandBack(r, why, now);
+        }
+
+        /// <summary>
+        /// RC172b2: the mover after BT's route (PitFollowerPolicy.AfterRoute): nothing (teleported, dead), stopped, or a plain
+        /// route to 2.5 m short of the player - BotMover never keeps BT's old target (the bot walked back into the van).
+        /// </summary>
+        private static void ApplyHandBack(Run r, string why, float now)
+        {
+            r.HandBackPending = null;
+            r.LastHandBackAt = now;
+            BotOwner bot = r.Bot;
+            if (bot == null || bot.IsDead) return;
+            Player leader = Comfort.Common.Singleton<GameWorld>.Instance?.MainPlayer;
+            float planar = leader != null ? Planar(bot.Position, leader.Position) : float.PositiveInfinity;
+            HandBackMode mode = PitFollowerPolicy.AfterRoute(why, planar, r.Combat != null);
+            string status = null;
+            if (mode == HandBackMode.Route && !HandBackRoute(r, leader, out status)) { mode = HandBackMode.Stop; HandBacksFailed++; }
+            if (mode == HandBackMode.Stop)
+            {
+                try { using (TestBotMotionGuard.Issue()) bot.Mover?.Stop(); MoverStops++; HandBackStops++; } catch { status = "stopException"; }
+            }
+            else if (mode == HandBackMode.Route) HandBacks++;
+            Runtime.WriteDiagnosticsV2Event("v2.pit.handback", bot, new
+            {
+                why, mode = mode.ToString(), leader = Math.Round(planar, 1), status, combat = r.Combat, agent = AgentHost.StateOf(bot)
             });
         }
 
-        /// <summary>The agent asks for the next target after a crossing: the trail's next step, else PIT follows.</summary>
-        internal static bool Reissue(BotOwner bot)
+        private static bool HandBackRoute(Run r, Player leader, out string status)
+        {
+            status = null;
+            if (leader == null) { status = "noLeader"; return false; }
+            try
+            {
+                BotOwner bot = r.Bot;
+                if (!NavMesh.SamplePosition(bot.Position, out NavMeshHit a, 1.5f, PlainAreas) || !NavMesh.SamplePosition(leader.Position, out NavMeshHit b, 2.5f, PlainAreas))
+                { status = "offNavMesh"; return false; }
+                using (NavQueryObserver.Scope(0))
+                    if (!NavMesh.CalculatePath(a.position, b.position, PlainAreas, HandBackPath)) { status = "noPath"; return false; }
+                if (HandBackPath.status != NavMeshPathStatus.PathComplete) { status = HandBackPath.status.ToString(); return false; }
+                Vector3[] c = HandBackPath.corners;
+                var corners = new List<V3>(c.Length);
+                for (int i = 0; i < c.Length; i++) corners.Add(new V3(c[i].x, c[i].y, c[i].z));
+                V3? t = TrailPolicy.PointBeforeEnd(corners, PitFollowerPolicy.HandBackShortOfLeaderMetres);
+                if (!t.HasValue) { status = "noCorners"; return false; }
+                Vector3 target = PrivateLinkPublisher.U(t.Value);
+                if (Planar(bot.Position, target) < 1f) { status = "atTarget"; return false; }
+                string error;
+                r.Issuing = true;
+                try { error = Issue(bot, target, 0, out status); }
+                finally { r.Issuing = false; }
+                if (error != null) { status = error; return false; }
+                return true;
+            }
+            catch (Exception ex) { status = "exception:" + ex.GetType().Name; return false; }
+        }
+
+        /// <summary>
+        /// The agent asks for the next target after a crossing: the trail's next step, else PIT follows (RC172b2: from a fresh
+        /// route, never BT's old one). A crossing on the bot's own route with no BT route behind it (a fight) is not ours:
+        /// false, the agent re-issues the bot's own destination.
+        /// </summary>
+        internal static bool Reissue(BotOwner bot, bool planned)
         {
             if (bot?.ProfileId == null || !Runs.TryGetValue(bot.ProfileId, out Run r)) return false;
+            if (!planned && r.Hold == null && r.HandBackPending == null) return false;
             Player leader = Comfort.Common.Singleton<GameWorld>.Instance?.MainPlayer;
             float now = Time.time;
             if (r.PolicyHold == null && Decide(r, leader, now, true)) return true;
-            Release(r, "rejoin", now);
+            if (r.Hold != null) Release(r, "rejoin", now, true);
+            else if (r.HandBackPending != null) ApplyHandBack(r, r.HandBackPending, now);
+            else if (r.LastHandBackAt != now) ApplyHandBack(r, "rejoin", now);
             r.NextAt = Mathf.Min(r.NextAt, now + 0.5f);
             return true;
+        }
+
+        /// <summary>
+        /// RC172b2: a path with links this follower may not use reached its mover. Its links cool for a minute (the raid's
+        /// links stay on: CoreV2Host counts these per follower), BT's route ends, and the mover gets a plain route on the next
+        /// tick (this runs inside the mover's SetCurPath).
+        /// </summary>
+        internal static void NoteLeak(BotOwner bot, string reason)
+        {
+            if (bot?.ProfileId == null || !Runs.TryGetValue(bot.ProfileId, out Run r)) return;
+            float now = Time.time;
+            FollowerLeaks++;
+            r.LinksCoolUntil = now + LeakCoolSeconds;
+            Runtime.WriteDiagnosticsV2Event("v2.pit.leak", bot, new
+            {
+                reason, coolSeconds = LeakCoolSeconds, btRoute = r.Hold, issuing = r.Issuing, ownLinks = r.OwnLinks, combat = r.Combat,
+                agent = AgentHost.StateOf(bot), leaks = FollowerLeaks
+            });
+            if (r.Hold != null) Release(r, "leak", now, false, true);
+            else r.HandBackPending = "leak";
         }
 
         private static string Issue(BotOwner bot, Vector3 target, int areas, out string status)
@@ -292,6 +478,8 @@ namespace BotTraversal.CoreV2.Follow
             return c > 0 ? reason.Substring(0, c) : reason;
         }
 
+        private static float Planar(Vector3 a, Vector3 b) { float dx = a.x - b.x, dz = a.z - b.z; return Mathf.Sqrt(dx * dx + dz * dz); }
+
         // ---------------- RC160 moving-leader chase and RC164 eight-second guarantee for Core v2 followers ----------------
 
         internal static bool MovingFollowEligible(BotOwner bot)
@@ -299,7 +487,8 @@ namespace BotTraversal.CoreV2.Follow
             if (!Tracks(bot)) return false;
             Runs.TryGetValue(bot.ProfileId, out Run r);
             bool grounded = bot.GetPlayer?.MovementContext?.IsGrounded == true;
-            return PitFollowerPolicy.MovingFollowEligible(PitFollowerPolicy.HoldReason(Read(bot), false), r?.Hold != null, AgentHost.IsBusy(bot), grounded);
+            PitFollowerState st = Read(bot);
+            return PitFollowerPolicy.MovingFollowEligible(PitFollowerPolicy.HoldReason(st, false), PitFollowerPolicy.CombatReason(st), r?.Hold != null, AgentHost.IsBusy(bot), grounded);
         }
 
         /// <summary>RC161's work-ahead for a Core v2 follower: a BT route, or a demonstration it still owes.</summary>
@@ -308,9 +497,11 @@ namespace BotTraversal.CoreV2.Follow
         internal static LivenessPolicy.Exemption LivenessExemption(BotOwner bot, out string why)
         {
             bool busy = AgentHost.IsBusy(bot);
-            string hold = PitFollowerPolicy.HoldReason(Read(bot), busy);
-            why = hold ?? (busy ? "coreV2Agent:" + AgentHost.StateOf(bot) : "none");
-            switch (PitFollowerPolicy.LivenessExemption(hold, busy, AgentHost.Waits(bot)))
+            PitFollowerState st = Read(bot);
+            string hold = PitFollowerPolicy.HoldReason(st, busy);
+            string combat = PitFollowerPolicy.CombatReason(st);   // RC172b2: a fight is no hold, but it moves the bot
+            why = hold ?? (combat != null ? "combat:" + combat : busy ? "coreV2Agent:" + AgentHost.StateOf(bot) : "none");
+            switch (PitFollowerPolicy.LivenessExemption(hold, combat, busy, AgentHost.Waits(bot)))
             {
                 case 2: return LivenessPolicy.Exemption.Hard;
                 case 1: return LivenessPolicy.Exemption.Soft;
@@ -366,7 +557,11 @@ namespace BotTraversal.CoreV2.Follow
         internal static object Describe(BotOwner bot)
         {
             Runs.TryGetValue(bot?.ProfileId ?? string.Empty, out Run r);
-            return new { core = "coreV2", btRoute = r?.Hold, policyHold = r?.PolicyHold, agent = AgentHost.StateOf(bot), owed = TrailHost.HasOwed(bot) };
+            return new
+            {
+                core = "coreV2", btRoute = r?.Hold, policyHold = r?.PolicyHold, agent = AgentHost.StateOf(bot), owed = TrailHost.HasOwed(bot),
+                combat = r?.Combat, ownLinks = r?.OwnLinks, linksCooling = r != null && Time.time < r.LinksCoolUntil, handBackPending = r?.HandBackPending   // RC172b2
+            };
         }
 
         internal static void Summary(float now)
@@ -376,10 +571,14 @@ namespace BotTraversal.CoreV2.Follow
             Runtime.WriteDiagnosticsV2Event("v2.pit.summary", null, new
             {
                 followers = Runs.Count, mode = FollowerOwnership.RaidMode.ToString(), v2 = FollowerOwnership.V2Count, legacy = FollowerOwnership.LegacyCount,
-                conflicts = FollowerOwnership.Conflicts, issues = Issues, staging = StagingIssues, chase = ChaseIssues, releases = Releases,
+                conflicts = FollowerOwnership.Conflicts, switches = FollowerOwnership.Switches, switchesWaiting = FollowerOwnership.SwitchesWaiting, issues = Issues, staging = StagingIssues, chase = ChaseIssues, releases = Releases,
                 moverStops = MoverStops, guardRefused = GuardRefused, policyHolds = PolicyHolds, routesEndedByHold = RoutesEndedByHold,
                 holdReasons = HoldReasons, livenessKicks = LivenessKicks, livenessTeleports = LivenessTeleports,
-                legacyOccupied = AgentHost.LegacyOccupied
+                legacyOccupied = AgentHost.LegacyOccupied,
+                // RC172b2
+                handBacks = HandBacks, handBackStops = HandBackStops, handBacksFailed = HandBacksFailed, combatRoutes = CombatRoutes,
+                combatSpells = CombatSpells, combatReasons = CombatReasons, followerLeaks = FollowerLeaks, assignRefusals = AssignRefusals,
+                ownPathScopes = OwnPathScopes
             });
         }
 

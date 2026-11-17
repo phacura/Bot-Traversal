@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using EFT;
+using UnityEngine;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 
 namespace BotTraversal.CoreV2.Host
@@ -22,18 +23,33 @@ namespace BotTraversal.CoreV2.Host
 
         /// <summary>A follower handed back to the legacy core stays there for the rest of the raid.</summary>
         internal static bool Owned(bool assignedV2, bool handedBack) => assignedV2 && !handedBack;
+
+        /// <summary>
+        /// RC172b2: an F12 change during the raid moves a follower to its new core only when nothing is in flight - to Core v2
+        /// with no legacy work (a route mission, a traversal probe), back to the legacy core with no agent work and no BT route.
+        /// </summary>
+        internal static bool MaySwitch(bool toV2, bool legacyWork, bool agentBusy, bool btRoute)
+            => toV2 ? !legacyWork : !agentBusy && !btRoute;
     }
 
     /// <summary>
-    /// RC172b (docs/CoreV2-RC172-DesignReview_zh-TW.md 3.3): one PIT follower belongs to one core for the whole raid. The
-    /// owner is decided when BT first registers the follower (FollowerEnvironment.FindFollowers), with the F12 mode read at
-    /// the first registration of the raid: a change applies from the next raid. The legacy core sees a Core v2 follower as
+    /// RC172b (docs/CoreV2-RC172-DesignReview_zh-TW.md 3.3): one PIT follower belongs to one core. The owner is decided when
+    /// BT first registers the follower (FollowerEnvironment.FindFollowers). The legacy core sees a Core v2 follower as
     /// "not a follower" (BossPlayers.IsFollower); both cores see it in BossPlayers.IsPitFollower.
+    /// RC172b2 (raid 20261117-150620): an F12 change applies during the raid (<see cref="Tick"/>, one follower at a time when
+    /// it is safe); a follower handed back after a conflict stays with the legacy core. The owner events of followers seen
+    /// before the raid's log opened were lost (no v2.owner in either raid): they wait for the log now.
     /// </summary>
     internal static class FollowerOwnership
     {
         private static readonly Dictionary<string, bool> Owners = new Dictionary<string, bool>(StringComparer.Ordinal);
         private static readonly HashSet<string> HandedBack = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> Ordinals = new Dictionary<string, int>(StringComparer.Ordinal);       // RC172b2
+        private static readonly Dictionary<string, BotOwner> Bots = new Dictionary<string, BotOwner>(StringComparer.Ordinal);   // RC172b2
+        private static readonly List<KeyValuePair<BotOwner, object>> Unwritten = new List<KeyValuePair<BotOwner, object>>();  // RC172b2
+        private static readonly List<string> Ids = new List<string>();
+        private static float nextLiveCheckAt;
+        internal static int Switches, SwitchesWaiting;
         private static bool armed;
         private static PitFollowerCore raidMode;
         private static bool raidCoreOn;
@@ -43,7 +59,7 @@ namespace BotTraversal.CoreV2.Host
         internal static PitFollowerCore Setting =>
             BotTraversalPlugin.PitFollowersCore != null ? BotTraversalPlugin.PitFollowersCore.Value : PitFollowerCore.None;
 
-        /// <summary>This raid's mode (the setting at the first registration).</summary>
+        /// <summary>This raid's mode (the setting at the first registration; RC172b2: or the last change applied in the raid).</summary>
         internal static PitFollowerCore RaidMode => armed ? raidMode : Setting;
 
         /// <summary>Both cores have followers this raid (the entry admission reads the legacy core's crossings).</summary>
@@ -53,8 +69,9 @@ namespace BotTraversal.CoreV2.Host
 
         internal static void ResetRaid()
         {
-            Owners.Clear(); HandedBack.Clear();
+            Owners.Clear(); HandedBack.Clear(); Ordinals.Clear(); Bots.Clear(); Unwritten.Clear();
             armed = false; registered = 0; V2Count = LegacyCount = Conflicts = 0;
+            Switches = SwitchesWaiting = 0; nextLiveCheckAt = 0f;
         }
 
         /// <summary>Every registered follower, every scan: the first sight decides its owner.</summary>
@@ -71,13 +88,67 @@ namespace BotTraversal.CoreV2.Host
             int ordinal = registered++;
             bool v2 = FollowerOwnershipPolicy.V2(raidMode, raidCoreOn, ordinal);
             Owners[id] = v2;
+            Ordinals[id] = ordinal; Bots[id] = bot;   // RC172b2
             if (v2) V2Count++; else LegacyCount++;
-            Runtime.WriteDiagnosticsV2Event("v2.owner", bot, new
+            Emit(bot, new
             {
                 owner = v2 ? "coreV2" : "legacy", mode = raidMode.ToString(), coreV2On = raidCoreOn, ordinal,
-                role = bot.Profile?.Info?.Settings?.Role.ToString(),
+                role = bot.Profile?.Info?.Settings?.Role.ToString(), reason = "registered", seenAt = Math.Round(Time.time, 1),
                 note = v2 && raidMode == PitFollowerCore.All ? "RC172c not done: this raid's new demonstrations are not kept for the next raid" : null
             });
+        }
+
+        /// <summary>RC172b2: an owner event waits for the raid's log (the first followers are registered before it opens).</summary>
+        private static void Emit(BotOwner bot, object payload)
+        {
+            if (Runtime.DiagnosticsV2WriterActive && Unwritten.Count == 0) { Runtime.WriteDiagnosticsV2Event("v2.owner", bot, payload); return; }
+            if (Unwritten.Count < 64) Unwritten.Add(new KeyValuePair<BotOwner, object>(bot, payload));
+        }
+
+        /// <summary>
+        /// RC172b2 (PitTrailDriver.Tick, every frame): the waiting owner events are written once the log is open, and an F12
+        /// change of "11 PIT Followers Core" (or of 07) is applied in the raid - each follower switches when nothing is in
+        /// flight (<see cref="FollowerOwnershipPolicy.MaySwitch"/>); the others are tried again every second.
+        /// </summary>
+        internal static void Tick(float now)
+        {
+            if (Unwritten.Count > 0 && Runtime.DiagnosticsV2WriterActive)
+            {
+                foreach (var kv in Unwritten) Runtime.WriteDiagnosticsV2Event("v2.owner", kv.Key, kv.Value);
+                Unwritten.Clear();
+            }
+            if (!armed || now < nextLiveCheckAt) return;
+            nextLiveCheckAt = now + 1f;
+            PitFollowerCore mode = Setting;
+            bool coreOn = CoreSelector.Scope != CoreScope.Off;
+            if (mode == raidMode && coreOn == raidCoreOn) { SwitchesWaiting = 0; return; }
+            Ids.Clear();
+            Ids.AddRange(Owners.Keys);
+            int waiting = 0;
+            foreach (string id in Ids)
+            {
+                if (HandedBack.Contains(id) || !Bots.TryGetValue(id, out BotOwner bot) || bot == null || bot.IsDead) continue;
+                bool current = Owners[id];
+                bool want = FollowerOwnershipPolicy.V2(mode, coreOn, Ordinals.TryGetValue(id, out int ordinal) ? ordinal : -1);
+                if (want == current) continue;
+                string legacy = null;
+                bool legacyWork = want && Runtime.CoreV2FollowerHasLegacyWork(bot, out legacy);
+                bool busy = !want && global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(bot);
+                bool route = !want && global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot);
+                if (!FollowerOwnershipPolicy.MaySwitch(want, legacyWork, busy, route)) { waiting++; continue; }
+                if (!want) global::BotTraversal.CoreV2.Follow.PitTrailDriver.Drop(bot, "ownerChanged");
+                Owners[id] = want;
+                if (want) { V2Count++; LegacyCount--; } else { V2Count--; LegacyCount++; }
+                Switches++;
+                Emit(bot, new
+                {
+                    owner = want ? "coreV2" : "legacy", mode = mode.ToString(), coreV2On = coreOn, ordinal,
+                    role = bot.Profile?.Info?.Settings?.Role.ToString(), reason = "settingChanged", from = raidMode.ToString(), seenAt = Math.Round(now, 1),
+                    note = want && mode == PitFollowerCore.All ? "RC172c not done: this raid's new demonstrations are not kept for the next raid" : null
+                });
+            }
+            SwitchesWaiting = waiting;
+            if (waiting == 0) { raidMode = mode; raidCoreOn = coreOn; }
         }
 
         internal static bool IsV2(BotOwner bot)
