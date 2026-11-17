@@ -262,6 +262,7 @@ def analyze(parts, source):
     rc172a_section(events, w, out)   # RC172a: trail-first following, follow rate per demonstration (every raid)
     rc172b_section(events, w, out)   # RC172b: PIT followers on Core v2, mixed-mode comparison (raids with v2.owner)
     rc172b2_section(events, w, out)  # RC172b2: follower leaks, hand-backs, fights, stalled steps (raids with a Core v2 follower)
+    rc172b3_section(events, w, out)  # RC172b3: no cooldowns, rescues, back-steps in crossings, near steps, run-in, the line
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2060,6 +2061,94 @@ def rc172b2_section(events, w, out):
                 'assignRefusals': last.get('assignRefusals', 0), 'agentTicksWithoutLinks': lo.get('ticks', 0),
                 'snapBacks': dict(snaps), 'lookBacks': dict(looks)})
     out['rc172b2'] = res
+
+
+def rc172b3_section(events, w, out):
+    """RC172b3 (raid 20261117-202849 and the player's report): followers stepped back about a metre inside the van on every
+    chain, paused before every Climb / DropDown and walked back for a Climb's run-up; a failed Climb cooled its class 120 s;
+    a queued follower walked 3-4 m back to a wait spot. Counts the rescues (nearest NavMesh, no cooldown), the back-steps
+    inside crossings (follower snapshots projected on staging -> settle; acceptance 0 over 0.5 m), the near / stranded /
+    run-in rules, the in-lane resumes and pose re-gates, and the line (waits in place, closer first)."""
+    begins = [e for e in events if e.get('eventType') == 'v2.pit.begin']
+    if not begins:
+        return
+    v2ids = {_bot_id(e) for e in begins}
+    w('')
+    w('## RC172b3 continuity: no cooldowns, back-steps, pauses')
+    res = {}
+    leaks = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.pit.leak']
+    rescues = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.pit.rescue']
+    rout = collections.Counter(str(p.get('outcome')) for p in rescues)
+    cooled = sum(1 for p in leaks if (p.get('coolSeconds') or 0) > 0)
+    w('- Follower leaks %d (cooldowns %d%s); rescues %d (%s)' % (len(leaks), cooled, ' **(acceptance: 0)**' if cooled else '',
+        len(rescues), ', '.join('%s %d' % kv for kv in rout.most_common()) or 'none'))
+    refused = collections.Counter((e.get('payload') or {}).get('reason') for e in events
+                                  if e.get('eventType') in ('v2.trail.chase', 'v2.trail.decision') and _bot_id(e) in v2ids)
+    cooling = refused.get('classCooling', 0)
+    w('- Trail steps refused for a cooling class %d%s; chased for an unreachable staging point %d' % (
+        cooling, ' **(acceptance: 0)**' if cooling else '', refused.get('stagingUnreachable', 0)))
+    wd = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.watchdog' and _bot_id(e) in v2ids]
+    tele = collections.Counter(str(p.get('action')) for p in wd if p.get('stage') == 2)
+    w('- Watchdog teleports of Core v2 followers: %s' % (', '.join('%s %d' % kv for kv in tele.most_common()) or 'none'))
+    # back-steps inside crossings: snapshots between v2.agent.crossing and v2.agent.result, projected on staging -> settle
+    snaps = collections.defaultdict(list)
+    for e in events:
+        if e.get('eventType') == 'followerSnapshot':
+            bp = (e.get('payload') or {}).get('botPosition')
+            if isinstance(bp, dict):
+                snaps[_bot_id(e)].append((e['raidTime'], bp['x'], bp['z']))
+    open_x = {}
+    backs = []
+    crossings = 0
+    for e in events:
+        t = e.get('eventType')
+        bid = _bot_id(e)
+        if bid not in v2ids:
+            continue
+        p = e.get('payload') or {}
+        if t == 'v2.agent.crossing' and isinstance(p.get('staging'), dict) and isinstance(p.get('settle'), dict):
+            open_x[bid] = (e['raidTime'], p.get('edgeId'), p.get('kind'), p.get('trigger'), p['staging'], p['settle'])
+        elif t == 'v2.agent.result' and bid in open_x:
+            t0, eid, kind, trig, st, se = open_x.pop(bid)
+            crossings += 1
+            dx, dz = se['x'] - st['x'], se['z'] - st['z']
+            n = (dx * dx + dz * dz) ** 0.5
+            if n < 0.3:
+                continue
+            dx, dz = dx / n, dz / n
+            best, worst = None, 0.0
+            for (ts, x, z) in snaps.get(bid, []):
+                if ts < t0 or ts > e['raidTime']:
+                    continue
+                a = (x - st['x']) * dx + (z - st['z']) * dz
+                if best is not None and best - a > worst:
+                    worst = best - a
+                best = a if best is None else max(best, a)
+            if worst > 0.5:
+                backs.append((round(t0, 1), eid, kind, trig, round(worst, 2)))
+    w('- Crossings checked %d; back-steps over 0.5 m inside a crossing %d%s' % (crossings, len(backs), ' **(acceptance: 0)**' if backs else ''))
+    for b in backs[:8]:
+        w('  - %.1f s #%s %s (%s): back %.2f m' % b)
+    adm = collections.Counter((e.get('payload') or {}).get('reason') for e in events if e.get('eventType') == 'v2.agent.admitted' and _bot_id(e) in v2ids)
+    w('- Admissions: plannedNear %d, moverStoppedShort %d (pause before a step), stagingUnreachable releases %d' % (
+        adm.get('plannedNear', 0), adm.get('moverStoppedShort', 0),
+        sum(1 for e in events if e.get('eventType') == 'v2.agent.release' and (e.get('payload') or {}).get('reason') == 'stagingUnreachable')))
+    resumes = sum(1 for e in events if e.get('eventType') == 'v2.agent.resume')
+    regates = sum(1 for e in events if e.get('eventType') == 'v2.agent.pose' and (e.get('payload') or {}).get('phase') == 'regate')
+    skipped = [((e.get('payload') or {}).get('lane') or {}).get('skippedBehind', 0) or 0 for e in events if e.get('eventType') == 'v2.agent.crossing']
+    w('- In-lane resumes %d; pose re-gates %d; Walk lanes started at the body (points behind dropped) %d' % (
+        resumes, regates, sum(1 for k in skipped if k > 0)))
+    alts = sum(1 for e in events if e.get('eventType') == 'v2.agent.alternate' and _bot_id(e) in v2ids)
+    w('- Alternates (walk back to another entry) by Core v2 followers %d' % alts)
+    ws = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.waitSpot' and _bot_id(e) in v2ids]
+    inplace = sum(1 for p in ws if p.get('inPlace'))
+    far = [p for p in ws if not p.get('inPlace') and (p.get('distance') or 0) > 2.0]
+    w('- Line: waits in place %d, wait spots %d (over 2 m away %d)' % (inplace, len(ws) - inplace, len(far)))
+    res.update({'leaks': len(leaks), 'cooldowns': cooled, 'rescues': len(rescues), 'classCooling': cooling,
+                'backSteps': len(backs), 'crossingsChecked': crossings, 'plannedNear': adm.get('plannedNear', 0),
+                'stoppedShort': adm.get('moverStoppedShort', 0), 'resumes': resumes, 'regates': regates,
+                'waitsInPlace': inplace, 'farWaitSpots': len(far)})
+    out['rc172b3'] = res
 
 
 def _bot_id(e):

@@ -1,5 +1,6 @@
 #nullable disable
 using System;
+using BotTraversal.CoreV2.Knowledge;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -112,6 +113,24 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool Overshot(float forward) => forward > MaxOvershoot;
 
         /// <summary>Walk back to the run-in point first: past or too close to the raw start, or well off the line.</summary>
+        /// <summary>
+        /// RC172b3: the run-in point of a Vault / Climb (LeadInMetres before the raw start, along raw start -> raw end, else
+        /// staging -> settle), or false when the staging point already lies that far back (it is the run-in point itself).
+        /// </summary>
+        internal static bool RunInPoint(V3 rawStart, V3 rawEnd, V3 staging, V3 settle, out V3 point)
+        {
+            point = staging;
+            float dx = rawEnd.X - rawStart.X, dz = rawEnd.Z - rawStart.Z;
+            if (dx * dx + dz * dz < 0.09f) { dx = settle.X - staging.X; dz = settle.Z - staging.Z; }
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-3f) return false;
+            dx /= len; dz /= len;
+            float stagingForward = (staging.X - rawStart.X) * dx + (staging.Z - rawStart.Z) * dz;
+            if (stagingForward <= -(LeadInMetres - 0.3f)) return false;
+            point = new V3(rawStart.X - dx * LeadInMetres, staging.Y, rawStart.Z - dz * LeadInMetres);
+            return true;
+        }
+
         internal static bool NeedsLeadIn(float forward, float lateral) => forward > -0.6f || Math.Abs(lateral) > LeadInLateral;
 
         // ---------------- RC172a2: a confined start (raid 20261117-104951, the box chain's second Climb) ----------------

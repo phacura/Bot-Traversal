@@ -70,6 +70,11 @@ namespace BotTraversal.CoreV2.Agent
             return Finite(waitedSeconds) && waitedSeconds >= ReachTimeoutSeconds ? PostureGate.NotReached : PostureGate.Wait;
         }
 
+        internal const int RegateLimit = 2;   // RC172b3
+
+        /// <summary>RC172b3: a pose that rose while walking is taken down again in place this many times per crossing.</summary>
+        internal static bool MayRegate(int regatesSoFar) => regatesSoFar < RegateLimit;
+
         /// <summary>Lost while walking: once down, above the pose for LostSeconds.</summary>
         internal static bool Lost(bool everReached, float aboveSeconds) => everReached && Finite(aboveSeconds) && aboveSeconds >= LostSeconds;
 

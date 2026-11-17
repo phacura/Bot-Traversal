@@ -29,7 +29,7 @@ namespace BotTraversal.CoreV2.Agent
         internal const float PortalHoldAfterCrossingSeconds = 6f;
         internal const float StagingBlockMetres = 0.8f;
         internal const float LegacyOccupantMetres = 1.2f;   // RC172b
-        private const float WaitInPlaceMetres = 2.5f;
+        // RC172b3: WaitInPlaceMetres moved to WaitSpotPolicy
         private const float WaitMoveStallSeconds = 1.5f;
 
         // the line
@@ -48,6 +48,7 @@ namespace BotTraversal.CoreV2.Agent
 
         // approach
         private Vector3? approachVia;
+        private bool approachEndsAtVia;   // RC172b3: a Vault / Climb's run-in point: the approach ends there (Execute runs in)
         private float arriveMetres, approachBest, approachProgressAt;
 
         // RC169g: the route off the lane (to the wait spot, to the staging point / restage point)
@@ -61,14 +62,17 @@ namespace BotTraversal.CoreV2.Agent
             // RC169c: only from the entry level (raid 20261113-110528: a bot below a drop joined its line first)
             if (!takeover && (Planar(Bot.Position, staging) > AdmissionCheckMetres || Math.Abs(Bot.Position.y - staging.y) > WalkPolicy.StagingMatchVertical)) return;
             JoinPortal();
-            AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, out queueIndex);
+            AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex);
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (input.EntryDenied || !takeover) return;
-            AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, out queueIndex);
+            AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, ToStaging(), out queueIndex);
             input.CrossingDenied = crossing != AdmissionResult.Granted;
         }
 
         private bool FollowSpacing => edgeClass == EdgeClass.Walk;
+
+        /// <summary>RC172b3: the body's planar distance to the staging point for the line (PortalAdmissionPolicy.Ahead: closer first).</summary>
+        private float ToStaging() => BotMoverAdapter.TryPosition(Bot, out Vector3 p) ? Planar(p, staging) : float.NaN;
 
         private void JoinPortal()
         {
@@ -154,12 +158,12 @@ namespace BotTraversal.CoreV2.Agent
             if (input.PathChanged) return;
             // RC169b: the hard limit grows with the place in line at entry (the fourth waits for three crossings).
             input.QueueExtraSeconds = AgentStateMachine.QueueExtraFor(queueEntryIndex);
-            AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, out queueIndex);
+            AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex);
             if (queueIndex < queueBestIndex) { queueBestIndex = queueIndex; queueProgressAt = now; }
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (!input.EntryDenied)
             {
-                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, out queueIndex);
+                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
                 if (crossing == AdmissionResult.WaitForExitClear) queueProgressAt = now;   // the line moves: someone is crossing
             }
@@ -175,9 +179,12 @@ namespace BotTraversal.CoreV2.Agent
             {
                 spotIndex = queueIndex;
                 float mine = Planar(p, staging);
-                if (queueIndex == 0 && mine <= WaitInPlaceMetres && !WaitSpotPlanner.IsInsideAnyPortalLane(p))
+                // RC172b3: WaitSpotPolicy.WaitInPlace - the first in line waits where it is (lanes too), a later one when it is clear
+                if (WaitSpotPolicy.WaitInPlace(queueIndex, mine, queueIndex > 0 && WaitSpotPlanner.IsInsideAnyPortalLane(p)))
                 {
-                    waitSpot = null; waitArrived = true;        // first in line, already at the entry: wait here
+                    if (!waitArrived || waitSpot.HasValue) AgentHost.WaitsInPlace++;
+                    waitSpot = null; waitArrived = true;        // already where it may wait: no walk back
+                    Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, inPlace = true, distanceToStaging = Math.Round(mine, 2) });
                 }
                 else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), out Vector3 spot, out string source, out string refused))
                 {
@@ -229,6 +236,7 @@ namespace BotTraversal.CoreV2.Agent
         private void EnterApproach(float now, Vector3? via, float arrive)
         {
             approachVia = via;
+            approachEndsAtVia = false;   // RC172b3: set by the caller for a run-in point
             arriveMetres = arrive;
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
             PlanRoute(p, via ?? staging);                                       // RC169g
@@ -239,18 +247,18 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         private float ApproachDistance(Vector3 p)
-            => approachVia.HasValue ? Planar(p, approachVia.Value) + Planar(approachVia.Value, staging) : Planar(p, staging);
+            => approachVia.HasValue ? Planar(p, approachVia.Value) + (approachEndsAtVia ? 0f : Planar(approachVia.Value, staging)) : Planar(p, staging);
 
         /// <summary>RC169g: metres left along the route (then via to staging): the Approach progress measure.</summary>
         private float ApproachLeft(Vector3 p)
-            => RouteLeft(p, approachVia ?? staging) + (approachVia.HasValue ? Planar(approachVia.Value, staging) : 0f);
+            => RouteLeft(p, approachVia ?? staging) + (approachVia.HasValue && !approachEndsAtVia ? Planar(approachVia.Value, staging) : 0f);
 
         private void TickApproach(ref AgentStateMachine.Input input, float now)
         {
             if (!BotMoverAdapter.TryPosition(Bot, out Vector3 p)) return;
             // RC169b: an admitted approach (no recovery step) ends when the new route no longer runs over the link.
             if (!ticket.Valid && !detourAfterApproach && EdgeId >= 0 && RouteLeftLink()) { input.PathChanged = true; return; }
-            if (approachVia.HasValue && Planar(p, approachVia.Value) <= AgentStateMachine.ApproachArriveMetres)
+            if (approachVia.HasValue && !approachEndsAtVia && Planar(p, approachVia.Value) <= AgentStateMachine.ApproachArriveMetres)
             {
                 approachVia = null;
                 PlanRoute(p, staging);                                          // RC169g
@@ -270,11 +278,36 @@ namespace BotTraversal.CoreV2.Agent
             float arrive = arriveMetres > 0f ? arriveMetres : AgentStateMachine.ApproachArriveMetres;
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)
             {
-                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, float.PositiveInfinity, now, out queueIndex);
+                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, float.PositiveInfinity, now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
             }
-            else if (EdgeId >= 0) PortalAdmission.RequestEntry(EdgeId, Id, now, out queueIndex); // stay in line
+            else if (EdgeId >= 0) PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex); // stay in line
             if (to.sqrMagnitude > 1e-4f) { MotionDriver.Move(lease, to); MotionDriver.Face(lease, to); }
+        }
+
+        /// <summary>
+        /// RC172b3 (raid 20261117-202849, car roof 340 s): a Climb's staging point is about its raw start, so an approach
+        /// that ended there left no run-up and the executor's LeadIn walked the body 1.2 m back before running in. The
+        /// approach ends at the run-in point instead (VaultClimbPolicy.RunInPoint), when it is on the plain NavMesh, on the
+        /// staging point's floor and joined to it by a short plain path; otherwise null (the staging point, as before).
+        /// </summary>
+        private Vector3? VaultRunInPoint()
+        {
+            try
+            {
+                var data = edge?.Vault;
+                if (data == null) return null;
+                Vector3 rawStart = PrivateLinkPublisher.U(data.RawStart), rawEnd = PrivateLinkPublisher.U(data.RawEnd);
+                if (!VaultClimbPolicy.RunInPoint(K(rawStart), K(rawEnd), K(staging), K(settle), out V3 point)) return null;
+                Vector3 c = new Vector3(point.X, point.Y, point.Z);
+                int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+                if (!NavMesh.SamplePosition(c, out NavMeshHit hit, 0.4f, plain)) return null;
+                if (Math.Abs(hit.position.y - staging.y) > 0.5f || Planar(hit.position, c) > 0.3f) return null;
+                float path = WaitSpotPlanner.PlainPathLength(staging, hit.position);
+                if (float.IsNaN(path) || path > VaultClimbPolicy.LeadInMetres + 1.0f) return null;
+                return hit.position;
+            }
+            catch { return null; }
         }
 
         // ---------------- RC169g: the route off the lane ----------------

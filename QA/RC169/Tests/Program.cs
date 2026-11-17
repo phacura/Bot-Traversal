@@ -651,7 +651,8 @@ string Method(string text, string signature)
     Check(!host.Contains("WalkCooldownUntil") && !host.Contains("failuresByEdge"), "the RC168 per-agent ladder is gone: the arbiter is the only decision maker");
 
     // crowd
-    Check(crowd.Contains("PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, out queueIndex)") &&
+    // RC172b3 migration: the body's distance to the staging point goes with the request (closer first; was: "..., now, out queueIndex)")
+    Check(crowd.Contains("PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, ToStaging(), out queueIndex)") &&
           crowd.Contains("private bool FollowSpacing => edgeClass == EdgeClass.Walk;"), "a crossing starts only when admitted; only Walk corridors allow following");
     // RC169b migration: the zone is the body's (crossing while still between the ends, Recover holds the link,
     // out of the lane is clear); the report still runs until the body clears.
@@ -1483,7 +1484,8 @@ string Method(string text, string signature)
         "RC169g: a Queue / Approach failure logs its target, route and wait spot source");
     string host = Read("CoreV2", "Agent", "AgentHost.cs");
     Check(host.Contains("waitSpotsArrival = WaitSpotPlanner.FromArrival") && host.Contains("routesNavMesh = RoutesNavMesh, routesStraight = RoutesStraight") &&
-          Regex.IsMatch(host, @"EnterApproach\(now, null, 0f\);\s*Runtime\.WriteDiagnosticsV2Event\(""v2\.agent\.admitted""[\s\S]{0,400}route = RouteInfo\(Bot\.Position\)"),
+          // RC172b3 migration: a Vault / Climb approaches its run-in point first (was: "EnterApproach(now, null, 0f);" before the event)
+          Regex.IsMatch(host, @"EnterApproach\(now, runIn, 0f\);[\s\S]{0,200}Runtime\.WriteDiagnosticsV2Event\(""v2\.agent\.admitted""[\s\S]{0,400}route = RouteInfo\(Bot\.Position\)"),
         "RC169g: the summary counts wait spot sources and routes; v2.agent.admitted logs the route back");
     string runtime = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!runtime.Contains("NavRoute") && !runtime.Contains("ArrivalSpot"), "RC169g: no feature logic in FollowerTraversalTestRuntime");
@@ -1918,7 +1920,8 @@ float vaultSimWorst = 0f;
     // RC172a3 migration: V2-RC172a2-SPT416 -> V2-RC172a3-SPT416
     // RC172b migration: V2-RC172a3-SPT416 -> V2-RC172b-SPT416
     // RC172b2 migration: V2-RC172b-SPT416 -> V2-RC172b2-SPT416
-    Check(pl.Contains("V2-RC172b2-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    // RC172b3 migration: V2-RC172b2-SPT416 -> V2-RC172b3-SPT416
+    Check(pl.Contains("V2-RC172b3-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -3893,7 +3896,7 @@ float vaultSimWorst = 0f;
     var dv36 = Regex.Match(ds36, "DetailedVersion = \"([^\"]+)\"");
     string av36 = Read("AssemblyVersion.cs");
     Check(rm36.Success && dv36.Success && Read("BotTraversalPlugin.cs").Contains("loaded: " + rm36.Groups[1].Value + "\"") &&
-          av36.Contains("AssemblyInformationalVersion(\"" + dv36.Groups[1].Value + "\")") && rm36.Groups[1].Value == "V2-RC172b2-SPT416",   // RC172a3 migration: V2-RC172a2-SPT416 -> V2-RC172a3-SPT416; RC172b migration: -> V2-RC172b-SPT416; RC172b2 migration: -> V2-RC172b2-SPT416
+          av36.Contains("AssemblyInformationalVersion(\"" + dv36.Groups[1].Value + "\")") && rm36.Groups[1].Value == "V2-RC172b3-SPT416",   // RC172a3 migration: V2-RC172a2-SPT416 -> V2-RC172a3-SPT416; RC172b migration: -> V2-RC172b-SPT416; RC172b2 migration: -> V2-RC172b2-SPT416; RC172b3 migration: -> V2-RC172b3-SPT416
         "RC172a2: the startup label, the diagnostics release marker and the assembly version name the same release");
     // 36.6 G2
     string rt36 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
@@ -3952,8 +3955,9 @@ float vaultSimWorst = 0f;
     Check(th37.Contains("bool crouch = kind == EdgeKind.WalkThrough && PosturePolicy.Crouched(TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq));") &&
           th37.Contains("if (!LinkRules.Selectable(AgentHost.UsableClassMaskOf(bot), cls, crouch)) { refused = \"classCooling\"; return null; }"),
         "RC172a3: a trail step is refused only when its own cooldown slot (crouch or not) is cooling");
-    Check(ah37.Contains("if (TrailPolicy.FailureCoolsClass(EdgeId) && CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;") &&
-          ar37.Contains("TrailPolicy.FailureCoolsClass(EdgeId) && CooldownUntil[CooldownSlot] < now + cooldown"),
+    // RC172b3 migration: never for a PIT follower either (was: "FailureCoolsClass(EdgeId) && ...")
+    Check(ah37.Contains("if (TrailPolicy.FailureCoolsClass(EdgeId, Core.BossPlayers.IsPitFollower(Bot)) && CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;") &&
+          ar37.Contains("TrailPolicy.FailureCoolsClass(EdgeId, Core.BossPlayers.IsPitFollower(Bot)) && CooldownUntil[CooldownSlot] < now + cooldown"),
         "RC172a3: the detour and the route-around cool the class only for learned links");
     Check(tb37.Contains("if (FollowDecide(r, Time.time, true)) return true;") && tb37.Contains("StopMover(r);") &&
           tb37.Contains("if (!fromAgent && r.FollowStaging && r.FollowPending == null && !global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot)) StopMover(r);") &&
@@ -3963,7 +3967,8 @@ float vaultSimWorst = 0f;
     var rm37 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
     // RC172b migration: the release is RC172b now (was: V2-RC172a3-SPT416 / 1.0.1+RC172a3.SPT416)
     // RC172b2 migration: the release is RC172b2 now (was: V2-RC172b-SPT416 / 1.0.1+RC172b.SPT416)
-    Check(rm37.Success && rm37.Groups[1].Value == "V2-RC172b2-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC172b2.SPT416"),
+    // RC172b3 migration: the release is RC172b3 now (was: V2-RC172b2-SPT416 / 1.0.1+RC172b2.SPT416)
+    Check(rm37.Success && rm37.Groups[1].Value == "V2-RC172b3-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC172b3.SPT416"),
         "RC172a3: the release marker and the assembly version name RC172a3");
     // 37.6 G2
     Check(!rt36.Contains("RC172a3") && !rt36.Contains("Futile") && !rt36.Contains("RouteCredit") && !rt36.Contains("StopMover"),
@@ -4034,7 +4039,9 @@ float vaultSimWorst = 0f;
         if (b > 0) pitSites38[n] = b;
     }
     string Sites38(Dictionary<string, int> d) => string.Join(",", d.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value));
-    Check(Sites38(pitSites38) == "AgentRecovery.cs=1,BotTraversalPlugin.cs=1,CoreSelector.cs=1,CoreV2Host.cs=1",
+    // RC172b3 migration: + the class cooldown writes (AgentHost.Detour, AgentRecovery ReturnAndRouteAround: no cooldown for a
+    // PIT follower) and the leak (CoreV2Host: no follower's leak turns the links off)
+    Check(Sites38(pitSites38) == "AgentHost.cs=1,AgentRecovery.cs=2,BotTraversalPlugin.cs=1,CoreSelector.cs=1,CoreV2Host.cs=2",
         "RC172b: the full PIT follower list is read at: Core v2's rescue teleport, the black box (plugin), the core selector, the leak log (" + Sites38(pitSites38) + ")");
     Check(Sites38(legacySites38) == "BotTraversalPlugin.cs=1,CoreV2Host.cs=2,FollowerCapabilityFollowGaitHost.cs=2,FollowerCapabilityNativeConsumerHost.cs=1,FollowerCapabilityPreparationHost.cs=1,FollowerCapabilityRouteContinuationHost.cs=1,FollowerCapabilityRouteRetryHost.cs=2,FollowerCoreV2OwnershipBridge.cs=1,FollowerMovementWriterAuthority.cs=2,FollowerMovementWriterAuthorityPatch.cs=5,FollowerTraversalTestRuntime.cs=14,MotionDriver.cs=1",
         "RC172b: the legacy core's follower checks (" + Sites38(legacySites38) + "): every one is the legacy core's own work, MotionDriver refuses only its followers, the physical leak scan skips only its followers");
@@ -4094,7 +4101,8 @@ float vaultSimWorst = 0f;
     // 38.4 one release identity
     var rm38 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
     // RC172b2 migration: the release is RC172b2 now (was: V2-RC172b-SPT416 / 1.0.1+RC172b.SPT416)
-    Check(rm38.Success && rm38.Groups[1].Value == "V2-RC172b2-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC172b2.SPT416"),
+    // RC172b3 migration: the release is RC172b3 now (was: V2-RC172b2-SPT416 / 1.0.1+RC172b2.SPT416)
+    Check(rm38.Success && rm38.Groups[1].Value == "V2-RC172b3-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC172b3.SPT416"),
         "RC172b: the release marker and the assembly version name RC172b");
     // 38.5 G2
     Check(!rt36.Contains("RC172b") && !rt36.Contains("PitTrailDriver") && !rt36.Contains("FollowerOwnership") && !rt36.Contains("IsPitFollower"),
@@ -4171,21 +4179,25 @@ float vaultSimWorst = 0f;
           dc39.IndexOf("areas = AgentHost.VisibleAreas(bot, false);") < dc39.IndexOf("error = Issue(bot, order.Target, areas, out status);") &&
           dc39.IndexOf("finally { r.Issuing = false; }", dc39.IndexOf("error = Issue(bot, order.Target, areas, out status);")) > 0 &&
           dc39.IndexOf("error = Issue(bot, order.Target, areas, out status);") < dc39.IndexOf("Hold(r, \"chase\", order.Target, now);") &&
-          dc39.Contains("if (now < r.LinksCoolUntil) { Release(r, \"chase:linksCooling\", now, fromAgent); return false; }") &&
+          // RC172b3 migration: no "chase:linksCooling" - a leak never takes a follower's links away (was: the LinksCoolUntil release)
+          !dc39.Contains("LinksCoolUntil") && dc39.Contains("// RC172b3: no \"chase:linksCooling\" - a leak never takes the links away") &&
           dc39.Contains("string.Equals(order.Reason, \"plainPartial\", StringComparison.Ordinal)"),
         "RC172b2: a chase is bound to the follower before its GoToPoint (the leak check runs inside it), never while its links cool");
-    Check(Method(pd39, "internal static bool LinksBound(BotOwner bot)").Contains("if (now < r.LinksCoolUntil) return false;") &&
+    // RC172b3 migration: LinksBound / OwnPathAreas no longer read a leak cooldown (was: "if (now < r.LinksCoolUntil) return false;")
+    Check(!Method(pd39, "internal static bool LinksBound(BotOwner bot)").Contains("LinksCoolUntil") &&
           Method(pd39, "internal static bool LinksBound(BotOwner bot)").Contains("return r.Hold != null || r.Issuing || r.OwnLinks || now < r.OwnLinksUntil || AgentHost.IsBusy(bot);") &&
           Method(pd39, "private static void TickRun(Run r, Player leader, float now)").Contains("if (r.OwnLinks) r.OwnLinksUntil = now + OwnLinksGraceSeconds;") &&
-          Method(pd39, "internal static int OwnPathAreas(BotOwner bot)").Contains("if (!r.OwnLinks || r.Hold != null || r.Issuing || Time.time < r.LinksCoolUntil) return 0;") &&
+          Method(pd39, "internal static int OwnPathAreas(BotOwner bot)").Contains("if (!r.OwnLinks || r.Hold != null || r.Issuing) return 0;") &&
           Method(pd39, "internal static bool Holds(BotOwner bot)").Contains("(r.Hold != null || r.Issuing)"),
         "RC172b2: the links are a follower's while its BT route is held or issued, or in its own fight moves; a leak cools them a minute");
     string ch39 = Read("CoreV2", "Host", "CoreV2Host.cs");
     string lk39 = Method(ch39, "private static void Leak(string source, BotOwner bot, int edgeId, object detail)");
-    Check(lk39.Contains("bool v2Follower = !testRun && bot != null && FollowerOwnership.IsV2(bot) &&") && lk39.Contains("FollowerLeaks < FollowerLeakLimit") &&
+    // RC172b3 migration: no limit and no cooldown - the follower is logged, put back on the nearest NavMesh and goes on
+    // (was: "FollowerLeaks < FollowerLeakLimit", action "endFollowerRoute")
+    Check(lk39.Contains("bool v2Follower = !testRun && bot != null && FollowerOwnership.IsV2(bot) &&") && !lk39.Contains("FollowerLeaks < FollowerLeakLimit") &&
           lk39.Contains("global::BotTraversal.CoreV2.Follow.PitTrailDriver.NoteLeak(bot, reason);") &&
-          lk39.IndexOf("if (v2Follower) return;") > 0 && lk39.IndexOf("if (v2Follower) return;") < lk39.IndexOf("PrivateLinkPublisher.DisableForRaid(reason);") &&
-          lk39.Contains("v2Follower ? \"endFollowerRoute\" : \"disableAllLinksForRaid\"") && ch39.Contains("internal const int FollowerLeakLimit = 5;") &&
+          lk39.IndexOf("if (v2Follower || pitFollower) return;") > 0 && lk39.IndexOf("if (v2Follower || pitFollower) return;") < lk39.IndexOf("PrivateLinkPublisher.DisableForRaid(reason);") &&
+          lk39.Contains("v2Follower ? \"rescueAndContinue\" : pitFollower ? \"followerLogged\" : \"disableAllLinksForRaid\"") && ch39.Contains("internal const int FollowerLeakLimit = 5;") &&
           Method(pd39, "internal static void NoteLeak(BotOwner bot, string reason)").Contains("if (r.Hold != null) Release(r, \"leak\", now, false, true);"),
         "RC172b2: a Core v2 follower's leak ends its route and cools its links; the raid's links stay on (5 per raid, then the RC166 rule)");
     // 39.7 pins: agents run with the links off; a fight suspends nothing
@@ -4200,9 +4212,11 @@ float vaultSimWorst = 0f;
         "RC172b2: a trail step runs with the links off (no NavMesh link needed); a fight suspends neither the agent nor the trail; the agent's own crossing is no leak at the hand-over");
     // 39.8 pins: the stalled trail step, the hand-back, the agent's resume
     Check(ah39.Contains("WalkPolicy.StoppedShort(Planned, now - trackingStillSince, input.DistanceToStaging);") &&
-          ah39.Contains("AdmitTracking(ref input, now, pastStaging || input.MoverStoppedShort || (input.DistanceToStaging <= input.TakeoverRadius && !input.EntryLineBlocked));") &&
+          // RC172b3 migration: a near trail step asks the line too, and is counted apart (was: "... input.MoverStoppedShort || (..." and
+          // "if (stoppedShort) AgentHost.StoppedShortAdmissions++;")
+          ah39.Contains("AdmitTracking(ref input, now, pastStaging || input.MoverStoppedShort || input.MoverNearStaging || (input.DistanceToStaging <= input.TakeoverRadius && !input.EntryLineBlocked));") &&
           Read("CoreV2", "Agent", "AgentTrail.cs").Contains("trackingStillSince = -1f;   // RC172b2") &&
-          ah39.Contains("if (stoppedShort) AgentHost.StoppedShortAdmissions++;"),
+          ah39.Contains("else if (stoppedShort) AgentHost.StoppedShortAdmissions++;"),
         "RC172b2: the stalled step asks the line for the crossing like a takeover, then the agent walks the bot to its staging point");
     string ab39 = Method(pd39, "private static void ApplyHandBack(Run r, string why, float now)");
     string hr39 = Method(pd39, "private static bool HandBackRoute(Run r, Player leader, out string status)");
@@ -4242,12 +4256,169 @@ float vaultSimWorst = 0f;
         "RC172b2: the owner of every follower reaches the raid log; an F12 change applies in the raid (a handed-back follower stays legacy)");
     // 39.11 one release identity
     var rm39 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
-    Check(rm39.Success && rm39.Groups[1].Value == "V2-RC172b2-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC172b2.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC172b2-SPT416"),
+    // RC172b3 migration: the release is RC172b3 now (was: V2-RC172b2-SPT416 / 1.0.1+RC172b2.SPT416)
+    Check(rm39.Success && rm39.Groups[1].Value == "V2-RC172b3-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC172b3.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC172b3-SPT416"),
         "RC172b2: the release marker, the startup label and the assembly version name RC172b2");
     // 39.12 G2
     Check(!rt36.Contains("RC172b2") && !rt36.Contains("LinksBound") && !rt36.Contains("OwnPathAreas") && !rt36.Contains("NoteLeak") && !rt36.Contains("HandBackMode"),
         "RC172b2: no feature logic in FollowerTraversalTestRuntime");
+}
+
+{
+    // 40. RC172b3 (raid 20261117-202849, All): the followers walked a metre back into the van's entry on every chain
+    // (both bots), climbs paused ~1 s before every Climb / DropDown and walked back for a run-up, a failed Climb cooled
+    // its class 120 s (the box's next Climb refused, a DropDown staged on the box top, a teleport near the player), a
+    // queued follower was sent 3-4 m back to a wait spot. The user: no cooldown may stop or break the mod; a problem is
+    // logged, the follower is put back on the nearest NavMesh and goes on over the links.
+    FailureLadder.Decision N40(FailureLadder.Input li) => FailureLadder.Next(li);
+    string rt40 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    // 40.1 the van chain: learned lane points behind the body are dropped (pure)
+    var van = new List<float[]>
+    {
+        new[] { -169.11f, 22.03f, -118.90f },                  // the chain's start = the body (inside the van)
+        new[] { -169.26f, 21.78f, -117.57f }, new[] { -169.30f, 22.00f, -118.50f }, new[] { -169.40f, 22.03f, -119.50f },
+        new[] { -170.50f, 22.00f, -120.80f }, new[] { -171.16f, 21.38f, -121.75f }
+    };
+    var kept40 = LanePolicy.SkipBehind(van, -169.11f, 22.03f, -118.90f, out int skipped40);
+    bool noneBehind = true;
+    for (int k = 1; k < kept40.Count; k++) if (kept40[k][2] > -118.90f + 0.05f) noneBehind = false;
+    Check(skipped40 == 2 && kept40[0][2] == -118.90f && noneBehind && kept40[kept40.Count - 1][0] == -171.16f,
+        "RC172b3: a chain starting inside the van drops the learned points behind the body (no walk back to -117.57)");
+    var laneVan = LanePolicy.Create(kept40);
+    var follower40 = new LaneFollower();
+    follower40.Begin(laneVan, -169.11f, -118.90f);
+    follower40.Target(0f, 1.0f, out float tx40, out float tz40);
+    Check(!follower40.EntryPending && tz40 < -118.90f, "RC172b3: the walk's first target lies ahead of the body (z falls), not behind it");
+    var outside = LanePolicy.SkipBehind(van, -169.11f, 21.35f, -118.90f, out int skippedOut);   // outside the van floor
+    var before = LanePolicy.SkipBehind(new List<float[]> { new[] { -169.26f, 21.78f, -116.90f } }.Concat(van.Skip(1)).ToList(), -169.26f, 21.78f, -116.90f, out int skippedBefore);
+    Check(skippedOut == 0 && ReferenceEquals(outside, van) && skippedBefore == 0,
+        "RC172b3: a body on another level (outside the van) or before the lane's start keeps every point");
+    // 40.2 the line: closer first; the first in line waits where it stands (pure)
+    Check(PortalAdmissionPolicy.Ahead(2, 0.12f, 1, 1.16f) && !PortalAdmissionPolicy.Ahead(1, 1.16f, 2, 0.12f) &&
+          PortalAdmissionPolicy.Ahead(1, 1.0f, 2, 1.5f) && !PortalAdmissionPolicy.Ahead(2, 1.5f, 1, 1.0f) &&
+          PortalAdmissionPolicy.Ahead(1, float.NaN, 2, 0.1f) && !PortalAdmissionPolicy.Ahead(2, 0.1f, 1, float.NaN),
+        "RC172b3: a bot 1 m closer to the staging point goes first; otherwise (or unknown) arrival order");
+    var occ40 = new List<PortalAdmissionPolicy.Occupant>
+    {
+        new PortalAdmissionPolicy.Occupant { BotId = "ghost", Zone = PortalZone.Entry, Order = 1, DistanceToStaging = 1.16f },
+        new PortalAdmissionPolicy.Occupant { BotId = "chris", Zone = PortalZone.Entry, Order = 2, DistanceToStaging = 0.12f }
+    };
+    Check(PortalAdmissionPolicy.QueueIndex(occ40, "chris") == 0 && PortalAdmissionPolicy.QueueIndex(occ40, "ghost") == 1,
+        "RC172b3: raid 237.5 s - Chris at the staging point goes first, Ghost behind him (no 3.4 m walk back for Chris)");
+    Check(WaitSpotPolicy.WaitInPlace(0, 1.16f, true) && WaitSpotPolicy.WaitInPlace(0, 2.5f, false) && !WaitSpotPolicy.WaitInPlace(0, 2.6f, false) &&
+          WaitSpotPolicy.WaitInPlace(1, 1.5f, false) && !WaitSpotPolicy.WaitInPlace(1, 1.5f, true) && !WaitSpotPolicy.WaitInPlace(1, 0.5f, false) &&
+          !WaitSpotPolicy.WaitInPlace(1, 3.6f, false) && WaitSpotPolicy.WaitInPlace(2, 4.4f, false) && !WaitSpotPolicy.WaitInPlace(0, float.NaN, false),
+        "RC172b3: the first in line waits where it is (in a lane too); a later one when clear of the lanes and the staging point");
+    // 40.3 a Walk failure inside the lane resumes forward (pure)
+    FailureLadder.Input Lane40(BodySide side, FailureCause cause) => new FailureLadder.Input
+    {
+        Failure = new FailureReport { Class = FailureClass.Attempted, Cause = cause, Side = side }, EdgeClass = EdgeClass.Walk,
+        BodyInLane = true, IsFollower = true, MayTeleport = false, EntryStillValid = true, HasAlternateTemplate = true,
+        PathExistsWithoutEdge = true, HasRoomToRestage = true, SettleReachableOnNavMesh = true,
+        CauseIsTransient = FailureLadder.ResumesInLane(EdgeClass.Walk, cause, true), Now = 0f, FinalDeadline = 8f
+    };
+    var l40 = Lane40(BodySide.EntrySide, FailureCause.ExecuteStalled);
+    var m40 = Lane40(BodySide.Middle, FailureCause.ExecuteStalled);
+    var x40 = Lane40(BodySide.ExitSide, FailureCause.ExecuteStalled);
+    Check(N40(l40).Step == RecoveryStep.RetryTransient && N40(m40).Step == RecoveryStep.RetryTransient && N40(x40).Step == RecoveryStep.TreatAsPartial,
+        "RC172b3: noProgress / postureLost inside the lane resume forward (entry side and middle); the exit side is done");
+    l40.Previous = RecoveryStep.RetryTransient; l40.AlreadyRetried = true; l40.Now = 2f;
+    var after40 = N40(l40);
+    Check(after40.Final && after40.Step == RecoveryStep.Teleport && after40.SkippedBecause.Contains("AlternateTemplate:bodyInLane") &&
+          after40.SkippedBecause.Contains("ReturnAndRouteAround:bodyInLane"),
+        "RC172b3: a follower whose resume failed is never walked back out (no alternate's staging, no return): onto the NavMesh at the nearer end");
+    var t40 = Lane40(BodySide.Middle, FailureCause.ExecuteStalled); t40.IsFollower = false; t40.MayTeleport = true; t40.Previous = RecoveryStep.RetryTransient; t40.AlreadyRetried = true;
+    Check(N40(t40).Step == RecoveryStep.ReturnAndRouteAround, "RC172b3: a test bot keeps its RC169 return-and-route-around");
+    var notIn40 = Lane40(BodySide.EntrySide, FailureCause.ExecuteStalled); notIn40.BodyInLane = false; notIn40.CauseIsTransient = false;
+    Check(N40(notIn40).Step == RecoveryStep.AlternateTemplate, "RC172b3: a body still before the lane keeps the RC169 order");
+    Check(FailureLadder.InLane(0.49f, 0.2f, 6.23f) && !FailureLadder.InLane(0.1f, 0.2f, 6f) && !FailureLadder.InLane(1f, 1.2f, 6f) &&
+          !FailureLadder.InLane(6.5f, 0f, 6f) && !FailureLadder.InLane(float.NaN, 0f, 6f) &&
+          FailureLadder.ResumesInLane(EdgeClass.Walk, FailureCause.ExecuteStalled, true) && !FailureLadder.ResumesInLane(EdgeClass.VaultClimb, FailureCause.ExecuteStalled, true) &&
+          !FailureLadder.ResumesInLane(EdgeClass.Walk, FailureCause.FellShort, true) && !FailureLadder.ResumesInLane(EdgeClass.Walk, FailureCause.ExecuteStalled, false),
+        "RC172b3: in the lane = past 0.3 m, within 1 m of its line, before its end; only Walk stalls / blocks / refusals resume");
+    Check(PosturePolicy.MayRegate(0) && PosturePolicy.MayRegate(1) && !PosturePolicy.MayRegate(2),
+        "RC172b3: a pose that rose inside the van is taken down again in place twice before it fails");
+    // 40.4 near steps, stranded steps, the run-in point (pure)
+    Check(WalkPolicy.PlannedNear(true, 3f) && WalkPolicy.PlannedNear(true, 1.08f) && !WalkPolicy.PlannedNear(false, 1f) &&
+          !WalkPolicy.PlannedNear(true, 3.1f) && !WalkPolicy.PlannedNear(true, float.PositiveInfinity) && !WalkPolicy.PlannedNear(true, float.NaN),
+        "RC172b3: a trail step within 3 m on the same floor is walked by the agent at once (no BT brake, no 0.75 s wait)");
+    Check(WalkPolicy.Stranded(true, 1.5f, 1.9f, -2.16f) && !WalkPolicy.Stranded(true, 1.4f, 1.9f, -2.16f) && !WalkPolicy.Stranded(false, 5f, 1.9f, -2.16f) &&
+          !WalkPolicy.Stranded(true, 5f, 1.9f, -1.0f) && !WalkPolicy.Stranded(true, 5f, 6.5f, -2.16f),
+        "RC172b3: raid 359 s - a trail step's mover still 2 m below its staging point (another floor) for 1.5 s is stranded");
+    AgentStateMachine.Decision Track40(bool near, bool stranded, bool denied) => AgentStateMachine.Decide(new AgentStateMachine.Input
+    {
+        State = AgentState.Tracking, Now = 3f, StateEnteredAt = 2f, EdgeClass = EdgeClass.VaultClimb, LearnedDuration = 1f, CorridorLength = 3f,
+        DistanceAtStateEntry = 3f, DistanceToStaging = 2f, TakeoverRadius = 1f, HasCrossing = true, PathStillContainsCrossing = true,
+        MoverNearStaging = near, MoverStranded = stranded, CrossingDenied = denied
+    });
+    Check(Track40(true, false, false).Next == AgentState.Approach && Track40(true, false, false).Reason == "plannedNear" &&
+          Track40(true, false, true).Next == AgentState.Queue && Track40(false, true, false).Next == AgentState.Idle &&
+          Track40(false, true, false).Reason == "stagingUnreachable" && Track40(false, false, false).Next == AgentState.Tracking,
+        "RC172b3: Tracking walks a near trail step itself, lets a stranded one go at once");
+    Check(VaultClimbPolicy.RunInPoint(new V3(-165.19f, 21.35f, -116.93f), new V3(-165.23f, 22.38f, -117.48f), new V3(-165.19f, 21.33f, -116.93f),
+              new V3(-165.23f, 22.38f, -117.48f), out V3 runIn40) &&
+          Math.Abs(Math.Sqrt((runIn40.X + 165.19f) * (runIn40.X + 165.19f) + (runIn40.Z + 116.93f) * (runIn40.Z + 116.93f)) - VaultClimbPolicy.LeadInMetres) < 0.01 &&
+          runIn40.Z > -116.93f &&
+          !VaultClimbPolicy.RunInPoint(new V3(-169.76f, 21.37f, -124.10f), new V3(-169.47f, 23.28f, -122.52f), new V3(-169.99f, 21.35f, -125.40f),
+              new V3(-169.47f, 23.28f, -122.52f), out _),
+        "RC172b3: car roof 340 s - a Climb staged at its raw start is approached 1.2 m before it; the box Climb (staged 1.3 m back) is unchanged");
+    // 40.5 no cooldown for a follower; the rescue (pure)
+    Check(!TrailPolicy.FailureCoolsClass(3, true) && TrailPolicy.FailureCoolsClass(3, false) && !TrailPolicy.FailureCoolsClass(TrailEdges.EpisodeIdBase + 1, false) &&
+          TrailPolicy.StagingUnreachable(true, true, false) && !TrailPolicy.StagingUnreachable(true, true, true) &&
+          !TrailPolicy.StagingUnreachable(false, true, false) && !TrailPolicy.StagingUnreachable(true, false, false),
+        "RC172b3: a PIT follower's failure never cools a class; a step is unreachable only when both ends are on the NavMesh and unjoined");
+    Check(PitFollowerPolicy.Rescue(true, 0.2f, 0.1f) == PitFollowerPolicy.RescueOnNavMesh && PitFollowerPolicy.Rescue(true, 1.2f, 0.1f) == PitFollowerPolicy.RescueTeleport &&
+          PitFollowerPolicy.Rescue(true, 0.2f, 1.5f) == PitFollowerPolicy.RescueTeleport && PitFollowerPolicy.Rescue(false, 0f, 0f) == PitFollowerPolicy.RescueNoNavMesh &&
+          PitFollowerPolicy.Rescue(true, float.NaN, 0f) == PitFollowerPolicy.RescueNoNavMesh,
+        "RC172b3: after a leak a body off the plain NavMesh goes to its nearest point; a body on it stays");
+    // 40.6 pins
+    string pd40 = Read("CoreV2", "Follow", "PitTrailDriver.cs");
+    Check(!pd40.Contains("r.LinksCoolUntil") && !pd40.Contains("float LinksCoolUntil") && !pd40.Contains("LeakCoolSeconds = 60f") &&
+          Method(pd40, "internal static void NoteLeak(BotOwner bot, string reason)").Contains("r.RescuePending = reason ?? \"leak\";") &&
+          Method(pd40, "internal static void NoteLeak(BotOwner bot, string reason)").Contains("action = \"rescueAndContinue\", coolSeconds = 0") &&
+          Method(pd40, "private static void TickRun(Run r, Player leader, float now)").Contains("if (r.RescuePending != null && !AgentHost.HoldsBody(bot)) Rescue(r, now);") &&
+          Method(pd40, "private static void Rescue(Run r, float now)").Contains("NavMesh.SamplePosition(from, out NavMeshHit hit, PitFollowerPolicy.RescueSearchMetres, PlainAreas)") &&
+          Method(pd40, "internal static string LivenessTeleport(BotOwner bot, string reason)").Contains("return \"teleportedNearestNavMesh\";"),
+        "RC172b3: a leak sets no cooldown; the follower is put back on the nearest NavMesh once the agent lets go; the watchdog prefers it too");
+    string ch40 = Read("CoreV2", "Host", "CoreV2Host.cs");
+    string lk40 = Method(ch40, "private static void Leak(string source, BotOwner bot, int edgeId, object detail)");
+    Check(lk40.Contains("global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tracks(bot);   // RC172b2; RC172b3: no limit") &&
+          lk40.Contains("bool pitFollower = !testRun && !v2Follower && bot != null && BossPlayers.IsPitFollower(bot);") &&
+          lk40.IndexOf("if (v2Follower || pitFollower) return;") < lk40.IndexOf("PrivateLinkPublisher.DisableForRaid(reason);"),
+        "RC172b3: no follower's leak (Core v2 or legacy) turns the raid's links off, and there is no per-raid limit");
+    string ah40 = Read("CoreV2", "Agent", "AgentHost.cs");
+    string rc40 = Read("CoreV2", "Agent", "AgentRecovery.cs");
+    Check(ah40.Contains("if (TrailPolicy.FailureCoolsClass(EdgeId, Core.BossPlayers.IsPitFollower(Bot)) && CooldownUntil[CooldownSlot] < until)") &&
+          rc40.Contains("TrailPolicy.FailureCoolsClass(EdgeId, Core.BossPlayers.IsPitFollower(Bot)) && CooldownUntil[CooldownSlot] < now + cooldown") &&
+          !Regex.IsMatch(ah40 + rc40, @"FailureCoolsClass\(EdgeId\)"),
+        "RC172b3: every class cooldown write skips a PIT follower");
+    Check(rc40.Contains("if (ticket.Step == RecoveryStep.RetryTransient && BodyInLaneNow())") &&
+          rc40.Contains("Transition(new AgentStateMachine.Decision { Next = AgentState.Execute, Reason = \"resumeInLane\" }, now, PlanarSpeed(Bot.GetPlayer));") &&
+          rc40.Contains("pre.BodyInLane = BodyInLaneNow();") &&
+          Read("CoreV2", "Agent", "WalkExecutor.cs").Contains("points = LanePolicy.SkipBehind(points, position.x, position.y, position.z, out int skipped);") &&
+          Read("CoreV2", "Agent", "AgentPosture.cs").Contains("if (PosturePolicy.MayRegate(postureRegates))"),
+        "RC172b3: the resume walks on from the body; every Walk lane starts at the body when it stands in it; a lost pose re-gates in place");
+    string cr40 = Read("CoreV2", "Agent", "AgentCrowd.cs");
+    Check(cr40.Contains("if (WaitSpotPolicy.WaitInPlace(queueIndex, mine, queueIndex > 0 && WaitSpotPlanner.IsInsideAnyPortalLane(p)))") &&
+          cr40.Contains("PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex)") &&
+          cr40.Contains("if (approachVia.HasValue && !approachEndsAtVia && Planar(p, approachVia.Value) <= AgentStateMachine.ApproachArriveMetres)") &&
+          ah40.Contains("Vector3? runIn = edgeClass == EdgeClass.VaultClimb ? VaultRunInPoint() : null;") &&
+          ah40.Contains("input.MoverNearStaging = !pastStaging && WalkPolicy.PlannedNear(Planned, input.DistanceToStaging);") &&
+          ah40.Contains("WalkPolicy.Stranded(Planned, now - trackingStillSince, Planar(Bot.Position, staging), Bot.Position.y - staging.y);"),
+        "RC172b3: the line and the near / stranded / run-in rules are wired into the agent");
+    string th40 = Read("CoreV2", "Follow", "TrailHost.cs");
+    Check(th40.Contains("if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn)))") && th40.Contains("refused = \"stagingUnreachable\"; edge = null;"),
+        "RC172b3: an owed step whose staging point the body cannot walk to is chased instead of issued");
+    // 40.7 one release identity
+    var rm40 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
+    Check(rm40.Success && rm40.Groups[1].Value == "V2-RC172b3-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC172b3.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC172b3-SPT416") && Read("BotTraversalPlugin.cs").Contains("RC172b3: no cooldown for a Core v2 follower"),
+        "RC172b3: the release marker, the startup label, the assembly version and the F12 11 note name RC172b3");
+    // 40.8 G2
+    Check(!rt40.Contains("RC172b3") && !rt40.Contains("SkipBehind") && !rt40.Contains("r.RescuePending") && !rt40.Contains("WaitSpotPolicy.WaitInPlace") &&
+          !rt40.Contains("PlannedNear") && !rt40.Contains("VaultRunInPoint") && !rt40.Contains("FailureCoolsClass"),
+        "RC172b3: no feature logic in FollowerTraversalTestRuntime");
 }
 
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");

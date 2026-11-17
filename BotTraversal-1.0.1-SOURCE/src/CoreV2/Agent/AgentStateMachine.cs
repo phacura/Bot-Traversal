@@ -33,6 +33,8 @@ namespace BotTraversal.CoreV2.Agent
             public float DistanceToStaging, TakeoverRadius;
             public bool EntryLineBlocked;           // RC170c: geometry between the body and the staging point: BotMover walks on first
             public bool HasCrossing, PathStillContainsCrossing, MoverPastStaging;
+            public bool MoverNearStaging;           // RC172b3: a trail step's staging point is near (WalkPolicy.PlannedNear)
+            public bool MoverStranded;              // RC172b3: a trail step's mover stands still on another floor (WalkPolicy.Stranded)
             public bool MoverStoppedShort;          // RC172b2: a trail step's mover stands still short of the staging point (WalkPolicy.StoppedShort)
             public ExecutorStatus Executor;
             public string ExecutorFailure;
@@ -94,6 +96,8 @@ namespace BotTraversal.CoreV2.Agent
                     if (i.DistanceToStaging <= i.TakeoverRadius && !i.EntryLineBlocked) return i.CrossingDenied ? Go(AgentState.Queue, "waitForCrossing") : Go(AgentState.Execute, "enteredTakeoverRadius");
                     // RC172b2: the agent walks a trail step's stalled bot to the staging point (Approach routes around a wall)
                     if (i.MoverStoppedShort) return i.CrossingDenied ? Go(AgentState.Queue, "waitForCrossing") : Go(AgentState.Approach, "moverStoppedShort");
+                    if (i.MoverStranded) return Go(AgentState.Idle, "stagingUnreachable");   // RC172b3
+                    if (i.MoverNearStaging) return i.CrossingDenied ? Go(AgentState.Queue, "waitForCrossing") : Go(AgentState.Approach, "plannedNear");   // RC172b3
                     if (elapsed > Budget(AgentState.Tracking, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
                         return Go(AgentState.Idle, "trackingTimeout");
                     return Stay(i.State);

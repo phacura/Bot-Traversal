@@ -423,7 +423,8 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
         "every other leak still resets all agents and revokes every link for the raid");
     // RC172b2 migration: a Core v2 PIT follower's leak is bound to that follower (endFollowerRoute)
     // (was: "action = testRun ? \"endTestRun\" : \"disableAllLinksForRaid\"")
-    Check(leak.Contains("action = testRun ? \"endTestRun\" : v2Follower ? \"endFollowerRoute\" : \"disableAllLinksForRaid\""), "link.leak records which action was taken");
+    // RC172b3 migration: a Core v2 follower's leak is logged and rescued (rescueAndContinue), a legacy follower's logged (followerLogged)
+    Check(leak.Contains("action = testRun ? \"endTestRun\" : v2Follower ? \"rescueAndContinue\" : pitFollower ? \"followerLogged\" : \"disableAllLinksForRaid\""), "link.leak records which action was taken");
     Check(BotTraversal.CoreV2.Host.CoreV2Host.TestRunLeakLimit >= 1 && BotTraversal.CoreV2.Host.CoreV2Host.TestRunLeakLimit <= 10 &&
           v2host.Contains("AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0;"),
         "the limit is small and resets each raid");

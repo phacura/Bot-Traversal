@@ -58,6 +58,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int Decisions, Crosses, CrossesPublished, CrossesTemporary, Skips, Chases, Stops, Follows;
         internal static int PlainChecks, PlainPartialChases;   // RC172b2
+        internal static int StagingRefusals;   // RC172b3: owed steps chased because their staging point was unreachable
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
         internal static int Futiles, RouteCredits;   // RC172a3
         internal static readonly List<float> ChainGaps = new List<float>();
@@ -71,6 +72,7 @@ namespace BotTraversal.CoreV2.Follow
             snapshotFrame = -1; laneIds = 0; nextSummaryAt = 0f;
             Decisions = Crosses = CrossesPublished = CrossesTemporary = Skips = Chases = Stops = Follows = 0;
             PlainChecks = PlainPartialChases = 0;
+            StagingRefusals = 0;   // RC172b3
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             Futiles = RouteCredits = 0;
             ChainGaps.Clear(); DemoLags.Clear();
@@ -152,6 +154,14 @@ namespace BotTraversal.CoreV2.Follow
                         // the head cannot be crossed: the owed step itself (staged as before), else chase
                         owed = Episodes[oi]; headOf = -1;
                         edge = Resolve(bot, f, owed, null, out source, out refused);
+                    }
+                    // RC172b3 (raid 20261117-202849, 359 s): a DropDown staged on the box top was issued to a follower on the
+                    // ground (no plain path up); Tracking waited 13 s, the step was issued again and the watchdog teleported
+                    // the follower near the player. A step whose staging point the body cannot walk to is chased instead.
+                    if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn)))
+                    {
+                        refused = "stagingUnreachable"; edge = null;
+                        StagingRefusals++;
                     }
                 }
             }
@@ -486,6 +496,25 @@ namespace BotTraversal.CoreV2.Follow
             return p;
         }
 
+        /// <summary>
+        /// RC172b3: the body and the staging point are both on the plain NavMesh and no complete plain path joins them (another
+        /// floor, the top of a box). Unknown (a sample missed) is not unreachable.
+        /// </summary>
+        private static bool StagingUnreachable(Vector3 body, Vector3 staging)
+        {
+            try
+            {
+                bool a = NavMesh.SamplePosition(body, out NavMeshHit ha, 1.5f, PlainAreas);
+                bool b = NavMesh.SamplePosition(staging, out NavMeshHit hb, 1.0f, PlainAreas) && TrailPolicy.Reaches(Planar(hb.position, staging), hb.position.y - staging.y);
+                bool complete = false;
+                if (a && b)
+                    using (NavQueryObserver.Scope(0))
+                        complete = NavMesh.CalculatePath(ha.position, hb.position, PlainAreas, PlainPath) && PlainPath.status == NavMeshPathStatus.PathComplete;
+                return TrailPolicy.StagingUnreachable(a, b, complete);
+            }
+            catch { return false; }
+        }
+
         private static void Plain(Vector3 from, Vector3 to, out bool complete, out float length)
         {
             complete = false; length = float.PositiveInfinity;
@@ -544,7 +573,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 followers = Followers.Count, decisions = Decisions,
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
-                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases,
+                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, stagingRefusals = StagingRefusals,
                 results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },

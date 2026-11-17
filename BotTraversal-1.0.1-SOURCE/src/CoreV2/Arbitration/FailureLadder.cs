@@ -73,6 +73,7 @@ namespace BotTraversal.CoreV2.Arbitration
             public bool CauseIsTransient, AlreadyRetried, AlreadyRestaged;
             public bool SettleReachableOnNavMesh;
             public EdgeClass EdgeClass;
+            public bool BodyInLane;                 // RC172b3: a Walk body inside its lane past the entry (InLane)
         }
 
         internal struct Decision
@@ -99,6 +100,9 @@ namespace BotTraversal.CoreV2.Arbitration
             string skipped = null;
             if (i.Failure.Class == FailureClass.Attempted)
             {
+                // RC172b3: a Walk body inside its lane resumes forward from where it is (one RetryTransient) before any step
+                // that walks it back to the entry (AlternateTemplate's staging, UnstickToNearestEnd toward the entry).
+                if (i.Previous == RecoveryStep.None && ResumeFirst(i)) return Step(RecoveryStep.RetryTransient, left, skipped);
                 // Where the body is decides first (only for the first decision of the failure).
                 if (i.Previous == RecoveryStep.None)
                 {
@@ -151,12 +155,18 @@ namespace BotTraversal.CoreV2.Arbitration
                     if (s == RecoveryStep.RetryTransient && !i.CauseIsTransient) return "notTransient";
                     return null;
                 case RecoveryStep.RouteAround:
+                    return i.PathExistsWithoutEdge ? null : "noPathWithoutEdge";
                 case RecoveryStep.ReturnAndRouteAround:
+                    // RC172b3: a follower inside a Walk lane is not walked back out of it (the last step puts it on the NavMesh)
+                    if (i.IsFollower && i.BodyInLane && i.EdgeClass == EdgeClass.Walk) return "bodyInLane";
                     return i.PathExistsWithoutEdge ? null : "noPathWithoutEdge";
                 case RecoveryStep.RescueSearch:
                     if (!i.RescueAllowed) return "rescueNotAllowed";
                     return i.HasRescueCandidate ? null : "noRescueCandidate";
                 case RecoveryStep.AlternateTemplate:
+                    // RC172b3 (raid 20261117-202849, 323.7 s): the alternate's staging point is back at the entry - a body inside
+                    // the van walked out again ("approachStalled") and turned around
+                    if (i.BodyInLane && i.EdgeClass == EdgeClass.Walk) return "bodyInLane";
                     return i.HasAlternateTemplate ? null : "noAlternateEdge";
                 case RecoveryStep.ZeroShotRescue:
                     if (!i.RescueAllowed) return "rescueNotAllowed";
@@ -282,6 +292,24 @@ namespace BotTraversal.CoreV2.Arbitration
                 default: return FailureCause.ExecuteStalled; // noProgress, executeTimeout, executorFailed
             }
         }
+
+        internal const float LaneResumeMinAlong = 0.3f, LaneResumeMaxLateral = 1.0f;   // RC172b3
+
+        /// <summary>RC172b3: a Walk body that is inside its lane (past the entry, near the lane line, before its end).</summary>
+        internal static bool InLane(float along, float lateral, float length)
+            => !float.IsNaN(along) && !float.IsNaN(lateral) && along >= LaneResumeMinAlong && along <= length && Math.Abs(lateral) <= LaneResumeMaxLateral;
+
+        /// <summary>
+        /// RC172b3: a Walk failure inside the lane that walking on may fix (stalled, blocked, the engine refused the input):
+        /// resume forward from where the body is, not from the staging point.
+        /// </summary>
+        internal static bool ResumesInLane(EdgeClass c, FailureCause cause, bool bodyInLane)
+            => c == EdgeClass.Walk && bodyInLane &&
+               (cause == FailureCause.ExecuteStalled || cause == FailureCause.BodyBlocked || cause == FailureCause.EngineRejected);
+
+        /// <summary>RC172b3: the first step of an attempted failure is the in-lane resume (not on the exit side: that is done).</summary>
+        internal static bool ResumeFirst(in Input i)
+            => i.Failure.Side != BodySide.ExitSide && ResumesInLane(i.EdgeClass, i.Failure.Cause, i.BodyInLane) && Precondition(i, RecoveryStep.RetryTransient) == null;
 
         /// <summary>Causes worth one more try with the same action (blocked, engine refused the input).</summary>
         internal static bool IsTransient(FailureCause c, bool blockedByBody)

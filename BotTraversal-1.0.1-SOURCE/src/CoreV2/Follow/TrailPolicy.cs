@@ -387,6 +387,17 @@ namespace BotTraversal.CoreV2.Follow
         /// </summary>
         internal static bool FailureCoolsClass(int edgeId) => !TrailEdges.IsTrail(edgeId);
 
+        /// <summary>RC172b3: both ends sampled on the plain NavMesh and no complete path between them (unknown is not unreachable).</summary>
+        internal static bool StagingUnreachable(bool bodySampled, bool stagingSampled, bool pathComplete) => bodySampled && stagingSampled && !pathComplete;
+
+        /// <summary>
+        /// RC172b3: a Core v2 PIT follower never cools a class (the user: no cooldown may make the mod stop working; a failure is
+        /// logged and the follower goes on). Raid 20261117-202849: #3 Climb failed (vaultNoState) at 321 s, the class cooled for
+        /// 120 s, the box's next Climb was refused (classCooling) at 356 s, the DropDown after it was staged on the box top and
+        /// the watchdog teleported the follower near the player. Test bots keep the cooldown (their runs measure the links).
+        /// </summary>
+        internal static bool FailureCoolsClass(int edgeId, bool pitFollower) => !pitFollower && FailureCoolsClass(edgeId);
+
         internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
         private static TrailDecision D(TrailAction a, string why) => new TrailDecision { Action = a, Reason = why };

@@ -46,7 +46,9 @@ namespace BotTraversal.CoreV2.Follow
             internal float OwnLinksUntil;      // a path planned in the fight stays its own a little after it
             internal string Combat;            // PitFollowerPolicy.CombatReason, or null
             internal float CombatSince;
-            internal float LinksCoolUntil;     // after a leak: no links for this follower until then
+            // RC172b3: no link cooldown after a leak (LinksCoolUntil is gone); the follower is put back on the NavMesh if it left it
+            internal string RescuePending;     // a leak (or another problem) asks for the nearest-NavMesh check once the agent lets go
+            internal int Leaks;
             internal string HandBackPending;   // BT's route ended while the agent held the bot: given back once it is idle
             internal float LastHandBackAt = -1f;
             internal int PendingTries;
@@ -54,7 +56,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal const float StagingIdleSeconds = 1f;    // a staging walk the agent is not on (it took the step at once, or refused it)
         internal const float ChaseHoldSeconds = 12f;
-        internal const float LeakCoolSeconds = 60f;      // RC172b2: a follower's links after a leak
+        // RC172b3: LeakCoolSeconds (60 s without links after a leak) is gone - the user: a cooldown must never make the mod stop
         internal const int PendingAssignTries = 2;       // RC172b2: an agent that refuses a trail step twice: the step is abandoned
         internal const float OwnLinksGraceSeconds = 5f;  // RC172b2: BotMover may re-set a fight's path after the fight
 
@@ -65,6 +67,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int Begun, Issues, StagingIssues, ChaseIssues, Releases, MoverStops, GuardRefused, PolicyHolds, RoutesEndedByHold;
         internal static int LivenessKicks, LivenessTeleports;
         internal static int HandBacks, HandBackStops, HandBacksFailed, CombatRoutes, CombatSpells, FollowerLeaks, AssignRefusals, OwnPathScopes;   // RC172b2
+        internal static int Rescues, LivenessNearestNavMesh;   // RC172b3
         internal static readonly Dictionary<string, int> HoldReasons = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static readonly Dictionary<string, int> CombatReasons = new Dictionary<string, int>(StringComparer.Ordinal);   // RC172b2
         private static readonly NavMeshPath HandBackPath = new NavMeshPath();
@@ -78,6 +81,7 @@ namespace BotTraversal.CoreV2.Follow
             Begun = Issues = StagingIssues = ChaseIssues = Releases = MoverStops = GuardRefused = PolicyHolds = RoutesEndedByHold = 0;
             LivenessKicks = LivenessTeleports = 0;
             HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
+            Rescues = LivenessNearestNavMesh = 0;   // RC172b3
         }
 
         /// <summary>This Core v2 follower is driven here (its trail and BT route).</summary>
@@ -101,8 +105,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (bot?.ProfileId == null || Runs.Count == 0 || !Runs.TryGetValue(bot.ProfileId, out Run r)) return false;
             float now = Time.time;
-            if (now < r.LinksCoolUntil) return false;
-            // the agent's own work (it watches or crosses a link of the bot's route) and a fight's path just after it stay bound
+            // RC172b3: no cooling after a leak. The agent's own work (it watches or crosses a link of the bot's route) and a fight's path just after it stay bound
             return r.Hold != null || r.Issuing || r.OwnLinks || now < r.OwnLinksUntil || AgentHost.IsBusy(bot);
         }
 
@@ -113,7 +116,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int OwnPathAreas(BotOwner bot)
         {
             if (bot?.ProfileId == null || Runs.Count == 0 || !Runs.TryGetValue(bot.ProfileId, out Run r)) return 0;
-            if (!r.OwnLinks || r.Hold != null || r.Issuing || Time.time < r.LinksCoolUntil) return 0;
+            if (!r.OwnLinks || r.Hold != null || r.Issuing) return 0;
             return AgentHost.VisibleAreas(bot, false);
         }
 
@@ -216,6 +219,8 @@ namespace BotTraversal.CoreV2.Follow
                 });
                 r.PolicyHold = hold; r.PolicySince = now;
             }
+            // RC172b3: after a leak, once the agent lets the body go: back onto the nearest NavMesh if it left it, then on
+            if (r.RescuePending != null && !AgentHost.HoldsBody(bot)) Rescue(r, now);
             // RC172b2: BT's route ended while the agent held the bot: the mover is given back now
             if (r.HandBackPending != null && !busy && r.Hold == null) ApplyHandBack(r, r.HandBackPending, now);
             if (PitFollowerPolicy.EndsRoute(hold))
@@ -285,7 +290,7 @@ namespace BotTraversal.CoreV2.Follow
                     // NavMesh does not reach the player) goes over the links
                     bool chase = string.Equals(order.Reason, "chase", StringComparison.Ordinal) || string.Equals(order.Reason, "plainPartial", StringComparison.Ordinal) || r.Hold == "chase";
                     if (!chase) { Release(r, order.Reason ?? "leader", now, fromAgent); return false; }
-                    if (now < r.LinksCoolUntil) { Release(r, "chase:linksCooling", now, fromAgent); return false; }   // RC172b2
+                    // RC172b3: no "chase:linksCooling" - a leak never takes the links away
                     string error = null, status = null;
                     int areas;
                     // RC172b2 (raid 20261117-150620): the route is bound to the follower while it is issued - its hold was set
@@ -417,23 +422,77 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>
-        /// RC172b2: a path with links this follower may not use reached its mover. Its links cool for a minute (the raid's
-        /// links stay on: CoreV2Host counts these per follower), BT's route ends, and the mover gets a plain route on the next
-        /// tick (this runs inside the mover's SetCurPath).
+        /// RC172b2: a path with links this follower may not use reached its mover. BT's route ends and the mover gets a plain
+        /// route on the next tick (this runs inside the mover's SetCurPath). RC172b3: no cooldown and no limit - the problem is
+        /// logged, the body is put back on the nearest NavMesh if it left it (Rescue), and the links stay bound: the trail and
+        /// the agent go on at once (raid 20261117-202849, the user: record the problem, teleport to the nearest NavMesh and
+        /// keep following the player through the links).
         /// </summary>
         internal static void NoteLeak(BotOwner bot, string reason)
         {
             if (bot?.ProfileId == null || !Runs.TryGetValue(bot.ProfileId, out Run r)) return;
             float now = Time.time;
             FollowerLeaks++;
-            r.LinksCoolUntil = now + LeakCoolSeconds;
+            r.Leaks++;
+            r.RescuePending = reason ?? "leak";
             Runtime.WriteDiagnosticsV2Event("v2.pit.leak", bot, new
             {
-                reason, coolSeconds = LeakCoolSeconds, btRoute = r.Hold, issuing = r.Issuing, ownLinks = r.OwnLinks, combat = r.Combat,
-                agent = AgentHost.StateOf(bot), leaks = FollowerLeaks
+                reason, action = "rescueAndContinue", coolSeconds = 0, btRoute = r.Hold, issuing = r.Issuing, ownLinks = r.OwnLinks, combat = r.Combat,
+                agent = AgentHost.StateOf(bot), leaks = FollowerLeaks, followerLeaks = r.Leaks
             });
             if (r.Hold != null) Release(r, "leak", now, false, true);
             else r.HandBackPending = "leak";
+        }
+
+        /// <summary>
+        /// RC172b3: the nearest-NavMesh check after a leak. A body off the plain NavMesh (on a link, stuck in geometry) is
+        /// teleported to the nearest plain NavMesh point within PitFollowerPolicy.RescueSearchMetres; a body on it stays.
+        /// Either way the follower goes on with the trail and the links (no cooldown).
+        /// </summary>
+        private static void Rescue(Run r, float now)
+        {
+            string why = r.RescuePending;
+            r.RescuePending = null;
+            BotOwner bot = r.Bot;
+            if (bot == null || bot.IsDead || bot.GetPlayer == null) return;
+            Vector3 from = bot.Position;
+            bool sampled = false;
+            Vector3 spot = from;
+            try
+            {
+                if (NavMesh.SamplePosition(from, out NavMeshHit hit, PitFollowerPolicy.RescueSearchMetres, PlainAreas)) { sampled = true; spot = hit.position; }
+            }
+            catch { sampled = false; }
+            float gap = sampled ? Planar(from, spot) : float.NaN, dy = sampled ? Mathf.Abs(from.y - spot.y) : float.NaN;
+            string action = PitFollowerPolicy.Rescue(sampled, gap, dy);
+            string outcome = action;
+            if (action == PitFollowerPolicy.RescueTeleport)
+                outcome = TeleportTo(bot, spot, ref Rescues);
+            Runtime.WriteDiagnosticsV2Event("v2.pit.rescue", bot, new
+            {
+                reason = why, action, outcome, from = V(from), to = sampled ? V(spot) : null,
+                gap = sampled ? Math.Round(gap, 2) : -1, dy = sampled ? Math.Round(dy, 2) : -1, agent = AgentHost.StateOf(bot), btRoute = r.Hold
+            });
+        }
+
+        /// <summary>RC172b3: the follower's teleport (PIT's grace first, then BotMover; the motion guard lets it through).</summary>
+        private static string TeleportTo(BotOwner bot, Vector3 spot, ref int counter)
+        {
+            try
+            {
+                var follower = Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId);
+                if (follower?.IsTeleportStabilizing == true) return "teleportActive";
+                if (bot.Mover == null) return "noMover";
+                using (TestBotMotionGuard.Issue())
+                {
+                    bot.Mover.Stop();
+                    follower?.BeginTeleportGrace(spot);
+                    bot.Mover.Teleport(spot);
+                }
+                counter++;
+                return "teleported";
+            }
+            catch (Exception ex) { return "exception:" + ex.GetType().Name; }
         }
 
         private static string Issue(BotOwner bot, Vector3 target, int areas, out string status)
@@ -528,7 +587,11 @@ namespace BotTraversal.CoreV2.Follow
             return busy ? (held ? "agentEndedRouteReleased" : "agentEnded") : held ? "routeReleased" : "nothingHeld";
         }
 
-        /// <summary>Stage 2 for a Core v2 follower: the agent ended, BT's route given back, a safe spot near the player.</summary>
+        /// <summary>
+        /// Stage 2 for a Core v2 follower: the agent ended, BT's route given back, a safe spot near the player. RC172b3: a body
+        /// off the plain NavMesh goes to the nearest NavMesh point instead (the user: the nearest NavMesh, then on through the
+        /// links); only a body stuck on the NavMesh itself is still moved near the player.
+        /// </summary>
         internal static string LivenessTeleport(BotOwner bot, string reason)
         {
             try
@@ -539,7 +602,13 @@ namespace BotTraversal.CoreV2.Follow
                 if (Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId)?.IsTeleportStabilizing == true) return "teleportActive";
                 if (bot.Mover == null) return "noMover";
                 if (AgentHost.HoldsBody(bot)) { AgentHost.EndFor(bot, "livenessTeleport"); return "agentFinishing"; }
-                if (!Core.FollowerSafeTeleport.TryFindSafeSpotNearDestination(bot, leader.Position, out Vector3 spot)) return "noSafeSpot";
+                Vector3 spot;
+                bool nearest = false;
+                Vector3 from = bot.Position;
+                if (NavMesh.SamplePosition(from, out NavMeshHit hit, PitFollowerPolicy.RescueSearchMetres, PlainAreas) &&
+                    PitFollowerPolicy.Rescue(true, Planar(from, hit.position), Mathf.Abs(from.y - hit.position.y)) == PitFollowerPolicy.RescueTeleport)
+                { spot = hit.position; nearest = true; }   // RC172b3
+                else if (!Core.FollowerSafeTeleport.TryFindSafeSpotNearDestination(bot, leader.Position, out spot)) return "noSafeSpot";
                 AgentHost.EndFor(bot, "livenessTeleport");
                 if (Runs.TryGetValue(bot.ProfileId, out Run r)) Release(r, "livenessTeleport", Time.time);
                 using (TestBotMotionGuard.Issue())
@@ -549,6 +618,7 @@ namespace BotTraversal.CoreV2.Follow
                     bot.Mover.Teleport(spot);
                 }
                 LivenessTeleports++;
+                if (nearest) { LivenessNearestNavMesh++; return "teleportedNearestNavMesh"; }
                 return "teleported";
             }
             catch (Exception ex) { return "exception:" + ex.GetType().Name; }
@@ -560,7 +630,7 @@ namespace BotTraversal.CoreV2.Follow
             return new
             {
                 core = "coreV2", btRoute = r?.Hold, policyHold = r?.PolicyHold, agent = AgentHost.StateOf(bot), owed = TrailHost.HasOwed(bot),
-                combat = r?.Combat, ownLinks = r?.OwnLinks, linksCooling = r != null && Time.time < r.LinksCoolUntil, handBackPending = r?.HandBackPending   // RC172b2
+                combat = r?.Combat, ownLinks = r?.OwnLinks, leaks = r?.Leaks, rescuePending = r?.RescuePending, handBackPending = r?.HandBackPending   // RC172b2; RC172b3: no cooling
             };
         }
 
@@ -578,7 +648,8 @@ namespace BotTraversal.CoreV2.Follow
                 // RC172b2
                 handBacks = HandBacks, handBackStops = HandBackStops, handBacksFailed = HandBacksFailed, combatRoutes = CombatRoutes,
                 combatSpells = CombatSpells, combatReasons = CombatReasons, followerLeaks = FollowerLeaks, assignRefusals = AssignRefusals,
-                ownPathScopes = OwnPathScopes
+                ownPathScopes = OwnPathScopes,
+                rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh   // RC172b3
             });
         }
 

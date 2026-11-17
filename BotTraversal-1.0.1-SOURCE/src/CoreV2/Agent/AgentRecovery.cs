@@ -159,6 +159,18 @@ namespace BotTraversal.CoreV2.Agent
                 case RecoveryStep.RetrySame:
                 case RecoveryStep.RetryTransient:
                     if (!EnsureLease(now)) { StepOutcome(false, "leaseRefused", now); return; }
+                    if (ticket.Step == RecoveryStep.RetryTransient && BodyInLaneNow())
+                    {
+                        // RC172b3: walk on from where the body is (the lane follower projects it), never back to the entry
+                        AgentHost.LaneResumes++;
+                        Runtime.WriteDiagnosticsV2Event("v2.agent.resume", Bot, new
+                        {
+                            edgeId = EdgeId, kind = edge?.Kind.ToString(), cause = ticket.Failure.Detail, along = Math.Round(exec.Along, 2),
+                            lateral = Math.Round(exec.Lateral, 2), corridor = Math.Round(Length, 2), body = Body()
+                        });
+                        Transition(new AgentStateMachine.Decision { Next = AgentState.Execute, Reason = "resumeInLane" }, now, PlanarSpeed(Bot.GetPlayer));
+                        return;
+                    }
                     AgentHost.Reapproaches++;
                     EnterApproach(now, null, 0f);
                     return;
@@ -186,7 +198,7 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     float cooldown = FailureLadder.CooldownSeconds(RecoveryStep.ReturnAndRouteAround);
                     // RC171h: crouch links apart. RC172a3: not for a trail step's own edge
-                    if (global::BotTraversal.CoreV2.Follow.TrailPolicy.FailureCoolsClass(EdgeId) && CooldownUntil[CooldownSlot] < now + cooldown) CooldownUntil[CooldownSlot] = now + cooldown;
+                    if (global::BotTraversal.CoreV2.Follow.TrailPolicy.FailureCoolsClass(EdgeId, Core.BossPlayers.IsPitFollower(Bot)) && CooldownUntil[CooldownSlot] < now + cooldown) CooldownUntil[CooldownSlot] = now + cooldown;
                     // Walk back to the staging point first (still on the NavMesh), then route around from there.
                     if (lease.Valid && AgentHost.Alive(Bot) && Planar(Bot.Position, staging) > AgentStateMachine.ApproachArriveMetres)
                     {
@@ -292,7 +304,8 @@ namespace BotTraversal.CoreV2.Agent
             pre.RescueAllowed = pre.IsFollower || pre.MayTeleport;
             pre.HasRescueCandidate = false;          // the rescue search (architecture 8) is not part of RC169
             pre.RescueSuccessEstimate = 0f;
-            pre.CauseIsTransient = FailureLadder.IsTransient(report.Cause, blockedNow);
+            pre.BodyInLane = BodyInLaneNow();   // RC172b3
+            pre.CauseIsTransient = FailureLadder.IsTransient(report.Cause, blockedNow) || FailureLadder.ResumesInLane(edgeClass, report.Cause, pre.BodyInLane);
             pre.AlreadyRestaged = FailureArbiter.AlreadyRestaged(Id, report.EdgeId, now);
             pre.AlreadyRetried = FailureArbiter.AlreadyRetried(Id, report.EdgeId, now);
             pre.SettleReachableOnNavMesh = edge != null && OnPlainNavMesh(settle, 0.6f, 1.0f) && Planar(body, settle) <= 3f;
@@ -347,6 +360,11 @@ namespace BotTraversal.CoreV2.Agent
             }
             return null;
         }
+
+        /// <summary>RC172b3: a Walk crossing whose body is inside the lane (FailureLadder.InLane on the lane follower's projection).</summary>
+        private bool BodyInLaneNow()
+            => edgeClass == EdgeClass.Walk && edge != null && (State == AgentState.Execute || State == AgentState.Exit) &&
+               FailureLadder.InLane(exec.Along, exec.Lateral, exec.Length);
 
         private bool NearerEndIsSettle()
         {

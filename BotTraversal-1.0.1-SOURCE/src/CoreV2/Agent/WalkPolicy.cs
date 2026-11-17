@@ -93,6 +93,26 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool StoppedShort(bool planned, float stillSeconds, float distanceToStaging)
             => planned && stillSeconds >= StoppedShortSeconds && !float.IsNaN(distanceToStaging) && distanceToStaging <= StoppedShortMetres;
 
+        internal const float StrandedSeconds = 1.5f, StrandedMetres = 6f;   // RC172b3
+        internal const float PlannedApproachMetres = 3f;                     // RC172b3
+
+        /// <summary>
+        /// RC172b3 (raid 20261117-202849: box 313-316 s, box top 319-321 s, car roof 339-340 s): BT's staging route brakes
+        /// about 2 m before its end and stops 1 m short; the agent then waited 0.75 s still (StoppedShort) - the pause and the
+        /// hard stop the user saw before every Climb / DropDown. A trail step (planned) whose staging point is this near, on
+        /// the same floor (StagingDistance), is walked there by the agent at once.
+        /// </summary>
+        internal static bool PlannedNear(bool planned, float distanceToStaging)
+            => planned && !float.IsNaN(distanceToStaging) && distanceToStaging <= PlannedApproachMetres;
+
+        /// <summary>
+        /// RC172b3 (raid 20261117-202849, 359-381 s): a trail step's mover stands still below (or above) its staging point -
+        /// another floor, so StoppedShort never fires and Tracking waited its whole budget twice. The step is let go at once
+        /// (the trail then chases over the links); a bot standing near a link its own route merely passes is not affected.
+        /// </summary>
+        internal static bool Stranded(bool planned, float stillSeconds, float planar, float dy)
+            => planned && stillSeconds >= StrandedSeconds && !float.IsNaN(planar) && planar <= StrandedMetres && !float.IsNaN(dy) && Math.Abs(dy) > StagingMatchVertical;
+
         /// <summary>Staging is "reached" only on about the same floor.</summary>
         internal static float StagingDistance(float planar, float dy) => Math.Abs(dy) <= StagingMatchVertical ? planar : float.PositiveInfinity;
 

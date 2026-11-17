@@ -28,6 +28,7 @@ namespace BotTraversal.CoreV2.Agent
         private float bestAlong, lastAdvanceAt, length;
         internal int Slides, OverlapsIgnored, WallClips;
         internal float Along, Lateral;
+        internal int SkippedBehind;   // RC172b3: learned lane points behind the body at Begin (dropped)
         internal bool BlockedByBody;      // RC169: set by the agent each tick (another bot in front)
         internal string FailureReason;
         internal EFT.Interactive.Door HitDoor;   // RC169c: the door whose collider the last blocked sweep hit
@@ -78,6 +79,8 @@ namespace BotTraversal.CoreV2.Agent
             var points = new List<float[]> { new[] { staging.x, staging.y, staging.z } };
             if (laneOfEdge != null) foreach (V3 p in laneOfEdge) points.Add(new[] { p.X, p.Y, p.Z });
             points.Add(new[] { settle.x, settle.y, settle.z });
+            points = LanePolicy.SkipBehind(points, position.x, position.y, position.z, out int skipped);   // RC172b3: never back into the lane
+            SkippedBehind = skipped;
             lane = LanePolicy.Create(points);
             length = lane.Total;
             LanePolicy.Projection p0 = follower.Begin(lane, position.x, position.z);

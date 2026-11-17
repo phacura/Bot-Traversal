@@ -32,6 +32,7 @@ namespace BotTraversal.CoreV2.Crowd
             public float PastSettleMetres;      // along the axis beyond the settle point (Exit)
             public float AlongCorridor;         // along the axis from the staging point (Crossing)
             public int Order;                   // arrival order in the line (lower = earlier)
+            public float DistanceToStaging;     // RC172b3: planar metres to the staging point (NaN: unknown, order only)
         }
 
         internal struct Input
@@ -62,17 +63,36 @@ namespace BotTraversal.CoreV2.Crowd
             return AdmissionResult.Granted;
         }
 
-        /// <summary>Place in line among the bots still waiting to cross (Entry / None), by arrival order.</summary>
+        internal const float CloserFirstMetres = 1.0f;   // RC172b3
+
+        /// <summary>
+        /// Place in line among the bots still waiting to cross (Entry / None), by arrival order. RC172b3: a bot clearly closer
+        /// to the staging point (CloserFirstMetres) goes first. Raid 20261117-202849 (van, 237.5 s): Chris stood 0.12 m from the
+        /// staging point but joined 0.3 s after Ghost (1.16 m away); Ghost was blocked by Chris's body, Chris was sent 3.4 m back
+        /// to a wait spot, then both walked in again - the "few steps in, back to the entrance" the user saw.
+        /// </summary>
         internal static int QueueIndex(List<Occupant> occupants, string requesterId)
         {
             if (occupants == null) return 0;
             int mine = int.MaxValue;
-            foreach (Occupant o in occupants) if (o.BotId == requesterId) { mine = o.Order; break; }
+            float myDistance = float.NaN;
+            foreach (Occupant o in occupants) if (o.BotId == requesterId) { mine = o.Order; myDistance = o.DistanceToStaging; break; }
             if (mine == int.MaxValue) return 0;
             int ahead = 0;
             foreach (Occupant o in occupants)
-                if (o.BotId != requesterId && (o.Zone == PortalZone.Entry || o.Zone == PortalZone.None) && o.Order < mine) ahead++;
+                if (o.BotId != requesterId && (o.Zone == PortalZone.Entry || o.Zone == PortalZone.None) && Ahead(o.Order, o.DistanceToStaging, mine, myDistance)) ahead++;
             return ahead;
+        }
+
+        /// <summary>RC172b3: is the other waiting bot ahead of me? Closer by CloserFirstMetres wins; otherwise arrival order.</summary>
+        internal static bool Ahead(int otherOrder, float otherDistance, int myOrder, float myDistance)
+        {
+            if (!float.IsNaN(otherDistance) && !float.IsNaN(myDistance))
+            {
+                if (otherDistance + CloserFirstMetres < myDistance) return true;
+                if (myDistance + CloserFirstMetres < otherDistance) return false;
+            }
+            return otherOrder < myOrder;
         }
 
         /// <summary>The body is clear of the link: this far past the settle point (then the holder leaves).</summary>
@@ -110,6 +130,7 @@ namespace BotTraversal.CoreV2.Crowd
             internal PortalZone Zone;
             internal float Past, Along, LastReportAt, EnteredAt;
             internal int Order;
+            internal float Distance = float.NaN;   // RC172b3: planar metres to the staging point at the last request
         }
 
         private static readonly Dictionary<int, List<Holder>> Lines = new Dictionary<int, List<Holder>>();
@@ -138,9 +159,14 @@ namespace BotTraversal.CoreV2.Crowd
 
         /// <summary>Join (or stay in) the line of a link and ask to enter its entry zone.</summary>
         internal static AdmissionResult RequestEntry(int edgeId, string botId, float now, out int queueIndex)
+            => RequestEntry(edgeId, botId, now, float.NaN, out queueIndex);
+
+        /// <summary>RC172b3: with the body's planar distance to the staging point (the closer bot goes first).</summary>
+        internal static AdmissionResult RequestEntry(int edgeId, string botId, float now, float distanceToStaging, out int queueIndex)
         {
             clock = now;
             Holder h = Join(edgeId, botId, now);
+            h.Distance = distanceToStaging;
             var r = Decide(edgeId, botId, false, float.PositiveInfinity, EdgeClass.Walk, false, out queueIndex);
             if (r != AdmissionResult.Granted) Waits++;
             return r;
@@ -148,9 +174,13 @@ namespace BotTraversal.CoreV2.Crowd
 
         /// <summary>Ask to start Execute. Granted marks the holder as crossing at once (the next one waits).</summary>
         internal static AdmissionResult RequestCrossing(int edgeId, string botId, EdgeClass edgeClass, bool followSpacing, float blockingBodyMetres, float now, out int queueIndex)
+            => RequestCrossing(edgeId, botId, edgeClass, followSpacing, blockingBodyMetres, now, float.NaN, out queueIndex);
+
+        internal static AdmissionResult RequestCrossing(int edgeId, string botId, EdgeClass edgeClass, bool followSpacing, float blockingBodyMetres, float now, float distanceToStaging, out int queueIndex)
         {
             clock = now;
             Holder h = Join(edgeId, botId, now);
+            if (!float.IsNaN(distanceToStaging)) h.Distance = distanceToStaging;
             var r = Decide(edgeId, botId, true, blockingBodyMetres, edgeClass, followSpacing, out queueIndex);
             if (r == AdmissionResult.Granted)
             {
@@ -253,7 +283,7 @@ namespace BotTraversal.CoreV2.Crowd
             Scratch.Clear();
             if (Lines.TryGetValue(edgeId, out var line))
                 foreach (Holder h in line)
-                    Scratch.Add(new PortalAdmissionPolicy.Occupant { BotId = h.BotId, Zone = h.Zone, PastSettleMetres = h.Past, AlongCorridor = h.Along, Order = h.Order });
+                    Scratch.Add(new PortalAdmissionPolicy.Occupant { BotId = h.BotId, Zone = h.Zone, PastSettleMetres = h.Past, AlongCorridor = h.Along, Order = h.Order, DistanceToStaging = h.Distance });
             var input = new PortalAdmissionPolicy.Input
             {
                 Class = c, AllowsFollowSpacing = followSpacing, Occupants = Scratch, RequesterId = botId,
@@ -275,6 +305,21 @@ namespace BotTraversal.CoreV2.Crowd
         internal const float StaggerMetres = 0.45f;
         internal const float LaneHalfWidth = 0.8f;
         internal const float ArriveMetres = 0.5f;
+        internal const float WaitInPlaceMetres = 2.5f;      // RC172b3 (was AgentCrowd's): the first in line waits where it stands
+
+        /// <summary>
+        /// RC172b3: wait where the body stands instead of walking to a wait spot. The first in line within WaitInPlaceMetres
+        /// always does (also inside a lane: it is that link's own entry and it goes next - the wait spot behind every lane of
+        /// the van's entry was 3.4-3.9 m back). A later one does when it is out of every lane, not on the staging point
+        /// (PortalAdmissionPolicy.BlockedMetres) and no farther than its own spot would be.
+        /// </summary>
+        internal static bool WaitInPlace(int queueIndex, float distanceToStaging, bool insideLane)
+        {
+            if (float.IsNaN(distanceToStaging)) return false;
+            if (queueIndex <= 0) return distanceToStaging <= WaitInPlaceMetres;
+            return !insideLane && distanceToStaging >= PortalAdmissionPolicy.BlockedMetres &&
+                   distanceToStaging <= WaitInPlaceMetres + SpacingMetres * queueIndex;
+        }
 
         internal static V3 Spot(V3 staging, V3 axisUnit, int k)
         {

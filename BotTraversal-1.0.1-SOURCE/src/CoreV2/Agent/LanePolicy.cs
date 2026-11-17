@@ -95,6 +95,35 @@ namespace BotTraversal.CoreV2.Agent
         internal const float TerminalFreeMetres = 1.0f;   // no gate this close to the end: the completion rule decides
         internal const float PastEndMetres = 0.6f;
 
+        internal const float SkipLateralMetres = 0.8f;    // RC172b3: a body this near the learned lane stands in it
+        internal const float SkipMinArc = 0.2f;
+        internal const float SkipVerticalMetres = 0.45f;
+
+        /// <summary>
+        /// RC172b3 (raid 20261117-202849, the van): points = {start, learned lane ..., end}. A body already standing in the
+        /// learned lane past its first point (a trail chain starts at the body; an in-lane resume) walks on from where it is:
+        /// the learned points behind it are dropped and the lane starts at the body. Before, the chain's lane ran body ->
+        /// the learned lane's first point 1.3 m behind -> on, and both followers walked back about a metre into the van's
+        /// entry before going forward (z -118.9 -> -117.9 -> -119.1). A body at or before the lane's start keeps the points.
+        /// </summary>
+        internal static List<float[]> SkipBehind(List<float[]> points, float px, float py, float pz, out int skipped)
+        {
+            skipped = 0;
+            if (points == null || points.Count < 3) return points;
+            var tail = Create(points.GetRange(1, points.Count - 1));
+            if (tail.Count < 2) return points;
+            Projection p = Project(tail, 0, tail.Count - 2, px, pz);
+            if (float.IsInfinity(p.Distance) || p.Distance > SkipLateralMetres || p.Arc < SkipMinArc) return points;
+            PointAt(tail, p.Arc, out _, out float ly, out _);
+            if (Math.Abs(py - ly) > SkipVerticalMetres) return points;   // another level (outside the van's floor): not in the lane
+            var kept = new List<float[]> { new[] { px, py, pz } };
+            for (int i = p.Segment + 1; i < tail.Count; i++)
+                kept.Add(new[] { tail.X[i], tail.Y[i], tail.Z[i] });
+            if (kept.Count < 2) return points;
+            skipped = points.Count - kept.Count;
+            return kept;
+        }
+
         /// <summary>Lane from points {x, y, z}; points nearer than MinSpacingMetres to the previous one are dropped (the last point is kept).</summary>
         internal static Lane Create(IList<float[]> points)
         {

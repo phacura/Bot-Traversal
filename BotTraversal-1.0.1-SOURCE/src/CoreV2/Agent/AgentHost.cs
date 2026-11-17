@@ -43,6 +43,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int TakeoversDeferredBlocked, ClimbDismounts;   // RC170c
         internal static int LandingsUnsteady;                          // RC170f: landing window ran out on rubble, settled from there
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
+        internal static int WaitsInPlace, LaneResumes, PostureRegates, StagingUnreachable, PlannedNearAdmissions, RunInApproaches;   // RC172b3
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -442,6 +443,7 @@ namespace BotTraversal.CoreV2.Agent
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
+            WaitsInPlace = LaneResumes = PostureRegates = StagingUnreachable = PlannedNearAdmissions = RunInApproaches = 0;   // RC172b3
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -501,11 +503,13 @@ namespace BotTraversal.CoreV2.Agent
                 },
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
                 trail = new { assigned = TrailAssigned, chained = TrailChained, stoppedShort = StoppedShortAdmissions },   // RC172a; RC172b2 stoppedShort
+                continuity = new { laneResumes = LaneResumes, postureRegates = PostureRegates, stagingUnreachable = StagingUnreachable,
+                                   plannedNear = PlannedNearAdmissions, runInApproaches = RunInApproaches },   // RC172b3
                 linksOff = new { ticks = TicksWithoutLinks, resets = LinksOffResets },   // RC172b2: agents running with the links off
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
                                   queuePathChanged = QueuePathChanged,
-                                  waitStops = WaitStops, cleared = LinesCleared, dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
+                                  waitStops = WaitStops, waitsInPlace = WaitsInPlace, cleared = LinesCleared, dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
                                   // RC169g: where wait spots came from, spots refused as a detour, and how Queue / Approach walked
                                   waitSpotsArrival = WaitSpotPlanner.FromArrival, waitSpotsAxis = WaitSpotPlanner.FromAxis, waitSpotsUnreachable = WaitSpotPlanner.Unreachable,
                                   routesNavMesh = RoutesNavMesh, routesStraight = RoutesStraight }
@@ -715,8 +719,14 @@ namespace BotTraversal.CoreV2.Agent
                     if (speed >= StillSpeed || trackingStillSince < 0f) trackingStillSince = speed >= StillSpeed ? -1f : now;
                     input.MoverStoppedShort = !pastStaging && trackingStillSince >= 0f &&
                         WalkPolicy.StoppedShort(Planned, now - trackingStillSince, input.DistanceToStaging);
+                    // RC172b3: still on another floor than the staging point: the step is let go now, not after the budget
+                    input.MoverStranded = !pastStaging && trackingStillSince >= 0f &&
+                        WalkPolicy.Stranded(Planned, now - trackingStillSince, Planar(Bot.Position, staging), Bot.Position.y - staging.y);
+                    if (input.MoverStranded) AgentHost.StagingUnreachable++;
+                    // RC172b3: a near trail step is walked by the agent at once (no wait for BT's route to stop short)
+                    input.MoverNearStaging = !pastStaging && WalkPolicy.PlannedNear(Planned, input.DistanceToStaging);
                     if (input.HasCrossing && input.PathStillContainsCrossing)
-                        AdmitTracking(ref input, now, pastStaging || input.MoverStoppedShort || (input.DistanceToStaging <= input.TakeoverRadius && !input.EntryLineBlocked));
+                        AdmitTracking(ref input, now, pastStaging || input.MoverStoppedShort || input.MoverNearStaging || (input.DistanceToStaging <= input.TakeoverRadius && !input.EntryLineBlocked));
                     break;
                 }
                 case AgentState.Queue:
@@ -940,9 +950,14 @@ namespace BotTraversal.CoreV2.Agent
                 case AgentState.Approach:
                     // RC169: admitted from the line (the crossing is reserved for this bot).
                     if (!EnsureLease(now)) return;
-                    bool stoppedShort = from == AgentState.Tracking && d.Reason == "moverStoppedShort";   // RC172b2
-                    if (stoppedShort) AgentHost.StoppedShortAdmissions++;
-                    EnterApproach(now, null, 0f);
+                    bool stoppedShort = from == AgentState.Tracking && (d.Reason == "moverStoppedShort" || d.Reason == "plannedNear");   // RC172b2; RC172b3
+                    if (stoppedShort && d.Reason == "plannedNear") AgentHost.PlannedNearAdmissions++;
+                    else if (stoppedShort) AgentHost.StoppedShortAdmissions++;
+                    // RC172b3: a Vault / Climb is approached at its run-in point (the run-up on the way in, not walked back to)
+                    Vector3? runIn = edgeClass == EdgeClass.VaultClimb ? VaultRunInPoint() : null;
+                    EnterApproach(now, runIn, 0f);
+                    approachEndsAtVia = runIn.HasValue;
+                    if (runIn.HasValue) AgentHost.RunInApproaches++;
                     Runtime.WriteDiagnosticsV2Event("v2.agent.admitted", Bot, new
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), reason = d.Reason, planned = Planned,   // RC172b2
@@ -997,6 +1012,7 @@ namespace BotTraversal.CoreV2.Agent
                         lane = edgeClass != EdgeClass.Walk ? null : new
                         {
                             points = exec.LanePoints, learned = edge?.Lane != null ? edge.Lane.Count : 0, length = Math.Round(exec.Length, 2),
+                            skippedBehind = exec.SkippedBehind,   // RC172b3
                             entryGate = exec.EntryGateAtBegin, entryDistance = Math.Round(exec.EntryDistanceAtBegin, 2), firstGate = exec.GateVertex,
                             blockedSegment = exec.LaneBlockedSegment, blockedAt = Math.Round(exec.LaneBlockedAt, 2), blocker = exec.LaneBlocker
                         }
@@ -1170,7 +1186,7 @@ namespace BotTraversal.CoreV2.Agent
             TrailFailed("detour:" + reason, now);   // RC172a
             float until = now + cooldownSeconds;
             // RC171h: a crouch link cools down apart. RC172a3: a trail step's own edge does not cool its class (the trail counts it)
-            if (TrailPolicy.FailureCoolsClass(EdgeId) && CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;
+            if (TrailPolicy.FailureCoolsClass(EdgeId, Core.BossPlayers.IsPitFollower(Bot)) && CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;
             if (lease.Valid && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d
             AgentHost.Suppress(Bot, false);
             if (lease.Valid) MotionDriver.Release(lease, false);
@@ -1289,7 +1305,7 @@ namespace BotTraversal.CoreV2.Agent
             executeStartedAt = -1f; attempts = 0; detourAfterApproach = false;
             lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null;
             partial = false; forced = null; forcedEpisode = false; blockedNow = false;
-            approachVia = null; arriveMetres = 0f;
+            approachVia = null; arriveMetres = 0f; approachEndsAtVia = false;
             waitSpot = null; spotIndex = -1;
             recoverTarget = null;
             ResetPosture();   // RC171h (the hold itself ends with the lease)

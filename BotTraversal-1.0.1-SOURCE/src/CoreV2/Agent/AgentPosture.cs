@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using EFT;
 using UnityEngine;
+using BotTraversal.CoreV2.Arbitration;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
@@ -28,6 +29,7 @@ namespace BotTraversal.CoreV2.Agent
         private float postureBeganAt = -1f, postureReachFrom = -1f, postureReachSeconds = -1f, postureAboveSince = -1f, postureGateFrom = -1f, postureGateWaited;
         private float postureGateAlong, postureMaxLevel = float.NaN, postureRestoredTo = float.NaN;
         private int postureRefusals = -1;
+        private int postureRegates;   // RC172b3
 
         /// <summary>RC171h: this crossing's cooldown slot (a crouch link cools down apart from the standing Walk links).</summary>
         private int CooldownSlot => LinkRules.CooldownSlot(edgeClass, edge != null && edge.Crouch);
@@ -57,6 +59,7 @@ namespace BotTraversal.CoreV2.Agent
             postureRequired = PosturePolicy.Standing;
             postureEdge = -1;
             postureForced = postureEdgeCrouch = postureEverReached = postureWaiting = postureDone = postureLostNoted = postureBypass = false;
+            postureRegates = 0;   // RC172b3
             postureBeganAt = postureReachFrom = postureReachSeconds = postureAboveSince = postureGateFrom = -1f;
             postureGateWaited = 0f; postureGateAlong = 0f;
             postureMaxLevel = float.NaN; postureRestoredTo = float.NaN;
@@ -135,6 +138,22 @@ namespace BotTraversal.CoreV2.Agent
             {
                 if (postureAboveSince < 0f) postureAboveSince = now;
                 if (!PosturePolicy.Lost(true, now - postureAboveSince)) return false;
+                if (PosturePolicy.MayRegate(postureRegates))
+                {
+                    // RC172b3 (raid 20261117-202849, 326.9 s): the pose rose inside the van; failing sent the bot back to the
+                    // entry. Instead it stops where it is and goes down again (the gate at the current place on the lane).
+                    postureRegates++;
+                    AgentHost.PostureRegates++;
+                    postureEverReached = false; postureAboveSince = -1f; postureReachFrom = now;
+                    postureGateAlong = Math.Min(postureGateAlong, exec.Along);
+                    postureGateFrom = -1f;
+                    Runtime.WriteDiagnosticsV2Event("v2.agent.pose", Bot, new
+                    {
+                        phase = "regate", edgeId = EdgeId, level = Math.Round(level, 2), pose = Math.Round(postureRequired, 2),
+                        along = Math.Round(exec.Along, 2), regates = postureRegates
+                    });
+                    return false;
+                }
                 postureLostNoted = true;
                 postureRefusals = MotionDriver.PoseRefusals(lease);
                 postureBypass = MotionDriver.NotePoseLost(lease, level);
@@ -166,7 +185,9 @@ namespace BotTraversal.CoreV2.Agent
                         waited = Math.Round(waited, 2), along = Math.Round(exec.Along, 2), refusals = MotionDriver.PoseRefusals(lease)
                     });
                     status = ExecutorStatus.Failed;
-                    input.ExecutorFailure = "postureNotReached";
+                    // RC172b3: a body already inside the lane (a regate, a resume) failed while walking it: attempted, so the
+                    // ladder resumes it in place instead of restaging it behind the entry
+                    input.ExecutorFailure = postureRegates > 0 || exec.Along >= FailureLadder.LaneResumeMinAlong ? "postureLost" : "postureNotReached";
                     return false;
                 default:
                     return false;

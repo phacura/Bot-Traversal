@@ -85,6 +85,20 @@ namespace BotTraversal.CoreV2.Follow
             return 0;
         }
 
+        internal const float RescueSearchMetres = 4f;       // RC172b3: how far the nearest plain NavMesh point may be
+        internal const float RescueOnMeshPlanar = 0.35f, RescueOnMeshVertical = 0.6f;
+        internal const string RescueTeleport = "teleport", RescueOnNavMesh = "onNavMesh", RescueNoNavMesh = "noNavMesh";
+
+        /// <summary>
+        /// RC172b3: after a leak (or for a stuck body), what the follower needs: nothing on the plain NavMesh, a teleport to
+        /// the nearest plain NavMesh point when the body left it, nothing when no NavMesh is near (the watchdog stays the net).
+        /// </summary>
+        internal static string Rescue(bool sampled, float planarGap, float verticalGap)
+        {
+            if (!sampled || float.IsNaN(planarGap) || float.IsNaN(verticalGap)) return RescueNoNavMesh;
+            return planarGap <= RescueOnMeshPlanar && verticalGap <= RescueOnMeshVertical ? RescueOnNavMesh : RescueTeleport;
+        }
+
         internal const float HandBackStopMetres = 4f;      // TrailPolicy.StopNearLeaderMetres less a step: near the player PIT's formation takes over
         internal const float HandBackShortOfLeaderMetres = 2.5f;
 
