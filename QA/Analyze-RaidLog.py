@@ -264,6 +264,7 @@ def analyze(parts, source):
     rc172b2_section(events, w, out)  # RC172b2: follower leaks, hand-backs, fights, stalled steps (raids with a Core v2 follower)
     rc172b3_section(events, w, out)  # RC172b3: no cooldowns, rescues, back-steps in crossings, near steps, run-in, the line
     rc172c_section(events, w, out)  # RC172c: Core v2's own learning store (kept, merged, published next raid)
+    rc172c2_section(events, w, out)  # RC172c2: facing over the box / car roof, approaches facing the link, place keys
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2204,6 +2205,47 @@ def rc172c_section(events, w, out):
                      'readyNextRaid': reach, 'storeEdges': len(cand), 'storePublished': len(pub),
                      'legacyHelped': len(helped), 'legacyHelpedPublished': len(helped_pub),
                      'merged': merged[-1] if merged else None, 'errors': len(fails)}
+    w('')
+
+
+def rc172c2_section(events, w, out):
+    """RC172c2 (raids 20261117-231236 / 232034): the box Climbs ended 47 - 92 degrees off the travel line and the next
+    Climb of the chain turned in place back; the car roof's waiting bot walked back facing away and turned 179 degrees;
+    a Vault without an ExperienceKey was never kept. Acceptance: Vault / Climb results with facing maxError under 60 and
+    the heading when EFT's action ended under 30 (median), standing chain Climbs that hardly turn, approaches that faced
+    the link, place-keyed candidates instead of ignored:noKey."""
+    res = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.result' and (e.get('payload') or {}).get('cls') == 'VaultClimb']
+    crossings = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.crossing']
+    notes = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.candidate']
+    traced = [p for p in res if isinstance((p.get('vault') or {}).get('facing'), dict) and 'actionEndHeading' in (p['vault']['facing'])]
+    if not traced and not any('approachFacedLink' in p for p in crossings):
+        return
+    w('')
+    w('## RC172c2 facing over boxes and roofs, approaches facing the link, place keys')
+    def med(xs):
+        xs = sorted(xs)
+        return xs[len(xs) // 2] if xs else None
+    errs = [p['vault']['facing'].get('maxError') or 0 for p in traced]
+    ends = [p['vault']['facing'].get('actionEndHeading') for p in traced if (p['vault']['facing'].get('actionEndHeading') or -1) >= 0]
+    final = [(p.get('vault') or {}).get('heading') or 0 for p in traced]
+    big = [p for p in traced if (p['vault']['facing'].get('maxError') or 0) > 90]
+    standing = [p for p in traced if ((p.get('vault') or {}).get('start') or {}).get('standing')]
+    w('- Vault / Climb results %d: facing maxError median %s (over 90: %d), heading when the action ended median %s, at the result median %s' % (
+        len(traced), med(errs), len(big), med(ends), med(final)))
+    if standing:
+        w('  - standing (chain) Climbs %d: turn-in-place median %s s, maxError median %s' % (
+            len(standing), med([p['vault']['start'].get('turnSeconds') or 0 for p in standing]), med([p['vault']['facing'].get('maxError') or 0 for p in standing])))
+    for p in big[:6]:
+        f = p['vault']['facing']
+        w('  - #%s %s %s: maxError %s, action end %s, result %s, still-look frames %s' % (
+            p.get('edgeId'), p.get('kind'), p.get('trigger'), f.get('maxError'), f.get('actionEndHeading'), p['vault'].get('heading'), f.get('stillLookFrames')))
+    faced = [p for p in crossings if p.get('approachFacedLink')]
+    w('- Crossings after an approach that faced the link: %d of %d' % (faced.__len__(), sum(1 for p in crossings if p.get('trigger') == 'reapproached')))
+    res_n = collections.Counter(str(p.get('result')) for p in notes)
+    w('- Learning store: place-keyed candidates %d, still ignored:noKey %d' % (res_n.get('created:placeKey', 0), res_n.get('ignored:noKey', 0)))
+    out['rc172c2'] = {'vaultResults': len(traced), 'maxErrorMedian': med(errs), 'over90': len(big), 'actionEndMedian': med(ends),
+                      'resultHeadingMedian': med(final), 'approachFacedLink': len(faced),
+                      'placeKeys': res_n.get('created:placeKey', 0), 'noKey': res_n.get('ignored:noKey', 0)}
     w('')
 
 

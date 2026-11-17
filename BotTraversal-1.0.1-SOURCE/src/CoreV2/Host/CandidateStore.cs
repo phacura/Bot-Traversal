@@ -27,6 +27,7 @@ namespace BotTraversal.CoreV2.Host
         private static bool readFailed;
         private static float nextFlushAt;
         internal static int Writes, WriteErrors, Created, Counted, Ignored, NoteEvents;
+        internal static int PlaceKeys;   // RC172c2
         internal static CandidateBook.MergeResult LastMerge;
 
         internal static string Release => DiagnosticsSession.ReleaseMarker;
@@ -39,6 +40,7 @@ namespace BotTraversal.CoreV2.Host
         internal static CandidateBook Load(string map)
         {
             Writes = WriteErrors = Created = Counted = Ignored = NoteEvents = 0;
+            PlaceKeys = 0;   // RC172c2
             LastMerge = default(CandidateBook.MergeResult);
             nextFlushAt = 0f;
             readFailed = false;
@@ -77,6 +79,7 @@ namespace BotTraversal.CoreV2.Host
             if (book == null || readFailed || edge == null) { Ignored++; return; }
             string result = book.Note(link, edge.Class, edge.Entry, edge.Exit, outcome, Release);
             if (result == "created") Created++;
+            else if (result == "created:placeKey") { Created++; PlaceKeys++; }   // RC172c2
             else if (result == "counted") Counted++;
             else Ignored++;
             CandidateBook.Candidate c = book.Find(link != null ? MiniJson.Str(link, "ExperienceKey") : null) ?? book.FindPlace(edge.Class, edge.Entry, edge.Exit);
@@ -118,11 +121,12 @@ namespace BotTraversal.CoreV2.Host
             }
         }
 
-        private static string Short(string key) => key == null ? null : key.Length <= 8 ? key : key.Substring(0, 8);
+        private static string Short(string key) => key == null ? null : key.Length <= 8 || key.StartsWith("v2place:", StringComparison.Ordinal) ? key : key.Substring(0, 8);
 
         internal static object Summary() => new
         {
             candidates = Count, created = Created, counted = Counted, ignored = Ignored, writes = Writes, writeErrors = WriteErrors,
+            placeKeys = PlaceKeys,   // RC172c2
             merged = new { read = LastMerge.Read, matchedKey = LastMerge.MatchedKey, matchedPlace = LastMerge.MatchedPlace, imported = LastMerge.Imported, refused = LastMerge.Refused }
         };
     }

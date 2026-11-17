@@ -99,6 +99,8 @@ namespace BotTraversal.CoreV2.Agent
             if (!Standing && NavMesh.SamplePosition(leadIn, out NavMeshHit hit, 0.6f, NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask)) leadIn.y = hit.position.y;
             entryStartedAt = now;
             Measure(pos);
+            Heading = HeadingOf(player);   // RC172c2: the crossing trace showed the last link's heading
+            ActionEndHeading = float.NaN;
             entryBudget = VaultClimbPolicy.EntryBudget(Planar(pos, leadIn)) + (Standing ? VaultClimbPolicy.TurnInPlaceMaxSeconds : 0f);
             Enter(VaultClimbPolicy.NeedsLeadIn(Forward, Lateral, LeadInLength) ? VaultPhase.LeadIn : VaultPhase.RunIn, pos, now);
             CheckObstacle(player);
@@ -136,8 +138,7 @@ namespace BotTraversal.CoreV2.Agent
             MovementContext mc = player.MovementContext;
             bool grounded = mc != null && mc.IsGrounded;
             EPlayerState state = player.CurrentStateName;
-            Vector3 fwd = mc != null ? mc.PlayerRealForward : player.LookDirection; fwd.y = 0f;
-            Heading = fwd.sqrMagnitude > 1e-4f ? Vector3.Angle(fwd.normalized, dir) : 180f;
+            Heading = HeadingOf(player);
             switch (Phase)
             {
                 case VaultPhase.LeadIn:
@@ -231,6 +232,7 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     if (MotionDriver.IsActionState(state)) { StateName = state.ToString(); if (now - stateSince > VaultClimbPolicy.InStateMaxSeconds) return Fail("vaultStateTimeout", null); return ExecutorStatus.Running; }
                     StateSeconds = now - stateSince;
+                    ActionEndHeading = Heading;   // RC172c2: how far off the travel line EFT's action left the body
                     Phase = VaultPhase.Landing; landingSince = now; groundedStableSince = -1f;
                     return ExecutorStatus.Running;
                 }
@@ -292,6 +294,17 @@ namespace BotTraversal.CoreV2.Agent
             injectedAt = now; triggerPos = pos; bodyBest = 0f; bodyProgressAt = now; bodyMoved = false;
             Phase = VaultPhase.Injected;
         }
+
+        /// <summary>Degrees between the body's forward and the travel line (180 when nothing could be read).</summary>
+        private float HeadingOf(Player player)
+        {
+            MovementContext mc = player?.MovementContext;
+            Vector3 fwd = mc != null ? mc.PlayerRealForward : (player != null ? player.LookDirection : Vector3.zero); fwd.y = 0f;
+            return fwd.sqrMagnitude > 1e-4f ? Vector3.Angle(fwd.normalized, dir) : 180f;
+        }
+
+        /// <summary>RC172c2: the heading when EFT's action state ended (NaN before).</summary>
+        internal float ActionEndHeading = float.NaN;
 
         private bool EntryTimedOut(float now) => now - entryStartedAt > entryBudget;
 

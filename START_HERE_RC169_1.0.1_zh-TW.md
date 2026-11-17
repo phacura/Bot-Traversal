@@ -1,6 +1,71 @@
-# Bot Traversal 1.0.1 / RC172c：Core v2 自己的學習存檔，全部隊友歸 Core v2 時新示範也會保留到下一局（含 RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC172c2：爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留（含 RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c2 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC172c2：爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留（分析 `20261117-231236-237-Interchange-g2`、`20261117-232034-265-Interchange-g5`）
+
+**實機看到的問題與原因**
+- **爬箱子回頭轉一圈：**
+  - 每一次爬上箱子，結果的朝向都偏離行進方向 47～92°。
+  - 原因：EFT 的 ClimbUp 動作進行時，Core v2 沒有設定視線方向。動作一結束，身體轉向別的視線目標。
+  - 下一段 Climb（箱子鏈的第二層）只好原地轉回來，facing trace 的最大誤差達 82～155°。看起來就是「爬上去轉一圈再爬」。
+- **車頂停頓不順：**
+  - 輪到 Climb #3 的那隻 bot 原本在障礙物旁邊等（離起爬點 0.6 m）。
+  - 輪到它時，它背對車子走回 1.3 m 外的準備點，再原地轉 179° 才起跑（最大誤差 179.4°、轉了 1.14 秒）。
+  - 從等候到起爬花了 5.3 秒。
+- **學習存檔漏記：**
+  - g5 的一個 Vault 進出點都在 NavMesh 上、走成功 4 次，卻每次都是 `ignored:noKey`。
+  - 原因：那筆舊紀錄沒有 ExperienceKey，所以從來沒有存下來。
+- 其他 RC172c 存檔沒發佈的原因（`exitOffNavMesh`／`entryOffNavMesh`，例如箱頂、車廂內）是正常的：這些地方本來就每局由足跡的暫時 edge 處理。
+
+**這版做了什麼**（都放在 pure policy `FacingPolicy`；`FollowerTraversalTestRuntime` 沒有功能邏輯）
+- **動作中的視線：**
+  - Vault／Climb 的 EFT 動作、落地、Jump 在空中時，每一幀都把視線設在行進方向（`HoldsTravelLook`）。
+  - 落地後 EFT 不再控制身體時，偏太多就把身體轉回來（鬆散規則：偏 20° 以上 0.3 秒才轉）。
+  - 落到 settle 點 1 m 內時，朝向也保持行進方向，不跟著忽左忽右的「往 settle 點」方向轉。
+- **走回準備點時面向 link：**
+  - Approach 的目標在 link 後方超過 110°，而且只剩 2.5 m 內：倒退幾步、面向 link，像人退後準備助跑，不再轉身走過去再轉回來。
+  - 任何 Approach 的最後 0.8 m 也面向 link，起跑時已經對齊，不會瞬間急轉。
+- **沒有 ExperienceKey 的示範：**
+  - 用地點產生 key（`v2place:類型:進點>出點`，整數公寸，Mono 和 .NET 結果相同）存進 `candidates.json`（`created:placeKey`）。
+  - 之後同一個地方的成功會累加，跟一般候選一樣在下一局發佈。
+  - 原本的舊紀錄不修改。
+- **紀錄：**
+  - Vault／Climb 結果的 `facing` 新增 `actionEndHeading`（EFT 動作結束時偏多少）與 `stillLookFrames`。
+  - `v2.agent.crossing` 新增 `approachFacedLink`。
+  - crossing 的 `heading` 改在開始時重新量（以前顯示的是上一條 link 的值）。
+  - 摘要新增 `approachesFacingLink`、`placeKeys`。
+- **分析報告：** 新增 RC172c2 一節，列出：
+  - 翻越／攀爬的最大朝向誤差中位數、超過 90° 的筆數；
+  - 動作結束與結果時的朝向；
+  - 原地起爬的轉身時間；
+  - 面向 link 的 Approach 次數；
+  - 地點 key 的存檔筆數。
+
+**離線驗證**
+- RC169 QA 新增第 42 節，共 1156 項全過，涵蓋：
+  - 用車頂實際座標驗證倒退面向 link；距離太遠、方向沒有在後方都照常走；最後 0.8 m；
+  - 視線保持與落地轉身的規則；
+  - 模擬落地偏 77° 在 20／30／60／144 fps 下 0.7 秒內轉回；
+  - g5 Vault 的地點 key、讀寫來回、下一局用兩次 Core v2 成功發佈；
+  - 程式位置與版本字串。
+- RC168 QA 256 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5018 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：
+  - 版本字串 RC172c → RC172c2（RC169 七項、Test-Ingress 兩項）；
+  - RC170、RC172a2 的「still 分支是單行」兩項，改成檢查新的多行分支（原地轉身只在非 EFT 動作時、其餘保持視線、都不寫走路輸入）；
+  - RC172c 的 `ignored:noKey` 一項，改成 `created:placeKey`。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC172c2-SPT416`。
+2. 和上次一樣，F12 `11` = All，帶 2 隻 PIT 隊友進 Interchange，走箱子鏈與箱型車車頂各幾次。
+3. 驗收（分析報告 RC172c2 一節）：
+   - 翻越／攀爬的 facing maxError 中位數低於 60°，超過 90° 的筆數明顯少於上次（上次幾乎每次都超過）；
+   - 「動作結束時的朝向」中位數低於 30°；
+   - 箱子鏈第二層的原地起爬幾乎不轉；
+   - 「面向 link 的 Approach」大於 0。
+   - 肉眼：爬上箱子不再轉一圈；車頂等候的那隻不再背對車子走開再轉回來。
+4. 再到 g5 那個 Vault 翻兩次：這局應出現 `created:placeKey`，下一局那條 link 會發佈。
 
 ## RC172c：Core v2 自己的學習存檔（全部隊友歸 Core v2 時，新示範也會保留到下一局）
 

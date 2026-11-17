@@ -44,6 +44,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int LandingsUnsteady;                          // RC170f: landing window ran out on rubble, settled from there
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
         internal static int WaitsInPlace, LaneResumes, PostureRegates, StagingUnreachable, PlannedNearAdmissions, RunInApproaches;   // RC172b3
+        internal static int ApproachesFacingLink;   // RC172c2
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -444,6 +445,7 @@ namespace BotTraversal.CoreV2.Agent
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             WaitsInPlace = LaneResumes = PostureRegates = StagingUnreachable = PlannedNearAdmissions = RunInApproaches = 0;   // RC172b3
+            ApproachesFacingLink = 0;   // RC172c2
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -504,7 +506,8 @@ namespace BotTraversal.CoreV2.Agent
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
                 trail = new { assigned = TrailAssigned, chained = TrailChained, stoppedShort = StoppedShortAdmissions },   // RC172a; RC172b2 stoppedShort
                 continuity = new { laneResumes = LaneResumes, postureRegates = PostureRegates, stagingUnreachable = StagingUnreachable,
-                                   plannedNear = PlannedNearAdmissions, runInApproaches = RunInApproaches },   // RC172b3
+                                   plannedNear = PlannedNearAdmissions, runInApproaches = RunInApproaches,   // RC172b3
+                                   approachesFacingLink = ApproachesFacingLink },   // RC172c2
                 linksOff = new { ticks = TicksWithoutLinks, resets = LinksOffResets },   // RC172b2: agents running with the links off
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
@@ -810,6 +813,9 @@ namespace BotTraversal.CoreV2.Agent
                         // obstacle only for its last metres (RC170 walked backwards / sideways the whole lead-in)
                         if (vault.Phase == VaultPhase.RunIn || (vault.Phase == VaultPhase.LeadIn && FacingPolicy.LeadInFacesObstacle(vault.ToRunIn)))
                         { face = vault.Direction; preciseFacing = true; }
+                        // RC172c2: on top, by the settle point, the way there flips about: keep the travel direction
+                        else if (vault.Phase == VaultPhase.Settling && FacingPolicy.SettleKeepsTravel(Planar(player.Position, settle)))
+                            face = vault.Direction;
                     }
                     if (edgeClass == EdgeClass.Jump)
                     {
@@ -823,7 +829,11 @@ namespace BotTraversal.CoreV2.Agent
                                  (edgeClass == EdgeClass.Jump && dir.sqrMagnitude < 1e-6f) ||                                    // RC171: landing
                                  (edgeClass == EdgeClass.Walk && postureWaiting);                                                // RC171h: stopped at the crouch gate
                     if (doorHolding && status == ExecutorStatus.Running) DriveAtDoor(now);   // RC169d: approach the handle, or hands off
-                    else if (status == ExecutorStatus.Running && still) { if (edgeClass == EdgeClass.VaultClimb && vault.TurnInPlace) TurnInPlaceTick(now); }   // RC172a2
+                    else if (status == ExecutorStatus.Running && still)
+                    {
+                        if (edgeClass == EdgeClass.VaultClimb && vault.TurnInPlace && !vault.NativeActive) TurnInPlaceTick(now);   // RC172a2
+                        else HoldTravelLook(now);   // RC172c2: the look stays on the travel line while EFT's action / the flight owns the body
+                    }
                     else if (status == ExecutorStatus.Running && !MotionDriver.Move(lease, dir, minWalk, maxWalk))
                     {
                         input.Executor = ExecutorStatus.Failed;
@@ -1008,6 +1018,7 @@ namespace BotTraversal.CoreV2.Agent
                         posture = PostureTrace(),                                          // RC171h
                         trackedSeconds = Math.Round(now - crossingStartedAt, 2), forced = forced?.ToString(),
                         staging = V(staging), settle = V(settle), body = Body(),
+                        approachFacedLink = from == AgentState.Approach && approachFacedLink,   // RC172c2: the approach backed up / lined up facing the link
                         // RC169f: the lane the Walk executor follows and whether the body must first reach its start
                         lane = edgeClass != EdgeClass.Walk ? null : new
                         {

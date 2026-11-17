@@ -80,17 +80,35 @@ namespace BotTraversal.CoreV2.Knowledge
             {
                 if (outcome != "crossed") return "ignored:notCrossedYet";
                 if (link == null) return "ignored:noRecord";
-                if (string.IsNullOrEmpty(key)) return "ignored:noKey";
                 if (string.IsNullOrEmpty(kind)) return "ignored:noKind";
+                bool placeKey = string.IsNullOrEmpty(key);
+                if (placeKey)
+                {
+                    // RC172c2: a legacy record without an ExperienceKey (raid 20261117-232034: a Vault with both ends on the
+                    // NavMesh crossed 4 times, "ignored:noKey" each time) is kept under a key of its place
+                    key = PlaceKey(kind, entry, exit);
+                    link = new Dictionary<string, object>(link, StringComparer.Ordinal) { ["ExperienceKey"] = key };
+                }
                 c = new Candidate { Key = key, Kind = kind, Class = cls, Entry = entry, Exit = exit, Link = link, FirstRelease = release };
                 Items.Add(c);
                 Count(c, outcome, release);
                 Trim();
-                return "created";
+                return placeKey ? "created:placeKey" : "created";
             }
             Count(c, outcome, release);
             return "counted";
         }
+
+        /// <summary>
+        /// RC172c2: the key of a candidate whose record has none: "v2place:" + kind + both ends in whole decimetres (integer
+        /// arithmetic: the same text under Mono and .NET). Later crossings find it by place (1.5 m) as well.
+        /// </summary>
+        internal static string PlaceKey(string kind, V3 entry, V3 exit)
+            => "v2place:" + kind + ":" + P(entry) + ">" + P(exit);
+
+        private static string P(V3 v) => D(v.X) + "," + D(v.Y) + "," + D(v.Z);
+
+        private static string D(float f) => ((long)Math.Round((double)f * 10.0, MidpointRounding.AwayFromZero)).ToString(CultureInfo.InvariantCulture);
 
         private void Count(Candidate c, string outcome, string release)
         {

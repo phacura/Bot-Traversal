@@ -54,7 +54,7 @@ namespace BotTraversal.CoreV2.Agent
         private float faceWrongSince = -1f, faceTurnSeconds, faceMaxError;
         private int faceTurnFrames;
 
-        private void ResetFacing() { faceWrongSince = -1f; faceTurnSeconds = 0f; faceMaxError = 0f; faceTurnFrames = 0; }
+        private void ResetFacing() { faceWrongSince = -1f; faceTurnSeconds = 0f; faceMaxError = 0f; faceTurnFrames = 0; stillLookFrames = 0; }
 
         /// <summary>
         /// RC170c: after Face (the steering target), turn the body itself when FacingPolicy says so: at once for a
@@ -86,7 +86,32 @@ namespace BotTraversal.CoreV2.Agent
             TurnFacing(vault.Direction, true, now);
         }
 
-        private object FacingTrace() => new { turnFrames = faceTurnFrames, turnSeconds = Math.Round(faceTurnSeconds, 2), maxError = Math.Round(faceMaxError, 1) };
+        /// <summary>
+        /// RC172c2: no input of its own (EFT's Vault / Climb action, its landing, a Jump's flight): the look stays on the
+        /// travel direction (FacingPolicy.HoldsTravelLook), and once EFT no longer owns the body (the landing) the body is
+        /// turned there too, loose. Raid 20261117-231236: with no look set the box Climbs ended 47 - 92 degrees off.
+        /// </summary>
+        private void HoldTravelLook(float now)
+        {
+            bool climb = edgeClass == EdgeClass.VaultClimb, jumping = edgeClass == EdgeClass.Jump;
+            if (!FacingPolicy.HoldsTravelLook(climb, jumping)) return;
+            Vector3 travel = climb ? vault.Direction : jump.Direction;
+            travel.y = 0f;
+            if (travel.sqrMagnitude < 1e-6f) return;
+            MotionDriver.Face(lease, travel);
+            stillLookFrames++;
+            if (FacingPolicy.StillTurnsBody(climb, vault.Phase == VaultPhase.Injected || vault.Phase == VaultPhase.InState))
+                TurnFacing(travel, false, now);
+        }
+
+        private int stillLookFrames;
+
+        private object FacingTrace() => new
+        {
+            turnFrames = faceTurnFrames, turnSeconds = Math.Round(faceTurnSeconds, 2), maxError = Math.Round(faceMaxError, 1),
+            stillLookFrames,                                                                       // RC172c2
+            actionEndHeading = float.IsNaN(vault.ActionEndHeading) ? -1 : Math.Round(vault.ActionEndHeading, 1)   // RC172c2: off the travel line when EFT's action ended
+        };
 
         private object EntrySample() => new
         {

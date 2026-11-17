@@ -237,6 +237,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             approachVia = via;
             approachEndsAtVia = false;   // RC172b3: set by the caller for a run-in point
+            approachFacedLink = false;   // RC172c2
             arriveMetres = arrive;
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
             PlanRoute(p, via ?? staging);                                       // RC169g
@@ -282,8 +283,19 @@ namespace BotTraversal.CoreV2.Agent
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
             }
             else if (EdgeId >= 0) PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex); // stay in line
-            if (to.sqrMagnitude > 1e-4f) { MotionDriver.Move(lease, to); MotionDriver.Face(lease, to); }
+            if (to.sqrMagnitude > 1e-4f)
+            {
+                MotionDriver.Move(lease, to);
+                // RC172c2: a short step back to the staging / run-in point, and the last metres, face the link (raid
+                // 20261117-231236, car roof: the waiting bot walked 1.3 m back facing away, then turned 179 degrees)
+                Vector3 link = settle - staging; link.y = 0f;
+                bool facesLink = FacingPolicy.ApproachFacesLink(to.x, to.z, link.x, link.z, left);
+                if (facesLink && !approachFacedLink) { approachFacedLink = true; AgentHost.ApproachesFacingLink++; }
+                MotionDriver.Face(lease, facesLink ? link : to);
+            }
         }
+
+        private bool approachFacedLink;   // RC172c2: reported on v2.agent.crossing
 
         /// <summary>
         /// RC172b3 (raid 20261117-202849, car roof 340 s): a Climb's staging point is about its raw start, so an approach
