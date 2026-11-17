@@ -69,19 +69,23 @@ namespace BotTraversal.CoreV2.Host
             try
             {
                 string path = Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "Learning", mapId + ".nativeproven.json");
-                if (!File.Exists(path))
+                bool found = File.Exists(path);
+                CandidateBook candidates = CandidateStore.Load(mapId);   // RC172c: Core v2's own learning store (Data/CoreV2)
+                if (!found && candidates.Items.Count == 0)
                 {
                     Runtime.WriteDiagnosticsV2Event("link.import", null, new { map = mapId, file = Path.GetFileName(path), found = false });
                     phase = Phase.Off;
                     return;
                 }
-                ImportResult r = LegacyLearningImporter.Import(File.ReadAllText(path));
+                ImportResult r = found ? LegacyLearningImporter.Import(File.ReadAllText(path)) : new ImportResult { Edges = new List<TraversalEdge>() };
                 edges = r.Edges;
+                CandidateStore.Merge(mapId, edges);   // RC172c: before the link numbers and the hygiene, like any record
                 LinkIdStore.Apply(mapId, edges);   // RC170g: the same number every raid (the learner inserts records)
                 ApplyHygiene(mapId);   // RC170e
                 Runtime.WriteDiagnosticsV2Event("link.import", null, new
                 {
-                    map = mapId, file = Path.GetFileName(path), found = true, read = r.Read, imported = r.Imported,
+                    map = mapId, file = Path.GetFileName(path), found, read = r.Read, imported = r.Imported,
+                    candidates = new { merged = CandidateStore.LastMerge.Read, matchedKey = CandidateStore.LastMerge.MatchedKey, matchedPlace = CandidateStore.LastMerge.MatchedPlace, imported = CandidateStore.LastMerge.Imported },   // RC172c
                     skippedNoSettledPoints = r.SkippedNoSettledPoints, skippedDisabled = r.SkippedDisabled,
                     skippedUnknownKind = r.SkippedUnknownKind, importedRawEndpoints = r.ImportedRawEndpoints, importedChains = r.ImportedChains, importedLanes = r.ImportedLanes, readOnly = true
                 });
@@ -106,6 +110,7 @@ namespace BotTraversal.CoreV2.Host
         internal static void Shutdown(string reason)
         {
             OutcomeLedgerStore.Flush("shutdown:" + reason);   // RC170e: the ledger of the raid that ends
+            CandidateStore.Flush("shutdown:" + reason);       // RC172c: the learning store of the raid that ends
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links
             PrivateLinkPublisher.RevokeAll(reason);
             phase = Phase.Idle;
@@ -132,6 +137,7 @@ namespace BotTraversal.CoreV2.Host
             {
                 float now = Time.time;
                 OutcomeLedgerStore.Tick(now);   // RC170e
+                CandidateStore.Tick(now);       // RC172c
                 LearningAudit.Tick(now);        // RC171d
                 switch (phase)
                 {
@@ -221,7 +227,7 @@ namespace BotTraversal.CoreV2.Host
 
         private static string Short(string key) => key == null ? null : key.Length <= 8 ? key : key.Substring(0, 8);
 
-        internal static object HygieneSummary() => new { quarantined = hygieneQuarantined, duplicates = hygieneDuplicates, reasons = hygieneReasons, ledger = OutcomeLedgerStore.Summary() };
+        internal static object HygieneSummary() => new { quarantined = hygieneQuarantined, duplicates = hygieneDuplicates, reasons = hygieneReasons, ledger = OutcomeLedgerStore.Summary(), candidates = CandidateStore.Summary() };
 
         // ---------------- validation and publishing ----------------
 
@@ -252,6 +258,7 @@ namespace BotTraversal.CoreV2.Host
                     key = Short(e.Key), dupOf = e.DuplicateOf >= 0 ? (int?)e.DuplicateOf : null,               // RC170e
                     evidence = e.HasEvidence ? new[] { e.Evidence.Attempts, e.Evidence.Failures } : null,
                     v2 = e.HasV2 ? new[] { e.V2.Attempts, e.V2.Crossed } : null,
+                    proofs = e.CoreV2Proofs > 0 ? (int?)e.CoreV2Proofs : null, candidate = e.FromCandidate ? (bool?)true : null,   // RC172c
                     lane = e.Lane != null ? e.Lane.Count : 0,                                              // RC169f
                     entry = new[] { Math.Round(e.Entry.X, 1), Math.Round(e.Entry.Y, 2), Math.Round(e.Entry.Z, 1) },
                     exit = new[] { Math.Round(e.Exit.X, 1), Math.Round(e.Exit.Y, 2), Math.Round(e.Exit.Z, 1) },

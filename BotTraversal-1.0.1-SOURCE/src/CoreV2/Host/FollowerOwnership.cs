@@ -94,7 +94,7 @@ namespace BotTraversal.CoreV2.Host
             {
                 owner = v2 ? "coreV2" : "legacy", mode = raidMode.ToString(), coreV2On = raidCoreOn, ordinal,
                 role = bot.Profile?.Info?.Settings?.Role.ToString(), reason = "registered", seenAt = Math.Round(Time.time, 1),
-                note = v2 && raidMode == PitFollowerCore.All ? "RC172c not done: this raid's new demonstrations are not kept for the next raid" : null
+                note = v2 && raidMode == PitFollowerCore.All ? "RC172c: this raid's new demonstrations are kept once Core v2 crosses them (Data/CoreV2/{map}.candidates.json)" : null
             });
         }
 
@@ -144,7 +144,7 @@ namespace BotTraversal.CoreV2.Host
                 {
                     owner = want ? "coreV2" : "legacy", mode = mode.ToString(), coreV2On = coreOn, ordinal,
                     role = bot.Profile?.Info?.Settings?.Role.ToString(), reason = "settingChanged", from = raidMode.ToString(), seenAt = Math.Round(now, 1),
-                    note = want && mode == PitFollowerCore.All ? "RC172c not done: this raid's new demonstrations are not kept for the next raid" : null
+                    note = want && mode == PitFollowerCore.All ? "RC172c: this raid's new demonstrations are kept once Core v2 crosses them (Data/CoreV2/{map}.candidates.json)" : null
                 });
             }
             SwitchesWaiting = waiting;

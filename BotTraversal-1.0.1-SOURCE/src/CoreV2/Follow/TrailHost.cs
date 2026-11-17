@@ -50,6 +50,8 @@ namespace BotTraversal.CoreV2.Follow
         private static readonly List<TrailEpisode> Episodes = new List<TrailEpisode>(64);
         private static readonly Dictionary<int, TraversalEdge> Temporary = new Dictionary<int, TraversalEdge>();
         private static readonly Dictionary<int, string> Refused = new Dictionary<int, string>();
+        // RC172c: the nativeproven.json link of each temporary edge (CandidateBook.LinkOf), kept when Core v2 crosses it
+        private static readonly Dictionary<int, Dictionary<string, object>> Sources = new Dictionary<int, Dictionary<string, object>>();
         private static readonly List<TraversalEdge> Published = new List<TraversalEdge>();
         private static readonly List<V3> Scratch = new List<V3>(32);
         private static readonly NavMeshPath PlainPath = new NavMeshPath();
@@ -68,7 +70,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static void ResetRaid()
         {
-            Followers.Clear(); Points.Clear(); Episodes.Clear(); Temporary.Clear(); Refused.Clear();
+            Followers.Clear(); Points.Clear(); Episodes.Clear(); Temporary.Clear(); Refused.Clear(); Sources.Clear();
             snapshotFrame = -1; laneIds = 0; nextSummaryAt = 0f;
             Decisions = Crosses = CrossesPublished = CrossesTemporary = Skips = Chases = Stops = Follows = 0;
             PlainChecks = PlainPartialChases = 0;
@@ -246,6 +248,17 @@ namespace BotTraversal.CoreV2.Follow
 
         // ---------------- the agent's side: results and the next step of a chain ----------------
 
+        /// <summary>
+        /// RC172c: an agent finished a temporary trail edge (crossed, partial or failed; never a test-forced failure): Core v2's
+        /// learning store keeps the demonstration it crossed (CandidateStore). A lane back to the NavMesh is no demonstration.
+        /// </summary>
+        internal static void NoteCandidate(BotOwner bot, TraversalEdge edge, string outcome)
+        {
+            if (edge == null || !TrailEdges.IsTrail(edge.Id) || TrailEdges.IsLane(edge.Id)) return;
+            Sources.TryGetValue(edge.Id, out Dictionary<string, object> link);
+            global::BotTraversal.CoreV2.Host.CandidateStore.Note(bot, link, edge, outcome);
+        }
+
         /// <summary>The agent finished the trail step (before it hands the bot back or goes on): the cursor moves past it.</summary>
         internal static void NoteCrossed(BotOwner bot, int edgeId, float now)
         {
@@ -418,6 +431,7 @@ namespace BotTraversal.CoreV2.Follow
                 e = TrailEdges.FromEpisode(ep, record, new List<V3>(Scratch), TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq), out refused);
                 if (e == null) { Refuse(bot, ep, refused, record != null); return null; }
                 Temporary[ep.EpisodeId] = e;
+                Sources[e.Id] = CandidateBook.LinkOf(record as Dictionary<string, object>, e.Entry, e.Exit, new List<V3>(Scratch), e.Crouch ? e.RequiredPose : e.Pose);   // RC172c
                 TemporaryBuilt++;
             }
             Vector3? approach = chainFrom ?? ApproachPoint(ep, PrivateLinkPublisher.U(e.Entry));

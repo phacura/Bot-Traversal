@@ -41,7 +41,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC172b3-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC172c-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -65,7 +65,7 @@ namespace BotTraversal
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
             PitFollowersCore = Config.Bind("Bot Traversal", "11 PIT 隊友核心", global::BotTraversal.CoreV2.Host.PitFollowerCore.None,
-                F12("RC172b experiment: which PIT followers Core v2 drives (07 must not be Off). None: all stay with the legacy core. EveryOther: the 2nd, 4th ... follower BT registers; the legacy ones keep saving demonstrations, and one raid compares both. All: every follower (until RC172c this raid's new demonstrations are not kept for the next raid). Core v2 followers follow your trail (RC172a rules), in a fight too (RC172b2: their own fight moves may also cross the links); PIT follows its own way between steps; healing, a PIT command or busy hands stop new BT routes. RC172b2: a change applies during the raid, to each follower once nothing is in flight. RC172b3: no cooldown for a Core v2 follower - a leak or a failure is logged, the follower is put back on the nearest NavMesh if it left it and goes on over the links.", "11 PIT Followers Core", -11));
+                F12("RC172b experiment: which PIT followers Core v2 drives (07 must not be Off). None: all stay with the legacy core. EveryOther: the 2nd, 4th ... follower BT registers; the legacy ones keep saving demonstrations, and one raid compares both. All: every follower (RC172c: a new demonstration Core v2 crosses is kept in Data/CoreV2/{map}.candidates.json and published next raid once crossed as often as the legacy core needs: Walk 1, Drop / Vault / Climb 2, Jump 3). Core v2 followers follow your trail (RC172a rules), in a fight too (RC172b2: their own fight moves may also cross the links); PIT follows its own way between steps; healing, a PIT command or busy hands stop new BT routes. RC172b2: a change applies during the raid, to each follower once nothing is in flight. RC172b3: no cooldown for a Core v2 follower - a leak or a failure is logged, the follower is put back on the nearest NavMesh if it left it and goes on over the links.", "11 PIT Followers Core", -11));
             BindTestTools();
             Config.Remove(new ConfigDefinition("Bot Traversal", "04 Legacy PIT Compatibility"));
             DataRoot=Path.Combine(BepInEx.Paths.PluginPath,"BotTraversal","Data");

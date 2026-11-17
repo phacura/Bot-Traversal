@@ -61,6 +61,10 @@ namespace BotTraversal.CoreV2.Knowledge
         public V2Outcomes V2;                  // Core v2's own outcomes in this release (OutcomeLedger)
         public string Quarantine;              // set at import: the record is not used (reason)
         public int DuplicateOf = -1;           // set after validation: the kept record of the same crossing
+        // RC172c Core v2's own learning store (CandidateBook): crossings of this demonstration by Core v2 (temporary trail
+        // edges) that count toward the publish gate, and an edge that came from the store alone (no legacy record)
+        public int CoreV2Proofs;
+        public bool FromCandidate;
 
         // Filled by the validator (main thread).
         public V3 StagingIn, SettleOut;
@@ -121,10 +125,12 @@ namespace BotTraversal.CoreV2.Knowledge
     /// </summary>
     internal static class LegacyLearningImporter
     {
-        internal static ImportResult Import(string json)
+        internal static ImportResult Import(string json) => ImportRoot(MiniJson.Parse(json));
+
+        /// <summary>RC172c: the same import from a parsed root ({"Links": [...]}); Core v2's learning store uses it too.</summary>
+        internal static ImportResult ImportRoot(object root)
         {
             var result = new ImportResult { Edges = new List<TraversalEdge>() };
-            object root = MiniJson.Parse(json);
             List<object> links = MiniJson.Arr(root, "Links");
             if (links == null) return result;
             int id = 0;
@@ -476,6 +482,10 @@ namespace BotTraversal.CoreV2.Knowledge
             return span.PlanarLength > 0.5f ? span : (approachValid ? approach.PlanarUnit : span);
         }
 
+        /// <summary>RC172c: legacy native successes + Core v2 crossings (learning store + this release's ledger).</summary>
+        internal static int Proofs(TraversalEdge e)
+            => Math.Max(0, e.NativeSuccesses) + Math.Max(0, e.CoreV2Proofs) + (e.HasV2 ? Math.Max(0, e.V2.Crossed) : 0);
+
         /// <summary>Minimum native successes before an edge may be published.</summary>
         internal static int MinNativeSuccesses(EdgeClass c) => c == EdgeClass.Walk ? 1 : c == EdgeClass.Jump ? 3 : 2;
 
@@ -502,8 +512,11 @@ namespace BotTraversal.CoreV2.Knowledge
         {
             if (e.Disabled) return "disabled";
             if (e.Quarantine != null) return e.Quarantine;   // RC170e: LearningHygiene at import
-            if (e.NativeSuccesses < MinNativeSuccesses(e.Class)) return "tooFewNativeSuccesses";
-            int attempts = e.NativeSuccesses + e.Failures;
+            // RC172c: the proofs are the legacy native successes + Core v2's own crossings (its learning store and, in this
+            // release, its outcome ledger), against the same minimum as before
+            int proofs = Proofs(e);
+            if (proofs < MinNativeSuccesses(e.Class)) return "tooFewNativeSuccesses";
+            int attempts = proofs + e.Failures;
             if (e.Class != EdgeClass.Walk && attempts >= 5 && (float)e.Failures / attempts > 0.2f) return "failureRateTooHigh";
             V3 span = e.Exit - e.Entry;
             if (!SpanPlausible(e.Class, span.PlanarLength, span.Y)) return "spanImplausible";

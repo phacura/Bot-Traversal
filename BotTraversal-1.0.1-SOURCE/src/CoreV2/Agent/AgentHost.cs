@@ -1131,8 +1131,9 @@ namespace BotTraversal.CoreV2.Agent
         private void NoteOutcome(string outcome)
         {
             if (edge == null || executeStartedAt < 0f) return;
-            if (TrailEdges.IsTrail(edge.Id)) return;   // RC172a: a temporary trail edge has no link key across raids
             if (forcedEpisode) { AgentHost.LedgerForcedSkipped++; return; }
+            // RC172a: a temporary trail edge has no link key across raids; RC172c: Core v2's learning store keeps it instead
+            if (TrailEdges.IsTrail(edge.Id)) { TrailHost.NoteCandidate(Bot, edge, outcome); return; }
             global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome);
         }
 

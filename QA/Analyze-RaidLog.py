@@ -263,6 +263,7 @@ def analyze(parts, source):
     rc172b_section(events, w, out)   # RC172b: PIT followers on Core v2, mixed-mode comparison (raids with v2.owner)
     rc172b2_section(events, w, out)  # RC172b2: follower leaks, hand-backs, fights, stalled steps (raids with a Core v2 follower)
     rc172b3_section(events, w, out)  # RC172b3: no cooldowns, rescues, back-steps in crossings, near steps, run-in, the line
+    rc172c_section(events, w, out)  # RC172c: Core v2's own learning store (kept, merged, published next raid)
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2149,6 +2150,61 @@ def rc172b3_section(events, w, out):
                 'stoppedShort': adm.get('moverStoppedShort', 0), 'resumes': resumes, 'regates': regates,
                 'waitsInPlace': inplace, 'farWaitSpots': len(far)})
     out['rc172b3'] = res
+
+
+def rc172c_section(events, w, out):
+    """RC172c: Core v2's own learning store, Data/CoreV2/{map}.candidates.json. A demonstration Core v2 crossed on a
+    temporary trail edge is kept (v2.candidate), the store is merged at the next raid's import (v2.candidates merged:
+    proofs onto a legacy record of the same key / place, or an edge of its own) and published against the legacy minimum
+    (Walk 1, Drop / Vault / Climb 2, Jump 3). Acceptance: demonstration -> crossed by a Core v2 follower -> published next
+    raid without the legacy core (link.edges: candidate and published)."""
+    notes = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.candidate']
+    store = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.candidates']
+    edges_ev = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'link.edges']
+    if not notes and not store:
+        return
+    w('')
+    w('## RC172c learning store: demonstrations kept, merged and published')
+    merged = [p for p in store if p.get('action') == 'merged']
+    if merged:
+        m = merged[-1]
+        w('- At import: %s candidates read; onto legacy records %s by key, %s by place; %s imported as their own edges%s' % (
+            m.get('read'), m.get('matchedKey'), m.get('matchedPlace'), m.get('imported'),
+            (', %s refused by the importer' % m.get('refused')) if m.get('refused') else ''))
+    fails = [p for p in store if p.get('action') in ('readFailed', 'writeFailed')]
+    if fails:
+        w('- **Store errors: %s**' % ', '.join('%s (%s)' % (p.get('action'), p.get('error')) for p in fails[:3]))
+    edges = (edges_ev[-1].get('edges') if edges_ev else None) or []
+    cand = [x for x in edges if x.get('candidate')]
+    pub = [x for x in cand if x.get('published')]
+    helped = [x for x in edges if not x.get('candidate') and (x.get('proofs') or 0) > 0]
+    helped_pub = [x for x in helped if x.get('published')]
+    if edges_ev:
+        reasons = collections.Counter(str(x.get('reason')) for x in cand if not x.get('published'))
+        w('- Store edges published %d of %d%s; legacy records with Core v2 proofs %d (published %d)' % (
+            len(pub), len(cand), (' (not: %s)' % ', '.join('%s %d' % kv for kv in reasons.most_common())) if reasons else '',
+            len(helped), len(helped_pub)))
+        for x in pub[:8]:
+            w('  - #%s %s proofs %s' % (x.get('id'), x.get('kind'), x.get('proofs')))
+    res = collections.Counter(str(p.get('result')) for p in notes)
+    w('- This raid: crossings noted %d (%s)' % (len(notes), ', '.join('%s %d' % kv for kv in res.most_common()) or 'none'))
+    by_kind = collections.Counter(str(p.get('kind')) for p in notes if p.get('result') == 'created')
+    if by_kind:
+        w('  - new candidates by kind: %s' % ', '.join('%s %d' % kv for kv in by_kind.most_common()))
+    ready = {}
+    for p in notes:
+        if p.get('key'):
+            ready[p['key']] = p
+    reach = sum(1 for p in ready.values() if (p.get('crossed') or 0) >= (p.get('publishAt') or 99))
+    w('- Candidates crossed often enough to publish next raid: %d of %d' % (reach, len(ready)))
+    written = [p for p in store if p.get('action') == 'written']
+    if written:
+        w('- Store written %d times (last: %s candidates)' % (len(written), written[-1].get('candidates')))
+    out['rc172c'] = {'noted': len(notes), 'created': res.get('created', 0), 'counted': res.get('counted', 0),
+                     'readyNextRaid': reach, 'storeEdges': len(cand), 'storePublished': len(pub),
+                     'legacyHelped': len(helped), 'legacyHelpedPublished': len(helped_pub),
+                     'merged': merged[-1] if merged else None, 'errors': len(fails)}
+    w('')
 
 
 def _bot_id(e):
