@@ -48,6 +48,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int ApproachesFacingLink;   // RC172c2
         internal static int ApproachSprintReleases;   // RC172c4: an Approach / wait-spot walk that turned sprint off
         internal static int SharedLineJoins, WaitsOutOfRunIn, TeleportScansExempt;   // RC172c5
+        internal static int GrantsYieldedToCloser;   // RC172c6: Approaches that gave their grant to a closer bot
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -455,6 +456,7 @@ namespace BotTraversal.CoreV2.Agent
             ApproachesFacingLink = 0;   // RC172c2
             ApproachSprintReleases = 0;   // RC172c4
             SharedLineJoins = WaitsOutOfRunIn = TeleportScansExempt = 0;   // RC172c5
+            GrantsYieldedToCloser = 0;   // RC172c6
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -522,7 +524,7 @@ namespace BotTraversal.CoreV2.Agent
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
                                   queuePathChanged = QueuePathChanged,
-                                  waitStops = WaitStops, waitsInPlace = WaitsInPlace, sharedLineJoins = SharedLineJoins, waitsOutOfRunIn = WaitsOutOfRunIn, teleportScansExempt = TeleportScansExempt, cleared = LinesCleared,   /* RC172c5 */ dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
+                                  waitStops = WaitStops, waitsInPlace = WaitsInPlace, sharedLineJoins = SharedLineJoins, waitsOutOfRunIn = WaitsOutOfRunIn, teleportScansExempt = TeleportScansExempt, grantsYielded = PortalAdmission.GrantsYielded, approachesYielded = GrantsYieldedToCloser, cleared = LinesCleared,   /* RC172c5 */ dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
                                   // RC169g: where wait spots came from, spots refused as a detour, and how Queue / Approach walked
                                   waitSpotsArrival = WaitSpotPlanner.FromArrival, waitSpotsAxis = WaitSpotPlanner.FromAxis, waitSpotsUnreachable = WaitSpotPlanner.Unreachable,
                                   routesNavMesh = RoutesNavMesh, routesStraight = RoutesStraight }
@@ -1016,6 +1018,7 @@ namespace BotTraversal.CoreV2.Agent
                         exec.SpeedAtBegin = speed; exec.SprintAtBegin = MotionDriver.IsSprinting(Bot);   // RC170
                     }
                     ResetDoor();   // RC169c
+                    if (EdgeId >= 0) PortalAdmission.Start(Line, Id);   // RC172c6: begun - the grant is no longer given up
                     if (ticket.Valid) StepOutcome(true, "reExecuting", now);
                     Runtime.WriteDiagnosticsV2Event("v2.agent.crossing", Bot, new
                     {

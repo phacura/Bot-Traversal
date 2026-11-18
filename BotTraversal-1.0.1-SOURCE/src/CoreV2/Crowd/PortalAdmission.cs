@@ -32,6 +32,8 @@ namespace BotTraversal.CoreV2.Crowd
             public float PastSettleMetres;      // along the axis beyond the settle point (Exit)
             public float AlongCorridor;         // along the axis from the staging point (Crossing)
             public int Order;                   // arrival order in the line (lower = earlier)
+            public bool Pending;                // RC172c6: granted, still walking to the staging point (Execute not begun)
+            public bool ByYield;                // RC172c6: granted because another gave its grant up (never asked to yield again)
             public float DistanceToStaging;     // RC172b3: planar metres to the staging point (NaN: unknown, order only)
         }
 
@@ -75,15 +77,31 @@ namespace BotTraversal.CoreV2.Crowd
             return dx * dx + dz * dz <= planarMetres * planarMetres && Math.Abs(a.Y - b.Y) <= ShareVerticalMetres;
         }
 
+        internal const float YieldCloserMetres = 0.5f;   // RC172c6
+
+        /// <summary>
+        /// RC172c6 (raid 20261118-174819, van roof #3, 424.7 s): Ghost was granted the crossing 2.46 m from the staging point;
+        /// Chris joined 0.1 s later 0.92 m from it and waited in place - in Ghost's way. Ghost's approach timed out against
+        /// Chris's body and the arbiter teleported it (10 s lost). The bot closer to the entrance goes first: a holder granted
+        /// but still walking to the staging point (Pending: Execute not begun) gives its grant to a waiting bot closer to the
+        /// staging point by YieldCloserMetres, and waits. A grant got this way is never taken back (no ping-pong).
+        /// </summary>
+        internal static bool YieldsGrant(bool pending, bool byYield, float holderDistance, float requesterDistance)
+            => pending && !byYield && !float.IsNaN(holderDistance) && !float.IsNaN(requesterDistance) &&
+               requesterDistance + YieldCloserMetres < holderDistance;
+
         internal static AdmissionResult Decide(in Input i, out int queueIndex)
         {
             queueIndex = QueueIndex(i.Occupants, i.RequesterId);
             if (queueIndex > 0) return AdmissionResult.WaitForEntryZone;
             if (!i.RequestCrossing) return AdmissionResult.Granted;
+            float myDistance = float.NaN;   // RC172c6
+            if (i.Occupants != null) foreach (Occupant o in i.Occupants) if (o.BotId == i.RequesterId) { myDistance = o.DistanceToStaging; break; }
             if (i.Occupants != null)
                 foreach (Occupant o in i.Occupants)
                 {
                     if (o.BotId == i.RequesterId) continue;
+                    if (o.Zone == PortalZone.Crossing && YieldsGrant(o.Pending, o.ByYield, o.DistanceToStaging, myDistance)) continue;   // RC172c6
                     bool vaultFollow = i.FollowAlongMetres > 0f;   // RC172c3
                     if (o.Zone == PortalZone.Crossing && !(i.AllowsFollowSpacing && o.AlongCorridor >= CorridorFollowSpacing) &&
                         !(vaultFollow && o.AlongCorridor >= i.FollowAlongMetres))
@@ -163,6 +181,7 @@ namespace BotTraversal.CoreV2.Crowd
             internal float Past, Along, LastReportAt, EnteredAt;
             internal int Order;
             internal float Distance = float.NaN;   // RC172b3: planar metres to the staging point at the last request
+            internal bool Pending, ByYield, Yielded;   // RC172c6: granted not begun / granted by a yield / gave its grant up
         }
 
         private static readonly Dictionary<int, List<Holder>> Lines = new Dictionary<int, List<Holder>>();
@@ -171,6 +190,7 @@ namespace BotTraversal.CoreV2.Crowd
         private static int order;
         internal static int Granted, Waits, Dropped;
         internal static int VaultFollowGrants;   // RC172c3
+        internal static int GrantsYielded;   // RC172c6: grants given up to a bot closer to the staging point
         internal static readonly List<float> WaitSeconds = new List<float>();
         /// <summary>RC169b: seconds from the link becoming free to the grant of a bot that was already waiting (handoff gap).</summary>
         internal static readonly List<float> GapSeconds = new List<float>();
@@ -183,6 +203,7 @@ namespace BotTraversal.CoreV2.Crowd
             order = 0;
             Granted = Waits = Dropped = 0;
             VaultFollowGrants = 0;   // RC172c3
+            GrantsYielded = 0;   // RC172c6
             WaitSeconds.Clear();
             GapSeconds.Clear();
             FreedAt.Clear();
@@ -234,6 +255,16 @@ namespace BotTraversal.CoreV2.Crowd
                 // RC172c3: granted while another body is still crossing (a Vault's early follower)
                 if (h.Zone != PortalZone.Crossing && followAlongMetres > 0f && Lines.TryGetValue(edgeId, out var held))
                     foreach (Holder o in held) if (o != h && o.Zone == PortalZone.Crossing) { VaultFollowGrants++; break; }
+                if (h.Zone != PortalZone.Crossing)
+                {
+                    // RC172c6: a granted holder still walking in, farther from the staging point, gives its grant up and waits
+                    bool byYield = false;
+                    if (Lines.TryGetValue(edgeId, out var all))
+                        foreach (Holder o in all)
+                            if (o != h && o.Zone == PortalZone.Crossing && PortalAdmissionPolicy.YieldsGrant(o.Pending, o.ByYield, o.Distance, h.Distance))
+                            { o.Zone = PortalZone.Entry; o.Pending = false; o.Yielded = true; GrantsYielded++; byYield = true; }
+                    h.Pending = true; h.ByYield = byYield;
+                }
                 h.Zone = PortalZone.Crossing; h.Along = 0f; h.LastReportAt = now;
             }
             else Waits++;
@@ -249,6 +280,7 @@ namespace BotTraversal.CoreV2.Crowd
             {
                 if (h.BotId != botId) continue;
                 if (zone != PortalZone.None) h.Zone = zone;
+                h.Pending = false;   // RC172c6: the body reports from the crossing: begun
                 h.Past = pastSettleMetres; h.Along = alongCorridor; h.LastReportAt = now;
                 if (PortalAdmissionPolicy.Cleared(h.Zone, pastSettleMetres)) Leave(edgeId, botId, "cleared");
                 return;
@@ -271,6 +303,21 @@ namespace BotTraversal.CoreV2.Crowd
             Empty.Clear();
             foreach (var kv in Lines) { kv.Value.RemoveAll(h => h.BotId == botId); if (kv.Value.Count == 0) Empty.Add(kv.Key); }
             foreach (int id in Empty) Lines.Remove(id);
+        }
+
+        /// <summary>RC172c6: Execute began: the grant is no longer given up to a closer bot.</summary>
+        internal static void Start(int edgeId, string botId)
+        {
+            if (!Lines.TryGetValue(edgeId, out var line)) return;
+            foreach (Holder h in line) if (h.BotId == botId) { h.Pending = false; h.Yielded = false; return; }
+        }
+
+        /// <summary>RC172c6: true once after this holder gave its grant up to a closer bot (its Approach then waits in line).</summary>
+        internal static bool TakeYielded(int edgeId, string botId)
+        {
+            if (!Lines.TryGetValue(edgeId, out var line)) return false;
+            foreach (Holder h in line) if (h.BotId == botId && h.Yielded) { h.Yielded = false; return true; }
+            return false;
         }
 
         internal static bool Holds(int edgeId, string botId)
@@ -327,7 +374,8 @@ namespace BotTraversal.CoreV2.Crowd
             Scratch.Clear();
             if (Lines.TryGetValue(edgeId, out var line))
                 foreach (Holder h in line)
-                    Scratch.Add(new PortalAdmissionPolicy.Occupant { BotId = h.BotId, Zone = h.Zone, PastSettleMetres = h.Past, AlongCorridor = h.Along, Order = h.Order, DistanceToStaging = h.Distance });
+                    Scratch.Add(new PortalAdmissionPolicy.Occupant { BotId = h.BotId, Zone = h.Zone, PastSettleMetres = h.Past, AlongCorridor = h.Along, Order = h.Order, DistanceToStaging = h.Distance,
+                                                                     Pending = h.Pending, ByYield = h.ByYield });   // RC172c6
             var input = new PortalAdmissionPolicy.Input
             {
                 Class = c, AllowsFollowSpacing = followSpacing, Occupants = Scratch, RequesterId = botId,

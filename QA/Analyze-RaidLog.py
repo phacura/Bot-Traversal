@@ -268,6 +268,7 @@ def analyze(parts, source):
     rc172c3_section(events, w, out)  # RC172c3: lane back past points dropped, roof landings resting, Vault follow
     rc172c4_section(events, w, out)  # RC172c4: Approach sprint released, the wait looks along the link
     rc172c5_section(events, w, out)  # RC172c5: same-place links share a line, no wait in the own run-in, teleport not a leak
+    rc172c6_section(events, w, out)  # RC172c6: a grant still walking in goes to the closer waiting bot
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2403,6 +2404,60 @@ def rc172c5_section(events, w, out):
     out['rc172c5'] = {'sharedLineJoins': adm.get('sharedLineJoins'), 'sameLineClashes': len(clash), 'waitsOutOfRunIn': adm.get('waitsOutOfRunIn'),
                       'runInStalled': run_in_stalled, 'queueTimeouts': queue_timeouts, 'leaksAfterTeleport': len(after_tele),
                       'teleportScansExempt': adm.get('teleportScansExempt')}
+    w('')
+
+
+def rc172c6_section(events, w, out):
+    """RC172c6 (raid 20261118-174819, van roof #3, 424.7 s): Ghost was granted 2.46 m out, Chris queued 0.92 m out and waited
+    in Ghost's way; Ghost timed out and was teleported. Acceptance: no farther bot crosses first while a closer one (by more
+    than 0.5 m) waits in the same line; no approachTimeout / approachStalled after such a wait."""
+    agent_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary'), {})
+    adm = agent_sum.get('admission') or {}
+    if 'grantsYielded' not in adm:
+        return
+    geo = {}
+    for e in events:
+        q = e.get('payload') or {}
+        if isinstance(q, dict) and q.get('edgeId') is not None and q.get('staging') and q.get('settle'):
+            geo.setdefault(q.get('edgeId'), (q.get('staging'), q.get('settle')))
+    def same(a, b):
+        if a == b:
+            return True
+        ga, gb = geo.get(a), geo.get(b)
+        return bool(ga and gb and _shares_line(ga[0], ga[1], gb[0], gb[1]))
+    ev = [(e.get('raidTime') or 0, e.get('eventType'), _bot_id(e), e.get('payload') or {}) for e in events
+          if e.get('eventType') in ('v2.agent.admitted', 'v2.agent.queue', 'v2.agent.crossing', 'v2.agent.failure', 'v2.agent.yield')]
+    farther_first, stalled_after = [], []
+    for i, (t, kind, b, p) in enumerate(ev):
+        if kind != 'v2.agent.queue' or p.get('distanceToStaging') is None:
+            continue
+        mine, eid = p.get('distanceToStaging'), p.get('edgeId')
+        grant = None
+        for t2, k2, b2, p2 in reversed(ev[:i]):
+            if t - t2 > 5:
+                break
+            if b2 != b and k2 == 'v2.agent.admitted' and same(p2.get('edgeId'), eid):
+                grant = (t2, b2, p2.get('distanceToStaging'))
+                break
+        if not grant or grant[2] is None or not (mine + 0.5 < grant[2]):
+            continue
+        first = next(((b3, k3, p3) for t3, k3, b3, p3 in ev[i + 1:] if t3 - t <= 20 and k3 in ('v2.agent.crossing', 'v2.agent.failure')
+                      and b3 in (b, grant[1]) and same(p3.get('edgeId'), eid)), None)
+        if first and first[0] == grant[1] and first[1] == 'v2.agent.crossing':
+            farther_first.append((round(t, 1), eid, round(grant[2], 2), round(mine, 2)))
+        if first and first[0] == grant[1] and first[1] == 'v2.agent.failure' and str(first[2].get('reason')).startswith('approach'):
+            stalled_after.append((round(t, 1), eid, first[2].get('reason')))
+    yields = sum(1 for _, k, _, _ in ev if k == 'v2.agent.yield')
+    w('')
+    w('## RC172c6 Closer bot first')
+    w('- Grants given up to a closer bot %s (Approaches that yielded %s, v2.agent.yield %d)' % (adm.get('grantsYielded'), adm.get('approachesYielded'), yields))
+    w('- A farther bot crossed first while a closer one waited %d%s' % (len(farther_first), ' **(acceptance: 0)**' if farther_first else ''))
+    for f in farther_first[:6]:
+        w('  - %.1f s #%s: granted at %.2f m, waiting at %.2f m' % f)
+    w('- The farther grant failed its approach after such a wait %d%s' % (len(stalled_after), ' **(acceptance: 0)**' if stalled_after else ''))
+    for f in stalled_after[:6]:
+        w('  - %.1f s #%s %s' % f)
+    out['rc172c6'] = {'grantsYielded': adm.get('grantsYielded'), 'yields': yields, 'fartherFirst': len(farther_first), 'approachFailedAfter': len(stalled_after)}
     w('')
 
 

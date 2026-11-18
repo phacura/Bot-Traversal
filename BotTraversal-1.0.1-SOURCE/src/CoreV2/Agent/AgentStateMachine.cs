@@ -53,6 +53,7 @@ namespace BotTraversal.CoreV2.Agent
             public bool PathChanged;                // RC169b: the mover's new route no longer runs over the link (Queue/Approach)
             public float QueueExtraSeconds;         // RC169b: added to the hard queue limit for a later place in line
             public float DoorHoldSeconds;           // RC169c: seconds the body stood at a door during this Execute
+            public bool GrantYielded;               // RC172c6: the grant went to a bot closer to the staging point: wait in line
         }
 
         internal struct Decision
@@ -114,6 +115,7 @@ namespace BotTraversal.CoreV2.Agent
 
                 case AgentState.Approach:
                     if (i.PathChanged) return Go(AgentState.Idle, "pathChanged");    // RC169b: still before the staging point
+                    if (i.GrantYielded) return Go(AgentState.Queue, "yielded");      // RC172c6: the closer bot goes first
                     if (i.DistanceToStaging <= (i.ArriveMetres > 0f ? i.ArriveMetres : ApproachArriveMetres))
                     {
                         if (i.Suspend != SuspendReason.None) return Go(AgentState.Idle, "suspended:" + i.Suspend);

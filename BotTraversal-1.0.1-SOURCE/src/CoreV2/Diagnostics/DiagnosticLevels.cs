@@ -44,6 +44,8 @@ namespace BotTraversal.CoreV2.Diagnostics
             "v2.agent.pose", "v2.pose.bypass",
             // RC171i: the legacy follower crouch hold (two lines per passage)
             "v2.follower.pose",
+            // RC172c6: an Approach that gave its grant to a bot closer to the staging point
+            "v2.agent.yield",
             // RC172a: trail-first following (a few lines per demonstration and follower)
             "v2.trail.cross", "v2.trail.skip", "v2.trail.chase", "v2.trail.result", "v2.trail.chain", "v2.trail.edge", "v2.trail.refused",
             "v2.trail.decision", "v2.trail.summary", "v2.agent.trail"

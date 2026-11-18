@@ -307,6 +307,14 @@ namespace BotTraversal.CoreV2.Agent
             if (AgentHost.BodyAhead(Bot, p, to, PortalAdmissionPolicy.BlockedMetres) <= PortalAdmissionPolicy.BlockedMetres) approachProgressAt = now;
             input.DistanceToStaging = d;
             input.SinceApproachProgress = now - approachProgressAt;
+            // RC172c6: the grant went to a bot closer to the staging point: stop walking in, wait in line
+            if (EdgeId >= 0 && !detourAfterApproach && PortalAdmission.TakeYielded(Line, Id))
+            {
+                input.GrantYielded = true;
+                AgentHost.GrantsYieldedToCloser++;
+                Runtime.WriteDiagnosticsV2Event("v2.agent.yield", Bot, new { edgeId = EdgeId, line = Line, distanceToStaging = Math.Round(Planar(p, staging), 2) });
+                return;
+            }
             input.ArriveMetres = arriveMetres;
             float arrive = arriveMetres > 0f ? arriveMetres : AgentStateMachine.ApproachArriveMetres;
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)

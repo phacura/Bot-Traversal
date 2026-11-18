@@ -1,6 +1,44 @@
-# Bot Traversal 1.0.1 / RC172c5：同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候（含 RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC172c6：離入口近的先走（含 RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c5 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c6 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC172c6：離入口近的先走（分析 `20261118-174819-960-Interchange-g2`；RC172 系列最後一次調整，接著進 RC173）
+
+**RC172c5 有效的部分**
+- 車頂 Jump #20／Climb #3 共用一條隊伍 7 次；同位置 link 在別隻還在穿越時被放行：0（上次 2 次）。
+- 傳送後 5 秒內的 leak：0；runInStalled：0。
+- 等候後起跑的朝向中位數 2.8°（上次 17.1°）。
+
+**這次看到的問題與原因**（使用者回報：車頂有時執行的 Bot 被前面的 Bot 擋住，應該是離入口近的先走）
+- 424.7 秒，箱型車車頂 Climb #3：
+  - Ghost 在離準備點 2.46 m 時先拿到放行（plannedNear），開始走過去。
+  - 0.1 秒後 Chris_Redfield 到了，只離準備點 0.92 m，但放行已經給了 Ghost，Chris 只能排第一個、原地等候——正好站在 Ghost 要走的路上。
+  - Ghost 被 Chris 的身體擋住，4.5 秒後 approachTimeout，仲裁器把 Ghost 傳送上車頂；Chris 接著 queueTimeout。損失約 10 秒。
+  - 原因：放行一給出就固定給那一隻，即使牠還在走過來、而另一隻已經站在入口前面。RC172b3 的「近的先排」只用在還在排隊的 Bot 之間。
+
+**這版做了什麼**（決策在 pure policy `PortalAdmissionPolicy.YieldsGrant`；`FollowerTraversalTestRuntime` 沒有功能邏輯）
+- **還沒開始執行的放行，讓給離入口更近的 Bot：**
+  - 拿到放行、但還在走向準備點（還沒進入 Execute）的 Bot，遇到排隊中、離準備點比牠近 0.5 m 以上的 Bot，就把放行讓出去，自己回到隊伍等候（`v2.agent.yield`，不算失敗）。
+  - 已經開始執行（進入 Execute 或身體已經在回報穿越位置）的不會被搶走。
+  - 因為讓位而拿到的放行不會再被搶回去（不會兩隻來回讓）。
+- **紀錄：** 摘要 `admission` 新增 `grantsYielded`、`approachesYielded`。
+- **分析報告：** 新增 RC172c6 一節：讓出的放行次數、「近的在等、遠的先走」次數、這種情況後遠的那隻 approach 失敗的次數（這局 1 次，就是 424.8 秒那次）。
+
+**離線驗證**
+- RC169 QA 新增第 46 節，共 1205 項全過，涵蓋：
+  - `YieldsGrant` 邊界（0.5 m、已開始、因讓位得到、NaN）；
+  - 用 `PortalAdmission` 重演 424.7 秒：Chris（0.92 m）拿到放行、Ghost（2.46 m）收到一次讓位通知並等候、搶不回來；Ghost 已開始執行時 Chris 照舊等；
+  - 狀態機：讓位的 Approach 進 Queue（"yielded"，不是失敗）；
+  - 程式位置、版本字串、`FollowerTraversalTestRuntime` 沒有功能邏輯。
+- RC168 QA 256 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5067 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：版本字串 RC172c5 → RC172c6（RC169 十一項、Test-Ingress 兩項）。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC172c6-SPT416`。
+2. 正常玩一局 Interchange，帶 2 隻 PIT 隊友經過箱型車車頂和箱子鏈即可（不需要特別重複）。
+3. 驗收（分析報告 RC172c6 一節）：「近的在等、遠的先走」0、之後 approach 失敗 0；肉眼：靠近入口的那隻先爬，另一隻在後面等。
+4. 之後直接進 RC173（SAIN、ORBIT 轉接器）；這裡如果還有小問題，記下來併入 RC173 一起處理。
 
 ## RC172c5：同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候（分析 `20261118-115843-626-Interchange-g2`）
 
