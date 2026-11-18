@@ -46,6 +46,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
         internal static int WaitsInPlace, LaneResumes, PostureRegates, StagingUnreachable, PlannedNearAdmissions, RunInApproaches;   // RC172b3
         internal static int ApproachesFacingLink;   // RC172c2
+        internal static int ApproachSprintReleases;   // RC172c4: an Approach / wait-spot walk that turned sprint off
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -447,6 +448,7 @@ namespace BotTraversal.CoreV2.Agent
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             WaitsInPlace = LaneResumes = PostureRegates = StagingUnreachable = PlannedNearAdmissions = RunInApproaches = 0;   // RC172b3
             ApproachesFacingLink = 0;   // RC172c2
+            ApproachSprintReleases = 0;   // RC172c4
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -509,7 +511,7 @@ namespace BotTraversal.CoreV2.Agent
                 trail = new { assigned = TrailAssigned, chained = TrailChained, stoppedShort = StoppedShortAdmissions },   // RC172a; RC172b2 stoppedShort
                 continuity = new { laneResumes = LaneResumes, postureRegates = PostureRegates, stagingUnreachable = StagingUnreachable,
                                    plannedNear = PlannedNearAdmissions, runInApproaches = RunInApproaches,   // RC172b3
-                                   approachesFacingLink = ApproachesFacingLink },   // RC172c2
+                                   approachesFacingLink = ApproachesFacingLink, approachSprintReleases = ApproachSprintReleases },   // RC172c2; RC172c4
                 linksOff = new { ticks = TicksWithoutLinks, resets = LinksOffResets },   // RC172b2: agents running with the links off
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
@@ -1021,6 +1023,7 @@ namespace BotTraversal.CoreV2.Agent
                         trackedSeconds = Math.Round(now - crossingStartedAt, 2), forced = forced?.ToString(),
                         staging = V(staging), settle = V(settle), body = Body(),
                         approachFacedLink = from == AgentState.Approach && approachFacedLink,   // RC172c2: the approach backed up / lined up facing the link
+                        approachSprintReleases = from == AgentState.Approach || from == AgentState.Queue ? approachSprintReleases : 0,   // RC172c4: sprint turned off on the way in
                         // RC169f: the lane the Walk executor follows and whether the body must first reach its start
                         lane = edgeClass != EdgeClass.Walk ? null : new
                         {

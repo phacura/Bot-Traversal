@@ -154,6 +154,7 @@ namespace BotTraversal.CoreV2.Follow
                     TickRun(r, leader, now);
                 }
                 Summary(now);
+                TrailHost.Summary(now);   // RC172c4: the trail summary for PIT followers too (only the F12 test bots wrote it)
             }
             catch (Exception ex) { Core.Logger.LogWarning("[BT] Core v2 PIT followers: " + ex.Message); }
         }

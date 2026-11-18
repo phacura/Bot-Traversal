@@ -218,6 +218,7 @@ namespace BotTraversal.CoreV2.Agent
                 else
                 {
                     Vector3 to = RouteTarget(p, waitSpot.Value) - p;
+                    WalkTheApproach(to, left, false);                           // RC172c4: no sprint past the wait spot
                     MotionDriver.Move(lease, to);
                     MotionDriver.Face(lease, to);
                     return;
@@ -228,7 +229,9 @@ namespace BotTraversal.CoreV2.Agent
             {
                 nextStopAt = now + 0.5f;
                 if (MotionDriver.Stop(lease, StopIntent.ArrivedAtWaitSpot)) AgentHost.WaitStops++;
+                // RC172c4: close to the staging point the waiting bot looks along the link (it runs in from here)
                 Vector3 look = staging - p;
+                if (FacingPolicy.WaitFacesLink(Planar(p, staging))) { Vector3 along = settle - staging; along.y = 0f; if (along.sqrMagnitude > 1e-4f) look = along; }
                 if (look.sqrMagnitude > 1e-4f) MotionDriver.Face(lease, look);
             }
         }
@@ -241,6 +244,7 @@ namespace BotTraversal.CoreV2.Agent
             approachVia = via;
             approachEndsAtVia = false;   // RC172b3: set by the caller for a run-in point
             approachFacedLink = false;   // RC172c2
+            approachSprintReleases = 0;   // RC172c4
             arriveMetres = arrive;
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
             PlanRoute(p, via ?? staging);                                       // RC169g
@@ -294,11 +298,26 @@ namespace BotTraversal.CoreV2.Agent
                 Vector3 link = settle - staging; link.y = 0f;
                 bool facesLink = FacingPolicy.ApproachFacesLink(to.x, to.z, link.x, link.z, left);
                 if (facesLink && !approachFacedLink) { approachFacedLink = true; AgentHost.ApproachesFacingLink++; }
+                WalkTheApproach(to, left, facesLink);                           // RC172c4
                 MotionDriver.Face(lease, facesLink ? link : to);
             }
         }
 
         private bool approachFacedLink;   // RC172c2: reported on v2.agent.crossing
+        private int approachSprintReleases;   // RC172c4: reported on v2.agent.crossing
+
+        /// <summary>
+        /// RC172c4: an Approach / wait-spot walk releases sprint by FacingPolicy.ApproachReleasesSprint (raid 20261118-111031:
+        /// a sprinting body ran 9 m past a box Climb's staging point; a sprinting run-in had its ClimbUp refused).
+        /// </summary>
+        private void WalkTheApproach(Vector3 to, float left, bool facesLink)
+        {
+            Vector3 fwd = Bot?.GetPlayer?.MovementContext != null ? Bot.GetPlayer.MovementContext.PlayerRealForward : Vector3.zero;
+            fwd.y = 0f; to.y = 0f;
+            float cos = fwd.sqrMagnitude > 1e-6f && to.sqrMagnitude > 1e-6f ? Vector3.Dot(fwd.normalized, to.normalized) : float.NaN;
+            if (!FacingPolicy.ApproachReleasesSprint(left, cos, facesLink)) return;
+            if (MotionDriver.ReleaseSprint(lease)) { approachSprintReleases++; AgentHost.ApproachSprintReleases++; }
+        }
 
         /// <summary>
         /// RC172b3 (raid 20261117-202849, car roof 340 s): a Climb's staging point is about its raw start, so an approach

@@ -78,5 +78,28 @@ namespace BotTraversal.CoreV2.Agent
         internal const float SettleKeepsTravelMetres = 1.0f;
 
         internal static bool SettleKeepsTravel(float toSettleMetres) => !(toSettleMetres > SettleKeepsTravelMetres);
+
+        // ---------------- RC172c4 ----------------
+        // Raid 20261118-111031 (Interchange): a follower handed to the agent 2.9 m before a box Climb's staging point still
+        // sprinted (BotMover's sprint from the BT route); sprint keeps the body going where it looks, so it ran past the
+        // staging point, and the step back facing the link (a backward input) sprinted it on 9 m the wrong way until the
+        // arbiter teleported it. A car roof Climb's run-in started sprinting and EFT refused the ClimbUp (vaultNoState).
+        // The waiting bot looked at the staging point beside it and started its run-in 91 degrees off the link.
+
+        /// <summary>RC172c4: the last metres of an Approach (or a walk to a wait spot) are walked.</summary>
+        internal const float ApproachWalkMetres = 3.0f;
+
+        /// <summary>RC172c4: a move more than 60 degrees off the body's forward direction is walked (sprint runs where the body looks).</summary>
+        internal const float ApproachSprintCos = 0.5f;
+
+        /// <summary>
+        /// RC172c4: release sprint in an Approach / wait-spot walk: when it backs up facing the link, within
+        /// <see cref="ApproachWalkMetres"/> of its end, or when the move is not ahead of the body (NaN: release).
+        /// </summary>
+        internal static bool ApproachReleasesSprint(float leftMetres, float moveForwardCos, bool facesLink)
+            => facesLink || !(leftMetres > ApproachWalkMetres) || !(moveForwardCos >= ApproachSprintCos);
+
+        /// <summary>RC172c4: a bot waiting this close to the staging point looks along the link (it runs in from there), farther away at the staging point.</summary>
+        internal static bool WaitFacesLink(float toStagingMetres) => toStagingMetres <= BackpedalMaxMetres;
     }
 }

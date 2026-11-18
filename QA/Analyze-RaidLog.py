@@ -266,6 +266,7 @@ def analyze(parts, source):
     rc172c_section(events, w, out)  # RC172c: Core v2's own learning store (kept, merged, published next raid)
     rc172c2_section(events, w, out)  # RC172c2: facing over the box / car roof, approaches facing the link, place keys
     rc172c3_section(events, w, out)  # RC172c3: lane back past points dropped, roof landings resting, Vault follow
+    rc172c4_section(events, w, out)  # RC172c4: Approach sprint released, the wait looks along the link
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2102,6 +2103,7 @@ def rc172b3_section(events, w, out):
                 snaps[_bot_id(e)].append((e['raidTime'], bp['x'], bp['z']))
     open_x = {}
     backs = []
+    run_ups = []   # RC172c4
     crossings = 0
     for e in events:
         t = e.get('eventType')
@@ -2127,9 +2129,16 @@ def rc172b3_section(events, w, out):
                 if best is not None and best - a > worst:
                     worst = best - a
                 best = a if best is None else max(best, a)
+            # RC172c4: a Jump's standing run-up walks back by design (RC171b); counted apart, not a back-step
+            jr = (e.get('payload') or {}).get('jump')
+            run_up = float(jr.get('runUp') or 0) if isinstance(jr, dict) else 0.0
             if worst > 0.5:
-                backs.append((round(t0, 1), eid, kind, trig, round(worst, 2)))
-    w('- Crossings checked %d; back-steps over 0.5 m inside a crossing %d%s' % (crossings, len(backs), ' **(acceptance: 0)**' if backs else ''))
+                if run_up > 0 and worst <= run_up + 0.5:
+                    run_ups.append((round(t0, 1), eid, kind, trig, round(worst, 2)))
+                else:
+                    backs.append((round(t0, 1), eid, kind, trig, round(worst, 2)))
+    w('- Crossings checked %d; back-steps over 0.5 m inside a crossing %d%s; Jump run-ups walked back (by design) %d' % (
+        crossings, len(backs), ' **(acceptance: 0)**' if backs else '', len(run_ups)))
     for b in backs[:8]:
         w('  - %.1f s #%s %s (%s): back %.2f m' % b)
     adm = collections.Counter((e.get('payload') or {}).get('reason') for e in events if e.get('eventType') == 'v2.agent.admitted' and _bot_id(e) in v2ids)
@@ -2292,6 +2301,38 @@ def rc172c3_section(events, w, out):
     out['rc172c3'] = {'lanes': len(lanes), 'laneDropped': dropped, 'climbLandingFramesMedian': med(frames),
                       'ungroundedRest': len(rested), 'unsteady': len(unsteady), 'vaultWaitMedian': med(vw), 'vaultWaitMax': max(vw) if vw else None,
                       'vaultFollowGrants': agent_sum.get('vaultFollowGrants'), 'landingsUngrounded': agent_sum.get('landingsUngrounded')}
+    w('')
+
+
+def rc172c4_section(events, w, out):
+    """RC172c4 (raid 20261118-111031): a follower handed over 2.9 m before a box Climb still sprinted, ran 9 m past the
+    staging point and was teleported; a car roof run-in began sprinting and EFT refused the ClimbUp; the waiting bot began
+    its run-in 91 degrees off the link. Acceptance: no Vault / Climb crossing begins sprinting, no approachStalled
+    teleport, sprint releases counted, crossing-start headings after a wait mostly under 30 degrees."""
+    cross = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.crossing']
+    if not any('approachSprintReleases' in p for p in cross):
+        return
+    def med(xs):
+        xs = sorted(xs)
+        return xs[len(xs) // 2] if xs else None
+    agent_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary'), {})
+    released = [p for p in cross if (p.get('approachSprintReleases') or 0) > 0]
+    vc = [p for p in cross if p.get('cls') == 'VaultClimb']
+    vc_sprint = [p for p in vc if p.get('sprinting')]
+    heads = [((p.get('vault') or {}).get('heading') or 0) for p in vc if p.get('trigger') == 'reapproached']
+    big = [h for h in heads if h > 30]
+    fails = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.failure']
+    stalled = [p for p in fails if p.get('reason') == 'approachStalled']
+    tele = sum(1 for e in events if e.get('eventType') == 'v2.agent.teleport')
+    no_state = [p for p in fails if p.get('reason') == 'vaultNoState']
+    w('')
+    w('## RC172c4 Approach sprint, wait facing')
+    w('- Crossings after a walk that released sprint %d of %d (summary approachSprintReleases %s)' % (len(released), len(cross), agent_sum.get('approachSprintReleases')))
+    w('- Vault / Climb crossings that began sprinting %d of %d (target 0); vaultNoState %d' % (len(vc_sprint), len(vc), len(no_state)))
+    w('- Vault / Climb crossing-start heading after a wait: median %s, over 30 degrees %d of %d' % (med(heads), len(big), len(heads)))
+    w('- approachStalled %d, agent teleports %d (target 0)' % (len(stalled), tele))
+    out['rc172c4'] = {'sprintReleasedCrossings': len(released), 'vcSprinting': len(vc_sprint), 'vaultNoState': len(no_state),
+                      'startHeadingMedian': med(heads), 'startHeadingOver30': len(big), 'approachStalled': len(stalled), 'teleports': tele}
     w('')
 
 

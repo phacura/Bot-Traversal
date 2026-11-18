@@ -1,6 +1,63 @@
-# Bot Traversal 1.0.1 / RC172c3：第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻（含 RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC172c4：走向起跑點不再衝過頭、等候時面向 link（含 RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c3 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c4 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC172c4：走向起跑點不再衝過頭、等候時面向 link（分析 `20261118-111031-250-Interchange-g2`）
+
+**RC172c3 有效的部分**
+- 回 NavMesh 的路線拿掉身後的點 3 次（箱頂），沒有再看到回頭。
+- Vault／Climb 落地 16 次，沒有一次等滿 3 秒（上次車頂 214 幀）；最長 69 幀。
+- 圍欄 Vault 等候 1.12 秒（上次 2.0～3.5 秒），提前放行 1 次。
+- 朝向：最大誤差中位數 14.4°、動作結束時 5.4°；18 次 Approach 全部面向 link。
+
+**這次看到的問題與原因**
+- **箱子 #1000011 衝過頭、最後被傳送：**
+  - Chris_Redfield 在離準備點 2.9 m 時交給 Core v2，身體還在 Sprint（BotMover 的 sprint 是 BT 路線帶進來的，`mover.sprinting` 持續 2 秒）。
+  - Approach 從來不關 Sprint。Sprint 會讓身體往「正在看的方向」跑，所以它衝過準備點。
+  - 衝過頭後目標在身後，RC172c2 的規則讓它面向 link 倒退；但 Sprint 中的倒退輸入還是往前跑，於是往錯的方向跑了 9 m。
+  - 連續三次 approachStalled 後，仲裁器把它傳送回準備點（本局唯一一次傳送）。
+- **車頂 #3 一次 vaultNoState：**
+  - 那次 crossing 開始時身體在 Sprint（本局 Vault／Climb 開始時在 Sprint 的有 3 次，失敗的就是其中一次），EFT 拒絕了 ClimbUp。
+  - 原因同上：Approach 沒有關 Sprint，RunIn 才開始關，來不及。
+- **等候的那隻起跑時偏 91°：**
+  - 等候時看著旁邊的準備點，而不是 link 的方向。輪到它時要先原地轉 90° 左右。
+- 不是 BT 的問題：
+  - 359 秒玩家傳送 190 m、接著多次按 PIT F4 把隊友傳過來；隊友被放在高處掉下 6 m，PIT 進入 10.6 秒醫療等待。這段被算進「玩家在走、隊友不動」。
+  - Jump #1000014 的兩次「後退 1.81／1.55 m」是設計好的站立助跑（1.6 m）。分析報告現在把它另外列出，不算後退。
+
+**這版做了什麼**（都放在 pure policy `FacingPolicy`；`FollowerTraversalTestRuntime` 沒有功能邏輯）
+- **Approach 與走去等候點時關掉 Sprint**（`ApproachReleasesSprint`）：
+  - 剩下 3 m 以內；或移動方向偏離身體正前方超過 60°；或正在面向 link 倒退：關掉 Sprint，用走的。
+  - 3 m 以外而且往正前方走，照常可以 Sprint（遠的不會變慢）。
+- **等候時面向 link**（`WaitFacesLink`）：
+  - 離準備點 2.5 m 以內等候：看 link 的方向（等一下就從這裡起跑）。
+  - 更遠的照舊看準備點。
+- **紀錄：**
+  - `v2.agent.crossing` 新增 `approachSprintReleases`；摘要新增 `approachSprintReleases`。
+  - PIT 隊友也會寫 `v2.trail.summary`（以前只有 F12 測試 Bot 會寫，所以 RC172c3 一節的 summary 欄是空的）。
+- **分析報告：**
+  - 新增 RC172c4 一節：關掉 Sprint 的次數、Vault／Climb 開始時還在 Sprint 的次數、等候後起跑的朝向、approachStalled 與傳送次數。
+  - RC172b3 一節的「後退」不再把 Jump 站立助跑算進去，改成另外列出。
+
+**離線驗證**
+- RC169 QA 新增第 44 節，共 1185 項全過，涵蓋：
+  - `ApproachReleasesSprint` 的邊界（3 m、60°、倒退、NaN）；
+  - 模擬交接時還在 Sprint：20／30／60／144 fps 下都停在準備點，不會衝過頭（不關 Sprint 會衝出 9 m 以上）；
+  - 車頂等候點實際座標：改成看 link 方向，起跑時少轉約 90°；2.5 m 邊界；
+  - 程式位置、PIT 隊友寫 trail summary、版本字串。
+- RC168 QA 256 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5047 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：版本字串 RC172c3 → RC172c4（RC169 九項、Test-Ingress 兩項）。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC172c4-SPT416`。
+2. 和上次一樣，F12 `11` = All，帶 2 隻 PIT 隊友進 Interchange，走箱子鏈、箱型車車頂、圍欄 Vault 各幾次。這次**盡量不要用傳送與 F4**，讓「玩家在走、隊友不動」的數字乾淨。
+3. 驗收（分析報告 RC172c4 一節）：
+   - Vault／Climb 開始時還在 Sprint：0；
+   - approachStalled 與傳送：0；
+   - 等候後起跑的朝向：多數低於 30°；
+   - RC172c3 一節維持（unsteady 0、有拿掉身後的點、Vault 等候低於 1.5 秒）。
+   - 肉眼：隊友跑向箱子或車子時不會衝過頭再折返；等候的那隻面向要爬的方向，輪到它直接起跑。
 
 ## RC172c3：第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻（分析 `20261118-100447-614-Interchange-g2`）
 

@@ -37,6 +37,7 @@
 | RC172c | Core v2 學習存檔與發佈門檻（2026-11-17 已實作：Core v2 走成功的新示範存進 `Data/CoreV2/{map}.candidates.json`，下一局用同一個匯入器合併，發佈門檻 = 舊核心實證 + Core v2 成功次數，下限不變；待實機驗收） | 全部隊友歸 Core v2 時新示範仍會保留 | Opus 5.5／high |
 | RC172c2 | RC172c 實機修正：朝向（2026-11-17 已實作：Vault／Climb 動作與落地、Jump 在空中時保持行進方向的視線，落地後身體轉回，settle 點附近保持行進方向；短距離走回準備點時面向 link 倒退、最後 0.8 m 面向 link；沒有 ExperienceKey 的示範用地點 key 存檔；待實機驗收） | 爬箱子不再轉一圈、車頂不再轉身走開再轉回 | Opus 5.5／high |
 | RC172c3 | RC172c2 實機修正（2026-11-18 已實作：回 NavMesh 的路線拿掉身體已越過的足跡點；EFT 說沒著地但已在 settle 點旁站穩也算落地；Vault 前一隻過 1.5 m 下一隻就翻；待實機驗收） | 第二個箱子不再回頭、車頂 Sprint 前不再急停、Vault 不再久等 | Opus 5.5／high |
+| RC172c4 | RC172c3 實機修正（2026-11-18 已實作：Approach 與走去等候點時，最後 3 m、方向偏離或倒退時關掉 Sprint；離準備點 2.5 m 內等候時面向 link；PIT 隊友也寫 trail summary；待實機驗收） | 不再衝過起跑點被傳送、Climb 起跑不再被 EFT 拒絕、等候後直接起跑 | Opus 5.5／high |
 | RC173 | SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot | 一般 Bot 都會用捷徑 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
