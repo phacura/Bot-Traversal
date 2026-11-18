@@ -203,6 +203,19 @@ namespace BotTraversal.CoreV2.Agent
 
         internal static bool Settled(float planarToSettle, float dy) => planarToSettle <= SettleMetres && Math.Abs(dy) <= SettleMaxRise;
 
+        // RC172c3 (raid 20261118-100447, car roof Climb #3): after ClimbUp the second follower stood on the cab roof 0.34 m
+        // from the settle point, Idle, for 3 s while EFT reported it not grounded; the landing waited for "grounded" until its
+        // 3 s window ran out, with no input - the stop the user saw before the sprint up the roof.
+        internal const float RestMetres = 1.0f, RestDy = 0.5f;
+
+        /// <summary>
+        /// RC172c3: the body rests for the landing rule: grounded, or (EFT says airborne on a roof / a slope) by the settle
+        /// point - within <see cref="RestMetres"/> and <see cref="RestDy"/> of it. The caller still wants it slow for
+        /// DropPolicy.LandingStableSeconds.
+        /// </summary>
+        internal static bool Rests(bool grounded, float planarToSettle, float dySettle)
+            => grounded || (planarToSettle <= RestMetres && Math.Abs(dySettle) <= RestDy);
+
         // RC170c: a Climb over a wall or rail ends on top of it; the settle point is on the far side, below.
         internal const float DismountAfterSeconds = 0.4f, DismountRiseMetres = 0.25f, DismountMaxVerticalSpeed = 1.0f;
 

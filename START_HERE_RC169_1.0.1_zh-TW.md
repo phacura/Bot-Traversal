@@ -1,6 +1,74 @@
-# Bot Traversal 1.0.1 / RC172c2：爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留（含 RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC172c3：第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻（含 RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c2 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c3 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC172c3：第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻（分析 `20261118-100447-614-Interchange-g2`）
+
+**RC172c2 有效的部分**
+- 翻越／攀爬的朝向最大誤差中位數 4.7°，沒有超過 90° 的。
+- 動作結束時的朝向中位數 7.7°。
+- 22 次 Approach 全部面向 link，沒有再背對 link 走開再轉回來。
+- 地點 key 存了 1 筆（`created:placeKey`）。
+- 所以第一個箱子正常。剩下的兩個問題跟朝向無關。
+
+**實機看到的問題與原因**
+- **第二個箱子回頭轉一圈：**
+  - Climb 1000031 爬上箱頂後，身體落在玩家下一個足跡點（seq 405）**前方** 0.3 m。
+  - 回 NavMesh 的路線（lane 2000003）是「身體 → 405 → 406 → 407 → 408」，第一步就往回走 0.32 m。
+  - 兩隻隊友都先走回 405 再轉向前：看起來就是在箱頂轉一圈。
+- **車頂 Sprint 前急停：**
+  - Climb #3 的第二隻隊友爬上車頂後，站在離 settle 點 0.34 m 的地方，Idle 約 3 秒。
+  - EFT 在車頂一直回報「沒有著地」（grounded False）。落地規則要等「著地且穩定」，所以一直等到 3 秒上限（landing 214 幀，標成 unsteady）。
+  - 這段時間沒有任何走路輸入，就是 Sprint 上車頂前的停頓。
+- **Vault（圍欄 1000040／41／42）：**
+  - 每次翻越本身都乾淨：注入 0.6 秒、動作 1.62 秒、落地 23 幀，約 3 秒。
+  - 第二隻隊友每次等 2.0～3.5 秒：規則是前一隻要離開 settle 點 1 m 才放行。
+  - 圍欄只有一個人寬，但翻越本身不會撞在一起，所以不需要等那麼久。
+
+**這版做了什麼**（都放在 pure policy；`FollowerTraversalTestRuntime` 沒有功能邏輯）
+- **回 NavMesh 的路線去掉身後的點**（`TrailPolicy.DropPassed`）：
+  - 路線是「身體, p1, p2, …」。只要身體到 p2 不比 p1 到 p2 遠，就表示身體已經越過 p1，把 p1 拿掉，一直檢查到不成立。
+  - 身體和路線終點一定保留。
+  - 用箱頂實際座標：405 被拿掉，路線直接往前走 406 → 407 → 408。
+- **車頂落地不再等 EFT 的「著地」**（`VaultClimbPolicy.Rests`）：
+  - 已著地，或者「沒著地但離 settle 點 1 m 內、高度差 0.5 m 內」都算站穩。
+  - 仍然要垂直速度夠慢、持續 0.3 秒（原本的穩定規則）。
+  - 車頂那次會在 0.3 秒後接著走，不再等滿 3 秒。
+- **Vault 隊友緊跟著翻**（`PortalAdmissionPolicy.FollowAlong`）：
+  - 只有 Vault：前一隻沿 link 走過 1.5 m 後，下一隻就可以開始翻。
+  - Climb、Drop、Jump、Walk 的規則都不變（Climb 爬上去的落點容易擋住下一隻，仍然要等前一隻離開 1 m）。
+- **紀錄：**
+  - `v2.trail.chain` 新增 `laneDropped`（拿掉幾個身後的點）。
+  - Vault／Climb 結果的 `landing` 新增 `ungroundedRest`（EFT 說沒著地，但已在 settle 點旁站穩）。
+  - 摘要新增 `lanePointsDropped`（trail）、`landingsUngrounded`、`vaultFollowGrants`（agent）。
+- **分析報告：** 新增 RC172c3 一節，列出：
+  - 回 NavMesh 的路線數與拿掉的點數；
+  - Climb 落地幀數中位數與最大值、`ungroundedRest` 與 unsteady 筆數；
+  - Vault／Climb 的等候時間中位數與最大值、提前放行次數。
+
+**離線驗證**
+- RC169 QA 新增第 43 節，共 1173 項全過，涵蓋：
+  - 用箱頂實際座標驗證 405 被拿掉；往前、轉彎的點都保留；身體與終點一定保留；`LaneBack` 新舊兩個多載結果相同；
+  - `Rests` 的邊界（1 m、0.5 m、NaN）；模擬車頂落地在 20／30／60／144 fps 下 0.3 秒後結束，不等到 3 秒；
+  - `FollowAlong` 只給 Vault；`Decide` 在 1.4 m 等、1.6 m 放行、Climb 不變；經由 `PortalAdmission` 實際排隊：0.8 m 等、1.7 m 放行，提前放行計數 1；
+  - 程式位置與版本字串。
+- RC168 QA 256 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5035 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：
+  - 版本字串 RC172c2 → RC172c3（RC169 八項、Test-Ingress 兩項）；
+  - RC169 的 `RequestCrossing` 呼叫多了 `FollowAlong` 參數；
+  - RC170c 的落地順序檢查改成 `if (!rests || !slow)`；
+  - RC170f 的落地紀錄檢查改成允許後面接 `ungroundedRest`。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC172c3-SPT416`。
+2. 和上次一樣，F12 `11` = All，帶 2 隻 PIT 隊友進 Interchange，走箱子鏈、箱型車車頂、圍欄 Vault 各幾次。
+3. 驗收（分析報告 RC172c3 一節）：
+   - 「breadcrumbs dropped behind the body」大於 0（箱頂那段）；
+   - Climb 落地沒有 unsteady（或明顯少於上次），`ungroundedRest` 大於 0；
+   - Vault 等候中位數低於 1.5 秒，提前放行大於 0；
+   - RC172c2 一節的朝向數字維持（maxError 中位數低於 60°）。
+   - 肉眼：第二個箱子爬上去直接往前走；車頂 Sprint 前不再停頓；圍欄兩隻隊友幾乎接連翻過去。
 
 ## RC172c2：爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留（分析 `20261117-231236-237-Interchange-g2`、`20261117-232034-265-Interchange-g5`）
 

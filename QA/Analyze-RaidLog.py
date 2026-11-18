@@ -265,6 +265,7 @@ def analyze(parts, source):
     rc172b3_section(events, w, out)  # RC172b3: no cooldowns, rescues, back-steps in crossings, near steps, run-in, the line
     rc172c_section(events, w, out)  # RC172c: Core v2's own learning store (kept, merged, published next raid)
     rc172c2_section(events, w, out)  # RC172c2: facing over the box / car roof, approaches facing the link, place keys
+    rc172c3_section(events, w, out)  # RC172c3: lane back past points dropped, roof landings resting, Vault follow
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2246,6 +2247,51 @@ def rc172c2_section(events, w, out):
     out['rc172c2'] = {'vaultResults': len(traced), 'maxErrorMedian': med(errs), 'over90': len(big), 'actionEndMedian': med(ends),
                       'resultHeadingMedian': med(final), 'approachFacedLink': len(faced),
                       'placeKeys': res_n.get('created:placeKey', 0), 'noKey': res_n.get('ignored:noKey', 0)}
+    w('')
+
+
+def rc172c3_section(events, w, out):
+    """RC172c3 (raid 20261118-100447): the second box's lane back started 0.32 m behind the landed body (both followers
+    turned around on the box top); the car roof landing waited 3 s for EFT's "grounded" with the body 0.34 m from the
+    settle point (the stop before the sprint); each fence Vault held the next follower 2.0 - 3.5 s. Acceptance: lanes
+    back with passed points dropped, Climb landings that end well inside 3 s (ungroundedRest instead of unsteady), and
+    Vault waits under 1.5 s with early follow grants."""
+    chain = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.trail.chain']
+    res = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.result' and (e.get('payload') or {}).get('cls') == 'VaultClimb']
+    adm = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.admitted']
+    agent_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary'), {})
+    trail_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.trail.summary'), {})
+    landed = [p for p in res if isinstance((p.get('vault') or {}).get('landing'), dict) and 'ungroundedRest' in p['vault']['landing']]
+    lane_d = [p for p in chain if 'laneDropped' in p]
+    if not landed and not lane_d and 'vaultFollowGrants' not in agent_sum:
+        return
+    def med(xs):
+        xs = sorted(xs)
+        return xs[len(xs) // 2] if xs else None
+    w('')
+    w('## RC172c3 lane back past points, roof landings, Vault follow')
+    lanes = [p for p in lane_d if p.get('step') == 'laneBack' or (p.get('laneDropped') or 0) > 0]
+    dropped = sum(p.get('laneDropped') or 0 for p in lane_d)
+    w('- Lanes back %d, breadcrumbs dropped behind the body %d (summary %s)' % (
+        len(lanes), dropped, ((trail_sum.get('chain') or {}).get('lanePointsDropped'))))
+    for p in [p for p in lane_d if (p.get('laneDropped') or 0) > 0][:6]:
+        w('  - after episode %s: dropped %s, lane points %s, cursor %s' % (p.get('after'), p.get('laneDropped'), p.get('lane'), p.get('cursor')))
+    climbs = [p for p in landed if (p.get('vault') or {}).get('strategy') == 'Climb']
+    frames = [p['vault']['landing'].get('frames') or 0 for p in climbs]
+    rested = [p for p in landed if p['vault']['landing'].get('ungroundedRest')]
+    unsteady = [p for p in landed if p['vault']['landing'].get('unsteady')]
+    w('- Vault / Climb landings %d (Climb %d): Climb landing frames median %s, max %s; rested by the settle point not grounded %d; unsteady (3 s window ran out) %d' % (
+        len(landed), len(climbs), med(frames), max(frames) if frames else None, len(rested), len(unsteady)))
+    for p in unsteady[:6]:
+        v = p['vault']
+        w('  - #%s %s: unsteady, frames %s, toSettle %s' % (p.get('edgeId'), v.get('strategy'), v['landing'].get('frames'), v.get('toSettle')))
+    vw = [float(p.get('waited') or 0) for p in adm if p.get('kind') == 'Vault']
+    cw = [float(p.get('waited') or 0) for p in adm if p.get('kind') == 'Climb']
+    w('- Admission waits: Vault %d (median %s s, max %s s), Climb %d (median %s s); early Vault follow grants %s; summary landingsUngrounded %s' % (
+        len(vw), med(vw), max(vw) if vw else None, len(cw), med(cw), agent_sum.get('vaultFollowGrants'), agent_sum.get('landingsUngrounded')))
+    out['rc172c3'] = {'lanes': len(lanes), 'laneDropped': dropped, 'climbLandingFramesMedian': med(frames),
+                      'ungroundedRest': len(rested), 'unsteady': len(unsteady), 'vaultWaitMedian': med(vw), 'vaultWaitMax': max(vw) if vw else None,
+                      'vaultFollowGrants': agent_sum.get('vaultFollowGrants'), 'landingsUngrounded': agent_sum.get('landingsUngrounded')}
     w('')
 
 

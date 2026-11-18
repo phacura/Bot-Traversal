@@ -62,6 +62,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int PlainChecks, PlainPartialChases;   // RC172b2
         internal static int StagingRefusals;   // RC172b3: owed steps chased because their staging point was unreachable
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
+        internal static int LanePointsDropped;   // RC172c3
         internal static int Futiles, RouteCredits;   // RC172a3
         internal static readonly List<float> ChainGaps = new List<float>();
         internal static readonly List<float> DemoLags = new List<float>();
@@ -76,6 +77,7 @@ namespace BotTraversal.CoreV2.Follow
             PlainChecks = PlainPartialChases = 0;
             StagingRefusals = 0;   // RC172b3
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
+            LanePointsDropped = 0;   // RC172c3
             Futiles = RouteCredits = 0;
             ChainGaps.Clear(); DemoLags.Clear();
         }
@@ -343,6 +345,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static TraversalEdge NextStep(BotOwner bot, Vector3 body, bool bodyOnNavMesh, float gap, float now, out string step)
         {
             step = "rejoin";
+            int laneDropped = 0;   // RC172c3
             if (bot?.ProfileId == null || !Followers.TryGetValue(bot.ProfileId, out Follower f)) return null;
             Refresh();
             int leaderSeq = NewestSeq;
@@ -369,12 +372,13 @@ namespace BotTraversal.CoreV2.Follow
             }
             else if (s == ChainStep.LaneBack)
             {
-                if (TrailPolicy.LaneBack(Points, V(body), f.Cursor, next != null ? next.StartSeq : 0, Scratch, out int endSeq))
+                if (TrailPolicy.LaneBack(Points, V(body), f.Cursor, next != null ? next.StartSeq : 0, Scratch, out int endSeq, out laneDropped))   // RC172c3: points passed dropped
                 {
                     step = "laneBack";
                     edge = TrailEdges.Lane(TrailEdges.LaneIdBase + ++laneIds, Scratch);
                     if (edge != null && EdgeValidator.PrepareTrail(edge, body, out _, out _) == null)
                     {
+                        if (laneDropped > 0) LanePointsDropped += laneDropped;   // RC172c3
                         f.ActiveEdgeId = edge.Id; f.ActiveEpisode = -1; f.ActiveEndSeq = endSeq; f.ActiveSource = "lane"; f.ActiveSince = now;
                         f.ChainSteps++;
                         ChainLanes++;
@@ -389,6 +393,8 @@ namespace BotTraversal.CoreV2.Follow
             {
                 step, after = previousEpisode, next = next?.EpisodeId, kind = next?.Kind, edgeId = edge?.Id, source = edge == null ? null : f.ActiveSource,
                 refused, gap = Math.Round(gap, 3), bodyOnNavMesh, nextDistance = Round(nextPlanar), nextDy = Math.Round(nextDy, 2), lane = edge != null && TrailEdges.IsLane(edge.Id) ? edge.Lane.Count : 0,
+                laneDropped,   // RC172c3: breadcrumbs the body already stood past
+
                 chainSteps = f.ChainSteps, cursor = f.Cursor
             });
             if (edge == null) f.ChainSteps = 0;
@@ -589,7 +595,7 @@ namespace BotTraversal.CoreV2.Follow
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
                 skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, stagingRefusals = StagingRefusals,
                 results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
-                chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
+                chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, lanePointsDropped = LanePointsDropped, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3
                 demoLagMedian = Math.Round(Median(DemoLags), 2), demoLagSamples = DemoLags.Count

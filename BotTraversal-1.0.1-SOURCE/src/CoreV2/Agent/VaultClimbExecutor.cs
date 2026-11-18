@@ -101,6 +101,7 @@ namespace BotTraversal.CoreV2.Agent
             Measure(pos);
             Heading = HeadingOf(player);   // RC172c2: the crossing trace showed the last link's heading
             ActionEndHeading = float.NaN;
+            LandedUngrounded = false;   // RC172c3
             entryBudget = VaultClimbPolicy.EntryBudget(Planar(pos, leadIn)) + (Standing ? VaultClimbPolicy.TurnInPlaceMaxSeconds : 0f);
             Enter(VaultClimbPolicy.NeedsLeadIn(Forward, Lateral, LeadInLength) ? VaultPhase.LeadIn : VaultPhase.RunIn, pos, now);
             CheckObstacle(player);
@@ -259,10 +260,13 @@ namespace BotTraversal.CoreV2.Agent
                         direction = settle - pos; direction.y = 0f;
                         return ExecutorStatus.Running;
                     }
-                    if (!grounded || !slow) { groundedStableSince = -1f; return ExecutorStatus.Running; }
+                    // RC172c3: a body resting by the settle point counts though EFT says it is not grounded (the car roof)
+                    bool rests = VaultClimbPolicy.Rests(grounded, Planar(pos, settle), pos.y - settle.y);
+                    if (!rests || !slow) { groundedStableSince = -1f; return ExecutorStatus.Running; }
                     if (groundedStableSince < 0f) groundedStableSince = now;
                     if (now - groundedStableSince < DropPolicy.LandingStableSeconds) return ExecutorStatus.Running;
                     LandForward = Forward;
+                    if (!grounded) { LandedUngrounded = true; AgentHost.LandingsUngrounded++; }   // RC172c3
                     string landed = VaultClimbPolicy.Landed(Forward, pos.y, settle.y);
                     if (landed != null) return Fail(landed, null);
                     Phase = VaultPhase.Settling; settleBest = -Planar(pos, settle); settleProgressAt = now;
@@ -302,6 +306,9 @@ namespace BotTraversal.CoreV2.Agent
             Vector3 fwd = mc != null ? mc.PlayerRealForward : (player != null ? player.LookDirection : Vector3.zero); fwd.y = 0f;
             return fwd.sqrMagnitude > 1e-4f ? Vector3.Angle(fwd.normalized, dir) : 180f;
         }
+
+        /// <summary>RC172c3: the landing was taken as resting by the settle point while EFT said not grounded.</summary>
+        internal bool LandedUngrounded;
 
         /// <summary>RC172c2: the heading when EFT's action state ended (NaN before).</summary>
         internal float ActionEndHeading = float.NaN;

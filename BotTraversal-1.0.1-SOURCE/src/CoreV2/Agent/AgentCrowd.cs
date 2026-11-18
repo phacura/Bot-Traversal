@@ -65,11 +65,14 @@ namespace BotTraversal.CoreV2.Agent
             AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex);
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (input.EntryDenied || !takeover) return;
-            AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, ToStaging(), out queueIndex);
+            AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
             input.CrossingDenied = crossing != AdmissionResult.Granted;
         }
 
         private bool FollowSpacing => edgeClass == EdgeClass.Walk;
+
+        /// <summary>RC172c3: a Vault's next follower may cross once the one crossing is over the obstacle.</summary>
+        private float FollowAlong => PortalAdmissionPolicy.FollowAlong(edgeClass, edge?.Vault != null && edge.Vault.Climb);
 
         /// <summary>RC172b3: the body's planar distance to the staging point for the line (PortalAdmissionPolicy.Ahead: closer first).</summary>
         private float ToStaging() => BotMoverAdapter.TryPosition(Bot, out Vector3 p) ? Planar(p, staging) : float.NaN;
@@ -163,7 +166,7 @@ namespace BotTraversal.CoreV2.Agent
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (!input.EntryDenied)
             {
-                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, StagingBlocked(), now, ToStaging(), out queueIndex);
+                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
                 if (crossing == AdmissionResult.WaitForExitClear) queueProgressAt = now;   // the line moves: someone is crossing
             }
@@ -279,7 +282,7 @@ namespace BotTraversal.CoreV2.Agent
             float arrive = arriveMetres > 0f ? arriveMetres : AgentStateMachine.ApproachArriveMetres;
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)
             {
-                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, float.PositiveInfinity, now, ToStaging(), out queueIndex);
+                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
             }
             else if (EdgeId >= 0) PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex); // stay in line

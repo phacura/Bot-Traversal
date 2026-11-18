@@ -215,6 +215,38 @@ namespace BotTraversal.CoreV2.Follow
         /// False when no such end is found within 15 m of trail (a Walk link's plausible span).
         /// </summary>
         internal static bool LaneBack(IList<TrailPoint> points, V3 body, int fromSeq, int stopSeq, List<V3> into, out int endSeq)
+            => LaneBack(points, body, fromSeq, stopSeq, into, out endSeq, out _);
+
+        /// <summary>
+        /// RC172c3: as above, then the breadcrumbs the body already stands past are dropped (<see cref="DropPassed"/>);
+        /// <paramref name="dropped"/> counts them.
+        /// </summary>
+        internal static bool LaneBack(IList<TrailPoint> points, V3 body, int fromSeq, int stopSeq, List<V3> into, out int endSeq, out int dropped)
+        {
+            dropped = 0;
+            if (!LaneBackRaw(points, body, fromSeq, stopSeq, into, out endSeq)) return false;
+            dropped = DropPassed(into);
+            return true;
+        }
+
+        /// <summary>
+        /// RC172c3 (raid 20261118-100447, the second box): {body, p1, p2, ...}: while the body is no farther from p2 than p1
+        /// is, it already stands past p1 and p1 goes. The Climb onto the box top landed 0.3 m beyond the player's next
+        /// breadcrumb, so the lane back ran body -> 0.32 m back -> on, and both followers turned around on the box top.
+        /// At least the body and one point stay. Returns how many points went.
+        /// </summary>
+        internal static int DropPassed(List<V3> into)
+        {
+            int n = 0;
+            while (into != null && into.Count >= 3 && Planar(into[0], into[2]) <= Planar(into[1], into[2]))
+            {
+                into.RemoveAt(1);
+                n++;
+            }
+            return n;
+        }
+
+        private static bool LaneBackRaw(IList<TrailPoint> points, V3 body, int fromSeq, int stopSeq, List<V3> into, out int endSeq)
         {
             into.Clear();
             endSeq = fromSeq;

@@ -43,7 +43,17 @@ namespace BotTraversal.CoreV2.Crowd
             public string RequesterId;
             public bool RequestCrossing;
             public float BlockingBodyMetres;    // nearest other body ahead of the requester on the axis (inf: none)
+            public float FollowAlongMetres;     // RC172c3: a Vault: the next may go once the one crossing is this far along (0: never)
         }
+
+        // RC172c3 (raid 20261118-100447, the fence Vault 1000040 - 42): the second follower waited 2.0 - 3.5 s each time for
+        // the first one's whole crossing (1.6 s of EFT's vault, the landing and the settle). A Vault lands on the far side
+        // and walks on; the next may start once the one crossing is over the obstacle. A Climb lands on top (the box, the
+        // car roof), where the next would land too: unchanged.
+        internal const float VaultFollowAlongMetres = 1.5f;
+
+        /// <summary>RC172c3: how far along the one crossing must be before the next may cross (0: not before it cleared).</summary>
+        internal static float FollowAlong(EdgeClass c, bool climb) => c == EdgeClass.VaultClimb && !climb ? VaultFollowAlongMetres : 0f;
 
         internal static AdmissionResult Decide(in Input i, out int queueIndex)
         {
@@ -54,9 +64,11 @@ namespace BotTraversal.CoreV2.Crowd
                 foreach (Occupant o in i.Occupants)
                 {
                     if (o.BotId == i.RequesterId) continue;
-                    if (o.Zone == PortalZone.Crossing && !(i.AllowsFollowSpacing && o.AlongCorridor >= CorridorFollowSpacing))
+                    bool vaultFollow = i.FollowAlongMetres > 0f;   // RC172c3
+                    if (o.Zone == PortalZone.Crossing && !(i.AllowsFollowSpacing && o.AlongCorridor >= CorridorFollowSpacing) &&
+                        !(vaultFollow && o.AlongCorridor >= i.FollowAlongMetres))
                         return AdmissionResult.WaitForExitClear;
-                    if (o.Zone == PortalZone.Exit && o.PastSettleMetres < ExitClearanceMetres && !i.AllowsFollowSpacing)
+                    if (o.Zone == PortalZone.Exit && o.PastSettleMetres < ExitClearanceMetres && !i.AllowsFollowSpacing && !vaultFollow)
                         return AdmissionResult.WaitForExitClear;
                 }
             if (i.BlockingBodyMetres <= BlockedMetres) return AdmissionResult.WaitBodyBlocked;
@@ -138,6 +150,7 @@ namespace BotTraversal.CoreV2.Crowd
         private static readonly List<int> Empty = new List<int>();
         private static int order;
         internal static int Granted, Waits, Dropped;
+        internal static int VaultFollowGrants;   // RC172c3
         internal static readonly List<float> WaitSeconds = new List<float>();
         /// <summary>RC169b: seconds from the link becoming free to the grant of a bot that was already waiting (handoff gap).</summary>
         internal static readonly List<float> GapSeconds = new List<float>();
@@ -149,6 +162,7 @@ namespace BotTraversal.CoreV2.Crowd
             Lines.Clear();
             order = 0;
             Granted = Waits = Dropped = 0;
+            VaultFollowGrants = 0;   // RC172c3
             WaitSeconds.Clear();
             GapSeconds.Clear();
             FreedAt.Clear();
@@ -177,11 +191,15 @@ namespace BotTraversal.CoreV2.Crowd
             => RequestCrossing(edgeId, botId, edgeClass, followSpacing, blockingBodyMetres, now, float.NaN, out queueIndex);
 
         internal static AdmissionResult RequestCrossing(int edgeId, string botId, EdgeClass edgeClass, bool followSpacing, float blockingBodyMetres, float now, float distanceToStaging, out int queueIndex)
+            => RequestCrossing(edgeId, botId, edgeClass, followSpacing, 0f, blockingBodyMetres, now, distanceToStaging, out queueIndex);
+
+        /// <summary>RC172c3: <paramref name="followAlongMetres"/> from PortalAdmissionPolicy.FollowAlong (a Vault's next goes early).</summary>
+        internal static AdmissionResult RequestCrossing(int edgeId, string botId, EdgeClass edgeClass, bool followSpacing, float followAlongMetres, float blockingBodyMetres, float now, float distanceToStaging, out int queueIndex)
         {
             clock = now;
             Holder h = Join(edgeId, botId, now);
             if (!float.IsNaN(distanceToStaging)) h.Distance = distanceToStaging;
-            var r = Decide(edgeId, botId, true, blockingBodyMetres, edgeClass, followSpacing, out queueIndex);
+            var r = Decide(edgeId, botId, true, blockingBodyMetres, edgeClass, followSpacing, followAlongMetres, out queueIndex);
             if (r == AdmissionResult.Granted)
             {
                 if (h.Zone != PortalZone.Crossing)
@@ -193,6 +211,9 @@ namespace BotTraversal.CoreV2.Crowd
                     if (FreedAt.TryGetValue(edgeId, out float freed) && freed >= h.EnteredAt) GapSeconds.Add(Math.Max(0f, now - freed));
                     FreedAt.Remove(edgeId);
                 }
+                // RC172c3: granted while another body is still crossing (a Vault's early follower)
+                if (h.Zone != PortalZone.Crossing && followAlongMetres > 0f && Lines.TryGetValue(edgeId, out var held))
+                    foreach (Holder o in held) if (o != h && o.Zone == PortalZone.Crossing) { VaultFollowGrants++; break; }
                 h.Zone = PortalZone.Crossing; h.Along = 0f; h.LastReportAt = now;
             }
             else Waits++;
@@ -279,6 +300,9 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         private static AdmissionResult Decide(int edgeId, string botId, bool crossing, float blocking, EdgeClass c, bool followSpacing, out int queueIndex)
+            => Decide(edgeId, botId, crossing, blocking, c, followSpacing, 0f, out queueIndex);
+
+        private static AdmissionResult Decide(int edgeId, string botId, bool crossing, float blocking, EdgeClass c, bool followSpacing, float followAlong, out int queueIndex)
         {
             Scratch.Clear();
             if (Lines.TryGetValue(edgeId, out var line))
@@ -287,7 +311,7 @@ namespace BotTraversal.CoreV2.Crowd
             var input = new PortalAdmissionPolicy.Input
             {
                 Class = c, AllowsFollowSpacing = followSpacing, Occupants = Scratch, RequesterId = botId,
-                RequestCrossing = crossing, BlockingBodyMetres = blocking
+                RequestCrossing = crossing, BlockingBodyMetres = blocking, FollowAlongMetres = followAlong   // RC172c3
             };
             return PortalAdmissionPolicy.Decide(input, out queueIndex);
         }

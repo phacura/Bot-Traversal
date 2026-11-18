@@ -42,6 +42,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int Relinks, RelinkMisses, SnapBacks;   // RC168d
         internal static int TakeoversDeferredBlocked, ClimbDismounts;   // RC170c
         internal static int LandingsUnsteady;                          // RC170f: landing window ran out on rubble, settled from there
+        internal static int LandingsUngrounded;                        // RC172c3
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
         internal static int WaitsInPlace, LaneResumes, PostureRegates, StagingUnreachable, PlannedNearAdmissions, RunInApproaches;   // RC172b3
         internal static int ApproachesFacingLink;   // RC172c2
@@ -454,6 +455,7 @@ namespace BotTraversal.CoreV2.Agent
             JumpsCrossed = JumpTakeoffs = JumpEntryFailures = JumpNoState = JumpFellShort = 0;   // RC171
             TakeoversDeferredBlocked = ClimbDismounts = 0;                                                    // RC170c
             LandingsUnsteady = 0;                                                                              // RC170f
+            LandingsUngrounded = 0;                                                                            // RC172c3
             RoutesNavMesh = RoutesStraight = 0;
             ArbiterDecisions = ArbiterResults = ArbiterLate = 0;
             PostureHolds = PostureForcedHolds = PostureReached = PostureNotReached = PostureLost = PostureReleased = PostureCrossed = PostureForcedCrossed = 0;   // RC171h
@@ -489,7 +491,7 @@ namespace BotTraversal.CoreV2.Agent
                 hygiene = global::BotTraversal.CoreV2.Host.CoreV2Host.HygieneSummary(), ledgerForcedSkipped = LedgerForcedSkipped,   // RC170e
                 drops = DropsCrossed, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
                 jumps = new { crossed = JumpsCrossed, takeoffs = JumpTakeoffs, entryFailures = JumpEntryFailures, noState = JumpNoState, fellShort = JumpFellShort, calls = MotionDriver.JumpCalls, refusals = MotionDriver.JumpRefusals, sprintRequests = MotionDriver.SprintRequests },   // RC171
-                takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
+                takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, landingsUngrounded = LandingsUngrounded, vaultFollowGrants = PortalAdmission.VaultFollowGrants, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
