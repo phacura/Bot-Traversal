@@ -93,9 +93,9 @@
       "WalkThrough": 57
     },
     "eligibility": {
-      "ok": 121,
+      "ok": 123,
       "tooFewNativeSuccesses": 68,
-      "spanImplausible": 4
+      "spanImplausible": 2
     }
   }
 }

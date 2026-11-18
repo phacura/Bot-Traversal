@@ -77,6 +77,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static void ResetRaid()
         {
+            PatrolStopGuard.ResetRaid();   // RC173d
             Runs.Clear(); HoldReasons.Clear(); CombatReasons.Clear(); nextSummaryAt = 0f;
             Begun = Issues = StagingIssues = ChaseIssues = Releases = MoverStops = GuardRefused = PolicyHolds = RoutesEndedByHold = 0;
             LivenessKicks = LivenessTeleports = 0;
@@ -551,6 +552,23 @@ namespace BotTraversal.CoreV2.Follow
             return PitFollowerPolicy.MovingFollowEligible(PitFollowerPolicy.HoldReason(st, false), PitFollowerPolicy.CombatReason(st), r?.Hold != null, AgentHost.IsBusy(bot), grounded);
         }
 
+        /// <summary>
+        /// RC173d: a patrol-status stop may be refused for this follower (PatrolStopPolicy): tracked here, no hold, not
+        /// fighting, a mover path, running, and the player moving at least 5 m away.
+        /// </summary>
+        internal static bool PatrolStopRefusable(BotOwner bot)
+        {
+            if (!Tracks(bot)) return false;
+            Player p = bot.GetPlayer;
+            var boss = bot.BotFollower?.BossToFollow;
+            if (p == null || boss == null) return false;
+            PitFollowerState st = Read(bot);
+            Vector3 v = p.Velocity; v.y = 0f;
+            return PatrolStopPolicy.Refuse(true, true, PitFollowerPolicy.HoldReason(st, AgentHost.IsBusy(bot)), PitFollowerPolicy.CombatReason(st),
+                                           bot.Mover != null && bot.Mover.HasPathAndNoComplete, v.magnitude, Vector3.Distance(bot.Position, boss.Position),
+                                           MovingLeaderFollow.LeaderSpeed);
+        }
+
         /// <summary>RC161's work-ahead for a Core v2 follower: a BT route, or a demonstration it still owes.</summary>
         internal static bool WorkAhead(BotOwner bot) => Holds(bot) || TrailHost.HasOwed(bot);
 
@@ -650,7 +668,8 @@ namespace BotTraversal.CoreV2.Follow
                 handBacks = HandBacks, handBackStops = HandBackStops, handBacksFailed = HandBacksFailed, combatRoutes = CombatRoutes,
                 combatSpells = CombatSpells, combatReasons = CombatReasons, followerLeaks = FollowerLeaks, assignRefusals = AssignRefusals,
                 ownPathScopes = OwnPathScopes,
-                rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh   // RC172b3
+                rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3
+                patrolStops = PatrolStopGuard.Summary()   // RC173d
             });
         }
 

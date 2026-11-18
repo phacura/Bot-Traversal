@@ -909,8 +909,45 @@ namespace BotTraversal.CoreV2.Diagnostics
                 leaderDistance = Round(track.Ring.LeadDist[i], 2),
                 leaderSpeed = Round(leaderSpeed, 2),
                 pose = Round(track.Ring.Pose[i], 2),
-                state = track.Ring.State[i]
+                state = track.Ring.State[i],
+                body = BodyAt(track.Bot)   // RC173d
             };
+        }
+
+        /// <summary>
+        /// RC173d: what the body was doing at a stall (raid 20261118-230254: followers in Sprint at 0.3 - 0.9 m/s for 12 s
+        /// with no stop and no BT write; the log could not say why): aiming, the mover's own block / no-sprint, the angle
+        /// between the look and the planar velocity, and the nearest other living body. Read only; null on any failure.
+        /// </summary>
+        internal static object BodyAt(BotOwner bot)
+        {
+            try
+            {
+                Player p = bot?.GetPlayer;
+                if (p == null) return null;
+                bool aiming = p.HandsController is Player.FirearmController fc && fc.IsAiming;
+                Vector3 v = p.Velocity; v.y = 0f;
+                Vector3 look = bot.LookDirection; look.y = 0f;
+                float lookVsMove = v.sqrMagnitude > 0.04f && look.sqrMagnitude > 1e-4f ? Vector3.Angle(look, v) : -1f;
+                float nearest = -1f;
+                var players = Comfort.Common.Singleton<GameWorld>.Instance?.AllAlivePlayersList;
+                if (players != null)
+                    foreach (Player o in players)
+                    {
+                        if (o == null || o == p) continue;
+                        float d = Vector3.Distance(o.Position, p.Position);
+                        if (nearest < 0f || d < nearest) nearest = d;
+                    }
+                return new
+                {
+                    aiming,
+                    moverBlocked = bot.Mover != null && bot.Mover.Blocked,
+                    noSprint = bot.Mover != null && bot.Mover.NoSprint,
+                    lookVsMoveDeg = Round(lookVsMove, 0),
+                    nearestBody = Round(nearest, 2)
+                };
+            }
+            catch { return null; }
         }
 
         private static string CaptureStackThrottled(Track track, float now)

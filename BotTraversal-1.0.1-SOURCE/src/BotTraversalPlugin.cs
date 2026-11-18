@@ -42,7 +42,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173c-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173d-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -96,6 +96,7 @@ namespace BotTraversal
                 // RC171h: the pose guard (refuses other pose writers only while a Core v2 agent holds a crouch)
                 global::BotTraversal.CoreV2.Agent.PoseGuard.Install(new HarmonyLib.Harmony("bottraversal.poseguard"));
                 global::BotTraversal.CoreV2.Agent.LookGuard.Install(new HarmonyLib.Harmony("bottraversal.lookguard"));   // RC173c
+                global::BotTraversal.CoreV2.Follow.PatrolStopGuard.Install(new HarmonyLib.Harmony("bottraversal.patrolstop"));   // RC173d
                 FollowerTraversalTestRuntime.InstallLearningIntakeGate(new HarmonyLib.Harmony("bottraversal.learningintake")); // RC171d
                 FollowerTraversalTestRuntime.Initialize();
             }

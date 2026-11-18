@@ -496,13 +496,24 @@ namespace BotTraversal.CoreV2.Knowledge
             if (float.IsNaN(planar) || float.IsNaN(dy)) return false;
             switch (c)
             {
-                case EdgeClass.Walk: return planar <= 15f && Math.Abs(dy) <= 3f;
+                case EdgeClass.Walk: return planar <= 15f && (Math.Abs(dy) <= 3f || WalkRampPlausible(planar, dy));
                 case EdgeClass.Drop: return planar <= 8f && dy <= 0.5f && dy >= -12f;
                 case EdgeClass.VaultClimb: return planar <= 4f && dy <= 3f && dy >= -4f;
                 case EdgeClass.Jump: return planar <= 9f && Math.Abs(dy) <= 3f;
                 default: return false;
             }
         }
+
+        /// <summary>
+        /// RC173d: a walked ramp may climb more than 3 m when its slope is one a body walks up. Raid 20261118-230254
+        /// (Customs): the double-plank WalkThrough (#198 up, #199 down, 181 and 128 native successes) climbs 3.5 m over
+        /// 6.8 m and was never published ("spanImplausible"); the followers' trail refused the player's crossings the same
+        /// way and they took the 46 - 59 m way round, both directions. Up to 6 m, at most 0.75 m up per metre (37 degrees).
+        /// </summary>
+        internal const float WalkRampMaxRise = 6f, WalkRampMaxSlope = 0.75f;
+
+        internal static bool WalkRampPlausible(float planar, float dy)
+            => !float.IsNaN(planar) && !float.IsNaN(dy) && planar > 0f && Math.Abs(dy) <= WalkRampMaxRise && Math.Abs(dy) <= WalkRampMaxSlope * planar;
 
         internal static float StagingBack(EdgeClass c) => c == EdgeClass.Walk ? 1.0f : c == EdgeClass.Drop ? 1.0f : c == EdgeClass.Jump ? 2.0f : 1.3f;
         internal static float SettleAhead(EdgeClass c) => c == EdgeClass.Walk ? 0.8f : 1.2f;

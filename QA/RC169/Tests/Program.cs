@@ -1931,8 +1931,8 @@ float vaultSimWorst = 0f;
     // RC172b2 migration: V2-RC172b-SPT416 -> V2-RC172b2-SPT416
     // RC172b3 migration: V2-RC172b2-SPT416 -> V2-RC172b3-SPT416
     // RC172c migration: the release is RC172c now (was V2-RC172b3-SPT416 / 1.0.1+RC172b3.SPT416); RC172c2 migration: -> V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416
-    // RC172c3 migration: V2-RC172c2-SPT416 -> V2-RC172c3-SPT416; RC172c4 migration: -> V2-RC172c4-SPT416; RC172c5 migration: -> V2-RC172c5-SPT416; RC172c6 migration: -> V2-RC172c6-SPT416; RC173 migration: -> V2-RC173-SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(pl.Contains("V2-RC173c-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
+    // RC172c3 migration: V2-RC172c2-SPT416 -> V2-RC172c3-SPT416; RC172c4 migration: -> V2-RC172c4-SPT416; RC172c5 migration: -> V2-RC172c5-SPT416; RC172c6 migration: -> V2-RC172c6-SPT416; RC173 migration: -> V2-RC173-SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(pl.Contains("V2-RC173d-SPT416") && pl.Contains("Vault/Climb links (VaultClimb)") && pl.Contains("class names (walk, drop, vault/climb)"),
         "RC170: version marker and the F12 07 / 14 / 16 descriptions name Vault/Climb");
     string rt = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt.Contains("VaultClimbExecutor") && !rt.Contains("VaultClimbPolicy") && !rt.Contains("InjectVault"), "RC170: no feature logic in FollowerTraversalTestRuntime");
@@ -3912,7 +3912,7 @@ float vaultSimWorst = 0f;
     var dv36 = Regex.Match(ds36, "DetailedVersion = \"([^\"]+)\"");
     string av36 = Read("AssemblyVersion.cs");
     Check(rm36.Success && dv36.Success && Read("BotTraversalPlugin.cs").Contains("loaded: " + rm36.Groups[1].Value + "\"") &&
-          av36.Contains("AssemblyInformationalVersion(\"" + dv36.Groups[1].Value + "\")") && rm36.Groups[1].Value == "V2-RC173c-SPT416",   // RC172a3 migration: V2-RC172a2-SPT416 -> V2-RC172a3-SPT416; RC172b migration: -> V2-RC172b-SPT416; RC172b2 migration: -> V2-RC172b2-SPT416; RC172b3 migration: -> V2-RC172c2-SPT416; RC172c2 migration: -> V2-RC172c2-SPT416; RC172c3 migration: -> V2-RC172c3-SPT416; RC172c4 migration: -> V2-RC172c4-SPT416; RC172c5 migration: -> V2-RC172c5-SPT416; RC172c6 migration: -> V2-RC172c6-SPT416; RC173 migration: -> V2-RC173-SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
+          av36.Contains("AssemblyInformationalVersion(\"" + dv36.Groups[1].Value + "\")") && rm36.Groups[1].Value == "V2-RC173d-SPT416",   // RC172a3 migration: V2-RC172a2-SPT416 -> V2-RC172a3-SPT416; RC172b migration: -> V2-RC172b-SPT416; RC172b2 migration: -> V2-RC172b2-SPT416; RC172b3 migration: -> V2-RC172c2-SPT416; RC172c2 migration: -> V2-RC172c2-SPT416; RC172c3 migration: -> V2-RC172c3-SPT416; RC172c4 migration: -> V2-RC172c4-SPT416; RC172c5 migration: -> V2-RC172c5-SPT416; RC172c6 migration: -> V2-RC172c6-SPT416; RC173 migration: -> V2-RC173-SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
         "RC172a2: the startup label, the diagnostics release marker and the assembly version name the same release");
     // 36.6 G2
     string rt36 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
@@ -3985,8 +3985,8 @@ float vaultSimWorst = 0f;
     // RC172b2 migration: the release is RC172b2 now (was: V2-RC172b-SPT416 / 1.0.1+RC172b.SPT416)
     // RC172b3 migration: the release is RC172b3 now (was: V2-RC172b2-SPT416 / 1.0.1+RC172b2.SPT416)
     // RC172c migration: the release is RC172c now (was V2-RC172b3-SPT416 / 1.0.1+RC172b3.SPT416); RC172c2 migration: -> V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416
-    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(rm37.Success && rm37.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416"),
+    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(rm37.Success && rm37.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416"),
         "RC172a3: the release marker and the assembly version name RC172a3");
     // 37.6 G2
     Check(!rt36.Contains("RC172a3") && !rt36.Contains("Futile") && !rt36.Contains("RouteCredit") && !rt36.Contains("StopMover"),
@@ -4123,8 +4123,8 @@ float vaultSimWorst = 0f;
     // RC172b2 migration: the release is RC172b2 now (was: V2-RC172b-SPT416 / 1.0.1+RC172b.SPT416)
     // RC172b3 migration: the release is RC172b3 now (was: V2-RC172b2-SPT416 / 1.0.1+RC172b2.SPT416)
     // RC172c migration: the release is RC172c now (was V2-RC172b3-SPT416 / 1.0.1+RC172b3.SPT416); RC172c2 migration: -> V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416
-    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(rm38.Success && rm38.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416"),
+    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(rm38.Success && rm38.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416"),
         "RC172b: the release marker and the assembly version name RC172b");
     // 38.5 G2
     Check(!rt36.Contains("RC172b") && !rt36.Contains("PitTrailDriver") && !rt36.Contains("FollowerOwnership") && !rt36.Contains("IsPitFollower"),
@@ -4284,9 +4284,9 @@ float vaultSimWorst = 0f;
     var rm39 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
     // RC172b3 migration: the release is RC172b3 now (was: V2-RC172b2-SPT416 / 1.0.1+RC172b2.SPT416)
     // RC172c migration: the release is RC172c now (was V2-RC172b3-SPT416 / 1.0.1+RC172b3.SPT416); RC172c2 migration: -> V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416
-    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(rm39.Success && rm39.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416"),
+    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(rm39.Success && rm39.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416"),
         "RC172b2: the release marker, the startup label and the assembly version name RC172b2");
     // 39.12 G2
     Check(!rt36.Contains("RC172b2") && !rt36.Contains("LinksBound") && !rt36.Contains("OwnPathAreas") && !rt36.Contains("NoteLeak") && !rt36.Contains("HandBackMode"),
@@ -4442,9 +4442,9 @@ float vaultSimWorst = 0f;
     // 40.7 one release identity
     var rm40 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
     // RC172c migration: the release is RC172c now (was V2-RC172b3-SPT416 / 1.0.1+RC172b3.SPT416); RC172c2 migration: -> V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416
-    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(rm40.Success && rm40.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416") && Read("BotTraversalPlugin.cs").Contains("RC172b3: no cooldown for a Core v2 follower"),
+    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(rm40.Success && rm40.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416") && Read("BotTraversalPlugin.cs").Contains("RC172b3: no cooldown for a Core v2 follower"),
         "RC172b3: the release marker, the startup label, the assembly version and the F12 11 note name RC172b3");
     // 40.8 G2
     Check(!rt40.Contains("RC172b3") && !rt40.Contains("SkipBehind") && !rt40.Contains("r.RescuePending") && !rt40.Contains("WaitSpotPolicy.WaitInPlace") &&
@@ -4622,9 +4622,9 @@ float vaultSimWorst = 0f;
         "RC172c: F12 11 and the owner log no longer say the demonstrations are lost");
     var rm41 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
     // RC172c2 migration: the release is RC172c2 now (was V2-RC172c-SPT416 / 1.0.1+RC172c.SPT416)
-    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(rm41.Success && rm41.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416"),
+    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(rm41.Success && rm41.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416"),
         "RC172c: the release marker, the startup label and the assembly version name RC172c");
     string rt41f = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt41f.Contains("RC172c") && !rt41f.Contains("CandidateBook") && !rt41f.Contains("CandidateStore") && !rt41f.Contains("CoreV2Proofs"),
@@ -4710,9 +4710,9 @@ float vaultSimWorst = 0f;
     Check(cs42.Contains("result == \"created:placeKey\"") && cs42.Contains("placeKeys = PlaceKeys") && Read("CoreV2", "Agent", "AgentHost.cs").Contains("approachesFacingLink = ApproachesFacingLink"),
         "RC172c2: the summaries count place-keyed candidates and approaches that faced the link");
     var rm42 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
-    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(rm42.Success && rm42.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416"),
+    // RC172c3 migration: V2-RC172c2-SPT416 / 1.0.1+RC172c2.SPT416 -> V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416; RC172c4 migration: -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(rm42.Success && rm42.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416"),
         "RC172c2: the release marker, the startup label and the assembly version name RC172c2");
     string rt42 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt42.Contains("RC172c2") && !rt42.Contains("ApproachFacesLink") && !rt42.Contains("HoldTravelLook") && !rt42.Contains("PlaceKey"),
@@ -4821,9 +4821,9 @@ float vaultSimWorst = 0f;
           ac43.Contains("PortalAdmissionPolicy.FollowAlong(edgeClass, edge?.Vault != null && edge.Vault.Climb)") && ah43.Contains("vaultFollowGrants = PortalAdmission.VaultFollowGrants"),
         "RC172c3: every crossing request of the agent passes the Vault follow distance; the summary counts early grants");
     var rm43 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
-    // RC172c4 migration: V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416 -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(rm43.Success && rm43.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416"),
+    // RC172c4 migration: V2-RC172c3-SPT416 / 1.0.1+RC172c3.SPT416 -> V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416; RC172c5 migration: -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(rm43.Success && rm43.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416"),
         "RC172c3: the release marker, the startup label and the assembly version name RC172c3");
     string rt43 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt43.Contains("RC172c3") && !rt43.Contains("DropPassed") && !rt43.Contains("FollowAlong") && !rt43.Contains("Rests("),
@@ -4891,10 +4891,10 @@ float vaultSimWorst = 0f;
         "RC172c4: the wait looks along the link close to the staging point; the crossing trace and the summary count sprint releases");
     Check(Read("CoreV2", "Follow", "PitTrailDriver.cs").Contains("TrailHost.Summary(now);   // RC172c4"),
         "RC172c4: PIT followers write v2.trail.summary too (raid 20261118-111031 had none: only the F12 test bots wrote it)");
-    // RC172c5 migration: V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416 -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
+    // RC172c5 migration: V2-RC172c4-SPT416 / 1.0.1+RC172c4.SPT416 -> V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416; RC172c6 migration: -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
     var rm44 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
-    Check(rm44.Success && rm44.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416"),
+    Check(rm44.Success && rm44.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416"),
         "RC172c4: the release marker, the startup label and the assembly version name RC172c4");
     string rt44 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt44.Contains("RC172c4") && !rt44.Contains("ApproachReleasesSprint") && !rt44.Contains("WaitFacesLink") && !rt44.Contains("WalkTheApproach"),
@@ -4965,10 +4965,10 @@ float vaultSimWorst = 0f;
           ah45.Contains("if (a.LastTeleportAt >= since - DroveGraceSeconds) { TeleportScansExempt++; return true; }") &&
           ah45.Contains("sharedLineJoins = SharedLineJoins, waitsOutOfRunIn = WaitsOutOfRunIn, teleportScansExempt = TeleportScansExempt"),
         "RC172c5: the physical scan does not read the agent's own teleport as a leak; the summary counts shared lines, run-in moves and exempt scans");
-    // RC172c6 migration: V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416 -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
+    // RC172c6 migration: V2-RC172c5-SPT416 / 1.0.1+RC172c5.SPT416 -> V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416; RC173 migration: -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
     var rm45 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
-    Check(rm45.Success && rm45.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416"),
+    Check(rm45.Success && rm45.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416"),
         "RC172c5: the release marker, the startup label and the assembly version name RC172c5");
     string rt45 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt45.Contains("RC172c5") && !rt45.Contains("SharesLine") && !rt45.Contains("InOwnRunIn") && !rt45.Contains("AdmissionLine") && !rt45.Contains("LastTeleportAt"),
@@ -5036,10 +5036,10 @@ float vaultSimWorst = 0f;
           ah46.Contains("grantsYielded = PortalAdmission.GrantsYielded, approachesYielded = GrantsYieldedToCloser") &&
           Read("CoreV2", "Diagnostics", "DiagnosticLevels.cs").Contains("\"v2.agent.yield\""),
         "RC172c6: the grant is given up only before Execute begins; the Approach hears it and waits in line; traced and counted");
-    // RC173 migration: V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416 -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
+    // RC173 migration: V2-RC172c6-SPT416 / 1.0.1+RC172c6.SPT416 -> V2-RC173-SPT416 / 1.0.1+RC173.SPT416; RC173b migration: -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416; RC173c migration: -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416; RC173d migration: -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
     var rm46 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
-    Check(rm46.Success && rm46.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416"),
+    Check(rm46.Success && rm46.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416"),
         "RC172c6: the release marker, the startup label and the assembly version name RC172c6");
     string rt46 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt46.Contains("RC172c6") && !rt46.Contains("YieldsGrant") && !rt46.Contains("TakeYielded") && !rt46.Contains("GrantYielded"),
@@ -5163,8 +5163,8 @@ float vaultSimWorst = 0f;
         "RC173: hooks installed on the first raid frame, the general bots ticked and reset per raid, F12 07b off by default, adapter.status from the real hooks");
     var rm47 = Regex.Match(ds47, "ReleaseMarker = \"(V2-[^\"]+)\"");
     // RC173b migration: V2-RC173-SPT416 / 1.0.1+RC173.SPT416 -> V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416
-    Check(rm47.Success && rm47.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          pl47.Contains("loaded: V2-RC173c-SPT416"),
+    Check(rm47.Success && rm47.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          pl47.Contains("loaded: V2-RC173d-SPT416"),
         "RC173: the release marker, the startup label and the assembly version name RC173");
     string rt47 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt47.Contains("RC173") && !rt47.Contains("GeneralBots") && !rt47.Contains("MoverAdapters") && !rt47.Contains("InLeadInLane"),
@@ -5284,8 +5284,8 @@ float vaultSimWorst = 0f;
         "RC173b: only general bots' ORBIT jobs and routes are used; test bots and PIT followers read BotMover's path as before");
     var rm48 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
     // RC173c migration: V2-RC173b-SPT416 / 1.0.1+RC173b.SPT416 -> V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416
-    Check(rm48.Success && rm48.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") &&
-          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173c-SPT416"),
+    Check(rm48.Success && rm48.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") &&
+          Read("BotTraversalPlugin.cs").Contains("loaded: V2-RC173d-SPT416"),
         "RC173b: the release marker, the startup label and the assembly version name RC173b");
     string rt48 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt48.Contains("RC173b") && !rt48.Contains("OrbitRoutes") && !rt48.Contains("AgentRoute"),
@@ -5356,11 +5356,92 @@ float vaultSimWorst = 0f;
           gb49.Contains("lookGuard = LookGuard.Summary(),"),
         "RC173c: v2.general.summary counts the AI bots, the picked ones, the cut beyond the nearest 16 and the reasons of the others");
     var rm49 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
-    Check(rm49.Success && rm49.Groups[1].Value == "V2-RC173c-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173c.SPT416") && pl49.Contains("loaded: V2-RC173c-SPT416"),
+    // RC173d migration: V2-RC173c-SPT416 / 1.0.1+RC173c.SPT416 -> V2-RC173d-SPT416 / 1.0.1+RC173d.SPT416
+    Check(rm49.Success && rm49.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") && pl49.Contains("loaded: V2-RC173d-SPT416"),
         "RC173c: the release marker, the startup label and the assembly version name RC173c");
     string rt49 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
     Check(!rt49.Contains("RC173c") && !rt49.Contains("LookGuard"), "RC173c: no feature logic in FollowerTraversalTestRuntime");
     _ = gp49;
+}
+{
+    // 50. RC173d: raid 20261118-230254 (Customs) - the PIT followers never took the double-plank WalkThrough (#198 up 181
+    // native successes, #199 down 128) in either direction: it climbs 3.5 m over 6.8 m and the Walk span gate allowed 3 m,
+    // so the link was never published and the trail refused the player's crossings ("spanImplausible", legacy 266 / 267)
+    // and chased the 46 - 59 m way round. And EFT's patrol-status setter (PIT's peace change) stopped the running
+    // followers every 1.5 - 2 s after a fight (28 brakes).
+    var pp50 = typeof(BotTraversal.CoreV2.Knowledge.PublishPolicy);
+    bool Span50(float planar, float dy) => BotTraversal.CoreV2.Knowledge.PublishPolicy.SpanPlausible(BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, planar, dy);
+    Check(Span50(6.83f, 3.53f) && Span50(6.83f, -3.57f) && Span50(5.22f, 2.9f),
+        "RC173d: the double-plank WalkThrough (6.8 m, up 3.5 m / down 3.6 m) is a plausible Walk span both ways");
+    Check(Span50(10f, 3f) && Span50(2f, 3f) && Span50(15f, 0f) && !Span50(15.1f, 0f) && !Span50(4f, 3.5f) && !Span50(10f, 6.1f) &&
+          !Span50(3f, -4f) && !Span50(float.NaN, 1f) && !Span50(5f, float.NaN),
+        "RC173d: up to 3 m any Walk span up to 15 m stays plausible (as before); above 3 m only a walkable ramp (<= 6 m, <= 0.75 m per metre)");
+    bool same50 = true;
+    foreach (float pl in new[] { 0.5f, 2f, 4f, 8f, 15f, 16f }) foreach (float dy in new[] { -3f, -1f, 0f, 1f, 2.5f, 3f })
+        same50 &= Span50(pl, dy) == (pl <= 15f && Math.Abs(dy) <= 3f);
+    same50 &= !Span50(4f, 3.01f) && !Span50(8f, -6.5f) && !Span50(16f, 4f);   // steeper than 0.75, taller than 6 m, longer than 15 m
+    foreach (var c in new[] { BotTraversal.CoreV2.Knowledge.EdgeClass.Drop, BotTraversal.CoreV2.Knowledge.EdgeClass.VaultClimb, BotTraversal.CoreV2.Knowledge.EdgeClass.Jump })
+        foreach (float pl in new[] { 1f, 4f, 7f, 9f }) foreach (float dy in new[] { -12f, -4f, 0f, 3f, 3.5f })
+        {
+            bool expect = c == BotTraversal.CoreV2.Knowledge.EdgeClass.Drop ? pl <= 8f && dy <= 0.5f && dy >= -12f
+                        : c == BotTraversal.CoreV2.Knowledge.EdgeClass.VaultClimb ? pl <= 4f && dy <= 3f && dy >= -4f
+                        : pl <= 9f && Math.Abs(dy) <= 3f;
+            same50 &= BotTraversal.CoreV2.Knowledge.PublishPolicy.SpanPlausible(c, pl, dy) == expect;
+        }
+    Check(same50, "RC173d: every Walk span within 3 m and every Drop / Vault / Climb / Jump span is judged exactly as in RC173c");
+    string tp50 = Read("CoreV2", "Follow", "TrailPolicy.cs");
+    Check(tp50.Contains("if (!PublishPolicy.SpanPlausible(e.Class, span.PlanarLength, span.Y)) return \"spanImplausible\";"),
+        "RC173d: the followers' trail uses the same span rule as the published graph (a crossing the player made on the planks is a trail step)");
+    // patrol-status stop
+    Check(BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, null, null, true, 4.5f, 12f, 5f),
+        "RC173d: a running Core v2 PIT follower (4.5 m/s, the player 12 m away running) is not stopped by a patrol-status change");
+    Check(!BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(false, true, null, null, true, 4.5f, 12f, 5f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, false, null, null, true, 4.5f, 12f, 5f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, "medical", null, true, 4.5f, 12f, 5f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, "command:Hold", null, true, 4.5f, 12f, 5f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, null, "combat", true, 4.5f, 12f, 5f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, null, null, false, 4.5f, 12f, 5f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, null, null, true, 0.5f, 12f, 5f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, null, null, true, 4.5f, 3f, 5f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, null, null, true, 4.5f, 12f, 0.2f) &&
+          !BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, true, null, null, true, float.NaN, 12f, 5f),
+        "RC173d: every other stop goes through - not a patrol-status change, not a Core v2 follower, healing / a command, a fight, no path, standing, near the player, the player standing");
+    // simulated: the follower runs 10 s at 5 m/s after the player; a patrol-status stop every 1.75 s costs 1.2 s of
+    // acceleration each (EFT's run-up) - with the guard it keeps running
+    float Run50(bool guard)
+    {
+        float dist = 0f, speed = 5f, dt = 0.05f, nextStop = 1.75f;
+        for (float t = 0f; t < 10f; t += dt)
+        {
+            if (t >= nextStop) { nextStop += 1.75f; if (!BotTraversal.CoreV2.Follow.PatrolStopPolicy.Refuse(true, guard, null, null, true, speed, 12f, 5f)) speed = 0f; }
+            speed = Math.Min(5f, speed + 5f / 1.2f * dt);
+            dist += speed * dt;
+        }
+        return dist;
+    }
+    float g50 = Run50(true), n50 = Run50(false);
+    Check(g50 > 49f && n50 < 40f, "RC173d: simulated 10 s run after the player - " + Math.Round(g50, 1) + " m with the guard, " + Math.Round(n50, 1) + " m stopped by every patrol-status change");
+    // pins
+    string sg50 = Read("CoreV2", "Follow", "PatrolStopGuard.cs"), pd50 = Read("CoreV2", "Follow", "PitTrailDriver.cs"), pl50 = Read("BotTraversalPlugin.cs");
+    string mt50 = Read("CoreV2", "Diagnostics", "MotionTelemetry.cs"), tg50 = Read("CoreV2", "Knowledge", "TraversalGraph.cs");
+    Check(sg50.Contains("AccessTools.PropertySetter(typeof(PatrollingData), nameof(PatrollingData.Status))") &&
+          sg50.Contains("AccessTools.Method(typeof(BotOwner), nameof(BotOwner.StopMove), Type.EmptyTypes)") &&
+          !sg50.Contains("\"pitTeam") && !sg50.Contains("\"SAIN") && !sg50.Contains("\"Orbit") && !Regex.IsMatch(sg50, "\"\\d+\\.\\d+(\\.\\d+)*\"") &&
+          Regex.IsMatch(sg50, @"catch\s*\{\s*return true;\s*\}") && sg50.Contains("if (statusDepth == 0 || !PitTrailDriver.Any) return true;"),
+        "RC173d: the patrol stop guard hooks EFT's own status setter and StopMove (no PIT / SAIN / ORBIT name or version); outside a status change one check; a failure lets the stop through");
+    Check(pd50.Contains("internal static bool PatrolStopRefusable(BotOwner bot)") && pd50.Contains("if (!Tracks(bot)) return false;") &&
+          pd50.Contains("PatrolStopGuard.ResetRaid();") && pd50.Contains("patrolStops = PatrolStopGuard.Summary()") &&
+          pl50.Contains("PatrolStopGuard.Install(new HarmonyLib.Harmony(\"bottraversal.patrolstop\"));"),
+        "RC173d: only Core v2 PIT followers tracked by the trail driver; installed at load, reset per raid, counted in v2.pit.summary");
+    Check(mt50.Contains("body = BodyAt(track.Bot)") && mt50.Contains("aiming,") && mt50.Contains("lookVsMoveDeg") && mt50.Contains("nearestBody"),
+        "RC173d: a stall records the body (aiming, mover block / no sprint, look against movement, the nearest body)");
+    Check(tg50.Contains("WalkRampMaxRise = 6f, WalkRampMaxSlope = 0.75f"), "RC173d: the walked ramp limits (6 m, 0.75 m per metre)");
+    var rm50 = Regex.Match(Read("CoreV2", "Diagnostics", "DiagnosticsSession.cs"), "ReleaseMarker = \"(V2-[^\"]+)\"");
+    Check(rm50.Success && rm50.Groups[1].Value == "V2-RC173d-SPT416" && Read("AssemblyVersion.cs").Contains("1.0.1+RC173d.SPT416") && pl50.Contains("loaded: V2-RC173d-SPT416"),
+        "RC173d: the release marker, the startup label and the assembly version name RC173d");
+    string rt50 = File.ReadAllText(Directory.GetFiles(src, "FollowerTraversalTestRuntime.cs", SearchOption.AllDirectories).First());
+    Check(!rt50.Contains("RC173d") && !rt50.Contains("PatrolStop"), "RC173d: no feature logic in FollowerTraversalTestRuntime");
+    _ = pp50;
 }
 
 Console.WriteLine("RC169 arbiter/admission/drop: " + checks.Count + " checks, " + sequences + " ladder sequences, worst " + Math.Round(worst, 3) + " s");

@@ -272,6 +272,7 @@ def analyze(parts, source):
     rc173_section(events, w, out)  # RC173: general bots (AllNonPit), SAIN / ORBIT hooks, a waiter out of another lead-in lane
     rc173b_section(events, w, out)  # RC173b: ORBIT's own routes over the links, v2.general.summary, crouch for general bots
     rc173c_section(events, w, out)  # RC173c: look guard for held general bots, why bots were not general bots
+    rc173d_section(events, w, out)  # RC173d: walked ramps over 3 m, patrol-status stops, follower sprint speed
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2618,6 +2619,68 @@ def rc173c_section(events, w, out):
                                                               ', '.join('%s %s' % kv for kv in sorted((c.get('rejected') or {}).items())) or 'none'))
     out['rc173c'] = {'lookGuardRefused': (lg or {}).get('refused'), 'lookGuardBy': (lg or {}).get('refusedBy'),
                      'vaultClimbEntryFailures': len(vault_fail), 'headingStalls': len(heading), 'summaries': len(cands)}
+    w('')
+
+def rc173d_section(events, w, out):
+    """RC173d: raid 20261118-230254 (Customs) - the double-plank WalkThrough (#198 / #199, 3.5 m up over 6.8 m) was never
+    published and the followers' trail refused the player's crossings ("spanImplausible"): they took the 46 - 59 m way round
+    in both directions. Walk spans may now climb up to 6 m at <= 0.75 m per metre. EFT's patrol-status setter (PIT's peace
+    change) stopped running followers every 1.5 - 2 s after a fight: refused while a follower runs after a moving player.
+    Acceptance: the plank links published, trail steps taken over them, patrol stops refused, sprint speed back to normal."""
+    edges = next(((e.get('payload') or {}).get('edges') or [] for e in events if e.get('eventType') == 'link.edges'), [])
+    ramps = []
+    for d in edges:
+        if d.get('kind') in ('WalkThrough', 'PhysicalCorridor') and d.get('entry') and d.get('exit'):
+            dy = d['exit'][1] - d['entry'][1]
+            if abs(dy) > 3.0:
+                ramps.append((d.get('id'), d.get('kind'), round(dy, 2), d.get('published'), d.get('reason'), d.get('native')))
+    span_refused = [e for e in events if e.get('eventType') == 'v2.trail.refused' and (e.get('payload') or {}).get('reason') == 'spanImplausible']
+    pit_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.pit.summary'), {})
+    ps = pit_sum.get('patrolStops')
+    brakes = [e for e in events if e.get('eventType') == 'motion.stall' and (e.get('payload') or {}).get('kind') == 'brake']
+    patrol_brakes = [e for e in brakes if 'PatrollingData.set_Status' in str((((e.get('payload') or {}).get('attribution') or {}).get('lastStop') or {}).get('stack'))
+                     and ((((e.get('payload') or {}).get('attribution') or {}).get('lastStop') or {}).get('ageSeconds') or 99) < 2.5]
+    bodies = [((e.get('payload') or {}).get('attribution') or {}).get('body') for e in brakes]
+    bodies = [b for b in bodies if isinstance(b, dict)]
+    import math
+    prev, sprint = {}, []
+    for e in events:
+        if e.get('eventType') != 'followerSnapshot':
+            continue
+        b, pl, t = nick(e), e.get('payload') or {}, e.get('raidTime') or 0
+        pos = pl.get('botPosition')
+        if not pos:
+            continue
+        if b in prev:
+            t0, p0 = prev[b]
+            if 0.05 < t - t0 < 2.5 and pl.get('playerState') == 'Sprint' and not pl.get('combat'):
+                sprint.append(math.hypot(pos['x'] - p0['x'], pos['z'] - p0['z']) / (t - t0))
+        prev[b] = (t, pos)
+    if not ramps and not span_refused and ps is None and not brakes:
+        return
+    w('')
+    w('## RC173d Walked ramps, patrol-status stops, follower sprint speed')
+    if ramps:
+        w('- Walk links climbing more than 3 m (id kind dy published reason native): ' + '; '.join('#%s %s %s %s %s %s' % r for r in ramps[:10]))
+    w('- Trail steps refused as spanImplausible: %d (target 0)' % len(span_refused))
+    if ps is not None:
+        w('- Patrol-status stops: guard installed %s (%s patches), refused %s, let through %s' % (ps.get('installed'), ps.get('patches'), ps.get('refused'), ps.get('admitted')))
+    w('- Brakes %d, after a patrol-status stop (within 2.5 s) %d' % (len(brakes), len(patrol_brakes)))
+    if bodies:
+        aim = sum(1 for b in bodies if b.get('aiming'))
+        blk = sum(1 for b in bodies if b.get('moverBlocked'))
+        nos = sum(1 for b in bodies if b.get('noSprint'))
+        near = sum(1 for b in bodies if 0 <= (b.get('nearestBody') if b.get('nearestBody') is not None else -1) < 1.5)
+        turned = sum(1 for b in bodies if (b.get('lookVsMoveDeg') or -1) > 45)
+        w('- Body at the brakes (RC173d): aiming %d, mover blocked %d, no sprint %d, another body within 1.5 m %d, look > 45 deg off the movement %d (of %d)' % (
+            aim, blk, nos, near, turned, len(bodies)))
+    if sprint:
+        sprint.sort()
+        w('- Follower speed in Sprint (not fighting): median %.2f m/s, p25 %.2f, under 2.5 m/s %d of %d (raid 20261118-230254: median 3.91, p25 1.78)' % (
+            sprint[len(sprint) // 2], sprint[len(sprint) // 4], sum(1 for v in sprint if v < 2.5), len(sprint)))
+    out['rc173d'] = {'ramps': len(ramps), 'rampsPublished': sum(1 for r in ramps if r[3]), 'spanRefused': len(span_refused),
+                     'patrolStopsRefused': (ps or {}).get('refused'), 'patrolBrakes': len(patrol_brakes), 'brakes': len(brakes),
+                     'sprintMedian': round(sprint[len(sprint) // 2], 2) if sprint else None}
     w('')
 
 def _bot_id(e):
