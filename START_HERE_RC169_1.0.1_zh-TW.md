@@ -1,6 +1,66 @@
-# Bot Traversal 1.0.1 / RC173b：ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過（含 RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC173c：一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格（含 RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC173b 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC173c 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC173c：一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格（分析 `20261118-214712-701-bigmap-g2`）
+
+**這局一般 Bot 有沒有看到、使用 link？有，第一次成功。**
+- 開局就找到所有掛勾：SAIN（move 1、look 1）、ORBIT（move 1、route 1），一般 Bot 已就緒。
+- ORBIT 替一般 Bot 排了 7 個路徑工作，7 個都配對成功、都拿到 link。
+- 950–961 秒，一隻由 ORBIT 帶的 Scav 在自己的路線上遇到 #117 Vault（欄杆）：BT 接手，第 3 次嘗試翻過去。
+  - 交還時把 ORBIT 的轉角往後推，0.013 秒後 ORBIT 就接著走了；
+  - 沒有傳送、沒有受困、沒有 leak，`disableAllLinksForRaid` 為 0。
+- **用得少的原因：**
+  - 開局約 4 分鐘有 3–6 隻合格的一般 Bot，但全部在戰鬥中。「07b 一般 Bot 戰鬥中使用 link」預設關閉，所以它們看不到 link。
+  - 之後約 8 分鐘（441–861 秒）一隻合格的都沒有，但 RC173b 的紀錄說不出原因（可能死了、離你超過 150 m，或被 ORBIT 休眠）。這版補上。
+- **前兩次翻越失敗的原因：**
+  - 兩次助跑都卡在朝向：分別被擋 64、66 幀，朝向誤差最大 179.8 度。
+  - 查 ORBIT 3.1.1：`LookSystem.Update` 每幀用 540 度／秒，把每隻 Bot 的視線轉向 ORBIT 自己路線前方 1.5 m 的點。
+  - 這個轉向系統不在 RC173 暫停的移動更新裡，所以 BT 轉身時 ORBIT 一直把頭轉回去。
+- **PIT 隊友：** 沒有傳送，看門狗 6 次都是第一階段、`nothingHeld`，很快就恢復。
+  - 分析報告裡「Ghost 296–337 秒走錯方向／停住」其實是打完仗在治療（PIT 的 medical hold）；
+  - 「Chris 207–221 秒停住」是在戰鬥中；
+  - 這兩段都是分析器誤判，這版已修正。
+
+**這版做了什麼**（決策在 pure policy：`LookGuardPolicy`、`GeneralBotPolicy.Rejection`；`FollowerTraversalTestRuntime` 沒有功能邏輯）
+- **轉向守衛（Look guard）：**
+  - 在 EFT 的 `BotSteering` 轉向入口加上 Harmony prefix（Priority.First）：`LookToDirection`、`LookToPoint`、`LookToMovingDirection`、`LookToPathDestPoint`，每個都包含一參數與兩參數版本，共 8 個。
+  - BT 握著一般 Bot 的身體時（Approach 到 Exit／Recover），只有 BT 自己的轉向寫得進去；ORBIT、SAIN、EFT 原生層的轉向寫入都被拒絕。
+  - 不看是誰寫的，也不比對 SAIN／ORBIT 的名稱或版本，ORBIT 更新後照樣有效。
+  - 沒有任何 Agent 時只做一次計數檢查；任何例外都讓原本的寫入照常執行。
+  - 只套用在一般 Bot：PIT 隊友與測試 Bot 的行為不變。
+- **一般 Bot 為何不合格：** `v2.general.summary` 新增 `candidates`。
+  - 包含：AI 數、選中數、超出最近 16 隻的數量，以及其他 Bot 不合格的原因統計；
+  - 原因分為：死亡、PIT 隊友、測試 Bot、感染者、非作用中、ORBIT 休眠、超過 150 m；
+  - 合格條件和 RC173 完全相同（離線驗證 256 種組合）。
+- **紀錄：** Agent 摘要與 `v2.general.summary` 新增 `lookGuard`：拒絕次數，以及抽樣得到的寫入來源組件。
+- **分析報告：**
+  - 「超過 8 秒停住或走錯方向」把 PIT 的 medical、command、combat hold（以及結束後 2 秒）算進豁免，和遊戲內看門狗一致；這局因此從 3 段變成 0 段。
+  - 新增 RC173c 一節：轉向守衛、Vault／Climb 卡在朝向的次數、候選原因。
+
+**怎麼讓一般 Bot 更常用 link**
+- 想讓戰鬥中的 Scav／PMC 也翻過來追你，把 F12「07b 一般 Bot 戰鬥中使用 link」打開。這局開局 4 分鐘的一般 Bot 全在戰鬥中。
+- 一般 Bot 只在你 150 m 內、最近的 16 隻中挑選。ORBIT 休眠的 Bot 不算。
+
+**離線驗證**
+- RC169 QA 新增第 49 節，共 1255 項全過，涵蓋：
+  - 轉向守衛規則；
+  - 模擬 60 fps、1.5 秒的助跑：有守衛時，身體對準 link，誤差小於 1 度；沒有守衛時，ORBIT 的路線轉向讓身體一直偏離 link，誤差大於 20 度；
+  - 每種不合格原因；`Candidate` 和 RC173 完全一致（256 種組合）；
+  - 守衛的 8 個掛勾點：沒有 SAIN／ORBIT 名稱或版本，BT 自己的 Face 能通過，只保護一般 Bot，有例外時放行；
+  - 版本字串；`FollowerTraversalTestRuntime` 沒有功能邏輯。
+- RC168 QA 265 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5126 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：版本字串 RC173b → RC173c（RC169 測試共 24 行、`Test-Ingress.ps1` 共 2 處）。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC173c-SPT416`，以及 `mover adapters: ... ORBIT active (move 1, route 1), general bots ready`。
+2. 07 設 `AllNonPit`，建議這局把 07b 打開，照常帶 PIT 隊友玩 Customs。
+3. 驗收（分析報告 RC173b、RC173c 兩節）：
+   - 一般 Bot 的 Vault／Climb 沒有「卡在朝向」（`runInStalled:heading`），大多第 1 次就翻過；
+   - `lookGuard.refused` 有數字，來源列出 ORBIT；
+   - `candidates` 能說明為何有時一隻合格的一般 Bot 都沒有；
+   - 一般 Bot 沒有傳送；`disableAllLinksForRaid` 為 0。
 
 ## RC173b：ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過（分析 `20261118-200545-395-Interchange-g2`、`20261118-201457-724-bigmap-g5`）
 

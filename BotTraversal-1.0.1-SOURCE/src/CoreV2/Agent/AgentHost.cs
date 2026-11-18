@@ -227,6 +227,10 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool HoldsBody(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody;
 
+        /// <summary>RC173c: the agent holds a general bot's body (the look guard refuses other look writers for it).</summary>
+        internal static bool HoldsGeneralBody(BotOwner bot)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody && a.General;
+
         /// <summary>RC168f diagnostics: the agent's state for this bot, or null without an agent.</summary>
         internal static string StateOf(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.State + (a.EdgeId >= 0 ? " #" + a.EdgeId : "") : null;
@@ -477,6 +481,7 @@ namespace BotTraversal.CoreV2.Agent
             MotionDriver.ResetRaid();
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
             OrbitRouteTakeovers = 0;   // RC173b
+            LookGuard.ResetRaid();     // RC173c
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             WaitsInPlace = LaneResumes = PostureRegates = StagingUnreachable = PlannedNearAdmissions = RunInApproaches = 0;   // RC172b3
@@ -533,6 +538,7 @@ namespace BotTraversal.CoreV2.Agent
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, landingsUngrounded = LandingsUngrounded, vaultFollowGrants = PortalAdmission.VaultFollowGrants, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
                 general = GeneralBots.Summary(), moverAdapters = MoverAdapters.Summary(),   // RC173
+                lookGuard = LookGuard.Summary(),   // RC173c
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back

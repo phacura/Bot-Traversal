@@ -271,6 +271,7 @@ def analyze(parts, source):
     rc172c6_section(events, w, out)  # RC172c6: a grant still walking in goes to the closer waiting bot
     rc173_section(events, w, out)  # RC173: general bots (AllNonPit), SAIN / ORBIT hooks, a waiter out of another lead-in lane
     rc173b_section(events, w, out)  # RC173b: ORBIT's own routes over the links, v2.general.summary, crouch for general bots
+    rc173c_section(events, w, out)  # RC173c: look guard for held general bots, why bots were not general bots
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -422,6 +423,7 @@ def analyze(parts, source):
 # direction, exactly like the runtime policy.
 LV_WINDOW, LV_FINAL, LV_MIN_COVER, LV_STALL, LV_WRONG, LV_SOFT_CAP = 4.0, 8.0, 3.5, 1.0, -1.5, 20.0
 LV_CLEAR_HOLD = 4.0  # RC165: an open episode clears only after 4 s of continuous healthy verdicts
+LV_HOLD_GRACE = 2.0  # RC173c: a PIT hold (medical / command / combat) exempts until 2 s after it ends
 
 
 def _lv_dir(x, z, tx, tz):
@@ -433,8 +435,18 @@ def _lv_dir(x, z, tx, tz):
 def snapshot_liveness(events, moving_follow=5.0):
     import bisect
     queue, attempts, targets = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
+    # RC173c: PIT's own holds (v2.pit.hold medical / command, v2.pit.combat) - raid 20261118-214712: Ghost healing after a
+    # fight (296.6 - 337.8 s) was counted as 35 s stuck / wrong way; the runtime watchdog already exempts these holds
+    holds, open_holds = collections.defaultdict(list), {}
     for e in events:
         b, t, et, p = nick(e), e.get('raidTime', 0), e.get('eventType'), e.get('payload') or {}
+        if et in ('v2.pit.hold', 'v2.pit.combat'):
+            key = (b, et, p.get('reason'))
+            if p.get('phase') == 'start':
+                open_holds.setdefault(key, t)
+            elif p.get('phase') == 'end' and key in open_holds:
+                holds[b].append((open_holds.pop(key), t + LV_HOLD_GRACE))
+            continue
         if et == 'capabilityPortalQueueWaiting':
             queue[b].append(t)
             ent = p.get('entry')
@@ -446,6 +458,8 @@ def snapshot_liveness(events, moving_follow=5.0):
             nums = re.findall(r'-?\d+\.?\d*', p['target'])
             if len(nums) == 3:
                 targets[b].append((t, (float(nums[0]), float(nums[2]))))
+    for (b, _, _), t0 in open_holds.items():
+        holds[b].append((t0, float('inf')))
     snaps = collections.defaultdict(list)
     for e in events:
         if e.get('eventType') == 'followerSnapshot':
@@ -484,7 +498,8 @@ def snapshot_liveness(events, moving_follow=5.0):
             dist = math.dist([bp.get('x', 0), bp.get('y', 0), bp.get('z', 0)], [lp.get('x', 0), lp.get('y', 0), lp.get('z', 0)])
             engage = max(moving_follow + 2, 5) if lspeed >= 1.0 and moving_follow > 0 else 12.5
             goal = engage < dist <= 120
-            hard = (not goal) or p.get('combat') or (p.get('activeCommand') or 'None') != 'None'
+            hard = (not goal) or p.get('combat') or (p.get('activeCommand') or 'None') != 'None' or \
+                any(a <= t <= z for a, z in holds.get(b, []))   # RC173c: PIT medical / command / combat holds
             j = bisect.bisect_left(qs, t - 1.2)
             soft = (j < len(qs) and qs[j] <= t + 0.2) or any(a - 0.2 <= t <= z + 0.2 for a, z in attempts.get(b, []))
             win = [x for x in samples if x[0] >= t - LV_WINDOW - 1.01]
@@ -544,7 +559,7 @@ def liveness_section(events, by_type, w, out):
     out['stuckOver8s'] = {'count': len(episodes), 'episodes': episodes}
     w('## Stuck or wrong direction for more than 8 s (from snapshots)')
     w('KPI target: 0. The bot had a goal (leader moving and beyond moving-follow distance + 2 m, or idle beyond 12.5 m), '
-      'was not in combat, a command, a portal-queue wait or a traversal attempt (soft waits count after 20 s), and made '
+      'was not in combat, a command, a PIT medical / command hold (RC173c), a portal-queue wait or a traversal attempt (soft waits count after 20 s), and made '
       'under 1 m of progress per 4 s toward the leader path or its route-mission entry.')
     if episodes:
         w('')
@@ -2574,6 +2589,35 @@ def rc173b_section(events, w, out):
     out['rc173b'] = {'summaries': len(sums), 'jobsGivenLinks': orr.get('jobsGivenLinks'), 'takeovers': g.get('takeovers'),
                      'generalCrossed': g.get('crossed'), 'generalFailed': g.get('failed'), 'orbitRouteTakeovers': agent_sum.get('orbitRouteTakeovers'),
                      'cornerAdvances': orr.get('cornerAdvances')}
+    w('')
+
+def rc173c_section(events, w, out):
+    """RC173c: raid 20261118-214712 (Customs) - the first general bot crossing on ORBIT's route (#117 Vault) needed 3 attempts:
+    entries blocked on heading, facing maxError 179.8 - ORBIT's LookSystem turned the bot along ORBIT's route every frame.
+    The look guard refuses other look writers while BT holds a general bot. And no general bot was eligible for 8 of 16
+    minutes with no reason logged: v2.general.summary counts the reasons now. Acceptance: general Vault / Climb entries
+    without heading stalls, look guard refusals by source, candidate reasons explain an empty roster."""
+    sums = [e for e in events if e.get('eventType') == 'v2.general.summary']
+    agent_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary'), {})
+    lg = agent_sum.get('lookGuard') or ((sums[-1].get('payload') or {}).get('lookGuard') if sums else None)
+    cands = [((e.get('payload') or {}).get('candidates'), e.get('raidTime') or 0) for e in sums if (e.get('payload') or {}).get('candidates')]
+    if lg is None and not cands:
+        return
+    w('')
+    w('## RC173c Look guard and general bot candidates')
+    if lg is not None:
+        w('- Look guard: installed %s (%s patches); look writes refused while BT held a general bot %s; by %s' % (
+            lg.get('installed'), lg.get('patches'), lg.get('refused'), lg.get('refusedBy') or 'none'))
+    vault_fail = [e for e in events if e.get('eventType') == 'v2.agent.failure' and (e.get('payload') or {}).get('cls') == 'VaultClimb']
+    heading = [e for e in vault_fail if 'heading' in str(((e.get('payload') or {}).get('vault') or {}).get('entryBlock'))]
+    w('- Vault / Climb entry failures %d, of them run-ins stalled on heading %d (all agents)' % (len(vault_fail), len(heading)))
+    if cands:
+        w('- Candidates per v2.general.summary (AI bots / picked / beyond the nearest 16 / why not):')
+        for c, t in cands[-8:]:
+            w('  - %.0f s: AI %s, picked %s, cut %s, not: %s' % (t, c.get('ai'), c.get('picked'), c.get('cutBeyondNearest'),
+                                                              ', '.join('%s %s' % kv for kv in sorted((c.get('rejected') or {}).items())) or 'none'))
+    out['rc173c'] = {'lookGuardRefused': (lg or {}).get('refused'), 'lookGuardBy': (lg or {}).get('refusedBy'),
+                     'vaultClimbEntryFailures': len(vault_fail), 'headingStalls': len(heading), 'summaries': len(cands)}
     w('')
 
 def _bot_id(e):

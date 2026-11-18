@@ -256,7 +256,8 @@ namespace BotTraversal.CoreV2.Agent
             Held h = Current(lease);
             worldDirection.y = 0f;
             if (h?.Bot?.Steering == null || worldDirection.sqrMagnitude < 1e-6f) return;
-            h.Bot.Steering.LookToDirection(worldDirection.normalized);
+            using (LookGuard.Writing())   // RC173c: BT's own look write passes the look guard
+                h.Bot.Steering.LookToDirection(worldDirection.normalized);
         }
 
         internal static int BodyTurns;

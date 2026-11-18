@@ -42,7 +42,8 @@
 | RC172c6 | RC172c5 實機修正，RC172 系列最後一次調整（2026-11-18 已實作：拿到放行但還在走向準備點的 Bot，把放行讓給離準備點近 0.5 m 以上的排隊 Bot；開始執行後不再讓；因讓位得到的不會被搶回；待實機驗收，之後直接進 RC173） | 車頂離入口近的先走，不再被前面等候的 Bot 擋住而傳送 | Opus 5.5／high |
 | RC173 | SAIN、ORBIT 轉接器；所有非 PIT 的 Bot（2026-11-18 已實作：F12 範圍 `AllNonPit`，最近 16 隻、150 m 內的一般 Bot 在自己的 GoToPoint 看得到 link；SAIN／ORBIT 暫停掛勾以形狀尋找、不寫死版本，裝了但找不到就不開放；一般 Bot 不傳送，受困時隔離該 link；leak 只冷卻該 Bot；戰鬥中預設不用（F12 07b）；一般 Bot 不用蹲姿 link；等候的 Bot 讓開別人的助跑線並關衝刺；待實機驗收） | 一般 Bot 都會用捷徑 | Opus 5.5／high |
 | RC173b | ORBIT 自己的路線看得到 link（2026-11-18 已實作：排程掛勾與路線狀態以形狀尋找，ORBIT 排的路徑工作在 CalculatePath 時給該一般 Bot 的 link 範圍，Agent 讀 ORBIT 路線接手、交還時推進 ORBIT 轉角；一般 Bot 開放蹲姿 link；`v2.general.summary`、每局重寫 `v2.adapter.hooks`、`AllNonPit` 下必寫 Agent 摘要；待實機驗收） | ORBIT 帶的一般 Bot 也會用捷徑、蹲姿通過 | Opus 5.5／high |
-| RC173c | RC173 未完成的部分：公開 `TraversalApi` 與 `docs/Api-ForModAuthors.md`、範例；QB 1.2.0／LB 1.8.0 離線 stub 簽名驗證；完整 `AgentScheduler` 分級更新與每幀預算；`IsPostureHeld`；SAIN 戰鬥移動（它自己算的路線）與敵人追擊；ORBIT 風格化行進（styled travel）換掉的路段；PIT 看門狗 `wrongDirection` 傳送（Customs 858／875 s） | 其他模組能登記，一般 Bot 戰鬥中也會翻過來追 | Opus 5.5／high |
+| RC173c | 一般 Bot 翻越的轉向守衛與候選原因（2026-11-18 已實作：Customs 實測一般 Bot 第一次在 ORBIT 路線上翻過 #117，但 ORBIT 的 LookSystem 每幀轉頭，兩次助跑卡在朝向；BotSteering 轉向守衛只保護 BT 握著的一般 Bot；`v2.general.summary` 記錄不合格原因；分析器把 PIT medical／command hold 算進豁免；待實機驗收） | 一般 Bot 翻越一次就過 | Opus 5.5／high |
+| RC173d | RC173 未完成的部分：公開 `TraversalApi` 與 `docs/Api-ForModAuthors.md`、範例；QB 1.2.0／LB 1.8.0 離線 stub 簽名驗證；完整 `AgentScheduler` 分級更新與每幀預算；`IsPostureHeld`；SAIN 戰鬥移動（它自己算的路線）與敵人追擊；ORBIT 風格化行進（styled travel）換掉的路段；PIT 看門狗 `wrongDirection` 傳送（Customs 858／875 s） | 其他模組能登記，一般 Bot 戰鬥中也會翻過來追 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |

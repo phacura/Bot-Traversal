@@ -31,7 +31,23 @@ namespace BotTraversal.CoreV2.Host
 
         /// <summary>A bot that may get a general agent (before the nearest-<see cref="MaxBots"/> cut).</summary>
         internal static bool Candidate(bool alive, bool active, bool pitFollower, bool testBot, bool infected, bool dormant, float distance)
-            => alive && active && !pitFollower && !testBot && !infected && !dormant && !float.IsNaN(distance) && distance <= MaxDistanceMetres;
+            => Rejection(alive, active, pitFollower, testBot, infected, dormant, distance) == null;
+
+        /// <summary>
+        /// RC173c: why a bot is not a candidate (null: it is one). Raid 20261118-214712: no general bot was eligible for 8 of
+        /// 16 minutes and the log could not say why - the reasons are counted in v2.general.summary now.
+        /// </summary>
+        internal static string Rejection(bool alive, bool active, bool pitFollower, bool testBot, bool infected, bool dormant, float distance)
+        {
+            if (!alive) return "dead";
+            if (pitFollower) return "pitFollower";
+            if (testBot) return "testBot";
+            if (infected) return "infected";
+            if (!active) return "inactive";
+            if (dormant) return "dormant";
+            if (float.IsNaN(distance) || distance > MaxDistanceMetres) return "far";
+            return null;
+        }
 
         /// <summary>
         /// The links are visible in this general bot's own path queries: it is eligible, every movement mod installed has its
@@ -84,6 +100,9 @@ namespace BotTraversal.CoreV2.Host
         internal static int Peak, PathScopes, Leaks, Stranded, Refreshes, IdleTicksSkipped, QuarantineRefusals;
         /// <summary>RC173b: the general agents' own outcomes (links found on a route, crossings started / done / failed).</summary>
         internal static int Takeovers, AgentsStarted, AgentsCrossed, AgentsFailed;
+        /// <summary>RC173c: the last refresh - AI bots seen, picked, and why the others were not (GeneralBotPolicy.Rejection).</summary>
+        internal static int LastAi, LastPicked, LastCut;
+        private static readonly Dictionary<string, int> LastRejected = new Dictionary<string, int>(StringComparer.Ordinal);
         private static float nextSummaryAt;
 
         internal static bool On => CoreSelector.Scope == CoreScope.AllNonPit;
@@ -114,6 +133,7 @@ namespace BotTraversal.CoreV2.Host
             Eligible.Clear();
             Bots.Clear();
             Scratch.Clear();
+            LastRejected.Clear(); LastAi = LastPicked = LastCut = 0;   // RC173c
             Player main = world?.MainPlayer;
             if (main == null || world.AllAlivePlayersList == null) return;
             Vector3 me = main.Position;
@@ -125,8 +145,10 @@ namespace BotTraversal.CoreV2.Host
                 bool alive = !b.IsDead && p.HealthController != null && p.HealthController.IsAlive;
                 bool infected = TestToolsPolicy.IsInfectedRole(b.Profile?.Info?.Settings?.Role.ToString());
                 float d = Vector3.Distance(me, b.Position);
-                if (!GeneralBotPolicy.Candidate(alive, b.BotState == EBotState.Active, Core.BossPlayers.IsPitFollower(b), TestBotRoster.IsTest(b),
-                                                infected, MoverAdapters.IsDormant(b), d)) continue;
+                LastAi++;
+                string why = GeneralBotPolicy.Rejection(alive, b.BotState == EBotState.Active, Core.BossPlayers.IsPitFollower(b), TestBotRoster.IsTest(b),
+                                                        infected, MoverAdapters.IsDormant(b), d);
+                if (why != null) { LastRejected.TryGetValue(why, out int n); LastRejected[why] = n + 1; continue; }   // RC173c
                 Scratch.Add(new KeyValuePair<float, BotOwner>(d, b));
             }
             Scratch.Sort((x, y) => x.Key.CompareTo(y.Key));
@@ -137,7 +159,9 @@ namespace BotTraversal.CoreV2.Host
                 Eligible.Add(b.ProfileId);
                 Seen.Add(b.ProfileId);
             }
+            LastCut = Math.Max(0, Scratch.Count - GeneralBotPolicy.MaxBots);   // RC173c: candidates beyond the nearest 16
             Scratch.Clear();
+            LastPicked = Bots.Count;
             if (Bots.Count > Peak) Peak = Bots.Count;
         }
 
@@ -237,6 +261,8 @@ namespace BotTraversal.CoreV2.Host
             Runtime.WriteDiagnosticsV2Event("v2.general.summary", null, new
             {
                 general = Summary(),
+                candidates = new { ai = LastAi, picked = LastPicked, cutBeyondNearest = LastCut, rejected = new Dictionary<string, int>(LastRejected) },   // RC173c
+                lookGuard = LookGuard.Summary(),   // RC173c
                 drivers = new { orbitRoute = orbit, botMover, other },
                 inCombat = combat, linksVisibleNow = visible,
                 linksLive = NavQueryObserver.BtAreaMask != 0, orbitJobQueries = NavQueryObserver.OrbitJobQueries,
