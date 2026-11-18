@@ -34,6 +34,7 @@ namespace BotTraversal.CoreV2.Agent
 
         // the line
         private int portalEdge = -1;
+        private int portalLine = -1;   // RC172c5: the admission line (PrivateLinkPublisher.AdmissionLine: same-place links share one)
         private Vector3 portalStaging, portalSettle;
         private float portalLeaveBy = float.MaxValue;
         private int queueIndex;
@@ -62,10 +63,10 @@ namespace BotTraversal.CoreV2.Agent
             // RC169c: only from the entry level (raid 20261113-110528: a bot below a drop joined its line first)
             if (!takeover && (Planar(Bot.Position, staging) > AdmissionCheckMetres || Math.Abs(Bot.Position.y - staging.y) > WalkPolicy.StagingMatchVertical)) return;
             JoinPortal();
-            AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex);
+            AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (input.EntryDenied || !takeover) return;
-            AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
+            AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
             input.CrossingDenied = crossing != AdmissionResult.Granted;
         }
 
@@ -77,17 +78,38 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC172b3: the body's planar distance to the staging point for the line (PortalAdmissionPolicy.Ahead: closer first).</summary>
         private float ToStaging() => BotMoverAdapter.TryPosition(Bot, out Vector3 p) ? Planar(p, staging) : float.NaN;
 
+        /// <summary>
+        /// RC172c5: the line this bot asks in for its current link (the shared line of a same-place link), found once per
+        /// link - also after a stale holder was dropped from the line, the bot comes back to the shared line.
+        /// </summary>
+        private int Line
+        {
+            get
+            {
+                if (lineFor != EdgeId)
+                {
+                    lineFor = EdgeId;
+                    int found = PrivateLinkPublisher.AdmissionLine(edge);
+                    lineId = found >= 0 ? found : EdgeId;
+                }
+                return lineId;
+            }
+        }
+        private int lineFor = int.MinValue, lineId = -1;
+
         private void JoinPortal()
         {
             if (portalEdge == EdgeId) return;
-            if (portalEdge >= 0) PortalAdmission.Leave(portalEdge, Id, "otherLink");
-            portalEdge = EdgeId; portalStaging = staging; portalSettle = settle; portalLeaveBy = float.MaxValue;
+            int line = Line;                                                    // RC172c5
+            if (line != EdgeId) AgentHost.SharedLineJoins++;
+            if (portalEdge >= 0 && portalLine != line) PortalAdmission.Leave(portalLine, Id, "otherLink");   // RC172c5: the same line keeps its place
+            portalEdge = EdgeId; portalLine = line; portalStaging = staging; portalSettle = settle; portalLeaveBy = float.MaxValue;
         }
 
         private void LeavePortal(string reason)
         {
             if (portalEdge < 0) return;
-            PortalAdmission.Leave(portalEdge, Id, reason);
+            PortalAdmission.Leave(portalLine, Id, reason);
             portalEdge = -1;
         }
 
@@ -95,7 +117,7 @@ namespace BotTraversal.CoreV2.Agent
         private void TickPortal(float now)
         {
             if (portalEdge < 0) return;
-            if (!PortalAdmission.Holds(portalEdge, Id)) { portalEdge = -1; return; }
+            if (!PortalAdmission.Holds(portalLine, Id)) { portalEdge = -1; return; }
             bool current = portalEdge == EdgeId;
             if (current && (State == AgentState.Execute || State == AgentState.Tracking || State == AgentState.Queue || State == AgentState.Approach)) return; // reported by those states
             if (!current && now > portalLeaveBy) { LeavePortal("holdExpired"); return; }
@@ -112,8 +134,8 @@ namespace BotTraversal.CoreV2.Agent
             bool inside = WaitSpotPolicy.InsideLane(K(p), K(portalStaging), K(portalSettle));
             PortalZone zone = PortalAdmissionPolicy.BodyZone(inside, past);
             if (current && State == AgentState.Recover) { zone = PortalZone.Crossing; along = 0f; inside = true; }
-            PortalAdmission.ReportZone(portalEdge, Id, zone, PortalAdmissionPolicy.ClearancePast(inside, past), along, now);
-            if (!PortalAdmission.Holds(portalEdge, Id))
+            PortalAdmission.ReportZone(portalLine, Id, zone, PortalAdmissionPolicy.ClearancePast(inside, past), along, now);
+            if (!PortalAdmission.Holds(portalLine, Id))
             {
                 AgentHost.LinesCleared++;
                 portalEdge = -1;
@@ -147,7 +169,7 @@ namespace BotTraversal.CoreV2.Agent
             Runtime.WriteDiagnosticsV2Event("v2.agent.queue", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, index = queueIndex,
-                holders = PortalAdmission.HolderCount(EdgeId), distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2)
+                line = Line, holders = PortalAdmission.HolderCount(Line), distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2)
             });
             Enter(AgentState.Queue, now, Planar(Bot.Position, staging));
         }
@@ -161,12 +183,12 @@ namespace BotTraversal.CoreV2.Agent
             if (input.PathChanged) return;
             // RC169b: the hard limit grows with the place in line at entry (the fourth waits for three crossings).
             input.QueueExtraSeconds = AgentStateMachine.QueueExtraFor(queueEntryIndex);
-            AdmissionResult entry = PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex);
+            AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
             if (queueIndex < queueBestIndex) { queueBestIndex = queueIndex; queueProgressAt = now; }
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (!input.EntryDenied)
             {
-                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
+                AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
                 if (crossing == AdmissionResult.WaitForExitClear) queueProgressAt = now;   // the line moves: someone is crossing
             }
@@ -182,8 +204,11 @@ namespace BotTraversal.CoreV2.Agent
             {
                 spotIndex = queueIndex;
                 float mine = Planar(p, staging);
+                // RC172c5: never in its own link's run-in (the crossing bot runs in there)
+                bool ownRunIn = WaitSpotPolicy.InOwnRunIn(K(p), K(staging), K(settle));
+                if (ownRunIn) AgentHost.WaitsOutOfRunIn++;
                 // RC172b3: WaitSpotPolicy.WaitInPlace - the first in line waits where it is (lanes too), a later one when it is clear
-                if (WaitSpotPolicy.WaitInPlace(queueIndex, mine, queueIndex > 0 && WaitSpotPlanner.IsInsideAnyPortalLane(p)))
+                if (WaitSpotPolicy.WaitInPlace(queueIndex, mine, queueIndex > 0 && WaitSpotPlanner.IsInsideAnyPortalLane(p), ownRunIn))
                 {
                     if (!waitArrived || waitSpot.HasValue) AgentHost.WaitsInPlace++;
                     waitSpot = null; waitArrived = true;        // already where it may wait: no walk back
@@ -191,7 +216,7 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), out Vector3 spot, out string source, out string refused))
                 {
-                    if (!waitSpot.HasValue && !waitArrived || Planar(spot, staging) < mine - 0.3f)
+                    if (!waitSpot.HasValue && !waitArrived || ownRunIn || Planar(spot, staging) < mine - 0.3f)   // RC172c5: out of the run-in
                     {
                         waitSpot = spot; waitArrived = false; waitSource = source;
                         PlanRoute(p, spot);                                     // RC169g: along the NavMesh, not one straight line
@@ -199,7 +224,7 @@ namespace BotTraversal.CoreV2.Agent
                         Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new
                         {
                             edgeId = EdgeId, index = queueIndex, spot = V(spot), distance = Math.Round(Planar(p, spot), 2),
-                            source, refused, route = RouteInfo(p)
+                            source, refused, route = RouteInfo(p), ownRunIn   // RC172c5
                         });
                     }
                 }
@@ -286,10 +311,10 @@ namespace BotTraversal.CoreV2.Agent
             float arrive = arriveMetres > 0f ? arriveMetres : AgentStateMachine.ApproachArriveMetres;
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)
             {
-                AdmissionResult crossing = PortalAdmission.RequestCrossing(EdgeId, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);
+                AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
             }
-            else if (EdgeId >= 0) PortalAdmission.RequestEntry(EdgeId, Id, now, ToStaging(), out queueIndex); // stay in line
+            else if (EdgeId >= 0) PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex); // stay in line
             if (to.sqrMagnitude > 1e-4f)
             {
                 MotionDriver.Move(lease, to);

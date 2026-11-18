@@ -55,6 +55,26 @@ namespace BotTraversal.CoreV2.Crowd
         /// <summary>RC172c3: how far along the one crossing must be before the next may cross (0: not before it cleared).</summary>
         internal static float FollowAlong(EdgeClass c, bool climb) => c == EdgeClass.VaultClimb && !climb ? VaultFollowAlongMetres : 0f;
 
+        // RC172c5: links at the same place share one line
+        internal const float ShareStagingMetres = 1.2f;
+        internal const float ShareSettleMetres = 1.5f;
+        internal const float ShareVerticalMetres = 0.5f;
+
+        /// <summary>
+        /// RC172c5 (raid 20261118-115843, van roof): Jump #20 and Climb #3 start 0.16 m apart (staging 0.88 m, settle 0.49 m
+        /// apart) - one passage published twice. Each had its own line, so a bot on each was admitted at once, both run-ins
+        /// stalled against each other and one bot was teleported. Two links whose staging points and settle points are both
+        /// this close (planar, and level within ShareVerticalMetres) share one admission line.
+        /// </summary>
+        internal static bool SharesLine(V3 stagingA, V3 settleA, V3 stagingB, V3 settleB)
+            => Close(stagingA, stagingB, ShareStagingMetres) && Close(settleA, settleB, ShareSettleMetres);
+
+        private static bool Close(V3 a, V3 b, float planarMetres)
+        {
+            float dx = a.X - b.X, dz = a.Z - b.Z;
+            return dx * dx + dz * dz <= planarMetres * planarMetres && Math.Abs(a.Y - b.Y) <= ShareVerticalMetres;
+        }
+
         internal static AdmissionResult Decide(in Input i, out int queueIndex)
         {
             queueIndex = QueueIndex(i.Occupants, i.RequesterId);
@@ -330,6 +350,30 @@ namespace BotTraversal.CoreV2.Crowd
         internal const float LaneHalfWidth = 0.8f;
         internal const float ArriveMetres = 0.5f;
         internal const float WaitInPlaceMetres = 2.5f;      // RC172b3 (was AgentCrowd's): the first in line waits where it stands
+
+        internal const float RunInPastStagingMetres = 0.3f;   // RC172c5
+
+        /// <summary>
+        /// RC172c5 (raid 20261118-115843, van roof Climb #3): the first in line waited in place 1.31 m past the staging point,
+        /// 0.04 m off the axis - where the crossing bot runs in. Its run-in stalled twice (blocked) and the waiting bot timed
+        /// out (13 s lost). A body in its own link's corridor (past the staging point by RunInPastStagingMetres, before the
+        /// settle point, within LaneHalfWidth of the axis) does not wait there: it walks to its wait spot.
+        /// </summary>
+        internal static bool InOwnRunIn(V3 p, V3 staging, V3 settle)
+        {
+            float dx = settle.X - staging.X, dz = settle.Z - staging.Z;
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (!(len >= 1e-3f)) return false;
+            float ux = dx / len, uz = dz / len;
+            float rx = p.X - staging.X, rz = p.Z - staging.Z;
+            float along = rx * ux + rz * uz, lateral = Math.Abs(rx * -uz + rz * ux);
+            if (Math.Abs(p.Y - staging.Y) > 2.5f && Math.Abs(p.Y - settle.Y) > 2.5f) return false;
+            return along > RunInPastStagingMetres && along < len && lateral <= LaneHalfWidth;
+        }
+
+        /// <summary>RC172c5: WaitInPlace, never inside the bot's own link's run-in (<see cref="InOwnRunIn"/>).</summary>
+        internal static bool WaitInPlace(int queueIndex, float distanceToStaging, bool insideLane, bool inOwnRunIn)
+            => !inOwnRunIn && WaitInPlace(queueIndex, distanceToStaging, insideLane);
 
         /// <summary>
         /// RC172b3: wait where the body stands instead of walking to a wait spot. The first in line within WaitInPlaceMetres

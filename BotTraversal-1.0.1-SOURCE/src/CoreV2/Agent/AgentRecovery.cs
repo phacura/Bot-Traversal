@@ -227,6 +227,7 @@ namespace BotTraversal.CoreV2.Agent
                 case RecoveryStep.Teleport:
                 {
                     bool moved = TeleportToNearerEnd(out Vector3 to);
+                    LastTeleportAt = now;   // RC172c5
                     AgentHost.Teleports++;
                     Runtime.WriteDiagnosticsV2Event("v2.agent.teleport", Bot, new { edgeId = EdgeId, moved, to = moved ? V(to) : null });
                     Detour("teleport:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.Teleport));

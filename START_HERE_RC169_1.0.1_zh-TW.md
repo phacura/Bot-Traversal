@@ -1,6 +1,63 @@
-# Bot Traversal 1.0.1 / RC172c4：走向起跑點不再衝過頭、等候時面向 link（含 RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC172c5：同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候（含 RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c4 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c5 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC172c5：同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候（分析 `20261118-115843-626-Interchange-g2`）
+
+**RC172c4 有效的部分**
+- Approach／走去等候點時關掉 Sprint：57 次 crossing 中有 8 次在路上關過 Sprint（摘要累計 527 次關閉）。
+- Vault／Climb 開始時還在 Sprint：26 次中只剩 1 次（上次 3 次）。
+- 等候後起跑的朝向：中位數 17.1°（上次 91° 那種情況不再出現），超過 30° 的 17 次中有 7 次。
+- RC172c3 維持：拿掉身後的點 6 次、unsteady 落地 0、Vault 等候中位數 0 秒。
+
+**這次看到的問題與原因**
+- **車頂兩個 link 同時放行，最後傳送（244～249 秒）：**
+  - 箱型車車頂的 Jump #20 和 Climb #3 其實是同一個通道（起點相距 0.16 m、準備點 0.88 m、落點 0.49 m），只是被發布成兩個 link。
+  - 每個 link 各有自己的隊伍：Ghost 走 #20、Chris_Redfield 走 #3，兩隻同時被放行，在同一個位置互相卡住（兩邊都 approachStalled）。
+  - 仲裁器把 Ghost 傳送到車頂；傳送讓身體「從 #3 的起點跑到終點」，物理掃描把它當成 #3 的 physical leak，又做了一次 rescue。
+- **第一個等候的隊友站在別人的起跑線上（302～321 秒）：**
+  - Chris 在 #3 隊伍排第一，原地等候；但它站的位置在準備點往前 1.31 m、偏離中線 0.04 m，正好是正在爬的那隻要助跑的地方。
+  - Ghost 的助跑兩次 runInStalled（被擋住），Chris 最後 queueTimeout，損失約 13 秒。
+  - RC172b3 讓「第一個」可以原地等（避免走回 3～4 m），但沒有排除站在自己 link 通道裡面的情況。
+- 同樣的情況也出現在車頂往下的 DropDown #17 和 #5（準備點 0.42 m、落點 1.42 m）：Ghost 正在跳 #17 時 Chris 被放行到 #5。
+- 還沒處理（下一輪看）：#21 Vault 一次最大朝向誤差 179°、412.9 秒後退 1.33 m；#1000026 Climb 後退 0.63 m；363～375 秒 Chris 的 wrongDirection。
+
+**這版做了什麼**（決策都在 pure policy；`FollowerTraversalTestRuntime` 沒有功能邏輯）
+- **同一個位置的 link 共用一條隊伍**（`PortalAdmissionPolicy.SharesLine`）：
+  - 兩個 link 的準備點相距 1.2 m 以內、落點相距 1.5 m 以內、高度差都在 0.5 m 以內，就是同一個通道。
+  - 隊伍編號用這組 link 裡最小的 id（`PrivateLinkPublisher.AdmissionLine`）；排隊、放行、回報位置、離開都走這條隊伍。
+  - 同一條隊伍裡換成另一個 link（例如從 #20 換到 #3）不會失去原本的位置。
+  - 方向相反、在旁邊 1.3 m、不同高度的 link 照舊各自排隊。
+- **不在自己 link 的通道裡原地等候**（`WaitSpotPolicy.InOwnRunIn`）：
+  - 身體在準備點往前 0.3 m 到落點之間、離中線 0.8 m 以內：不原地等，走去準備點後面的等候點（即使要往回走）。
+  - 其他情況照 RC172b3 的規則（第一個在 2.5 m 內原地等）。
+- **傳送不算 leak**：Core v2 自己的傳送之後 2 秒內，物理掃描不把「從起點到終點」算成 leak（`LastTeleportAt`）。
+- **紀錄：**
+  - `v2.agent.queue` 新增 `line`；`v2.agent.waitSpot` 新增 `ownRunIn`。
+  - 摘要 `admission` 新增 `sharedLineJoins`、`waitsOutOfRunIn`、`teleportScansExempt`。
+- **分析報告：**
+  - 新增 RC172c5 一節：共用隊伍的次數、同位置 link 在別隻還在穿越時被放行的次數（這次 2 次）、移出通道的等候、runInStalled／queueTimeout、傳送後 5 秒內的 leak（這次 1 次）。
+  - 修正 RC172c4 一節的 `approachSprintReleases` 摘要欄（它在 `continuity` 裡，之前印出 None）。
+
+**離線驗證**
+- RC169 QA 新增第 45 節，共 1197 項全過，涵蓋：
+  - 車頂 #20／#3 實際座標共用隊伍（兩個方向）；旁邊 1.3 m、落點 1.6 m、高 0.6 m、另一層、反方向都不共用；
+  - 用 `PortalAdmission` 模擬：分開的隊伍兩隻同時放行，共用隊伍只放行一隻；
+  - Chris 在 #3 通道 1.31 m 處：不原地等；通道邊界（0.3 m、落點、0.8 m 側邊、高度、NaN）；第一個等候點不在通道內；
+  - 程式位置（所有排隊／放行／回報都走隊伍編號、傳送後掃描豁免、摘要欄位）、版本字串、`FollowerTraversalTestRuntime` 沒有功能邏輯。
+- RC168 QA 256 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5059 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：版本字串 RC172c4 → RC172c5（RC169 十項、Test-Ingress 兩項）；排隊／放行／回報的呼叫字串 `EdgeId`／`portalEdge` → `Line`／`portalLine`，以及原地等候的呼叫多了 `ownRunIn`（RC169 四項）。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC172c5-SPT416`。
+2. 和上次一樣，帶 2 隻 PIT 隊友進 Interchange，**重點走箱型車車頂**（上去、下來各幾次），也走箱子鏈和圍欄 Vault。盡量不用傳送與 F4。
+3. 驗收（分析報告 RC172c5 一節）：
+   - 同位置 link 在別隻還在穿越時被放行：0；
+   - 傳送後 5 秒內的 leak：0；
+   - runInStalled、queueTimeout：0（或明顯少於這次的 1／1）；
+   - RC172c4 一節維持（Vault／Climb 開始時在 Sprint 0～1、approachStalled 與傳送 0）。
+   - 肉眼：兩隻隊友到車子時一隻先爬、另一隻在後面等，不會兩隻擠在同一個位置；等候的那隻不會站在正在爬的那隻前面。
 
 ## RC172c4：走向起跑點不再衝過頭、等候時面向 link（分析 `20261118-111031-250-Interchange-g2`）
 

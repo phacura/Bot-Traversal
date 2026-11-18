@@ -205,6 +205,23 @@ namespace BotTraversal.CoreV2.Topology
             }
         }
 
+        /// <summary>
+        /// RC172c5: the admission line of a link: the lowest id among the published links at the same staging and settle
+        /// points (Crowd.PortalAdmissionPolicy.SharesLine), else its own id.
+        /// </summary>
+        internal static int AdmissionLine(TraversalEdge e)
+        {
+            if (e == null) return -1;
+            int line = e.Id;
+            foreach (var p in Links.Values)
+            {
+                var o = p.Edge;
+                if (o == null || o.Id >= line) continue;
+                if (global::BotTraversal.CoreV2.Crowd.PortalAdmissionPolicy.SharesLine(e.StagingIn, e.SettleOut, o.StagingIn, o.SettleOut)) line = o.Id;
+            }
+            return line;
+        }
+
         /// <summary>Published link ids whose start is near the point (1 m).</summary>
         internal static void NearStarts(Vector3 point, List<int> into) => Near(StartCells, point, true, into);
         internal static void NearEnds(Vector3 point, List<int> into) => Near(EndCells, point, false, into);

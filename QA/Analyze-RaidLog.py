@@ -267,6 +267,7 @@ def analyze(parts, source):
     rc172c2_section(events, w, out)  # RC172c2: facing over the box / car roof, approaches facing the link, place keys
     rc172c3_section(events, w, out)  # RC172c3: lane back past points dropped, roof landings resting, Vault follow
     rc172c4_section(events, w, out)  # RC172c4: Approach sprint released, the wait looks along the link
+    rc172c5_section(events, w, out)  # RC172c5: same-place links share a line, no wait in the own run-in, teleport not a leak
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2327,12 +2328,81 @@ def rc172c4_section(events, w, out):
     no_state = [p for p in fails if p.get('reason') == 'vaultNoState']
     w('')
     w('## RC172c4 Approach sprint, wait facing')
-    w('- Crossings after a walk that released sprint %d of %d (summary approachSprintReleases %s)' % (len(released), len(cross), agent_sum.get('approachSprintReleases')))
+    # RC172c5: the summary counts it under continuity (the top-level read printed None)
+    sprint_sum = (agent_sum.get('continuity') or {}).get('approachSprintReleases', agent_sum.get('approachSprintReleases'))
+    w('- Crossings after a walk that released sprint %d of %d (summary approachSprintReleases %s)' % (len(released), len(cross), sprint_sum))
     w('- Vault / Climb crossings that began sprinting %d of %d (target 0); vaultNoState %d' % (len(vc_sprint), len(vc), len(no_state)))
     w('- Vault / Climb crossing-start heading after a wait: median %s, over 30 degrees %d of %d' % (med(heads), len(big), len(heads)))
     w('- approachStalled %d, agent teleports %d (target 0)' % (len(stalled), tele))
     out['rc172c4'] = {'sprintReleasedCrossings': len(released), 'vcSprinting': len(vc_sprint), 'vaultNoState': len(no_state),
                       'startHeadingMedian': med(heads), 'startHeadingOver30': len(big), 'approachStalled': len(stalled), 'teleports': tele}
+    w('')
+
+
+def _shares_line(a_st, a_se, b_st, b_se):
+    """RC172c5: PortalAdmissionPolicy.SharesLine (staging 1.2 m, settle 1.5 m, level 0.5 m)."""
+    def close(a, b, m):
+        try:
+            return (a['x'] - b['x']) ** 2 + (a['z'] - b['z']) ** 2 <= m * m and abs(a['y'] - b['y']) <= 0.5
+        except (TypeError, KeyError):
+            return False
+    return close(a_st, b_st, 1.2) and close(a_se, b_se, 1.5)
+
+
+def rc172c5_section(events, w, out):
+    """RC172c5 (raid 20261118-115843, van roof): Jump #20 and Climb #3 are one passage; on two lines two bots were admitted
+    at once, stalled, one was teleported and the scan called the teleport a physical leak. The first in line for #3 waited
+    1.31 m inside its run-in and blocked the crossing bot (runInStalled twice, queueTimeout). Acceptance: no bot starts a
+    same-place link while another bot is still crossing its twin, no wait in place inside the own run-in, no leak within 5 s after
+    that bot's agent teleport."""
+    agent_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary'), {})
+    adm = agent_sum.get('admission') or {}
+    if 'sharedLineJoins' not in adm:
+        return
+    # link crossings only (a trail's PhysicalCorridor steps are lanes, not lines); the first one is still crossing
+    # until its bot's next v2.agent.result (else 3 s)
+    # (an admission to the approach counts as a start too: raid 20261118-115843 Chris was admitted to #3 while Ghost crossed #20)
+    geo = {}
+    for e in events:
+        q = e.get('payload') or {}
+        if isinstance(q, dict) and q.get('edgeId') is not None and q.get('staging') and q.get('settle'):
+            geo.setdefault(q.get('edgeId'), {'staging': q.get('staging'), 'settle': q.get('settle')})
+    cross = [(e.get('raidTime') or 0, _bot_id(e), dict(geo.get((e.get('payload') or {}).get('edgeId')) or {}, edgeId=(e.get('payload') or {}).get('edgeId')))
+             for e in events if e.get('eventType') in ('v2.agent.crossing', 'v2.agent.admitted') and (e.get('payload') or {}).get('kind') != 'PhysicalCorridor']
+    results = [(e.get('raidTime') or 0, _bot_id(e)) for e in events if e.get('eventType') == 'v2.agent.result']
+    clash = []
+    for i, (t1, b1, p1) in enumerate(cross):
+        end1 = next((t for t, b in results if b == b1 and t >= t1), t1 + 3)
+        for t2, b2, p2 in cross[i + 1:]:
+            if t2 >= end1:
+                break
+            if b1 == b2 or p1.get('edgeId') == p2.get('edgeId'):
+                continue
+            if _shares_line(p1.get('staging'), p1.get('settle'), p2.get('staging'), p2.get('settle')):
+                clash.append((round(t1, 1), p1.get('edgeId'), round(t2, 1), p2.get('edgeId')))
+    queues = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.queue']
+    shared_q = [p for p in queues if p.get('line') is not None and p.get('line') != p.get('edgeId')]
+    spots = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.waitSpot']
+    out_of_run_in = [p for p in spots if p.get('ownRunIn')]
+    fails = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.failure']
+    run_in_stalled = sum(1 for f in fails if str((f.get('vault') or {}).get('entryBlock') or '').startswith('runInStalled'))
+    queue_timeouts = sum(1 for f in fails if f.get('reason') == 'queueTimeout')
+    tele = [(e.get('raidTime') or 0, _bot_id(e)) for e in events if e.get('eventType') == 'v2.agent.teleport']
+    leaks = [(e.get('raidTime') or 0, _bot_id(e), (e.get('payload') or {}).get('edgeId')) for e in events if e.get('eventType') == 'link.leak']
+    after_tele = [(round(t, 1), eid) for t, b, eid in leaks if any(b == tb and 0 <= t - tt <= 5 for tt, tb in tele)]
+    w('')
+    w('## RC172c5 Same-place lines, run-in waits, teleport leaks')
+    w('- Joins of a shared line %s (queue events on a shared line %d)' % (adm.get('sharedLineJoins'), len(shared_q)))
+    w('- Same-place links started by a second bot while the first was crossing %d%s' % (len(clash), ' **(acceptance: 0)**' if clash else ''))
+    for c in clash[:6]:
+        w('  - %.1f s #%s and %.1f s #%s' % c)
+    w('- Waits moved out of the own run-in %s (wait spot events %d); runInStalled %d, queueTimeout %d' % (
+        adm.get('waitsOutOfRunIn'), len(out_of_run_in), run_in_stalled, queue_timeouts))
+    w("- Leaks within 5 s after the same bot agent's teleport %d%s; teleport scans exempt %s" % (
+        len(after_tele), ' **(acceptance: 0)**' if after_tele else '', adm.get('teleportScansExempt')))
+    out['rc172c5'] = {'sharedLineJoins': adm.get('sharedLineJoins'), 'sameLineClashes': len(clash), 'waitsOutOfRunIn': adm.get('waitsOutOfRunIn'),
+                      'runInStalled': run_in_stalled, 'queueTimeouts': queue_timeouts, 'leaksAfterTeleport': len(after_tele),
+                      'teleportScansExempt': adm.get('teleportScansExempt')}
     w('')
 
 

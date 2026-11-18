@@ -47,6 +47,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int WaitsInPlace, LaneResumes, PostureRegates, StagingUnreachable, PlannedNearAdmissions, RunInApproaches;   // RC172b3
         internal static int ApproachesFacingLink;   // RC172c2
         internal static int ApproachSprintReleases;   // RC172c4: an Approach / wait-spot walk that turned sprint off
+        internal static int SharedLineJoins, WaitsOutOfRunIn, TeleportScansExempt;   // RC172c5
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -169,7 +170,11 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (bot == null || Agents.Count == 0 || !Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a)) return false;
             if (a.State != AgentState.Idle && a.State != AgentState.Tracking) return true;
-            return a.LastCrossedAt >= since - DroveGraceSeconds;
+            if (a.LastCrossedAt >= since - DroveGraceSeconds) return true;
+            // RC172c5 (raid 20261118-115843): the arbiter teleported a follower to a settle point; the body passing from a
+            // start to an end of a link was the teleport, not a leak (it counted a "physical" leak and a rescue)
+            if (a.LastTeleportAt >= since - DroveGraceSeconds) { TeleportScansExempt++; return true; }
+            return false;
         }
 
         private static readonly List<KeyValuePair<string, string>> PendingEnds = new List<KeyValuePair<string, string>>();
@@ -449,6 +454,7 @@ namespace BotTraversal.CoreV2.Agent
             WaitsInPlace = LaneResumes = PostureRegates = StagingUnreachable = PlannedNearAdmissions = RunInApproaches = 0;   // RC172b3
             ApproachesFacingLink = 0;   // RC172c2
             ApproachSprintReleases = 0;   // RC172c4
+            SharedLineJoins = WaitsOutOfRunIn = TeleportScansExempt = 0;   // RC172c5
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -516,7 +522,7 @@ namespace BotTraversal.CoreV2.Agent
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
                                   queuePathChanged = QueuePathChanged,
-                                  waitStops = WaitStops, waitsInPlace = WaitsInPlace, cleared = LinesCleared, dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
+                                  waitStops = WaitStops, waitsInPlace = WaitsInPlace, sharedLineJoins = SharedLineJoins, waitsOutOfRunIn = WaitsOutOfRunIn, teleportScansExempt = TeleportScansExempt, cleared = LinesCleared,   /* RC172c5 */ dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
                                   // RC169g: where wait spots came from, spots refused as a detour, and how Queue / Approach walked
                                   waitSpotsArrival = WaitSpotPlanner.FromArrival, waitSpotsAxis = WaitSpotPlanner.FromAxis, waitSpotsUnreachable = WaitSpotPlanner.Unreachable,
                                   routesNavMesh = RoutesNavMesh, routesStraight = RoutesStraight }
@@ -598,6 +604,7 @@ namespace BotTraversal.CoreV2.Agent
         internal readonly float[] CooldownUntil = new float[LinkRules.CooldownSlots];   // RC171h: + the crouch Walk links
         internal int LastCrossedEdge = -1;
         internal float LastCrossedAt = -100f;
+        internal float LastTeleportAt = -100f;   // RC172c5: the physical scan does not read a teleport as a leak
 
         // the crossing
         internal int EdgeId = -1;
@@ -848,7 +855,7 @@ namespace BotTraversal.CoreV2.Agent
                         MotionDriver.Face(lease, face);
                         TurnFacing(face, preciseFacing, now);   // RC170c: the body turns even where the steering is someone else's
                     }
-                    if (EdgeId >= 0) PortalAdmission.ReportZone(EdgeId, Id, PortalZone.Crossing, -Length, Along, now);
+                    if (EdgeId >= 0) PortalAdmission.ReportZone(Line, Id, PortalZone.Crossing, -Length, Along, now);   // RC172c5: the shared line
                     break;
                 }
                 case AgentState.Exit:
