@@ -270,6 +270,7 @@ def analyze(parts, source):
     rc172c5_section(events, w, out)  # RC172c5: same-place links share a line, no wait in the own run-in, teleport not a leak
     rc172c6_section(events, w, out)  # RC172c6: a grant still walking in goes to the closer waiting bot
     rc173_section(events, w, out)  # RC173: general bots (AllNonPit), SAIN / ORBIT hooks, a waiter out of another lead-in lane
+    rc173b_section(events, w, out)  # RC173b: ORBIT's own routes over the links, v2.general.summary, crouch for general bots
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2517,6 +2518,62 @@ def rc173_section(events, w, out):
     out['rc173'] = {'driversReady': (hooks or {}).get('driversReady'), 'eligiblePeak': gen.get('peak'), 'ownPathScopes': gen.get('ownPathScopes'),
                     'generalLeaks': len(gen_leaks), 'raidWideLeaks': len(raid_off), 'stranded': len(stranded),
                     'waitsOutOfOtherLane': adm.get('waitsOutOfOtherLane'), 'waitSprintReleases': adm.get('waitSprintReleases')}
+    w('')
+
+def rc173b_section(events, w, out):
+    """RC173b: raid 20261118-201457 (Customs, 07 = AllNonPit) - 88 links live, no general bot ever crossed: ORBIT plans its
+    own routes (a queued path job, NavMesh.CalculatePath later) and steers the bots itself, never through GoToPoint. Now the
+    job a general bot's schedule queued gets that bot's link areas, the agent reads ORBIT's route and hands back by moving
+    ORBIT's corner past the link. v2.general.summary (every 60 s under AllNonPit) shows who drove the general bots and
+    whether their routes saw links; the agent summary is written under AllNonPit even with no crossing. Acceptance: ORBIT
+    route hook found, jobs given links > 0 when general bots walk near links, takeovers / crossings by general bots, no
+    disableAllLinksForRaid, general crossings on crouch links walked crouched."""
+    sums = [e for e in events if e.get('eventType') == 'v2.general.summary']
+    hooks = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.adapter.hooks']
+    agent_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary'), {})
+    if not sums and not any('route' in (h.get('orbit') or {}) for h in hooks) and 'orbitRouteTakeovers' not in agent_sum:
+        return
+    w('')
+    w('## RC173b General bots on ORBIT routes')
+    h = next((x for x in hooks if x.get('when') == 'raidStart'), hooks[-1] if hooks else None)
+    if h is not None:
+        o = h.get('orbit') or {}
+        w('- Hooks at %s: ORBIT %s (pause %s, route %s), SAIN %s; general bots ready %s' % (
+            h.get('when'), o.get('status'), o.get('move'), o.get('route'), (h.get('sain') or {}).get('status'), h.get('driversReady')))
+        if o.get('installed') and not o.get('route'):
+            w('  - **ORBIT route hook not found: ORBIT-driven general bots plan on the plain NavMesh (no link)**')
+    last = (sums[-1].get('payload') or {}) if sums else {}
+    g = last.get('general') or agent_sum.get('general') or {}
+    orr = last.get('orbitRoutes') or (agent_sum.get('moverAdapters') or {}).get('orbitRoutes') or {}
+    if sums:
+        w('- v2.general.summary lines %d (every 60 s)' % len(sums))
+        for e in sums[-6:]:
+            q = e.get('payload') or {}
+            d = q.get('drivers') or {}
+            gg = q.get('general') or {}
+            w('  - %.0f s: eligible %s, drivers ORBIT route %s / BotMover %s / other %s, in combat %s, links visible %s; ORBIT jobs given links %s, takeovers %s, crossed %s' % (
+                e.get('raidTime') or 0, gg.get('eligible'), d.get('orbitRoute'), d.get('botMover'), d.get('other'), q.get('inCombat'),
+                q.get('linksVisibleNow'), (q.get('orbitRoutes') or {}).get('jobsGivenLinks'), gg.get('takeovers'), gg.get('crossed')))
+    else:
+        w('- v2.general.summary: none (07 was not AllNonPit, or the raid was under 60 s)')
+    if g:
+        w('- General agents: links found on a route %s, crossings started %s, crossed %s, failed %s; own GoToPoint / ORBIT job scopes %s' % (
+            g.get('takeovers'), g.get('started'), g.get('crossed'), g.get('failed'), g.get('ownPathScopes')))
+    if orr:
+        w('- ORBIT routes: schedule hooks %s, route state %s, bots seen %s; jobs recorded %s, matched %s, given links %s, expired %s' % (
+            orr.get('scheduleHooks'), orr.get('routeState'), orr.get('orbitDriven'), orr.get('jobsRecorded'), orr.get('jobsMatched'),
+            orr.get('jobsGivenLinks'), orr.get('jobsExpired')))
+        w('- Hand-back on ORBIT routes: corner advanced %s, misses %s, re-plans left to ORBIT %s; takeovers on ORBIT routes %s' % (
+            orr.get('cornerAdvances'), orr.get('cornerAdvanceMisses'), orr.get('reissuesLeftToOrbit'), agent_sum.get('orbitRouteTakeovers')))
+        if orr.get('routeState') == 'missing':
+            w('  - **ORBIT route state not found by shape (no Vector3[] + ...Corner field): agents cannot read ORBIT routes**')
+    post = agent_sum.get('posture') or {}
+    if post:
+        w('- Crouch (all agents, general bots included since RC173b): holds %s, crossed crouched %s, lost %s, crouch links hidden %s, pose bypasses %s' % (
+            post.get('holds'), post.get('crossed'), post.get('lost'), post.get('crouchHidden'), post.get('bypasses')))
+    out['rc173b'] = {'summaries': len(sums), 'jobsGivenLinks': orr.get('jobsGivenLinks'), 'takeovers': g.get('takeovers'),
+                     'generalCrossed': g.get('crossed'), 'generalFailed': g.get('failed'), 'orbitRouteTakeovers': agent_sum.get('orbitRouteTakeovers'),
+                     'cornerAdvances': orr.get('cornerAdvances')}
     w('')
 
 def _bot_id(e):

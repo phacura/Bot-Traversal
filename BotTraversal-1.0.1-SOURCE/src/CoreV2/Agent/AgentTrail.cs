@@ -33,7 +33,7 @@ namespace BotTraversal.CoreV2.Agent
             plannedEdge = null;   // RC172a2: the last step was reported when it ended; ClearCrossing must not fail the new one ("cleared", 693.7 s)
             ClearCrossing();
             EdgeId = e.Id; edge = e; edgeClass = e.Class; plannedEdge = e;
-            if (BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out _))
+            if (AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out _))   // RC173b
             {
                 path = p; pathCorners = corners;
                 startIndex = corners != null ? corners.Length - 1 : -1;

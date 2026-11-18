@@ -6,6 +6,8 @@ using UnityEngine;
 using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
+using BotTraversal.CoreV2.Topology;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -55,6 +57,9 @@ namespace BotTraversal.CoreV2.Host
 
         internal static bool IdleDue(float now, float lastIdleTickAt) => now - lastIdleTickAt >= IdleTickSeconds;
 
+        /// <summary>RC173b: v2.general.summary this often under AllNonPit (crossings or not).</summary>
+        internal const float SummarySeconds = 60f;
+
         internal static bool NearQuarantine(float dx, float dz) => dx * dx + dz * dz <= QuarantineRadiusMetres * QuarantineRadiusMetres;
     }
 
@@ -77,6 +82,9 @@ namespace BotTraversal.CoreV2.Host
         private static float nextRefreshAt;
 
         internal static int Peak, PathScopes, Leaks, Stranded, Refreshes, IdleTicksSkipped, QuarantineRefusals;
+        /// <summary>RC173b: the general agents' own outcomes (links found on a route, crossings started / done / failed).</summary>
+        internal static int Takeovers, AgentsStarted, AgentsCrossed, AgentsFailed;
+        private static float nextSummaryAt;
 
         internal static bool On => CoreSelector.Scope == CoreScope.AllNonPit;
         internal static bool Any => Eligible.Count > 0;
@@ -93,6 +101,7 @@ namespace BotTraversal.CoreV2.Host
                 return;
             }
             float now = Time.time;
+            if (now >= nextSummaryAt) { bool first = nextSummaryAt == 0f; nextSummaryAt = now + GeneralBotPolicy.SummarySeconds; if (!first) WriteSummary(); }   // RC173b
             if (now < nextRefreshAt) return;
             nextRefreshAt = now + GeneralBotPolicy.RefreshSeconds;
             try { Refresh(world); }
@@ -193,7 +202,9 @@ namespace BotTraversal.CoreV2.Host
         {
             Eligible.Clear(); Seen.Clear(); Bots.Clear(); Scratch.Clear(); LeakCoolUntil.Clear(); Quarantined.Clear();
             nextRefreshAt = 0f;
+            nextSummaryAt = 0f;
             Peak = PathScopes = Leaks = Stranded = Refreshes = IdleTicksSkipped = QuarantineRefusals = 0;
+            Takeovers = AgentsStarted = AgentsCrossed = AgentsFailed = 0;   // RC173b
         }
 
         internal static object Summary() => new
@@ -201,7 +212,37 @@ namespace BotTraversal.CoreV2.Host
             on = On, eligible = Eligible.Count, peak = Peak, seen = Seen.Count, maxBots = GeneralBotPolicy.MaxBots,
             maxDistance = GeneralBotPolicy.MaxDistanceMetres, combatLinks = CombatLinks, driversReady = MoverAdapters.DriversReady,
             ownPathScopes = PathScopes, leaks = Leaks, stranded = Stranded, quarantined = Quarantined.Count,
-            quarantineRefusals = QuarantineRefusals, idleTicksSkipped = IdleTicksSkipped
+            quarantineRefusals = QuarantineRefusals, idleTicksSkipped = IdleTicksSkipped,
+            takeovers = Takeovers, started = AgentsStarted, crossed = AgentsCrossed, failed = AgentsFailed   // RC173b
         };
+
+        /// <summary>
+        /// RC173b: v2.general.summary every <see cref="GeneralBotPolicy.SummarySeconds"/> s under AllNonPit, crossings or not.
+        /// Raid 20261118-201457 (Customs) had no crossing, so nothing showed whether the general bots were picked, who drove
+        /// them, or whether their routes ever saw a link. The drivers are counted now: ORBIT's own route, BotMover moving,
+        /// or neither (SAIN's own movement, standing, fighting).
+        /// </summary>
+        private static void WriteSummary()
+        {
+            int orbit = 0, botMover = 0, other = 0, combat = 0, visible = 0;
+            foreach (BotOwner b in Bots)
+            {
+                if (b == null || b.IsDead) continue;
+                if (OrbitRoutes.Drives(b)) orbit++;
+                else if (b.Mover != null && b.Mover.IsMoving) botMover++;
+                else other++;
+                if (b.Memory != null && b.Memory.HaveEnemy) combat++;
+                if (Holds(b)) visible++;
+            }
+            Runtime.WriteDiagnosticsV2Event("v2.general.summary", null, new
+            {
+                general = Summary(),
+                drivers = new { orbitRoute = orbit, botMover, other },
+                inCombat = combat, linksVisibleNow = visible,
+                linksLive = NavQueryObserver.BtAreaMask != 0, orbitJobQueries = NavQueryObserver.OrbitJobQueries,
+                orbitRoutes = OrbitRoutes.Summary(), orbitRouteTakeovers = AgentHost.OrbitRouteTakeovers,
+                adapters = MoverAdapters.Summary()
+            });
+        }
     }
 }

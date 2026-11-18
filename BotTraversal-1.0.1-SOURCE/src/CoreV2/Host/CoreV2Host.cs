@@ -61,6 +61,7 @@ namespace BotTraversal.CoreV2.Host
             ResetShadowStats();
             AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0; FollowerLeaks = 0;   // RC172b2
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
+            global::BotTraversal.CoreV2.Routing.MoverAdapters.WriteHooksEvent("raidStart");   // RC173b: in this raid's file too
             LearningAudit.ResetRaid(mapId, Time.time);   // RC171d: audit the legacy records 3 s in (runs with Core v2 off too)
             agentsReported = false;
             edges = new List<TraversalEdge>();
@@ -319,7 +320,9 @@ namespace BotTraversal.CoreV2.Host
             });
             ReportEdges();   // RC169d
             Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
-                (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)" : " (Walk, Drop and Vault/Climb links visible to F12 test bots only)"));
+                (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)"
+                 : CoreSelector.Scope == CoreScope.AllNonPit ? " (visible to Core v2 PIT followers, F12 test bots and the general bots' own routes)"   // RC173b
+                 : " (visible to Core v2 PIT followers and F12 test bots only)"));
             float now = Time.time;
             nextShadowAt = now + ShadowInterval;
             nextShadowSummaryAt = now + ShadowSummaryInterval;

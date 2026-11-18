@@ -55,6 +55,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int QueuePathChanged;   // RC169b
         internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
         internal static int LookBacks;          // RC169c
+        internal static int OrbitRouteTakeovers;   // RC173b: crossings found on ORBIT's own route
         internal static int DoorOpens, DoorLocked, DoorTimeouts;   // RC169c
         internal static int DoorClosingWaits, DoorFaced, DoorFaceTimeouts, DoorInteractStates, LedgerForcedSkipped;   // RC170e
         internal static int DoorStillWaits, DoorMoverPauses;   // RC170h
@@ -95,7 +96,9 @@ namespace BotTraversal.CoreV2.Agent
                 general = true;
             }
             int cooling = CrouchOffAreas;   // RC171h
-            if (general) cooling |= 1 << LinkRules.AreaCrouch;   // RC173: SAIN / ORBIT pose writes not verified - no crouch links for general bots
+            // RC173b: general bots see the crouch links too (RC173 hid them): the pose guard refuses BotOwner / BotMover pose writes
+            // while BT holds the crouch, SAIN's movement and ORBIT's movement update are paused, and a lost pose hides crouch links
+            // for the raid (CrouchOffAreas). The user after raid 20261118-200545: crouch must work in the release build.
             if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a))
             {
                 if (a.FinishOnly) return 0;
@@ -473,6 +476,7 @@ namespace BotTraversal.CoreV2.Agent
             FinishedAfterReset = 0;
             MotionDriver.ResetRaid();
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
+            OrbitRouteTakeovers = 0;   // RC173b
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             WaitsInPlace = LaneResumes = PostureRegates = StagingUnreachable = PlannedNearAdmissions = RunInApproaches = 0;   // RC172b3
@@ -508,7 +512,8 @@ namespace BotTraversal.CoreV2.Agent
 
         private static void Summary()
         {
-            if (Started == 0 && Failed == 0 && Faults == 0 && AgentFaults == 0 && Queued == 0 && ArbiterDecisions == 0) return;
+            // RC173b: under AllNonPit always (raid 20261118-201457 had no crossing, so the general counters were never written)
+            if (!GeneralBots.On && Started == 0 && Failed == 0 && Faults == 0 && AgentFaults == 0 && Queued == 0 && ArbiterDecisions == 0) return;
             Runtime.WriteDiagnosticsV2Event("v2.agent.summary", null, new
             {
                 scope = CoreSelector.Scope.ToString(), agents = Agents.Count, started = Started, crossed = Crossed, failed = Failed,
@@ -528,6 +533,7 @@ namespace BotTraversal.CoreV2.Agent
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, landingsUngrounded = LandingsUngrounded, vaultFollowGrants = PortalAdmission.VaultFollowGrants, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
                 general = GeneralBots.Summary(), moverAdapters = MoverAdapters.Summary(),   // RC173
+                orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
                 // at the exit / crossings walked crouched) and the pose guard (restores of every hold, refusals by writer)
@@ -637,7 +643,7 @@ namespace BotTraversal.CoreV2.Agent
         internal int EdgeId = -1;
         private TraversalEdge edge;
         private EdgeClass edgeClass = EdgeClass.Walk;
-        private AbstractBotPath path;
+        private object path;   // RC173b: BotMover's AbstractBotPath, or ORBIT's movement state (AgentRoute)
         private Vector3[] pathCorners;
         private int startIndex = -1;
         private Vector3 staging, settle;
@@ -666,7 +672,7 @@ namespace BotTraversal.CoreV2.Agent
         private float groundedSince = -1f, nextScanAt;
         private float trackingStillSince = -1f;     // RC172b2: since when the Tracking body stands still (WalkPolicy.StoppedShort)
         private const float StillSpeed = 0.25f;
-        private AbstractBotPath lastScannedPath;
+        private object lastScannedPath;   // RC173b
         private int lastScannedIndex = -2;
         private Vector3[] lastScannedCorners;   // RC170d: BotMover may reuse the path object for a new corner list
 
@@ -900,7 +906,7 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 case AgentState.Rejoin:
                     if (speed < minSpeed) minSpeed = speed;
-                    if (!consumerWrote && BotMoverAdapter.IsWriting(Bot)) { consumerWrote = true; consumerWroteAt = now; }
+                    if (!consumerWrote && AgentRoute.ConsumerWrote(Bot, path, strategyStartedAt)) { consumerWrote = true; consumerWroteAt = now; }   // RC173b: or ORBIT's update
                     if (!consumerWrote && now - strategyStartedAt > WalkPolicy.AdvanceCornerWaitSeconds)
                         ApplyStrategy(WalkPolicy.NextResume(strategy), now);
                     input.ConsumerWroteInput = consumerWrote;
@@ -939,15 +945,17 @@ namespace BotTraversal.CoreV2.Agent
         {
             int usable = UsableClassMask(now);
             if (usable == 0) return false;
-            if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) { lastScannedPath = null; lastScannedCorners = null; return false; }
+            if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) { lastScannedPath = null; lastScannedCorners = null; return false; }   // RC173b
             if (ReferenceEquals(p, lastScannedPath) && ReferenceEquals(corners, lastScannedCorners) && index == lastScannedIndex) return false;
             lastScannedPath = p; lastScannedIndex = index; lastScannedCorners = corners;
             int at = PrivateLinkPublisher.FindPair(corners, index, usable, out int id);
             if (at < 0 || !PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e)) return false;
             if (General && GeneralBots.IsQuarantined(id)) { GeneralBots.QuarantineRefusals++; return false; }   // RC173: it stranded a general bot this raid
+            if (General) GeneralBots.Takeovers++;   // RC173b
             EdgeId = id; edge = e; edgeClass = e.Class; path = p; pathCorners = corners; startIndex = at;
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
-            destination = BotMoverAdapter.Destination(Bot);
+            destination = AgentRoute.Destination(Bot, p, corners);   // RC173b
+            if (AgentRoute.OrbitRoute(p)) AgentHost.OrbitRouteTakeovers++;
             attempts = 0; trigger = null; executeStartedAt = -1f; detourAfterApproach = false;
             return true;
         }
@@ -957,13 +965,13 @@ namespace BotTraversal.CoreV2.Agent
         {
             pastStaging = false;
             if (Planned) return TrailHost.StillWanted(Bot, EdgeId);   // RC172a: on no path; the trail's current step
-            if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) return false;
+            if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) return false;   // RC173b
             if (!ReferenceEquals(p, path) || !ReferenceEquals(corners, pathCorners))
             {
                 int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
                 if (at < 0 || id != EdgeId) return false;
                 path = p; pathCorners = corners; startIndex = at;
-                destination = BotMoverAdapter.Destination(Bot) ?? destination;
+                destination = AgentRoute.Destination(Bot, p, corners) ?? destination;
             }
             if (index > startIndex + 1) return false;      // the mover is already past the link
             pastStaging = index > startIndex;
@@ -978,12 +986,12 @@ namespace BotTraversal.CoreV2.Agent
         private bool RouteLeftLink()
         {
             if (Planned) return !TrailHost.StillWanted(Bot, EdgeId);   // RC172a
-            if (!BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out int index)) return false;
+            if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) return false;   // RC173b
             if (ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners)) return false;
             int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
             if (at < 0 || id != EdgeId) return true;
             path = p; pathCorners = corners; startIndex = at;
-            destination = BotMoverAdapter.Destination(Bot) ?? destination;
+            destination = AgentRoute.Destination(Bot, p, corners) ?? destination;
             return false;
         }
 
@@ -1037,7 +1045,7 @@ namespace BotTraversal.CoreV2.Agent
                     attempts++;
                     trigger = d.Reason;
                     attemptStartedAt = now;
-                    if (executeStartedAt < 0f) { executeStartedAt = now; AgentHost.Started++; }
+                    if (executeStartedAt < 0f) { executeStartedAt = now; AgentHost.Started++; if (General) GeneralBots.AgentsStarted++; }   // RC173b
                     ResetFacing();   // RC170c
                     if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, Bot.Position, now);
                     else if (edgeClass == EdgeClass.VaultClimb) vault.Begin(edge, staging, settle, Bot.GetPlayer, now);   // RC170
@@ -1097,7 +1105,7 @@ namespace BotTraversal.CoreV2.Agent
                     lease = default(MotionLease);
                     BeginSnapWatch(now, relinked, relinkGap);
                     rejoinStartedAt = now; consumerWrote = false; consumerWroteAt = -1f; rejoinExhausted = false; strategiesTried = string.Empty;
-                    bool samePath = BotMoverAdapter.TryGetPath(Bot, out AbstractBotPath p, out Vector3[] corners, out _) &&
+                    bool samePath = AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out _) &&   // RC173b
                                     ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners);
                     if (ticket.Valid) StepOutcome(true, partial ? "partialSettled" : "settled", now);
                     Enter(AgentState.Rejoin, now, 0f);
@@ -1126,7 +1134,7 @@ namespace BotTraversal.CoreV2.Agent
                 switch (s)
                 {
                     case ResumeStrategy.AdvanceCorner:
-                        if (BotMoverAdapter.AdvanceCorner(Bot, path, startIndex + 2)) { AgentHost.AdvanceCornerResumes++; return; }
+                        if (AgentRoute.AdvanceCorner(Bot, path, pathCorners, startIndex)) { AgentHost.AdvanceCornerResumes++; return; }   // RC173b: startIndex + 2 (BotMover or ORBIT)
                         s = WalkPolicy.NextResume(s);
                         continue;
                     case ResumeStrategy.ReissueDestination:
@@ -1146,6 +1154,8 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (TestBotTargets.Reissue(Bot)) return true;
             if (global::BotTraversal.CoreV2.Follow.PitTrailDriver.Reissue(Bot, Planned)) return true;   // RC172b: the trail's next step, else PIT follows (RC172b2: a fresh route)
+            // RC173b: ORBIT owns this general bot's destination and re-plans by itself; BotMover is not asked (it would fight ORBIT)
+            if (General && AgentRoute.OrbitRoute(path)) { OrbitRoutes.ReissuesLeftToOrbit++; return true; }
             if (!destination.HasValue) return false;
             try
             {
@@ -1170,7 +1180,7 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         private void WatchLookBack(float now)
         {
-            if (!BotMoverAdapter.TryGetPath(Bot, out _, out Vector3[] corners, out int index) || corners == null || index < 0 || index >= corners.Length) return;
+            if (!AgentRoute.TryGet(Bot, General, out _, out Vector3[] corners, out int index) || corners == null || index < 0 || index >= corners.Length) return;   // RC173b
             if (!BotMoverAdapter.TryPosition(Bot, out Vector3 body)) return;
             Vector3 next = corners[index];
             if (!WalkPolicy.IsLookBack(next.x, next.y, next.z, body.y, lookStaging.x, lookStaging.z, lookSettle.x, lookSettle.z)) return;
@@ -1202,6 +1212,7 @@ namespace BotTraversal.CoreV2.Agent
             float latency = consumerWrote ? consumerWroteAt - rejoinStartedAt : -1f;
             bool brake = WalkPolicy.IsBrake(speedBefore, minSpeed);
             if (partial) AgentHost.Partials++; else AgentHost.Crossed++;
+            if (!partial && General) GeneralBots.AgentsCrossed++;   // RC173b
             if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (!partial && edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }   // RC170
             if (!partial && edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;   // RC171
@@ -1242,6 +1253,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool Detour(string reason, float now, float cooldownSeconds)
         {
             AgentHost.Failed++;
+            if (General) GeneralBots.AgentsFailed++;   // RC173b
             AgentHost.Detours++;
             TrailFailed("detour:" + reason, now);   // RC172a
             float until = now + cooldownSeconds;

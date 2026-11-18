@@ -1,6 +1,93 @@
-# Bot Traversal 1.0.1 / RC173：一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器（含 RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC173b：ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過（含 RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC173 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC173b 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC173b：ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過（分析 `20261118-200545-395-Interchange-g2`、`20261118-201457-724-bigmap-g5`）
+
+**你問的兩件事**
+
+- **第二局（Customs，07 = `AllNonPit`）一般 Bot 有沒有看到或使用 link？沒有。**
+  - 本局 88 條 link 都有發布，F12 範圍確實是 `AllNonPit`。
+  - 但整局沒有任何一般 Bot 的 Agent 事件：沒有接手，也沒有穿越。
+  - 原因：RC173 只在 Bot 自己呼叫 `BotOwner.GoToPoint` 時讓它看到 link，ORBIT 卻不走這條路。ORBIT 先排一個路徑工作（`MovementSystem.ScheduleMoveJob` → `NavJobExecutor.Submit(起點, 目的地)`），幾幀後才用 `NavMesh.CalculatePath` 算路，再沿自己的 `Movement.Path`／`CurrentCorner` 直接推 Bot 的身體。
+  - 所以這些查詢一律被 BT 剝掉 link，一般 Bot 照原本的 NavMesh 走，完全沒機會用捷徑。SAIN 戰鬥中自己算的路線也一樣。
+  - 這局看不出來，是因為 RC173 的紀錄有兩個缺口（這版都補上了）：
+    - Agent 摘要只在有穿越時才寫；
+    - 掛勾事件在開局第一幀寫入，那時本局的紀錄檔還沒開。
+- **哪一版的 Bot 能蹲姿通過？正式版有這功能。**
+  - 從 RC171h 起，Core v2 測試 Bot 會蹲著走 Crouch link；RC172b 起，切到 Core v2 的 PIT 隊友也會。
+  - 第一局 Interchange 有 3 條 Crouch link：15 次穿越中 14 次是蹲著走完的，15 次結束後全部站回來（還原 15/15）。姿勢守衛擋下 PIT Fireteam 35 次站起來的寫入。
+  - 舊版（legacy）隊友從 RC171i 起，蹲姿也由同一個守衛保住。
+  - 只有 RC173 新增的「一般 Bot」暫時看不到 Crouch link（area 26），因為當時 SAIN／ORBIT 的姿勢寫入還沒確認。這版開放了，理由見下面。
+
+**這版做了什麼**（決策都在 pure policy：`OrbitRoutePolicy`、`GeneralBotPolicy`；`FollowerTraversalTestRuntime` 沒有功能邏輯）
+
+- **ORBIT 自己的路線也看得到 link（以形狀尋找掛勾，不寫死版本）：**
+  1. **排程掛勾**：找 ORBIT 裡同時符合下列條件的方法，記下「哪隻一般 Bot 要去哪個目的地、從哪裡出發」。
+     - 方法所在型別的名稱含 Move；
+     - 實例方法；
+     - 名稱是 Schedule…Job，或同時含 Move 和 Job；
+     - 有一個 Vector3 目的地參數；
+     - 有一個參數能找到 Bot。
+  2. **算路時配對**：ORBIT 稍後呼叫 `NavMesh.CalculatePath` 時，如果目的地完全相同、起點離那隻 Bot 3 m 內，這一次查詢就給那隻 Bot 自己的 link 範圍。規則和它自己的 GoToPoint 一樣：不在戰鬥中、沒有 leak 冷卻、不在隔離區附近、掛勾都在。其他 ORBIT 查詢照樣看不到 link。
+  3. **讀取 ORBIT 的路線**：從 ORBIT 每隻 Bot 的移動更新取得 Agent 物件，再找出它的路線狀態。找法是看形狀：一個欄位的型別裡有 `Vector3[]` 和名稱含 Corner 的 int。BT 的 Agent 在這條路線上找到 link 就接手穿越。
+  4. **交還**：把 ORBIT 的目前轉角推到 link 落點之後（`startIndex + 2`，和 BotMover 相同）。ORBIT 在穿越期間重新規劃過的話，就交給 ORBIT 自己繼續，不呼叫 BotMover。
+  - 不比對任何方法名稱字串、欄位名稱、參數名稱或版本號。ORBIT 更新後，只要這些形狀還在就照常運作。
+  - 找不到時，ORBIT 的路線照舊走一般 NavMesh，不會出錯，`v2.adapter.hooks` 會寫出 `route 0`。
+- **一般 Bot 開放蹲姿 link：** 移除 RC173 對一般 Bot 隱藏 area 26 的規則，安全保護沿用現有的機制：
+  - BT 握著身體時，姿勢守衛拒絕 `BotOwner`／`BotMover` 的 `SetPose`；
+  - SAIN 的移動寫入和 ORBIT 的移動更新本來就暫停；
+  - 只要有一次蹲姿掉了，整局的 Crouch link 自動隱藏（`CrouchHidden`），姿勢守衛沒裝好也一樣隱藏。
+- **紀錄：**
+  - 新事件 `v2.general.summary`：`AllNonPit` 下每 60 秒一行，沒有穿越也寫。內容有：
+    - 一般 Bot 合格數；
+    - 誰在帶它們：ORBIT 路線、BotMover，或其他（SAIN 自己移動、站著、戰鬥）；
+    - 戰鬥中幾隻、此刻看得到 link 的幾隻；
+    - ORBIT 路徑工作的記錄、配對、給 link 與過期次數；
+    - 一般 Agent 的接手、開始、完成、失敗次數。
+  - `v2.adapter.hooks` 在每局開始時再寫一次，紀錄檔裡一定有；新增 ORBIT `route` 掛勾數。
+  - `AllNonPit` 下，Agent 摘要沒有穿越也會寫；新增 `orbitRouteTakeovers`，`moverAdapters.orbitRoutes` 記錄轉角推進與失敗次數。
+  - `link.publish` 的 log 文字改成正確說明誰看得到 link（舊的「visible to F12 test bots only」已過時）。
+- **分析報告：** 新增 RC173b 一節，列出掛勾、每分鐘摘要、ORBIT 路線的配對與交還、蹲姿統計。
+
+**這版沒處理、要再觀察的**
+- **ORBIT 的「風格化行進」（styled travel）：** ORBIT 對 20 m 以上的路線會另外規劃。它會把原本路線的一段換成自己的走法，被換掉的那段如果剛好包含 link，那次就不會走捷徑，也不會出錯。下一局看 `jobsGivenLinks` 和 `orbitRouteTakeovers` 的比例就知道影響多大。
+- **離開名單的 Bot：** 一般 Bot 離開 150 m／最近 16 隻的名單時，如果手上還拿著含 link 的 ORBIT 路線，BT 不會接手。它會卡住，靠 ORBIT 自己脫困；那時離玩家很遠，物理 leak 偵測也只冷卻那隻 Bot。
+- **SAIN 戰鬥中自己算的路線**還是看不到 link，移到 RC173c。
+- **第二局：Ghost 被看門狗傳送兩次**（858 s、875 s，`wrongDirection`）。這是 PIT 跟隨的看門狗，和一般 Bot 無關，下一版再查。
+- **第一局：蹲到位的時間** p90 是 1.84 s，目標是 1.0 s；可以用，但偏慢。
+
+**離線驗證**
+- RC169 QA 新增第 48 節，共 1245 項全過，涵蓋：
+  - 排程掛勾的形狀：現在的名稱、改名後的型別和方法都比對得到；工作迴圈、靜態方法、非移動型別、其他移動方法都不算；
+  - 路線狀態用形狀找；
+  - 查詢配對：目的地差 1 mm 或起點超過 3 m 都不算；
+  - 模擬 11 個 ORBIT 查詢（6 隻一般 Bot、4 隻其他 Bot、1 個同目的地但在 40 m 外）：只有那 6 隻各配對一次；
+  - 工作過期、ORBIT 驅動判定、交還轉角的推進與夾限；
+  - 原始碼沒有版本號，也沒有方法、欄位、參數名稱字串；掛勾不會把例外丟給 ORBIT；
+  - 接線位置：`NavQueryObserver`、`AgentRoute` 五個讀取點與 `AgentTrail`；
+  - 一般 Bot 的蹲姿規則；只有一般 Bot 使用 ORBIT 路線；版本字串；`FollowerTraversalTestRuntime` 沒有功能邏輯。
+- RC168 QA 262 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5113 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：
+  - 版本字串 RC173 → RC173b，共 14 處；
+  - RC173「一般 Bot 看不到蹲姿 link」改成「一般 Bot 看得到蹲姿 link」。
+
+**測試方式**
+1. `LogOutput.log` 應出現：
+   - `Bot Traversal 1.0.1 loaded: V2-RC173b-SPT416`；
+   - 進入 raid 後的 `[BT][CoreV2] mover adapters: SAIN active (move 1, look 1), ORBIT active (move 1, route 1), general bots ready`。
+2. 一局 Customs（或任何有學習 link 的地圖），F12「07 Core v2 範圍」設 `AllNonPit`，07b 保持關閉，照常帶 PIT 隊友（Core v2 只在有 PIT 隊友的 raid 運作）。
+   - 在有 link 的箱子、車頂附近觀察 Scav／PMC 是否沿 link 翻越或蹲著鑽過。
+3. 驗收（分析報告 RC173b 一節）：
+   - `v2.general.summary` 每分鐘一行；
+   - `drivers` 裡 ORBIT route 有數字（代表 ORBIT 在帶這些 Bot）；
+   - `jobsGivenLinks` 大於 0；
+   - `takeovers`／`crossed` 有數字；
+   - 一般 Bot 沒有傳送；
+   - `disableAllLinksForRaid` 為 0；
+   - 蹲姿 `lost` 為 0、`crouchHidden` 為 False。
+4. 一般 Bot 走 link 時如果卡住或走錯，記下時間，分析報告的 `v2.stranded`、`cornerAdvanceMisses` 可以對照。
 
 ## RC173：一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器（分析 `20261118-184301-684-Interchange-g2`）
 

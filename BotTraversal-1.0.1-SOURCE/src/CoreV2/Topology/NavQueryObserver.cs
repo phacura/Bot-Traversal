@@ -107,14 +107,25 @@ namespace BotTraversal.CoreV2.Topology
             }
         }
 
-        private static void PrefixMask(ref int areaMask)
+        /// <summary>RC173b: CalculatePath queries of ORBIT path jobs given a general bot's link areas.</summary>
+        internal static long OrbitJobQueries;
+
+        // RC173b: __0 / __1 are CalculatePath's source and target (by position, no parameter name)
+        private static void PrefixMask(ref int areaMask, Vector3 __0, Vector3 __1)
         {
             Calls++;
             if (BtAreaMask != 0)
             {
                 int before = areaMask;
-                areaMask = GateMask(areaMask, BtAreaMask, CurrentVisible);
-                if (scopeDepth > 0) ScopedQueries++;
+                int visible = CurrentVisible;
+                // RC173b: outside BT's scopes, the path job ORBIT queued for a general bot gets that bot's own link areas
+                if (scopeDepth == 0 && global::BotTraversal.CoreV2.Routing.OrbitRoutes.PendingCount > 0)
+                {
+                    visible = global::BotTraversal.CoreV2.Routing.OrbitRoutes.TakeVisible(__0, __1);
+                    if (visible != 0) OrbitJobQueries++;
+                }
+                areaMask = GateMask(areaMask, BtAreaMask, visible);
+                if (scopeDepth > 0 || visible != 0) ScopedQueries++;
                 else if (before != areaMask) StrippedQueries++;
             }
             if (ForceStripMask != 0)
@@ -182,6 +193,7 @@ namespace BotTraversal.CoreV2.Topology
             ForceStripMask = 0;
             StrippedQueries = 0;
             ScopedQueries = 0;
+            OrbitJobQueries = 0;
             scopeDepth = 0;
             CallerSamples.Clear();
             callerSamplesThisFlush = 0;

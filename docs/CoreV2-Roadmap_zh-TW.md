@@ -41,7 +41,8 @@
 | RC172c5 | RC172c4 實機修正（2026-11-18 已實作：同一個位置的 link（準備點 1.2 m、落點 1.5 m 內）共用一條隊伍；第一個等候的不站在自己 link 的通道裡；Core v2 自己的傳送不算 physical leak；待實機驗收） | 車頂不再兩隻同時放行而被傳送、等候的不擋住正在助跑的、傳送不再觸發 rescue | Opus 5.5／high |
 | RC172c6 | RC172c5 實機修正，RC172 系列最後一次調整（2026-11-18 已實作：拿到放行但還在走向準備點的 Bot，把放行讓給離準備點近 0.5 m 以上的排隊 Bot；開始執行後不再讓；因讓位得到的不會被搶回；待實機驗收，之後直接進 RC173） | 車頂離入口近的先走，不再被前面等候的 Bot 擋住而傳送 | Opus 5.5／high |
 | RC173 | SAIN、ORBIT 轉接器；所有非 PIT 的 Bot（2026-11-18 已實作：F12 範圍 `AllNonPit`，最近 16 隻、150 m 內的一般 Bot 在自己的 GoToPoint 看得到 link；SAIN／ORBIT 暫停掛勾以形狀尋找、不寫死版本，裝了但找不到就不開放；一般 Bot 不傳送，受困時隔離該 link；leak 只冷卻該 Bot；戰鬥中預設不用（F12 07b）；一般 Bot 不用蹲姿 link；等候的 Bot 讓開別人的助跑線並關衝刺；待實機驗收） | 一般 Bot 都會用捷徑 | Opus 5.5／high |
-| RC173b | RC173 未完成的部分：公開 `TraversalApi` 與 `docs/Api-ForModAuthors.md`、範例；QB 1.2.0／LB 1.8.0 離線 stub 簽名驗證；完整 `AgentScheduler` 分級更新與每幀預算；SAIN／ORBIT 姿勢驗證（`poseHold`）與 `IsPostureHeld`；SAIN 戰鬥移動（它自己算的路線）與敵人追擊 | 其他模組能登記，一般 Bot 戰鬥中也會翻過來追 | Opus 5.5／high |
+| RC173b | ORBIT 自己的路線看得到 link（2026-11-18 已實作：排程掛勾與路線狀態以形狀尋找，ORBIT 排的路徑工作在 CalculatePath 時給該一般 Bot 的 link 範圍，Agent 讀 ORBIT 路線接手、交還時推進 ORBIT 轉角；一般 Bot 開放蹲姿 link；`v2.general.summary`、每局重寫 `v2.adapter.hooks`、`AllNonPit` 下必寫 Agent 摘要；待實機驗收） | ORBIT 帶的一般 Bot 也會用捷徑、蹲姿通過 | Opus 5.5／high |
+| RC173c | RC173 未完成的部分：公開 `TraversalApi` 與 `docs/Api-ForModAuthors.md`、範例；QB 1.2.0／LB 1.8.0 離線 stub 簽名驗證；完整 `AgentScheduler` 分級更新與每幀預算；`IsPostureHeld`；SAIN 戰鬥移動（它自己算的路線）與敵人追擊；ORBIT 風格化行進（styled travel）換掉的路段；PIT 看門狗 `wrongDirection` 傳送（Customs 858／875 s） | 其他模組能登記，一般 Bot 戰鬥中也會翻過來追 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -600,6 +601,8 @@
 ---
 
 ## RC173：SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot
+
+> **2026-11-18 RC173b：** Customs 實測（`20261118-201457`）發現 ORBIT 不經過 GoToPoint，而是自己排路徑工作、自己沿路線推 Bot，所以 RC173 的一般 Bot 一次都沒看到 link。RC173b 以形狀尋找 ORBIT 的排程方法與路線狀態，讓該 Bot 的路徑工作看得到 link；Agent 讀 ORBIT 路線接手，交還時推進 ORBIT 的轉角。一般 Bot 也開放蹲姿 link（姿勢守衛、移動暫停、`CrouchHidden` 全局保護）。公開 API、QB／LB stub、LOD、SAIN 戰鬥路線移到 RC173c。
 
 > **2026-11-18 實作狀態：** 範圍 `AllNonPit`、SAIN／ORBIT 暫停轉接器（以形狀尋找掛勾，不寫死版本）、一般 Bot 不傳送與受困隔離、leak 綁定在該 Bot 已完成。公開 API、QB／LB 離線 stub、完整 LOD、轉接器姿勢檢查與敵人追擊移到 RC173b。和下表的差異：一般 Bot 目前看不到 Crouch link（姿勢檢查還沒做，依第 8 節規則隱藏 area 26）；路徑讀取與交還沿用 BotMover（SAIN、ORBIT 自己算的路線不會看到 link）。
 
