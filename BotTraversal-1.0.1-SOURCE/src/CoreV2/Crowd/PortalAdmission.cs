@@ -357,6 +357,14 @@ namespace BotTraversal.CoreV2.Crowd
             return copy[Math.Max(0, Math.Min(copy.Count - 1, i))];
         }
 
+        /// <summary>RC173: a bot of this line other than <paramref name="exceptBotId"/> that holds the crossing (null: none).</summary>
+        internal static string CrossingHolder(int edgeId, string exceptBotId)
+        {
+            if (!Lines.TryGetValue(edgeId, out var line)) return null;
+            foreach (Holder h in line) if (h.BotId != exceptBotId && h.Zone == PortalZone.Crossing) return h.BotId;
+            return null;
+        }
+
         private static Holder Join(int edgeId, string botId, float now)
         {
             if (!Lines.TryGetValue(edgeId, out var line)) { line = new List<Holder>(4); Lines[edgeId] = line; }
@@ -417,6 +425,27 @@ namespace BotTraversal.CoreV2.Crowd
             float along = rx * ux + rz * uz, lateral = Math.Abs(rx * -uz + rz * ux);
             if (Math.Abs(p.Y - staging.Y) > 2.5f && Math.Abs(p.Y - settle.Y) > 2.5f) return false;
             return along > RunInPastStagingMetres && along < len && lateral <= LaneHalfWidth;
+        }
+
+        internal const float LeadInBackMetres = 2.0f;   // RC173
+
+        /// <summary>
+        /// RC173 (raid 20261118-184301, van roof, 283 s): Ghost waited first in shared line 3 (Climb #3) while Chris took Jump #20
+        /// of the same line at a sprint; Ghost, still sprinting, drifted onto #20's staging point - into Chris's run-up - and
+        /// Chris's lead-in stalled until the arbiter teleported it. A waiting body stays out of the lead-in lane of a link of its
+        /// line that another bot is crossing: from LeadInBackMetres before that link's staging point to its settle point, within
+        /// LaneHalfWidth of the axis, on either end's level.
+        /// </summary>
+        internal static bool InLeadInLane(V3 p, V3 staging, V3 settle)
+        {
+            float dx = settle.X - staging.X, dz = settle.Z - staging.Z;
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (!(len >= 1e-3f)) return false;
+            float ux = dx / len, uz = dz / len;
+            float rx = p.X - staging.X, rz = p.Z - staging.Z;
+            float along = rx * ux + rz * uz, lateral = Math.Abs(rx * -uz + rz * ux);
+            if (Math.Abs(p.Y - staging.Y) > 2.5f && Math.Abs(p.Y - settle.Y) > 2.5f) return false;
+            return along > -LeadInBackMetres && along < len && lateral <= LaneHalfWidth;
         }
 
         /// <summary>RC172c5: WaitInPlace, never inside the bot's own link's run-in (<see cref="InOwnRunIn"/>).</summary>

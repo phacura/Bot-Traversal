@@ -236,6 +236,17 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 case RecoveryStep.ReleaseUnreachable:
                     AgentHost.Unreachable++;
+                    // RC173: a general bot is never teleported; the link that left it unreachable is avoided by the general bots for the raid
+                    if (global::BotTraversal.CoreV2.Host.GeneralBotPolicy.Quarantines(General, true))
+                    {
+                        bool off = AgentHost.Alive(Bot) && !OnPlainNavMesh(Bot.Position, 0.35f, 0.4f);
+                        global::BotTraversal.CoreV2.Host.GeneralBots.Quarantine(EdgeId, staging);
+                        Runtime.WriteDiagnosticsV2Event("v2.stranded", Bot, new
+                        {
+                            edgeId = EdgeId, kind = edge?.Kind.ToString(), detail = ticket.Failure.Detail, bodyOffNavMesh = off,
+                            role = Bot?.Profile?.Info?.Settings?.Role.ToString(), quarantinedForGeneralBots = true
+                        });
+                    }
                     Detour("unreachable:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.ReleaseUnreachable));
                     FinishTicket("releasedUnreachable", now);
                     return;
@@ -295,7 +306,7 @@ namespace BotTraversal.CoreV2.Agent
             bool alive = AgentHost.Alive(Bot);
             Vector3 body = alive && BotMoverAdapter.TryPosition(Bot, out Vector3 b) ? b : staging;
             pre.IsFollower = Core.BossPlayers.IsPitFollower(Bot);   // RC172b: Core v2's PIT followers too
-            pre.MayTeleport = TestBotRoster.IsTest(Bot);
+            pre.MayTeleport = global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MayTeleport(General, TestBotRoster.IsTest(Bot));   // RC173: never a general bot
             pre.BodyOffNavMesh = !OnPlainNavMesh(body, 0.35f, 0.4f);
             pre.HasRoomToRestage = edge != null && RestagePoint(out _);
             // RC168b: a finishing agent never walks the link again.

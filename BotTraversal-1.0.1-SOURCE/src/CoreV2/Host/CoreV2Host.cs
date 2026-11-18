@@ -312,8 +312,10 @@ namespace BotTraversal.CoreV2.Host
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump, crouch = LinkRules.AreaCrouch },
                 crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone },   // RC171h
                 gateMask = NavQueryObserver.BtAreaMask,
-                mode = CoreSelector.Scope == CoreScope.Off ? "observation" : "testBotsWalk", // RC168
-                visibleToBots = CoreSelector.Scope == CoreScope.Off ? "none" : "F12 test bots (Walk, Drop and Vault/Climb links, in BT's own queries for them)"
+                mode = CoreSelector.Scope == CoreScope.Off ? "observation" : CoreSelector.Scope == CoreScope.AllNonPit ? "allNonPit" : "testBotsWalk", // RC168; RC173 allNonPit
+                visibleToBots = CoreSelector.Scope == CoreScope.Off ? "none" : CoreSelector.Scope == CoreScope.AllNonPit
+                    ? "F12 test bots, Core v2 PIT followers and the nearest 16 general bots within 150 m (their own BotMover moves)"
+                    : "F12 test bots (Walk, Drop and Vault/Climb links, in BT's own queries for them)"
             });
             ReportEdges();   // RC169d
             Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
@@ -465,6 +467,8 @@ namespace BotTraversal.CoreV2.Host
                               global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tracks(bot);   // RC172b2; RC172b3: no limit (FollowerLeakLimit is only reported)
             // RC172b3: a legacy-core PIT follower (EveryOther) never turns the raid's links off either: logged, its agent ends
             bool pitFollower = !testRun && !v2Follower && bot != null && BossPlayers.IsPitFollower(bot);
+            // RC173: a general bot's leak is bound to that bot (its links cool for a minute); the raid's links stay on
+            bool general = !testRun && !v2Follower && !pitFollower && bot != null && GeneralBots.Tracks(bot);
             if (testRun)
             {
                 TestRunLeaks++;
@@ -482,16 +486,21 @@ namespace BotTraversal.CoreV2.Host
                 FollowerLeaks++;
                 global::BotTraversal.CoreV2.Agent.AgentHost.EndFor(bot, reason);
             }
+            else if (general)
+            {
+                global::BotTraversal.CoreV2.Agent.AgentHost.EndFor(bot, reason);
+                GeneralBots.NoteLeak(bot);   // RC173
+            }
             else global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168
             PrivateLinkPublisher.TryGetEdge(edgeId, out var e);
             Runtime.WriteDiagnosticsV2Event("link.leak", bot, new
             {
                 source, edgeId, kind = e?.Kind.ToString(), role = bot?.Profile?.Info?.Settings?.Role.ToString(),
                 isFollower = bot != null && BossPlayers.IsPitFollower(bot), coreV2Follower = bot != null && FollowerOwnership.IsV2(bot), detail,
-                action = testRun ? "endTestRun" : v2Follower ? "rescueAndContinue" : pitFollower ? "followerLogged" : "disableAllLinksForRaid",   // RC172b3: was endFollowerRoute testRunLeaks = TestRunLeaks, testRunLeakLimit = TestRunLeakLimit,
+                action = testRun ? "endTestRun" : v2Follower ? "rescueAndContinue" : pitFollower ? "followerLogged" : general ? "generalBotCooled" : "disableAllLinksForRaid",   /* RC173 generalBotCooled */   // RC172b3: was endFollowerRoute testRunLeaks = TestRunLeaks, testRunLeakLimit = TestRunLeakLimit,
                 followerLeaks = FollowerLeaks, followerLeakLimit = FollowerLeakLimit   // RC172b2
             });
-            if (v2Follower || pitFollower) return;   // RC172b2: the links stay on (RC172b3: for every PIT follower)
+            if (v2Follower || pitFollower || general) return;   // RC172b2; RC173 general: the links stay on (RC172b3: for every PIT follower)
             if (testRun)
             {
                 global::BotTraversal.CoreV2.TestTools.TestToolsHost.Notify("Link leak by test bot (#" + edgeId + " " + e?.Kind +

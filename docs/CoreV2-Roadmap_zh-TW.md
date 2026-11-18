@@ -40,7 +40,8 @@
 | RC172c4 | RC172c3 實機修正（2026-11-18 已實作：Approach 與走去等候點時，最後 3 m、方向偏離或倒退時關掉 Sprint；離準備點 2.5 m 內等候時面向 link；PIT 隊友也寫 trail summary；待實機驗收） | 不再衝過起跑點被傳送、Climb 起跑不再被 EFT 拒絕、等候後直接起跑 | Opus 5.5／high |
 | RC172c5 | RC172c4 實機修正（2026-11-18 已實作：同一個位置的 link（準備點 1.2 m、落點 1.5 m 內）共用一條隊伍；第一個等候的不站在自己 link 的通道裡；Core v2 自己的傳送不算 physical leak；待實機驗收） | 車頂不再兩隻同時放行而被傳送、等候的不擋住正在助跑的、傳送不再觸發 rescue | Opus 5.5／high |
 | RC172c6 | RC172c5 實機修正，RC172 系列最後一次調整（2026-11-18 已實作：拿到放行但還在走向準備點的 Bot，把放行讓給離準備點近 0.5 m 以上的排隊 Bot；開始執行後不再讓；因讓位得到的不會被搶回；待實機驗收，之後直接進 RC173） | 車頂離入口近的先走，不再被前面等候的 Bot 擋住而傳送 | Opus 5.5／high |
-| RC173 | SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot | 一般 Bot 都會用捷徑 | Opus 5.5／high |
+| RC173 | SAIN、ORBIT 轉接器；所有非 PIT 的 Bot（2026-11-18 已實作：F12 範圍 `AllNonPit`，最近 16 隻、150 m 內的一般 Bot 在自己的 GoToPoint 看得到 link；SAIN／ORBIT 暫停掛勾以形狀尋找、不寫死版本，裝了但找不到就不開放；一般 Bot 不傳送，受困時隔離該 link；leak 只冷卻該 Bot；戰鬥中預設不用（F12 07b）；一般 Bot 不用蹲姿 link；等候的 Bot 讓開別人的助跑線並關衝刺；待實機驗收） | 一般 Bot 都會用捷徑 | Opus 5.5／high |
+| RC173b | RC173 未完成的部分：公開 `TraversalApi` 與 `docs/Api-ForModAuthors.md`、範例；QB 1.2.0／LB 1.8.0 離線 stub 簽名驗證；完整 `AgentScheduler` 分級更新與每幀預算；SAIN／ORBIT 姿勢驗證（`poseHold`）與 `IsPostureHeld`；SAIN 戰鬥移動（它自己算的路線）與敵人追擊 | 其他模組能登記，一般 Bot 戰鬥中也會翻過來追 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -599,6 +600,8 @@
 ---
 
 ## RC173：SAIN、ORBIT 轉接器；QB、LB 驗證；所有非 PIT 的 Bot
+
+> **2026-11-18 實作狀態：** 範圍 `AllNonPit`、SAIN／ORBIT 暫停轉接器（以形狀尋找掛勾，不寫死版本）、一般 Bot 不傳送與受困隔離、leak 綁定在該 Bot 已完成。公開 API、QB／LB 離線 stub、完整 LOD、轉接器姿勢檢查與敵人追擊移到 RC173b。和下表的差異：一般 Bot 目前看不到 Crouch link（姿勢檢查還沒做，依第 8 節規則隱藏 area 26）；路徑讀取與交還沿用 BotMover（SAIN、ORBIT 自己算的路線不會看到 link）。
 
 | 項目 | 內容 |
 |---|---|

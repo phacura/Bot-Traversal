@@ -269,6 +269,7 @@ def analyze(parts, source):
     rc172c4_section(events, w, out)  # RC172c4: Approach sprint released, the wait looks along the link
     rc172c5_section(events, w, out)  # RC172c5: same-place links share a line, no wait in the own run-in, teleport not a leak
     rc172c6_section(events, w, out)  # RC172c6: a grant still walking in goes to the closer waiting bot
+    rc173_section(events, w, out)  # RC173: general bots (AllNonPit), SAIN / ORBIT hooks, a waiter out of another lead-in lane
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2439,12 +2440,18 @@ def rc172c6_section(events, w, out):
             if b2 != b and k2 == 'v2.agent.admitted' and same(p2.get('edgeId'), eid):
                 grant = (t2, b2, p2.get('distanceToStaging'))
                 break
-        if not grant or grant[2] is None or not (mine + 0.5 < grant[2]):
+        if not grant or grant[2] is None:
+            continue
+        # RC173: the holder walked in since its grant - its distance when this bot queued, interpolated between the grant
+        # (grant[2]) and its crossing (0 m); raid 20261118-184301 at 265.7 s read 2.46 m at the grant, about 1.56 m at the queue
+        tc = next((t3 for t3, k3, b3, p3 in ev[i + 1:] if t3 - t <= 20 and b3 == grant[1] and k3 == 'v2.agent.crossing' and same(p3.get('edgeId'), eid)), None)
+        held = grant[2] * max(0.0, (tc - t) / (tc - grant[0])) if tc is not None and tc > grant[0] else grant[2]
+        if not (mine + 0.5 < held):
             continue
         first = next(((b3, k3, p3) for t3, k3, b3, p3 in ev[i + 1:] if t3 - t <= 20 and k3 in ('v2.agent.crossing', 'v2.agent.failure')
                       and b3 in (b, grant[1]) and same(p3.get('edgeId'), eid)), None)
         if first and first[0] == grant[1] and first[1] == 'v2.agent.crossing':
-            farther_first.append((round(t, 1), eid, round(grant[2], 2), round(mine, 2)))
+            farther_first.append((round(t, 1), eid, round(held, 2), round(mine, 2)))
         if first and first[0] == grant[1] and first[1] == 'v2.agent.failure' and str(first[2].get('reason')).startswith('approach'):
             stalled_after.append((round(t, 1), eid, first[2].get('reason')))
     yields = sum(1 for _, k, _, _ in ev if k == 'v2.agent.yield')
@@ -2453,13 +2460,64 @@ def rc172c6_section(events, w, out):
     w('- Grants given up to a closer bot %s (Approaches that yielded %s, v2.agent.yield %d)' % (adm.get('grantsYielded'), adm.get('approachesYielded'), yields))
     w('- A farther bot crossed first while a closer one waited %d%s' % (len(farther_first), ' **(acceptance: 0)**' if farther_first else ''))
     for f in farther_first[:6]:
-        w('  - %.1f s #%s: granted at %.2f m, waiting at %.2f m' % f)
+        w('  - %.1f s #%s: the granted bot at %.2f m (interpolated), waiting at %.2f m' % f)
     w('- The farther grant failed its approach after such a wait %d%s' % (len(stalled_after), ' **(acceptance: 0)**' if stalled_after else ''))
     for f in stalled_after[:6]:
         w('  - %.1f s #%s %s' % f)
     out['rc172c6'] = {'grantsYielded': adm.get('grantsYielded'), 'yields': yields, 'fartherFirst': len(farther_first), 'approachFailedAfter': len(stalled_after)}
     w('')
 
+
+def rc173_section(events, w, out):
+    """RC173: the general bots (F12 07 = AllNonPit) - eligible / peak, their own GoToPoint scopes, crossings, leaks bound to
+    the bot, strandings (no teleport) and quarantined links; the SAIN / ORBIT hooks found by shape (no version written into
+    BT) and the movement writes they paused; the fold-in from raid 20261118-184301 (a waiter leaves another crossing link's
+    lead-in lane and stops sprinting). Acceptance: hooks active for every installed movement mod (driversReady), general
+    leaks never turn the raid's links off, no general teleport, a waiter never stalls another bot's lead-in."""
+    agent_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary'), {})
+    gen = agent_sum.get('general') or {}
+    ma = agent_sum.get('moverAdapters') or {}
+    adm = agent_sum.get('admission') or {}
+    hooks = next(((e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.adapter.hooks'), None)
+    stranded = [e for e in events if e.get('eventType') == 'v2.stranded']
+    leaks = [e.get('payload') or {} for e in events if e.get('eventType') == 'link.leak']
+    if not gen and hooks is None and 'waitsOutOfOtherLane' not in adm:
+        return
+    w('')
+    w('## RC173 General bots and SAIN / ORBIT adapters')
+    if hooks is not None:
+        for name in ('sain', 'orbit'):
+            h = hooks.get(name) or {}
+            w('- %s: %s (installed %s, version %s, move hooks %s%s)%s' % (
+                name.upper(), h.get('status'), h.get('installed'), h.get('version'), h.get('move'),
+                (', look hooks %s' % h.get('look')) if name == 'sain' else '', (' error ' + str(h.get('error'))) if h.get('error') else ''))
+        w('- Hooks found by shape: %s' % (', '.join(hooks.get('hooks') or []) or 'none'))
+        w('- General bots ready (every installed movement mod has its pause hook): %s%s' % (
+            hooks.get('driversReady'), '' if hooks.get('driversReady') else ' **(a hook is missing: no general bot sees a link)**'))
+    else:
+        w('- v2.adapter.hooks: not written (no raid frame with the player alive?)')
+    if gen:
+        w('- Scope AllNonPit %s; eligible now %s, peak %s, seen %s (max %s within %s m); combat links %s' % (
+            gen.get('on'), gen.get('eligible'), gen.get('peak'), gen.get('seen'), gen.get('maxBots'), gen.get('maxDistance'), gen.get('combatLinks')))
+        w('- Own GoToPoint scopes with links %s; idle ticks skipped %s' % (gen.get('ownPathScopes'), gen.get('idleTicksSkipped')))
+        w('- Leaks bound to the bot %s; stranded (released, no teleport) %s; quarantined links %s; takeovers refused on them %s' % (
+            gen.get('leaks'), gen.get('stranded'), gen.get('quarantined'), gen.get('quarantineRefusals')))
+    if ma:
+        w('- Paused writes while BT held the body: SAIN move %s / look %s, ORBIT move %s; bot not resolved %s' % (
+            ma.get('sainMoveSkips'), ma.get('sainLookSkips'), ma.get('orbitMoveSkips'), ma.get('resolveFailures')))
+    raid_off = [l for l in leaks if l.get('action') == 'disableAllLinksForRaid']
+    gen_leaks = [l for l in leaks if l.get('action') == 'generalBotCooled']
+    w('- link.leak generalBotCooled %d; disableAllLinksForRaid %d%s' % (len(gen_leaks), len(raid_off), ' **(acceptance: 0)**' if raid_off else ''))
+    for e in stranded[:6]:
+        q = e.get('payload') or {}
+        w('  - stranded %.1f s #%s %s (%s, off NavMesh %s)' % (e.get('raidTime') or 0, q.get('edgeId'), q.get('kind'), q.get('detail'), q.get('bodyOffNavMesh')))
+    if 'waitsOutOfOtherLane' in adm:
+        w('- Waits moved out of another crossing link\'s lead-in lane %s; waiting bodies that stopped sprinting %s' % (
+            adm.get('waitsOutOfOtherLane'), adm.get('waitSprintReleases')))
+    out['rc173'] = {'driversReady': (hooks or {}).get('driversReady'), 'eligiblePeak': gen.get('peak'), 'ownPathScopes': gen.get('ownPathScopes'),
+                    'generalLeaks': len(gen_leaks), 'raidWideLeaks': len(raid_off), 'stranded': len(stranded),
+                    'waitsOutOfOtherLane': adm.get('waitsOutOfOtherLane'), 'waitSprintReleases': adm.get('waitSprintReleases')}
+    w('')
 
 def _bot_id(e):
     b = e.get('bot')

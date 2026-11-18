@@ -212,7 +212,8 @@ Check(!CoreSelector.Decide(CoreScope.Off, false, true), "scope Off: no bot belon
 Check(CoreSelector.Decide(CoreScope.TestBotsOnly, false, true), "scope TestBotsOnly: a test bot belongs to Core v2");
 Check(!CoreSelector.Decide(CoreScope.TestBotsOnly, true, true) && !CoreSelector.Decide(CoreScope.TestBotsOnly, true, false), "a PIT follower never belongs to Core v2 in RC168");
 Check(!CoreSelector.Decide(CoreScope.TestBotsOnly, false, false), "an ordinary bot never belongs to Core v2 in RC168");
-Check(Enum.GetNames(typeof(CoreScope)).Length == 2, "F12 offers only the implemented scopes (Off, TestBotsOnly)");
+// RC173 migration: AllNonPit is implemented and appended (was: "Enum.GetNames(typeof(CoreScope)).Length == 2")
+Check(string.Join(",", Enum.GetNames(typeof(CoreScope))) == "Off,TestBotsOnly,AllNonPit", "F12 offers only the implemented scopes (Off, TestBotsOnly, RC173 AllNonPit)");
 
 // ---------- static pins ----------
 string root = AppContext.BaseDirectory;
@@ -424,7 +425,9 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     // RC172b2 migration: a Core v2 PIT follower's leak is bound to that follower (endFollowerRoute)
     // (was: "action = testRun ? \"endTestRun\" : \"disableAllLinksForRaid\"")
     // RC172b3 migration: a Core v2 follower's leak is logged and rescued (rescueAndContinue), a legacy follower's logged (followerLogged)
-    Check(leak.Contains("action = testRun ? \"endTestRun\" : v2Follower ? \"rescueAndContinue\" : pitFollower ? \"followerLogged\" : \"disableAllLinksForRaid\""), "link.leak records which action was taken");
+    // RC173 migration: a general bot's leak cools that bot's links (generalBotCooled)
+    // (was: "... pitFollower ? \"followerLogged\" : \"disableAllLinksForRaid\"")
+    Check(leak.Contains("action = testRun ? \"endTestRun\" : v2Follower ? \"rescueAndContinue\" : pitFollower ? \"followerLogged\" : general ? \"generalBotCooled\" : \"disableAllLinksForRaid\""), "link.leak records which action was taken");
     Check(BotTraversal.CoreV2.Host.CoreV2Host.TestRunLeakLimit >= 1 && BotTraversal.CoreV2.Host.CoreV2Host.TestRunLeakLimit <= 10 &&
           v2host.Contains("AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0;"),
         "the limit is small and resets each raid");
@@ -434,7 +437,9 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     // RC172b migration: or inside a Core v2 PIT follower's BT route (was: "if (!TestBotTargets.Holds(bot)) return 0;")
     // RC172b2 migration: PitTrailDriver.LinksBound (the BT route also while issued, or the follower's own fight moves)
     // (was: "... !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot)) return 0;")
-    Check(visible.Contains("if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.LinksBound(bot)) return 0;"), "a test bot sees the Walk links only inside its own F12 target run");
+    // RC173 migration: or a general bot's own moves (07 = AllNonPit) (was: "...PitTrailDriver.LinksBound(bot)) return 0;")
+    Check(visible.Contains("if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.LinksBound(bot))") &&
+          visible.Contains("if (!GeneralBots.Holds(bot)) return 0;"), "a test bot sees the Walk links only inside its own F12 target run");
     string holds = Body(targets, "internal static bool Holds(BotOwner bot)");
     Check(holds.Contains("if (id == issuingId) return true;") && holds.Contains("if (!GuardsRun(id)) return false;") && holds.Contains("if (kv.Key == id) return false;"),
         "the run holds the links while issued, while running (not ORBIT) and not once it was ended");

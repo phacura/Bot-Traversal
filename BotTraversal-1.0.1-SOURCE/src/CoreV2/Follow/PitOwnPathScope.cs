@@ -42,11 +42,18 @@ namespace BotTraversal.CoreV2.Follow
             __state = false;
             try
             {
-                if (TestBotMotionGuard.Issuing || !PitTrailDriver.Any) return;
-                int areas = PitTrailDriver.OwnPathAreas(__instance);
+                if (TestBotMotionGuard.Issuing) return;
+                int areas = PitTrailDriver.Any ? PitTrailDriver.OwnPathAreas(__instance) : 0;
+                bool general = false;
+                // RC173: a general bot's own GoToPoint (EFT's layers, QuestingBots, LootingBots, ORBIT's native mover)
+                if (areas == 0 && global::BotTraversal.CoreV2.Host.GeneralBots.Any)
+                {
+                    areas = global::BotTraversal.CoreV2.Host.GeneralBots.OwnPathAreas(__instance);
+                    general = areas != 0;
+                }
                 if (areas == 0) return;
                 __state = NavQueryObserver.PushScope(areas);
-                if (__state) PitTrailDriver.OwnPathScopes++;
+                if (__state) { if (general) global::BotTraversal.CoreV2.Host.GeneralBots.PathScopes++; else PitTrailDriver.OwnPathScopes++; }
             }
             catch { }
         }

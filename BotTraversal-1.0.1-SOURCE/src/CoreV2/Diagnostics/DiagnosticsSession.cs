@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC172c6-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC172c6.SPT416";
+        internal const string ReleaseMarker = "V2-RC173-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC173.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -144,14 +144,27 @@ namespace BotTraversal.CoreV2.Diagnostics
                     movingFollowDistance = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance,
                     movingFollow = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance > 0f ? "active (RC160, yields to traversal work ahead since RC161)" : "disabled"
                 },
-                Planned("Native EFT BotMover", null, "Phase 4"),
-                Planned("SAIN", "me.sol.sain", "Phase 4"),
-                Planned("ORBIT", "com.chazut.orbit", "Phase 4 (live test target)"),
-                Planned("QuestingBots", "com.DanW.QuestingBots", "Phase 4 (offline signature check + simulation)"),
-                Planned("LootingBots", "me.skwizzy.lootingbots", "Phase 4 (offline signature check + simulation)")
+                // RC173: the general bots (07 = AllNonPit) - their own BotMover moves, SAIN / ORBIT paused while BT holds the body
+                new
+                {
+                    name = "Native EFT BotMover", installed = true,
+                    status = global::BotTraversal.CoreV2.Host.CoreSelector.Scope == global::BotTraversal.CoreV2.Host.CoreScope.AllNonPit ? "active (general bots' own GoToPoint)" : "available (07 = AllNonPit)",
+                    generalBotsReady = global::BotTraversal.CoreV2.Routing.MoverAdapters.DriversReady
+                },
+                global::BotTraversal.CoreV2.Routing.MoverAdapters.Status("SAIN"),
+                global::BotTraversal.CoreV2.Routing.MoverAdapters.Status("ORBIT"),
+                ViaBotMover("QuestingBots", "com.DanW.QuestingBots"),
+                ViaBotMover("LootingBots", "me.skwizzy.lootingbots")
             };
             Runtime.WriteDiagnosticsV2Event("adapter.status", null, new { adapters });
         }
+
+        /// <summary>RC173: a brain that walks its bot through BotMover is covered by the native path; its offline stub QA is RC173b.</summary>
+        private static object ViaBotMover(string name, string guid) => new
+        {
+            name, installed = IsInstalled(guid), version = VersionOf(guid),
+            status = IsInstalled(guid) ? "viaNativeBotMover" : "notInstalled", offlineStubs = "RC173b"
+        };
 
         private static object Planned(string name, string guid, string phase)
         {

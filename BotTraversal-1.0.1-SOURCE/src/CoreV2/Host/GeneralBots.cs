@@ -1,0 +1,207 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using EFT;
+using UnityEngine;
+using BotTraversal.CoreV2.Agent;
+using BotTraversal.CoreV2.Routing;
+using BotTraversal.CoreV2.TestTools;
+
+namespace BotTraversal.CoreV2.Host
+{
+    /// <summary>
+    /// RC173 pure rules for the general bots (F12 "07 Core v2 Scope" = AllNonPit): every bot that is not a PIT follower and
+    /// not an F12 test bot. Offline-tested; the host (<see cref="GeneralBots"/>) only gathers the inputs.
+    /// </summary>
+    internal static class GeneralBotPolicy
+    {
+        /// <summary>Only bots this close to the player get an agent (the far ones are not seen, and cost nothing).</summary>
+        internal const float MaxDistanceMetres = 150f;
+        /// <summary>At most this many general agents at once, the nearest first.</summary>
+        internal const int MaxBots = 16;
+        internal const float RefreshSeconds = 1f;
+        /// <summary>A general bot's leak hides the links from that bot (only) for this long; the raid's links stay on.</summary>
+        internal const float LeakCoolSeconds = 60f;
+        /// <summary>A link that stranded a general bot is hidden from general bots planning within this radius, for the raid.</summary>
+        internal const float QuarantineRadiusMetres = 30f;
+        /// <summary>An idle general agent scans its bot's route this often (a busy one ticks every frame).</summary>
+        internal const float IdleTickSeconds = 0.1f;
+
+        /// <summary>A bot that may get a general agent (before the nearest-<see cref="MaxBots"/> cut).</summary>
+        internal static bool Candidate(bool alive, bool active, bool pitFollower, bool testBot, bool infected, bool dormant, float distance)
+            => alive && active && !pitFollower && !testBot && !infected && !dormant && !float.IsNaN(distance) && distance <= MaxDistanceMetres;
+
+        /// <summary>
+        /// The links are visible in this general bot's own path queries: it is eligible, every movement mod installed has its
+        /// pause hook (<see cref="DriversReady"/>), not in a fight (unless F12 allows it), not cooling after its own leak and
+        /// not planning near a quarantined link.
+        /// </summary>
+        internal static bool LinksVisible(bool eligible, bool inCombat, bool combatAllowed, bool leakCooling, bool nearQuarantine, bool driversReady)
+            => eligible && driversReady && (!inCombat || combatAllowed) && !leakCooling && !nearQuarantine;
+
+        /// <summary>
+        /// The user (RC173): the hooks must keep working when SAIN / ORBIT update - and if a hook is not found, nothing may break.
+        /// Every movement mod that is installed must have its pause hook, or no general bot sees a link (BT would fight that mod
+        /// for the body). A mod that is not installed needs nothing.
+        /// </summary>
+        internal static bool DriversReady(bool sainInstalled, bool sainHooked, bool orbitInstalled, bool orbitHooked)
+            => (!sainInstalled || sainHooked) && (!orbitInstalled || orbitHooked);
+
+        /// <summary>A general bot is never teleported: it is released (and the link quarantined when it was left stranded).</summary>
+        internal static bool MayTeleport(bool general, bool testBot) => testBot && !general;
+
+        /// <summary>The link is quarantined for the general bots when one of them was released from it unreachable.</summary>
+        internal static bool Quarantines(bool general, bool releasedUnreachable) => general && releasedUnreachable;
+
+        internal static bool IdleDue(float now, float lastIdleTickAt) => now - lastIdleTickAt >= IdleTickSeconds;
+
+        internal static bool NearQuarantine(float dx, float dz) => dx * dx + dz * dz <= QuarantineRadiusMetres * QuarantineRadiusMetres;
+    }
+
+    /// <summary>
+    /// RC173: the general bots (F12 "07 Core v2 Scope" = AllNonPit). Once a second the nearest <see cref="GeneralBotPolicy.MaxBots"/>
+    /// eligible bots within <see cref="GeneralBotPolicy.MaxDistanceMetres"/> get a Core v2 agent. The links are visible only in a
+    /// general bot's own GoToPoint (PitOwnPathScope, the same scope as a PIT follower's own moves), so any brain that walks the bot
+    /// through BotMover (EFT's layers, QuestingBots, LootingBots, ORBIT's native mover) plans over the links; SAIN's and ORBIT's own
+    /// movement keep the plain NavMesh. The agent then finds the link on the mover's route and crosses it as for a test bot.
+    /// While the agent holds the body, SAIN and ORBIT movement is paused (<see cref="MoverAdapters"/>).
+    /// </summary>
+    internal static class GeneralBots
+    {
+        private static readonly HashSet<string> Eligible = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> Seen = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly List<BotOwner> Bots = new List<BotOwner>();
+        private static readonly List<KeyValuePair<float, BotOwner>> Scratch = new List<KeyValuePair<float, BotOwner>>();
+        private static readonly Dictionary<string, float> LeakCoolUntil = new Dictionary<string, float>(StringComparer.Ordinal);
+        private static readonly Dictionary<int, Vector3> Quarantined = new Dictionary<int, Vector3>();
+        private static float nextRefreshAt;
+
+        internal static int Peak, PathScopes, Leaks, Stranded, Refreshes, IdleTicksSkipped, QuarantineRefusals;
+
+        internal static bool On => CoreSelector.Scope == CoreScope.AllNonPit;
+        internal static bool Any => Eligible.Count > 0;
+        internal static int Count => Eligible.Count;
+
+        /// <summary>F12 "07b": general bots in a fight may plan over the links too (default off).</summary>
+        internal static bool CombatLinks => BotTraversalPlugin.GeneralCombatLinks != null && BotTraversalPlugin.GeneralCombatLinks.Value;
+
+        internal static void Tick(GameWorld world)
+        {
+            if (!On)
+            {
+                if (Eligible.Count > 0) { Eligible.Clear(); Bots.Clear(); }
+                return;
+            }
+            float now = Time.time;
+            if (now < nextRefreshAt) return;
+            nextRefreshAt = now + GeneralBotPolicy.RefreshSeconds;
+            try { Refresh(world); }
+            catch (Exception ex) { Eligible.Clear(); Bots.Clear(); Core.Logger.Instance?.LogWarning("[BT][CoreV2] general bots: " + ex.Message); }
+        }
+
+        private static void Refresh(GameWorld world)
+        {
+            Refreshes++;
+            Eligible.Clear();
+            Bots.Clear();
+            Scratch.Clear();
+            Player main = world?.MainPlayer;
+            if (main == null || world.AllAlivePlayersList == null) return;
+            Vector3 me = main.Position;
+            foreach (Player p in world.AllAlivePlayersList)
+            {
+                if (p == null || !p.IsAI) continue;
+                BotOwner b = p.AIData?.BotOwner;
+                if (b == null || string.IsNullOrEmpty(b.ProfileId)) continue;
+                bool alive = !b.IsDead && p.HealthController != null && p.HealthController.IsAlive;
+                bool infected = TestToolsPolicy.IsInfectedRole(b.Profile?.Info?.Settings?.Role.ToString());
+                float d = Vector3.Distance(me, b.Position);
+                if (!GeneralBotPolicy.Candidate(alive, b.BotState == EBotState.Active, Core.BossPlayers.IsPitFollower(b), TestBotRoster.IsTest(b),
+                                                infected, MoverAdapters.IsDormant(b), d)) continue;
+                Scratch.Add(new KeyValuePair<float, BotOwner>(d, b));
+            }
+            Scratch.Sort((x, y) => x.Key.CompareTo(y.Key));
+            for (int i = 0; i < Scratch.Count && i < GeneralBotPolicy.MaxBots; i++)
+            {
+                BotOwner b = Scratch[i].Value;
+                Bots.Add(b);
+                Eligible.Add(b.ProfileId);
+                Seen.Add(b.ProfileId);
+            }
+            Scratch.Clear();
+            if (Bots.Count > Peak) Peak = Bots.Count;
+        }
+
+        /// <summary>A general bot of Core v2 now: eligible, or its agent is still busy (it keeps the bot until the crossing ends).</summary>
+        internal static bool IsGeneral(BotOwner bot)
+        {
+            if (!On || bot?.ProfileId == null) return false;
+            if (Eligible.Contains(bot.ProfileId)) return true;
+            return Seen.Contains(bot.ProfileId) && AgentHost.IsBusy(bot);
+        }
+
+        /// <summary>This bot was a general bot of Core v2 this raid (its leak and its strandings are bound to it).</summary>
+        internal static bool Tracks(BotOwner bot)
+            => bot?.ProfileId != null && Seen.Contains(bot.ProfileId) && !Core.BossPlayers.IsPitFollower(bot) && !TestBotRoster.IsTest(bot);
+
+        /// <summary>The links may be visible in this general bot's own path queries (AgentHost.VisibleAreas adds the class rules).</summary>
+        internal static bool Holds(BotOwner bot)
+        {
+            if (!IsGeneral(bot)) return false;
+            float now = Time.time;
+            bool combat = bot.Memory != null && bot.Memory.HaveEnemy;
+            bool cooling = LeakCoolUntil.TryGetValue(bot.ProfileId, out float until) && now < until;
+            return GeneralBotPolicy.LinksVisible(true, combat, CombatLinks, cooling, NearQuarantine(bot.Position), MoverAdapters.DriversReady);
+        }
+
+        /// <summary>The link areas a general bot's own GoToPoint may plan over (0: plain NavMesh). Not while its agent drives it.</summary>
+        internal static int OwnPathAreas(BotOwner bot)
+        {
+            if (Eligible.Count == 0 || bot == null || AgentHost.HoldsBody(bot) || !Holds(bot)) return 0;
+            return AgentHost.VisibleAreas(bot, false);
+        }
+
+        internal static void AddTo(List<BotOwner> roster)
+        {
+            if (!On) return;
+            foreach (BotOwner b in Bots) if (b != null && !b.IsDead && !roster.Contains(b)) roster.Add(b);
+        }
+
+        internal static void NoteLeak(BotOwner bot)
+        {
+            Leaks++;
+            if (bot?.ProfileId != null) LeakCoolUntil[bot.ProfileId] = Time.time + GeneralBotPolicy.LeakCoolSeconds;
+        }
+
+        internal static void Quarantine(int edgeId, Vector3 at)
+        {
+            Stranded++;
+            if (edgeId >= 0 && !Quarantined.ContainsKey(edgeId)) Quarantined[edgeId] = at;
+        }
+
+        internal static bool IsQuarantined(int edgeId) => Quarantined.Count > 0 && Quarantined.ContainsKey(edgeId);
+
+        private static bool NearQuarantine(Vector3 p)
+        {
+            if (Quarantined.Count == 0) return false;
+            foreach (Vector3 q in Quarantined.Values)
+                if (GeneralBotPolicy.NearQuarantine(p.x - q.x, p.z - q.z)) return true;
+            return false;
+        }
+
+        internal static void ResetRaid()
+        {
+            Eligible.Clear(); Seen.Clear(); Bots.Clear(); Scratch.Clear(); LeakCoolUntil.Clear(); Quarantined.Clear();
+            nextRefreshAt = 0f;
+            Peak = PathScopes = Leaks = Stranded = Refreshes = IdleTicksSkipped = QuarantineRefusals = 0;
+        }
+
+        internal static object Summary() => new
+        {
+            on = On, eligible = Eligible.Count, peak = Peak, seen = Seen.Count, maxBots = GeneralBotPolicy.MaxBots,
+            maxDistance = GeneralBotPolicy.MaxDistanceMetres, combatLinks = CombatLinks, driversReady = MoverAdapters.DriversReady,
+            ownPathScopes = PathScopes, leaks = Leaks, stranded = Stranded, quarantined = Quarantined.Count,
+            quarantineRefusals = QuarantineRefusals, idleTicksSkipped = IdleTicksSkipped
+        };
+    }
+}

@@ -1,6 +1,85 @@
-# Bot Traversal 1.0.1 / RC172c6：離入口近的先走（含 RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC173：一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器（含 RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC172c6 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC173 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC173：一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器（分析 `20261118-184301-684-Interchange-g2`）
+
+**上一局（RC172c6）的結果**
+- 跟隨 KPI 良好；leak 0；同位置 link 共用隊伍 5 次，同時放行 0 次。
+- 讓位 1 次。分析報告裡 265.7 秒那次「遠的先走」是分析器誤判：它用的是放行當下的距離。這版改成內插放行到穿越之間的距離，重跑這局結果是 0。
+- 剩下一個實際問題（併入這版修正）：283 秒，箱型車車頂。
+  - Chris 從跟隨中直接衝刺跑向 Jump #20。
+  - Ghost 在同一條隊伍（#3／#20 共用）排第一、原地等候，但衝刺沒關，身體滑到 #20 的準備點上，正好擋在 Chris 的助跑線。
+  - Chris 的助跑卡住（leadInStalled），5 秒後被仲裁器傳送。
+
+**這版做了什麼**（決策都在 pure policy：`GeneralBotPolicy`、`MoverAdapterPolicy`、`WaitSpotPolicy.InLeadInLane`；`FollowerTraversalTestRuntime` 沒有功能邏輯）
+
+- **F12「07 Core v2 範圍」新增 `AllNonPit`（所有非 PIT 的 Bot）。** 預設仍是 `TestBotsOnly`，要手動切換。
+  - **哪些 Bot 算「一般 Bot」：** 不是 PIT 隊友、不是 F12 測試 Bot、活著且在作用中、不是感染者、沒有被 ORBIT 休眠，離你 150 m 內，取最近的 16 隻。每秒重新挑一次；正在穿越的 Bot 會留到穿越完成。
+  - **怎麼用捷徑：** 一般 Bot 自己呼叫 GoToPoint 時（EFT 原生、QuestingBots、LootingBots、ORBIT 的原生移動）看得到 link，和 RC172b2 PIT 隊友戰鬥中的做法相同。它的 Agent 在路線上找到 link 就接手穿越，再交還。
+  - **SAIN、ORBIT 自己算的路線不會看到 link**，這些 Bot 照原本的方式移動。
+  - **戰鬥中預設不使用：** 新的 F12「07b 一般 Bot 戰鬥中使用 link」預設關閉；打開後，有敵人的 Bot 的 GoToPoint 也看得到 link。
+  - **一般 Bot 看不到蹲姿 link（area 26）：** SAIN／ORBIT 的姿勢寫入還沒驗證。
+  - **一般 Bot 絕不傳送：** 失敗時放開讓它自己走，並寫入 `v2.stranded`。這條 link 本局對 30 m 內規劃路線的一般 Bot 隔離，Agent 也不再接手它。
+  - **一般 Bot 的 leak 只影響它自己：** 它的 link 冷卻 60 秒，整局的 link 照常開著（`link.leak` 的 action 是 `generalBotCooled`）。
+  - **效能：** 閒置的一般 Agent 每 0.1 秒檢查一次路線，不是每幀。
+- **SAIN／ORBIT 轉接器（不寫死版本）：**
+  - 在你的要求下，掛勾點和 PIT Fireteam 一樣不綁定版本。開局第一幀用「形狀」找方法：
+    - 方法所在型別的名稱含 Move；
+    - 方法名稱是已知的名字，或由相同的字組成（SetTarget…Move…Direction、Update…Movement）；
+    - SAIN 的方法要有一個 Vector3 方向參數；
+    - 有一個參數能找到 Bot：本身就是 BotOwner，或是一個帶有 BotOwner 欄位或屬性的物件。
+  - 不看參數名稱、不看組件版本。SAIN 或 ORBIT 更新後，只要這些形狀還在就照常運作。
+  - 目前找到的掛勾：SAIN `PlayerMovementController.SetTargetMoveDirection`／`SetTargetLookDirection`，ORBIT `MovementSystem.UpdateMovement`。
+  - BT 握著某隻 Bot 的身體時（Approach 到 Rejoin），只略過那隻 Bot 的 SAIN 移動與轉向寫入、ORBIT 每隻 Bot 的移動更新。任何例外都讓原本的寫入照常執行。
+  - **安全閥：** 只要有安裝 SAIN 或 ORBIT，但它的暫停掛勾找不到，就沒有任何一般 Bot 看得到 link，BT 不會跟那個模組搶身體。這種情況寫入 log 與 `v2.adapter.hooks`。
+  - `adapter.status` 改成真實狀態：
+    - SAIN／ORBIT 為 active／hookNotFound／notInstalled，並列出掛勾數與略過次數；
+    - 原生 BotMover 會標示是否啟用；
+    - QuestingBots、LootingBots 為 viaNativeBotMover，離線 stub 驗證排在 RC173b。
+- **上一局問題的修正（等候的 Bot 讓開別人的助跑線）：**
+  - 等候中的 Bot 每次 tick 都檢查自己是不是站在同一條隊伍裡另一條正被穿越的 link 的助跑道上（`WaitSpotPolicy.InLeadInLane`：準備點前 2 m 到落點、軸線兩側 0.8 m、任一端的高度）。是的話就重新規劃等候位置並走出去。
+  - 原地等候時一定關掉衝刺，不會再滑出去。
+- **紀錄：**
+  - 摘要新增 `general`（合格數、尖峰、GoToPoint 範圍次數、leak、受困、隔離、閒置略過）與 `moverAdapters`（略過的 SAIN／ORBIT 寫入）。
+  - `admission` 新增 `waitsOutOfOtherLane`、`waitSprintReleases`。
+  - 新事件 `v2.stranded`、`v2.adapter.hooks`。
+- **分析報告：**
+  - 新增 RC173 一節：掛勾狀態、一般 Bot 統計、leak 的處理方式、受困、等候讓開助跑線的次數。
+  - RC172c6 一節改用內插距離。
+
+**還沒做（移到 RC173b）：** 公開 `TraversalApi` 與 `docs/Api-ForModAuthors.md`；QB／LB 離線 stub 驗證；完整 `AgentScheduler` 分級更新；SAIN／ORBIT 姿勢驗證與 `IsPostureHeld`；SAIN 戰鬥移動（它自己算的路線）使用 link。
+
+**離線驗證**
+- RC169 QA 新增第 47 節，共 1224 項全過，涵蓋：
+  - 範圍選擇；一般 Bot 的資格；link 可見條件；掛勾缺失時全部關閉；
+  - 不傳送、受困隔離；閒置節流；
+  - 掛勾形狀比對：目前的名字、改名後的型別和較長的方法名稱都比對得到；靜態方法、沒有方向參數、找不到 Bot 的都不算；
+  - 轉接器程式碼沒有任何版本字串、不依賴參數名稱；
+  - 用 283 秒的實際座標驗證 `InLeadInLane`；`CrossingHolder`；
+  - 接線位置、版本字串、`FollowerTraversalTestRuntime` 沒有功能邏輯。
+- RC168 QA 259 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5089 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：
+  - 版本字串 RC172c6 → RC173；
+  - link 可見條件多了一般 Bot；
+  - leak 的 action 多了 `generalBotCooled`；
+  - `PitOwnPathScope` 也替一般 Bot 開範圍；
+  - `IsPitFollower` 呼叫點多了 `GeneralBots.cs`；
+  - RC168 的範圍列舉多了 `AllNonPit`。
+
+**測試方式**
+1. `LogOutput.log` 應出現：
+   - `Bot Traversal 1.0.1 loaded: V2-RC173-SPT416`；
+   - 進入 raid 後的 `[BT][CoreV2] mover adapters: SAIN active (move 1, look 1), ORBIT active (move 1), general bots ready`。
+2. 第一局先維持 `TestBotsOnly`，照常帶 PIT 隊友玩一局 Interchange，確認車頂排隊不再擋助跑線。分析報告 RC173 一節的 `waitsOutOfOtherLane`、`waitSprintReleases` 有數字，`leadInStalled` 沒有出現。
+3. 第二局把 F12「07 Core v2 範圍」改成 `AllNonPit`，07b 保持關閉，照常帶 PIT 隊友（Core v2 只在有 PIT 隊友的 raid 運作）。在箱型車、箱子附近觀察 Scav／PMC 是否沿 link 翻越。
+4. 驗收（分析報告 RC173 一節）：
+   - `driversReady` 為 True；
+   - `disableAllLinksForRaid` 為 0；
+   - 一般 Bot 沒有傳送；
+   - `v2.stranded` 有的話列出來看是哪條 link；
+   - 遊戲 FPS 沒有明顯下降。
 
 ## RC172c6：離入口近的先走（分析 `20261118-174819-960-Interchange-g2`；RC172 系列最後一次調整，接著進 RC173）
 

@@ -196,10 +196,28 @@ namespace BotTraversal.CoreV2.Agent
             if (input.EntryDenied || input.CrossingDenied) MoveToWaitSpot(now);
         }
 
+        // RC173: the waiter is in the lead-in lane of another link of its line that another bot is crossing
+        private bool inOtherLane;
+
+        private bool InOtherCrossingLane(Vector3 p)
+        {
+            string other = PortalAdmission.CrossingHolder(Line, Id);
+            if (other == null || !AgentHost.CrossingLane(other, out Vector3 s, out Vector3 e)) return false;
+            if (Planar(s, staging) < 0.05f && Planar(e, settle) < 0.05f) return false;   // the same link: InOwnRunIn covers it
+            return WaitSpotPolicy.InLeadInLane(K(p), K(s), K(e));
+        }
+
         /// <summary>Walk to this bot's wait spot (forward only - never back and forth) and stop there.</summary>
         private void MoveToWaitSpot(float now)
         {
             if (!BotMoverAdapter.TryPosition(Bot, out Vector3 p)) return;
+            // RC173: re-checked every tick - never in the lead-in lane of another link of this line that a bot is crossing now
+            bool otherLane = InOtherCrossingLane(p);
+            if (otherLane != inOtherLane)
+            {
+                inOtherLane = otherLane;
+                if (otherLane) { spotIndex = int.MinValue; AgentHost.WaitsOutOfOtherLane++; }   // plan the wait again, out of that lane
+            }
             if (queueIndex != spotIndex)
             {
                 spotIndex = queueIndex;
@@ -207,6 +225,7 @@ namespace BotTraversal.CoreV2.Agent
                 // RC172c5: never in its own link's run-in (the crossing bot runs in there)
                 bool ownRunIn = WaitSpotPolicy.InOwnRunIn(K(p), K(staging), K(settle));
                 if (ownRunIn) AgentHost.WaitsOutOfRunIn++;
+                ownRunIn |= inOtherLane;   // RC173: nor in another crossing link's lead-in lane
                 // RC172b3: WaitSpotPolicy.WaitInPlace - the first in line waits where it is (lanes too), a later one when it is clear
                 if (WaitSpotPolicy.WaitInPlace(queueIndex, mine, queueIndex > 0 && WaitSpotPlanner.IsInsideAnyPortalLane(p), ownRunIn))
                 {
@@ -254,6 +273,8 @@ namespace BotTraversal.CoreV2.Agent
             {
                 nextStopAt = now + 0.5f;
                 if (MotionDriver.Stop(lease, StopIntent.ArrivedAtWaitSpot)) AgentHost.WaitStops++;
+                // RC173: a waiting body does not keep sprinting (raid 20261118-184301: Ghost drifted into Jump #20's run-up)
+                if (MotionDriver.ReleaseSprint(lease)) AgentHost.WaitSprintReleases++;
                 // RC172c4: close to the staging point the waiting bot looks along the link (it runs in from here)
                 Vector3 look = staging - p;
                 if (FacingPolicy.WaitFacesLink(Planar(p, staging))) { Vector3 along = settle - staging; along.y = 0f; if (along.sqrMagnitude > 1e-4f) look = along; }

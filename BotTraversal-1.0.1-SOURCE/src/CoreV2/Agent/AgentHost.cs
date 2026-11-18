@@ -49,6 +49,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int ApproachSprintReleases;   // RC172c4: an Approach / wait-spot walk that turned sprint off
         internal static int SharedLineJoins, WaitsOutOfRunIn, TeleportScansExempt;   // RC172c5
         internal static int GrantsYieldedToCloser;   // RC172c6: Approaches that gave their grant to a closer bot
+        internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -87,8 +88,14 @@ namespace BotTraversal.CoreV2.Agent
             // RC168e: links are bound to the bot's own F12 target run; RC172b: or to a Core v2 PIT follower's BT chase route.
             // RC172b2: LinksBound - the BT route (also while it is being issued), or the follower's own moves in combat / under
             // a PIT command; never while its links cool after a leak.
-            if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.LinksBound(bot)) return 0;
+            bool general = false;
+            if (!TestBotTargets.Holds(bot) && !global::BotTraversal.CoreV2.Follow.PitTrailDriver.LinksBound(bot))
+            {
+                if (!GeneralBots.Holds(bot)) return 0;   // RC173: a general bot's own moves (07 = AllNonPit)
+                general = true;
+            }
             int cooling = CrouchOffAreas;   // RC171h
+            if (general) cooling |= 1 << LinkRules.AreaCrouch;   // RC173: SAIN / ORBIT pose writes not verified - no crouch links for general bots
             if (Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a))
             {
                 if (a.FinishOnly) return 0;
@@ -204,6 +211,15 @@ namespace BotTraversal.CoreV2.Agent
             Agents.Remove(id);
         }
 
+        /// <summary>RC173: the link this bot's agent works on (its staging and settle points), for another line member's wait.</summary>
+        internal static bool CrossingLane(string botId, out Vector3 staging, out Vector3 settle)
+        {
+            staging = settle = default(Vector3);
+            if (botId == null || Agents.Count == 0 || !Agents.TryGetValue(botId, out TraversalAgent a) || a.EdgeId < 0 || a.State == AgentState.Idle) return false;
+            staging = a.StagingPoint; settle = a.SettlePoint;
+            return true;
+        }
+
         /// <summary>RC168f: this bot's agent holds its body (lease in Approach..Rejoin).</summary>
         internal static bool HoldsBody(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody;
@@ -291,6 +307,7 @@ namespace BotTraversal.CoreV2.Agent
                 if (!linksOn) TicksWithoutLinks++;
                 TestBotRoster.Snapshot(Roster);
                 global::BotTraversal.CoreV2.Follow.PitTrailDriver.AddFollowers(Roster);   // RC172b: Core v2's PIT followers
+                GeneralBots.AddTo(Roster);                                               // RC173: the general bots (07 = AllNonPit)
                 foreach (BotOwner bot in Roster)
                 {
                     if (!CoreSelector.IsV2(bot) || string.IsNullOrEmpty(bot.ProfileId)) continue;
@@ -365,6 +382,12 @@ namespace BotTraversal.CoreV2.Agent
                         continue;
                     }
                     if (!live && !a.FinishOnly) continue;
+                    // RC173: an idle general agent scans its bot's route every 0.1 s, not every frame (up to 16 of them)
+                    if (a.State == AgentState.Idle && a.General)
+                    {
+                        if (!GeneralBotPolicy.IdleDue(now, a.LastIdleTickAt)) { GeneralBots.IdleTicksSkipped++; continue; }
+                        a.LastIdleTickAt = now;
+                    }
                     a.Tick(now);
                     if (a.FinishOnly && a.State == AgentState.Idle) { a.Reset("finished", now); Gone.Add(kv.Key); FinishedAfterReset++; }
                 }
@@ -457,6 +480,7 @@ namespace BotTraversal.CoreV2.Agent
             ApproachSprintReleases = 0;   // RC172c4
             SharedLineJoins = WaitsOutOfRunIn = TeleportScansExempt = 0;   // RC172c5
             GrantsYieldedToCloser = 0;   // RC172c6
+            WaitsOutOfOtherLane = WaitSprintReleases = 0;   // RC173
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -503,6 +527,7 @@ namespace BotTraversal.CoreV2.Agent
                 jumps = new { crossed = JumpsCrossed, takeoffs = JumpTakeoffs, entryFailures = JumpEntryFailures, noState = JumpNoState, fellShort = JumpFellShort, calls = MotionDriver.JumpCalls, refusals = MotionDriver.JumpRefusals, sprintRequests = MotionDriver.SprintRequests },   // RC171
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, landingsUngrounded = LandingsUngrounded, vaultFollowGrants = PortalAdmission.VaultFollowGrants, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
+                general = GeneralBots.Summary(), moverAdapters = MoverAdapters.Summary(),   // RC173
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
                 // at the exit / crossings walked crouched) and the pose guard (restores of every hold, refusals by writer)
@@ -524,7 +549,7 @@ namespace BotTraversal.CoreV2.Agent
                 admission = new { queued = Queued, granted = PortalAdmission.Granted, waitP90 = Math.Round(PortalAdmission.WaitP90(), 2), waitSamples = PortalAdmission.WaitSeconds.Count,
                                   gapP90 = Math.Round(PortalAdmission.GapP90(), 2), gapSamples = PortalAdmission.GapSeconds.Count,   // RC169b handoff gap
                                   queuePathChanged = QueuePathChanged,
-                                  waitStops = WaitStops, waitsInPlace = WaitsInPlace, sharedLineJoins = SharedLineJoins, waitsOutOfRunIn = WaitsOutOfRunIn, teleportScansExempt = TeleportScansExempt, grantsYielded = PortalAdmission.GrantsYielded, approachesYielded = GrantsYieldedToCloser, cleared = LinesCleared,   /* RC172c5 */ dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
+                                  waitStops = WaitStops, waitsInPlace = WaitsInPlace, sharedLineJoins = SharedLineJoins, waitsOutOfRunIn = WaitsOutOfRunIn, teleportScansExempt = TeleportScansExempt, grantsYielded = PortalAdmission.GrantsYielded, approachesYielded = GrantsYieldedToCloser, waitsOutOfOtherLane = WaitsOutOfOtherLane, waitSprintReleases = WaitSprintReleases, cleared = LinesCleared,   /* RC172c5 */ dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
                                   // RC169g: where wait spots came from, spots refused as a detour, and how Queue / Approach walked
                                   waitSpotsArrival = WaitSpotPlanner.FromArrival, waitSpotsAxis = WaitSpotPlanner.FromAxis, waitSpotsUnreachable = WaitSpotPlanner.Unreachable,
                                   routesNavMesh = RoutesNavMesh, routesStraight = RoutesStraight }
@@ -655,6 +680,13 @@ namespace BotTraversal.CoreV2.Agent
         internal bool HoldsBody => lease.Valid && AgentStateMachine.HoldsBody(State);
         internal int LeaseBotId => lease.Valid ? lease.BotInstanceId : 0;
         private string Id => Bot.ProfileId ?? string.Empty;
+
+        // RC173: a general bot's agent (07 = AllNonPit; not a PIT follower, not a test bot) - fixed for the agent's life
+        private int generalKnown;
+        internal bool General { get { if (generalKnown == 0) generalKnown = GeneralBots.Tracks(Bot) ? 1 : 2; return generalKnown == 1; } }
+        internal float LastIdleTickAt = -10f;
+        internal Vector3 StagingPoint => staging;
+        internal Vector3 SettlePoint => settle;
 
         /// <summary>RC169: link classes this agent may use now (executors exist for Walk and Drop), cooldowns removed.</summary>
         internal int UsableClassMask(float now)
@@ -912,6 +944,7 @@ namespace BotTraversal.CoreV2.Agent
             lastScannedPath = p; lastScannedIndex = index; lastScannedCorners = corners;
             int at = PrivateLinkPublisher.FindPair(corners, index, usable, out int id);
             if (at < 0 || !PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e)) return false;
+            if (General && GeneralBots.IsQuarantined(id)) { GeneralBots.QuarantineRefusals++; return false; }   // RC173: it stranded a general bot this raid
             EdgeId = id; edge = e; edgeClass = e.Class; path = p; pathCorners = corners; startIndex = at;
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
             destination = BotMoverAdapter.Destination(Bot);
