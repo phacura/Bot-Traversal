@@ -1,6 +1,38 @@
-# Bot Traversal 1.0.1 / RC173e：一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去（含 RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC173e1：修正 RC173e 無法啟動（含 RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC173e 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC173e1 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC173e1：修正 RC173e 無法啟動（分析 `BepInEx/LogOutput.log`）
+
+**發生了什麼**
+- RC173e 新增的 F12 設定名稱是 `07c 一般 Bot 範圍（公尺，0 = 整張地圖）`，裡面有 `=`。
+- BepInEx 不允許設定名稱含有 `=`、換行、Tab、`\`、`"`、`'`、`[`、`]`（設定檔是 `名稱 = 值` 的格式）。
+- 所以載入時一綁定這個設定就丟出例外，啟動程序在這裡中斷：
+  - `LogOutput.log` 只有 `loaded: V2-RC173e-SPT416` 一行，之後沒有任何 `[BT]` 訊息；
+  - 在這之後的 `07d`、`10`、`11` 和整個「Bot Traversal Test Tools」區塊都沒有綁定（設定檔裡的舊值還在，但 F12 只顯示有綁定的項目），所以 F12 的測試功能全部不見；設定檔裡也沒有產生 `07c`、`07d`；
+  - 所有 Harmony 掛勾、資料夾、診斷 Log 都沒有初始化，所以功能幾乎全壞、也沒有 Log。
+- BepInEx 沒有把這個例外寫進 `LogOutput.log`，所以 Log 裡完全看不到原因。
+- 離線 QA 沒抓到：QA 不會實際執行 BepInEx 的設定綁定。
+
+**這版做了什麼**
+- `07c` 改名為 `07c 一般 Bot 範圍（公尺，0 為整張地圖）`，功能和預設值都不變（預設 0 = 整張地圖、`07d` 預設 40）。
+- 之後如果啟動失敗，`LogOutput.log` 會寫出 `[BT] Bot Traversal start-up failed - the mod is not running:` 和完整錯誤，不會再無聲無息。
+- 新增 QA：檢查外掛裡每一個 F12 區塊名稱與設定名稱，都必須符合 BepInEx 的規則（不含上述字元、不是空的、前後沒有空白）。
+  - 已確認這項檢查對 RC173e 的名稱會判定失敗、對新名稱會通過。
+
+**離線驗證**
+- RC169 QA 新增第 52 節，共 1286 項全過；RC168 QA 265 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5157 項，0 FAIL。
+- 遷移的舊檢查（都有註解，沒有刪除）：
+  - 版本字串 RC173e → RC173e1（RC169 測試共 27 行、`Test-Ingress.ps1` 共 4 處）；
+  - 第 51 節釘住舊 `07c` 名稱的那一行改成新名稱；
+  - `Test-Ingress.ps1` 讀取啟動訊息的位置從 `Awake` 改成 `Startup`（`Awake` 現在只負責包住 `Startup` 並記錄失敗）。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC173e1-SPT416`，接著有 `[BT]` 開頭的訊息，沒有 `start-up failed`。
+2. F12 應該看到 `07c`（0）、`07d`（40），以及完整的「Bot Traversal Test Tools」區塊。
+3. 開了 `03 Debug Log寫入` 後，`Data/Logs` 會產生新的 `.jsonl`。
+4. 之後照 RC173e 一節的驗收方式測試（橋邊 DropDown、一般 Bot 整張地圖）。
 
 ## RC173e：一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去（分析 `20261119-103901-877-bigmap-g2`、`20261119-111236-772-bigmap-g5`）
 
@@ -18,7 +50,7 @@
   - 翻越時 Adaptive Bot Culling 對正在翻越的 Bot 本來就有豁免（RC170b），不會翻到一半被凍結；
   - 被 ORBIT 休眠的 Bot 仍然排除（它根本不會動）。
 - 新增兩個 F12 設定：
-  - `07c 一般 Bot 範圍（公尺，0 = 整張地圖）`：預設 0，也就是整張地圖；設成 150 就和 RC173–RC173d 一樣；
+  - `07c 一般 Bot 範圍（公尺，0 為整張地圖）`（RC173e1 起的名稱）：預設 0，也就是整張地圖；設成 150 就和 RC173–RC173d 一樣；
   - `07d 一般 Bot 同時上限`：預設 40（可設 8–64），以前固定 16。
 - 效能：這局 2–8 隻一般 Bot 時，Core v2 平均每幀 0.044 ms；閒置的一般 Bot 每 0.1 秒才檢查一次自己的路線。整張地圖、40 隻時的實際成本還沒實測，請看下一局分析報告的「Main-thread cost」一節。
 - 安全檢查跟著擴大：偵測「Bot 自己穿過 link（漏網）」的掃描，原本只看你周圍 150 m，現在一般 Bot 在多遠就看多遠。
@@ -85,7 +117,7 @@
   - 一般 Bot 的範圍改成參數（RC169 測試共 20 行，原本的 150 m／16 隻保留為 `LegacyRangeMetres`／`LegacyMaxBots`）。
 
 **測試方式**
-1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC173e-SPT416`。
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC173e1-SPT416`（RC173e 本身無法啟動，請用 RC173e1）。
 2. F12 的 `07c` 應該是 0、`07d` 應該是 40（舊設定檔沒有這兩項，會自動用預設值）。
 3. 照常帶 PIT 隊友玩 Customs，走幾次橋邊那串 DropDown → WT → DropDown，也走雙木板。
 4. 驗收（分析報告 RC173e 一節）：

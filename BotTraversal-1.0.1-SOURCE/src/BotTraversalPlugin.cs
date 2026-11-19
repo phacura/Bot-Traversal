@@ -41,10 +41,22 @@ namespace BotTraversal
         private List<BotOwner> followers = new List<BotOwner>();
         private static ConfigDescription F12(string description, string label, int order) =>
             new ConfigDescription(description, null, new ConfigurationManagerAttributes { DispName = label, Order = order });
+        /// <summary>
+        /// RC173e1: RC173e's F12 key "07c ... 0 = ..." held '=', which BepInEx refuses in a config key (ConfigDefinition:
+        /// = \n \t \\ " ' [ ]). Config.Bind threw in Awake and BepInEx logged nothing: the rest of the start-up (07d - 11,
+        /// the test tools section, every Harmony patch, the data folders, the diagnostics) never ran - the mod was dead, the F12
+        /// test tools were gone and no log was written. A start-up failure is logged now, and QA checks every key.
+        /// </summary>
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173e-SPT416");
+            try { Startup(); }
+            catch (Exception e) { Logger.LogError("[BT] Bot Traversal start-up failed - the mod is not running: " + e); }
+        }
+
+        private void Startup()
+        {
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173e1-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -66,7 +78,7 @@ namespace BotTraversal
                 F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) and, RC170, Vault/Climb links (VaultClimb) - their agent crosses the link, queues when another bot holds it, and hands the bot back. ORBIT-driven bots and all other bots are never affected; PIT followers only through 11 PIT Followers Core (RC172b). RC173 AllNonPit: also every other bot that is not a PIT follower, within 07c (RC173e: the whole map by default), the nearest 07d (40 by default) - its own BotMover moves (EFT, QuestingBots, LootingBots, ORBIT native mover) may plan over the links and its agent crosses them; SAIN / ORBIT movement pauses while BT holds the body; never teleported (a stranded bot is released and that link is avoided by these bots for the raid); not in a fight unless 07b is on. If SAIN or ORBIT is installed and its pause hook is not found, no general bot sees a link.", "07 Core v2 Scope", -7));
             GeneralCombatLinks = Config.Bind("Bot Traversal", "07b 一般 Bot 戰鬥中使用 link", false,
                 F12("RC173, with 07 = AllNonPit: general bots in a fight may plan their own moves over the links too. Off (default): a bot with an enemy plans on the plain NavMesh (SAIN combat movement never sees a link either way).", "07b General Bots In Combat", -7));
-            GeneralRange = Config.Bind("Bot Traversal", "07c 一般 Bot 範圍（公尺，0 = 整張地圖）", global::BotTraversal.CoreV2.Host.GeneralBotPolicy.DefaultRangeMetres,
+            GeneralRange = Config.Bind("Bot Traversal", "07c 一般 Bot 範圍（公尺，0 為整張地圖）", global::BotTraversal.CoreV2.Host.GeneralBotPolicy.DefaultRangeMetres,
                 new ConfigDescription("RC173e, with 07 = AllNonPit: only general bots within this distance of you get a Core v2 agent. 0 (default) = every bot on the map. RC173 - RC173d used 150.",
                     new AcceptableValueRange<float>(0f, global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MaxRangeSettingMetres), new ConfigurationManagerAttributes { DispName = "07c General Bots Range", Order = -7 }));
             GeneralMaxBots = Config.Bind("Bot Traversal", "07d 一般 Bot 同時上限", global::BotTraversal.CoreV2.Host.GeneralBotPolicy.DefaultMaxBots,

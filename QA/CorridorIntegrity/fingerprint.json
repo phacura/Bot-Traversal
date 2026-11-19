@@ -1,5 +1,5 @@
 {
-  "dllSha256": "68CD836A99FA6511140BB73261B392676750938C1A9C74A184FF5B6FA8A544B4",
+  "dllSha256": "40591003F500A5346ECCB44E37B3FBFB119B40FBFF45301FFFFC9AC4D44F9FAF",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[edgeId,kind,completionMode,nativeVerified,successes,nativeSuccesses,assistedSuccesses,teleportFallbacks,disabled,a,b]\u006011::get_a()": {
       "hash": "5F782680B7B2D3F5CDF2453B47110921C435ADF9535ADA3622B2FA66048DCF7E",
@@ -164127,7 +164127,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "A94908F37CE82F74593BB77B9A7A998A61F33E564F1DDB789FED3EF0CEF60955",
+      "hash": "9F2C915EBED086565B7D56B33A51C19643C6512D3541D40EAC9B038BF8AE695D",
       "calls": null,
       "strings": [],
       "il": null
@@ -164175,7 +164175,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "A94908F37CE82F74593BB77B9A7A998A61F33E564F1DDB789FED3EF0CEF60955",
+      "hash": "9F2C915EBED086565B7D56B33A51C19643C6512D3541D40EAC9B038BF8AE695D",
       "calls": null,
       "strings": [],
       "il": null
@@ -176145,7 +176145,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Awake()": {
-      "hash": "321EE78A7247F349903324692C9DD81574B08CDDE56C335EF1EA7E2F9C5D2BB1",
+      "hash": "84AD4963EE3BBF26F3ADE70E40B895397E364E212326274F2BAC5F68D5B5891B",
       "calls": null,
       "strings": [],
       "il": null
@@ -176180,6 +176180,12 @@
       "strings": [],
       "il": null
     },
+    "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
+      "hash": "ACB4A1F1C7F8B21C255E407152B379B6FE2CC780AE5CB580B4A4BEABFF264608",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void BotTraversal.BotTraversalPlugin::Update()": {
       "hash": "844B32C89D32DA54661199CD4FDFA0A6DE1EBF567822CBF05832D82AD92BBBD1",
       "calls": null,
@@ -176204,13 +176210,13 @@
       "strings": [],
       "il": null
     },
-    "System.Void BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003CAwake\u003Eb__owner_0(System.Object,System.EventArgs)": {
+    "System.Void BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003CStartup\u003Eb__owner_0(System.Object,System.EventArgs)": {
       "hash": "1C48A3C70C6C46BCC2842D506B59377AD9359C9C685A3E4A983F6ECFCFA4B337",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "System.Void BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003CAwake\u003Eb__owner_1(System.Object,System.EventArgs)": {
+    "System.Void BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003CStartup\u003Eb__owner_1(System.Object,System.EventArgs)": {
       "hash": "B85BF29CC33FBA0F79B15FEAC9CEF57CE0280DE674DFFBB89A51BC612B6EE6B9",
       "calls": null,
       "strings": [],
@@ -181744,7 +181750,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "36E33463598F088EA3DC5B1CBBDD431A91BED089C2B82FEF92527D16E7A6781C",
+      "hash": "FF45FF0DC254AA12B9A361407B33A514916EF3887CF1B68B2F90B1B9AB06A33E",
       "calls": null,
       "strings": [],
       "il": null
@@ -182746,7 +182752,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "BD66F3F74C6682A91F4E1877450E6BE66160EB698BD6B8351AFDDC92A2EDB7B8",
+      "hash": "F722AF538C1691E151F3D906F86EDA0483B3FDCD8833E2729480D40DD480C677",
       "calls": null,
       "strings": [],
       "il": null
@@ -205987,8 +205993,8 @@
     "System.Double closure[ReleaseClearedHead|x:System.Double,y:System.Double,z:System.Double,dx:System.Double,dz:System.Double]::z": "Public|",
     "System.Double[] BotTraversal.CoreV2.Diagnostics.PerfSampler::subMax": "Private, Static, InitOnly|",
     "System.Double[] BotTraversal.CoreV2.Diagnostics.PerfSampler::subSum": "Private, Static, InitOnly|",
-    "System.EventHandler BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9__Awake_0": "Public, Static|",
-    "System.EventHandler BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9__Awake_1": "Public, Static|",
+    "System.EventHandler BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9__Startup_0": "Public, Static|",
+    "System.EventHandler BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9__Startup_1": "Public, Static|",
     "System.Func\u00601\u003CSystem.Boolean\u003E BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec::\u003C\u003E9__EnsureVaultingComponent_0": "Public, Static|",
     "System.Func\u00602\u003Canon[Edge,Start,End]\u00603\u003CBotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge,UnityEngine.Vector3,UnityEngine.Vector3\u003E,BotTraversal.Core.FollowerTraversalTestRuntime/LearnedTraversalEdge\u003E BotTraversal.Core.FollowerTraversalTestRuntime/\u003C\u003Ec::\u003C\u003E9__TryCaptureLearningV379CurrentPortalPhysicalAlternative_5": "Public, Static|",
     "System.Func\u00602\u003CBotTraversal.Core.BotFollowerPlayer,EFT.BotOwner\u003E BotTraversal.Core.FollowerEnvironment/\u003C\u003Ec::\u003C\u003E9__get_RegisteredFollowers_0": "Public, Static|",
@@ -210354,9 +210360,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Participant::Why": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC173e.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC173e1.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC173e-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC173e1-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",
