@@ -275,6 +275,7 @@ def analyze(parts, source):
     rc173d_section(events, w, out)  # RC173d: walked ramps over 3 m, patrol-status stops, follower sprint speed
     rc173e_section(events, w, out)  # RC173e: drops landing on the floor below, chain steps landed past, general bots on the whole map
     rc173f_section(events, w, out)  # RC173f: rolling starts, held records crossed, the watchdog's plain direction
+    rc173g_section(events, w, out)  # RC173g: chain steps landed at their end's height, Walk hand-over before a run-up link, lead-in facing
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2786,6 +2787,62 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173g_section(events, w, out):
+    """RC173g: raid 20261119-155349 (Customs). Chain steps were taken as landed within 1.0 m of height: Ghost / Chris 0.72 m
+    below Climb #4's end skipped the Climb, DropDown #300 was issued from the ground (noProgress, teleport); a Walk ending
+    past a run-up link's start (WalkThrough #197 -> Jump #89, #200 -> Vault #126) made the link start past it and walk
+    1.2 - 4 m back facing away (155 - 180 degrees). Acceptance: no Drop teleported for noProgress right after a landedAhead,
+    hand-overs counted, no lead-in started past the link's start after a Walk, short lead-ins facing the link."""
+    landed = [e for e in events if e.get('eventType') == 'v2.trail.landedAhead']
+    handoffs = [e for e in events if e.get('eventType') == 'v2.agent.result' and (e.get('payload') or {}).get('completion') == 'handoff']
+    armed_walks = [e for e in events if e.get('eventType') == 'v2.agent.result' and (e.get('payload') or {}).get('handoff') is not None]
+    # a Drop teleported for noProgress within 5 s of a landedAhead of the same bot (RC173f and before: 2)
+    tp_after_skip = []
+    last_skip = {}
+    for e in events:
+        t = e.get('raidTime') or 0
+        b = nick(e)
+        if e.get('eventType') == 'v2.trail.landedAhead':
+            last_skip[b] = t
+        elif e.get('eventType') == 'v2.agent.result':
+            pl = e.get('payload') or {}
+            if pl.get('cls') == 'Drop' and str(pl.get('reason') or '').startswith('teleport') and b in last_skip and t - last_skip[b] <= 5.0:
+                tp_after_skip.append(e)
+    # lead-ins started past the start right after a Walk of the same bot (the RC173f shape: forward >= -0.24, LeadIn, < 1 s after the Walk)
+    past_start = []
+    walk_end = {}
+    for e in events:
+        t = e.get('raidTime') or 0
+        b = nick(e)
+        pl = e.get('payload') or {}
+        if e.get('eventType') == 'v2.agent.result' and pl.get('cls') == 'Walk' and pl.get('outcome') == 'crossed':
+            walk_end[b] = t
+        elif e.get('eventType') == 'v2.agent.crossing' and b in walk_end and t - walk_end[b] <= 1.0:
+            v = pl.get('vault') or pl.get('jump') or {}
+            fwd = v.get('forward')
+            if v.get('phase') == 'LeadIn' and fwd is not None and fwd >= -0.24:
+                past_start.append((e, 'vault' if pl.get('vault') else 'jump', fwd, pl.get('speed')))
+    summ = [e for e in events if e.get('eventType') == 'v2.agent.summary']
+    hs = ((summ[-1].get('payload') or {}).get('runUpHandoffs') if summ else None) or {}
+    if not landed and not handoffs and not past_start and not tp_after_skip and not hs:
+        return
+    w('')
+    w('## RC173g Chain steps landed at their height, Walk hand-over before a run-up link, lead-in facing')
+    w('- Chain steps taken as landed (landedAhead): %d; Drops teleported for noProgress within 5 s after one: %d (target 0; raid 20261119-155349: 2)' % (len(landed), len(tp_after_skip)))
+    for e in tp_after_skip[:4]:
+        w('  - %.1f s %s #%s %s' % (e.get('raidTime') or 0, nick(e), (e.get('payload') or {}).get('edgeId'), (e.get('payload') or {}).get('reason')))
+    w('- Walks handed over before a run-up link: %d (armed %d; summary armed %s handed over %s)' % (len(handoffs), len(armed_walks), hs.get('armed'), hs.get('handedOver')))
+    for e in handoffs[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s -> %s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('handoff')))
+    w('- Run-up links started at / past their start right after a Walk (walk-back): %d (target 0; raid 20261119-155349: 3)' % len(past_start))
+    for x in past_start[:6]:
+        e = x[0]
+        w('  - %.1f s %s %s #%s forward %s speed %s' % (e.get('raidTime') or 0, nick(e), x[1], (e.get('payload') or {}).get('edgeId'), x[2], x[3]))
+    out['rc173g'] = {'landedAhead': len(landed), 'dropTeleportsAfterSkip': len(tp_after_skip), 'handoffs': len(handoffs),
+                     'armed': len(armed_walks), 'startedPastAfterWalk': len(past_start)}
     w('')
 
 def _bot_id(e):

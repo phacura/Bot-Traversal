@@ -91,6 +91,7 @@ namespace BotTraversal.CoreV2.Agent
             HitDoor = null;
             MaxLateral = 0f; OutwardRefused = SlidesLeft = SlidesRight = 0;
             HasHit = false; LastHitName = null; Completion = null; ExitSidePath = -1f;
+            handoffArmed = false; HandoffEdge = -1; handoffAccept = null;   // RC173g
             LaneSegment = 0;
             Along = p0.Arc; Lateral = p0.Lateral;
             PrecisionSeconds = 0f; SprintReleased = false;   // RC170 (SpeedAtBegin / SprintAtBegin: set by the agent)
@@ -164,6 +165,32 @@ namespace BotTraversal.CoreV2.Agent
             return WalkPolicy.Precision(side, headingDot, distanceToTurn, turnDot, planarSpeed);
         }
 
+        // RC173g: the hand-over before a run-up link this walk ends past (RollingStartPolicy.HandoffApplies)
+        private bool handoffArmed;
+        private Vector3 handoffStart, handoffDir;
+        private float handoffAhead;
+        private Func<Vector3, bool> handoffAccept;
+        internal int HandoffEdge = -1;   // the run-up link (published id) or the trail episode (negative: -episode)
+        internal bool HandoffArmed => handoffArmed;
+        internal Vector3 End => end;
+
+        /// <summary>RC173g: the walk's last direction (its lane's last segment; staging -> settle for a straight walk).</summary>
+        internal Vector3 EndDirection
+        {
+            get
+            {
+                Vector3 d = lane != null && lane.Count >= 2
+                    ? new Vector3(lane.X[lane.Count - 1] - lane.X[lane.Count - 2], 0f, lane.Z[lane.Count - 1] - lane.Z[lane.Count - 2])
+                    : new Vector3(end.x - start.x, 0f, end.z - start.z);
+                return d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.zero;
+            }
+        }
+
+        internal void ArmHandoff(int target, Vector3 rawStart, Vector3 dir, float ahead, Func<Vector3, bool> accept)
+        {
+            handoffArmed = true; HandoffEdge = target; handoffStart = rawStart; handoffDir = dir; handoffAhead = ahead; handoffAccept = accept;
+        }
+
         /// <summary>RC169c: the body stands at a door on purpose; this is not a lack of progress.</summary>
         internal void HoldProgress(float now) => lastAdvanceAt = now;
 
@@ -179,6 +206,14 @@ namespace BotTraversal.CoreV2.Agent
             float absLateral = follower.EntryPending ? 0f : Mathf.Abs(lateral);   // off the lane on purpose while walking to its start
             if (absLateral > MaxLateral) MaxLateral = absLateral;
             float toEnd = new Vector2(end.x - pos.x, end.z - pos.z).magnitude;
+            if (handoffArmed && !follower.EntryPending)
+            {
+                // RC173g: before the run-up link this walk ends past: complete here, the link starts rolling
+                Vector3 r = pos - handoffStart; r.y = 0f;
+                float hf = Vector3.Dot(r, handoffDir), hl = Vector3.Dot(r, new Vector3(-handoffDir.z, 0f, handoffDir.x));
+                if (RollingStartPolicy.HandoffReached(hf, hl, pos.y - handoffStart.y, handoffAhead) && (handoffAccept == null || handoffAccept(pos)))
+                { Completion = "handoff"; return ExecutorStatus.Completed; }
+            }
             if (toEnd <= WalkPolicy.CompleteMetres || (follower.Open && WalkPolicy.IsComplete(toEnd, along, length, absLateral)))
             { Completion = "line"; return ExecutorStatus.Completed; }
             float progress = follower.Progress(pos.x, pos.z, along);

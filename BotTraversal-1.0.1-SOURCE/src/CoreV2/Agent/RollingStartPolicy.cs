@@ -65,5 +65,39 @@ namespace BotTraversal.CoreV2.Agent
 
         /// <summary>A rolling start that overshot: walk back without using up a correction (once).</summary>
         internal static bool FreeMiss(bool rolling, bool missedBefore) => rolling && !missedBefore;
+
+        // ---------------- RC173g: a Walk hands over before the run-up link it ends past ----------------
+        // Raid 20261119-155349 (Customs, the ramp): WalkThrough #197 / #200 up the ramp end at x 465.89 / 466.38, past the
+        // takeoff of Jump #89 (466.33) and the raw start of Vault #126 (466.01). The walk ran to its end, so the next step
+        // began 0.04 - 0.21 m past its start at 2.2 - 5.3 m/s and walked 1.2 - 4 m back (facing error 155 - 180 degrees):
+        // both followers on #89 (trail chain), Chris on #126 (route). A Walk whose end lies past the start of a run-up link
+        // along the same way now completes just before that start, so the run-up link begins rolling.
+
+        // 1.0 / 1.2 m before the start: the next step's start may come 0.3 s later (Chris, 349.6 s: a route rejoin of 0.32 s at
+        // 2.2 m/s carried the body from -0.37 to +0.04); from there the body is still before the trigger / takeoff window,
+        // so it either needs no walk-back (Vault forward <= -0.6, Jump beyond the run-up) or starts rolling.
+        internal const float HandoffJumpMetres = 1.2f, HandoffVaultMetres = 1.0f;
+        internal const float HandoffMaxPastMetres = 1.5f, HandoffMinDot = 0.9f, HandoffLateral = 0.5f, HandoffVertical = 1.0f;
+
+        /// <summary>How far before the run-up link's start the Walk hands over.</summary>
+        internal static float HandoffAhead(bool jump) => jump ? HandoffJumpMetres : HandoffVaultMetres;
+
+        /// <summary>
+        /// The Walk ends past the hand-over point of a run-up link on the same way: its end lies more than <paramref name="ahead"/>
+        /// forward of the link's start (at most 1.5 m past it), on the link's line, and the Walk's last direction runs along the link.
+        /// </summary>
+        internal static bool HandoffApplies(float endForward, float endLateral, float endDy, float dirDot, float ahead)
+        {
+            if (!Finite(endForward) || !Finite(endLateral) || !Finite(endDy) || !Finite(dirDot) || !Finite(ahead)) return false;
+            return dirDot >= HandoffMinDot && endForward > -ahead && endForward <= HandoffMaxPastMetres &&
+                   Math.Abs(endLateral) <= HandoffLateral && Math.Abs(endDy) <= HandoffVertical;
+        }
+
+        /// <summary>The walking body reached the hand-over point: on the link's line, at most <paramref name="ahead"/> before its start.</summary>
+        internal static bool HandoffReached(float forward, float lateral, float dy, float ahead)
+        {
+            if (!Finite(forward) || !Finite(lateral) || !Finite(dy) || !Finite(ahead)) return false;
+            return forward >= -ahead && Math.Abs(lateral) <= HandoffLateral && Math.Abs(dy) <= HandoffVertical;
+        }
     }
 }

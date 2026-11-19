@@ -72,6 +72,14 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         internal static bool HoldsTravelLook(bool vaultClimb, bool jump) => vaultClimb || jump;
 
+        /// <summary>
+        /// RC173g: the Vault / Climb / Jump executors' own walk back to the run-in / run-up point follows the Approach's rule
+        /// (RC172c2): a step back of at most 2.5 m behind the link backs up facing the link, it does not turn round and back.
+        /// Raid 20261119-155349: Chris (#126, 349.6 s) walked 1.2 m back facing away (facing error 155 degrees) and turned again.
+        /// </summary>
+        internal static bool LeadInFacesLink(float toX, float toZ, float linkX, float linkZ, float leftMetres)
+            => ApproachFacesLink(toX, toZ, linkX, linkZ, leftMetres);
+
         internal static bool StillTurnsBody(bool vaultClimb, bool engineOwnsBody) => vaultClimb && !engineOwnsBody;
 
         /// <summary>RC172c2: settling this close to the settle point faces the travel direction (the way to the point flips about).</summary>

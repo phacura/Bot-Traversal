@@ -551,6 +551,27 @@ namespace BotTraversal.CoreV2.Follow
             f.ActiveSince = now; f.ActiveDemoAt = ep.At;
         }
 
+        /// <summary>
+        /// RC173g: the trail's next owed step after the active one, when it needs a run-up (Vault / Climb / Jump): its raw
+        /// ends, for the Walk step before it to hand over just before its start (RollingStartPolicy.HandoffApplies).
+        /// </summary>
+        internal static bool PeekRunUp(BotOwner bot, int edgeId, out V3 rawStart, out V3 rawEnd, out bool jump, out int episode)
+        {
+            rawStart = rawEnd = default(V3); jump = false; episode = -1;
+            if (!TryActive(bot, edgeId, out Follower f)) return false;
+            Refresh();
+            int ni = TrailPolicy.NextOwedAfter(Episodes, Math.Max(f.Cursor, f.ActiveEndSeq), NewestSeq, f.ActiveEpisode);
+            if (ni < 0) return false;
+            TrailEpisode ep = Episodes[ni];
+            if (f.Failures.TryGetValue(ep.EpisodeId, out int n) && n >= TrailPolicy.MaxFailuresPerEpisode) return false;
+            EdgeKind kind = LegacyLearningImporter.ParseKind(ep.Kind);
+            if (kind == EdgeKind.Unknown) return false;
+            EdgeClass cls = PublishPolicy.ClassOf(kind);
+            if (cls != EdgeClass.VaultClimb && cls != EdgeClass.Jump) return false;
+            rawStart = ep.RawStart; rawEnd = ep.RawEnd; jump = cls == EdgeClass.Jump; episode = ep.EpisodeId;
+            return true;
+        }
+
         private static bool TryActive(BotOwner bot, int edgeId, out Follower f)
         {
             f = null;

@@ -339,6 +339,7 @@ namespace BotTraversal.CoreV2.Agent
         // started rolling, and whether that rolling start missed (walked back once, no correction used)
         internal float SpeedAlong;
         internal bool Rolling, RollingMissed;
+        internal Vector3 LeadInPoint => leadIn;   // RC173g: the walk back faces the link (FacingPolicy.LeadInFacesLink)
         private static readonly float[] GroundBehind = new float[(int)(VaultClimbPolicy.LeadInMetres / VaultClimbPolicy.RoomStepMetres) + 2];
 
         /// <summary>RC172a2: ground heights every 0.15 m behind the raw start (down from 0.5 m above it), as far as the surface goes.</summary>

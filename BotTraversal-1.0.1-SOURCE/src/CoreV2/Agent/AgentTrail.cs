@@ -95,6 +95,7 @@ namespace BotTraversal.CoreV2.Agent
             if (edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
             if (edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }
             if (edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;
+            if (edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g
             if (postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }
             LastCrossedEdge = EdgeId; LastCrossedAt = now;
             Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
@@ -105,6 +106,7 @@ namespace BotTraversal.CoreV2.Agent
                 completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : edgeClass == EdgeClass.Jump ? jump.Completion : exec.Completion,
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null, jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null, posture = PostureTrace(),
                 landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,   // RC173e
+                handoff = edgeClass == EdgeClass.Walk && exec.HandoffArmed ? (object)exec.HandoffEdge : null,   // RC173g
                 ladder = FailureArbiter.StepsOf(Id), body = Body(), navMesh = Gap()
             });
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "crossed");

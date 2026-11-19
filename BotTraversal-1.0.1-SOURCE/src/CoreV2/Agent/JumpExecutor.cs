@@ -47,6 +47,7 @@ namespace BotTraversal.CoreV2.Agent
         internal float StartSpeedAlong;    // RC171b: speed along the jump line when taken over
         internal bool RunUpShortened;      // RC171b: the NavMesh behind the takeoff point is shorter than the run-up
         internal bool Rolling, RollingMissed;   // RC173f: the run-up started rolling; that rolling start missed once (no correction used)
+        internal Vector3 LeadInPoint => leadIn;   // RC173g: the walk back faces the link (FacingPolicy.LeadInFacesLink)
         internal bool RaisedLanding;       // RC171b: came down on a raised surface between the two sides
         internal int RunUpLane = -1;       // RC171c: the learned Walk lane (a ramp) the run-up extends onto (-1: none)
         internal bool FarSide;             // RC171c: a short landing on the far side (NavMesh line to the settle point clear)

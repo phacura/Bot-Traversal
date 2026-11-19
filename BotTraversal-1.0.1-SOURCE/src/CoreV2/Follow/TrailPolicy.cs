@@ -363,7 +363,14 @@ namespace BotTraversal.CoreV2.Follow
             return head;
         }
 
-        internal const float ChainLandMetres = 1.5f, ChainLandVertical = 1.0f;
+        internal const float ChainLandMetres = 1.5f, ChainLandVertical = 1.0f;   // RC173g: ChainLandVertical no longer used by AtEnd (ChainLandAbove / ChainLandBelow)
+        // RC173g (raid 20261119-155349, 246.7 / 248.6 s): after the corridor up to the pipe both followers stood 0.72 m BELOW
+        // the end of the next step, Climb #4, and were taken as landed there: the Climb was skipped and the DropDown from the
+        // pipe top was issued from the ground (noProgress, teleport). A step whose end lies above the body is not done.
+        // The other way round (260.8 s): Ghost stood on the pipe top 0.96 m above the DropDown's landing and that DropDown
+        // was taken as done. A body this far above a step's end has not landed there either. The RC173e landings sat within
+        // 0.02 - 0.21 m of the end.
+        internal const float ChainLandBelow = 0.4f, ChainLandAbove = 0.5f;
 
         /// <summary>
         /// RC173e: the latest later step of the same demonstrated chain (same chain id, ending after the crossed one, at most 4
@@ -390,7 +397,8 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         private static bool AtEnd(V3 end, V3 body)
-            => Finite(end.X) && Finite(end.Y) && Finite(end.Z) && Planar(end, body) <= ChainLandMetres && Math.Abs(end.Y - body.Y) <= ChainLandVertical;
+            => Finite(end.X) && Finite(end.Y) && Finite(end.Z) && Planar(end, body) <= ChainLandMetres &&
+               body.Y - end.Y <= ChainLandAbove && end.Y - body.Y <= ChainLandBelow;   // RC173g: at the step's end's height
 
         /// <summary>How many steps of the chain end after <paramref name="from"/> and no later than <paramref name="to"/>.</summary>
         private static int StepsBetween(IList<TrailEpisode> episodes, TrailEpisode from, TrailEpisode to)

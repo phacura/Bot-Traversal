@@ -40,6 +40,7 @@ namespace BotTraversal.CoreV2.Agent
 
         internal static int Started, Crossed, Failed, Detours, Reapproaches, RejoinTimeouts, Brakes, AdvanceCornerResumes, ReissueResumes;
         internal static int Relinks, RelinkMisses, SnapBacks;   // RC168d
+        internal static int RunUpHandoffs, RunUpHandoffsArmed;   // RC173g: walks handed over before a run-up link (completed / armed)
         internal static int TakeoversDeferredBlocked, ClimbDismounts;   // RC170c
         internal static int LandingsUnsteady;                          // RC170f: landing window ran out on rubble, settled from there
         internal static int LandingsUngrounded;                        // RC172c3
@@ -484,6 +485,7 @@ namespace BotTraversal.CoreV2.Agent
             OrbitRouteTakeovers = 0;   // RC173b
             LookGuard.ResetRaid();     // RC173c
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
+            RunUpHandoffs = RunUpHandoffsArmed = 0;   // RC173g
             DropsLandedBelow = 0;   // RC173e
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             WaitsInPlace = LaneResumes = PostureRegates = StagingUnreachable = PlannedNearAdmissions = RunInApproaches = 0;   // RC172b3
@@ -530,6 +532,7 @@ namespace BotTraversal.CoreV2.Agent
                 zeroInputViolations = MotionDriver.ZeroInputViolations, carryFrames = MotionDriver.CarryFrames,
                 finishedAfterReset = FinishedAfterReset,
                 relinks = Relinks, relinkMisses = RelinkMisses, snapBacks = SnapBacks, faults = Faults, agentFaults = AgentFaults,
+                runUpHandoffs = new { armed = RunUpHandoffsArmed, handedOver = RunUpHandoffs },   // RC173g
                 guardRefused = TestBotMotionGuard.Refused,
                 // RC169
                 lookBacks = LookBacks,   // RC169c
@@ -837,6 +840,7 @@ namespace BotTraversal.CoreV2.Agent
                         else
                         {
                             exec.BlockedByBody = blockedNow;
+                            if (Planned && !exec.HandoffArmed && now >= handoffScanAt) { handoffScanAt = now + 0.25f; ArmRunUpHandoff(); }   // RC173g: the leader's next step may come later
                             status = exec.Tick(player, now, out dir);
                             input.ExecutorFailure = exec.FailureReason;
                             if (TickPostureGate(now, ref status, ref input)) dir = Vector3.zero;   // RC171h: the crouch gate
@@ -871,7 +875,7 @@ namespace BotTraversal.CoreV2.Agent
                         maxWalk = vault.SpeedCap;
                         // RC170c: the run-in faces the obstacle; the lead-in walks facing where it goes and faces the
                         // obstacle only for its last metres (RC170 walked backwards / sideways the whole lead-in)
-                        if (vault.Phase == VaultPhase.RunIn || (vault.Phase == VaultPhase.LeadIn && FacingPolicy.LeadInFacesObstacle(vault.ToRunIn)))
+                        if (vault.Phase == VaultPhase.RunIn || (vault.Phase == VaultPhase.LeadIn && LeadInFacesLink(vault.LeadInPoint, vault.Direction, vault.ToRunIn)))   // RC173g
                         { face = vault.Direction; preciseFacing = true; }
                         // RC172c2: on top, by the settle point, the way there flips about: keep the travel direction
                         else if (vault.Phase == VaultPhase.Settling && FacingPolicy.SettleKeepsTravel(Planar(player.Position, settle)))
@@ -882,7 +886,7 @@ namespace BotTraversal.CoreV2.Agent
                         // RC171: the run-up at full speed (the gait decides how fast), the walk back at the lead-in speed; the
                         // run-up faces the jump direction, the walk back faces where it goes until its last metres
                         if (!float.IsNaN(jump.SpeedCap)) { maxWalk = jump.SpeedCap; minWalk = jump.SpeedCap; }
-                        if (jump.FacesJump || (jump.Phase == JumpPhase.LeadIn && FacingPolicy.LeadInFacesObstacle(jump.ToRunUp)))
+                        if (jump.FacesJump || (jump.Phase == JumpPhase.LeadIn && LeadInFacesLink(jump.LeadInPoint, jump.Direction, jump.ToRunUp)))   // RC173g
                         { face = jump.Direction; preciseFacing = true; }
                     }
                     bool still = (edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f)) ||   // RC170: EFT's action owns the body
@@ -1064,6 +1068,7 @@ namespace BotTraversal.CoreV2.Agent
                         if (postureEdge != EdgeId) ChoosePosture(now);                              // RC171h
                         exec.Pose = PostureHolds && !postureDone ? postureRequired : PosturePolicy.Standing;   // RC171h: the crouch capsule
                         exec.Begin(staging, settle, edge?.Lane, Bot.Position, now, Bot.GetPlayer);   // RC169f: the learned lane
+                        handoffScanAt = now + 0.25f; ArmRunUpHandoff();                              // RC173g
                         BeginPostureGate();                                                         // RC171h
                         exec.SpeedAtBegin = speed; exec.SprintAtBegin = MotionDriver.IsSprinting(Bot);   // RC170
                     }
@@ -1226,6 +1231,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!partial && edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
             if (!partial && edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }   // RC170
             if (!partial && edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;   // RC171
+            if (!partial && edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g
             if (!partial && postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }   // RC171h
             if (latency >= 0f) AgentHost.RejoinLatencies.Add(latency); else AgentHost.RejoinTimeouts++;
             if (brake) AgentHost.Brakes++;
@@ -1238,6 +1244,7 @@ namespace BotTraversal.CoreV2.Agent
                     outwardRefused = exec.OutwardRefused, maxLateral = Math.Round(exec.MaxLateral, 2),      // RC169e
                     lanePoints = exec.LanePoints, gatesPassed = exec.GatesPassed, entryGate = exec.EntryGateAtBegin },   // RC169f
                 completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : edgeClass == EdgeClass.Jump ? jump.Completion : exec.Completion,   // RC169e, RC171
+                handoff = edgeClass == EdgeClass.Walk && exec.HandoffArmed ? (object)exec.HandoffEdge : null,   // RC173g: the run-up link (negative: trail episode)
                 gait = edgeClass == EdgeClass.Walk ? new { precisionSeconds = Math.Round(exec.PrecisionSeconds, 2), sprintReleased = exec.SprintReleased, sprintAtTakeover = exec.SprintAtBegin, speedAtTakeover = Math.Round(exec.SpeedAtBegin, 2) } : null,   // RC170
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,                             // RC170
                 jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,                                     // RC171
