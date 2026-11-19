@@ -71,6 +71,13 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool EndsRoute(string holdReason) => holdReason != null;
 
         /// <summary>
+        /// RC173k: a TraversalApi.Suppress handle holds a Core v2 follower as "api:reason" - except while the agent holds the
+        /// body (the crossing under way is finished first; the hold applies right after it).
+        /// </summary>
+        internal static string ApiHold(string suppressReason, bool agentHoldsBody)
+            => suppressReason == null || agentHoldsBody ? null : "api:" + suppressReason;
+
+        /// <summary>
         /// RC160 moving-leader chase for a Core v2 follower: no hold, not fighting, no BT route or agent, on the ground. Work
         /// ahead (an owed demonstration, or a BT route) keeps PIT's direct chase off the entry, as RC161 does for the legacy core.
         /// </summary>

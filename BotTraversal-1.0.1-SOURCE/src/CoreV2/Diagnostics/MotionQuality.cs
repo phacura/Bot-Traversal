@@ -116,6 +116,21 @@ namespace BotTraversal.CoreV2.Diagnostics
 
             internal void Reset() { last = float.NaN; Net = MaxAbs = 0f; }
 
+            /// <summary>
+            /// RC173k: a frame of an EFT Vault / Climb action state (ClimbUp, ClimbOver, VaultingLanding, VaultingFallDown):
+            /// the animation moves the body a few centimetres back and forth (raid 20261119-230430, Climb #1000060: headings
+            /// 153, 45, -45, -112 degrees within 0.6 s of ClimbUp read 546 / 574 degrees "turned" on a straight climb). Those
+            /// frames are not counted and the heading before the action is not compared with the one after it.
+            /// </summary>
+            internal void Gap() { last = float.NaN; }
+
+            /// <summary>RC173k: Add for a locomotion frame, Gap for an action-state frame.</summary>
+            internal void Add(float vx, float vz, bool actionState)
+            {
+                if (actionState) { Gap(); return; }
+                Add(vx, vz);
+            }
+
             internal void Add(float vx, float vz)
             {
                 if (float.IsNaN(vx) || float.IsNaN(vz) || vx * vx + vz * vz < TurnMinSpeed * TurnMinSpeed) return;
@@ -254,6 +269,8 @@ namespace BotTraversal.CoreV2.Diagnostics
             if (bot != null && States.TryGetValue(bot.GetInstanceID(), out State s)) { s.OffWrites++; if (redirected) s.Redirected++; }
         }
 
+        private static bool ActionState(Player p) { try { return Agent.MotionDriver.IsActionState(p.CurrentStateName); } catch { return false; } }   // RC173k
+
         internal static void Tick(List<BotOwner> followers, Player leader, float now, float dt)
         {
             RunFacingNow.Clear();
@@ -339,7 +356,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                     MotionQualityPolicy.SideInput(inAngle), flip, !teleport && MotionQualityPolicy.FrameJump(step, dt), reversal,
                     MotionQualityPolicy.VerticalFlip(grounded, s.LastVy, vy), MotionQualityPolicy.LookOff(look.x, look.z, v.x, v.z),   // RC173j
                     onScreen, camDist, anEnabled, anSpeed, frozen, near);
-                if (!teleport) s.Window.Turn.Add(v.x, v.z);   // RC173j
+                if (!teleport) s.Window.Turn.Add(v.x, v.z, ActionState(player));   // RC173j; RC173k: not the Vault / Climb animation
                 s.Heading = heading; s.AnimTime = anTime;
                 if (s.Window.Full) Write(s, bot, now, pos);
             }

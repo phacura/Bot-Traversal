@@ -107,6 +107,7 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>The result of a chain step that hands straight on to the next one (no rejoin in between).</summary>
         private void ChainCrossed(float now, string step, float gap)
         {
+            ApiEnd(true);   // RC173k
             AgentHost.Crossed++;
             if (edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e

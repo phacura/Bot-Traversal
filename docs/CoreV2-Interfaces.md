@@ -794,6 +794,8 @@ namespace BotTraversal.CoreV2.Host
 
 ## 10. 公開橋接 API（給其他模組，RC173）
 
+> RC173k：v1 已交付（查詢、`TraversalStarted`／`TraversalEnded`、`Suppress`），給模組作者的說明見 `docs/Api-ForModAuthors.md`。下面的 `RegisterSimpleMover`／`RegisterMover` 排在 RC173l。
+
 第 2～9 節的型別都是 `internal`。對外只公開這一節，命名空間 `BotTraversal.Api`，並維持向後相容（只加不改）。
 其他模組以軟相依使用：用 `Chainloader.PluginInfos` 確認 BT 已載入後再呼叫，或以反射呼叫。
 

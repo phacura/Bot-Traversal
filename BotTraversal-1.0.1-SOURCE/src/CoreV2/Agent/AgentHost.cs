@@ -336,6 +336,12 @@ namespace BotTraversal.CoreV2.Agent
                 foreach (BotOwner bot in Roster)
                 {
                     if (!CoreSelector.IsV2(bot) || string.IsNullOrEmpty(bot.ProfileId)) continue;
+                    // RC173k: TraversalApi.Suppress - nothing new for this bot; a crossing under way is finished first
+                    if (global::BotTraversal.Api.ApiRegistry.ReasonOf(bot.ProfileId) != null)
+                    {
+                        if (Agents.ContainsKey(bot.ProfileId) && !HoldsBody(bot)) { global::BotTraversal.Api.ApiRegistry.Refusals++; EndFor(bot, "apiSuppressed"); }
+                        continue;
+                    }
                     if (!Agents.ContainsKey(bot.ProfileId)) Agents[bot.ProfileId] = new TraversalAgent(bot);
                 }
                 TickAgents(now, true);
@@ -567,6 +573,8 @@ namespace BotTraversal.CoreV2.Agent
                 motionQuality = Diagnostics.MotionQuality.Summary(),   // RC173i
                 rc173j = new { landingsAtSettle = LandingsAtSettle, dropsStartedInside = DropsStartedInside, runUpApproaches = RunUpApproaches,
                                laneHairpinsRemoved = LaneHairpinsRemoved, crossingsCircled = CrossingsCircled },   // RC173j
+                api = global::BotTraversal.Api.ApiRegistry.Summary(),   // RC173k: TraversalApi subscribers, events, suppressions
+                laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
@@ -708,6 +716,31 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC173j: the body's vertical speed from its height (the Exit rule).</summary>
         private readonly VerticalSpeedMeter bodyVerticalSpeed = new VerticalSpeedMeter();
         /// <summary>RC173j: how far the body's movement turned one way during this crossing (Execute and Exit).</summary>
+        // RC173k: TraversalApi events, raised once per crossing (a retry of the same crossing does not raise Started again)
+        private bool apiStarted;
+        private global::BotTraversal.Api.TraversalInfo apiInfo;
+
+        private void ApiStart()
+        {
+            if (apiStarted) return;
+            apiStarted = true;
+            float planar = new Vector2(settle.x - staging.x, settle.z - staging.z).magnitude;
+            apiInfo = new global::BotTraversal.Api.TraversalInfo
+            {
+                Kind = edge != null ? edge.Kind.ToString() : edgeClass.ToString(), Entry = staging, Exit = settle, LinkId = EdgeId,
+                ExpectedSeconds = global::BotTraversal.CoreV2.Agent.ApiPolicy.ExpectedSeconds(edgeClass, planar)
+            };
+            global::BotTraversal.Api.ApiRegistry.RaiseStarted(Bot, apiInfo);
+        }
+
+        private void ApiEnd(bool ok)
+        {
+            if (!apiStarted) return;
+            apiStarted = false;
+            global::BotTraversal.Api.ApiRegistry.RaiseEnded(Bot, apiInfo, ok);
+        }
+
+        private static bool ActionState(Player p) { try { return MotionDriver.IsActionState(p.CurrentStateName); } catch { return false; } }   // RC173k
         private readonly Diagnostics.MotionQualityPolicy.TurnMeter crossingTurn = new Diagnostics.MotionQualityPolicy.TurnMeter();
 
         /// <summary>RC173j: the crossing's turn for its result line (a circle or a turn round counted once).</summary>
@@ -794,7 +827,7 @@ namespace BotTraversal.CoreV2.Agent
             input.Grounded = grounded;
             input.GroundedStableFor = grounded ? now - groundedSince : 0f;
             float speed = PlanarSpeed(player);
-            if (State == AgentState.Execute || State == AgentState.Exit) crossingTurn.Add(player.Velocity.x, player.Velocity.z);   // RC173j
+            if (State == AgentState.Execute || State == AgentState.Exit) crossingTurn.Add(player.Velocity.x, player.Velocity.z, ActionState(player));   // RC173j; RC173k: not the action animation
             TickPortal(now);                       // RC169: the body is reported to the link's line until 1 m past settle
             if (now < lookWatchUntil && (State == AgentState.Idle || State == AgentState.Tracking)) WatchLookBack(now);   // RC169c
             if (TickTicket(now)) return;           // RC169: a recovery step ran out of time; the arbiter chose the next one
@@ -1119,6 +1152,7 @@ namespace BotTraversal.CoreV2.Agent
                     ResetDoor();   // RC169c
                     if (EdgeId >= 0) PortalAdmission.Start(Line, Id);   // RC172c6: begun - the grant is no longer given up
                     if (ticket.Valid) StepOutcome(true, "reExecuting", now);
+                    ApiStart();   // RC173k: TraversalApi.TraversalStarted
                     Runtime.WriteDiagnosticsV2Event("v2.agent.crossing", Bot, new
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), attempt = attempts, trigger = d.Reason,
@@ -1267,6 +1301,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private void Crossed(string reason, float now)
         {
+            ApiEnd(!partial);   // RC173k: TraversalApi.TraversalEnded
             lookWatchUntil = now + WalkPolicy.LookBackWatchSeconds; lookEdge = EdgeId; lookStaging = staging; lookSettle = settle;   // RC169c
             float latency = consumerWrote ? consumerWroteAt - rejoinStartedAt : -1f;
             bool brake = WalkPolicy.IsBrake(speedBefore, minSpeed);
@@ -1315,6 +1350,7 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         private bool Detour(string reason, float now, float cooldownSeconds)
         {
+            ApiEnd(false);   // RC173k
             AgentHost.Failed++;
             if (General) GeneralBots.AgentsFailed++;   // RC173b
             AgentHost.Detours++;
@@ -1364,6 +1400,7 @@ namespace BotTraversal.CoreV2.Agent
 
         internal void Reset(string reason, float now)
         {
+            ApiEnd(false);   // RC173k: a crossing that ends without a result (raid end, links off) ends for the API too
             lookWatchUntil = -1f;   // RC169c
             if (State != AgentState.Idle || lease.Valid) Release(reason, now, false);
             AgentHost.Suppress(Bot, false);

@@ -279,6 +279,7 @@ def analyze(parts, source):
     rc173h_section(events, w, out)  # RC173h: teleport guard, teammates, run-up hand-over, drop progress, follower culling
     rc173i_section(events, w, out)  # RC173i: Climb exit, chain admission, own lead-in, skip rule, movement quality
     rc173j_section(events, w, out)  # RC173j: measured landings, inside drops, run-up approach, lane hairpins, circling
+    rc173k_section(events, w, out)  # RC173k: Walk steps passed at a later start, action frames out of the turn meter, TraversalApi
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2393,7 +2394,8 @@ def rc172c5_section(events, w, out):
         if isinstance(q, dict) and q.get('edgeId') is not None and q.get('staging') and q.get('settle'):
             geo.setdefault(q.get('edgeId'), {'staging': q.get('staging'), 'settle': q.get('settle')})
     cross = [(e.get('raidTime') or 0, _bot_id(e), dict(geo.get((e.get('payload') or {}).get('edgeId')) or {}, edgeId=(e.get('payload') or {}).get('edgeId')))
-             for e in events if e.get('eventType') in ('v2.agent.crossing', 'v2.agent.admitted') and (e.get('payload') or {}).get('kind') != 'PhysicalCorridor']
+             for e in events if e.get('eventType') in ('v2.agent.crossing', 'v2.agent.admitted') and (e.get('payload') or {}).get('kind') != 'PhysicalCorridor'
+             and (e.get('payload') or {}).get('cls') != 'Walk' and (e.get('payload') or {}).get('kind') != 'WalkThrough']   # RC173k: a Walk follower is granted behind a crossing body by design (RC169b)
     results = [(e.get('raidTime') or 0, _bot_id(e)) for e in events if e.get('eventType') == 'v2.agent.result']
     clash = []
     for i, (t1, b1, p1) in enumerate(cross):
@@ -2792,6 +2794,45 @@ def rc173f_section(events, w, out):
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
 
+def rc173k_section(events, w, out):
+    """RC173k: raid 20261119-230430 (bigmap). Ghost stood on the wagon floor at Vault #126's start while the trail still owed
+    the 0.64 m PhysicalCorridor up onto it: down, round and up again, a side lead-in, a 1.73 m back-step, 683 degrees. Climb
+    #1000060 read 546 / 574 degrees from the ClimbUp animation. Acceptance: Walk steps passed with the body at a later
+    start (v2.trail.atLaterStart), back-steps over 0.5 m inside a crossing 0, crossings turned 300 degrees or more 0,
+    TraversalApi subscribers / events / suppressions."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    later = ev('v2.trail.atLaterStart')
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    api = last.get('api') or {}
+    circled = []
+    for e in ev('v2.agent.result'):
+        t = (e.get('payload') or {}).get('turned') or {}
+        m = t.get('max')
+        if isinstance(m, (int, float)) and m >= 300:
+            circled.append((e, m))
+    if not (later or api or circled):
+        return
+    w('')
+    w('## RC173k Walk steps at a later start, action frames, TraversalApi')
+    w('- Walk steps passed with the body already at a later start: %d (summary %s; raid 20261119-230430: Ghost #126 walked down and round instead)' % (
+        len(later), last.get('laterStarts')))
+    for e in later[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s passed ep%s %s -> ep%s %s, %s m from its start (dy %s)' % (
+            e.get('raidTime') or 0, nick(e), pl.get('passed'), pl.get('passedKind'), pl.get('later'), pl.get('laterKind'), pl.get('toStart'), pl.get('dy')))
+    w('- Crossings that turned 300 degrees or more (Vault / Climb animation frames not counted): %d (target 0; raid 20261119-230430: 4, two of them Climb animation)' % len(circled))
+    for e, m in circled[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s turned %s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('cls'), m))
+    if api:
+        w('- TraversalApi v%s: subscribers started %s / ended %s; events started %s, ended %s; subscriber faults %s%s; suppressions open %s (opened %s, closed %s), refused agents %s' % (
+            api.get('version'), api.get('startedSubscribers'), api.get('endedSubscribers'), api.get('started'), api.get('ended'),
+            api.get('subscriberFaults'), (' (' + str(api.get('lastFault')) + ')') if api.get('lastFault') else '', api.get('suppressionsOpen'),
+            api.get('suppressionsOpened'), api.get('suppressionsClosed'), api.get('refusals')))
+    out['rc173k'] = {'laterStarts': len(later), 'circled': len(circled), 'api': api}
+    w('')
+
 def rc173j_section(events, w, out):
     """RC173j: raid 20261119-214635 (bigmap). Vault / Climb landings waited 0.3 s on the box top (Climb -> Drop pause);
     EFT's Velocity.y read +4 .. +7 m/s for standing bots; DropDown #72 circled and timed out twice; Jump #1000008 and
@@ -2873,6 +2914,8 @@ def rc173i_section(events, w, out):
     for e in ev('v2.trail.chain') + ev('v2.agent.result'):
         pl = e.get('payload') or {}
         g = pl.get('gap') if e.get('eventType') == 'v2.trail.chain' else (pl.get('chainGap') if pl.get('chained') else None)
+        if e.get('eventType') == 'v2.trail.chain' and pl.get('after') == -1:
+            continue   # RC173k: after a lane step the body walked the whole gap (not an Exit wait)
         if isinstance(g, (int, float)) and g > 0.3:
             climb_gaps.append((e, g))
     climb_gaps.sort(key=lambda x: x[0].get('raidTime') or 0)

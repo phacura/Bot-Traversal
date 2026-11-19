@@ -69,6 +69,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int Futiles, RouteCredits;   // RC172a3
         internal static int Teleported, TeammateHolds, SameWayMatches;   // RC173h
         internal static int ChainLandings;   // RC173e: crossings that landed where a later step of the chain ended
+        internal static int LaterStarts;   // RC173k: Walk steps passed over with the body at a later start
         internal static int HeldCrossings, HeldRefusals;   // RC173f: held records crossed (the plain NavMesh does not walk them) / still held
         internal static readonly List<float> ChainGaps = new List<float>();
         internal static readonly List<float> DemoLags = new List<float>();
@@ -88,6 +89,7 @@ namespace BotTraversal.CoreV2.Follow
             Futiles = RouteCredits = 0;
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
+            LaterStarts = 0;   // RC173k
             ChainGaps.Clear(); DemoLags.Clear();
         }
 
@@ -144,6 +146,7 @@ namespace BotTraversal.CoreV2.Follow
             int oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
             // RC172a3: a demonstration that went nowhere (in place, a Climb without rise, there and back) is not followed
             while (oi >= 0 && RetireFutile(bot, f, oi)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
+            if (oi >= 0 && PassDoneWalks(bot, f, oi, body, leaderSeq, now)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);   // RC173k
             // RC172a2: an owed step whose entry is off the NavMesh starts from the head of its chain (the box's first Climb)
             int head = oi >= 0 ? TrailPolicy.ChainHead(Episodes, oi, EntryOffNavMesh) : -1;
             TrailEpisode owed = oi >= 0 ? Episodes[oi] : null;
@@ -383,6 +386,46 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>
+        /// RC173k: the owed Walk steps up to a later step whose start the body already stands at are done
+        /// (TrailPolicy.StandsAtLaterStart): the cursor moves past them. True when it moved.
+        /// </summary>
+        private static bool PassDoneWalks(BotOwner bot, Follower f, int index, Vector3 body, int leaderSeq, float now)
+        {
+            int li = TrailPolicy.StandsAtLaterStart(Episodes, index, V(body), leaderSeq, IsWalkStep, OpenOnNavMesh, out int to);
+            if (li < 0 || to <= f.Cursor) return false;
+            int from = f.Cursor;
+            f.Cursor = to;
+            LaterStarts++;
+            TrailEpisode passed = Episodes[index], later = Episodes[li];
+            V3 start = TrailPolicy.StartOf(later);
+            Runtime.WriteDiagnosticsV2Event("v2.trail.atLaterStart", bot, new
+            {
+                passed = passed.EpisodeId, passedKind = passed.Kind, later = later.EpisodeId, laterKind = later.Kind, legacyEdge = later.EdgeId,
+                cursorFrom = from, cursorTo = f.Cursor, toStart = Math.Round(TrailPolicy.Planar(start, V(body)), 2),
+                dy = Math.Round(start.Y - body.y, 2), sinceDemo = Math.Round(now - passed.At, 2)
+            });
+            return true;
+        }
+
+        private static bool IsWalkStep(TrailEpisode e)
+        {
+            EdgeKind kind = LegacyLearningImporter.ParseKind(e.Kind);
+            return kind != EdgeKind.Unknown && PublishPolicy.ClassOf(kind) == EdgeClass.Walk;
+        }
+
+        /// <summary>RC173k: both points on the NavMesh (0.5 m) and nothing between them on it.</summary>
+        private static bool OpenOnNavMesh(V3 a, V3 b)
+        {
+            try
+            {
+                if (!NavMesh.SamplePosition(PrivateLinkPublisher.U(a), out NavMeshHit ha, 0.5f, NavMesh.AllAreas)) return false;
+                if (!NavMesh.SamplePosition(PrivateLinkPublisher.U(b), out NavMeshHit hb, 0.5f, NavMesh.AllAreas)) return false;
+                return !NavMesh.Raycast(ha.position, hb.position, out _, NavMesh.AllAreas);
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
         /// RC173e: a Drop trail step landed under its settle window where a later step of its chain ended (DropPolicy's lower
         /// landing): the crossing is done there.
         /// </summary>
@@ -449,6 +492,7 @@ namespace BotTraversal.CoreV2.Follow
             int previousEpisode = f.LastCrossedEpisode;
             int ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);
             while (ni >= 0 && RetireFutile(bot, f, ni)) ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);   // RC172a3
+            if (ni >= 0 && PassDoneWalks(bot, f, ni, body, leaderSeq, now)) ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);   // RC173k
             TrailEpisode next = ni >= 0 ? Episodes[ni] : null;
             TraversalEdge edge = null;
             string source = null, refused = null;
@@ -770,6 +814,7 @@ namespace BotTraversal.CoreV2.Follow
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f
+                laterStarts = LaterStarts,   // RC173k
                 demoLagMedian = Math.Round(Median(DemoLags), 2), demoLagSamples = DemoLags.Count
             });
         }

@@ -211,6 +211,7 @@ namespace BotTraversal.CoreV2.Host
             float now = Time.time;
             bool combat = bot.Memory != null && bot.Memory.HaveEnemy;
             bool cooling = LeakCoolUntil.TryGetValue(bot.ProfileId, out float until) && now < until;
+            if (global::BotTraversal.Api.ApiRegistry.ReasonOf(bot.ProfileId) != null) return false;   // RC173k: TraversalApi.Suppress
             return GeneralBotPolicy.LinksVisible(true, combat, CombatLinks, cooling, NearQuarantine(bot.Position), MoverAdapters.DriversReady);
         }
 

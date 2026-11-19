@@ -392,6 +392,56 @@ namespace BotTraversal.CoreV2.Follow
             return head;
         }
 
+        // ---------------- RC173k: Walk steps the body already stands past ----------------
+        // Raid 20261119-230430 (183.6 s, Ghost, the wagon): after WalkThrough #197 the body stood on the wagon floor 0.5 m
+        // from Vault #126's start (same height). The trail still owed the 0.64 m PhysicalCorridor the player had walked up
+        // onto that floor just before the Vault: the body walked down off the floor to that step's entry, round and up again
+        // (turned 321 degrees), then started the Vault from the side (lead-in, a 1.73 m back-step, 683 degrees in all). A Walk
+        // step only joins its start to the next step's start; a body already standing at that later start (0.6 m, 0.35 m
+        // height, the NavMesh open between) has done it. Vault / Climb / Jump / Drop steps are never passed over this way.
+        internal const float LaterStartMetres = 0.6f, LaterStartVertical = 0.35f;
+
+        internal static V3 StartOf(TrailEpisode e) => e.HasSettledStart ? e.Entry : e.RawStart;
+        internal static V3 EndOf(TrailEpisode e) => e.HasSettledEnd ? e.Exit : e.RawEnd;
+
+        /// <summary>
+        /// RC173k: the index of a later step whose start the body already stands at, when every step from
+        /// <paramref name="index"/> up to it is a Walk step (<paramref name="walkStep"/>) and each starts where the one before
+        /// ended (2 m, 1.5 m height) - at most 4 steps on, started by the leader. <paramref name="cursorTo"/>: the end of the
+        /// last Walk step passed over. -1 when the body is not at such a start. <paramref name="clear"/> (null: open) says the
+        /// way from the body to that start is open.
+        /// </summary>
+        internal static int StandsAtLaterStart(IList<TrailEpisode> episodes, int index, V3 body, int leaderSeq,
+                                               Func<TrailEpisode, bool> walkStep, Func<V3, V3, bool> clear, out int cursorTo)
+        {
+            cursorTo = -1;
+            if (episodes == null || index < 0 || index >= episodes.Count || walkStep == null || !Finite(body.X) || !Finite(body.Y) || !Finite(body.Z)) return -1;
+            int cur = index;
+            for (int step = 0; step < ChainHeadMaxSteps; step++)
+            {
+                TrailEpisode c = episodes[cur];
+                if (c == null || !walkStep(c)) return -1;
+                int nx = -1;
+                for (int j = 0; j < episodes.Count; j++)
+                {
+                    TrailEpisode e = episodes[j];
+                    if (j == cur || e == null || e.StartSeq <= c.StartSeq || e.StartSeq < c.EndSeq - ChainOverlapBreadcrumbs || e.StartSeq > leaderSeq) continue;
+                    if (nx < 0 || e.StartSeq < episodes[nx].StartSeq) nx = j;
+                }
+                if (nx < 0) return -1;
+                TrailEpisode n = episodes[nx];
+                V3 end = EndOf(c), start = StartOf(n);
+                if (Planar(end, start) > ChainNextMetres || Math.Abs(end.Y - start.Y) > ChainNextVertical) return -1;
+                if (Planar(start, body) <= LaterStartMetres && Math.Abs(start.Y - body.Y) <= LaterStartVertical && (clear == null || clear(body, start)))
+                {
+                    cursorTo = c.EndSeq;
+                    return nx;
+                }
+                cur = nx;
+            }
+            return -1;
+        }
+
         internal const float ChainLandMetres = 1.5f, ChainLandVertical = 1.0f;   // RC173g: ChainLandVertical no longer used by AtEnd (ChainLandAbove / ChainLandBelow)
         // RC173g (raid 20261119-155349, 246.7 / 248.6 s): after the corridor up to the pipe both followers stood 0.72 m BELOW
         // the end of the next step, Climb #4, and were taken as landed there: the Climb was skipped and the DropDown from the

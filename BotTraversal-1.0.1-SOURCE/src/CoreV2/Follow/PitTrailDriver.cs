@@ -193,7 +193,8 @@ namespace BotTraversal.CoreV2.Follow
             BotOwner bot = r.Bot;
             bool busy = AgentHost.IsBusy(bot);
             PitFollowerState st = Read(bot);
-            string hold = PitFollowerPolicy.HoldReason(st, busy);
+            // RC173k: TraversalApi.Suppress holds the follower like a PIT command (no BT route; a crossing under way is finished)
+            string hold = PitFollowerPolicy.ApiHold(global::BotTraversal.Api.ApiRegistry.ReasonOf(bot.ProfileId), AgentHost.HoldsBody(bot)) ?? PitFollowerPolicy.HoldReason(st, busy);
             string combat = PitFollowerPolicy.CombatReason(st);
             r.OwnLinks = PitFollowerPolicy.OwnPathLinks(st);   // RC172b2
             if (r.OwnLinks) r.OwnLinksUntil = now + OwnLinksGraceSeconds;
@@ -584,7 +585,8 @@ namespace BotTraversal.CoreV2.Follow
         {
             bool busy = AgentHost.IsBusy(bot);
             PitFollowerState st = Read(bot);
-            string hold = PitFollowerPolicy.HoldReason(st, busy);
+            // RC173k: TraversalApi.Suppress holds the follower like a PIT command (no BT route; a crossing under way is finished)
+            string hold = PitFollowerPolicy.ApiHold(global::BotTraversal.Api.ApiRegistry.ReasonOf(bot.ProfileId), AgentHost.HoldsBody(bot)) ?? PitFollowerPolicy.HoldReason(st, busy);
             string combat = PitFollowerPolicy.CombatReason(st);   // RC172b2: a fight is no hold, but it moves the bot
             why = hold ?? (combat != null ? "combat:" + combat : busy ? "coreV2Agent:" + AgentHost.StateOf(bot) : "none");
             switch (PitFollowerPolicy.LivenessExemption(hold, combat, busy, AgentHost.Waits(bot)))
