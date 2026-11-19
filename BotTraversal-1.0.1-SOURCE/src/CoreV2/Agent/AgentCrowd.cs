@@ -70,6 +70,21 @@ namespace BotTraversal.CoreV2.Agent
             input.CrossingDenied = crossing != AdmissionResult.Granted;
         }
 
+        /// <summary>
+        /// RC173i: a chain step's entry - the same two requests as at a takeover (the line, then the crossing). False: the
+        /// link is someone else's now (<paramref name="denied"/>: entry / crossing), the step waits in the queue.
+        /// </summary>
+        private bool ChainAdmitted(float now, out string denied)
+        {
+            JoinPortal();
+            AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
+            AdmissionResult crossing = entry == AdmissionResult.Granted
+                ? PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex)
+                : entry;
+            denied = PortalAdmissionPolicy.ChainDenied(entry == AdmissionResult.Granted, crossing == AdmissionResult.Granted);
+            return denied == null;
+        }
+
         private bool FollowSpacing => edgeClass == EdgeClass.Walk;
 
         /// <summary>RC172c3: a Vault's next follower may cross once the one crossing is over the obstacle.</summary>
@@ -198,13 +213,23 @@ namespace BotTraversal.CoreV2.Agent
 
         // RC173: the waiter is in the lead-in lane of another link of its line that another bot is crossing
         private bool inOtherLane;
+        private bool inOwnLeadIn;     // RC173i: ... of its own link, while the holder still runs in
+        private readonly V3[] avoidLane = new V3[3];   // RC173i: that lane for the wait-spot planner (staging, settle, (back, 0, 0))
 
         private bool InOtherCrossingLane(Vector3 p)
         {
+            inOwnLeadIn = false;
             string other = PortalAdmission.CrossingHolder(Line, Id);
-            if (other == null || !AgentHost.CrossingLane(other, out Vector3 s, out Vector3 e)) return false;
-            if (Planar(s, staging) < 0.05f && Planar(e, settle) < 0.05f) return false;   // the same link: InOwnRunIn covers it
-            return WaitSpotPolicy.InLeadInLane(K(p), K(s), K(e));
+            if (other == null || !AgentHost.CrossingLane(other, out Vector3 s, out Vector3 e, out EdgeClass cls, out Vector3 holder)) return false;
+            // RC173i: the same link counts too while the holder has not passed its staging point; the back length follows
+            // the holder's class (a Jump runs up from the rolling hand-over point)
+            bool sameLink = Planar(s, staging) < 0.05f && Planar(e, settle) < 0.05f;
+            if (!WaitSpotPolicy.LeadInMatters(sameLink, WaitSpotPolicy.Along(K(holder), K(s), K(e)))) return false;
+            float back = WaitSpotPolicy.LeadInBackFor(cls);
+            avoidLane[0] = K(s); avoidLane[1] = K(e); avoidLane[2] = new V3(back, 0f, 0f);
+            bool inside = WaitSpotPolicy.InLeadInLane(K(p), K(s), K(e), back);
+            inOwnLeadIn = inside && sameLink;
+            return inside;
         }
 
         /// <summary>Walk to this bot's wait spot (forward only - never back and forth) and stop there.</summary>
@@ -216,7 +241,7 @@ namespace BotTraversal.CoreV2.Agent
             if (otherLane != inOtherLane)
             {
                 inOtherLane = otherLane;
-                if (otherLane) { spotIndex = int.MinValue; AgentHost.WaitsOutOfOtherLane++; }   // plan the wait again, out of that lane
+                if (otherLane) { spotIndex = int.MinValue; if (inOwnLeadIn) AgentHost.WaitsOutOfOwnLeadIn++; else AgentHost.WaitsOutOfOtherLane++; }   // plan the wait again, out of that lane
             }
             if (queueIndex != spotIndex)
             {
@@ -233,7 +258,7 @@ namespace BotTraversal.CoreV2.Agent
                     waitSpot = null; waitArrived = true;        // already where it may wait: no walk back
                     Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, inPlace = true, distanceToStaging = Math.Round(mine, 2) });
                 }
-                else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), out Vector3 spot, out string source, out string refused))
+                else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), inOtherLane ? avoidLane : null, out Vector3 spot, out string source, out string refused))   // RC173i: out of that lane
                 {
                     if (!waitSpot.HasValue && !waitArrived || ownRunIn || Planar(spot, staging) < mine - 0.3f)   // RC172c5: out of the run-in
                     {
@@ -243,7 +268,7 @@ namespace BotTraversal.CoreV2.Agent
                         Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new
                         {
                             edgeId = EdgeId, index = queueIndex, spot = V(spot), distance = Math.Round(Planar(p, spot), 2),
-                            source, refused, route = RouteInfo(p), ownRunIn   // RC172c5
+                            source, refused, route = RouteInfo(p), ownRunIn, ownLeadIn = inOwnLeadIn   // RC172c5, RC173i
                         });
                     }
                 }

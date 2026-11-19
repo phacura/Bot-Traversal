@@ -277,6 +277,7 @@ def analyze(parts, source):
     rc173f_section(events, w, out)  # RC173f: rolling starts, held records crossed, the watchdog's plain direction
     rc173g_section(events, w, out)  # RC173g: chain steps landed at their end's height, Walk hand-over before a run-up link, lead-in facing
     rc173h_section(events, w, out)  # RC173h: teleport guard, teammates, run-up hand-over, drop progress, follower culling
+    rc173i_section(events, w, out)  # RC173i: Climb exit, chain admission, own lead-in, skip rule, movement quality
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2788,6 +2789,90 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173i_section(events, w, out):
+    """RC173i: raid 20261119-200217 (bigmap). A Climb -> Drop chain stood 0.53 - 0.57 s on the box top (Exit waited for EFT's
+    grounded flag); 21 chain steps went straight in without asking the line (Vault #126 collision, DropDown #72 double
+    landing); Ghost waited in the lead-in of the link Chris was crossing (#1000042, approachTimeout, 31 m detour); Chris took a
+    40 % longer plain way (ep 12). Acceptance: chain steps that met a held line queued (chainQueued), no Exit gap over 0.3 s
+    after a Climb, waits moved out of the same link's lead-in, no skip past trail x 1.2 + 2 m; v2.motion.quality windows
+    sorted by what they saw (on / off screen), animator frozen share, run-facing redirects."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    queued, quality = ev('v2.trail.chainQueued'), ev('v2.motion.quality')
+    skips = ev('v2.trail.skip')
+    lead = [e for e in ev('v2.agent.waitSpot') if (e.get('payload') or {}).get('ownLeadIn')]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    trail = last.get('trail') or {}
+    mq = last.get('motionQuality') or {}
+    # the Exit wait before the trail's next step (v2.trail.chain gap; v2.agent.result chainGap for chained steps)
+    climb_gaps = []
+    for e in ev('v2.trail.chain') + ev('v2.agent.result'):
+        pl = e.get('payload') or {}
+        g = pl.get('gap') if e.get('eventType') == 'v2.trail.chain' else (pl.get('chainGap') if pl.get('chained') else None)
+        if isinstance(g, (int, float)) and g > 0.3:
+            climb_gaps.append((e, g))
+    climb_gaps.sort(key=lambda x: x[0].get('raidTime') or 0)
+    long_skips = []
+    for e in skips:
+        p = (e.get('payload') or {}).get('plain') or {}
+        L, T = p.get('length'), p.get('trail')
+        if isinstance(L, (int, float)) and isinstance(T, (int, float)) and L > T * 1.2 + 2.0 + 1e-6:
+            long_skips.append((e, L, T))
+    if not (queued or quality or lead or climb_gaps or long_skips or trail.get('chainQueued') or mq):
+        return
+    w('')
+    w('## RC173i Climb exit, chain admission, own lead-in, skip rule, movement quality')
+    den = collections.Counter('%s/%s' % ((e.get('payload') or {}).get('cls'), (e.get('payload') or {}).get('denied')) for e in queued)
+    w('- Chain steps that waited for their line: %d (%s; raid 20261119-200217: 21 went straight in)' % (
+        len(queued), ', '.join('%s %d' % kv for kv in den.most_common()) or 'none'))
+    for e in queued[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s (%s) holder %s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('cls'), pl.get('denied'), pl.get('holder')))
+    w('- Exits that waited over 0.3 s before the trail went on: %d (target 0; raid 20261119-200217: 3 after Climbs, 0.53 - 0.64 s)' % len(climb_gaps))
+    for e, g in climb_gaps[:6]:
+        w('  - %.1f s %s %s gap %s s' % (e.get('raidTime') or 0, nick(e), (e.get('payload') or {}).get('step') or (e.get('payload') or {}).get('chained'), g))
+    w("- Waits moved out of the own link's lead-in while a teammate ran in: %d (summary %s; wait spots refused in a lead-in %s)" % (
+        len(lead), (last.get('admission') or {}).get('waitsOutOfOwnLeadIn'), (last.get('admission') or {}).get('waitSpotsLeadIn')))
+    w('- Skips past trail x 1.2 + 2 m: %d of %d (target 0)' % (len(long_skips), len(skips)))
+    for e, L, T in long_skips[:6]:
+        w('  - %.1f s %s ep%s plain %s / trail %s' % (e.get('raidTime') or 0, nick(e), (e.get('payload') or {}).get('episode'), L, T))
+    if quality:
+        def agg(rows):
+            n = len(rows)
+            sec = sum((e['payload'].get('seconds') or 0) for e in rows) or 1e-6
+            f = lambda k: sum((e['payload'].get(k) or 0) for e in rows)
+            return n, sec, {
+                'speed': sum((e['payload'].get('speed') or 0) * (e['payload'].get('seconds') or 0) for e in rows) / sec,
+                'sprint': f('sprint') / sec, 'sprintSlow': f('sprintSlow') / sec, 'side': f('sideInput') / sec,
+                'lookOff': f('lookOff') / sec, 'frozen': f('animatorFrozen') / sec, 'off': f('animatorOff') / sec,
+                'near': f('nearBody') / sec, 'flips': f('inputFlips') / sec, 'jumps': f('frameJumps'), 'rev': f('reversals'),
+                'bounce': f('bounce')}
+        on = [e for e in quality if ((e.get('payload') or {}).get('onScreen') or 0) > 0.5 * ((e.get('payload') or {}).get('seconds') or 1)]
+        off = [e for e in quality if e not in on]
+        verdicts = collections.Counter((e.get('payload') or {}).get('verdict') for e in quality)
+        w('- Movement quality windows: %d (%s)' % (len(quality), ', '.join('%s %d' % kv for kv in verdicts.most_common())))
+        for name, rows in (('on screen', on), ('off screen', off)):
+            if not rows:
+                continue
+            n, sec, a = agg(rows)
+            w('  - %s: %d windows, %.0f s, %.2f m/s; sprint %.0f %%, sprint slower than 4 m/s %.0f %%, sideways input %.0f %%, look off the movement %.0f %%, '
+              'animator frozen %.0f %% / off %.0f %%, body within 1 m %.0f %%, input flips %.2f /s, frame jumps %d, reversals %d, bounce frames %d' % (
+                name, n, sec, a['speed'], 100 * a['sprint'], 100 * a['sprintSlow'], 100 * a['side'], 100 * a['lookOff'],
+                100 * a['frozen'], 100 * a['off'], 100 * a['near'], a['flips'], a['jumps'], a['rev'], a['bounce']))
+        bad = [e for e in quality if (e.get('payload') or {}).get('verdict') not in ('ok', None)]
+        for e in bad[:8]:
+            pl = e.get('payload') or {}
+            w('  - %.1f s %s %s: %.2f m/s, sprintSlow %s s, side %s s, frozen %s s, near %s s, flips %s, jumps %s, on screen %s s at %s m' % (
+                e.get('raidTime') or 0, nick(e), pl.get('verdict'), pl.get('speed') or 0, pl.get('sprintSlow'), pl.get('sideInput'),
+                pl.get('animatorFrozen'), pl.get('nearBody'), pl.get('inputFlips'), pl.get('frameJumps'), pl.get('onScreen'), pl.get('cameraDistance')))
+    rf = mq.get('runFacing') or {}
+    if rf:
+        w('- Run-facing: %s off-movement look writes turned to the movement (by %s)' % (
+            rf.get('redirects'), ', '.join('%s %s' % kv for kv in sorted((rf.get('by') or {}).items(), key=lambda kv: -kv[1])) or 'n/a'))
+    out['rc173i'] = {'chainQueued': len(queued), 'climbGaps': len(climb_gaps), 'ownLeadIn': len(lead), 'longSkips': len(long_skips),
+                     'qualityWindows': len(quality), 'runFacing': rf.get('redirects')}
     w('')
 
 def rc173h_section(events, w, out):

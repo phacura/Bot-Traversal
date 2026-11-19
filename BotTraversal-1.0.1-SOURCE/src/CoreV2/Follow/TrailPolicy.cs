@@ -52,7 +52,7 @@ namespace BotTraversal.CoreV2.Follow
     ///    of a demonstration it still owes;
     ///  - owed demonstrations: the leader's demonstrations that end after the cursor;
     ///  - an owed demonstration is skipped when the plain NavMesh to the leader walks it without a long detour
-    ///    (length &lt;= trail x 1.3 + 5 m: the legacy "ordinary NavMesh proves no action is needed");
+    ///    (length &lt;= trail x 1.2 + 2 m, RC173i - was 1.3 x + 5 m: the legacy "ordinary NavMesh proves no action is needed");
     ///  - otherwise BT sends the follower to the demonstration's entry and the agent crosses it (Cross); one that cannot
     ///    be used (no edge, failed twice, held by the learning audit) gives the trail up and follows the leader with the
     ///    links (Chase);
@@ -64,7 +64,11 @@ namespace BotTraversal.CoreV2.Follow
     internal static class TrailPolicy
     {
         internal const float CursorReachMetres = 1.5f, CursorReachVertical = 1.0f;
-        internal const float SkipRatio = 1.3f, SkipExtraMetres = 5f;
+        // RC173i (raid 20261119-200217, ep 12): Chris took the plain NavMesh round of 21.8 m past a 15.6 m trail (40 % longer,
+        // inside 1.3 x + 5 m = 25.3 m) and arrived long after the player - the user's "a teammate still takes the long way".
+        // The plain way is taken only where it is at most 20 % + 2 m longer than the trail (still every skip of that raid
+        // where the plain way was about as long or shorter: ep 12 Ghost 21.7 / 26.1, ep 25, 26, 28, 33).
+        internal const float SkipRatio = 1.2f, SkipExtraMetres = 2f;
         internal const float ChainNextMetres = 2f, ChainNextVertical = 1.5f;
         internal const float StopNearLeaderMetres = 5f, StopNearLeaderVertical = 1.75f;
         internal const float DecisionMinSeconds = 1f, DecisionMaxSeconds = 2f;
@@ -187,7 +191,14 @@ namespace BotTraversal.CoreV2.Follow
         /// trail; #303 / #302 the same (plain incomplete, 54 m, 57.4 m); raids 20261119-111236 and 20261118-230254 likewise.
         /// </summary>
         internal static bool HoldRefuses(bool held, bool plainComplete, float plainLength, float trailLength)
-            => held && ShouldSkip(plainComplete, plainLength, trailLength);
+            => held && plainComplete && Finite(plainLength) && Finite(trailLength) &&
+               plainLength <= Math.Max(0f, trailLength) * HoldSkipRatio + HoldSkipExtraMetres;
+
+        /// <summary>
+        /// RC173i: a held record keeps the RC173f bound (trail x 1.3 + 5 m) - the tighter skip rule for owed demonstrations
+        /// must not make the followers cross a record the learning audit holds (stair DropDowns, set-aside WalkThroughs).
+        /// </summary>
+        internal const float HoldSkipRatio = 1.3f, HoldSkipExtraMetres = 5f;
 
         internal static TrailDecision Decide(in TrailInput i)
         {

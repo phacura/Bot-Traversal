@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173h-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173i-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -230,6 +230,7 @@ namespace BotTraversal
                     FollowerEnvironment.Clear();
                     LegacyOriginalPITFollowBridge.Reset();
                     MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);
+                    global::BotTraversal.CoreV2.Diagnostics.MotionQuality.ResetRaid();   // RC173i
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();
                     global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
@@ -320,6 +321,10 @@ namespace BotTraversal
                 // RC159: observation-only 20Hz black box (no movement writes).
                 using(PerfSampler.Measure(PerfSampler.Telemetry))
                     MotionTelemetry.Tick(followers,world.MainPlayer,DebugOverlay.Enabled);
+                // RC173i: per-frame movement quality of the followers (gait vs speed, input, animator, screen) and the
+                // run-facing state the look guard uses (a running follower faces where it runs)
+                using(PerfSampler.Measure(PerfSampler.Telemetry))
+                    global::BotTraversal.CoreV2.Diagnostics.MotionQuality.Tick(followers,world.MainPlayer,Time.time,Time.deltaTime);
             }
             catch(Exception e) { Logger.LogError("BotTraversal main update: "+e); }
             finally { try { PerfSampler.EndFrame(followers.Count,active); } catch { } }

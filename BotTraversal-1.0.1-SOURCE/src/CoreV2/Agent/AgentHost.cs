@@ -52,6 +52,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int SharedLineJoins, WaitsOutOfRunIn, TeleportScansExempt;   // RC172c5
         internal static int GrantsYieldedToCloser;   // RC172c6: Approaches that gave their grant to a closer bot
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
+        internal static int WaitsOutOfOwnLeadIn;   // RC173i: a waiter left the lead-in of its own link while a teammate ran in
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
@@ -68,6 +69,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int PostureHolds, PostureForcedHolds, PostureReached, PostureNotReached, PostureLost, PostureReleased, PostureCrossed, PostureForcedCrossed;   // RC171h
         internal static readonly List<float> PostureReachSeconds = new List<float>();                                     // RC171h
         internal static int TrailAssigned, TrailChained;                                                                  // RC172a
+        internal static int ChainQueued;   // RC173i: chain steps that waited in the line
 
         /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too. RC171: Jump.</summary>
         // RC171h: + the crouch Walk links (the Walk executor with a posture hold).
@@ -222,6 +224,17 @@ namespace BotTraversal.CoreV2.Agent
             staging = settle = default(Vector3);
             if (botId == null || Agents.Count == 0 || !Agents.TryGetValue(botId, out TraversalAgent a) || a.EdgeId < 0 || a.State == AgentState.Idle) return false;
             staging = a.StagingPoint; settle = a.SettlePoint;
+            return true;
+        }
+
+        /// <summary>RC173i: the crossing lane with the holder's link class and where its body is (for the lead-in length).</summary>
+        internal static bool CrossingLane(string botId, out Vector3 staging, out Vector3 settle, out EdgeClass cls, out Vector3 body)
+        {
+            cls = EdgeClass.Walk; body = default(Vector3);
+            if (!CrossingLane(botId, out staging, out settle)) return false;
+            TraversalAgent a = Agents[botId];
+            cls = a.CrossingClass;
+            if (!BotMoverAdapter.TryPosition(a.Bot, out body)) body = staging;
             return true;
         }
 
@@ -493,7 +506,7 @@ namespace BotTraversal.CoreV2.Agent
             ApproachSprintReleases = 0;   // RC172c4
             SharedLineJoins = WaitsOutOfRunIn = TeleportScansExempt = 0;   // RC172c5
             GrantsYieldedToCloser = 0;   // RC172c6
-            WaitsOutOfOtherLane = WaitSprintReleases = 0;   // RC173
+            WaitsOutOfOtherLane = WaitSprintReleases = WaitsOutOfOwnLeadIn = 0;   // RC173, RC173i
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -508,6 +521,7 @@ namespace BotTraversal.CoreV2.Agent
             PostureHolds = PostureForcedHolds = PostureReached = PostureNotReached = PostureLost = PostureReleased = PostureCrossed = PostureForcedCrossed = 0;   // RC171h
             PostureReachSeconds.Clear();
             TrailAssigned = TrailChained = 0;   // RC172a
+            ChainQueued = 0;   // RC173i
             global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid();
             TeleportGuard.ResetRaid();   // RC173h
             PortalAdmission.Reset();
@@ -546,6 +560,7 @@ namespace BotTraversal.CoreV2.Agent
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
                 general = GeneralBots.Summary(), moverAdapters = MoverAdapters.Summary(),   // RC173
                 lookGuard = LookGuard.Summary(),   // RC173c
+                motionQuality = Diagnostics.MotionQuality.Summary(),   // RC173i
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
@@ -560,7 +575,7 @@ namespace BotTraversal.CoreV2.Agent
                     bypasses = MotionDriver.PoseBypasses, crouchHidden = MotionDriver.CrouchHidden, guardPatches = PoseGuard.Patched
                 },
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
-                trail = new { assigned = TrailAssigned, chained = TrailChained, stoppedShort = StoppedShortAdmissions },   // RC172a; RC172b2 stoppedShort
+                trail = new { assigned = TrailAssigned, chained = TrailChained, chainQueued = ChainQueued, stoppedShort = StoppedShortAdmissions },   // RC172a; RC172b2 stoppedShort
                 continuity = new { laneResumes = LaneResumes, postureRegates = PostureRegates, stagingUnreachable = StagingUnreachable,
                                    plannedNear = PlannedNearAdmissions, runInApproaches = RunInApproaches,   // RC172b3
                                    approachesFacingLink = ApproachesFacingLink, approachSprintReleases = ApproachSprintReleases },   // RC172c2; RC172c4
@@ -570,7 +585,7 @@ namespace BotTraversal.CoreV2.Agent
                                   queuePathChanged = QueuePathChanged,
                                   waitStops = WaitStops, waitsInPlace = WaitsInPlace, sharedLineJoins = SharedLineJoins, waitsOutOfRunIn = WaitsOutOfRunIn, teleportScansExempt = TeleportScansExempt, grantsYielded = PortalAdmission.GrantsYielded, approachesYielded = GrantsYieldedToCloser, waitsOutOfOtherLane = WaitsOutOfOtherLane, waitSprintReleases = WaitSprintReleases, cleared = LinesCleared,   /* RC172c5 */ dropped = PortalAdmission.Dropped, waitSpots = WaitSpotPlanner.Planned, waitSpotsRefused = WaitSpotPlanner.Refused,
                                   // RC169g: where wait spots came from, spots refused as a detour, and how Queue / Approach walked
-                                  waitSpotsArrival = WaitSpotPlanner.FromArrival, waitSpotsAxis = WaitSpotPlanner.FromAxis, waitSpotsUnreachable = WaitSpotPlanner.Unreachable,
+                                  waitSpotsArrival = WaitSpotPlanner.FromArrival, waitSpotsAxis = WaitSpotPlanner.FromAxis, waitSpotsUnreachable = WaitSpotPlanner.Unreachable, waitSpotsLeadIn = WaitSpotPlanner.LeadInRefused, waitsOutOfOwnLeadIn = WaitsOutOfOwnLeadIn,   /* RC173i */
                                   routesNavMesh = RoutesNavMesh, routesStraight = RoutesStraight }
             });
         }
@@ -707,6 +722,7 @@ namespace BotTraversal.CoreV2.Agent
         internal float LastIdleTickAt = -10f;
         internal Vector3 StagingPoint => staging;
         internal Vector3 SettlePoint => settle;
+        internal EdgeClass CrossingClass => edgeClass;   // RC173i
 
         /// <summary>RC169: link classes this agent may use now (executors exist for Walk and Drop), cooldowns removed.</summary>
         internal int UsableClassMask(float now)
@@ -750,6 +766,10 @@ namespace BotTraversal.CoreV2.Agent
                 Suspend = SuspendNow()
             };
             bool grounded = player.MovementContext != null && player.MovementContext.IsGrounded;
+            // RC173i: in Exit a body resting by the settle point (the executor's own landing rule) is as good as grounded -
+            // on a box top EFT's grounded flag flickers and the next chain step waited 0.53 - 0.57 s (raid 20261119-200217)
+            if (State == AgentState.Exit)
+                grounded = AgentStateMachine.ExitSteady(grounded, VaultClimbPolicy.Rests(false, Planar(player.Position, settle), player.Position.y - settle.y), player.Velocity.y);
             if (grounded) { if (groundedSince < 0f) groundedSince = now; } else groundedSince = -1f;
             input.Grounded = grounded;
             input.GroundedStableFor = grounded ? now - groundedSince : 0f;

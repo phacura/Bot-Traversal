@@ -65,6 +65,16 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         internal const float ExitSettleSeconds = 0.1f;
+
+        /// <summary>
+        /// RC173i (raid 20261119-200217, Climb #1000040 then the drop off the box): the Climb executor accepted the landing
+        /// resting by the settle point while EFT said "not grounded" (VaultClimbPolicy.Rests); Exit then waited for EFT's
+        /// grounded flag and the next chain step started 0.53 / 0.57 s later - the bot stood on top before dropping. Exit
+        /// takes the same rest rule: grounded, or resting by the settle point and not moving up or down faster than
+        /// DropPolicy.LandingMaxVerticalSpeed.
+        /// </summary>
+        internal static bool ExitSteady(bool grounded, bool restsBySettle, float verticalSpeed)
+            => grounded || restsBySettle && !float.IsNaN(verticalSpeed) && Math.Abs(verticalSpeed) <= DropPolicy.LandingMaxVerticalSpeed;
         internal const float ApproachArriveMetres = 0.45f;
         internal const float QueueSoftSeconds = 6f;           // no progress in line: route around (arbiter)
         internal const float QueueHardSeconds = 10f;

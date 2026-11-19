@@ -52,43 +52,75 @@ namespace BotTraversal.CoreV2.Agent
             try { ownerRef = AccessTools.FieldRefAccess<BotData, BotOwner>("_owner"); }
             catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][LookGuard] BotData owner not found: " + e.Message); return; }
             Type s = typeof(BotSteering);
-            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToDirection), new[] { typeof(Vector3), typeof(float) }));
-            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToDirection), new[] { typeof(Vector3) }));
-            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToPoint), new[] { typeof(Vector3), typeof(float) }));
-            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToPoint), new[] { typeof(Vector3) }));
-            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToMovingDirection), new[] { typeof(float) }));
-            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToMovingDirection), Type.EmptyTypes));
-            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToPathDestPoint), new[] { typeof(float) }));
-            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToPathDestPoint), Type.EmptyTypes));
+            // RC173i: the direction / point writes get the typed prefix (their Vector3 for the run-facing rule, no argument array)
+            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToDirection), new[] { typeof(Vector3), typeof(float) }), nameof(PrefixDirection));
+            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToDirection), new[] { typeof(Vector3) }), nameof(PrefixDirection));
+            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToPoint), new[] { typeof(Vector3), typeof(float) }), nameof(PrefixPoint));
+            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToPoint), new[] { typeof(Vector3) }), nameof(PrefixPoint));
+            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToMovingDirection), new[] { typeof(float) }), nameof(Prefix));
+            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToMovingDirection), Type.EmptyTypes), nameof(Prefix));
+            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToPathDestPoint), new[] { typeof(float) }), nameof(Prefix));
+            Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToPathDestPoint), Type.EmptyTypes), nameof(Prefix));
             Installed = Patched > 0;
         }
 
-        private static void Patch(Harmony harmony, MethodBase target)
+        private static void Patch(Harmony harmony, MethodBase target, string prefix)
         {
             if (target == null) return;
             try
             {
-                harmony.Patch(target, prefix: new HarmonyMethod(typeof(LookGuard), nameof(Prefix)) { priority = Priority.First });
+                harmony.Patch(target, prefix: new HarmonyMethod(typeof(LookGuard), prefix) { priority = Priority.First });
                 Patched++;
             }
             catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][LookGuard] patch failed for " + target.Name + ": " + e.Message); }
         }
 
-        private static bool Prefix(BotSteering __instance)
+        /// <summary>The movement-aligned writes (LookToMovingDirection, LookToPathDestPoint): the general-bot guard only.</summary>
+        private static bool Prefix(BotSteering __instance) => Guard(__instance, false, default(Vector3), false);
+
+        private static bool PrefixDirection(BotSteering __instance, Vector3 __0) => Guard(__instance, true, __0, false);
+
+        private static bool PrefixPoint(BotSteering __instance, Vector3 __0) => Guard(__instance, true, __0, true);
+
+        private static bool Guard(BotSteering __instance, bool aimed, Vector3 target, bool isPoint)
         {
-            if (AgentHost.Count == 0 || btWriting > 0) return true;
+            if (btWriting > 0) return true;
+            bool agents = AgentHost.Count > 0, runFacing = Diagnostics.MotionQuality.AnyRunFacing;
+            if (!agents && !runFacing) return true;
             try
             {
                 BotOwner owner = ownerRef != null && __instance != null ? ownerRef(__instance) : null;
-                if (!LookGuardPolicy.Refuse(false, AgentHost.HoldsGeneralBody(owner))) return true;
-                Refused++;
-                if ((sampled++ % SampleEvery) == 0) NoteSource();
-                return false;
+                if (agents && LookGuardPolicy.Refuse(false, AgentHost.HoldsGeneralBody(owner)))
+                {
+                    Refused++;
+                    if ((sampled++ % SampleEvery) == 0) { string src = Source(); RefusedBy.TryGetValue(src, out int n); RefusedBy[src] = n + 1; }
+                    return false;
+                }
+                // RC173i: a running follower faces where it runs (RunFacingPolicy) - an off-movement look write becomes EFT's own
+                // LookToMovingDirection; the writer is not looked up by name, so a SAIN / ORBIT update needs nothing new
+                if (aimed && runFacing && Diagnostics.MotionQuality.RunFacing(owner, out Vector3 move) && OffMovement(owner, target, isPoint, move))
+                {
+                    bool sample = (offSampled++ % SampleEvery) == 0;
+                    Diagnostics.MotionQuality.NoteOffMovement(owner, true, sample ? Source() : null);
+                    using (Writing()) __instance.LookToMovingDirection();
+                    return false;
+                }
+                return true;
             }
             catch { return true; }
         }
 
-        private static void NoteSource()
+        private static long offSampled;
+
+        /// <summary>RC173i: the write points more than RunFacingPolicy.OffDegrees away from the movement (direction / point writes only).</summary>
+        private static bool OffMovement(BotOwner owner, Vector3 target, bool isPoint, Vector3 move)
+        {
+            if (owner == null) return false;
+            Vector3 dir = isPoint ? target - owner.Position : target;
+            return Diagnostics.RunFacingPolicy.OffMovement(Diagnostics.MotionQualityPolicy.PlanarAngle(dir.x, dir.z, move.x, move.z));
+        }
+
+        private static string Source()
         {
             try
             {
@@ -104,15 +136,14 @@ namespace BotTraversal.CoreV2.Agent
                     source = name;
                     break;
                 }
-                RefusedBy.TryGetValue(source, out int n);
-                RefusedBy[source] = n + 1;
+                return source;
             }
-            catch { }
+            catch { return "unknown"; }
         }
 
         internal static void ResetRaid()
         {
-            Refused = 0; sampled = 0; RefusedBy.Clear();
+            Refused = 0; sampled = 0; offSampled = 0; RefusedBy.Clear();
         }
 
         internal static object Summary() => new { installed = Installed, patches = Patched, refused = Refused, refusedBy = new Dictionary<string, int>(RefusedBy) };

@@ -3,6 +3,7 @@ using System;
 using EFT;
 using UnityEngine;
 using BotTraversal.CoreV2.Arbitration;
+using BotTraversal.CoreV2.Crowd;
 using BotTraversal.CoreV2.Follow;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
@@ -85,6 +86,20 @@ namespace BotTraversal.CoreV2.Agent
             executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;
             ResetPosture();
             AgentHost.TrailChained++;
+            // RC173i: a chain step asks the link's line like any other entry; a link another bot is crossing is waited for in
+            // the queue (raid 20261119-200217: 21 chain steps went straight in - Ghost into Vault #126 0.2 s after Chris began
+            // it, both bots onto DropDown #72's landing, where their bodies bounced until both timed out)
+            if (!ChainAdmitted(now, out string denied))
+            {
+                AgentHost.ChainQueued++;
+                Runtime.WriteDiagnosticsV2Event("v2.trail.chainQueued", Bot, new
+                {
+                    edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), step, line = Line, denied,
+                    holder = PortalAdmission.CrossingHolder(Line, Id)
+                });
+                Transition(new AgentStateMachine.Decision { Next = AgentState.Queue, Reason = "trailChainQueued" }, now, speed);
+                return State == AgentState.Queue;
+            }
             Transition(new AgentStateMachine.Decision { Next = AgentState.Execute, Reason = "trailChain:" + step }, now, speed);
             return State == AgentState.Execute;
         }

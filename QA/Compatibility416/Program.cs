@@ -52,7 +52,10 @@ M(T(g,"EFT.MovementContext"),"CalculatePoseLevelValues","System.Single","UnityEn
 resolver.PreSearchPaths.Add(plugins+"/ORBIT");
 using var orbit=ModuleDefMD.Load(plugins+"/ORBIT/ORBIT.dll",new ModuleCreationOptions(ctx));
 var orbitPlugin=orbit.GetTypes().Single(t=>t.CustomAttributes.Any(a=>a.AttributeType.FullName=="BepInEx.BepInPlugin"));
-Check(orbitPlugin.CustomAttributes.Single(a=>a.AttributeType.FullName=="BepInEx.BepInPlugin").ConstructorArguments[2].Value.ToString()=="3.1.1","ORBIT plugin version 3.1.1");
+// RC173i migration: the installed ORBIT is recorded, not pinned (was =="3.1.1"; the user installed ORBIT 3.2.0) - BT finds ORBIT by shape,
+// so every member check below is what must hold for any ORBIT version
+var orbitVersion=orbitPlugin.CustomAttributes.Single(a=>a.AttributeType.FullName=="BepInEx.BepInPlugin").ConstructorArguments[2].Value.ToString();
+Check(System.Version.TryParse(orbitVersion,out var orbitV)&&orbitV>=new System.Version(3,1,1),"ORBIT plugin version "+orbitVersion+" (3.1.1 or later)");
 var orbitManager=T(orbit,"Orbit.Core.OrbitManager");
 Check(orbitManager.Fields.Any(f=>f.Name=="_botRoster"&&!f.IsStatic&&f.FieldType.FullName=="Orbit.Core.BotRoster"),"ORBIT OrbitManager._botRoster (BotRoster)");
 Check(orbitManager.Fields.Any(f=>f.Name=="MovementSystem"&&!f.IsStatic&&f.FieldType.FullName=="Orbit.Systems.MovementSystem"),"ORBIT OrbitManager.MovementSystem");
@@ -72,4 +75,5 @@ foreach(var mr in module.GetMemberRefs()){
 Check(missing.Count==0,"all direct game member references resolve against installed 4.1.6: "+string.Join(";",missing.Take(5)));
 string Hash(string p)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p)));
 File.WriteAllText(output,JsonSerializer.Serialize(new{passed=true,checks=checks.Count,cases=checks,gameMembersResolved=resolved,unresolvedGameMembers=missing,dllSha256=Hash(dll),nativeGameSha256=Hash(game+"/Assembly-CSharp.dll"),pitSha256=Hash(plugins+"/pitFireTeam/pitFireTeam.dll"),pitMvid=pit.Mvid,pitVersion,pitReviewedBuild=reviewedMvid,pitGoToByWay,pitNativeHysteresis=nativeHysteresis,orbitSha256=Hash(plugins+"/ORBIT/ORBIT.dll"),gameExecuted=false,physicsSimulated=false},new JsonSerializerOptions{WriteIndented=true}));
-Console.WriteLine($"PASS {checks.Count} installed SPT4.1.6/PIT{pitVersion}/ORBIT3.1.1 metadata contracts; {resolved} game members resolved; no game method executed");
+// RC173i migration: the label names the installed ORBIT (was the literal "ORBIT3.1.1")
+Console.WriteLine($"PASS {checks.Count} installed SPT4.1.6/PIT{pitVersion}/ORBIT{orbitVersion} metadata contracts; {resolved} game members resolved; no game method executed");

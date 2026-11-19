@@ -54,6 +54,14 @@ namespace BotTraversal.CoreV2.Crowd
         // car roof), where the next would land too: unchanged.
         internal const float VaultFollowAlongMetres = 1.5f;
 
+        /// <summary>
+        /// RC173i: why a chain step may not go straight on (null: it may) - the line has someone ahead ("entry") or the link
+        /// is still crossed / its staging point taken ("crossing"). Raid 20261119-200217: 21 chain steps went in without
+        /// asking; two collided (Vault #126 at 358.1 s, DropDown #72 at 336.4 s).
+        /// </summary>
+        internal static string ChainDenied(bool entryGranted, bool crossingGranted)
+            => !entryGranted ? "entry" : !crossingGranted ? "crossing" : null;
+
         /// <summary>RC172c3: how far along the one crossing must be before the next may cross (0: not before it cleared).</summary>
         internal static float FollowAlong(EdgeClass c, bool climb) => c == EdgeClass.VaultClimb && !climb ? VaultFollowAlongMetres : 0f;
 
@@ -436,7 +444,39 @@ namespace BotTraversal.CoreV2.Crowd
         /// line that another bot is crossing: from LeadInBackMetres before that link's staging point to its settle point, within
         /// LaneHalfWidth of the axis, on either end's level.
         /// </summary>
-        internal static bool InLeadInLane(V3 p, V3 staging, V3 settle)
+        internal static bool InLeadInLane(V3 p, V3 staging, V3 settle) => InLeadInLane(p, staging, settle, LeadInBackMetres);
+
+        /// <summary>
+        /// RC173i: the lead-in back length by the crossing's class - a Jump's run-up starts at the rolling hand-over point
+        /// (RollingStartPolicy.HandoffJumpMetres before the staging point); every other class uses LeadInBackMetres.
+        /// </summary>
+        internal static float LeadInBackFor(EdgeClass cls)
+            => cls == EdgeClass.Jump ? Agent.RollingStartPolicy.HandoffJumpMetres : LeadInBackMetres;
+
+        /// <summary>
+        /// RC173i (raid 20261119-200217, #1000042): the lead-in lane of the link a teammate is crossing matters also when it is
+        /// this bot's own link - Ghost, first in line, waited in place 1.05 m before the staging point on the axis while Chris,
+        /// holding the crossing, ran in from behind it; Chris's approach timed out and it took a 31 m detour. For the same link
+        /// the lane stays closed only until the holder is past its staging point (then the next in line may stand behind it).
+        /// </summary>
+        internal static bool LeadInMatters(bool sameLink, float holderAlong)
+            => !sameLink || float.IsNaN(holderAlong) || holderAlong <= RunInPastStagingMetres;
+
+        /// <summary>RC173i: how far along the axis a point is from the staging point (NaN for a degenerate link).</summary>
+        internal static float Along(V3 p, V3 staging, V3 settle)
+        {
+            float dx = settle.X - staging.X, dz = settle.Z - staging.Z;
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (!(len >= 1e-3f)) return float.NaN;
+            return ((p.X - staging.X) * dx + (p.Z - staging.Z) * dz) / len;
+        }
+
+        /// <summary>RC173i: wait-spot candidates needed to reach past a lead-in of <paramref name="back"/> metres.</summary>
+        internal static int CandidatesBeyond(float back)
+            => back <= FirstBackMetres ? 1 : (int)Math.Ceiling((back - FirstBackMetres) / SpacingMetres) + 1;
+
+        /// <summary>RC173i: <see cref="InLeadInLane(V3,V3,V3)"/> with the back length given (<see cref="LeadInBackFor"/>).</summary>
+        internal static bool InLeadInLane(V3 p, V3 staging, V3 settle, float back)
         {
             float dx = settle.X - staging.X, dz = settle.Z - staging.Z;
             float len = (float)Math.Sqrt(dx * dx + dz * dz);
@@ -445,7 +485,7 @@ namespace BotTraversal.CoreV2.Crowd
             float rx = p.X - staging.X, rz = p.Z - staging.Z;
             float along = rx * ux + rz * uz, lateral = Math.Abs(rx * -uz + rz * ux);
             if (Math.Abs(p.Y - staging.Y) > 2.5f && Math.Abs(p.Y - settle.Y) > 2.5f) return false;
-            return along > -LeadInBackMetres && along < len && lateral <= LaneHalfWidth;
+            return along > -back && along < len && lateral <= LaneHalfWidth;
         }
 
         /// <summary>RC172c5: WaitInPlace, never inside the bot's own link's run-in (<see cref="InOwnRunIn"/>).</summary>

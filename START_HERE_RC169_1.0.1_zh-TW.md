@@ -1,6 +1,106 @@
-# Bot Traversal 1.0.1 / RC173h：F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢（含 RC173g 箱子鏈不再跳過還沒爬的那一步、斜坡跑上來直接跳過去或翻過去、RC173f 翻越與跳躍不再回頭轉一圈、隊友第一次就跟著跳下橋邊、RC173e1 修正 RC173e 無法啟動、RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC173i：爬上箱子立刻跳下、排隊不再同時衝、不擋住正要過的隊友、少繞遠路、記錄隊友跑步的實際狀態（含 RC173h F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢、RC173g 箱子鏈不再跳過還沒爬的那一步、斜坡跑上來直接跳過去或翻過去、RC173f 翻越與跳躍不再回頭轉一圈、隊友第一次就跟著跳下橋邊、RC173e1 修正 RC173e 無法啟動、RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1。包含 RC159～RC173h 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1 以後（RC173i 確認 3.2.0 的成員都還在）。包含 RC159～RC173i 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC173i：爬上箱子立刻跳下、排隊不再同時衝、不擋住正要過的隊友、少繞遠路、記錄隊友跑步的實際狀態（分析 raid `20261119-200217-068-bigmap-g2`）
+
+這局回報的五個問題全部找到原因。每一個修正都是一條規則套用到全部 link／全部隊友，不是針對單一 link。
+
+**1. 隊友 Climb 上去後，站在上面約 0.5 秒才 Dropdown**
+- 原因：Climb 結束後的 Exit 要等 EFT 的「著地」旗標穩定 0.1 s，但站在箱頂時 EFT 常回報「沒著地」，身體其實已經停在終點旁邊不動。
+  - Ghost 477.4 s 等 0.53 s、Chris 481.8 s 等 0.57 s、Ghost 500.8 s 等 0.64 s（`v2.trail.chain` 的 `gap`），都是 Climb 之後接 Drop。
+- 修正（`AgentStateMachine.ExitSteady`）：Exit 時身體停在終點旁邊（`VaultClimbPolicy.Rests`：平面 1 m、高度 0.5 m 內），而且垂直速度不超過 0.4 m/s（和 Drop 落地同一個標準），就算站穩，不必等 EFT 的旗標。還在往下掉就照舊等。
+
+**2. 排隊有時同時執行、撞在一起**
+- 原因：一條足跡鏈裡的下一步（`trailChain:next`／`laneBack`）會直接開始執行，完全沒問那個 link 的隊伍。這局有 21 次這樣直接進去（Drop 8、Walk 6、Jump 4、Vault／Climb 3）。
+  - Vault #126（358 s）：Chris 剛開始翻，0.2 s 後 Ghost 的鏈也直接翻進去，兩個身體撞在一起。
+  - DropDown #72（334–340 s）：兩隻都跳到同一個落點，身體互相彈開，最後兩隻都 executeTimeout。
+- 修正：鏈的下一步和其他入口一樣，要先拿到隊伍的入場和過 link 許可（`AgentCrowd.ChainAdmitted`，判斷在 `PortalAdmissionPolicy.ChainDenied`）。拿不到就進 Queue 等，前一隻過完再走（`v2.trail.chainQueued`）。
+
+**3. 要過 link 的隊友被排隊的隊友擋住（之前不是規畫過了嗎？）**
+- 之前的規畫（RC172c5／RC173）只做了一半：
+  - RC172c5 只禁止站在自己 link 的「起點之後」；
+  - RC173 禁止站在「另一個 link」的起跑線上，但特別排除了同一個 link，以為 RC172c5 已經處理。
+  - 結果「同一個 link、起點之前」這一段沒人管。
+- 這局的情況：#1000042，Chris 拿到過 link 的許可，從後面跑向起點；Ghost 排第一，就站在起點前 1.05 m、軸線偏 0.2 m 的地方原地等，正好擋在 Chris 的路上。Chris approachTimeout，連續失敗兩次後繞了 31 m。
+- 修正：
+  - 同一個 link 也算：持有許可的隊友還沒跑過起點（0.3 m 內）之前，排隊的隊友不能站在它的起跑線上（起點前到終點、左右 0.8 m）。它跑過起點之後，下一隻可以站回起點後面準備。
+  - 起跑線的長度依 link 類別：Jump 是 4.5 m（RC173h 的助跑交接點），其他 2 m（`WaitSpotPolicy.LeadInBackFor`）。
+  - 規畫等候位置時，避開那條起跑線，候選位置多試幾個，一直試到起跑線外面（`WaitSpotPolicy.CandidatesBeyond`）。
+- 記錄：`v2.agent.waitSpot` 的 `ownLeadIn`；`v2.agent.summary` 的 `waitsOutOfOwnLeadIn`、`waitSpotsLeadIn`。
+
+**4. 少數隊友仍不執行 Traversal、繞遠路**
+- 原因：「平路不比足跡長太多就不跟」的規則是 1.3 倍 + 5 m，太寬。
+  - ep12：Chris 走了 21.8 m 的平路，足跡只有 15.6 m（長 40%，但還在 25.3 m 的上限內）；Ghost 那時平路比足跡短，走平路沒問題。
+- 修正：改成 1.2 倍 + 2 m（`TrailPolicy.SkipRatio`／`SkipExtraMetres`）。用這局全部 8 次繞路比對過，只有 Chris ep12 會改成過 link，其餘（平路差不多或比較短）照舊。RC173h 的 ep84／ep102 也照舊。
+- 學習稽核擱置的紀錄（樓梯 DropDown 等）仍用原本的 1.3 倍 + 5 m（`TrailPolicy.HoldSkipRatio`），不會因為這次收緊而去過被擱置的紀錄。
+
+**5. 跑步動畫是 Sprint 但速度只有 Run／Walk，以及「一邊前進一邊前後左右瞬移」**
+- 這局能確定的：
+  - 黑盒子（20 Hz）裡大多數「Sprint 但慢」是急煞或撞人之後的加速過程，例如 Chris 469.7 s 在 Climb 前撞上 Ghost。修正 2、3 會直接減少這種情況。
+  - 兩隻身體擠在同一個落點時會互相彈開，看起來就是瞬移（DropDown #72），修正 2 處理。
+  - Adaptive Bot Culling 這局沒有剔除隊友（豁免 0 次），所以不是 RC173h 那個原因。
+- 還不能確定的（這局的記錄裡沒有資料）：
+  - 動畫是否被節流：這局裝了 Smoothie 1.1.0，它的「Fewer animation updates for far or unseen bots」會降低動畫更新頻率（看不到的 10 Hz、看得到 40 m 內全速），沒有公開 API。動畫降頻時，身體照常移動但動畫一頓一頓，看起來就像前後瞬移。
+  - 視線方向：SAIN 或其他模組在跑步中把隊友的視線轉向側邊時，EFT 會把往前跑換成側跑或倒退，速度變慢但仍是 Sprint 姿態，身體也會左右滑。
+- 修正：
+  - **跑步時面向前進方向**（`RunFacingPolicy`）：PIT 隊友沒有敵人、沒被射擊、沒有玩家指令、沒在過 link，速度至少 1.5 m/s、路還有 2 m 以上時，偏離前進方向超過 60 度的視線寫入，改成 EFT 自己的「看前進方向」。
+    - 掛在 EFT 的 `BotSteering`（RC173c 已經掛的同一組方法），不找 SAIN／ORBIT／PIT 的型別或版本，它們更新後照樣有效。
+    - 有敵人或戰鬥時完全不介入。
+  - **新的移動品質紀錄**（`MotionQuality`，每一幀量一次）：隊友在移動時每 3 s 寫一行 `v2.motion.quality`，內容如下：
+    - Sprint／Run／Walk 各幾秒，以及 Sprint 但低於 4 m/s 幾秒；
+    - 側向輸入（超過 45 度）的時間、輸入方向翻轉次數；
+    - 一幀移動超過 0.5 m（瞬移）的次數、方向反轉次數、著地時垂直彈跳的幀數；
+    - 視線偏離前進方向的時間；
+    - 動畫器關閉、凍結（時間沒前進）的時間；
+    - 有沒有在畫面上、離鏡頭多遠，1 m 內有沒有別的身體；
+    - 跑步面向改寫了幾次。
+  - 每個時段有一個判定：`ok`／`animatorFrozen`／`frameJumps`／`sprintSideways`／`sprintBlocked`／`sprintSlow`／`inputFlips`／`bounce`／`lookOff`。
+  - 下一局就能分出是動畫節流、側跑、撞人還是真的跑慢。
+
+**這局其他確認過的狀況**
+- F4：18 次全部是 PIT 的 F4，拉回 0 次、重定 link 16 次，RC173h 的傳送守衛有效。
+- 剩下的失敗：Chris #1000042 approachTimeout 是修正 3 的情況；DropDown #72 兩隻都 executeTimeout 是修正 2 的情況。
+
+**ORBIT 3.2.0**
+- 遊戲資料夾裡的 ORBIT 已經換成 3.2.0（這局的記錄載入的還是 3.1.1）。
+- BT 用到的 ORBIT 成員（`QA/Compatibility416` 的 47 項契約）在 3.2.0 全部還在，BT 本身不用改。BT 原始碼裡沒有寫死 ORBIT 版本。
+- QA 原本寫死「ORBIT 3.1.1」的檢查改成記錄安裝的版本（3.1.1 以後都可以），成員檢查照舊。
+
+**記錄與分析**
+- `QA/Analyze-RaidLog.py` 新增「RC173i」一節，包含：
+  - 鏈的下一步排隊幾次；
+  - Exit 等超過 0.3 s 的次數（這局 3 次，目標 0）；
+  - 從自己 link 起跑線移開的等候次數；
+  - 超過 1.2 倍 + 2 m 的繞路（這局 1 次，目標 0）；
+  - 移動品質（畫面內外分開統計）、跑步面向改寫次數與來源。
+
+**離線驗證**
+- RC169 QA 新增第 56 節（用這局的座標與路長），共 1358 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5241 項，0 FAIL，`.err` 空白。
+- 遷移的舊檢查（都有註解，沒有刪除）：
+  - 版本字串 RC173h → RC173i（RC169 測試 21 處、`Test-Ingress.ps1`）；
+  - 跳過規則的邊界（4 m 足跡從 10.2／10.3 m 改成 6.8／6.9 m；45／33.5 m 單獨也改成過 link，RC173h 決策表的例子改用 40 m）；
+  - 等候位置規劃多了要避開的起跑線（呼叫參數、候選檢查的 regex）；
+  - Agent 送出的入場／過 link 請求從 3 處變 4 處（多了鏈的下一步）；
+  - LookGuard 前置判斷從一次計數變兩次（多了跑步面向）；
+  - `QA/Compatibility416` 的 ORBIT 版本從固定 3.1.1 改成記錄實際版本。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC173i-SPT416`。
+2. 箱子鏈（Climb 接 Drop）：爬上去應該馬上跳下，不再站著停一下。分析器「Exits that waited over 0.3 s」應為 0。
+3. 兩隻隊友連續過同一串 link：後面那隻應該等前一隻過完才進去，不再撞在一起。「Chain steps that waited for their line」會有次數。
+4. 排隊時：前一隻跑向起點時，排隊的隊友應該站到起跑線外面，不再擋住。
+5. 跑步：請另外跑一局**把 Smoothie 的「Fewer animation updates for far or unseen bots」關掉**，和開著的一局比較。分析器「Movement quality windows」：
+   - `animatorFrozen` 多，就是動畫節流造成的；
+   - `sprintSideways`／`lookOff` 多，就是視線方向造成的（跑步面向會修正，`Run-facing` 有次數）；
+   - `sprintBlocked` 多，就是撞人造成的。
+6. 把這兩局的 `.jsonl` 和 `LogOutput.log` 一起給我。
+
+**還沒做（移到 RC173j）**：
+- 依 `v2.motion.quality` 的實際資料修跑步抖動（例如 Smoothie 節流時讓隊友保持全速動畫）；
+- RC173h 留下的：Jump #89 一次 landingInvalid、#163／#1000052 approachStalled、Chris #88 重新接近太慢、舊版 PIT 跟隨停住 5 s；
+- 公開 `TraversalApi`；`AgentScheduler` 分級更新；SAIN 戰鬥移動與 ORBIT 風格化行進。
 
 ## RC173h：F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢（分析 raid `20261119-172209-322-bigmap-g2`）
 

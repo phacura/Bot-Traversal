@@ -54,7 +54,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             "v2.trail.cross", "v2.trail.skip", "v2.trail.chase", "v2.trail.result", "v2.trail.chain", "v2.trail.edge", "v2.trail.refused",
             "v2.trail.decision", "v2.trail.summary", "v2.agent.trail",
             // RC173h: teleports of followers (F4 and others), pull-backs undone, regroup spots replaced; trail cursor moved
-            "v2.teleport", "v2.teleport.pullBack", "v2.teleport.respot", "v2.trail.teleported", "v2.trail.teammate", "v2.trail.sameWay"
+            "v2.teleport", "v2.teleport.pullBack", "v2.teleport.respot", "v2.trail.teleported", "v2.trail.teammate", "v2.trail.sameWay",
+            // RC173i: a chain step that waited for its line; a follower's movement quality every ~3 s while it moves
+            "v2.trail.chainQueued", "v2.motion.quality"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

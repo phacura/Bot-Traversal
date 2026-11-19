@@ -1,4 +1,5 @@
 #nullable disable
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -29,32 +30,51 @@ namespace BotTraversal.CoreV2.Crowd
         /// the link axis; every spot must be reachable from the staging point without a detour (NavRoute.Reachable).
         /// </summary>
         internal static bool TryGetWaitSpot(TraversalEdge edge, int queueIndex, IList<V3> arrival, out Vector3 spot, out string source, out string refused)
+            => TryGetWaitSpot(edge, queueIndex, arrival, null, out spot, out source, out refused);
+
+        /// <summary>
+        /// RC173i: a lead-in lane the spot must stay out of (staging, settle, back metres): the run-in of the link a teammate is
+        /// crossing. Enough candidates are tried to reach past it (WaitSpotPolicy.CandidatesBeyond).
+        /// </summary>
+        internal static bool TryGetWaitSpot(TraversalEdge edge, int queueIndex, IList<V3> arrival, V3[] avoid, out Vector3 spot, out string source, out string refused)
         {
             spot = default(Vector3);
             source = null;
             refused = null;
             if (edge == null) { refused = "noEdge"; return false; }
+            int extra = avoid != null && avoid.Length == 3 ? Math.Max(ExtraCandidates, WaitSpotPolicy.CandidatesBeyond(avoid[2].X)) : ExtraCandidates;
             Vector3 staging = new Vector3(edge.StagingIn.X, edge.StagingIn.Y, edge.StagingIn.Z);
             if (arrival != null && arrival.Count >= 2)
-                for (int k = queueIndex; k <= queueIndex + ExtraCandidates; k++)
+                for (int k = queueIndex; k <= queueIndex + extra; k++)
                 {
                     if (!WaitSpotPolicy.ArrivalSpot(arrival, k, out V3 a)) { refused = (refused == null ? "" : refused + ",") + "a" + k + ":routeShort"; break; }
-                    string why = Check(new Vector3(a.X, a.Y, a.Z), out Vector3 onMesh) ?? Reach(staging, onMesh);
+                    string why = Check(new Vector3(a.X, a.Y, a.Z), out Vector3 onMesh) ?? LeadIn(onMesh, avoid) ?? Reach(staging, onMesh);
                     if (why == null) { spot = onMesh; source = "arrival"; Planned++; FromArrival++; return true; }
                     refused = (refused == null ? "" : refused + ",") + "a" + k + ":" + why;
                 }
             V3 axis = edge.SettleOut - edge.StagingIn;
             if (axis.PlanarLength < 1e-3f) axis = edge.Axis;
-            for (int k = queueIndex; k <= queueIndex + ExtraCandidates; k++)
+            for (int k = queueIndex; k <= queueIndex + extra; k++)
             {
                 V3 c = WaitSpotPolicy.Spot(edge.StagingIn, axis, k);
-                string why = Check(new Vector3(c.X, c.Y, c.Z), out Vector3 onMesh) ?? Reach(staging, onMesh);
+                string why = Check(new Vector3(c.X, c.Y, c.Z), out Vector3 onMesh) ?? LeadIn(onMesh, avoid) ?? Reach(staging, onMesh);
                 if (why == null) { spot = onMesh; source = "axis"; Planned++; FromAxis++; return true; }
                 refused = (refused == null ? "" : refused + ",") + "k" + k + ":" + why;
             }
             Refused++;
             return false;
         }
+
+        /// <summary>RC173i: "leadIn" when the spot is in the avoided lead-in lane (avoid = staging, settle, (back, 0, 0)).</summary>
+        private static string LeadIn(Vector3 p, V3[] avoid)
+        {
+            if (avoid == null || avoid.Length != 3) return null;
+            if (!WaitSpotPolicy.InLeadInLane(new V3(p.x, p.y, p.z), avoid[0], avoid[1], avoid[2].X)) return null;
+            LeadInRefused++;
+            return "leadIn";
+        }
+
+        internal static int LeadInRefused;   // RC173i
 
         /// <summary>RC169g: null when the plain NavMesh path from the staging point to the spot is short (no wall between).</summary>
         internal static string Reach(Vector3 staging, Vector3 spot)
@@ -120,6 +140,6 @@ namespace BotTraversal.CoreV2.Crowd
             return false;
         }
 
-        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; }
+        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; LeadInRefused = 0; }
     }
 }
