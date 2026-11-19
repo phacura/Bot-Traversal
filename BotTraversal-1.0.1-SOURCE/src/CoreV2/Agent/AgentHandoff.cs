@@ -54,8 +54,22 @@ namespace BotTraversal.CoreV2.Agent
             float fwd = Vector3.Dot(r, d), lat = Vector3.Dot(r, new Vector3(-d.z, 0f, d.x));
             float ahead = RollingStartPolicy.HandoffAhead(isJump);
             if (!RollingStartPolicy.HandoffApplies(fwd, lat, end.y - s.y, Vector3.Dot(wdir, d), ahead)) return false;
-            exec.ArmHandoff(target, s, d, ahead, accept);
+            // RC173h: a Jump hands over up to 4.5 m before its takeoff - only where the run-up line to the takeoff is open NavMesh
+            Func<Vector3, bool> take = accept;
+            if (isJump) take = p => (accept == null || accept(p)) && RunUpLineOpen(p, s);
+            exec.ArmHandoff(target, s, d, ahead, take);
             return true;
+        }
+
+        /// <summary>RC173h: the straight line from the body to the takeoff point runs on the NavMesh (no wall, no gap before it).</summary>
+        private static bool RunUpLineOpen(Vector3 p, Vector3 takeoff)
+        {
+            int mask = UnityEngine.AI.NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+            if (!UnityEngine.AI.NavMesh.SamplePosition(p, out UnityEngine.AI.NavMeshHit a, 0.6f, mask)) return false;
+            Vector3 s = UnityEngine.AI.NavMesh.SamplePosition(takeoff, out UnityEngine.AI.NavMeshHit b, 0.8f, mask) ? b.position : takeoff;
+            if (!UnityEngine.AI.NavMesh.Raycast(a.position, s, out UnityEngine.AI.NavMeshHit h, mask)) return true;
+            Vector3 left = s - h.position; left.y = 0f;
+            return left.magnitude <= 0.6f;   // the NavMesh ends just at the takeoff edge
         }
 
         /// <summary>RC173g: the lead-in walk back faces the link when it is short and behind it (FacingPolicy.LeadInFacesLink).</summary>

@@ -34,7 +34,7 @@ namespace BotTraversal.CoreV2.Host
         private static bool done;
         internal static bool Present, Installed;
         internal static int PatchedMethods;
-        internal static int AiOverrides, CullOverrides, VisibleOverrides, AgentOverrides;
+        internal static int AiOverrides, CullOverrides, VisibleOverrides, AgentOverrides, FollowerOverrides;
 
         private sealed class Mark { public int Ai, Cull, Visible; public float Last; }
         private static readonly Dictionary<string, Mark> ByBot = new Dictionary<string, Mark>(StringComparer.Ordinal);
@@ -54,7 +54,7 @@ namespace BotTraversal.CoreV2.Host
                 PatchedMethods += Patch(plugin, CulledTarget, nameof(CulledPostfix));
                 PatchedMethods += Patch(plugin, VisibleTarget, nameof(VisiblePostfix));
                 Installed = PatchedMethods > 0;
-                Core.Logger.Instance?.LogInfo("[BT] Adaptive Bot Culling present: test bots and bots in a traversal exempt from AI / look / animator culling (" + PatchedMethods + " method(s)); renderer culling left native.");
+                Core.Logger.Instance?.LogInfo("[BT] Adaptive Bot Culling present: test bots, bots in a traversal and the player's followers (RC173h) exempt from AI / look / animator culling (" + PatchedMethods + " method(s)); renderer culling left native.");
             }
             catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT] Adaptive Bot Culling exemption failed: " + e.Message); }
         }
@@ -74,7 +74,7 @@ namespace BotTraversal.CoreV2.Host
         internal static void ResetRaid()
         {
             ByBot.Clear();
-            AiOverrides = CullOverrides = VisibleOverrides = AgentOverrides = 0;
+            AiOverrides = CullOverrides = VisibleOverrides = AgentOverrides = FollowerOverrides = 0;
         }
 
         /// <summary>Why this player is exempt ("test", "agent") or null.</summary>
@@ -84,7 +84,8 @@ namespace BotTraversal.CoreV2.Host
             BotOwner bot = player.AIData?.BotOwner;
             bool test = TestTools.TestBotRoster.Any && TestTools.TestBotRoster.IsTest(player.ProfileId);
             bool agent = bot != null && Agent.AgentHost.HoldsBody(bot);
-            return CullingPolicy.Exempt(test, agent);
+            // RC173h: the player's own followers too (they run behind the camera, where ABC stopped their brain and mover)
+            return CullingPolicy.Exempt(test, agent) ?? CullingPolicy.Follower(bot != null && Core.BossPlayers.IsPitFollower(bot));
         }
 
         private static void SuppressPostfix(object __0, ref bool __result)
@@ -114,6 +115,7 @@ namespace BotTraversal.CoreV2.Host
         private static void Note(object arg, string why, int kind)
         {
             if (why == CullingPolicy.ReasonAgent) AgentOverrides++;
+            else if (why == CullingPolicy.ReasonFollower) FollowerOverrides++;   // RC173h
             string id = (arg as Player)?.ProfileId;
             if (id == null) return;
             if (!ByBot.TryGetValue(id, out Mark m)) ByBot[id] = m = new Mark();
@@ -131,7 +133,7 @@ namespace BotTraversal.CoreV2.Host
         }
 
         internal static object Summary()
-            => !Present ? null : (object)new { installed = Installed, methods = PatchedMethods, ai = AiOverrides, cull = CullOverrides, visible = VisibleOverrides, agent = AgentOverrides };
+            => !Present ? null : (object)new { installed = Installed, methods = PatchedMethods, ai = AiOverrides, cull = CullOverrides, visible = VisibleOverrides, agent = AgentOverrides, follower = FollowerOverrides };
     }
 
     /// <summary>RC170b: the culling exemption rule (pure).</summary>
@@ -139,8 +141,22 @@ namespace BotTraversal.CoreV2.Host
     {
         internal const string ReasonTest = "test";
         internal const string ReasonAgent = "agent";
+        internal const string ReasonFollower = "follower";   // RC173h
 
         /// <summary>An F12 test bot is never culled by AI suppression; nor is a bot whose agent holds its body.</summary>
         internal static string Exempt(bool testBot, bool agentHoldsBody) => testBot ? ReasonTest : agentHoldsBody ? ReasonAgent : null;
+
+        /// <summary>
+        /// RC173h (raid 20261119-172209): ABC 1.2.0 ran with "Disable AI" + "Only suppress when culled" + "Disable body
+        /// Animator". A follower running behind the player is out of the camera's view - culled: its brain and mover stop
+        /// and its animator is off, then it catches up in jumps when seen ("隊友跑步速度變慢和視覺抖動"; 199 brakes with the
+        /// input held, the player moving away). The player's own followers are exempt from AI / look / animator culling, as
+        /// test bots and bots in a traversal are (renderer culling stays ABC's).
+        /// </summary>
+        internal static string Follower(bool playerFollower) => playerFollower ? ReasonFollower : null;
+
+        /// <summary>RC173h: the whole rule - test bot, a bot whose agent holds its body, the player's follower.</summary>
+        internal static string Exempt(bool testBot, bool agentHoldsBody, bool playerFollower)
+            => Exempt(testBot, agentHoldsBody) ?? Follower(playerFollower);
     }
 }

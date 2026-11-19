@@ -30,6 +30,8 @@ namespace BotTraversal.CoreV2.Agent
         internal const float MinimumExecuteSeconds = 2.5f;       // architecture 3.1 class minimum
         /// <summary>RC173e: a landing on the plain NavMesh at most this far below the settle point is a crossing.</summary>
         internal const float LowerFloorMaxMetres = 5f;
+        // RC173h: an airborne frame is progress only when the body is lower than it has been (or goes forward)
+        internal const float FallProgressMetres = 0.01f;
 
         internal struct State
         {
@@ -96,6 +98,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static Result Step(ref State s, in Input i)
         {
             var r = new Result { Status = ExecutorStatus.Running };
+            float lowestBefore = s.LowestY;
             if (i.BodyY < s.LowestY) s.LowestY = i.BodyY;
             bool descended = HasDescended(i.StagingY, s.LowestY, i.SettleY);
             r.Descended = descended;
@@ -106,7 +109,11 @@ namespace BotTraversal.CoreV2.Agent
                 if (s.AirborneSince < 0f) s.AirborneSince = i.Now;
                 if (i.Now - s.AirborneSince >= MinAirborneSeconds) s.SawAirborne = true;
                 s.LandingStableSince = -1f;
-                s.LastAdvanceAt = i.Now;                       // falling is progress
+                // RC173h (raid 20261119-172209, 777.1 - 782.4 s): Ghost on the wagon floor bumped its door - airborne for a frame or
+                // two, grounded again, never lower (fall 0.0 m, along 0.31 m) - and every airborne frame counted as progress, so
+                // the step ran 5.3 s to executeTimeout. Falling is progress only while the body goes down (or forward).
+                if (AirborneProgress(lowestBefore, i.BodyY)) s.LastAdvanceAt = i.Now;
+                if (Advanced(s.BestAlong, i.Along)) { s.BestAlong = i.Along; s.LastAdvanceAt = i.Now; }
                 r.Phase = DropPhase.Airborne;
                 if (i.Now - s.AirborneSince > AirborneMaxSeconds) { r.Status = ExecutorStatus.Failed; r.Failure = "airborneTimeout"; }
                 return r;
@@ -153,6 +160,10 @@ namespace BotTraversal.CoreV2.Agent
             if (i.Now - s.LastAdvanceAt > NoProgress(i.BlockedByBody)) { r.Status = ExecutorStatus.Failed; r.Failure = "noProgress"; }
             return r;
         }
+
+        /// <summary>RC173h: an airborne frame lower than the body has been (by 1 cm) is progress; a bump up and back is not.</summary>
+        internal static bool AirborneProgress(float lowestBefore, float bodyY)
+            => !float.IsNaN(bodyY) && !float.IsNaN(lowestBefore) && bodyY < lowestBefore - FallProgressMetres;
 
         internal static float NoProgress(bool blockedByBody) => blockedByBody ? BlockedNoProgressSeconds : NoProgressSeconds;
 

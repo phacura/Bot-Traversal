@@ -35,6 +35,7 @@ namespace BotTraversal.CoreV2.Follow
         public bool PlainKnown;   // RC172b2: the plain path to the leader was measured (also with nothing owed)
         public float PlainLength, TrailLength;
         public float LeaderPlanar, LeaderDy;
+        public bool TeammateCrosses;   // RC173h: another follower crosses (or crossed) this demonstration
     }
 
     internal struct TrailDecision
@@ -159,6 +160,23 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool ShouldSkip(bool plainComplete, float plainLength, float trailLength)
             => plainComplete && Finite(plainLength) && Finite(trailLength) && plainLength <= Math.Max(0f, trailLength) * SkipRatio + SkipExtraMetres;
 
+        // ---------------- RC173h: teammates take the same way ----------------
+        // Raid 20261119-172209 (Customs): in four of the owed demonstrations one follower crossed and the other took the plain
+        // NavMesh round - 24 - 34 % longer than the trail, inside the solo rule (1.3 x + 5 m): Chris skipped #298 at 450.9 s
+        // (45.0 m vs 33.5 m) while Ghost crossed it, Ghost skipped #300 at 711.4 s (39.0 / 31.4) and #303 at 739.5 s (19.6 /
+        // 14.9) while Chris crossed them, Chris skipped Climb #321 at 1054.5 s (15.5 / 11.8) while Ghost climbed. Once a teammate
+        // crosses a demonstration, the plain way is taken only where it is no longer than the trail + 1 m: the team stays
+        // on one way, and a plain way that really is shorter (#228: 19.3 / 20.9) is still taken.
+        internal const float TeammateSkipExtraMetres = 1f;
+
+        /// <summary>A teammate crosses (or crossed) this demonstration and the plain way is longer than the trail + 1 m: cross too.</summary>
+        internal static bool TeammateRefusesSkip(bool teammateCrosses, float plainLength, float trailLength)
+            => teammateCrosses && Finite(plainLength) && Finite(trailLength) && plainLength > Math.Max(0f, trailLength) + TeammateSkipExtraMetres;
+
+        /// <summary>The skip rule with the teammate rule on top (TrailHost and Decide use it).</summary>
+        internal static bool ShouldSkip(bool plainComplete, float plainLength, float trailLength, bool teammateCrosses)
+            => ShouldSkip(plainComplete, plainLength, trailLength) && !TeammateRefusesSkip(teammateCrosses, plainLength, trailLength);
+
         /// <summary>
         /// RC173f: a held legacy record (the learning audit's stair DropDown or set-aside WalkThrough, or a record the legacy
         /// recorder disabled) is not crossed only where the plain NavMesh walks the stretch - that is what a hold means.
@@ -177,7 +195,7 @@ namespace BotTraversal.CoreV2.Follow
             if (i.Suspended) return D(TrailAction.None, "suspended");
             if (i.HasOwed)
             {
-                if (ShouldSkip(i.PlainComplete, i.PlainLength, i.TrailLength)) return D(TrailAction.Skip, "plainNavMeshWalks");
+                if (ShouldSkip(i.PlainComplete, i.PlainLength, i.TrailLength, i.TeammateCrosses)) return D(TrailAction.Skip, "plainNavMeshWalks");
                 if (!i.OwedUsable) return D(TrailAction.Chase, "owedUnusable");
                 return D(TrailAction.Cross, "owed");
             }
@@ -522,6 +540,20 @@ namespace BotTraversal.CoreV2.Follow
             => publishedClass == cls &&
                (publishedEntry - entry).PlanarLength <= PublishedMatchMetres && Math.Abs(publishedEntry.Y - entry.Y) <= PublishedMatchVertical &&
                (publishedExit - exit).PlanarLength <= PublishedMatchMetres && Math.Abs(publishedExit.Y - exit.Y) <= PublishedMatchVertical;
+
+        /// <summary>
+        /// RC173h: a published link of another physical class (Drop / Vault-Climb / Jump, never Walk) across the same way: entry
+        /// and exit within 1.5 m / 0.6 m. Raid 20261119-172209, 777 - 782 s: the player's DropDown #305 out of the wagon door
+        /// (entry 465.91 / 6.22 / -142.26, exit 463.1 / 4.3 / -141.91) became a temporary Drop; Ghost bumped the door for 5.3 s
+        /// (executeTimeout). Vault #126 (161 native successes) crosses the same door: entry 0.1 m, exit 0.9 m away.
+        /// </summary>
+        internal static bool SameWay(EdgeClass publishedClass, V3 publishedEntry, V3 publishedExit, EdgeClass cls, V3 entry, V3 exit)
+            => publishedClass != cls && publishedClass != EdgeClass.Walk && cls != EdgeClass.Walk &&
+               SameCrossing(publishedClass, publishedEntry, publishedExit, publishedClass, entry, exit);
+
+        /// <summary>RC173h: the better of two same-way published links: more native successes, then the nearer entry.</summary>
+        internal static bool BetterSameWay(int successes, float entryGap, int bestSuccesses, float bestEntryGap)
+            => successes > bestSuccesses || successes == bestSuccesses && entryGap < bestEntryGap;
 
         /// <summary>
         /// The edge of one demonstration. <paramref name="record"/> is the legacy record in nativeproven.json form (RawStart /

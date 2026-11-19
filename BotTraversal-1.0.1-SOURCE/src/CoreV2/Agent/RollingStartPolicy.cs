@@ -76,8 +76,16 @@ namespace BotTraversal.CoreV2.Agent
         // 1.0 / 1.2 m before the start: the next step's start may come 0.3 s later (Chris, 349.6 s: a route rejoin of 0.32 s at
         // 2.2 m/s carried the body from -0.37 to +0.04); from there the body is still before the trigger / takeoff window,
         // so it either needs no walk-back (Vault forward <= -0.6, Jump beyond the run-up) or starts rolling.
-        internal const float HandoffJumpMetres = 1.2f, HandoffVaultMetres = 1.0f;
+        // RC173h (raid 20261119-172209): the 1.2 m hand-over still left every Jump #89 / #1000027 start 1.1 m before the takeoff
+        // (778.7, 801.0, 803.1 s: forward -1.12 / -1.14 / -1.16 at 2.5 - 2.8 m/s, Run, not Sprint), so the Sprint jump took its
+        // 4 m standing run-up: a 2.9 m walk back and a turn. A Jump is now handed over where its run-up begins - the standing
+        // Sprint run-up plus the takeover margin (JumpPolicy 4.0 + 0.5 m) - so the run-up is the walk's own forward motion.
+        // Ramps up to the takeoff (WalkThrough #197 rises 0.5 m per metre) need more height room further back: 1 m within the
+        // first metre, then 0.5 m per metre, at most 2.5 m (the run-up line must also be open on the NavMesh, AgentHandoff).
+        internal const float HandoffJumpMetres = 4.5f, HandoffVaultMetres = 1.0f;   // RC173h: Jump was 1.2 m
         internal const float HandoffMaxPastMetres = 1.5f, HandoffMinDot = 0.9f, HandoffLateral = 0.5f, HandoffVertical = 1.0f;
+        internal const float HandoffFlatMetres = 1f, HandoffSlope = 0.5f, HandoffMaxVertical = 2.5f;   // RC173h
+        internal const float HandoffChainMetres = HandoffJumpMetres + 0.5f;                           // RC173h
 
         /// <summary>How far before the run-up link's start the Walk hands over.</summary>
         internal static float HandoffAhead(bool jump) => jump ? HandoffJumpMetres : HandoffVaultMetres;
@@ -97,7 +105,18 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool HandoffReached(float forward, float lateral, float dy, float ahead)
         {
             if (!Finite(forward) || !Finite(lateral) || !Finite(dy) || !Finite(ahead)) return false;
-            return forward >= -ahead && Math.Abs(lateral) <= HandoffLateral && Math.Abs(dy) <= HandoffVertical;
+            return forward >= -ahead && Math.Abs(lateral) <= HandoffLateral && Math.Abs(dy) <= HandoffVerticalAt(forward);
         }
+
+        /// <summary>RC173h: the height room of the hand-over point: 1 m within a metre of the start, then 0.5 m per metre, at most 2.5 m.</summary>
+        internal static float HandoffVerticalAt(float forward)
+            => !Finite(forward) ? HandoffVertical : Math.Min(HandoffMaxVertical, HandoffVertical + HandoffSlope * Math.Max(0f, -forward - HandoffFlatMetres));
+
+        /// <summary>
+        /// RC173h: a Walk that handed over to the run-up step goes straight on to it (the chain's 2 m rule would hand the bot
+        /// back first, and the next approach would stop at the staging point 0.7 m before the takeoff again).
+        /// </summary>
+        internal static bool HandoffChains(bool handedOver, float nextPlanar, float nextDy)
+            => handedOver && Finite(nextPlanar) && Finite(nextDy) && nextPlanar <= HandoffChainMetres && Math.Abs(nextDy) <= HandoffMaxVertical;
     }
 }

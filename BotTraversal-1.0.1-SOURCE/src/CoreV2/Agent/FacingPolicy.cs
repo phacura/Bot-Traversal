@@ -78,7 +78,20 @@ namespace BotTraversal.CoreV2.Agent
         /// Raid 20261119-155349: Chris (#126, 349.6 s) walked 1.2 m back facing away (facing error 155 degrees) and turned again.
         /// </summary>
         internal static bool LeadInFacesLink(float toX, float toZ, float linkX, float linkZ, float leftMetres)
-            => ApproachFacesLink(toX, toZ, linkX, linkZ, leftMetres);
+            => ApproachFacesLink(toX, toZ, linkX, linkZ, leftMetres) ||
+               // RC173h: a lead-in walk back up to the Jump's standing run-up (4.5 m) backs up facing the link - turning round
+               // to walk back and round again to run ("回頭轉一圈") cost 1.3 - 2.8 s at #89
+               !float.IsNaN(leftMetres) && leftMetres > BackpedalMaxMetres && leftMetres <= LeadInBackpedalMaxMetres &&
+               BehindLink(toX, toZ, linkX, linkZ);
+
+        internal const float LeadInBackpedalMaxMetres = 4.5f;   // RC173h: RollingStartPolicy.HandoffJumpMetres
+
+        private static bool BehindLink(float toX, float toZ, float linkX, float linkZ)
+        {
+            if (float.IsNaN(toX) || float.IsNaN(toZ) || float.IsNaN(linkX) || float.IsNaN(linkZ)) return false;
+            double lt = Math.Sqrt(toX * toX + toZ * toZ), ll = Math.Sqrt(linkX * linkX + linkZ * linkZ);
+            return lt >= 1e-3 && ll >= 1e-3 && (toX * linkX + toZ * linkZ) / (lt * ll) <= BackpedalCos;
+        }
 
         internal static bool StillTurnsBody(bool vaultClimb, bool engineOwnsBody) => vaultClimb && !engineOwnsBody;
 

@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173g-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173h-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -116,6 +116,7 @@ namespace BotTraversal
                 // RC171h: the pose guard (refuses other pose writers only while a Core v2 agent holds a crouch)
                 global::BotTraversal.CoreV2.Agent.PoseGuard.Install(new HarmonyLib.Harmony("bottraversal.poseguard"));
                 global::BotTraversal.CoreV2.Agent.LookGuard.Install(new HarmonyLib.Harmony("bottraversal.lookguard"));   // RC173c
+                global::BotTraversal.CoreV2.Agent.TeleportGuard.Install(new HarmonyLib.Harmony("bottraversal.teleportguard"));   // RC173h
                 global::BotTraversal.CoreV2.Follow.PatrolStopGuard.Install(new HarmonyLib.Harmony("bottraversal.patrolstop"));   // RC173d
                 FollowerTraversalTestRuntime.InstallLearningIntakeGate(new HarmonyLib.Harmony("bottraversal.learningintake")); // RC171d
                 FollowerTraversalTestRuntime.Initialize();
@@ -307,6 +308,8 @@ namespace BotTraversal
                 using(PerfSampler.Measure(PerfSampler.CoreV2))
                 {
                     global::BotTraversal.CoreV2.Host.CoreV2Host.Tick(followers,world.MainPlayer);
+                    // RC173h: a teleported follower keeps where it was put (BotMover re-anchored, pull-back undone, spot checked)
+                    global::BotTraversal.CoreV2.Agent.TeleportGuard.Tick(followers,world.MainPlayer,Time.time);
                     // RC172b: Core v2's PIT followers follow the player's trail (before their agents tick)
                     global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tick(followers,world.MainPlayer,Time.time);
                     // RC168: Core v2 agents (F12 test bots, RC172b Core v2 PIT followers) cross the links and trail steps.

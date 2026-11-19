@@ -170,6 +170,14 @@ namespace BotTraversal.CoreV2.Follow
             return r;
         }
 
+        /// <summary>RC173h: the follower was teleported (TeleportGuard): a staging / chase route it held from the old place is let go.</summary>
+        internal static void NoteTeleported(BotOwner bot)
+        {
+            string id = bot?.ProfileId;
+            if (id == null || !Runs.TryGetValue(id, out Run r) || r.Hold == null) return;
+            Release(r, "teleported", Time.time, true);
+        }
+
         /// <summary>The follower leaves Core v2's driving (owner change, death, Core v2 off): BT's route is given back.</summary>
         internal static void Drop(BotOwner bot, string why)
         {

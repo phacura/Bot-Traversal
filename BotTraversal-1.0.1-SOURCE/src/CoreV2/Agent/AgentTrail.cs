@@ -74,7 +74,9 @@ namespace BotTraversal.CoreV2.Agent
             if (!lease.Valid || FinishOnly || ticket.Valid || !AgentHost.Alive(Bot) || SuspendNow() != SuspendReason.None) return false;
             if (!BotMoverAdapter.TryPosition(Bot, out Vector3 body)) return false;
             bool onNavMesh = OnPlainNavMesh(body, 0.35f, 0.4f);
-            TraversalEdge next = TrailHost.NextStep(Bot, body, onNavMesh, gap, now, out string step);
+            // RC173h: a Walk that handed over to the next run-up step goes on to it from the hand-over point
+            int handedOverTo = edgeClass == EdgeClass.Walk && exec.Completion == "handoff" && exec.HandoffEdge < 0 ? -exec.HandoffEdge : -1;
+            TraversalEdge next = TrailHost.NextStep(Bot, body, onNavMesh, gap, now, out string step, handedOverTo);
             if (next == null) return false;
             ChainCrossed(now, step, gap);
             LeavePortal("trailChain");

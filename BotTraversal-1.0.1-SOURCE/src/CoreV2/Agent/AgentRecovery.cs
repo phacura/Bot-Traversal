@@ -403,8 +403,11 @@ namespace BotTraversal.CoreV2.Agent
                 Vector3 end = NearerEndIsSettle() ? settle : staging;
                 if (!NavMesh.SamplePosition(end, out NavMeshHit hit, 1.5f, PlainAreas)) return false;
                 to = hit.position;
-                Core.BossPlayers.GetFollowerByProfileId(Bot.ProfileId)?.BeginTeleportGrace(to);   // RC172b: PIT hears of it
-                Bot.Mover.Teleport(to);
+                using (TeleportGuard.Own())   // RC173h: Core v2's own teleport (the guard re-anchors BotMover, nothing more)
+                {
+                    Core.BossPlayers.GetFollowerByProfileId(Bot.ProfileId)?.BeginTeleportGrace(to);   // RC172b: PIT hears of it
+                    Bot.Mover.Teleport(to);
+                }
                 return true;
             }
             catch { return false; }

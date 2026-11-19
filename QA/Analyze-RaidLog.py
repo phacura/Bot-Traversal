@@ -276,6 +276,7 @@ def analyze(parts, source):
     rc173e_section(events, w, out)  # RC173e: drops landing on the floor below, chain steps landed past, general bots on the whole map
     rc173f_section(events, w, out)  # RC173f: rolling starts, held records crossed, the watchdog's plain direction
     rc173g_section(events, w, out)  # RC173g: chain steps landed at their end's height, Walk hand-over before a run-up link, lead-in facing
+    rc173h_section(events, w, out)  # RC173h: teleport guard, teammates, run-up hand-over, drop progress, follower culling
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2787,6 +2788,76 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173h_section(events, w, out):
+    """RC173h: raid 20261119-172209 (Customs). F4 (Player.Teleport) left BotMover's link at the old place and the body was
+    pulled back 157 - 227 m (Ghost 887.7 s, Chris 1085.4 s); teammates split (one crossed, the other took a 24 - 34 %
+    longer plain way); Jump #89 started 1.1 m before its takeoff and walked 2.9 m back for its run-up; a DropDown at the
+    wagon door stalled 5.3 s; Adaptive Bot Culling stopped the followers behind the camera. Acceptance: pull-backs undone
+    (none left standing), regroup spots checked, the trail cursor moved on every teleport, teammate holds counted,
+    no Jump lead-in walk-back over 1 m after a hand-over, followers exempt from culling."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    tps, pulls, respots = ev('v2.teleport'), ev('v2.teleport.pullBack'), ev('v2.teleport.respot')
+    trail_tp, mates, same = ev('v2.trail.teleported'), ev('v2.trail.teammate'), ev('v2.trail.sameWay')
+    summ = [e for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    tg = last.get('teleportGuard') or {}
+    cull = last.get('culling') or {}
+    # Jump lead-ins (walk back for the run-up) of 1 m or more right after a Walk hand-over of the same bot
+    walkbacks = []
+    handed = {}
+    for e in events:
+        t = e.get('raidTime') or 0
+        b = nick(e)
+        pl = e.get('payload') or {}
+        if e.get('eventType') == 'v2.agent.result' and pl.get('completion') == 'handoff':
+            handed[b] = t
+        elif e.get('eventType') == 'v2.agent.crossing' and b in handed and t - handed[b] <= 1.5:
+            j = pl.get('jump') or {}
+            fwd = j.get('forward')
+            if j.get('phase') == 'LeadIn' and fwd is not None and fwd > -3.6:
+                walkbacks.append((e, fwd, pl.get('speed')))
+                handed.pop(b, None)
+    if not (tps or pulls or respots or trail_tp or mates or same or tg or walkbacks or cull.get('follower')):
+        return
+    w('')
+    w('## RC173h Teleport guard, teammates, run-up hand-over, drop progress, follower culling')
+    src = collections.Counter((e.get('payload') or {}).get('source') for e in tps)
+    own = sum(1 for e in tps if (e.get('payload') or {}).get('own'))
+    f4 = sum(1 for e in tps if (e.get('payload') or {}).get('pitF4'))
+    w('- Teleports seen: %d (%s; own %d, during PIT F4 %d); hook %s' % (len(tps), ', '.join('%s %d' % kv for kv in src.most_common()) or 'none', own, f4, tg.get('hooked')))
+    restored = sum(1 for e in pulls if (e.get('payload') or {}).get('restored'))
+    w('- Pull-backs after a teleport: %d, put back %d (raid 20261119-172209: 2 pull-backs of 157 - 227 m, never put back)' % (len(pulls), restored))
+    for e in pulls[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s %s s after the teleport, %s m from where it left (restored %s, mover %s)' % (
+            e.get('raidTime') or 0, nick(e), pl.get('sinceTeleport'), pl.get('toFrom'), pl.get('restored'), pl.get('mover')))
+    probs = collections.Counter((e.get('payload') or {}).get('problem') for e in respots)
+    moved = sum(1 for e in respots if (e.get('payload') or {}).get('moved'))
+    w('- Regroup spots that failed the check: %d (%s), moved to a ring spot %d' % (len(respots), ', '.join('%s %d' % kv for kv in probs.most_common()) or 'none', moved))
+    for e in respots[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s %s at %s (dy %s) -> %s' % (e.get('raidTime') or 0, nick(e), pl.get('problem'), pl.get('at'), pl.get('dy'), pl.get('spot')))
+    w('- Trail cursor moved to the player on a teleport: %d; relinks %s (settle %s); agents ended %s' % (
+        len(trail_tp), tg.get('relinks'), tg.get('settleRelinks'), tg.get('agentsEnded')))
+    w('- Teammate rule (crossed by the other follower, plain way > trail + 1 m): %d skip(s) turned into crossings' % len(mates))
+    for e in mates[:6]:
+        pl = e.get('payload') or {}
+        p = pl.get('plain') or {}
+        w('  - %.1f s %s ep%s %s (teammate %s): plain %s / trail %s' % (e.get('raidTime') or 0, nick(e), pl.get('episode'), pl.get('kind'), pl.get('teammate'), p.get('length'), p.get('trail')))
+    w('- Same-way published links standing in for a trail link of another class: %d' % len(same))
+    for e in same[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s ep%s %s -> %s #%s (%s native successes, entry gap %s)' % (e.get('raidTime') or 0, pl.get('episode'), pl.get('kind'), pl.get('cls'), pl.get('edgeId'), pl.get('native'), pl.get('entryGap')))
+    w('- Jump lead-ins walking back over 0.4 m right after a hand-over: %d (target 0; raid 20261119-172209: every #89 / #1000027, 2.9 m)' % len(walkbacks))
+    for e, fwd, sp in walkbacks[:6]:
+        w('  - %.1f s %s #%s forward %s speed %s' % (e.get('raidTime') or 0, nick(e), (e.get('payload') or {}).get('edgeId'), fwd, sp))
+    if cull:
+        w('- Adaptive Bot Culling: followers exempted %s times (agents %s, test bots by AI %s)' % (cull.get('follower'), cull.get('agent'), cull.get('ai')))
+    out['rc173h'] = {'teleports': len(tps), 'pullBacks': len(pulls), 'restored': restored, 'respots': len(respots),
+                     'trailTeleported': len(trail_tp), 'teammate': len(mates), 'sameWay': len(same), 'walkBacks': len(walkbacks),
+                     'cullingFollower': cull.get('follower')}
     w('')
 
 def rc173g_section(events, w, out):

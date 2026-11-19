@@ -509,6 +509,7 @@ namespace BotTraversal.CoreV2.Agent
             PostureReachSeconds.Clear();
             TrailAssigned = TrailChained = 0;   // RC172a
             global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid();
+            TeleportGuard.ResetRaid();   // RC173h
             PortalAdmission.Reset();
             FailureArbiter.Reset();
             WaitSpotPlanner.ResetRaid();
@@ -533,6 +534,7 @@ namespace BotTraversal.CoreV2.Agent
                 finishedAfterReset = FinishedAfterReset,
                 relinks = Relinks, relinkMisses = RelinkMisses, snapBacks = SnapBacks, faults = Faults, agentFaults = AgentFaults,
                 runUpHandoffs = new { armed = RunUpHandoffsArmed, handedOver = RunUpHandoffs },   // RC173g
+                teleportGuard = TeleportGuard.Summary(), culling = CullingExemption.Summary(),   // RC173h
                 guardRefused = TestBotMotionGuard.Refused,
                 // RC169
                 lookBacks = LookBacks,   // RC169c
@@ -1360,6 +1362,8 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (snapWatchUntil < 0f) return;
             if (now > snapWatchUntil || !BotMoverAdapter.TryPosition(Bot, out Vector3 p)) { snapWatchUntil = -1f; return; }
+            // RC173h: a teleport (F4) inside the watch is no BotMover snap (raid 20261119-172209: all three "snapBacks" were F4)
+            if (TeleportGuard.SinceTeleport(Bot, now) <= SnapWatchSeconds) { snapWatchUntil = -1f; return; }
             float jump = Vector3.Distance(p, snapLast);
             if (jump > SnapJumpMetres)
             {
