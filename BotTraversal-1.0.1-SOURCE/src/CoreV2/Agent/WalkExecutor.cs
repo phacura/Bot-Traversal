@@ -29,6 +29,7 @@ namespace BotTraversal.CoreV2.Agent
         internal int Slides, OverlapsIgnored, WallClips;
         internal float Along, Lateral;
         internal int SkippedBehind;   // RC172b3: learned lane points behind the body at Begin (dropped)
+        internal int HairpinsRemoved;   // RC173j: short hairpins taken out of the composed lane at Begin
         internal bool BlockedByBody;      // RC169: set by the agent each tick (another bot in front)
         internal string FailureReason;
         internal EFT.Interactive.Door HitDoor;   // RC169c: the door whose collider the last blocked sweep hit
@@ -58,6 +59,25 @@ namespace BotTraversal.CoreV2.Agent
         private Vector3 axis;
         private static readonly NavMeshPath ExitPath = new NavMeshPath();
 
+        /// <summary>
+        /// RC173j: the straight way between two lane points is open: an unbroken NavMesh line (any area: the passage itself
+        /// may be a link's ground) and no wall at chest height between them. Unknown (no NavMesh near): not open.
+        /// </summary>
+        private static bool ShortcutOpen(float[] a, float[] b)
+        {
+            try
+            {
+                Vector3 pa = new Vector3(a[0], a[1], a[2]), pb = new Vector3(b[0], b[1], b[2]);
+                if (!NavMesh.SamplePosition(pa, out NavMeshHit ha, 0.5f, NavMesh.AllAreas) || !NavMesh.SamplePosition(pb, out NavMeshHit hb, 0.5f, NavMesh.AllAreas)) return false;
+                if (NavMesh.Raycast(ha.position, hb.position, out _, NavMesh.AllAreas)) return false;
+                Vector3 up = Vector3.up * 1.2f, d = (pb + up) - (pa + up);
+                float len = d.magnitude;
+                if (len < 1e-3f) return true;
+                return !Physics.SphereCast(pa + up, 0.25f, d / len, out _, len, LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
+            }
+            catch { return false; }
+        }
+
         internal float Length => length;
 
         /// <summary>RC171h: the pose this walk holds (set by the agent before Begin; 1 = standing). Crouched: the wall
@@ -81,6 +101,9 @@ namespace BotTraversal.CoreV2.Agent
             points.Add(new[] { settle.x, settle.y, settle.z });
             points = LanePolicy.SkipBehind(points, position.x, position.y, position.z, out int skipped);   // RC172b3: never back into the lane
             SkippedBehind = skipped;
+            points = LanePolicy.RemoveHairpins(points, ShortcutOpen, out int hairpins);   // RC173j: no turn round on a rough lane
+            HairpinsRemoved = hairpins;
+            if (hairpins > 0) AgentHost.LaneHairpinsRemoved += hairpins;
             lane = LanePolicy.Create(points);
             length = lane.Total;
             LanePolicy.Projection p0 = follower.Begin(lane, position.x, position.z);

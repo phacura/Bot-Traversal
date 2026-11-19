@@ -124,7 +124,7 @@ namespace BotTraversal.CoreV2.Agent
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null, jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null, posture = PostureTrace(),
                 landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,   // RC173e
                 handoff = edgeClass == EdgeClass.Walk && exec.HandoffArmed ? (object)exec.HandoffEdge : null,   // RC173g
-                ladder = FailureArbiter.StepsOf(Id), body = Body(), navMesh = Gap()
+                ladder = FailureArbiter.StepsOf(Id), body = Body(), navMesh = Gap(), turned = TurnTrace()   // RC173j
             });
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "crossed");
             NoteOutcome("crossed");

@@ -42,7 +42,7 @@
     "motion integrator retains BotMover ownership",
     "motion integrator still contains guarded NavMesh projection",
     "read-only native posture capsule formula signature",
-    "ORBIT plugin version 3.2.0 (3.1.1 or later)",
+    "ORBIT plugin version 3.2.1 (3.1.1 or later)",
     "ORBIT OrbitManager._botRoster (BotRoster)",
     "ORBIT OrbitManager.MovementSystem",
     "ORBIT BotRoster.GetAgent(BotOwner)",
@@ -52,7 +52,7 @@
   ],
   "gameMembersResolved": 298,
   "unresolvedGameMembers": [],
-  "dllSha256": "0BA2FE63BFE5750101914CB98BF3C98090718AC85259E34F0786767F45488AFC",
+  "dllSha256": "F66197B581E61AAA7BAA35859C3AD875E5129E241E2B7062D4F797C597780705",
   "nativeGameSha256": "EE25CEE1259777B38ED8B3E7841FDC2DB3C98540B1469FA539B1FF183476E436",
   "pitSha256": "F0C01D472379ECD3F79D8F799400992093187162E75FB3716A2B6E133891B05D",
   "pitMvid": "10e802c0-eff5-4ad9-8228-865a3b785a57",
@@ -60,7 +60,7 @@
   "pitReviewedBuild": false,
   "pitGoToByWay": true,
   "pitNativeHysteresis": true,
-  "orbitSha256": "A39CF9DE636ED67925840E33E9DBA483A5B488C6DF0311D302B2214C731B8BCA",
+  "orbitSha256": "9750F678C90D115B900BA38A19766BFB50CD5BEE8A563531815E962D3B5D076E",
   "gameExecuted": false,
   "physicsSimulated": false
 }

@@ -73,6 +73,7 @@ namespace BotTraversal.CoreV2.Agent
             LandForward = 0f; LandingFrames = LandingGroundedFrames = 0; LandingMaxVerticalSpeed = 0f; LandingUnsteady = false;   // RC170f: LandForward was kept from the last link
             ObstacleHit = null; ObstacleMatches = false; ObstacleAt = -1f;
             lastHoldAt = -1f; DoorHeldSeconds = 0f;   // RC170d
+            verticalSpeed.Reset(); LandedAtSettle = false;   // RC173j
             Vector3 pos = player.Position;
             length = Planar(staging, settle);
             if (data == null || !VaultClimbPolicy.ParametersValid(data.Height, data.Length))
@@ -142,6 +143,7 @@ namespace BotTraversal.CoreV2.Agent
             if (FailureReason != null) return ExecutorStatus.Failed;
             Vector3 pos = player.Position;
             Measure(pos);
+            float vy = verticalSpeed.Update(pos.y, now);   // RC173j: measured, not EFT's Velocity.y
             MovementContext mc = player.MovementContext;
             bool grounded = mc != null && mc.IsGrounded;
             EPlayerState state = player.CurrentStateName;
@@ -249,19 +251,28 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     LandingFrames++;
                     if (grounded) LandingGroundedFrames++;
-                    LandingMaxVerticalSpeed = Mathf.Max(LandingMaxVerticalSpeed, Mathf.Abs(player.Velocity.y));
+                    if (!float.IsNaN(vy)) LandingMaxVerticalSpeed = Mathf.Max(LandingMaxVerticalSpeed, Mathf.Abs(vy));
                     if (now - landingSince > VaultClimbPolicy.LandingMaxSeconds)
                     {
                         // RC170f: no stable landing seen (rubble): settle from where the body stands if that is a landing
-                        if (!VaultClimbPolicy.LandingTimeoutSettles(Forward, pos.y, settle.y, player.Velocity.y)) return Fail("landingInvalid", null);
+                        // RC173j: the measured vertical speed (EFT's Velocity.y is not it for a bot)
+                        if (!VaultClimbPolicy.LandingTimeoutSettles(Forward, pos.y, settle.y, float.IsNaN(vy) ? 0f : vy)) return Fail("landingInvalid", null);
                         LandingUnsteady = true; LandForward = Forward; AgentHost.LandingsUnsteady++;
                         Phase = VaultPhase.Settling; settleBest = -Planar(pos, settle); settleProgressAt = now;
                         direction = settle - pos; direction.y = 0f;
                         return ExecutorStatus.Running;
                     }
-                    bool slow = Mathf.Abs(player.Velocity.y) <= DropPolicy.LandingMaxVerticalSpeed;
+                    bool slow = VerticalSpeedPolicy.Steady(vy, PlanarSpeed(player), DropPolicy.LandingMaxVerticalSpeed);   // RC173j
+                    // RC173j: the action left the body at the settle point: crossed now (Climb #1000050 stood 0.75 - 0.85 s here)
+                    if (VaultClimbPolicy.LandsAtSettle(Forward, Planar(pos, settle), pos.y - settle.y, vy))
+                    {
+                        LandedAtSettle = true; LandForward = Forward; LandToSettle = Planar(pos, settle); AgentHost.LandingsAtSettle++;
+                        if (!grounded) { LandedUngrounded = true; AgentHost.LandingsUngrounded++; }
+                        Completion = "landedAtSettle";
+                        return ExecutorStatus.Completed;
+                    }
                     // RC170c: up on the obstacle after a Climb: walk on and step down to the settle point
-                    if (VaultClimbPolicy.Dismount(now - landingSince, player.Velocity.y, Forward, pos.y - settle.y, Planar(pos, settle)))
+                    if (VaultClimbPolicy.Dismount(now - landingSince, float.IsNaN(vy) ? 0f : vy, Forward, pos.y - settle.y, Planar(pos, settle)))
                     {
                         Dismounted = true; LandForward = Forward; LandRise = pos.y - settle.y; AgentHost.ClimbDismounts++;
                         Phase = VaultPhase.Settling; settleBest = -Planar(pos, settle); settleProgressAt = now;
@@ -272,7 +283,7 @@ namespace BotTraversal.CoreV2.Agent
                     bool rests = VaultClimbPolicy.Rests(grounded, Planar(pos, settle), pos.y - settle.y);
                     if (!rests || !slow) { groundedStableSince = -1f; return ExecutorStatus.Running; }
                     if (groundedStableSince < 0f) groundedStableSince = now;
-                    if (now - groundedStableSince < DropPolicy.LandingStableSeconds) return ExecutorStatus.Running;
+                    if (now - groundedStableSince < VaultClimbPolicy.LandingStableFor(grounded)) return ExecutorStatus.Running;   // RC173j: 0.1 s grounded
                     LandForward = Forward;
                     if (!grounded) { LandedUngrounded = true; AgentHost.LandingsUngrounded++; }   // RC172c3
                     string landed = VaultClimbPolicy.Landed(Forward, pos.y, settle.y);
@@ -314,6 +325,10 @@ namespace BotTraversal.CoreV2.Agent
             Vector3 fwd = mc != null ? mc.PlayerRealForward : (player != null ? player.LookDirection : Vector3.zero); fwd.y = 0f;
             return fwd.sqrMagnitude > 1e-4f ? Vector3.Angle(fwd.normalized, dir) : 180f;
         }
+
+        /// <summary>RC173j: the body's vertical speed from its height; the action left the body at the settle point.</summary>
+        private readonly VerticalSpeedMeter verticalSpeed = new VerticalSpeedMeter();
+        internal bool LandedAtSettle;
 
         /// <summary>RC172c3: the landing was taken as resting by the settle point while EFT said not grounded.</summary>
         internal bool LandedUngrounded;

@@ -37,7 +37,11 @@ namespace BotTraversal.CoreV2.Agent
             Descended = Airborne = false;
             Fall = 0f; AirborneSeconds = 0f;
             Completion = null;
+            verticalSpeed.Reset();   // RC173j
         }
+
+        /// <summary>RC173j: the body's vertical speed from its height (EFT's Velocity.y is not it for a bot).</summary>
+        private readonly VerticalSpeedMeter verticalSpeed = new VerticalSpeedMeter();
 
         /// <param name="lowerLanding">RC173e: asked only while grounded under the settle window - the body stands on the floor further down.</param>
         internal ExecutorStatus Tick(Player player, float now, bool blockedByBody, Func<Vector3, float, float, bool> lowerLanding, out Vector3 direction)
@@ -51,7 +55,8 @@ namespace BotTraversal.CoreV2.Agent
             {
                 Now = now, Along = along, Lateral = lateral, Length = length,
                 BodyY = pos.y, StagingY = start.y, SettleY = end.y,
-                Grounded = grounded, VerticalSpeed = player.Velocity.y, BlockedByBody = blockedByBody,
+                Grounded = grounded, VerticalSpeed = verticalSpeed.Update(pos.y, now), PlanarSpeed = new Vector2(player.Velocity.x, player.Velocity.z).magnitude,   // RC173j
+                BlockedByBody = blockedByBody,
                 LowerLanding = grounded && lowerLanding != null && DropPolicy.BelowSettle(pos.y, end.y) && lowerLanding(pos, lateral, length)   // RC173e
             };
             DropPolicy.Result r = DropPolicy.Step(ref state, input);
@@ -63,6 +68,8 @@ namespace BotTraversal.CoreV2.Agent
 
             Vector3 axis = length > 1e-3f ? new Vector3((end.x - start.x) / length, 0f, (end.z - start.z) / length) : Vector3.zero;
             if (!grounded && axis.sqrMagnitude > 0f) { direction = axis; return ExecutorStatus.Running; }
+            // RC173j: landed on the far side: walk on along the axis, never back round the settle point (DropDown #72)
+            if (axis.sqrMagnitude > 0f && DropPolicy.LandedSteersAlongAxis(r.Phase, along, length)) { direction = axis; return ExecutorStatus.Running; }
             float pursuit = WalkPolicy.PursuitAlong(along, length);
             Vector3 target = length > 1e-3f ? start + axis * pursuit : end;
             Vector3 delta = target - pos;

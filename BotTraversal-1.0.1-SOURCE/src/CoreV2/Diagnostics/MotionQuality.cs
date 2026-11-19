@@ -86,6 +86,52 @@ namespace BotTraversal.CoreV2.Diagnostics
             return d > 180f ? 360f - d : d;
         }
 
+        // ---------------- RC173j: teleports, measured bounce, turning round ----------------
+        // Raid 20261119-214635: 13 F4 teleports (steps up to 414 m) counted as frame jumps and as distance; "bounce" (71 of 260
+        // windows) read EFT's Velocity.y, which is not the body's vertical motion for a bot. And the turn the user saw - a body
+        // running round in circles - had no measure at all (DropDown #72: 1116 degrees in 3.7 s; WalkThrough #1000056: 763).
+        internal const float TeleportMetres = 2f;          // one frame step this long is a teleport, not a jump
+        internal const float BounceFlipSpeed = 0.5f;       // a vertical reversal between speeds at least this fast
+        internal const int BounceFlipsPerWindow = 6;
+        internal const float TurnMinSpeed = 0.8f;          // headings of a slower body are noise
+        internal const float CircleDegrees = 300f;         // turned this far one way: a turn round / a circle
+
+        internal static bool Teleport(float metres) => metres > TeleportMetres;
+
+        /// <summary>RC173j: the measured vertical speed changed sign between two speeds of at least 0.5 m/s on the ground.</summary>
+        internal static bool VerticalFlip(bool grounded, float previousVy, float vy)
+            => grounded && !float.IsNaN(previousVy) && !float.IsNaN(vy) && Math.Abs(previousVy) >= BounceFlipSpeed && Math.Abs(vy) >= BounceFlipSpeed &&
+               Math.Sign(previousVy) != Math.Sign(vy);
+
+        internal static bool Circled(float maxAbsTurnDegrees) => !float.IsNaN(maxAbsTurnDegrees) && maxAbsTurnDegrees >= CircleDegrees;
+
+        /// <summary>
+        /// RC173j pure accumulator of how far the movement heading turned one way (signed sum of the heading changes of a
+        /// body moving at 0.8 m/s or more). Net: the sum now; MaxAbs: the largest |sum| seen (a full circle reaches 360).
+        /// </summary>
+        internal sealed class TurnMeter
+        {
+            private float last = float.NaN;
+            internal float Net, MaxAbs;
+
+            internal void Reset() { last = float.NaN; Net = MaxAbs = 0f; }
+
+            internal void Add(float vx, float vz)
+            {
+                if (float.IsNaN(vx) || float.IsNaN(vz) || vx * vx + vz * vz < TurnMinSpeed * TurnMinSpeed) return;
+                float h = (float)(Math.Atan2(vx, vz) * 180.0 / Math.PI);
+                if (!float.IsNaN(last))
+                {
+                    float d = h - last;
+                    while (d > 180f) d -= 360f;
+                    while (d < -180f) d += 360f;
+                    Net += d;
+                    if (Math.Abs(Net) > MaxAbs) MaxAbs = Math.Abs(Net);
+                }
+                last = h;
+            }
+        }
+
         /// <summary>One window of frames (pure accumulator; the host feeds it every frame a follower moves).</summary>
         internal sealed class Window
         {
@@ -93,6 +139,10 @@ namespace BotTraversal.CoreV2.Diagnostics
             internal float OnScreenSeconds, AnimatorOffSeconds, FrozenSeconds, NearBodySeconds, AnimatorSpeedSum, CameraDistanceSum;
             internal int Frames, InputFlips, FrameJumps, Reversals, BounceFrames, FrozenFrames, OnScreenFrames;
             internal float MaxStep;
+            internal int Teleports;                                   // RC173j: frame steps over 2 m (not distance, not jumps)
+            internal readonly TurnMeter Turn = new TurnMeter();       // RC173j: how far the movement turned one way
+
+            internal void AddTeleport() => Teleports++;
 
             internal void Add(float dt, float step, int gait, bool sprintSlow, bool sideInput, bool flip, bool jump, bool reversal, bool bounce,
                               bool lookOff, bool onScreen, float cameraDistance, bool animatorEnabled, float animatorSpeed, bool frozen, bool nearBody)
@@ -124,8 +174,9 @@ namespace BotTraversal.CoreV2.Diagnostics
                 if (FrozenSeconds > 0.25f * Seconds) return "animatorFrozen";
                 if (FrameJumps >= 3) return "frameJumps";
                 if (SprintSlowSeconds > 0.3f * Seconds) return SideInputSeconds > 0.3f * Seconds ? "sprintSideways" : NearBodySeconds > 0.3f * Seconds ? "sprintBlocked" : "sprintSlow";
+                if (Circled(Turn.MaxAbs) && Distance < 2f * WindowSeconds) return "circling";   // RC173j: round and round, not along
                 if (InputFlips >= 4 || Reversals >= 3) return "inputFlips";
-                if (BounceFrames >= 5) return "bounce";
+                if (BounceFrames >= BounceFlipsPerWindow) return "bounce";   // RC173j: measured vertical reversals (was 5 frames over 1 m/s of Velocity.y)
                 if (LookOffSeconds > 0.3f * Seconds) return "lookOff";
                 return "ok";
             }
@@ -135,6 +186,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 Seconds = Distance = SprintSeconds = RunSeconds = WalkSeconds = SprintSlowSeconds = SideInputSeconds = LookOffSeconds = 0f;
                 OnScreenSeconds = AnimatorOffSeconds = FrozenSeconds = NearBodySeconds = AnimatorSpeedSum = CameraDistanceSum = MaxStep = 0f;
                 Frames = InputFlips = FrameJumps = Reversals = BounceFrames = FrozenFrames = OnScreenFrames = 0;
+                Teleports = 0; Turn.Reset();   // RC173j
             }
         }
     }
@@ -171,6 +223,8 @@ namespace BotTraversal.CoreV2.Diagnostics
             internal readonly MotionQualityPolicy.Window Window = new MotionQualityPolicy.Window();
             internal int Redirected, OffWrites, Windows;
             internal float WindowStartedAt = -1f;
+            internal readonly Agent.VerticalSpeedMeter Vertical = new Agent.VerticalSpeedMeter();   // RC173j
+            internal float LastVy = float.NaN;                                                      // RC173j
         }
 
         private static readonly Dictionary<int, State> States = new Dictionary<int, State>();
@@ -234,6 +288,10 @@ namespace BotTraversal.CoreV2.Diagnostics
             if (!(dt > 0f)) return;
             Vector3 d = pos - s.LastPos; d.y = 0f;
             float step = d.magnitude;
+            // RC173j: a teleport is not movement (F4: up to 414 m in one frame); the vertical speed is measured from the height
+            bool teleport = MotionQualityPolicy.Teleport(step);
+            if (teleport) { s.Vertical.Reset(); s.LastVy = float.NaN; }
+            float vy = s.Vertical.Update(pos.y, now);
             Vector3 v = player.Velocity;
             float speed = new Vector2(v.x, v.z).magnitude;
             Vector2 input = player.InputDirection;
@@ -276,10 +334,12 @@ namespace BotTraversal.CoreV2.Diagnostics
                     if (m > 0.05f && m < MotionQualityPolicy.NearBodyMetres) { near = true; break; }
                 }
                 if (s.WindowStartedAt < 0f) s.WindowStartedAt = now;
-                s.Window.Add(dt, step, MotionQualityPolicy.Gait(sprint, speed), MotionQualityPolicy.SprintSlow(sprint, speed),
-                    MotionQualityPolicy.SideInput(inAngle), flip, MotionQualityPolicy.FrameJump(step, dt), reversal,
-                    MotionQualityPolicy.Bounce(grounded, v.y), MotionQualityPolicy.LookOff(look.x, look.z, v.x, v.z),
+                if (teleport) s.Window.AddTeleport();
+                s.Window.Add(dt, teleport ? 0f : step, MotionQualityPolicy.Gait(sprint, speed), MotionQualityPolicy.SprintSlow(sprint, speed),
+                    MotionQualityPolicy.SideInput(inAngle), flip, !teleport && MotionQualityPolicy.FrameJump(step, dt), reversal,
+                    MotionQualityPolicy.VerticalFlip(grounded, s.LastVy, vy), MotionQualityPolicy.LookOff(look.x, look.z, v.x, v.z),   // RC173j
                     onScreen, camDist, anEnabled, anSpeed, frozen, near);
+                if (!teleport) s.Window.Turn.Add(v.x, v.z);   // RC173j
                 s.Heading = heading; s.AnimTime = anTime;
                 if (s.Window.Full) Write(s, bot, now, pos);
             }
@@ -289,6 +349,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 if (s.Window.Seconds >= 1f) Write(s, bot, now, pos); else { s.Window.Clear(); s.WindowStartedAt = -1f; }
             }
             s.Vx = v.x; s.Vz = v.z; s.LastPos = pos; s.LastAt = now;
+            if (!float.IsNaN(vy)) s.LastVy = vy;   // RC173j: the last closed window's vertical speed
         }
 
         /// <summary>The body's animator: the one on the GameObject named "Player" if there is one, else the first found.</summary>
@@ -319,6 +380,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 sprint = R(w.SprintSeconds), run = R(w.RunSeconds), walk = R(w.WalkSeconds), sprintSlow = R(w.SprintSlowSeconds),
                 sideInput = R(w.SideInputSeconds), inputFlips = w.InputFlips, frameJumps = w.FrameJumps, reversals = w.Reversals,
                 bounce = w.BounceFrames, lookOff = R(w.LookOffSeconds), nearBody = R(w.NearBodySeconds),
+                teleports = w.Teleports, turned = R(w.Turn.MaxAbs), turnNet = R(w.Turn.Net),   // RC173j: bounce = measured vertical reversals
                 onScreen = R(w.OnScreenSeconds), cameraDistance = w.OnScreenFrames > 0 ? R(w.CameraDistanceSum / w.OnScreenFrames) : -1,
                 animatorOff = R(w.AnimatorOffSeconds), animatorFrozen = R(w.FrozenSeconds), frozenFrames = w.FrozenFrames,
                 animatorSpeed = R(w.AnimatorSpeedSum / sec), animator = s.Animator != null,

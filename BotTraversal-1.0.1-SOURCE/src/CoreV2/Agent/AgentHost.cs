@@ -70,6 +70,9 @@ namespace BotTraversal.CoreV2.Agent
         internal static readonly List<float> PostureReachSeconds = new List<float>();                                     // RC171h
         internal static int TrailAssigned, TrailChained;                                                                  // RC172a
         internal static int ChainQueued;   // RC173i: chain steps that waited in the line
+        // RC173j: Vault / Climb landings taken at the settle point, Drop approaches that found the body already inside the drop,
+        // Jump approaches that ended at the run-up point, short hairpins taken out of Walk lanes, crossings whose body turned round
+        internal static int LandingsAtSettle, DropsStartedInside, RunUpApproaches, LaneHairpinsRemoved, CrossingsCircled;
 
         /// <summary>RC169: link classes with an executor (Walk, Drop) as link areas. RC170: Vault / Climb too. RC171: Jump.</summary>
         // RC171h: + the crouch Walk links (the Walk executor with a posture hold).
@@ -522,6 +525,7 @@ namespace BotTraversal.CoreV2.Agent
             PostureReachSeconds.Clear();
             TrailAssigned = TrailChained = 0;   // RC172a
             ChainQueued = 0;   // RC173i
+            LandingsAtSettle = DropsStartedInside = RunUpApproaches = LaneHairpinsRemoved = CrossingsCircled = 0;   // RC173j
             global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid();
             TeleportGuard.ResetRaid();   // RC173h
             PortalAdmission.Reset();
@@ -561,6 +565,8 @@ namespace BotTraversal.CoreV2.Agent
                 general = GeneralBots.Summary(), moverAdapters = MoverAdapters.Summary(),   // RC173
                 lookGuard = LookGuard.Summary(),   // RC173c
                 motionQuality = Diagnostics.MotionQuality.Summary(),   // RC173i
+                rc173j = new { landingsAtSettle = LandingsAtSettle, dropsStartedInside = DropsStartedInside, runUpApproaches = RunUpApproaches,
+                               laneHairpinsRemoved = LaneHairpinsRemoved, crossingsCircled = CrossingsCircled },   // RC173j
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
@@ -699,6 +705,18 @@ namespace BotTraversal.CoreV2.Agent
         private string strategiesTried;
 
         private float groundedSince = -1f, nextScanAt;
+        /// <summary>RC173j: the body's vertical speed from its height (the Exit rule).</summary>
+        private readonly VerticalSpeedMeter bodyVerticalSpeed = new VerticalSpeedMeter();
+        /// <summary>RC173j: how far the body's movement turned one way during this crossing (Execute and Exit).</summary>
+        private readonly Diagnostics.MotionQualityPolicy.TurnMeter crossingTurn = new Diagnostics.MotionQualityPolicy.TurnMeter();
+
+        /// <summary>RC173j: the crossing's turn for its result line (a circle or a turn round counted once).</summary>
+        private object TurnTrace()
+        {
+            bool circled = Diagnostics.MotionQualityPolicy.Circled(crossingTurn.MaxAbs);
+            if (circled) AgentHost.CrossingsCircled++;
+            return new { max = Math.Round(crossingTurn.MaxAbs, 0), net = Math.Round(crossingTurn.Net, 0), circled };
+        }
         private float trackingStillSince = -1f;     // RC172b2: since when the Tracking body stands still (WalkPolicy.StoppedShort)
         private const float StillSpeed = 0.25f;
         private object lastScannedPath;   // RC173b
@@ -768,12 +786,15 @@ namespace BotTraversal.CoreV2.Agent
             bool grounded = player.MovementContext != null && player.MovementContext.IsGrounded;
             // RC173i: in Exit a body resting by the settle point (the executor's own landing rule) is as good as grounded -
             // on a box top EFT's grounded flag flickers and the next chain step waited 0.53 - 0.57 s (raid 20261119-200217)
+            // RC173j: the measured vertical speed (EFT's Velocity.y is not it for a bot), with the slope allowance
+            float measuredVy = bodyVerticalSpeed.Update(player.Position.y, now);
             if (State == AgentState.Exit)
-                grounded = AgentStateMachine.ExitSteady(grounded, VaultClimbPolicy.Rests(false, Planar(player.Position, settle), player.Position.y - settle.y), player.Velocity.y);
+                grounded = AgentStateMachine.ExitSteady(grounded, VaultClimbPolicy.Rests(false, Planar(player.Position, settle), player.Position.y - settle.y), measuredVy, PlanarSpeed(player));
             if (grounded) { if (groundedSince < 0f) groundedSince = now; } else groundedSince = -1f;
             input.Grounded = grounded;
             input.GroundedStableFor = grounded ? now - groundedSince : 0f;
             float speed = PlanarSpeed(player);
+            if (State == AgentState.Execute || State == AgentState.Exit) crossingTurn.Add(player.Velocity.x, player.Velocity.z);   // RC173j
             TickPortal(now);                       // RC169: the body is reported to the link's line until 1 m past settle
             if (now < lookWatchUntil && (State == AgentState.Idle || State == AgentState.Tracking)) WatchLookBack(now);   // RC169c
             if (TickTicket(now)) return;           // RC169: a recovery step ran out of time; the arbiter chose the next one
@@ -1053,10 +1074,11 @@ namespace BotTraversal.CoreV2.Agent
                     if (stoppedShort && d.Reason == "plannedNear") AgentHost.PlannedNearAdmissions++;
                     else if (stoppedShort) AgentHost.StoppedShortAdmissions++;
                     // RC172b3: a Vault / Climb is approached at its run-in point (the run-up on the way in, not walked back to)
-                    Vector3? runIn = edgeClass == EdgeClass.VaultClimb ? VaultRunInPoint() : null;
+                    // RC173j: a Jump at its run-up point (raid 20261119-214635 #1000008: approached the takeoff point, walked 1.6 m back)
+                    Vector3? runIn = edgeClass == EdgeClass.VaultClimb ? VaultRunInPoint() : edgeClass == EdgeClass.Jump ? JumpRunUpPoint() : null;
                     EnterApproach(now, runIn, 0f);
                     approachEndsAtVia = runIn.HasValue;
-                    if (runIn.HasValue) AgentHost.RunInApproaches++;
+                    if (runIn.HasValue) { AgentHost.RunInApproaches++; if (edgeClass == EdgeClass.Jump) AgentHost.RunUpApproaches++; }
                     Runtime.WriteDiagnosticsV2Event("v2.agent.admitted", Bot, new
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), reason = d.Reason, planned = Planned,   // RC172b2
@@ -1080,7 +1102,7 @@ namespace BotTraversal.CoreV2.Agent
                     attempts++;
                     trigger = d.Reason;
                     attemptStartedAt = now;
-                    if (executeStartedAt < 0f) { executeStartedAt = now; AgentHost.Started++; if (General) GeneralBots.AgentsStarted++; }   // RC173b
+                    if (executeStartedAt < 0f) { executeStartedAt = now; crossingTurn.Reset(); AgentHost.Started++; if (General) GeneralBots.AgentsStarted++; }   // RC173b
                     ResetFacing();   // RC170c
                     if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, Bot.Position, now);
                     else if (edgeClass == EdgeClass.VaultClimb) vault.Begin(edge, staging, settle, Bot.GetPlayer, now);   // RC170
@@ -1116,6 +1138,7 @@ namespace BotTraversal.CoreV2.Agent
                         {
                             points = exec.LanePoints, learned = edge?.Lane != null ? edge.Lane.Count : 0, length = Math.Round(exec.Length, 2),
                             skippedBehind = exec.SkippedBehind,   // RC172b3
+                            hairpinsRemoved = exec.HairpinsRemoved,   // RC173j
                             entryGate = exec.EntryGateAtBegin, entryDistance = Math.Round(exec.EntryDistanceAtBegin, 2), firstGate = exec.GateVertex,
                             blockedSegment = exec.LaneBlockedSegment, blockedAt = Math.Round(exec.LaneBlockedAt, 2), blocker = exec.LaneBlocker
                         }
@@ -1274,7 +1297,7 @@ namespace BotTraversal.CoreV2.Agent
                 drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2) } : null,
                 landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,                              // RC173e
                 ladder = FailureArbiter.StepsOf(Id),
-                finishOnly = FinishOnly, body = Body(), navMesh = Gap(),
+                finishOnly = FinishOnly, body = Body(), navMesh = Gap(), turned = TurnTrace(),   // RC173j
                 relink = new { ok = relinked, gap = Math.Round(relinkGap, 2) }
             });
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), partial ? "partial" : "crossed");
@@ -1309,7 +1332,8 @@ namespace BotTraversal.CoreV2.Agent
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = "failed", reason, attempts,
                 seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1,
                 ladder = FailureArbiter.StepsOf(Id), cooldownSeconds = Math.Round(cooldownSeconds, 0), posture = PostureTrace(),   // RC171h
-                walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips }
+                walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips },
+                turned = executeStartedAt >= 0f ? TurnTrace() : null   // RC173j
             });
             if (EdgeId >= 0) TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "failed:" + reason);
             NoteOutcome("failed");   // RC170e

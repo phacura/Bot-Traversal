@@ -126,12 +126,17 @@ namespace BotTraversal.CoreV2.Agent
             if (len < 1e-3f) return false;
             dx /= len; dz /= len;
             float stagingForward = (staging.X - rawStart.X) * dx + (staging.Z - rawStart.Z) * dz;
-            if (stagingForward <= -(LeadInMetres - 0.3f)) return false;
+            // RC173j: only a staging point so far back that an approach arrival within its 0.45 m radius still needs no lead-in
+            // (raid 20261119-214635, Chris Climb #1000011: staging 0.96 m back, arrived 0.5 m back, walked back and turned round)
+            if (stagingForward <= -RunInNoWalkBackMetres) return false;
             point = new V3(rawStart.X - dx * LeadInMetres, staging.Y, rawStart.Z - dz * LeadInMetres);
             return true;
         }
 
         internal static bool NeedsLeadIn(float forward, float lateral) => forward > -0.6f || Math.Abs(lateral) > LeadInLateral;
+
+        /// <summary>RC173j: a staging point at least this far before the raw start is its own run-in point (0.6 m + the 0.45 m approach arrival).</summary>
+        internal const float RunInNoWalkBackMetres = 0.6f + AgentStateMachine.ApproachArriveMetres;
 
         // ---------------- RC172a2: a confined start (raid 20261117-104951, the box chain's second Climb) ----------------
         // The chained Climb from the top of the first box walked back 1.2 m for its run-in, fell off the box (airborne 21,
@@ -238,6 +243,26 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         internal static bool LandingTimeoutSettles(float forwardOfRawStart, float bodyY, float settleY, float verticalSpeed)
             => forwardOfRawStart >= BackOnEntryMetres && bodyY >= settleY - DropPolicy.BelowSettleMetres && Math.Abs(verticalSpeed) <= DismountMaxVerticalSpeed;
+
+        // ---------------- RC173j: the landing at the settle point, the grounded landing window ----------------
+        // Raid 20261119-214635, Climb #1000050 (the box, then the drop down): ClimbUp ended with the body 0.23 m from the settle
+        // point; the landing waited for EFT's grounded flag and Velocity.y (flickering, up to 0.96 / 1.25 m/s) to hold still
+        // for 0.3 s: 45 / 54 frames, Chris and Ghost stood 0.75 - 0.85 s on the box before the next step. Every Vault landing
+        // also stood the full 0.3 s (20 frames, grounded throughout, 0.16 m/s at most).
+
+        internal const float GroundedLandingStableSeconds = 0.10f;
+
+        /// <summary>
+        /// RC173j: the action ended with the body already at the settle point - past the raw start, within the settle radius,
+        /// within RestDy of its height, not falling (measured, at most 1 m/s): the crossing is done; the Exit state's own
+        /// steadiness rule takes it from there.
+        /// </summary>
+        internal static bool LandsAtSettle(float forwardOfRawStart, float planarToSettle, float dySettle, float measuredVerticalSpeed)
+            => forwardOfRawStart >= BackOnEntryMetres && planarToSettle <= SettleMetres && Math.Abs(dySettle) <= RestDy &&
+               Finite(measuredVerticalSpeed) && Math.Abs(measuredVerticalSpeed) <= DismountMaxVerticalSpeed;
+
+        /// <summary>RC173j: how long a landing must hold: 0.1 s on EFT's grounded flag, the old 0.3 s for a body only resting by the settle point.</summary>
+        internal static float LandingStableFor(bool grounded) => grounded ? GroundedLandingStableSeconds : DropPolicy.LandingStableSeconds;
 
         /// <summary>The failures that are no attempt (nothing was injected): the arbiter's entry steps.</summary>
         internal static bool IsNoAttempt(string reason) => reason == "vaultEntryNotAcquired" || reason == "vaultParametersInvalid" || reason == "vaultBodyBusy";

@@ -76,6 +76,7 @@ namespace BotTraversal.CoreV2.Agent
             Corrections = 0; SpeedCap = float.NaN; StateLatency = -1f; AirSeconds = 0f; LandForward = 0f; LandDrop = 0f; LandToSettle = -1f; MaxHeight = 0f;
             ToRunUp = 0f; SprintSeconds = 0f; sprintAskedAt = -1f; runUp = 0f; StartSpeedAlong = 0f; RunUpShortened = RaisedLanding = false;
             RunUpLane = -1; FarSide = false; SprintCorrections = 0;   // RC171c
+            verticalSpeed.Reset();   // RC173j
             AtForward = AtLateral = AtFacing = AtHeading = AtSpeed = AtLead = AtDistance = 0f; AtState = null; AtSprinting = false;
             Vector3 pos = player.Position;
             length = Planar(staging, settle);
@@ -224,6 +225,7 @@ namespace BotTraversal.CoreV2.Agent
             if (FailureReason != null) return ExecutorStatus.Failed;
             Vector3 pos = player.Position;
             Measure(player);
+            float measuredVy = verticalSpeed.Update(pos.y, now);   // RC173j: measured, not EFT's Velocity.y
             MovementContext mc = player.MovementContext;
             bool grounded = mc != null && mc.IsGrounded;
             EPlayerState state = player.CurrentStateName;
@@ -345,10 +347,11 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 case JumpPhase.Landing:
                 {
-                    float vy = player.Velocity.y;
+                    float vy = float.IsNaN(measuredVy) ? 0f : measuredVy;   // RC173j
                     // RC171c: walk on toward the settle point while the landing settles (the player held forward): the body no
                     // longer stands still on a raised surface or rubble for up to 3 s (#101)
-                    direction = settle - pos; direction.y = 0f;
+                    // RC173j: within the settle radius it walks on along the jump line - it never circles the settle point
+                    direction = JumpPolicy.LandingWalksToSettle(Planar(pos, settle)) ? settle - pos : dir; direction.y = 0f;
                     if (now - landingSince > JumpPolicy.LandingMaxSeconds)
                     {
                         // no stable landing seen (rubble): settle from where the body stands if that is a landing
@@ -360,7 +363,7 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     if (!grounded) { groundedStableSince = -1f; return ExecutorStatus.Running; }
                     if (groundedStableSince < 0f) groundedStableSince = now;
-                    bool slow = Mathf.Abs(vy) <= DropPolicy.LandingMaxVerticalSpeed;
+                    bool slow = VerticalSpeedPolicy.Steady(measuredVy, Speed, DropPolicy.LandingMaxVerticalSpeed);   // RC173j
                     if (!JumpPolicy.LandingReady(now - groundedStableSince, slow, JumpPolicy.RaisedLanding(Forward, pos.y, rawStart.y)))
                         return ExecutorStatus.Running;
                     // RC171b: raised landing; RC171c: a short landing on the far side is across
@@ -383,6 +386,9 @@ namespace BotTraversal.CoreV2.Agent
                 }
             }
         }
+
+        /// <summary>RC173j: the body's vertical speed from its height (reset at every Begin).</summary>
+        private readonly VerticalSpeedMeter verticalSpeed = new VerticalSpeedMeter();
 
         private void Land(Vector3 pos, float now)
         {

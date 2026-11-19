@@ -161,7 +161,7 @@ namespace BotTraversal.CoreV2.Agent
             injectError = vault.InjectError, completion = vault.Completion,
             dismounted = vault.Dismounted, landRise = Math.Round(vault.LandRise, 2),   // RC170c: walked off the top to the settle point
             landing = new { frames = vault.LandingFrames, grounded = vault.LandingGroundedFrames, maxVy = Math.Round(vault.LandingMaxVerticalSpeed, 2), unsteady = vault.LandingUnsteady,
-                            ungroundedRest = vault.LandedUngrounded },   // RC170f; RC172c3: rested by the settle point, EFT said not grounded
+                            ungroundedRest = vault.LandedUngrounded, atSettle = vault.LandedAtSettle },   // RC173j: landed at the settle point   // RC170f; RC172c3: rested by the settle point, EFT said not grounded
             facing = FacingTrace(),                                                       // RC170c: body turns while lining up
             doorHeld = Math.Round(vault.DoorHeldSeconds, 2), doorAfter = vault.Injected ? DoorOnLineAfter() : null,   // RC170d
             culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(Bot),   // RC170b: did ABC try to cull this bot

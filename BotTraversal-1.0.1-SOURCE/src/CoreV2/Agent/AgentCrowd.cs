@@ -316,6 +316,7 @@ namespace BotTraversal.CoreV2.Agent
             approachEndsAtVia = false;   // RC172b3: set by the caller for a run-in point
             approachFacedLink = false;   // RC172c2
             approachSprintReleases = 0;   // RC172c4
+            startedInside = false;   // RC173j
             arriveMetres = arrive;
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
             PlanRoute(p, via ?? staging);                                       // RC169g
@@ -363,6 +364,13 @@ namespace BotTraversal.CoreV2.Agent
             }
             input.ArriveMetres = arriveMetres;
             float arrive = arriveMetres > 0f ? arriveMetres : AgentStateMachine.ApproachArriveMetres;
+            // RC173j: a waiting body that slid over a Drop's lip is inside the drop: it arrives where it is (DropDown #239)
+            if (edgeClass == EdgeClass.Drop && !detourAfterApproach && EdgeId >= 0 && !approachVia.HasValue && BodyInsideDrop(p))
+            {
+                if (!startedInside) { startedInside = true; AgentHost.DropsStartedInside++; }
+                d = 0f;
+                input.DistanceToStaging = 0f;
+            }
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)
             {
                 AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);
@@ -380,6 +388,43 @@ namespace BotTraversal.CoreV2.Agent
                 WalkTheApproach(to, left, facesLink);                           // RC172c4
                 MotionDriver.Face(lease, facesLink ? link : to);
             }
+        }
+
+        /// <summary>RC173j: this approach found the body already inside the Drop (reported on v2.agent.crossing).</summary>
+        private bool startedInside;
+
+        /// <summary>RC173j: DropPolicy.InsideDrop on the staging -> settle line.</summary>
+        private bool BodyInsideDrop(Vector3 p)
+        {
+            WalkPolicy.Project(p.x, p.z, staging.x, staging.z, settle.x, settle.z, out float along, out _, out float length);
+            return DropPolicy.InsideDrop(along, length, p.y - staging.y);
+        }
+
+        /// <summary>
+        /// RC173j: a Jump is approached at its run-up point (JumpPolicy.RunUpApproachPoint) when that point is on the plain
+        /// NavMesh near the jump line, at most the hand-over height room from the staging point, joined to it by a short plain
+        /// path and with an open NavMesh line to the takeoff point; otherwise null (the staging point, as before).
+        /// </summary>
+        private Vector3? JumpRunUpPoint()
+        {
+            try
+            {
+                var data = edge?.Jump;
+                if (data == null) return null;
+                Vector3 rawStart = PrivateLinkPublisher.U(data.RawStart), rawEnd = PrivateLinkPublisher.U(data.RawEnd);
+                if (!JumpPolicy.RunUpApproachPoint(K(rawStart), K(rawEnd), K(staging), K(settle), data.Sprint, out V3 point)) return null;
+                Vector3 c = new Vector3(point.X, point.Y, point.Z);
+                int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+                if (!NavMesh.SamplePosition(c, out NavMeshHit hit, 0.6f, plain)) return null;
+                float back = JumpPolicy.RunUpApproachMetres(data.Sprint);
+                if (Math.Abs(hit.position.y - staging.y) > RollingStartPolicy.HandoffVerticalAt(-back) || Planar(hit.position, c) > 0.3f) return null;
+                if (!NavMesh.SamplePosition(rawStart, out NavMeshHit takeoff, 0.6f, plain)) return null;
+                if (NavMesh.Raycast(hit.position, takeoff.position, out _, plain)) return null;   // the run-up line is not open
+                float path = WaitSpotPlanner.PlainPathLength(staging, hit.position);
+                if (float.IsNaN(path) || path > back + 1.5f) return null;
+                return hit.position;
+            }
+            catch { return null; }
         }
 
         private bool approachFacedLink;   // RC172c2: reported on v2.agent.crossing

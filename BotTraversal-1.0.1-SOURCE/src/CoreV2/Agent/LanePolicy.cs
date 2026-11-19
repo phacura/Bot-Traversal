@@ -57,7 +57,9 @@ namespace BotTraversal.CoreV2.Agent
             for (int guard = 0; !EntryPending && GateVertex > 0 && guard < Lane.Count; guard++)
             {
                 float dx = px - Lane.X[GateVertex], dz = pz - Lane.Z[GateVertex];
-                if (!LanePolicy.GatePassed((float)Math.Sqrt(dx * dx + dz * dz), proj.Arc, Lane.Arc[GateVertex], Math.Abs(proj.Lateral))) break;
+                // RC173j: a body already on the leg after the gate (it ran wide of the corner at speed) has passed it too
+                if (!LanePolicy.GatePassed((float)Math.Sqrt(dx * dx + dz * dz), proj.Arc, Lane.Arc[GateVertex], Math.Abs(proj.Lateral)) &&
+                    !LanePolicy.OnOutgoingLeg(Lane, GateVertex, px, pz)) break;
                 SegmentFloor = GateVertex;
                 GateVertex = LanePolicy.NextGate(Lane, GateVertex + 1);
                 GatesPassed++;
@@ -234,6 +236,70 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (float.IsNaN(distanceToVertex) || float.IsNaN(arc)) return false;
             return distanceToVertex <= GateReachMetres || (arc >= vertexArc + GatePastMetres && absLateral <= GatePastLateral);
+        }
+
+        internal const float GateOvershootMetres = 1.5f;
+
+        /// <summary>
+        /// RC173j: the body is on the leg that leaves the gate vertex - along it (not before the vertex, not past the leg's
+        /// end), within GatePastLateral of it and within 1.5 m of the vertex. A body that ran wide of a corner at speed is past
+        /// the gate: steering it back to the vertex is a turn round (the gate exists against cutting a corner, which this is not:
+        /// the body is beyond the corner on the far leg).
+        /// </summary>
+        internal static bool OnOutgoingLeg(Lane lane, int vertex, float px, float pz)
+        {
+            if (lane == null || vertex <= 0 || vertex >= lane.Count - 1 || float.IsNaN(px) || float.IsNaN(pz)) return false;
+            float dx = lane.X[vertex + 1] - lane.X[vertex], dz = lane.Z[vertex + 1] - lane.Z[vertex];
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-4f) return false;
+            float ux = dx / len, uz = dz / len;
+            float rx = px - lane.X[vertex], rz = pz - lane.Z[vertex];
+            float t = rx * ux + rz * uz, lateral = Math.Abs(rx * -uz + rz * ux);
+            return t >= 0f && t <= len && lateral <= GatePastLateral && (float)Math.Sqrt(rx * rx + rz * rz) <= GateOvershootMetres;
+        }
+
+        // ---------------- RC173j: short hairpins out of a composed lane ----------------
+        // Raid 20261119-214635, WalkThrough #1000056 / #1000058 / #1000062 (rough ground, a trail step on a learned record): the
+        // lane is the trail's staging point, the learned record's points, then the trail's settle point. The record's entry
+        // lay 0.8 m to the side of the player's straight line and its first points went back the other way, so the lane
+        // doubled back on itself in legs of about a metre: Ghost ran to the entry, turned round, ran back, turned again
+        // (turned 763 degrees in one 4.7 m crossing), Chris 354 degrees on the next link. A switchback stair's legs are
+        // metres long; a fence end is gated by the lane check. A vertex where the lane turns back by 100 degrees or more
+        // with a leg shorter than 1.5 m is dropped when the straight way past it is open.
+        internal const float HairpinDegrees = 100f, HairpinLegMetres = 1.5f;
+
+        /// <summary>
+        /// RC173j: the points without their short hairpins (first and last points kept). <paramref name="shortcutOpen"/>
+        /// says whether the straight way between two points is open (null: assume open).
+        /// </summary>
+        internal static List<float[]> RemoveHairpins(List<float[]> points, Func<float[], float[], bool> shortcutOpen, out int removed)
+        {
+            removed = 0;
+            if (points == null || points.Count < 3) return points;
+            var kept = new List<float[]>(points);
+            for (int guard = 0; guard < points.Count && kept.Count >= 3; guard++)
+            {
+                int drop = -1;
+                for (int i = 1; i < kept.Count - 1; i++)
+                {
+                    float[] a = kept[i - 1], b = kept[i], c = kept[i + 1];
+                    if (a == null || b == null || c == null || a.Length < 3 || b.Length < 3 || c.Length < 3) continue;
+                    float inX = b[0] - a[0], inZ = b[2] - a[2], outX = c[0] - b[0], outZ = c[2] - b[2];
+                    float li = (float)Math.Sqrt(inX * inX + inZ * inZ), lo = (float)Math.Sqrt(outX * outX + outZ * outZ);
+                    if (li < 1e-4f || lo < 1e-4f) continue;
+                    float dot = (inX * outX + inZ * outZ) / (li * lo);
+                    dot = dot < -1f ? -1f : dot > 1f ? 1f : dot;
+                    float turn = (float)(Math.Acos(dot) * 180.0 / Math.PI);
+                    if (turn < HairpinDegrees || Math.Min(li, lo) >= HairpinLegMetres) continue;
+                    if (shortcutOpen != null && !shortcutOpen(a, c)) continue;
+                    drop = i;
+                    break;
+                }
+                if (drop < 0) break;
+                kept.RemoveAt(drop);
+                removed++;
+            }
+            return removed > 0 ? kept : points;
         }
 
         /// <summary>At takeover: must the body first walk to the lane's start? Not when it already stands in the lane mouth.</summary>

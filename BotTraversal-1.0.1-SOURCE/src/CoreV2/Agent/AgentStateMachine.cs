@@ -74,7 +74,14 @@ namespace BotTraversal.CoreV2.Agent
         /// DropPolicy.LandingMaxVerticalSpeed.
         /// </summary>
         internal static bool ExitSteady(bool grounded, bool restsBySettle, float verticalSpeed)
-            => grounded || restsBySettle && !float.IsNaN(verticalSpeed) && Math.Abs(verticalSpeed) <= DropPolicy.LandingMaxVerticalSpeed;
+            => ExitSteady(grounded, restsBySettle, verticalSpeed, 0f);
+
+        /// <summary>
+        /// RC173j: the vertical speed is the body's measured one (VerticalSpeedMeter; EFT's Velocity.y read +4 .. +7 m/s on the
+        /// ground in raid 20261119-214635 and the RC173i rule never passed), with the slope allowance for a body that walks on.
+        /// </summary>
+        internal static bool ExitSteady(bool grounded, bool restsBySettle, float verticalSpeed, float planarSpeed)
+            => grounded || restsBySettle && VerticalSpeedPolicy.Steady(verticalSpeed, planarSpeed, DropPolicy.LandingMaxVerticalSpeed);
         internal const float ApproachArriveMetres = 0.45f;
         internal const float QueueSoftSeconds = 6f;           // no progress in line: route around (arbiter)
         internal const float QueueHardSeconds = 10f;

@@ -49,6 +49,8 @@ namespace BotTraversal.CoreV2.Agent
             public float BodyY, StagingY, SettleY;
             public bool Grounded;
             public float VerticalSpeed;
+            /// <summary>RC173j: planar body speed (the slope allowance of the steady-landing rule).</summary>
+            public float PlanarSpeed;
             public bool BlockedByBody;
             /// <summary>RC173e: the body stands on the floor further down (LowerLandingAccepted); asked only below the settle window.</summary>
             public bool LowerLanding;
@@ -133,7 +135,8 @@ namespace BotTraversal.CoreV2.Agent
                     if (i.Now - s.LandingStableSince >= LandingStableSeconds) { r.Status = ExecutorStatus.Completed; r.LandedBelow = true; }
                     return r;
                 }
-                bool slow = Math.Abs(i.VerticalSpeed) <= LandingMaxVerticalSpeed;
+                // RC173j: the measured vertical speed, with the slope allowance of a grounded body walking on (VerticalSpeedPolicy)
+                bool slow = VerticalSpeedPolicy.Steady(i.VerticalSpeed, i.PlanarSpeed, LandingMaxVerticalSpeed);
                 if (!slow) { s.LandingStableSince = -1f; return r; }
                 if (s.LandingStableSince < 0f) s.LandingStableSince = i.Now;
                 if (i.Now - s.LandingStableSince < LandingStableSeconds) return r;
@@ -166,6 +169,28 @@ namespace BotTraversal.CoreV2.Agent
             => !float.IsNaN(bodyY) && !float.IsNaN(lowestBefore) && bodyY < lowestBefore - FallProgressMetres;
 
         internal static float NoProgress(bool blockedByBody) => blockedByBody ? BlockedNoProgressSeconds : NoProgressSeconds;
+
+        // ---------------- RC173j: no circling at the landing, a body already inside the drop ----------------
+        // Raid 20261119-214635, DropDown #72: both followers landed 0.4 m past the settle point (along 3.08 / 3.21 of 2.69).
+        // The pursuit target (along + 1 m, at most length + 0.3 m) was then behind the body; with the Drop's full walk input
+        // the body ran round it in 0.3 m circles for 2.5 s (Chris turned 1116 degrees, Ghost 1044) until executeTimeout.
+
+        /// <summary>
+        /// RC173j: landed on the far side of the drop (along >= 58 % of it): the body walks on along the link's axis while
+        /// the landing settles - it never turns back to a point it has passed.
+        /// </summary>
+        internal static bool LandedSteersAlongAxis(DropPhase phase, float along, float length)
+            => phase == DropPhase.Landed && length > 1e-3f && !float.IsNaN(along) && along >= FarSideRatio * length;
+
+        // Raid 20261119-214635, DropDown #239: Ghost waited in line at the staging point (the drop's lip) after a 3.45 m/s walk
+        // and slid 0.84 m over the lip onto a step 0.58 m down. Admitted, it was sent back up to the staging point, could not
+        // get there (approachStalled twice) and was teleported. A body already over the lip is inside the drop: it goes on.
+        internal const float InsideMinAlong = 0.2f, InsideMinDescent = 0.3f;
+
+        /// <summary>RC173j: past the lip along the drop (at least 0.2 m, not past its end) and at least 0.3 m below the staging point.</summary>
+        internal static bool InsideDrop(float along, float length, float dyFromStaging)
+            => !float.IsNaN(along) && !float.IsNaN(length) && !float.IsNaN(dyFromStaging) && length > 1e-3f &&
+               along >= InsideMinAlong && along <= length && dyFromStaging <= -InsideMinDescent;
 
         private static bool Advanced(float best, float along) => along >= best + WalkPolicy.ProgressStepMetres;
     }

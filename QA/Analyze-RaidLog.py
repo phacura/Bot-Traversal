@@ -278,6 +278,7 @@ def analyze(parts, source):
     rc173g_section(events, w, out)  # RC173g: chain steps landed at their end's height, Walk hand-over before a run-up link, lead-in facing
     rc173h_section(events, w, out)  # RC173h: teleport guard, teammates, run-up hand-over, drop progress, follower culling
     rc173i_section(events, w, out)  # RC173i: Climb exit, chain admission, own lead-in, skip rule, movement quality
+    rc173j_section(events, w, out)  # RC173j: measured landings, inside drops, run-up approach, lane hairpins, circling
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2789,6 +2790,67 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173j_section(events, w, out):
+    """RC173j: raid 20261119-214635 (bigmap). Vault / Climb landings waited 0.3 s on the box top (Climb -> Drop pause);
+    EFT's Velocity.y read +4 .. +7 m/s for standing bots; DropDown #72 circled and timed out twice; Jump #1000008 and
+    Climb #1000011 walked back and turned round after the approach; #239 stalled on the drop face; rough WalkThroughs
+    turned 354 - 763 degrees (#1000056 / #1000058 / #1000062). Acceptance: landings at the settle point, no Climb Exit gap
+    over 0.3 s, drops that started inside, Jump run-up approaches, hairpins removed, crossings that turned 300 degrees
+    or more one way (target 0), circling / teleport windows, Drop executeTimeout (target 0)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    results = ev('v2.agent.result')
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    j = last.get('rc173j') or {}
+    vaults = [e for e in results if ((e.get('payload') or {}).get('vault') or {}).get('landing')]
+    at_settle = [e for e in vaults if (((e['payload'].get('vault') or {}).get('landing') or {}).get('atSettle'))]
+    land_frames = [((e['payload'].get('vault') or {}).get('landing') or {}).get('frames') or 0 for e in vaults]
+    gaps = []
+    for e in results:
+        pl = e.get('payload') or {}
+        g = pl.get('chainGap')
+        if pl.get('chained') and pl.get('cls') == 'VaultClimb' and isinstance(g, (int, float)) and g > 0.3:
+            gaps.append((e, g))
+    circled = []
+    for e in results:
+        t = (e.get('payload') or {}).get('turned') or {}
+        m = t.get('max')
+        if isinstance(m, (int, float)) and m >= 300:
+            circled.append((e, m, t.get('net')))
+    hair = 0
+    for e in events:
+        ln = (e.get('payload') or {}).get('lane')
+        if isinstance(ln, dict) and isinstance(ln.get('hairpinsRemoved'), int):
+            hair += ln['hairpinsRemoved']
+    drop_to = [e for e in results if (e.get('payload') or {}).get('cls') == 'Drop' and (e.get('payload') or {}).get('reason') == 'executeTimeout']
+    quality = ev('v2.motion.quality')
+    circ_w = [e for e in quality if (e.get('payload') or {}).get('verdict') == 'circling']
+    tele_w = sum(((e.get('payload') or {}).get('teleports') or 0) for e in quality)
+    if not (vaults or j or circled or circ_w or drop_to or hair):
+        return
+    w('')
+    w('## RC173j Measured landings, inside drops, run-up approach, lane hairpins, circling')
+    w('- Vault / Climb landings: %d, at the settle point %d (summary %s); landing frames median %s (raid 20261119-214635: 45 - 54 frames, 0.3 s on the box)' % (
+        len(vaults), len(at_settle), j.get('landingsAtSettle'), sorted(land_frames)[len(land_frames) // 2] if land_frames else 'n/a'))
+    w('- Climb chain steps that waited over 0.3 s: %d (target 0)' % len(gaps))
+    for e, g in gaps[:6]:
+        w('  - %.1f s %s #%s gap %s s' % (e.get('raidTime') or 0, nick(e), (e.get('payload') or {}).get('edgeId'), g))
+    w('- Drops that started inside the drop: %s (raid 20261119-214635: #239 approachStalled x2, then a teleport)' % j.get('dropsStartedInside'))
+    w('- Jump run-up approaches: %s; lane hairpins removed: %d (summary %s)' % (j.get('runUpApproaches'), hair, j.get('laneHairpinsRemoved')))
+    w('- Crossings that turned 300 degrees or more one way: %d (target 0; summary %s; raid 20261119-214635: 6, up to 763)' % (len(circled), j.get('crossingsCircled')))
+    for e, m, n in circled[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s %s turned %s (net %s)' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('cls'), pl.get('outcome'), m, n))
+    w('- Drop executeTimeout: %d (target 0; raid 20261119-214635: 2 at DropDown #72)' % len(drop_to))
+    w('- Movement quality: circling windows %d, teleports %d' % (len(circ_w), tele_w))
+    for e in circ_w[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s turned %s (net %s), %.2f m/s' % (e.get('raidTime') or 0, nick(e), pl.get('turned'), pl.get('turnNet'), pl.get('speed') or 0))
+    out['rc173j'] = {'vaultLandings': len(vaults), 'atSettle': len(at_settle), 'climbGaps': len(gaps), 'dropsStartedInside': j.get('dropsStartedInside'),
+                     'runUpApproaches': j.get('runUpApproaches'), 'hairpinsRemoved': hair, 'circled': len(circled),
+                     'dropExecuteTimeouts': len(drop_to), 'circlingWindows': len(circ_w), 'teleports': tele_w}
     w('')
 
 def rc173i_section(events, w, out):

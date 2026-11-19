@@ -256,6 +256,46 @@ namespace BotTraversal.CoreV2.Agent
 
         internal static bool Settled(float planarToSettle, float dy) => planarToSettle <= SettleMetres && Math.Abs(dy) <= SettleMaxRise;
 
+        // ---------------- RC173j: no circling at the landing, the approach ends at the run-up point ----------------
+
+        /// <summary>
+        /// RC173j: while the landing settles the body walks toward the settle point only from outside the settle radius;
+        /// inside it, it walks on along the jump line (a point it has reached is never circled - DropDown #72's 2.5 s circles).
+        /// </summary>
+        internal static bool LandingWalksToSettle(float planarToSettle) => Finite(planarToSettle) && planarToSettle > SettleMetres;
+
+        // Raid 20261119-214635, Jump #1000008 (staging point = takeoff point): both followers waited in line, were admitted and
+        // walked to the staging point - the takeoff itself - then the run-up walked them 1.6 m back (a turn round) and ran in
+        // again. A Vault / Climb has been approached at its run-in point since RC172b3; a Jump is now approached at its
+        // standing run-up point, far enough back that an arrival anywhere within the 0.45 m approach radius needs no walk-back.
+        internal const float RunUpApproachMargin = 0.1f;
+
+        /// <summary>
+        /// RC173j: how far before the takeoff point the admitted approach ends: the standing run-up, minus the 0.4 m the
+        /// lead-in rule allows, plus the approach arrival radius and a margin (Run 1.75 m, Sprint 4.15 m).
+        /// </summary>
+        internal static float RunUpApproachMetres(bool sprint)
+            => StandingRunUpMetres(sprint, 0) - 0.4f + AgentStateMachine.ApproachArriveMetres + RunUpApproachMargin;
+
+        /// <summary>
+        /// RC173j: the approach point on the jump line (raw start -> raw end, else staging -> settle) behind the takeoff point,
+        /// or false when the staging point already lies that far back (it is the run-up point itself). Height: the staging point's.
+        /// </summary>
+        internal static bool RunUpApproachPoint(Knowledge.V3 rawStart, Knowledge.V3 rawEnd, Knowledge.V3 staging, Knowledge.V3 settle, bool sprint, out Knowledge.V3 point)
+        {
+            point = staging;
+            float dx = rawEnd.X - rawStart.X, dz = rawEnd.Z - rawStart.Z;
+            if (dx * dx + dz * dz < 0.09f) { dx = settle.X - staging.X; dz = settle.Z - staging.Z; }
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-3f || float.IsNaN(len)) return false;
+            dx /= len; dz /= len;
+            float back = RunUpApproachMetres(sprint);
+            float stagingForward = (staging.X - rawStart.X) * dx + (staging.Z - rawStart.Z) * dz;
+            if (stagingForward <= -back) return false;
+            point = new Knowledge.V3(rawStart.X - dx * back, staging.Y, rawStart.Z - dz * back);
+            return true;
+        }
+
         /// <summary>The failures that are no attempt (TryJump never took the body off the ground): the arbiter's entry steps.</summary>
         internal static bool IsNoAttempt(string reason)
             => reason == "jumpEntryNotAcquired" || reason == "jumpTakeoffMissed" || reason == "jumpCannotSprint" || reason == "jumpBodyBusy" ||
