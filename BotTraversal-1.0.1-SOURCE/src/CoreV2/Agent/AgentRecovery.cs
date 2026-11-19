@@ -324,6 +324,16 @@ namespace BotTraversal.CoreV2.Agent
             return pre;
         }
 
+        /// <summary>
+        /// RC173e: a Drop landed under the settle window stands on the floor further down - where a later step of the player's
+        /// chain ended (a trail step), or on the plain NavMesh within the landing corridor (DropPolicy.LowerLandingAccepted).
+        /// </summary>
+        private bool LowerLandingOk(Vector3 body, float lateral, float length)
+        {
+            bool chainEnd = global::BotTraversal.CoreV2.Follow.TrailEdges.IsTrail(EdgeId) && global::BotTraversal.CoreV2.Follow.TrailHost.LandedAhead(Bot, EdgeId, body);
+            return DropPolicy.LowerLandingAccepted(chainEnd, chainEnd || OnPlainNavMesh(body, 0.35f, 0.4f), settle.y - body.y, lateral, length);
+        }
+
         private static bool OnPlainNavMesh(Vector3 p, float radius, float maxDy)
         {
             try { return NavMesh.SamplePosition(p, out NavMeshHit hit, radius, PlainAreas) && Mathf.Abs(hit.position.y - p.y) <= maxDy; }

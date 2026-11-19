@@ -351,6 +351,44 @@ namespace BotTraversal.CoreV2.Follow
             return head;
         }
 
+        internal const float ChainLandMetres = 1.5f, ChainLandVertical = 1.0f;
+
+        /// <summary>
+        /// RC173e: the latest later step of the same demonstrated chain (same chain id, ending after the crossed one, at most 4
+        /// steps on) whose end the body already stands at (within 1.5 m, 1 m height), or -1. Raid 20261119-111236 (the bridge):
+        /// the followers fell past DropDown #94's ledge to where the player's second DropDown ended; the trail then sent them
+        /// back up to the WalkThrough's entry in between (3334 - 3341 s, walls head-on, one teleport).
+        /// </summary>
+        internal static int ChainLandedAt(IList<TrailEpisode> episodes, int crossedIndex, V3 body)
+        {
+            if (episodes == null || crossedIndex < 0 || crossedIndex >= episodes.Count || !Finite(body.X) || !Finite(body.Y) || !Finite(body.Z)) return -1;
+            TrailEpisode c = episodes[crossedIndex];
+            if (c == null || c.ChainId <= 0) return -1;
+            int best = -1;
+            for (int j = 0; j < episodes.Count; j++)
+            {
+                TrailEpisode e = episodes[j];
+                if (j == crossedIndex || e == null || e.ChainId != c.ChainId || e.EndSeq <= c.EndSeq) continue;
+                if (StepsBetween(episodes, c, e) > ChainHeadMaxSteps) continue;
+                bool atEnd = AtEnd(e.RawEnd, body) || (e.HasSettledEnd && AtEnd(e.Exit, body));
+                if (!atEnd) continue;
+                if (best < 0 || e.EndSeq > episodes[best].EndSeq) best = j;
+            }
+            return best;
+        }
+
+        private static bool AtEnd(V3 end, V3 body)
+            => Finite(end.X) && Finite(end.Y) && Finite(end.Z) && Planar(end, body) <= ChainLandMetres && Math.Abs(end.Y - body.Y) <= ChainLandVertical;
+
+        /// <summary>How many steps of the chain end after <paramref name="from"/> and no later than <paramref name="to"/>.</summary>
+        private static int StepsBetween(IList<TrailEpisode> episodes, TrailEpisode from, TrailEpisode to)
+        {
+            int n = 0;
+            foreach (TrailEpisode e in episodes)
+                if (e != null && e.ChainId == from.ChainId && e.EndSeq > from.EndSeq && e.EndSeq <= to.EndSeq) n++;
+            return n;
+        }
+
         /// <summary>A follower at its walk target (within 1.5 m, 1 m height) waits there; it is not stuck.</summary>
         /// <summary>RC172b2: within the stop distance of the leader (no plain-path check needed there).</summary>
         internal static bool NearLeader(float planar, float dy) => Finite(planar) && Finite(dy) && planar <= StopNearLeaderMetres && Math.Abs(dy) <= StopNearLeaderVertical;

@@ -44,6 +44,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int LandingsUnsteady;                          // RC170f: landing window ran out on rubble, settled from there
         internal static int LandingsUngrounded;                        // RC172c3
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
+        internal static int DropsLandedBelow;   // RC173e: Drop crossings that ended on the floor below the settle point
         internal static int WaitsInPlace, LaneResumes, PostureRegates, StagingUnreachable, PlannedNearAdmissions, RunInApproaches;   // RC172b3
         internal static int ApproachesFacingLink;   // RC172c2
         internal static int ApproachSprintReleases;   // RC172c4: an Approach / wait-spot walk that turned sprint off
@@ -483,6 +484,7 @@ namespace BotTraversal.CoreV2.Agent
             OrbitRouteTakeovers = 0;   // RC173b
             LookGuard.ResetRaid();     // RC173c
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
+            DropsLandedBelow = 0;   // RC173e
             Partials = DropsCrossed = Alternates = Teleports = Unreachable = Queued = WaitStops = LinesCleared = QueuePathChanged = LookBacks = DoorOpens = DoorLocked = DoorTimeouts = 0;
             WaitsInPlace = LaneResumes = PostureRegates = StagingUnreachable = PlannedNearAdmissions = RunInApproaches = 0;   // RC172b3
             ApproachesFacingLink = 0;   // RC172c2
@@ -533,7 +535,7 @@ namespace BotTraversal.CoreV2.Agent
                 lookBacks = LookBacks,   // RC169c
                 doors = new { opens = DoorOpens, locked = DoorLocked, timeouts = DoorTimeouts, keptOpen = DoorLinkIndex.Stamps, closingWaits = DoorClosingWaits, faced = DoorFaced, faceTimeouts = DoorFaceTimeouts, interactStates = DoorInteractStates, linkFallbacks = DoorLinkIndex.LineFallbacks, stillWaits = DoorStillWaits, moverPauses = DoorMoverPauses, handsWaits = DoorHandsWaits, handRearms = DoorHandRearms, sprintKeptOff = DoorSprintKeptOff, handForces = DoorHandForces, handForceFaults = DoorHandForceFaults },   // RC170e, RC170h, RC170i, RC170j
                 hygiene = global::BotTraversal.CoreV2.Host.CoreV2Host.HygieneSummary(), ledgerForcedSkipped = LedgerForcedSkipped,   // RC170e
-                drops = DropsCrossed, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
+                drops = DropsCrossed, dropsLandedBelow = DropsLandedBelow, vaults = VaultsCrossed, climbs = ClimbsCrossed, vaultNoState = VaultNoState, vaultEntryFailures = VaultEntryFailures, vaultInjections = MotionDriver.Injections, vaultInjectionFaults = MotionDriver.InjectionFaults, sprintReleases = MotionDriver.SprintReleases, walkPrecisionReleases = WalkPrecisionReleases,   // RC170
                 jumps = new { crossed = JumpsCrossed, takeoffs = JumpTakeoffs, entryFailures = JumpEntryFailures, noState = JumpNoState, fellShort = JumpFellShort, calls = MotionDriver.JumpCalls, refusals = MotionDriver.JumpRefusals, sprintRequests = MotionDriver.SprintRequests },   // RC171
                 takeoversDeferredBlocked = TakeoversDeferredBlocked, climbDismounts = ClimbDismounts, landingsUnsteady = LandingsUnsteady, landingsUngrounded = LandingsUngrounded, vaultFollowGrants = PortalAdmission.VaultFollowGrants, bodyTurns = MotionDriver.BodyTurns, bodyTurnDegrees = Math.Round(MotionDriver.BodyTurnDegrees, 0),   // RC170c
                 orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),   // RC170c
@@ -659,6 +661,7 @@ namespace BotTraversal.CoreV2.Agent
         private string trigger;
         private readonly WalkExecutor exec = new WalkExecutor();
         private readonly DropExecutor drop = new DropExecutor();      // RC169
+        private Func<Vector3, float, float, bool> lowerLanding;      // RC173e: cached LowerLandingOk
         private readonly VaultClimbExecutor vault = new VaultClimbExecutor();   // RC170
         private MotionLease lease;
         private bool detourAfterApproach;
@@ -803,7 +806,7 @@ namespace BotTraversal.CoreV2.Agent
                     bool doorHolding = false;
                     if (edgeClass == EdgeClass.Drop)
                     {
-                        status = drop.Tick(player, now, blockedNow, out dir);
+                        status = drop.Tick(player, now, blockedNow, lowerLanding ?? (lowerLanding = LowerLandingOk), out dir);   // RC173e
                         input.ExecutorFailure = drop.FailureReason;
                     }
                     else if (edgeClass == EdgeClass.VaultClimb)
@@ -1220,6 +1223,7 @@ namespace BotTraversal.CoreV2.Agent
             if (partial) AgentHost.Partials++; else AgentHost.Crossed++;
             if (!partial && General) GeneralBots.AgentsCrossed++;   // RC173b
             if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
+            if (!partial && edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
             if (!partial && edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }   // RC170
             if (!partial && edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;   // RC171
             if (!partial && postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }   // RC171h
@@ -1239,6 +1243,7 @@ namespace BotTraversal.CoreV2.Agent
                 jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,                                     // RC171
                 posture = PostureTrace(),                                                                    // RC171h
                 drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2) } : null,
+                landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,                              // RC173e
                 ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(),
                 relink = new { ok = relinked, gap = Math.Round(relinkGap, 2) }

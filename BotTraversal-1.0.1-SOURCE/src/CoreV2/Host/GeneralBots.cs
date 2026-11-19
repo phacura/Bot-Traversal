@@ -17,10 +17,30 @@ namespace BotTraversal.CoreV2.Host
     /// </summary>
     internal static class GeneralBotPolicy
     {
-        /// <summary>Only bots this close to the player get an agent (the far ones are not seen, and cost nothing).</summary>
-        internal const float MaxDistanceMetres = 150f;
-        /// <summary>At most this many general agents at once, the nearest first.</summary>
-        internal const int MaxBots = 16;
+        /// <summary>
+        /// RC173e (the user: "does it have to be 150 m? I want the mod to work on the whole map"): F12 "07c" range in metres,
+        /// 0 = the whole map (default). RC173 - RC173d had a fixed 150 m: on Customs 11 - 19 of 15 - 23 AI bots were "far".
+        /// </summary>
+        internal const float DefaultRangeMetres = 0f, MaxRangeSettingMetres = 2000f;
+        /// <summary>RC173 - RC173d fixed range (the F12 07c value that restores it).</summary>
+        internal const float LegacyRangeMetres = 150f;
+        /// <summary>RC173e: F12 "07d" - at most this many general agents at once, the nearest first (was a fixed 16).</summary>
+        internal const int DefaultMaxBots = 40, MinMaxBots = 8, MaxMaxBots = 64;
+        internal const int LegacyMaxBots = 16;
+
+        /// <summary>RC173e: within the F12 range (0 or less: the whole map); a distance that is not a number never is.</summary>
+        internal static bool InRange(float distance, float rangeMetres)
+            => !float.IsNaN(distance) && !float.IsInfinity(distance) && (float.IsNaN(rangeMetres) || rangeMetres <= 0f || distance <= rangeMetres);
+
+        /// <summary>
+        /// RC173e: the physical leak scan (CoreV2Host) watches at least 150 m around the player, and every general bot that may
+        /// see a link: the F12 range under AllNonPit (0: the whole map, +inf).
+        /// </summary>
+        internal static float LeakScanRange(bool allNonPit, float rangeMetres)
+            => !allNonPit ? LegacyRangeMetres : (float.IsNaN(rangeMetres) || rangeMetres <= 0f) ? float.PositiveInfinity : Math.Max(LegacyRangeMetres, rangeMetres);
+
+        /// <summary>RC173e: the F12 limit, kept within 8 - 64 agents.</summary>
+        internal static int BotLimit(int configured) => Math.Max(MinMaxBots, Math.Min(MaxMaxBots, configured));
         internal const float RefreshSeconds = 1f;
         /// <summary>A general bot's leak hides the links from that bot (only) for this long; the raid's links stay on.</summary>
         internal const float LeakCoolSeconds = 60f;
@@ -29,15 +49,15 @@ namespace BotTraversal.CoreV2.Host
         /// <summary>An idle general agent scans its bot's route this often (a busy one ticks every frame).</summary>
         internal const float IdleTickSeconds = 0.1f;
 
-        /// <summary>A bot that may get a general agent (before the nearest-<see cref="MaxBots"/> cut).</summary>
-        internal static bool Candidate(bool alive, bool active, bool pitFollower, bool testBot, bool infected, bool dormant, float distance)
-            => Rejection(alive, active, pitFollower, testBot, infected, dormant, distance) == null;
+        /// <summary>A bot that may get a general agent (before the nearest-<see cref="BotLimit"/> cut).</summary>
+        internal static bool Candidate(bool alive, bool active, bool pitFollower, bool testBot, bool infected, bool dormant, float distance, float rangeMetres)
+            => Rejection(alive, active, pitFollower, testBot, infected, dormant, distance, rangeMetres) == null;
 
         /// <summary>
         /// RC173c: why a bot is not a candidate (null: it is one). Raid 20261118-214712: no general bot was eligible for 8 of
         /// 16 minutes and the log could not say why - the reasons are counted in v2.general.summary now.
         /// </summary>
-        internal static string Rejection(bool alive, bool active, bool pitFollower, bool testBot, bool infected, bool dormant, float distance)
+        internal static string Rejection(bool alive, bool active, bool pitFollower, bool testBot, bool infected, bool dormant, float distance, float rangeMetres)
         {
             if (!alive) return "dead";
             if (pitFollower) return "pitFollower";
@@ -45,7 +65,7 @@ namespace BotTraversal.CoreV2.Host
             if (infected) return "infected";
             if (!active) return "inactive";
             if (dormant) return "dormant";
-            if (float.IsNaN(distance) || distance > MaxDistanceMetres) return "far";
+            if (!InRange(distance, rangeMetres)) return "far";   // RC173e: the F12 range, the whole map by default
             return null;
         }
 
@@ -80,8 +100,8 @@ namespace BotTraversal.CoreV2.Host
     }
 
     /// <summary>
-    /// RC173: the general bots (F12 "07 Core v2 Scope" = AllNonPit). Once a second the nearest <see cref="GeneralBotPolicy.MaxBots"/>
-    /// eligible bots within <see cref="GeneralBotPolicy.MaxDistanceMetres"/> get a Core v2 agent. The links are visible only in a
+    /// RC173: the general bots (F12 "07 Core v2 Scope" = AllNonPit). Once a second the nearest eligible bots get a Core v2 agent
+    /// (RC173e: F12 07c range, the whole map by default; 07d limit, 40 by default). The links are visible only in a
     /// general bot's own GoToPoint (PitOwnPathScope, the same scope as a PIT follower's own moves), so any brain that walks the bot
     /// through BotMover (EFT's layers, QuestingBots, LootingBots, ORBIT's native mover) plans over the links; SAIN's and ORBIT's own
     /// movement keep the plain NavMesh. The agent then finds the link on the mover's route and crosses it as for a test bot.
@@ -112,6 +132,11 @@ namespace BotTraversal.CoreV2.Host
         /// <summary>F12 "07b": general bots in a fight may plan over the links too (default off).</summary>
         internal static bool CombatLinks => BotTraversalPlugin.GeneralCombatLinks != null && BotTraversalPlugin.GeneralCombatLinks.Value;
 
+        /// <summary>RC173e: F12 "07c" range in metres (0 = the whole map).</summary>
+        internal static float RangeMetres => BotTraversalPlugin.GeneralRange != null ? BotTraversalPlugin.GeneralRange.Value : GeneralBotPolicy.DefaultRangeMetres;
+        /// <summary>RC173e: F12 "07d" agent limit.</summary>
+        internal static int BotLimit => GeneralBotPolicy.BotLimit(BotTraversalPlugin.GeneralMaxBots != null ? BotTraversalPlugin.GeneralMaxBots.Value : GeneralBotPolicy.DefaultMaxBots);
+
         internal static void Tick(GameWorld world)
         {
             if (!On)
@@ -137,6 +162,8 @@ namespace BotTraversal.CoreV2.Host
             Player main = world?.MainPlayer;
             if (main == null || world.AllAlivePlayersList == null) return;
             Vector3 me = main.Position;
+            float range = RangeMetres;   // RC173e
+            int limit = BotLimit;
             foreach (Player p in world.AllAlivePlayersList)
             {
                 if (p == null || !p.IsAI) continue;
@@ -147,19 +174,19 @@ namespace BotTraversal.CoreV2.Host
                 float d = Vector3.Distance(me, b.Position);
                 LastAi++;
                 string why = GeneralBotPolicy.Rejection(alive, b.BotState == EBotState.Active, Core.BossPlayers.IsPitFollower(b), TestBotRoster.IsTest(b),
-                                                        infected, MoverAdapters.IsDormant(b), d);
+                                                        infected, MoverAdapters.IsDormant(b), d, range);
                 if (why != null) { LastRejected.TryGetValue(why, out int n); LastRejected[why] = n + 1; continue; }   // RC173c
                 Scratch.Add(new KeyValuePair<float, BotOwner>(d, b));
             }
             Scratch.Sort((x, y) => x.Key.CompareTo(y.Key));
-            for (int i = 0; i < Scratch.Count && i < GeneralBotPolicy.MaxBots; i++)
+            for (int i = 0; i < Scratch.Count && i < limit; i++)
             {
                 BotOwner b = Scratch[i].Value;
                 Bots.Add(b);
                 Eligible.Add(b.ProfileId);
                 Seen.Add(b.ProfileId);
             }
-            LastCut = Math.Max(0, Scratch.Count - GeneralBotPolicy.MaxBots);   // RC173c: candidates beyond the nearest 16
+            LastCut = Math.Max(0, Scratch.Count - limit);   // RC173c: candidates beyond the nearest (RC173e: the F12 07d limit)
             Scratch.Clear();
             LastPicked = Bots.Count;
             if (Bots.Count > Peak) Peak = Bots.Count;
@@ -233,8 +260,8 @@ namespace BotTraversal.CoreV2.Host
 
         internal static object Summary() => new
         {
-            on = On, eligible = Eligible.Count, peak = Peak, seen = Seen.Count, maxBots = GeneralBotPolicy.MaxBots,
-            maxDistance = GeneralBotPolicy.MaxDistanceMetres, combatLinks = CombatLinks, driversReady = MoverAdapters.DriversReady,
+            on = On, eligible = Eligible.Count, peak = Peak, seen = Seen.Count, maxBots = BotLimit,
+            maxDistance = RangeMetres, wholeMap = RangeMetres <= 0f, combatLinks = CombatLinks, driversReady = MoverAdapters.DriversReady,
             ownPathScopes = PathScopes, leaks = Leaks, stranded = Stranded, quarantined = Quarantined.Count,
             quarantineRefusals = QuarantineRefusals, idleTicksSkipped = IdleTicksSkipped,
             takeovers = Takeovers, started = AgentsStarted, crossed = AgentsCrossed, failed = AgentsFailed   // RC173b

@@ -1,4 +1,5 @@
 #nullable disable
+using System;
 using EFT;
 using UnityEngine;
 
@@ -20,6 +21,8 @@ namespace BotTraversal.CoreV2.Agent
         internal bool Descended, Airborne;
         internal string FailureReason;
         internal float AirborneSeconds;
+        /// <summary>RC173e: "lowerFloor" when the crossing ended on the floor below the settle point, else null.</summary>
+        internal string Completion;
 
         internal float Length => length;
         internal float Fraction => length > 1e-3f ? Mathf.Clamp01(Along / length) : 1f;
@@ -33,9 +36,11 @@ namespace BotTraversal.CoreV2.Agent
             Phase = DropPhase.WalkOff;
             Descended = Airborne = false;
             Fall = 0f; AirborneSeconds = 0f;
+            Completion = null;
         }
 
-        internal ExecutorStatus Tick(Player player, float now, bool blockedByBody, out Vector3 direction)
+        /// <param name="lowerLanding">RC173e: asked only while grounded under the settle window - the body stands on the floor further down.</param>
+        internal ExecutorStatus Tick(Player player, float now, bool blockedByBody, Func<Vector3, float, float, bool> lowerLanding, out Vector3 direction)
         {
             direction = Vector3.zero;
             Vector3 pos = player.Position;
@@ -46,14 +51,15 @@ namespace BotTraversal.CoreV2.Agent
             {
                 Now = now, Along = along, Lateral = lateral, Length = length,
                 BodyY = pos.y, StagingY = start.y, SettleY = end.y,
-                Grounded = grounded, VerticalSpeed = player.Velocity.y, BlockedByBody = blockedByBody
+                Grounded = grounded, VerticalSpeed = player.Velocity.y, BlockedByBody = blockedByBody,
+                LowerLanding = grounded && lowerLanding != null && DropPolicy.BelowSettle(pos.y, end.y) && lowerLanding(pos, lateral, length)   // RC173e
             };
             DropPolicy.Result r = DropPolicy.Step(ref state, input);
             Phase = r.Phase; Descended = r.Descended; Airborne = !grounded;
             Fall = start.y - state.LowestY;
             if (state.AirborneSince >= 0f) AirborneSeconds = now - state.AirborneSince;
             if (r.Status == ExecutorStatus.Failed) { FailureReason = r.Failure; return r.Status; }
-            if (r.Status == ExecutorStatus.Completed) return r.Status;
+            if (r.Status == ExecutorStatus.Completed) { if (r.LandedBelow) Completion = "lowerFloor"; return r.Status; }
 
             Vector3 axis = length > 1e-3f ? new Vector3((end.x - start.x) / length, 0f, (end.z - start.z) / length) : Vector3.zero;
             if (!grounded && axis.sqrMagnitude > 0f) { direction = axis; return ExecutorStatus.Running; }

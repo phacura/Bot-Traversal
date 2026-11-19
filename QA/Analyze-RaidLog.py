@@ -273,6 +273,7 @@ def analyze(parts, source):
     rc173b_section(events, w, out)  # RC173b: ORBIT's own routes over the links, v2.general.summary, crouch for general bots
     rc173c_section(events, w, out)  # RC173c: look guard for held general bots, why bots were not general bots
     rc173d_section(events, w, out)  # RC173d: walked ramps over 3 m, patrol-status stops, follower sprint speed
+    rc173e_section(events, w, out)  # RC173e: drops landing on the floor below, chain steps landed past, general bots on the whole map
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2681,6 +2682,51 @@ def rc173d_section(events, w, out):
     out['rc173d'] = {'ramps': len(ramps), 'rampsPublished': sum(1 for r in ramps if r[3]), 'spanRefused': len(span_refused),
                      'patrolStopsRefused': (ps or {}).get('refused'), 'patrolBrakes': len(patrol_brakes), 'brakes': len(brakes),
                      'sprintMedian': round(sprint[len(sprint) // 2], 2) if sprint else None}
+    w('')
+
+def rc173e_section(events, w, out):
+    """RC173e: raid 20261119-111236 (Customs, the bridge) - the followers fell past DropDown #94's ledge to where the player's
+    chain ended: landingInvalid, one teleported back to the top, both later sent back up to the WalkThrough's entry. A Drop
+    landing below the settle window now counts on the chain's end or the NavMesh below, and the trail skips the chain steps the
+    body already stands past. The general bots use F12 07c / 07d (default: the whole map, 40 bots) instead of 150 m / 16.
+    Acceptance: lowerFloor landings, no Drop landingInvalid / teleport below the settle point, landedAhead, no lane back up."""
+    drop_ids = set()
+    for e in events:
+        pl = e.get('payload') or {}
+        if e.get('eventType') in ('v2.agent.crossing', 'v2.agent.result', 'v2.agent.failure') and pl.get('cls') == 'Drop':
+            drop_ids.add((nick(e), pl.get('edgeId')))
+    lower = [e for e in events if e.get('eventType') == 'v2.agent.result' and (e.get('payload') or {}).get('landing') == 'lowerFloor']
+    invalid = [e for e in events if e.get('eventType') == 'v2.agent.failure' and (e.get('payload') or {}).get('cls') == 'Drop'
+               and (e.get('payload') or {}).get('reason') == 'landingInvalid']
+    drop_tp = [e for e in events if e.get('eventType') == 'v2.agent.teleport' and (nick(e), (e.get('payload') or {}).get('edgeId')) in drop_ids]
+    landed = [e for e in events if e.get('eventType') == 'v2.trail.landedAhead']
+    lane_up = [e for e in events if e.get('eventType') == 'v2.trail.chain' and (e.get('payload') or {}).get('step') == 'laneBack'
+               and ((e.get('payload') or {}).get('nextDy') or 0) > 1.5]
+    gen = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.general.summary'), None)
+    if not lower and not invalid and not drop_tp and not landed and not lane_up and gen is None:
+        return
+    w('')
+    w('## RC173e Drops onto the floor below, chain steps landed past, general bots on the whole map')
+    w('- Drop crossings that landed on the floor below the settle point (lowerFloor): %d' % len(lower))
+    w('- Drop landingInvalid: %d, teleports on a Drop: %d (raid 20261119-111236: 2 and 1)' % (len(invalid), len(drop_tp)))
+    for e in (invalid + drop_tp)[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s %s #%s %s body %s' % (e.get('raidTime') or 0, nick(e), e.get('eventType'), pl.get('edgeId'), pl.get('reason') or '', pl.get('body') or pl.get('to')))
+    w('- Chain steps the body landed past (v2.trail.landedAhead): %d' % len(landed))
+    for e in landed[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s after episode %s -> episode %s (%s #%s), cursor %s -> %s' % (e.get('raidTime') or 0, nick(e), pl.get('after'), pl.get('episode'),
+                                                                                  pl.get('kind'), pl.get('legacyEdge'), pl.get('cursorFrom'), pl.get('cursorTo')))
+    w('- Lanes back toward an entry more than 1.5 m above the body: %d (target 0; raid 20261119-111236: 2)' % len(lane_up))
+    if gen is not None:
+        g = gen.get('general') or {}
+        c = gen.get('candidates') or {}
+        rej = c.get('rejected') or {}
+        w('- General bots: range %s (whole map %s), limit %s; last refresh AI %s, picked %s, far %s, cut beyond the limit %s; peak %s' % (
+            g.get('maxDistance'), g.get('wholeMap'), g.get('maxBots'), c.get('ai'), c.get('picked'), rej.get('far', 0), c.get('cutBeyondNearest'), g.get('peak')))
+        w('- General agents: links found on a route %s, started %s, crossed %s, failed %s' % (g.get('takeovers'), g.get('started'), g.get('crossed'), g.get('failed')))
+    out['rc173e'] = {'lowerFloor': len(lower), 'dropLandingInvalid': len(invalid), 'dropTeleports': len(drop_tp), 'landedAhead': len(landed),
+                     'laneUp': len(lane_up), 'generalWholeMap': ((gen or {}).get('general') or {}).get('wholeMap')}
     w('')
 
 def _bot_id(e):

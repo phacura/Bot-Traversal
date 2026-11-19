@@ -30,7 +30,7 @@ namespace BotTraversal.CoreV2.Host
         private const float ShadowInterval = 1.0f;
         private const float ShadowSummaryInterval = 30f;
         private const float PhysicalScanInterval = 0.5f;
-        private const float PhysicalRangeMetres = 150f;
+        private const float PhysicalRangeMetres = 150f;   // RC173e: GeneralBotPolicy.LeakScanRange (this outside AllNonPit)
 
         private static Phase phase = Phase.Idle;
         private static string map;
@@ -315,7 +315,7 @@ namespace BotTraversal.CoreV2.Host
                 gateMask = NavQueryObserver.BtAreaMask,
                 mode = CoreSelector.Scope == CoreScope.Off ? "observation" : CoreSelector.Scope == CoreScope.AllNonPit ? "allNonPit" : "testBotsWalk", // RC168; RC173 allNonPit
                 visibleToBots = CoreSelector.Scope == CoreScope.Off ? "none" : CoreSelector.Scope == CoreScope.AllNonPit
-                    ? "F12 test bots, Core v2 PIT followers and the nearest 16 general bots within 150 m (their own BotMover moves)"
+                    ? "F12 test bots, Core v2 PIT followers and the nearest " + GeneralBots.BotLimit + " general bots " + (GeneralBots.RangeMetres <= 0f ? "on the whole map" : "within " + GeneralBots.RangeMetres + " m") + " (their own BotMover moves)"
                     : "F12 test bots (Walk, Drop and Vault/Climb links, in BT's own queries for them)"
             });
             ReportEdges();   // RC169d
@@ -408,6 +408,7 @@ namespace BotTraversal.CoreV2.Host
             var players = world.AllAlivePlayersList;
             if (players == null) return;
             Vector3 origin = leader.Position;
+            float range = GeneralBotPolicy.LeakScanRange(GeneralBots.On, GeneralBots.RangeMetres);   // RC173e: as far as the general bots
             for (int i = 0; i < players.Count; i++)
             {
                 Player p = players[i];
@@ -415,7 +416,7 @@ namespace BotTraversal.CoreV2.Host
                 if (bot == null || bot.IsDead) continue;
                 if (BossPlayers.IsFollower(bot)) continue; // the legacy core executes its followers' traversals (RC172b: Core v2's are checked)
                 Vector3 pos = p.Position;
-                if ((pos - origin).sqrMagnitude > PhysicalRangeMetres * PhysicalRangeMetres) continue;
+                if (!float.IsPositiveInfinity(range) && (pos - origin).sqrMagnitude > range * range) continue;   // RC173e (was PhysicalRangeMetres)
                 int key = p.Id;
                 if (PhysicalTracks.TryGetValue(key, out var track))
                 {

@@ -92,6 +92,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             AgentHost.Crossed++;
             if (edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
+            if (edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
             if (edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }
             if (edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;
             if (postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }
@@ -103,6 +104,7 @@ namespace BotTraversal.CoreV2.Agent
                 chained = step, chainGap = Math.Round(gap, 3), temporary = TrailEdges.IsTrail(EdgeId),
                 completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : edgeClass == EdgeClass.Jump ? jump.Completion : exec.Completion,
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null, jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null, posture = PostureTrace(),
+                landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,   // RC173e
                 ladder = FailureArbiter.StepsOf(Id), body = Body(), navMesh = Gap()
             });
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "crossed");

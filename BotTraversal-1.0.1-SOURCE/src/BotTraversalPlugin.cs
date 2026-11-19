@@ -26,6 +26,8 @@ namespace BotTraversal
         internal static ConfigEntry<bool> PrivateNavMeshLinks;
         internal static ConfigEntry<global::BotTraversal.CoreV2.Host.CoreScope> CoreV2Scope;
         internal static ConfigEntry<bool> GeneralCombatLinks;   // RC173
+        internal static ConfigEntry<float> GeneralRange;        // RC173e
+        internal static ConfigEntry<int> GeneralMaxBots;        // RC173e
         internal static ConfigEntry<global::BotTraversal.CoreV2.Host.PitFollowerCore> PitFollowersCore;   // RC172b
         internal static readonly global::BotTraversal.CoreV2.TestTools.TestToolsOptions TestTools = new global::BotTraversal.CoreV2.TestTools.TestToolsOptions();
         internal static bool LegacyPITCompatibilityEnabled => true;
@@ -42,7 +44,7 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173d-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173e-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -61,9 +63,15 @@ namespace BotTraversal
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
                 F12("Core v2 private NavMesh links (RC166 observation mode): learned traversal edges are published as NavMesh links that no bot can see; BT only measures how follower paths would change and watches for leaks. Turning this off removes every link at once.", "08 Private NavMesh Links", -8));
             CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.TestBotsOnly,
-                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) and, RC170, Vault/Climb links (VaultClimb) - their agent crosses the link, queues when another bot holds it, and hands the bot back. ORBIT-driven bots and all other bots are never affected; PIT followers only through 11 PIT Followers Core (RC172b). RC173 AllNonPit: also every other bot that is not a PIT follower, within 150 m of you, the nearest 16 - its own BotMover moves (EFT, QuestingBots, LootingBots, ORBIT native mover) may plan over the links and its agent crosses them; SAIN / ORBIT movement pauses while BT holds the body; never teleported (a stranded bot is released and that link is avoided by these bots for the raid); not in a fight unless 07b is on. If SAIN or ORBIT is installed and its pause hook is not found, no general bot sees a link.", "07 Core v2 Scope", -7));
+                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) and, RC170, Vault/Climb links (VaultClimb) - their agent crosses the link, queues when another bot holds it, and hands the bot back. ORBIT-driven bots and all other bots are never affected; PIT followers only through 11 PIT Followers Core (RC172b). RC173 AllNonPit: also every other bot that is not a PIT follower, within 07c (RC173e: the whole map by default), the nearest 07d (40 by default) - its own BotMover moves (EFT, QuestingBots, LootingBots, ORBIT native mover) may plan over the links and its agent crosses them; SAIN / ORBIT movement pauses while BT holds the body; never teleported (a stranded bot is released and that link is avoided by these bots for the raid); not in a fight unless 07b is on. If SAIN or ORBIT is installed and its pause hook is not found, no general bot sees a link.", "07 Core v2 Scope", -7));
             GeneralCombatLinks = Config.Bind("Bot Traversal", "07b 一般 Bot 戰鬥中使用 link", false,
                 F12("RC173, with 07 = AllNonPit: general bots in a fight may plan their own moves over the links too. Off (default): a bot with an enemy plans on the plain NavMesh (SAIN combat movement never sees a link either way).", "07b General Bots In Combat", -7));
+            GeneralRange = Config.Bind("Bot Traversal", "07c 一般 Bot 範圍（公尺，0 = 整張地圖）", global::BotTraversal.CoreV2.Host.GeneralBotPolicy.DefaultRangeMetres,
+                new ConfigDescription("RC173e, with 07 = AllNonPit: only general bots within this distance of you get a Core v2 agent. 0 (default) = every bot on the map. RC173 - RC173d used 150.",
+                    new AcceptableValueRange<float>(0f, global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MaxRangeSettingMetres), new ConfigurationManagerAttributes { DispName = "07c General Bots Range", Order = -7 }));
+            GeneralMaxBots = Config.Bind("Bot Traversal", "07d 一般 Bot 同時上限", global::BotTraversal.CoreV2.Host.GeneralBotPolicy.DefaultMaxBots,
+                new ConfigDescription("RC173e, with 07 = AllNonPit: at most this many general bots have a Core v2 agent at once, the nearest first (8 - 64, default 40; RC173 - RC173d used 16).",
+                    new AcceptableValueRange<int>(global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MinMaxBots, global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MaxMaxBots), new ConfigurationManagerAttributes { DispName = "07d General Bots Limit", Order = -7 }));
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));

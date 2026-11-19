@@ -28,6 +28,8 @@ namespace BotTraversal.CoreV2.Agent
         internal const float AboveSettleMetres = 1.0f;
         internal const float WalkOffMinSpeed = 1.0f;              // full walk input: clear the lip
         internal const float MinimumExecuteSeconds = 2.5f;       // architecture 3.1 class minimum
+        /// <summary>RC173e: a landing on the plain NavMesh at most this far below the settle point is a crossing.</summary>
+        internal const float LowerFloorMaxMetres = 5f;
 
         internal struct State
         {
@@ -46,6 +48,8 @@ namespace BotTraversal.CoreV2.Agent
             public bool Grounded;
             public float VerticalSpeed;
             public bool BlockedByBody;
+            /// <summary>RC173e: the body stands on the floor further down (LowerLandingAccepted); asked only below the settle window.</summary>
+            public bool LowerLanding;
         }
 
         internal struct Result
@@ -54,6 +58,8 @@ namespace BotTraversal.CoreV2.Agent
             public DropPhase Phase;
             public string Failure;
             public bool Descended;
+            /// <summary>RC173e: completed on the floor below the settle point.</summary>
+            public bool LandedBelow;
         }
 
         internal static State Begin(float along, float bodyY, float now)
@@ -67,6 +73,25 @@ namespace BotTraversal.CoreV2.Agent
             => stagingY - bodyY >= Math.Max(MinDescentMetres, 0.5f * ExpectedDrop(stagingY, settleY));
 
         internal static float LandingLateral(float length) => Math.Max(LandingMinLateral, LandingSpanScale * length);
+
+        /// <summary>The body is under the settle window (more than 1.5 m below the settle point).</summary>
+        internal static bool BelowSettle(float bodyY, float settleY) => bodyY < settleY - BelowSettleMetres;
+
+        /// <summary>
+        /// RC173e (raid 20261119-111236, Customs, the bridge): the player's DropDown #94 ends on a narrow ledge 0.4 - 0.5 m
+        /// down (y 3.6 - 3.75), then a WalkThrough and a second DropDown take him to the ground (y 0.73 - 0.85). Both followers
+        /// fell past the ledge to that ground - 0.2 - 0.8 m from where the player's chain ended - and the landing was "landingInvalid"
+        /// (3 m under the settle point): Chris was teleported back to the top (3126.7 s) and chased the 56 - 62 m way round; at
+        /// 3332 - 3341 s both were sent back up to the WalkThrough's entry. A landing below the settle window counts when the
+        /// body stands where a later step of the same demonstrated chain ended, or on the plain NavMesh within the landing
+        /// corridor and at most 5 m below the settle point (a lower floor the bot routes on from). Anything else stays invalid.
+        /// </summary>
+        internal static bool LowerLandingAccepted(bool landedOnChainEnd, bool onNavMesh, float belowSettle, float lateral, float length)
+        {
+            if (landedOnChainEnd) return true;
+            if (!onNavMesh || float.IsNaN(belowSettle) || float.IsNaN(lateral) || float.IsNaN(length)) return false;
+            return belowSettle <= LowerFloorMaxMetres && Math.Abs(lateral) <= LandingLateral(length);
+        }
 
         internal static Result Step(ref State s, in Input i)
         {
@@ -94,6 +119,13 @@ namespace BotTraversal.CoreV2.Agent
             if (dropped)
             {
                 r.Phase = DropPhase.Landed;
+                // RC173e: on the floor further down (the chain's end, or the NavMesh below): grounded there is the landing
+                if (i.LowerLanding && BelowSettle(i.BodyY, i.SettleY))
+                {
+                    if (s.LandingStableSince < 0f) s.LandingStableSince = i.Now;
+                    if (i.Now - s.LandingStableSince >= LandingStableSeconds) { r.Status = ExecutorStatus.Completed; r.LandedBelow = true; }
+                    return r;
+                }
                 bool slow = Math.Abs(i.VerticalSpeed) <= LandingMaxVerticalSpeed;
                 if (!slow) { s.LandingStableSince = -1f; return r; }
                 if (s.LandingStableSince < 0f) s.LandingStableSince = i.Now;

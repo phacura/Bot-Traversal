@@ -64,6 +64,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
         internal static int LanePointsDropped;   // RC172c3
         internal static int Futiles, RouteCredits;   // RC172a3
+        internal static int ChainLandings;   // RC173e: crossings that landed where a later step of the chain ended
         internal static readonly List<float> ChainGaps = new List<float>();
         internal static readonly List<float> DemoLags = new List<float>();
 
@@ -304,6 +305,45 @@ namespace BotTraversal.CoreV2.Follow
             });
         }
 
+        /// <summary>
+        /// RC173e: the body landed where a later step of the crossed step's chain ended (TrailPolicy.ChainLandedAt): the steps in
+        /// between are done - the cursor moves past that step, as if the trail had handed them all.
+        /// </summary>
+        private static void SkipLandedSteps(BotOwner bot, Follower f, Vector3 body, float now)
+        {
+            int ci = IndexOf(f.LastCrossedEpisode);
+            int li = TrailPolicy.ChainLandedAt(Episodes, ci, V(body));
+            if (li < 0) return;
+            TrailEpisode e = Episodes[li];
+            int from = f.Cursor;
+            f.Cursor = Math.Max(f.Cursor, e.EndSeq);
+            f.LastCrossedEpisode = e.EpisodeId;
+            ChainLandings++;
+            Runtime.WriteDiagnosticsV2Event("v2.trail.landedAhead", bot, new
+            {
+                after = ci >= 0 ? Episodes[ci].EpisodeId : -1, episode = e.EpisodeId, legacyEdge = e.EdgeId, kind = e.Kind, chainId = e.ChainId,
+                cursorFrom = from, cursorTo = f.Cursor, body = Vec(V(body)), sinceDemo = Math.Round(now - e.At, 2)
+            });
+        }
+
+        /// <summary>
+        /// RC173e: a Drop trail step landed under its settle window where a later step of its chain ended (DropPolicy's lower
+        /// landing): the crossing is done there.
+        /// </summary>
+        internal static bool LandedAhead(BotOwner bot, int edgeId, Vector3 body)
+        {
+            if (!TryActive(bot, edgeId, out Follower f) || f.ActiveEpisode <= 0) return false;
+            Refresh();
+            return TrailPolicy.ChainLandedAt(Episodes, IndexOf(f.ActiveEpisode), V(body)) >= 0;
+        }
+
+        private static int IndexOf(int episodeId)
+        {
+            if (episodeId <= 0) return -1;
+            for (int i = 0; i < Episodes.Count; i++) if (Episodes[i].EpisodeId == episodeId) return i;
+            return -1;
+        }
+
         /// <summary>RC172a3: retire an owed demonstration that is not worth following (the cursor moves past it).</summary>
         private static bool RetireFutile(BotOwner bot, Follower f, int index)
         {
@@ -349,6 +389,7 @@ namespace BotTraversal.CoreV2.Follow
             if (bot?.ProfileId == null || !Followers.TryGetValue(bot.ProfileId, out Follower f)) return null;
             Refresh();
             int leaderSeq = NewestSeq;
+            SkipLandedSteps(bot, f, body, now);   // RC173e: landed past steps of the chain - they are done
             int previousEpisode = f.LastCrossedEpisode;
             int ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);
             while (ni >= 0 && RetireFutile(bot, f, ni)) ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);   // RC172a3
