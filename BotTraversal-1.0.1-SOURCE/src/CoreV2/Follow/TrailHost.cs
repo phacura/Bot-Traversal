@@ -43,6 +43,7 @@ namespace BotTraversal.CoreV2.Follow
             internal int LastEpisode = -1;
             internal int ChainSteps;
             internal int LastCrossedEpisode = -1;
+            internal readonly HashSet<int> HeldCrossed = new HashSet<int>();   // RC173f: held episodes this follower crosses (logged once)
         }
 
         private static readonly Dictionary<string, Follower> Followers = new Dictionary<string, Follower>(StringComparer.Ordinal);
@@ -65,6 +66,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int LanePointsDropped;   // RC172c3
         internal static int Futiles, RouteCredits;   // RC172a3
         internal static int ChainLandings;   // RC173e: crossings that landed where a later step of the chain ended
+        internal static int HeldCrossings, HeldRefusals;   // RC173f: held records crossed (the plain NavMesh does not walk them) / still held
         internal static readonly List<float> ChainGaps = new List<float>();
         internal static readonly List<float> DemoLags = new List<float>();
 
@@ -80,6 +82,7 @@ namespace BotTraversal.CoreV2.Follow
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             LanePointsDropped = 0;   // RC172c3
             Futiles = RouteCredits = 0;
+            HeldCrossings = HeldRefusals = 0;   // RC173f
             ChainGaps.Clear(); DemoLags.Clear();
         }
 
@@ -153,12 +156,12 @@ namespace BotTraversal.CoreV2.Follow
                 trailLength = TrailFrom(body, f.Cursor, leaderSeq, lp);
                 if (!TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength))
                 {
-                    edge = Resolve(bot, f, owed, null, out source, out refused);
+                    edge = Resolve(bot, f, owed, null, plainComplete, plainLength, trailLength, out source, out refused);
                     if (edge == null && headOf >= 0)
                     {
                         // the head cannot be crossed: the owed step itself (staged as before), else chase
                         owed = Episodes[oi]; headOf = -1;
-                        edge = Resolve(bot, f, owed, null, out source, out refused);
+                        edge = Resolve(bot, f, owed, null, plainComplete, plainLength, trailLength, out source, out refused);
                     }
                     // RC172b3 (raid 20261117-202849, 359 s): a DropDown staged on the box top was issued to a follower on the
                     // ground (no plain path up); Tracking waited 13 s, the step was issued again and the watchdog teleported
@@ -399,7 +402,7 @@ namespace BotTraversal.CoreV2.Follow
             float nextPlanar = float.PositiveInfinity, nextDy = 0f;
             if (next != null)
             {
-                edge = Resolve(bot, f, next, body, out source, out refused);
+                edge = Resolve(bot, f, next, body, false, float.NaN, float.NaN, out source, out refused);   // RC173f: a held step measures its own plain path
                 if (edge != null) { Vector3 entry = PrivateLinkPublisher.U(edge.Entry); nextPlanar = Planar(body, entry); nextDy = entry.y - body.y; }
             }
             ChainStep s = TrailPolicy.AfterCrossing(bodyOnNavMesh, edge != null, nextPlanar, nextDy);
@@ -449,11 +452,12 @@ namespace BotTraversal.CoreV2.Follow
         /// edge (built once per demonstration). Null when it cannot be crossed (reason in <paramref name="refused"/>).
         /// <paramref name="chainFrom"/>: the step continues a chain from the body there (its staging point is the body).
         /// </summary>
-        private static TraversalEdge Resolve(BotOwner bot, Follower f, TrailEpisode ep, Vector3? chainFrom, out string source, out string refused)
+        private static TraversalEdge Resolve(BotOwner bot, Follower f, TrailEpisode ep, Vector3? chainFrom,
+                                             bool plainComplete, float plainLength, float trailLength, out string source, out string refused)
         {
             source = null; refused = null;
             if (f.Failures.TryGetValue(ep.EpisodeId, out int failures) && failures >= TrailPolicy.MaxFailuresPerEpisode) { refused = "failedTwice"; return null; }
-            if (Runtime.LeaderEpisodeHeld(ep.EdgeId)) { refused = "learningAuditHeld"; return null; }
+            if (Runtime.LeaderEpisodeHeld(ep.EdgeId) && !HeldCrossable(bot, f, ep, chainFrom, plainComplete, plainLength, trailLength)) { refused = "learningAuditHeld"; return null; }
             EdgeKind kind = LegacyLearningImporter.ParseKind(ep.Kind);
             if (kind == EdgeKind.Unknown) { refused = "unknownKind"; return null; }
             EdgeClass cls = PublishPolicy.ClassOf(kind);
@@ -492,6 +496,31 @@ namespace BotTraversal.CoreV2.Follow
                 vault = e.Vault != null, jump = e.Jump != null, staging = Vec(e.StagingIn), settle = Vec(e.SettleOut), entry = Vec(e.Entry), exit = Vec(e.Exit)
             });
             return e;
+        }
+
+        /// <summary>
+        /// RC173f: a held record is crossed where the plain NavMesh does not walk it (TrailPolicy.HoldRefuses). An owed step
+        /// already measured the plain path to the player; a chain step measures the body to the step's exit (held steps only).
+        /// </summary>
+        private static bool HeldCrossable(BotOwner bot, Follower f, TrailEpisode ep, Vector3? chainFrom, bool plainComplete, float plainLength, float trailLength)
+        {
+            if (chainFrom.HasValue)
+            {
+                Vector3 exit = PrivateLinkPublisher.U(TrailEdges.End(ep.HasSettledEnd, ep.Exit, ep.RawEnd));
+                Plain(chainFrom.Value, exit, out plainComplete, out plainLength);
+                trailLength = TrailFrom(chainFrom.Value, f.Cursor, ep.EndSeq, exit);
+            }
+            if (TrailPolicy.HoldRefuses(true, plainComplete, plainLength, trailLength)) { HeldRefusals++; return false; }
+            if (f.HeldCrossed.Add(ep.EpisodeId))
+            {
+                HeldCrossings++;
+                Runtime.WriteDiagnosticsV2Event("v2.trail.heldCrossed", bot, new
+                {
+                    episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, chain = chainFrom.HasValue,
+                    plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) }
+                });
+            }
+            return true;
         }
 
         private static void Refuse(BotOwner bot, TrailEpisode ep, string reason, bool record)
@@ -639,6 +668,7 @@ namespace BotTraversal.CoreV2.Follow
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, lanePointsDropped = LanePointsDropped, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3
+                held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f
                 demoLagMedian = Math.Round(Median(DemoLags), 2), demoLagSamples = DemoLags.Count
             });
         }

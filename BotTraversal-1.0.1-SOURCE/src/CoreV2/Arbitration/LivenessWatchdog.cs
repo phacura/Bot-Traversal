@@ -75,9 +75,17 @@ namespace BotTraversal.CoreV2.Arbitration
             var sample = new LivenessPolicy.Sample(now, botPos.x, botPos.z, dirX, dirZ, hasDir);
             bool v2 = global::BotTraversal.CoreV2.Host.FollowerOwnership.IsV2(bot);   // RC172b: Core v2's PIT follower
             Vector3 missionTarget;
-            if ((v2 ? PitTrailDriver.TryGetLivenessTarget(bot, out missionTarget) : Runtime.TryGetLivenessMissionTarget(bot, out missionTarget)) &&
-                LivenessPolicy.TryDirection(botPos.x, botPos.z, missionTarget.x, missionTarget.z, out float m2x, out float m2z))
-                sample = sample.WithSecond(m2x, m2z, true);
+            float m2x = 0f, m2z = 0f;
+            bool mission = (v2 ? PitTrailDriver.TryGetLivenessTarget(bot, out missionTarget) : Runtime.TryGetLivenessMissionTarget(bot, out missionTarget)) &&
+                LivenessPolicy.TryDirection(botPos.x, botPos.z, missionTarget.x, missionTarget.z, out m2x, out m2z);
+            bool plainDirection = false;
+            if (mission) sample = sample.WithSecond(m2x, m2z, true);
+            else if (TryGetPlainDirection(botPos, leaderPos, out float p2x, out float p2z, out bool plainComplete) &&
+                     LivenessPolicy.PlainDirectionCounts(false, plainComplete))
+            {
+                sample = sample.WithSecond(p2x, p2z, true);   // RC173f: walking the plain NavMesh (PIT's follow, the chase) is progress too
+                plainDirection = true;
+            }
             Append(track, sample);
             track.LastPathStatus = pathStatus;
 
@@ -137,6 +145,7 @@ namespace BotTraversal.CoreV2.Arbitration
                 leaderDistance,
                 leaderSpeed,
                 pathStatus,
+                plainDirection,   // RC173f: the plain NavMesh path also counted as a direction
                 exemption = exemption.ToString(),
                 exemptionDetail = why,
                 action,
@@ -177,6 +186,28 @@ namespace BotTraversal.CoreV2.Arbitration
             }
             // No usable path: the bot should still be closing the straight-line distance.
             return LivenessPolicy.TryDirection(botPos.x, botPos.z, leaderPos.x, leaderPos.z, out dx, out dz);
+        }
+
+        private static int PlainAreas => NavMesh.AllAreas & ~global::BotTraversal.CoreV2.Topology.LinkRules.AllAreasMask;
+
+        /// <summary>RC173f: the direction of the plain NavMesh path (BT's link areas excluded) to the player; complete or not.</summary>
+        private static bool TryGetPlainDirection(Vector3 botPos, Vector3 leaderPos, out float dx, out float dz, out bool complete)
+        {
+            dx = dz = 0f; complete = false;
+            int mask = PlainAreas;
+            if (!NavMesh.SamplePosition(botPos, out NavMeshHit start, 1.5f, mask) || !NavMesh.SamplePosition(leaderPos, out NavMeshHit end, 2.5f, mask) ||
+                !NavMesh.CalculatePath(start.position, end.position, mask, Path))
+                return false;
+            complete = Path.status == NavMeshPathStatus.PathComplete;
+            Vector3[] corners = Path.corners;
+            if (corners == null) return false;
+            for (int i = 1; i < corners.Length; i++)
+            {
+                if (LivenessPolicy.TryDirection(botPos.x, botPos.z, corners[i].x, corners[i].z, out dx, out dz) &&
+                    Mathf.Sqrt((corners[i].x - botPos.x) * (corners[i].x - botPos.x) + (corners[i].z - botPos.z) * (corners[i].z - botPos.z)) >= CornerSkipMetres)
+                    return true;
+            }
+            return false;
         }
     }
 }

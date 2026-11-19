@@ -274,6 +274,7 @@ def analyze(parts, source):
     rc173c_section(events, w, out)  # RC173c: look guard for held general bots, why bots were not general bots
     rc173d_section(events, w, out)  # RC173d: walked ramps over 3 m, patrol-status stops, follower sprint speed
     rc173e_section(events, w, out)  # RC173e: drops landing on the floor below, chain steps landed past, general bots on the whole map
+    rc173f_section(events, w, out)  # RC173f: rolling starts, held records crossed, the watchdog's plain direction
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2727,6 +2728,64 @@ def rc173e_section(events, w, out):
         w('- General agents: links found on a route %s, started %s, crossed %s, failed %s' % (g.get('takeovers'), g.get('started'), g.get('crossed'), g.get('failed')))
     out['rc173e'] = {'lowerFloor': len(lower), 'dropLandingInvalid': len(invalid), 'dropTeleports': len(drop_tp), 'landedAhead': len(landed),
                      'laneUp': len(lane_up), 'generalWholeMap': ((gen or {}).get('general') or {}).get('wholeMap')}
+    w('')
+
+def rc173f_section(events, w, out):
+    """RC173f: raid 20261119-143334 (Customs) - Vault #126 at the top of the slope WalkThrough: every follower and general bot
+    arrived running along the line 0.33 - 0.38 m before the raw start and walked 1.2 m back for its lead-in (turned round);
+    the bridge DropDown #94 (and #303 / #302) was held because the legacy recorder disabled its record, both followers ran a
+    57 m detour, and the detour then drew a wrongDirection teleport (the watchdog measured the path through BT's links).
+    Acceptance: walk-backs while running along the line near 0, rolling starts crossing, learningAuditHeld chases only where
+    the plain path is short, no wrongDirection teleport with plainDirection true."""
+    starts = []
+    for e in events:
+        if e.get('eventType') != 'v2.agent.crossing':
+            continue
+        pl = e.get('payload') or {}
+        v = pl.get('vault')
+        j = pl.get('jump')
+        if v:
+            st = v.get('start') or {}
+            starts.append((e, 'vault', v.get('phase'), st.get('rolling'), pl.get('speed') or 0, v.get('forward'), v.get('lateral'), v.get('heading')))
+        elif j:
+            starts.append((e, 'jump', j.get('phase'), j.get('rolling'), pl.get('speed') or 0, j.get('forward'), j.get('lateral'), None))
+    rolling = [x for x in starts if x[3]]
+    # the RC173e-and-before shape: a lead-in started while running along the line, close to the raw start
+    walkback = [x for x in starts if x[2] == 'LeadIn' and not x[3] and x[4] >= 1.0 and x[5] is not None and -1.2 <= x[5] <= 0
+                and abs(x[6] or 0) <= 0.5 and (x[7] is None or x[7] <= 24)]
+    results = {}
+    for e in events:
+        if e.get('eventType') in ('v2.agent.result', 'v2.agent.failure'):
+            pl = e.get('payload') or {}
+            v = pl.get('vault') or pl.get('jump') or {}
+            st = v.get('start') if isinstance(v.get('start'), dict) else v
+            if isinstance(st, dict) and st.get('rolling'):
+                key = 'crossed' if e.get('eventType') == 'v2.agent.result' and pl.get('outcome') == 'crossed' else 'failed'
+                results[key] = results.get(key, 0) + 1
+                if st.get('rollingMissed'):
+                    results['missedOnce'] = results.get('missedOnce', 0) + 1
+    held_x = [e for e in events if e.get('eventType') == 'v2.trail.heldCrossed']
+    held_chase = [e for e in events if e.get('eventType') == 'v2.trail.chase' and (e.get('payload') or {}).get('reason') == 'learningAuditHeld']
+    wd = [e for e in events if e.get('eventType') == 'v2.watchdog' and (e.get('payload') or {}).get('reason') == 'wrongDirection']
+    wd_tp = [e for e in wd if (e.get('payload') or {}).get('action') == 'teleported']
+    wd_plain = [e for e in wd if (e.get('payload') or {}).get('plainDirection')]
+    if not starts and not held_x and not held_chase and not wd:
+        return
+    w('')
+    w('## RC173f Rolling starts, held records crossed, the watchdog plain direction')
+    w('- Vault / Climb / Jump starts: %d, rolling %d (crossed %d, failed %d, missed once and walked back %d)' % (
+        len(starts), len(rolling), results.get('crossed', 0), results.get('failed', 0), results.get('missedOnce', 0)))
+    w('- Lead-ins started while running along the line (turn-round walk-backs): %d (target 0; raid 20261119-143334: 5 of 8, all #126)' % len(walkback))
+    for x in walkback[:6]:
+        e = x[0]
+        w('  - %.1f s %s %s #%s speed %.2f forward %s lateral %s heading %s' % (e.get('raidTime') or 0, nick(e), x[1], (e.get('payload') or {}).get('edgeId'), x[4], x[5], x[6], x[7]))
+    w('- Held records crossed (plain NavMesh does not walk them): %d; still chased as learningAuditHeld: %d (raid 20261119-143334: 0 and 5)' % (len(held_x), len(held_chase)))
+    for e in (held_x + held_chase)[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s %s %s #%s plain %s' % (e.get('raidTime') or 0, nick(e), e.get('eventType'), pl.get('kind'), pl.get('legacyEdge'), pl.get('plain')))
+    w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
+    out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
+                     'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
 
 def _bot_id(e):

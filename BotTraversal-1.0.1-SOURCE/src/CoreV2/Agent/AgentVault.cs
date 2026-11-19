@@ -172,7 +172,8 @@ namespace BotTraversal.CoreV2.Agent
         private object StartTrace() => new
         {
             room = float.IsNaN(vault.RoomBehind) ? -1 : Math.Round(vault.RoomBehind, 2), leadIn = Math.Round(vault.LeadInLength, 2),
-            standing = vault.Standing, turnSeconds = Math.Round(vault.TurnedSeconds, 2)
+            standing = vault.Standing, turnSeconds = Math.Round(vault.TurnedSeconds, 2),
+            rolling = vault.Rolling, rollingMissed = vault.RollingMissed, speedAlong = Math.Round(vault.SpeedAlong, 2)   // RC173f
         };
     }
 }

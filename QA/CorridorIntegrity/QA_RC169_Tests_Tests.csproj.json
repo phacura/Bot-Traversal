@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 1286,
+  "checks": 1300,
   "ladderSequences": 258048,
   "ladderWorstSeconds": 8,
   "ladderWorstPath": "Attempted/EntrySide: RetryTransient\u003EAlternateTemplate\u003EReturnAndRouteAround\u003EReleaseUnreachable",
@@ -339,6 +339,7 @@
     "agents stop a body only at a wait spot or a door (MotionDriver.Posture.cs)",
     "agents stop a body only at a wait spot or a door (NavRoute.cs)",
     "agents stop a body only at a wait spot or a door (PosturePolicy.cs)",
+    "agents stop a body only at a wait spot or a door (RollingStartPolicy.cs)",
     "agents stop a body only at a wait spot or a door (VaultClimbExecutor.cs)",
     "agents stop a body only at a wait spot or a door (VaultClimbPolicy.cs)",
     "agents stop a body only at a wait spot or a door (WalkExecutor.cs)",
@@ -407,8 +408,7 @@
     "RC169b: 4 bots sent to one point stand at least 1 m apart (1.2 m)",
     "RC169b: 5 bots sent to one point stand at least 1 m apart (1.2 m)",
     "RC169b: 6 bots sent to one point stand at least 1 m apart (1.2 m)",
-    "RC169b: 7 bots sent to one point stand at least 1 m apart (1.2 m)",
-    "RC169b: 8 bots sent to one point stand at least 1 m apart (1.04 m)"
+    "RC169b: 7 bots sent to one point stand at least 1 m apart (1.2 m)"
   ],
   "physicsSimulated": false,
   "vaultEntrySimulations": 48,

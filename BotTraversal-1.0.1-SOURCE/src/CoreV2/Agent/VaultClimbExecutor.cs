@@ -103,7 +103,13 @@ namespace BotTraversal.CoreV2.Agent
             ActionEndHeading = float.NaN;
             LandedUngrounded = false;   // RC172c3
             entryBudget = VaultClimbPolicy.EntryBudget(Planar(pos, leadIn)) + (Standing ? VaultClimbPolicy.TurnInPlaceMaxSeconds : 0f);
-            Enter(VaultClimbPolicy.NeedsLeadIn(Forward, Lateral, LeadInLength) ? VaultPhase.LeadIn : VaultPhase.RunIn, pos, now);
+            // RC173f: a body already running along the line goes straight into the run-in (no turn-round walk-back)
+            Vector3 v0 = player.Velocity; v0.y = 0f;
+            SpeedAlong = Vector3.Dot(v0, dir);
+            Rolling = RollingStartPolicy.Vault(Forward, Lateral, Heading, SpeedAlong, LeadInLength);
+            RollingMissed = false;
+            Enter(!Rolling && VaultClimbPolicy.NeedsLeadIn(Forward, Lateral, LeadInLength) ? VaultPhase.LeadIn : VaultPhase.RunIn, pos, now);
+            if (Rolling) runInForward0 = RollingStartPolicy.VaultRunInForward0(Forward);   // the motion already seen is the forward evidence
             CheckObstacle(player);
             return true;
         }
@@ -205,7 +211,9 @@ namespace BotTraversal.CoreV2.Agent
                     if (VaultClimbPolicy.Overshot(Forward))
                     {
                         // past the raw start without the entry: back to the run-in point, at most twice (legacy correction cycles)
-                        if (++Corrections > VaultClimbPolicy.MaxCorrections) return Fail("vaultEntryNotAcquired", "overshot:" + block);
+                        // RC173f: a rolling start's first miss walks back as before, without using up a correction
+                        if (RollingStartPolicy.FreeMiss(Rolling, RollingMissed)) RollingMissed = true;
+                        else if (++Corrections > VaultClimbPolicy.MaxCorrections) return Fail("vaultEntryNotAcquired", "overshot:" + block);
                         Enter(VaultPhase.LeadIn, pos, now);
                         return ExecutorStatus.Running;
                     }
@@ -326,6 +334,11 @@ namespace BotTraversal.CoreV2.Agent
         internal float RoomBehind = float.NaN, LeadInLength = VaultClimbPolicy.LeadInMetres, TurnedSeconds;
         internal bool Standing, TurnInPlace;
         private float turnSince = -1f;
+
+        // RC173f: the rolling start (RollingStartPolicy): the velocity along the line at the takeover, whether the run-in
+        // started rolling, and whether that rolling start missed (walked back once, no correction used)
+        internal float SpeedAlong;
+        internal bool Rolling, RollingMissed;
         private static readonly float[] GroundBehind = new float[(int)(VaultClimbPolicy.LeadInMetres / VaultClimbPolicy.RoomStepMetres) + 2];
 
         /// <summary>RC172a2: ground heights every 0.15 m behind the raw start (down from 0.5 m above it), as far as the surface goes.</summary>

@@ -100,6 +100,15 @@ namespace BotTraversal.CoreV2.Arbitration
         /// Evaluate the trailing window ending at <paramref name="now"/>. Samples are ordered oldest first;
         /// only the first <paramref name="count"/> entries are read.
         /// </summary>
+        /// <summary>
+        /// RC173f: the second direction of a sample when no mission target gives one: the complete plain NavMesh path to the
+        /// player (BT's link areas excluded). The first direction follows NavMesh.AllAreas, so it runs through BT's links;
+        /// PIT's follow and the trail's chase walk the plain NavMesh. Raid 20261119-143334 (1236 - 1241 s): both followers
+        /// walked the complete 54 m plain detour round the bridge - away from the 16 m link route - and were teleported for
+        /// "wrongDirection" (progress -10 m). A partial plain path is no direction (it may end anywhere).
+        /// </summary>
+        internal static bool PlainDirectionCounts(bool hasMissionDirection, bool plainComplete) => !hasMissionDirection && plainComplete;
+
         internal static Verdict Evaluate(Sample[] samples, int count, float now, out float progress, out float span)
         {
             progress = 0f; span = 0f;

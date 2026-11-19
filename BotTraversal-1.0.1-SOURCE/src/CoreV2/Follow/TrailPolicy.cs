@@ -159,6 +159,18 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool ShouldSkip(bool plainComplete, float plainLength, float trailLength)
             => plainComplete && Finite(plainLength) && Finite(trailLength) && plainLength <= Math.Max(0f, trailLength) * SkipRatio + SkipExtraMetres;
 
+        /// <summary>
+        /// RC173f: a held legacy record (the learning audit's stair DropDown or set-aside WalkThrough, or a record the legacy
+        /// recorder disabled) is not crossed only where the plain NavMesh walks the stretch - that is what a hold means.
+        /// Where the plain path is incomplete or a long detour, the player has just crossed it physically and the hold is
+        /// contradicted: the trail crosses it (the step's own validation and the two-failure limit still apply).
+        /// Raid 20261119-143334: the bridge DropDown #94 (25 native successes; the legacy recorder disabled its record when
+        /// the player landed off the NavMesh) was held and both followers ran a 57.5 / 58.1 m detour instead of the 9.2 / 9.7 m
+        /// trail; #303 / #302 the same (plain incomplete, 54 m, 57.4 m); raids 20261119-111236 and 20261118-230254 likewise.
+        /// </summary>
+        internal static bool HoldRefuses(bool held, bool plainComplete, float plainLength, float trailLength)
+            => held && ShouldSkip(plainComplete, plainLength, trailLength);
+
         internal static TrailDecision Decide(in TrailInput i)
         {
             if (i.AgentBusy) return D(TrailAction.None, "agentBusy");

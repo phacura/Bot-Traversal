@@ -46,6 +46,7 @@ namespace BotTraversal.CoreV2.Agent
         internal float RunUp => runUp;     // RC171b: the run-up length of the current entry
         internal float StartSpeedAlong;    // RC171b: speed along the jump line when taken over
         internal bool RunUpShortened;      // RC171b: the NavMesh behind the takeoff point is shorter than the run-up
+        internal bool Rolling, RollingMissed;   // RC173f: the run-up started rolling; that rolling start missed once (no correction used)
         internal bool RaisedLanding;       // RC171b: came down on a raised surface between the two sides
         internal int RunUpLane = -1;       // RC171c: the learned Walk lane (a ramp) the run-up extends onto (-1: none)
         internal bool FarSide;             // RC171c: a short landing on the far side (NavMesh line to the settle point clear)
@@ -97,7 +98,12 @@ namespace BotTraversal.CoreV2.Agent
             PlaceLeadIn(JumpPolicy.RunUpFor(sprintJump, 0, Forward, Lateral, StartSpeedAlong));
             entryStartedAt = now;
             entryBudget = JumpPolicy.EntryBudget(Planar(pos, leadIn));
-            Enter(JumpPolicy.NeedsLeadIn(Forward, Lateral, runUp) ? JumpPhase.LeadIn : JumpPhase.RunUp, pos, now);
+            // RC173f: a body already running along the line in the jump's gait goes straight into the run-up
+            EPlayerState state0 = player.CurrentStateName;
+            Rolling = RollingStartPolicy.Jump(sprintJump, Forward, Lateral, FacingDot, HeadingDot, StartSpeedAlong,
+                                              state0 == EPlayerState.Run, state0 == EPlayerState.Sprint, runUp);
+            RollingMissed = false;
+            Enter(!Rolling && JumpPolicy.NeedsLeadIn(Forward, Lateral, runUp) ? JumpPhase.LeadIn : JumpPhase.RunUp, pos, now);
             return true;
         }
 
@@ -285,7 +291,9 @@ namespace BotTraversal.CoreV2.Agent
                     if (JumpPolicy.Overshot(Forward))
                     {
                         // past the takeoff point without jumping (legacy MissedJumpWindow): back to the run-up point, at most twice
-                        if (++Corrections > JumpPolicy.MaxCorrections) return Fail("jumpTakeoffMissed", "overshot:" + block);
+                        // RC173f: a rolling start's first miss walks back to the standing run-up, without using up a correction
+                        if (RollingStartPolicy.FreeMiss(Rolling, RollingMissed)) RollingMissed = true;
+                        else if (++Corrections > JumpPolicy.MaxCorrections) return Fail("jumpTakeoffMissed", "overshot:" + block);
                         // RC171b: each correction runs up from further back, with a fresh entry budget
                         PlaceLeadIn(JumpPolicy.StandingRunUpMetres(sprintJump, Corrections));
                         entryStartedAt = now;
