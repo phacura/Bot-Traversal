@@ -212,6 +212,7 @@ namespace BotTraversal.CoreV2.Crowd
             Granted = Waits = Dropped = 0;
             VaultFollowGrants = 0;   // RC172c3
             GrantsYielded = 0;   // RC172c6
+            GrantsReturned = 0; HeldAt.Clear();   // RC173o
             WaitSeconds.Clear();
             GapSeconds.Clear();
             FreedAt.Clear();
@@ -364,6 +365,30 @@ namespace BotTraversal.CoreV2.Crowd
             int i = (int)Math.Ceiling(0.9 * copy.Count) - 1;
             return copy[Math.Max(0, Math.Min(copy.Count - 1, i))];
         }
+
+        internal static int GrantsReturned;   // RC173o
+        private static readonly Dictionary<int, float> HeldAt = new Dictionary<int, float>();   // RC173o: line -> last head-of-line run-up hold
+
+        /// <summary>RC173o rule 1: the bot waits in line - a crossing grant it still holds goes back (QueueGrantPolicy).</summary>
+        internal static bool ReturnGrant(int edgeId, string botId)
+        {
+            if (!Lines.TryGetValue(edgeId, out var line)) return false;
+            foreach (Holder h in line)
+            {
+                if (h.BotId != botId) continue;
+                if (!QueueGrantPolicy.ReturnsGrant(h.Zone)) return false;
+                h.Zone = PortalZone.Entry; h.Pending = false; h.ByYield = false; h.Along = 0f;
+                GrantsReturned++;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>RC173o rule 2: the head of this line is held for a run-up ahead (RC173n rule 3) at <paramref name="now"/>.</summary>
+        internal static void MarkHeld(int edgeId, float now) => HeldAt[edgeId] = now;
+
+        /// <summary>RC173o rule 2: seconds since the head of this line was last held (NaN: never).</summary>
+        internal static float SinceHeld(int edgeId, float now) => HeldAt.TryGetValue(edgeId, out float at) ? now - at : float.NaN;
 
         /// <summary>RC173: a bot of this line other than <paramref name="exceptBotId"/> that holds the crossing (null: none).</summary>
         internal static string CrossingHolder(int edgeId, string exceptBotId)

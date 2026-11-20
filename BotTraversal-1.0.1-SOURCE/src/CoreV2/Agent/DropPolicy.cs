@@ -164,6 +164,21 @@ namespace BotTraversal.CoreV2.Agent
             return r;
         }
 
+        /// <summary>RC173o: how far above a fallen body a teleport target may be (a step, not the floor it fell from).</summary>
+        internal const float NoClimbBackMetres = 1.0f;
+
+        /// <summary>
+        /// RC173o (DropDown #1000031): the last step teleported a body that had fallen 3.2 m back up next to the staging point
+        /// (the settle point's NavMesh sample snapped to the upper floor). A body that went down the drop is never put back
+        /// up: a target more than NoClimbBackMetres above it is replaced by the NavMesh where the body stands.
+        /// </summary>
+        internal static bool TeleportBackUp(bool descended, float targetY, float bodyY)
+            => descended && !float.IsNaN(targetY) && !float.IsNaN(bodyY) && targetY > bodyY + NoClimbBackMetres;
+
+        /// <summary>RC173o: the body went down this drop - the executor saw it, or it stands below the lip now.</summary>
+        internal static bool WentDown(bool executorDescended, float stagingY, float bodyY, float settleY)
+            => executorDescended || (!float.IsNaN(bodyY) && HasDescended(stagingY, bodyY, settleY));
+
         /// <summary>RC173h: an airborne frame lower than the body has been (by 1 cm) is progress; a bump up and back is not.</summary>
         internal static bool AirborneProgress(float lowestBefore, float bodyY)
             => !float.IsNaN(bodyY) && !float.IsNaN(lowestBefore) && bodyY < lowestBefore - FallProgressMetres;

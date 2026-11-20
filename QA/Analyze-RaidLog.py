@@ -283,6 +283,7 @@ def analyze(parts, source):
     rc173l_section(events, w, out)  # RC173l: Drop sprint / landed stop / lower landing on the way, leader off the map, external movers
     rc173m_section(events, w, out)  # RC173m: Walk starts inside the passage, retries ended in line, queue time behind a crossing
     rc173n_section(events, w, out)  # RC173n: Jump run-up clearance, passages held at their entry, stand-in links
+    rc173o_section(events, w, out)  # RC173o: crossing grants given back in line, the line behind moves, drops never sent back up
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2810,6 +2811,47 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173o_section(events, w, out):
+    """RC173o: raid 20261120-143844 (bigmap). Climb #1000041 / #1000046: a bot granted the crossing went back to the line and
+    kept the grant; the first in line waited for it 20+ s and the others were teleported (queueStalled). PhysicalCorridor
+    #1000065: the bot behind a head held for Jump #88 stalled. DropDown #1000031: a body 3.2 m down was teleported back up.
+    Acceptance: grants given back, waiters behind a moving line, queueStalled and teleports, Drop failures on the exit side."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    o = last.get('rc173o') or {}
+    queues = ev('v2.agent.queue')
+    returned = [e for e in queues if (e.get('payload') or {}).get('grantReturned')]
+    fails = ev('v2.agent.failure')
+    stalled = [e for e in fails if (e.get('payload') or {}).get('reason') == 'queueStalled']
+    results = ev('v2.agent.result')
+    tele = [e for e in results if 'teleport' in str((e.get('payload') or {}).get('reason') or '')]
+    tele_stalled = [e for e in tele if 'queueStalled' in str((e.get('payload') or {}).get('reason') or '')]
+    drop_fail = [e for e in fails if (e.get('payload') or {}).get('cls') == 'Drop' and (e.get('payload') or {}).get('failure') == 'Attempted']
+    if not (o or returned or stalled or tele or drop_fail):
+        return
+    w('')
+    w('## RC173o Crossing grants given back in line, the line behind moves, drops kept below')
+    w('- Grants given back on entering the line: %d events (summary agents %s, admission %s); waiters behind a moving line: %s' %
+      (len(returned), o.get('grantsReturned'), o.get('admissionGrantsReturned'), o.get('lineMoving')))
+    for e in returned[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s (%s, index %s, %s m from staging)' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('kind'), pl.get('reason'), pl.get('index'), pl.get('distanceToStaging')))
+    w('- queueStalled failures: %d; teleports %d, of them after queueStalled %d (raid 20261120-143844: 23 queueStalled, 7 teleports, 5 after queueStalled)' %
+      (len(stalled), len(tele), len(tele_stalled)))
+    for e in tele[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s %s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('kind'), pl.get('reason')))
+    w('- Drop failures inside the crossing: %d; on the exit side while airborne %s; teleports kept on the floor below %s' %
+      (len(drop_fail), o.get('dropAirborneExitSides'), o.get('dropTeleportsKeptBelow')))
+    for e in drop_fail[:6]:
+        pl = e.get('payload') or {}
+        d = pl.get('drop') or {}
+        w('  - %.1f s %s #%s %s side %s (phase %s, fall %s m)' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('reason'), pl.get('side'), d.get('phase'), d.get('fall')))
+    out['rc173o'] = {'grantsReturned': len(returned), 'queueStalled': len(stalled), 'teleports': len(tele), 'teleportsAfterQueueStalled': len(tele_stalled),
+                     'dropFailures': len(drop_fail), 'summary': o}
     w('')
 
 def rc173n_section(events, w, out):

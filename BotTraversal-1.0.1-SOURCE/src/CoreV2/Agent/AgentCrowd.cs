@@ -68,7 +68,7 @@ namespace BotTraversal.CoreV2.Agent
             AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (input.EntryDenied || !takeover) return;
-            if (RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); input.CrossingDenied = true; return; }   // RC173n rule 3
+            if (RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); PortalAdmission.MarkHeld(Line, now); input.CrossingDenied = true; return; }   // RC173n rule 3, RC173o rule 2
             AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
             input.CrossingDenied = crossing != AdmissionResult.Granted;
         }
@@ -82,7 +82,7 @@ namespace BotTraversal.CoreV2.Agent
             JoinPortal();
             AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
             // RC173n rule 3: the step's exit is in a Jump run-up another bot holds - the step waits in the queue
-            if (entry == AdmissionResult.Granted && RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); denied = "runUpAhead"; return false; }
+            if (entry == AdmissionResult.Granted && RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); PortalAdmission.MarkHeld(Line, now); denied = "runUpAhead"; return false; }   // RC173o rule 2
             AdmissionResult crossing = entry == AdmissionResult.Granted
                 ? PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex)
                 : entry;
@@ -261,17 +261,24 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (!EnsureLease(now)) return;
             JoinPortal();
+            // RC173o rule 1 (Climb #1000041 / #1000046): a bot back in line holds no crossing - the first in line no longer waits for it
+            bool returned = PortalAdmission.ReturnGrant(Line, Id);
             queueEnteredAt = now; queueProgressAt = now; queueBestIndex = queueIndex; queueEntryIndex = queueIndex;
             queueCrossingWait = 0f; queueTickAt = -1f;   // RC173m
+            lineMovingNoted = false;   // RC173o
+            if (returned) AgentHost.QueueGrantsReturned++;
             spotIndex = -1; waitSpot = null; waitArrived = false; nextStopAt = 0f;
             AgentHost.Queued++;
             Runtime.WriteDiagnosticsV2Event("v2.agent.queue", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, index = queueIndex,
-                line = Line, holders = PortalAdmission.HolderCount(Line), distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2)
+                line = Line, holders = PortalAdmission.HolderCount(Line), distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2),
+                grantReturned = returned   // RC173o
             });
             Enter(AgentState.Queue, now, Planar(Bot.Position, staging));
         }
+
+        private bool lineMovingNoted;   // RC173o: counted once per wait
 
         private void TickQueue(ref AgentStateMachine.Input input, float now)
         {
@@ -288,7 +295,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!input.EntryDenied)
             {
                 bool runUpAhead = RunUpAhead(out int ahead);   // RC173n rule 3: the exit is in a Jump run-up another bot holds - wait here
-                if (runUpAhead) NoteRunUpHold(ahead);
+                if (runUpAhead) { NoteRunUpHold(ahead); PortalAdmission.MarkHeld(Line, now); }   // RC173o rule 2: the line behind sees it
                 AdmissionResult crossing = runUpAhead ? AdmissionResult.WaitForExitClear
                     : PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
@@ -297,6 +304,13 @@ namespace BotTraversal.CoreV2.Agent
                     queueProgressAt = now;   // the line moves: someone is crossing
                     if (queueTickAt >= 0f && now > queueTickAt) { float dt = Math.Min(0.5f, now - queueTickAt); queueCrossingWait += dt; AgentHost.QueueCrossingWaitSeconds += dt; }   // RC173m
                 }
+            }
+            else if (QueueGrantPolicy.LineMoving(PortalAdmission.CrossingHolder(Line, Id) != null, PortalAdmission.SinceHeld(Line, now)))
+            {
+                // RC173o rule 2 (#1000065): behind others, the line moves while another bot crosses or the head is held for a run-up
+                queueProgressAt = now;
+                if (!lineMovingNoted) { lineMovingNoted = true; AgentHost.QueueLineMoving++; }
+                if (queueTickAt >= 0f && now > queueTickAt) { float dt = Math.Min(0.5f, now - queueTickAt); queueCrossingWait += dt; AgentHost.QueueCrossingWaitSeconds += dt; }
             }
             input.SinceQueueProgress = now - queueProgressAt;
             input.QueueCrossingWaitSeconds = queueCrossingWait;   // RC173m
@@ -496,7 +510,7 @@ namespace BotTraversal.CoreV2.Agent
             }
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)
             {
-                if (RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); input.CrossingDenied = true; }   // RC173n rule 3
+                if (RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); PortalAdmission.MarkHeld(Line, now); input.CrossingDenied = true; }   // RC173n rule 3, RC173o rule 2
                 else
                 {
                     AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);

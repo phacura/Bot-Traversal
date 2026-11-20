@@ -51,7 +51,8 @@ namespace BotTraversal.CoreV2.Agent
                 else if (reason == "jumpFellShort" || reason == "jumpLandedShort") AgentHost.JumpFellShort++;
             }
             BodySide side = cls == FailureClass.NoAttempt ? BodySide.EntrySide
-                : FailureLadder.SideOf(edgeClass, Fraction, edgeClass == EdgeClass.Drop && drop.Descended, edgeClass == EdgeClass.Drop && drop.Airborne);
+                : FailureLadder.SideOf(edgeClass, Fraction, edgeClass == EdgeClass.Drop && DropWentDown(), edgeClass == EdgeClass.Drop && drop.Airborne);   // RC173o
+            if (edgeClass == EdgeClass.Drop && cls == FailureClass.Attempted && drop.Airborne && side == BodySide.ExitSide) AgentHost.DropAirborneExitSides++;   // RC173o
             var report = new FailureReport { Class = cls, Cause = cause, EdgeId = EdgeId, Side = side, At = now, Detail = reason };
             Runtime.WriteDiagnosticsV2Event("v2.agent.failure", Bot, new
             {
@@ -496,9 +497,13 @@ namespace BotTraversal.CoreV2.Agent
             => edgeClass == EdgeClass.Walk && edge != null && (State == AgentState.Execute || State == AgentState.Exit) &&
                FailureLadder.InLane(exec.Along, exec.Lateral, exec.Length);
 
+        /// <summary>RC173o: the body went down this drop (the executor saw it, or it stands below the lip now).</summary>
+        private bool DropWentDown()
+            => DropPolicy.WentDown(drop.Descended, staging.y, BotMoverAdapter.TryPosition(Bot, out Vector3 p) ? p.y : float.NaN, settle.y);
+
         private bool NearerEndIsSettle()
         {
-            if (edgeClass == EdgeClass.Drop) return drop.Descended;
+            if (edgeClass == EdgeClass.Drop) return DropWentDown();   // RC173o: or below the lip now
             return BotMoverAdapter.TryPosition(Bot, out Vector3 p) && Planar(p, settle) < Planar(p, staging);
         }
 
@@ -511,6 +516,14 @@ namespace BotTraversal.CoreV2.Agent
                 Vector3 end = NearerEndIsSettle() ? settle : staging;
                 if (!NavMesh.SamplePosition(end, out NavMeshHit hit, 1.5f, PlainAreas)) return false;
                 to = hit.position;
+                // RC173o (DropDown #1000031): a body that went down the drop is never put back up the floor it fell from
+                if (edgeClass == EdgeClass.Drop && BotMoverAdapter.TryPosition(Bot, out Vector3 body) &&
+                    DropPolicy.TeleportBackUp(DropWentDown(), to.y, body.y) &&
+                    NavMesh.SamplePosition(body, out NavMeshHit below, 1.5f, PlainAreas) && below.position.y <= body.y + DropPolicy.NoClimbBackMetres)
+                {
+                    to = below.position;
+                    AgentHost.DropTeleportsKeptBelow++;
+                }
                 using (TeleportGuard.Own())   // RC173h: Core v2's own teleport (the guard re-anchors BotMover, nothing more)
                 {
                     Core.BossPlayers.GetFollowerByProfileId(Bot.ProfileId)?.BeginTeleportGrace(to);   // RC172b: PIT hears of it

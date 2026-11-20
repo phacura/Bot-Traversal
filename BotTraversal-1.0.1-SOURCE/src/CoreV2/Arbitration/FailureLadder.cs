@@ -253,7 +253,10 @@ namespace BotTraversal.CoreV2.Arbitration
             if (float.IsNaN(fraction)) fraction = 0f;
             if (c == EdgeClass.Drop)
             {
-                if (airborne) return BodySide.Middle;
+                // RC173o (raid 20261120-143844, DropDown #1000031): a body that fell 3.2 m to the floor below read "airborne" on the
+                // failing frame (sliding on); called Middle, it walked toward the staging point 3 m up and was teleported back up,
+                // where its two teammates had landed and gone on. Below the lip it is on the exit side, airborne or not.
+                if (airborne) return descended ? BodySide.ExitSide : BodySide.Middle;
                 return descended ? BodySide.ExitSide : BodySide.EntrySide;
             }
             if (fraction <= 0.15f) return BodySide.EntrySide;
