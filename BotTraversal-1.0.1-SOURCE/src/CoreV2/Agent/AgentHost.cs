@@ -56,6 +56,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int QueueGrantsReturned, QueueLineMoving, DropAirborneExitSides, DropTeleportsKeptBelow;   // RC173o
         internal static int PassageSprints, RunInBrakes;   // RC173p: passages run at a sprint into a Sprint jump / braked into a Vault or Climb
         internal static int QueueTurnsGiven, WatchdogLineHoldTicks;   // RC173q: turns given to a blocking teammate / watchdog ticks that left a moving line to the agent
+        internal static int BehindBodiesIgnored, ExitHolds;   // RC173r: crossings that did not wait for a body behind them / links held while a teammate waited on the exit
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
@@ -90,6 +91,9 @@ namespace BotTraversal.CoreV2.Agent
         internal static readonly List<float> RejoinLatencies = new List<float>();
 
         internal static int Count => Agents.Count;
+
+        /// <summary>RC173r: every agent (read only; nothing is added or removed while an agent ticks).</summary>
+        internal static Dictionary<string, TraversalAgent>.ValueCollection AllAgents => Agents.Values;
 
         /// <summary>Links are published, the gate is armed and the agents ran in the last second.</summary>
         internal static bool LinksLive =>
@@ -531,6 +535,7 @@ namespace BotTraversal.CoreV2.Agent
             QueueGrantsReturned = QueueLineMoving = DropAirborneExitSides = DropTeleportsKeptBelow = 0;   // RC173o
             PassageSprints = RunInBrakes = 0;   // RC173p
             QueueTurnsGiven = WatchdogLineHoldTicks = 0;   // RC173q
+            BehindBodiesIgnored = ExitHolds = 0;   // RC173r
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -592,6 +597,7 @@ namespace BotTraversal.CoreV2.Agent
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
+                rc173r = new { behindBodiesIgnored = BehindBodiesIgnored, exitHolds = ExitHolds, sprintGuard = SprintGuard.Summary() },   // RC173r
                 rc173q = new { turnsGiven = QueueTurnsGiven, admissionTurnsGiven = PortalAdmission.TurnsGiven, watchdogLineHoldTicks = WatchdogLineHoldTicks },   // RC173q
                 rc173p = new { passageSprints = PassageSprints, runInBrakes = RunInBrakes },   // RC173p
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
@@ -686,6 +692,41 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC173q rule 2: seconds since this bot's line last moved while its agent waits in it (NaN: not waiting).</summary>
         internal static float SinceLineMoved(BotOwner bot, float now)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.SinceLineMoved(now) : float.NaN;
+
+        /// <summary>
+        /// RC173r rule 1: the nearest other body within <paramref name="radius"/> of the staging point that stands on this bot's
+        /// way - not behind it along the link's planar direction (EntryWayPolicy.OnTheWay). behindIgnored: a body was there
+        /// but behind the bot.
+        /// </summary>
+        internal static float BodyOnWay(BotOwner self, Vector3 point, float radius, Vector3 axis, out string id, out bool behindIgnored)
+        {
+            id = null; behindIgnored = false;
+            float best = float.PositiveInfinity;
+            try
+            {
+                var players = Comfort.Common.Singleton<GameWorld>.Instance?.AllAlivePlayersList;
+                if (players == null) return best;
+                Player me = self?.GetPlayer;
+                axis.y = 0f;
+                bool hasAxis = axis.sqrMagnitude > 1e-4f;
+                if (hasAxis) axis.Normalize();
+                float selfAlong = me != null && hasAxis ? EntryWayPolicy.Along(me.Position.x, me.Position.z, point.x, point.z, axis.x, axis.z) : float.NaN;
+                foreach (Player other in players)
+                {
+                    if (other == null || ReferenceEquals(other, me)) continue;
+                    Vector3 rel = other.Position - point;
+                    if (Mathf.Abs(rel.y) > 1.5f) continue;
+                    rel.y = 0f;
+                    float d = rel.magnitude;
+                    if (d > radius) continue;
+                    float along = hasAxis ? EntryWayPolicy.Along(other.Position.x, other.Position.z, point.x, point.z, axis.x, axis.z) : float.NaN;
+                    if (!EntryWayPolicy.OnTheWay(along, selfAlong)) { behindIgnored = true; continue; }
+                    if (d < best) { best = d; id = other.ProfileId; }
+                }
+            }
+            catch { }
+            return best;
+        }
 
         internal static float BodyNear(BotOwner self, Vector3 point, float radius)
         {

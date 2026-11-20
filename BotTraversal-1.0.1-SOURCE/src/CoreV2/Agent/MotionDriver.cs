@@ -101,6 +101,7 @@ namespace BotTraversal.CoreV2.Agent
             Held h = Current(lease);
             Player player = h?.Bot?.GetPlayer;
             if (player?.MovementContext == null) return false;
+            KeepSprintOff(h);   // RC173r rule 3: nobody else turns it back on (SprintGuard)
             bool was = IsSprinting(h.Bot);
             if (!was) return false;
             try { h.Bot.Mover?.Sprint(false, false); } catch { }
@@ -124,8 +125,12 @@ namespace BotTraversal.CoreV2.Agent
             {
                 if (!mc.CanSprint) return false;
                 if (h.Bot.Mover?.Sprinting == true && mc.IsSprintEnabled) return false;
-                h.Bot.Mover?.Sprint(true, false);
-                if (!mc.IsSprintEnabled) player.EnableSprint(true);
+                SprintOffFrame.Remove(h.Bot.GetInstanceID());   // RC173r: BT's own sprint ends its sprint-off hold
+                using (SprintWriting())
+                {
+                    h.Bot.Mover?.Sprint(true, false);
+                    if (!mc.IsSprintEnabled) player.EnableSprint(true);
+                }
             }
             catch { return false; }
             SprintRequests++;
@@ -367,6 +372,7 @@ namespace BotTraversal.CoreV2.Agent
             ZeroInputViolations = 0; CarryFrames = 0; CarriesEndedByMover = 0;
             SprintReleases = 0; Injections = 0; InjectionFaults = 0;   // RC170
             SprintRequests = 0; JumpCalls = 0; JumpRefusals = 0;        // RC171
+            ResetSprintGuard();   // RC173r
             BodyTurns = 0; BodyTurnDegrees = 0f;                       // RC170c
             ResetPoses();                                              // RC171h
             ResetFollowerPoses();                                      // RC171i

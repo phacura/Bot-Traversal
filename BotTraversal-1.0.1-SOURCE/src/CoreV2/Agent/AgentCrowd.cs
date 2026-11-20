@@ -68,7 +68,7 @@ namespace BotTraversal.CoreV2.Agent
             AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (input.EntryDenied || !takeover) return;
-            if (RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); PortalAdmission.MarkHeld(Line, now); input.CrossingDenied = true; return; }   // RC173n rule 3, RC173o rule 2
+            if (HoldAtEntry(out int ahead)) { PortalAdmission.MarkHeld(Line, now); input.CrossingDenied = true; return; }   // RC173n rule 3, RC173o rule 2, RC173r rule 2
             AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
             input.CrossingDenied = crossing != AdmissionResult.Granted;
         }
@@ -82,7 +82,7 @@ namespace BotTraversal.CoreV2.Agent
             JoinPortal();
             AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
             // RC173n rule 3: the step's exit is in a Jump run-up another bot holds - the step waits in the queue
-            if (entry == AdmissionResult.Granted && RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); PortalAdmission.MarkHeld(Line, now); denied = "runUpAhead"; return false; }   // RC173o rule 2
+            if (entry == AdmissionResult.Granted && HoldAtEntry(out int ahead)) { PortalAdmission.MarkHeld(Line, now); denied = exitHeldFor == EdgeId ? "exitOccupied" : "runUpAhead"; return false; }   // RC173o rule 2, RC173r rule 2
             AdmissionResult crossing = entry == AdmissionResult.Granted
                 ? PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex)
                 : entry;
@@ -148,6 +148,44 @@ namespace BotTraversal.CoreV2.Agent
                 if (line < 0) line = m.Id;
                 int others = PortalAdmission.HolderCount(line) - (PortalAdmission.Holds(line, Id) ? 1 : 0);
                 if (RunUpPolicy.HoldForRunUpAhead(line == Line, others, true)) { aheadEdge = m.Id; return true; }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// RC173n rule 3 and RC173r rule 2: hold this link at its entry - its exit lies in a Jump run-up another bot holds, or a
+        /// teammate waits on its exit (WalkThrough #1000030 -> DropDown #1000031: Chris walked the ramp onto Leon).
+        /// </summary>
+        private bool HoldAtEntry(out int aheadEdge)
+        {
+            if (RunUpAhead(out aheadEdge)) { NoteRunUpHold(aheadEdge); return true; }
+            if (!ExitOccupied(out aheadEdge, out string waiter)) return false;
+            if (exitHeldFor != EdgeId)
+            {
+                exitHeldFor = EdgeId;
+                AgentHost.ExitHolds++;
+                Runtime.WriteDiagnosticsV2Event("v2.agent.exitHold", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), waiterEdge = aheadEdge, waiter, distanceToStaging = Math.Round(ToStaging(), 2) });
+            }
+            return true;
+        }
+
+        private int exitHeldFor = -1;   // RC173r: the link whose exit hold was counted
+
+        /// <summary>RC173r rule 2: another Core v2 bot waits in another line on this link's exit (not a reverse link).</summary>
+        private bool ExitOccupied(out int waiterEdge, out string waiter)
+        {
+            waiterEdge = -1; waiter = null;
+            if (EdgeId < 0 || edge == null || AgentHost.Count < 2) return false;
+            int line = Line;
+            foreach (TraversalAgent o in AgentHost.AllAgents)
+            {
+                if (o == null || ReferenceEquals(o, this) || o.EdgeId < 0 || o.Bot == null || o.State != AgentState.Queue) continue;
+                if (!BotMoverAdapter.TryPosition(o.Bot, out Vector3 p)) continue;
+                if (EntryWayPolicy.ExitOccupied(true, o.Line == line, Planar(p, settle), p.y - settle.y, Planar(o.settle, staging)))
+                {
+                    waiterEdge = o.EdgeId; waiter = o.Id;
+                    return true;
+                }
             }
             return false;
         }
@@ -251,7 +289,14 @@ namespace BotTraversal.CoreV2.Agent
                 AgentHost.LegacyOccupied++;
                 return 0f;
             }
-            float ahead = AgentHost.BodyNear(Bot, staging, StagingBlockMetres);
+            // RC173r rule 1 (DropDown #1000031): a body behind this bot along the link's direction does not block it
+            float ahead = AgentHost.BodyOnWay(Bot, staging, StagingBlockMetres, settle - staging, out _, out bool behind);
+            if (behind && ahead > StagingBlockMetres && behindNotedFor != EdgeId)
+            {
+                behindNotedFor = EdgeId;
+                AgentHost.BehindBodiesIgnored++;
+                Runtime.WriteDiagnosticsV2Event("v2.agent.behindIgnored", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), index = queueIndex, distanceToStaging = Math.Round(ToStaging(), 2) });
+            }
             return ahead <= StagingBlockMetres ? 0f : float.PositiveInfinity;
         }
 
@@ -281,6 +326,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private bool lineMovingNoted;   // RC173o: counted once per wait
         private float bodyBlockedSince = -1f;   // RC173q
+        private int behindNotedFor = -1;   // RC173r: the link whose behind-body crossing was counted
 
         /// <summary>RC173q: seconds since this bot's line last moved while it waits (NaN: not waiting in a line).</summary>
         internal float SinceLineMoved(float now) => State == AgentState.Queue ? now - queueProgressAt : float.NaN;
@@ -292,7 +338,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool TryGiveTurn(float now)
         {
             if (bodyBlockedSince < 0f) bodyBlockedSince = now;
-            string blocker = AgentHost.BodyNearId(Bot, staging, StagingBlockMetres);
+            AgentHost.BodyOnWay(Bot, staging, StagingBlockMetres, settle - staging, out string blocker, out _);   // RC173r rule 1: never a body behind
             bool waits = PortalAdmission.WaitsInLine(Line, blocker);
             if (!QueueTurnPolicy.GivesTurn(true, waits, PortalAdmission.TurnGivenBy(Line, blocker, Id), now - bodyBlockedSince)) return false;
             if (!PortalAdmission.GiveTurn(Line, Id, blocker)) return false;
@@ -320,8 +366,8 @@ namespace BotTraversal.CoreV2.Agent
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (!input.EntryDenied)
             {
-                bool runUpAhead = RunUpAhead(out int ahead);   // RC173n rule 3: the exit is in a Jump run-up another bot holds - wait here
-                if (runUpAhead) { NoteRunUpHold(ahead); PortalAdmission.MarkHeld(Line, now); }   // RC173o rule 2: the line behind sees it
+                bool runUpAhead = HoldAtEntry(out int ahead);   // RC173n rule 3 / RC173r rule 2: the exit is in a held Jump run-up or a teammate waits on it - wait here
+                if (runUpAhead) PortalAdmission.MarkHeld(Line, now);   // RC173o rule 2: the line behind sees it
                 AdmissionResult crossing = runUpAhead ? AdmissionResult.WaitForExitClear
                     : PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
@@ -538,7 +584,7 @@ namespace BotTraversal.CoreV2.Agent
             }
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)
             {
-                if (RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); PortalAdmission.MarkHeld(Line, now); input.CrossingDenied = true; }   // RC173n rule 3, RC173o rule 2
+                if (HoldAtEntry(out int ahead)) { PortalAdmission.MarkHeld(Line, now); input.CrossingDenied = true; }   // RC173n rule 3, RC173o rule 2, RC173r rule 2
                 else
                 {
                     AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);

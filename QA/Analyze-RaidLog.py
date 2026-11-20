@@ -285,6 +285,7 @@ def analyze(parts, source):
     rc173n_section(events, w, out)  # RC173n: Jump run-up clearance, passages held at their entry, stand-in links
     rc173o_section(events, w, out)  # RC173o: crossing grants given back in line, the line behind moves, drops never sent back up
     rc173p_section(events, w, out)  # RC173p: a passage into a Sprint jump sprints, a passage into a Vault / Climb brakes
+    rc173r_section(events, w, out)  # RC173r: a body behind never blocks the staging point, exit holds, the sprint guard
     rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
     parity_section(events, w, out)
     sweep_section(events, w, out)
@@ -2813,6 +2814,44 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173r_section(events, w, out):
+    """RC173r: raid 20261120-195407 (bigmap). WalkThrough #1000030 -> DropDown #1000031: Chris walked the ramp onto Leon
+    waiting on the drop's staging point; Leon gave Chris (behind it) its turn and then blocked Chris from the drop's lane
+    (queueStalled x2). Vault #126: Knight / Leon came off #197 sprinting although braked (another writer re-enabled sprint).
+    Acceptance: queueStalled 0, behind-bodies ignored, exit holds, sprint-guard refusals by writer, #126 vault corrections."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    o = last.get('rc173r') or {}
+    behind = ev('v2.agent.behindIgnored')
+    holds = ev('v2.agent.exitHold')
+    stalled = [e for e in ev('v2.agent.failure') if (e.get('payload') or {}).get('reason') == 'queueStalled']
+    turns = ev('v2.agent.queueTurn')
+    vaults = ev('v2.agent.vault')
+    fixed = [e for e in vaults if ((e.get('payload') or {}).get('corrections') or 0) > 0]
+    if not (o or behind or holds):
+        return
+    sg = o.get('sprintGuard') or {}
+    w('')
+    w('## RC173r Bodies behind the staging point, exit holds, sprint guard')
+    w('- Crossings that did not wait for a body behind them: %d events (summary %s)' % (len(behind), o.get('behindBodiesIgnored')))
+    for e in behind[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s (index %s, %s m from staging)' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('kind'), pl.get('index'), pl.get('distanceToStaging')))
+    w('- Links held at their entry while a teammate waited on the exit: %d events (summary %s)' % (len(holds), o.get('exitHolds')))
+    for e in holds[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s held for the waiter at #%s (%s m from staging)' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('kind'), pl.get('waiterEdge'), pl.get('distanceToStaging')))
+    w('- queueStalled failures: %d; turns given %d (raid 20261120-195407: 2 queueStalled at #1000031 after a turn to the body behind)' % (len(stalled), len(turns)))
+    w('- Sprint guard: installed %s, patches %s, sprint-on writes refused %s, by %s' % (sg.get('installed'), sg.get('patches'), sg.get('refused'), sg.get('refusedBy')))
+    w('- Vault / Climb injections after corrections: %d of %d (raid 20261120-195407: 2, #126 Knight / Leon off #197 sprinting)' % (len(fixed), len(vaults)))
+    for e in fixed[:6]:
+        pl = e.get('payload') or {}
+        en = pl.get('entry') or {}
+        w('  - %.1f s %s #%s corrections %s, sprinting %s, speed %s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('corrections'), en.get('sprinting'), en.get('speed')))
+    out['rc173r'] = {'behindIgnored': len(behind), 'exitHolds': len(holds), 'queueStalled': len(stalled), 'sprintRefused': sg.get('refused'), 'vaultCorrections': len(fixed), 'summary': o}
     w('')
 
 def rc173q_section(events, w, out):
