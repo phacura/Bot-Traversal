@@ -418,6 +418,7 @@ namespace BotTraversal.CoreV2.Agent
         private static void TickAgents(float now, bool live)
         {
             Gone.Clear();
+            AgentScheduler.BeginFrame();   // RC173u
             ticking = true;
             foreach (var kv in Agents)
             {
@@ -434,12 +435,18 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     if (!live && !a.FinishOnly) continue;
                     // RC173: an idle general agent scans its bot's route every 0.1 s, not every frame (up to 16 of them)
-                    if (a.State == AgentState.Idle && a.General)
+                    // RC173u (AgentScheduler): 0.1 / 0.25 / 0.5 s by its distance to the player, at most 8 scans and 0.6 ms a frame
+                    bool idleScan = a.State == AgentState.Idle && a.General;
+                    if (idleScan)
                     {
-                        if (!GeneralBotPolicy.IdleDue(now, a.LastIdleTickAt)) { GeneralBots.IdleTicksSkipped++; continue; }
+                        if (!AgentSchedulerPolicy.Due(now, a.LastIdleTickAt, AgentSchedulerPolicy.IdleInterval(true, AgentScheduler.DistanceToPlayer(a.Bot))))
+                        { GeneralBots.IdleTicksSkipped++; continue; }
+                        if (!AgentScheduler.TakeIdleSlot()) continue;
                         a.LastIdleTickAt = now;
                     }
+                    long tickStart = AgentScheduler.Start();
                     a.Tick(now);
+                    AgentScheduler.Note(tickStart, idleScan, a.State);
                     if (a.FinishOnly && a.State == AgentState.Idle) { a.Reset("finished", now); Gone.Add(kv.Key); FinishedAfterReset++; }
                 }
                 catch (Exception ex)
@@ -545,6 +552,7 @@ namespace BotTraversal.CoreV2.Agent
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
             LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
+            AgentScheduler.ResetRaid();   // RC173u
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -606,6 +614,7 @@ namespace BotTraversal.CoreV2.Agent
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
+                scheduler = AgentScheduler.Summary(),   // RC173u
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
                                dropAheadStarts = DropAheadStarts, standInRoutesKept = StandInRoutesKept, standInHoldsSkipped = StandInHoldsSkipped },   // RC173s

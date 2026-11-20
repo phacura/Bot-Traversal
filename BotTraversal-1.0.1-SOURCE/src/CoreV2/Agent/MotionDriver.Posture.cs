@@ -213,7 +213,7 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>RC171i: the writer's assembly (shared by agent and follower holds).</summary>
-        private static string WriterSource()
+        internal static string WriterSource()
         {
             string source = "EFT";
             try

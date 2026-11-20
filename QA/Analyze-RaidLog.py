@@ -288,6 +288,7 @@ def analyze(parts, source):
     rc173r_section(events, w, out)  # RC173r: a body behind never blocks the staging point, exit holds, the sprint guard
     rc173s_section(events, w, out)  # RC173s: forward-only Jump, Run takeoff, stand-in first, in-place Jump / Drop starts, one line per passage
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
+    rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
     parity_section(events, w, out)
     sweep_section(events, w, out)
@@ -2816,6 +2817,61 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173u_section(events, w, out):
+    """RC173u: the agent scheduler (idle general bots on a distance schedule, per-frame budget, tick times), the
+    TraversalApi v3 move guard (a suspended mover's own Player.Move writes), and circling windows split by cause:
+    raid 20261120-223650 had two at the raid start (90.8 s / 92.2 s) where every follower spawned on one spot 0.47 m
+    from the player and the bodies pushed apart (nearBody 1.5 s) - EFT / PIT, not a crossing."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    sched = last.get('scheduler') or {}
+    movers = ((last.get('rc173l') or {}).get('movers') or {})
+    guard = movers.get('moveGuard') or {}
+    perf = ev('perf.frame')
+    first_begin = {}
+    for e in ev('v2.pit.begin'):
+        first_begin.setdefault(nick(e), e.get('raidTime') or 0)
+    circ = [e for e in ev('v2.motion.quality') if (e.get('payload') or {}).get('verdict') == 'circling']
+    yields = {}
+    for e in ev('yield.start') + ev('yield.contact'):
+        yields.setdefault(nick(e), []).append(e.get('raidTime') or 0)
+    spawn, yielded, other = [], [], []
+    for e in circ:
+        pl = e.get('payload') or {}
+        t = e.get('raidTime') or 0
+        t0 = first_begin.get(nick(e))
+        if t0 is not None and t - t0 <= 10.0 and (pl.get('nearBody') or 0) >= 1.0:
+            spawn.append(e)
+        elif any(t - 3.5 <= y <= t for y in yields.get(nick(e), [])):
+            yielded.append(e)   # stepping aside for a body running into it (collision yield) inside the window
+        else:
+            other.append(e)
+    writes = ev('v2.api.moverWrites')
+    if not (sched or perf or circ or guard):
+        return
+    w('')
+    w('## RC173u Agent scheduler, API move guard, circling by cause')
+    w('- Scheduler: %s' % (', '.join('%s %s' % kv for kv in sched.items()) or 'none (pre-RC173u log)'))
+    if perf:
+        cv = [((e.get('payload') or {}).get('subsystems') or {}).get('coreV2') or {} for e in perf]
+        avg = sum(c.get('avgMs') or 0 for c in cv) / len(cv)
+        w('- perf.frame coreV2: %d windows, mean of averages %.3f ms, worst frame %.1f ms (target: average <= 1 ms, p99 <= 2 ms with 20+ bots)'
+          % (len(perf), avg, max(c.get('maxMs') or 0 for c in cv)))
+    w('- API move guard: %s; movers disabled for writing while suspended %d' % (
+        (', '.join('%s %s' % kv for kv in guard.items()) or 'no registered mover'), len(writes)))
+    for e in writes[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s mover %s: refused %s, counted %s' % (e.get('raidTime') or 0, nick(e), pl.get('id'), pl.get('refused'), pl.get('violations')))
+    w('- Circling windows %d: at the raid start among stacked spawns %d (EFT / PIT), stepping aside for a body (collision yield) %d, others %d (target 0)'
+      % (len(circ), len(spawn), len(yielded), len(other)))
+    for e in other[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s turned %s (net %s), %s m/s, side %s s, near body %s s, at %s' % (
+            e.get('raidTime') or 0, nick(e), pl.get('turned'), pl.get('turnNet'), pl.get('speed'), pl.get('sideInput'), pl.get('nearBody'), pl.get('at')))
+    out['rc173u'] = {'scheduler': sched, 'moveGuard': guard, 'moverWrites': len(writes), 'circling': len(circ), 'circlingSpawn': len(spawn), 'circlingYield': len(yielded), 'circlingOther': len(other)}
     w('')
 
 def rc173t_section(events, w, out):

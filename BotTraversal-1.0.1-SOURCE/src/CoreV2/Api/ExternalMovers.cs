@@ -48,6 +48,8 @@ namespace BotTraversal.Api
             internal bool Removed, Disabled;
             internal string Fault;
             internal int Suspends, Resumes, ResumesAt, ResumesAtRefused, ResumesToDestination, Repaths, Routes, PlanFailures, PathChanges, Takeovers, Scopes;
+            internal string Assembly;   // RC173u rule 1: the registering mod's assembly (MoverWritePolicy.AssemblyOf)
+            internal int WritesRefused, WriteViolations;   // RC173u rule 1
 
             internal Registration(string id, bool simple) { Id = id; Simple = simple; }
             internal bool Enabled => !Removed && !Disabled;
@@ -91,6 +93,7 @@ namespace BotTraversal.Api
         {
             if (drives == null || destination == null || suspend == null || resume == null || !Free(id)) { Refused++; return ApiRegistry.Nothing; }
             var r = new Registration(id, true) { DrivesFn = drives, DestinationFn = destination, SuspendFn = suspend, ResumeFn = resume };
+            r.Assembly = MoverWritePolicy.AssemblyOf(null, suspend.Method);   // RC173u rule 1
             return Add(r);
         }
 
@@ -100,6 +103,7 @@ namespace BotTraversal.Api
             try { id = mover?.Id; } catch { id = null; }
             if (mover == null || !Free(id)) { Refused++; return ApiRegistry.Nothing; }
             var r = new Registration(id, false) { Mover = mover };
+            r.Assembly = MoverWritePolicy.AssemblyOf(mover.GetType(), null);   // RC173u rule 1
             r.PathChangedHandler = b => { r.PathChanges++; Invalidate(b); };
             try { mover.PathChanged += r.PathChangedHandler; }
             catch (Exception ex) { Refused++; Note(r, ex, "PathChanged.add"); return ApiRegistry.Nothing; }
@@ -330,6 +334,7 @@ namespace BotTraversal.Api
         /// <summary>After the agents' tick: Suspend / Resume each driven bot once per change (ApiPolicy.Sync).</summary>
         internal static void Tick(List<BotOwner> roster)
         {
+            SweepGuards();   // RC173u rule 1
             if (Registrations.Count == 0 && Bots.Count == 0) return;
             int frame = Time.frameCount;
             if (roster != null)
@@ -366,6 +371,7 @@ namespace BotTraversal.Api
                     r.Suspends++;
                     try { if (r.Simple) r.SuspendFn(bot); else r.Mover.Suspend(bot); }
                     catch (Exception ex) { Disable(r, ex, "Suspend"); Forget(s); return; }
+                    Guard(bot, r);   // RC173u rule 1: its own Player.Move writes are refused until Bot Traversal lets go
                     Runtime.WriteDiagnosticsV2Event("v2.api.moverSuspend", bot, new { id = r.Id, simple = r.Simple });
                     return;
                 case ApiPolicy.MoverSync.Resume:
@@ -378,8 +384,69 @@ namespace BotTraversal.Api
             }
         }
 
+        // ---------------- RC173u rule 1: Player.Move from a suspended mover (MoverWriteGuard) ----------------
+
+        private sealed class GuardEntry
+        {
+            internal BotOwner Bot;
+            internal Registration Mover;
+            internal float Since;
+            internal int Violations;
+        }
+
+        private static readonly Dictionary<int, GuardEntry> Guarded = new Dictionary<int, GuardEntry>();
+        private static readonly List<int> GuardGone = new List<int>();
+        internal static long MoveWritesRefused;
+        internal static int MoveViolations, MoveDisables;
+
+        internal static bool AnyGuarded => Guarded.Count > 0;
+
+        private static void Guard(BotOwner bot, Registration r)
+        {
+            Player p = bot?.GetPlayer;
+            if (p == null || r == null || string.IsNullOrEmpty(r.Assembly) || !MoverWriteGuard.Installed) return;
+            Guarded[p.GetInstanceID()] = new GuardEntry { Bot = bot, Mover = r, Since = Time.time };
+        }
+
+        private static void Unguard(BotOwner bot)
+        {
+            Player p = bot?.GetPlayer;
+            if (p != null && Guarded.Count > 0) Guarded.Remove(p.GetInstanceID());
+        }
+
+        /// <summary>
+        /// A Player.Move write: false (skip it) when it comes from the mover suspended on this bot while Bot Traversal holds
+        /// the body. A registration disabled for its writes keeps its bot guarded until Bot Traversal lets go of the body.
+        /// </summary>
+        internal static bool AllowMoveWrite(Player player)
+        {
+            if (player == null || !Guarded.TryGetValue(player.GetInstanceID(), out GuardEntry g)) return true;
+            if (g.Bot == null || g.Bot.IsDead || !AgentHost.HoldsBody(g.Bot)) { Guarded.Remove(player.GetInstanceID()); return true; }
+            if (!MoverWritePolicy.FromMover(MotionDriver.WriterSource(), g.Mover.Assembly)) return true;
+            MoveWritesRefused++;
+            g.Mover.WritesRefused++;
+            if (MoverWritePolicy.Counts(Time.time - g.Since)) { g.Violations++; g.Mover.WriteViolations++; MoveViolations++; }
+            if (g.Mover.Enabled && MoverWritePolicy.Disable(g.Violations))
+            {
+                MoveDisables++;
+                Disable(g.Mover, new InvalidOperationException("Player.Move written " + g.Violations + " times while suspended"), "movedWhileSuspended");
+                try { Runtime.WriteDiagnosticsV2Event("v2.api.moverWrites", g.Bot, new { id = g.Mover.Id, refused = g.Mover.WritesRefused, violations = g.Violations }); } catch { }
+            }
+            return false;
+        }
+
+        /// <summary>Guards whose bot Bot Traversal no longer holds (checked once a tick; the prefix also checks).</summary>
+        private static void SweepGuards()
+        {
+            if (Guarded.Count == 0) return;
+            GuardGone.Clear();
+            foreach (var kv in Guarded) if (kv.Value.Bot == null || kv.Value.Bot.IsDead || !AgentHost.HoldsBody(kv.Value.Bot)) GuardGone.Add(kv.Key);
+            foreach (int id in GuardGone) Guarded.Remove(id);
+        }
+
         private static void Forget(BotState s)
         {
+            if (s.Suspender != null && s.Suspender.Enabled) Unguard(s.Bot);   // RC173u: a hand-back ends the guard (a disabled mover stays guarded)
             s.Suspender = null;
             s.ResumePending = s.ResumeToDestination = s.DetourPending = false;
             s.ResumeCorner = -1;
@@ -457,7 +524,11 @@ namespace BotTraversal.Api
             Leftovers.Clear();
             ScopeRefusals = 0;
             foreach (Registration r in Registrations)
+            {
                 r.Suspends = r.Resumes = r.ResumesAt = r.ResumesAtRefused = r.ResumesToDestination = r.Repaths = r.Routes = r.PlanFailures = r.PathChanges = r.Takeovers = r.Scopes = 0;
+                r.WritesRefused = r.WriteViolations = 0;   // RC173u
+            }
+            Guarded.Clear(); MoveWritesRefused = 0; MoveViolations = MoveDisables = 0;   // RC173u
         }
 
         internal static int SuspendedNow { get { int n = 0; foreach (BotState s in Bots.Values) if (s.Suspender != null) n++; return n; } }
@@ -470,11 +541,11 @@ namespace BotTraversal.Api
                 list.Add(new
                 {
                     id = r.Id, kind = r.Simple ? "simple" : "full", status = r.Removed ? "removed" : r.Disabled ? "disabled" : "enabled", fault = r.Fault,
-                    takeovers = r.Takeovers, suspends = r.Suspends, resumes = r.Resumes, resumesAt = r.ResumesAt, resumesAtRefused = r.ResumesAtRefused,
+                    takeovers = r.Takeovers, suspends = r.Suspends, writesRefused = r.WritesRefused, writeViolations = r.WriteViolations, resumes = r.Resumes, resumesAt = r.ResumesAt, resumesAtRefused = r.ResumesAtRefused,
                     resumesToDestination = r.ResumesToDestination, repaths = r.Repaths, routes = r.Routes, planFailures = r.PlanFailures,
                     pathChanges = r.PathChanges, scopes = r.Scopes
                 });
-            return new { registered = Registered, refused = Refused, faults = Faults, lastFault = LastFault, suspendedNow = SuspendedNow, scopeRefusals = ScopeRefusals, movers = list };
+            return new { registered = Registered, refused = Refused, faults = Faults, lastFault = LastFault, suspendedNow = SuspendedNow, scopeRefusals = ScopeRefusals, movers = list, moveGuard = MoverWriteGuard.Summary() };   // RC173u: moveGuard
         }
 
         private static V3 V(Vector3 v) => new V3(v.x, v.y, v.z);

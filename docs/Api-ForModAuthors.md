@@ -1,6 +1,6 @@
 # Bot Traversal 公開 API（給其他模組作者）
 
-版本：`TraversalApi.ApiVersion = 2`（v1 從 RC173k 起；v2 從 RC173l 起，加入移動模組登記）。命名空間 `BotTraversal.Api`，在 `BotTraversal.dll` 裡。
+版本：`TraversalApi.ApiVersion = 3`（v1 從 RC173k 起；v2 從 RC173l 起，加入移動模組登記；v3 從 RC173u 起，加入 `IsPostureHeld`，並且擋下暫停中仍在寫移動的登記）。命名空間 `BotTraversal.Api`，在 `BotTraversal.dll` 裡。
 
 Bot Traversal（BT）會讓 Bot 翻越、攀爬、跳躍、跳下、穿過窄道。BT 接手時會暫時控制 Bot 的身體。
 這份 API 讓其他模組：
@@ -37,9 +37,12 @@ bool on       = TraversalApi.IsActive;            // Core v2 開著，而且這�
 bool body     = TraversalApi.IsTraversing(bot);   // BT 正在移動這隻 Bot 的身體：不要寫它的移動或視線
 bool handled  = TraversalApi.IsHandled(bot);      // BT 正在處理這隻 Bot（排隊、走向 link、通過中）
 bool held     = TraversalApi.IsSuppressed(bot);   // 有人用 Suppress 暫停了這隻 Bot
+bool pose     = TraversalApi.IsPostureHeld(bot);  // v3：BT 正在固定這隻 Bot 的姿勢（蹲著通過），不要改它的姿勢
 ```
 
 `IsTraversing` 為 true 的期間，BT 會把其他寫入者對這隻 Bot 的移動擋掉（SAIN、ORBIT、EFT 的 BotMover）。你的模組也應該在這段時間停止寫入。
+
+`IsPostureHeld` 為 true 的期間，經過 `BotOwner.SetPose`、`BotMover.SetPose`、`BotMover.TargetPose`、`BotLay.TryLay` 的姿勢寫入會被擋掉；請不要讓 Bot 站起來、趴下或改變蹲的高度。
 
 ## 事件
 
@@ -168,4 +171,5 @@ IDisposable reg = TraversalApi.RegisterMover(new MyMoverAdapter());
 - 每個回呼都包在 try/catch 裡。任何回呼丟出例外，這個登記在這次遊戲期間停用，它的 Bot 回到「沒有登記的移動模組」；`LogOutput.log` 會有 `[BT][API] mover ... disabled`。
 - 無效或重複的 id 會被拒絕，回傳一個什麼都不做的 handle。被停用或已 `Dispose` 的 id 可以重新登記。
 - 每局開始時，各登記的計數歸零，登記本身保留。
+- v3（RC173u）：從 `Suspend` 到 `Resume` 之間，BT 會擋掉來自你模組組件（assembly）的 `Player.Move` 寫入。`Suspend` 之後 0.25 秒內還在途中的寫入只擋不算；之後再寫第 10 次，這個登記就停用（`v2.api.moverWrites`，原因 `movedWhileSuspended`）。被停用的登記，它的 Bot 會一直被擋到 BT 放手為止。判斷只看組件名稱，不寫死任何模組或版本。
 - 記錄：`v2.api.moverSuspend`、`v2.api.moverResume`（`how`：`resume`／`resumeAt`／`toDestination`／`repath`）、`v2.api.moverDisabled`；`v2.agent.summary` 的 `rc173l.movers` 列出每個登記的狀態與次數。

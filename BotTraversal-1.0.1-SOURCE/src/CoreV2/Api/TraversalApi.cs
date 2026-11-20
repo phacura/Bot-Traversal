@@ -17,8 +17,9 @@ namespace BotTraversal.Api
         /// <summary>
         /// Raised by one for every addition. Version 1: IsActive, IsTraversing, IsHandled, the two events, Suppress.
         /// Version 2 (RC173l): RegisterSimpleMover, RegisterMover (<see cref="ITraversalMover"/>), OpenPathScope.
+        /// Version 3 (RC173u): IsPostureHeld; a registered mover that keeps writing Player.Move while suspended is disabled.
         /// </summary>
-        public const int ApiVersion = 2;
+        public const int ApiVersion = 3;
 
         /// <summary>BepInEx plugin GUID of Bot Traversal.</summary>
         public const string PluginGuid = "bottraversal.standalone";
@@ -41,6 +42,16 @@ namespace BotTraversal.Api
         public static bool IsTraversing(BotOwner bot)
         {
             try { return global::BotTraversal.CoreV2.Agent.AgentHost.HoldsBody(bot); } catch { return false; }
+        }
+
+        /// <summary>
+        /// RC173u: Bot Traversal holds this bot's pose right now (a crouch passage, or the legacy follower's crouch). Do not
+        /// change its pose (stand up, crouch, lie down); a pose write through BotOwner / BotMover is refused while it holds.
+        /// </summary>
+        public static bool IsPostureHeld(BotOwner bot)
+        {
+            try { return global::BotTraversal.CoreV2.Agent.MotionDriver.HoldsPose(bot) || global::BotTraversal.CoreV2.Agent.MotionDriver.HoldsFollowerPose(bot); }
+            catch { return false; }
         }
 
         /// <summary>Bot Traversal works on this bot (waiting in line, walking to a link, crossing it). The body may still be yours while it walks.</summary>
