@@ -124,11 +124,22 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>A step past its own deadline failed; a stale ticket (5 s, goal moved 5 m) is re-issued.</summary>
+        /// <summary>RC173m: recovery steps of this crossing that ended in the line (FailureLadder.EndsInLine).</summary>
+        private int requeues;
+
         private bool TickTicket(float now)
         {
             if (!ticket.Valid) return false;
             if (!FailureArbiter.IsCurrent(Id, ticket)) { ticket = default(RecoveryTicket); return false; }
             if (State == AgentState.Idle) { FinishTicket("idle", now); return false; }
+            // RC173m: the retry reached the line (gave way to a closer teammate, or waits behind a crossing one): no failure any more
+            if (FailureLadder.EndsInLine(ticket.Step, State == AgentState.Queue, requeues))
+            {
+                requeues++;
+                AgentHost.RecoveryRequeues++;
+                FinishTicket("requeued", now);
+                return false;
+            }
             if (now >= ticket.StepDeadline && !FailureLadder.IsImmediate(ticket.Step))
             {
                 StepOutcome(false, "stepTimeout", now);

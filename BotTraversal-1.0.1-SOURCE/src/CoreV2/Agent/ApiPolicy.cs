@@ -84,23 +84,7 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>RC173l: the planar distance from the body to a way (its nearest segment).</summary>
-        internal static float DistanceToRoute(IList<V3> corners, V3 body)
-        {
-            if (corners == null || corners.Count == 0) return float.PositiveInfinity;
-            if (corners.Count == 1) return Planar(corners[0], body);
-            float best = float.PositiveInfinity;
-            for (int i = 1; i < corners.Count; i++)
-            {
-                V3 a = corners[i - 1], b = corners[i];
-                float dx = b.X - a.X, dz = b.Z - a.Z, len2 = dx * dx + dz * dz;
-                float t = len2 > 1e-6f ? ((body.X - a.X) * dx + (body.Z - a.Z) * dz) / len2 : 0f;
-                t = t < 0f ? 0f : t > 1f ? 1f : t;
-                float px = a.X + dx * t - body.X, pz = a.Z + dz * t - body.Z;
-                float d = (float)Math.Sqrt(px * px + pz * pz);
-                if (d < best) best = d;
-            }
-            return best;
-        }
+        internal static float DistanceToRoute(IList<V3> corners, V3 body) => WalkPolicy.LaneDistance(corners, body);   // RC173m: one implementation
 
         /// <summary>RC173l: the corner a full mover walks on from after the crossing: the one after the link's far end (clamped), -1 for none.</summary>
         internal static int ResumeCorner(int startIndex, int corners)

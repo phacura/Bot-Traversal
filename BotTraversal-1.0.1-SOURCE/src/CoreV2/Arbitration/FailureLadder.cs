@@ -214,6 +214,17 @@ namespace BotTraversal.CoreV2.Arbitration
 
         internal static bool IsFinal(RecoveryStep s) => s == RecoveryStep.Teleport || s == RecoveryStep.ReleaseUnreachable;
 
+        // RC173m (raid 20261120-121921): Knight's RetrySame at WalkThrough #222 gave the grant to a closer teammate (RC172c6) and
+        // waited third in line; Ghost's RetrySame at Jump #89 stood at the staging point behind a crossing teammate. Both steps ran
+        // out of time while the bot waited for its turn, and the last step teleported them. A retry that reaches the line is a
+        // result: the bot waits like any other in line (the queue's own limits watch it), twice per crossing at most.
+        internal const int MaxRequeuesPerCrossing = 2;
+
+        /// <summary>RC173m: a Restage / RetrySame / RetryTransient whose bot now waits in the link's line ends there ("requeued").</summary>
+        internal static bool EndsInLine(RecoveryStep step, bool waitingInLine, int requeuesThisCrossing)
+            => waitingInLine && requeuesThisCrossing < MaxRequeuesPerCrossing &&
+               (step == RecoveryStep.Restage || step == RecoveryStep.RetrySame || step == RecoveryStep.RetryTransient);
+
         /// <summary>Steps that are a definite result as soon as they are applied (no budget to wait for).</summary>
         internal static bool IsImmediate(RecoveryStep s) => StepBudget(s) <= 0f;
 

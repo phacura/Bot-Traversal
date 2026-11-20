@@ -1,5 +1,7 @@
 #nullable disable
 using System;
+using System.Collections.Generic;
+using BotTraversal.CoreV2.Knowledge;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -52,6 +54,46 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>Planar projection of (px,pz) on the corridor start -> end.</summary>
+        // ---------------- RC173m: a body already inside a Walk lane ----------------
+        // Raid 20261120-121921, WalkThrough #222 (5.1 m): four followers came off the previous chain step and their own moves
+        // 1.4 - 2.6 m into the passage before the line admitted them. The approach then walked each one back to the staging
+        // point behind it: turned round, stalled (approachStalled x4), Restage walked it out again and Knight was teleported.
+        // A body inside the lane is where the walk would take it anyway: it starts there (the lane is cut at the body).
+        internal const float InsideWalkMinAlong = 0.3f, InsideWalkEndMargin = 0.5f, InsideWalkLaneMetres = 0.6f, InsideWalkHeight = 0.8f;
+
+        /// <summary>
+        /// RC173m: the body is inside the Walk passage - at least 0.3 m past the staging point along it and 0.5 m short of
+        /// its end, within 0.6 m of the lane (planar) and 0.8 m of its height there.
+        /// </summary>
+        internal static bool InsideWalk(float along, float length, float laneDistance, float dyFromLane)
+            => !float.IsNaN(along) && !float.IsNaN(length) && !float.IsNaN(laneDistance) && !float.IsNaN(dyFromLane) &&
+               length > InsideWalkMinAlong + InsideWalkEndMargin && along >= InsideWalkMinAlong && along <= length - InsideWalkEndMargin &&
+               laneDistance <= InsideWalkLaneMetres && Math.Abs(dyFromLane) <= InsideWalkHeight;
+
+        /// <summary>RC173m: the planar distance from a point to a polyline (its nearest segment) and the nearest point on it (height interpolated).</summary>
+        internal static float LaneDistance(IList<V3> lane, V3 p, out V3 nearest)
+        {
+            nearest = p;
+            if (lane == null || lane.Count == 0) return float.PositiveInfinity;
+            if (lane.Count == 1) { nearest = lane[0]; return PlanarV(lane[0], p); }
+            float best = float.PositiveInfinity;
+            for (int i = 1; i < lane.Count; i++)
+            {
+                V3 a = lane[i - 1], b = lane[i];
+                float dx = b.X - a.X, dz = b.Z - a.Z, len2 = dx * dx + dz * dz;
+                float t = len2 > 1e-6f ? ((p.X - a.X) * dx + (p.Z - a.Z) * dz) / len2 : 0f;
+                t = t < 0f ? 0f : t > 1f ? 1f : t;
+                var q = new V3(a.X + dx * t, a.Y + (b.Y - a.Y) * t, a.Z + dz * t);
+                float d = PlanarV(q, p);
+                if (d < best) { best = d; nearest = q; }
+            }
+            return best;
+        }
+
+        internal static float LaneDistance(IList<V3> lane, V3 p) => LaneDistance(lane, p, out _);
+
+        private static float PlanarV(V3 a, V3 b) { float dx = a.X - b.X, dz = a.Z - b.Z; return (float)Math.Sqrt(dx * dx + dz * dz); }
+
         internal static void Project(float px, float pz, float sx, float sz, float ex, float ez, out float along, out float lateral, out float length)
         {
             float dx = ex - sx, dz = ez - sz;

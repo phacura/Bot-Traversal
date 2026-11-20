@@ -51,6 +51,8 @@ namespace BotTraversal.CoreV2.Agent
         internal static int ApproachSprintReleases;   // RC172c4: an Approach / wait-spot walk that turned sprint off
         internal static int SharedLineJoins, WaitsOutOfRunIn, TeleportScansExempt;   // RC172c5
         internal static int GrantsYieldedToCloser;   // RC172c6: Approaches that gave their grant to a closer bot
+        internal static int WalksStartedInside, RecoveryRequeues;   // RC173m: approaches inside a Walk lane, retries that ended in the line
+        internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
         internal static int WaitsOutOfOwnLeadIn;   // RC173i: a waiter left the lead-in of its own link while a teammate ran in
@@ -520,6 +522,7 @@ namespace BotTraversal.CoreV2.Agent
             GrantsYieldedToCloser = 0;   // RC172c6
             WaitsOutOfOtherLane = WaitSprintReleases = WaitsOutOfOwnLeadIn = 0;   // RC173, RC173i
             DropSprintReleases = DropLandedStops = LowerLandingsOnWay = 0;   // RC173l
+            WalksStartedInside = RecoveryRequeues = 0; QueueCrossingWaitSeconds = 0f;   // RC173m
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -581,6 +584,7 @@ namespace BotTraversal.CoreV2.Agent
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
+                rc173m = new { walksStartedInside = WalksStartedInside, recoveryRequeues = RecoveryRequeues, queueCrossingWaitSeconds = Math.Round(QueueCrossingWaitSeconds, 1) },   // RC173m
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
@@ -1167,6 +1171,7 @@ namespace BotTraversal.CoreV2.Agent
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), attempt = attempts, trigger = d.Reason,
                         planned = Planned,   // RC172b2: a trail step (else the bot's own route: a fight, a chase)
+                        startedInside = startedInside,   // RC173j / RC173m: the approach found the body already inside the Drop / Walk passage
                         distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), speed = Math.Round(speed, 2),
                         corridor = Math.Round(Length, 2), drop = edgeClass == EdgeClass.Drop ? Math.Round(staging.y - settle.y, 2) : 0,
                         sprinting = MotionDriver.IsSprinting(Bot),   // RC170
@@ -1492,6 +1497,7 @@ namespace BotTraversal.CoreV2.Agent
             plannedEdge = null;
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;
             executeStartedAt = -1f; attempts = 0; detourAfterApproach = false;
+            requeues = 0;   // RC173m
             lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null;
             partial = false; forced = null; forcedEpisode = false; blockedNow = false;
             approachVia = null; arriveMetres = 0f; approachEndsAtVia = false;

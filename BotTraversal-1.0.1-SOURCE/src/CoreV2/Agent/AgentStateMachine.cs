@@ -52,6 +52,7 @@ namespace BotTraversal.CoreV2.Agent
             public bool RecoverActive;              // an arbiter step drives the body (unstick to the nearer end)
             public bool PathChanged;                // RC169b: the mover's new route no longer runs over the link (Queue/Approach)
             public float QueueExtraSeconds;         // RC169b: added to the hard queue limit for a later place in line
+            public float QueueCrossingWaitSeconds;  // RC173m: seconds of this wait while another bot was crossing the link
             public float DoorHoldSeconds;           // RC169c: seconds the body stood at a door during this Execute
             public bool GrantYielded;               // RC172c6: the grant went to a bot closer to the staging point: wait in line
         }
@@ -91,6 +92,16 @@ namespace BotTraversal.CoreV2.Agent
         internal const float QueueMaxExtraSeconds = 20f;
 
         /// <summary>RC169b: extra hard-limit seconds for the place in line the bot joined at (0 for the first).</summary>
+        // RC173m (raid 20261120-121921, Jump #89): Ghost waited at the staging point while Knight crossed for 13 s (a walk-back
+        // run-up); the 10 s hard limit ran out behind a crossing that was moving, and the ladder then teleported Ghost. The time
+        // another bot is crossing the link does not count toward the hard limit (at most 20 s of it: the crossing's own budget
+        // and ladder bound it).
+        internal const float QueueCrossingDiscountMaxSeconds = 20f;
+
+        /// <summary>RC173m: the queue time the hard limit reads - the wait without the time another bot was crossing (at most 20 s off).</summary>
+        internal static float QueueHardElapsed(float elapsed, float crossingWaitSeconds)
+            => elapsed - Math.Max(0f, Math.Min(QueueCrossingDiscountMaxSeconds, float.IsNaN(crossingWaitSeconds) ? 0f : crossingWaitSeconds));
+
         internal static float QueueExtraFor(int indexAtEntry) => Math.Min(QueueMaxExtraSeconds, QueuePerPlaceSeconds * Math.Max(0, indexAtEntry));
 
         internal static Decision Decide(in Input i)
@@ -126,7 +137,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (!i.HasCrossing || i.PathChanged) return Go(AgentState.Idle, "pathChanged");
                     if (!i.EntryDenied && !i.CrossingDenied) return Go(AgentState.Approach, "admitted");
                     // RC169b: a later place in line gets one crossing cycle more per bot ahead of it
-                    if (elapsed > QueueHardSeconds + Math.Max(0f, Math.Min(QueueMaxExtraSeconds, i.QueueExtraSeconds))) return Fail(AgentState.Recover, "queueTimeout");
+                    if (QueueHardElapsed(elapsed, i.QueueCrossingWaitSeconds) > QueueHardSeconds + Math.Max(0f, Math.Min(QueueMaxExtraSeconds, i.QueueExtraSeconds))) return Fail(AgentState.Recover, "queueTimeout");   // RC173m
                     if (i.SinceQueueProgress > QueueSoftSeconds) return Fail(AgentState.Recover, "queueStalled");
                     return Stay(i.State);
 

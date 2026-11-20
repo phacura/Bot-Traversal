@@ -281,6 +281,7 @@ def analyze(parts, source):
     rc173j_section(events, w, out)  # RC173j: measured landings, inside drops, run-up approach, lane hairpins, circling
     rc173k_section(events, w, out)  # RC173k: Walk steps passed at a later start, action frames out of the turn meter, TraversalApi
     rc173l_section(events, w, out)  # RC173l: Drop sprint / landed stop / lower landing on the way, leader off the map, external movers
+    rc173m_section(events, w, out)  # RC173m: Walk starts inside the passage, retries ended in line, queue time behind a crossing
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2808,6 +2809,45 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173m_section(events, w, out):
+    """RC173m: raid 20261120-121921 (bigmap). Followers already 1.4 - 2.6 m inside WalkThrough #222 were walked back to its
+    staging point (turned, approachStalled, Restage, Knight teleported); RetrySame steps ran out while the bot waited in the
+    line (Knight #222, Ghost #89) and ended in a teleport; Ghost's queue hit the 10 s hard limit behind Knight's 13 s Jump
+    crossing. Acceptance: Walk starts inside the passage, recovery steps ended in line ("requeued"), queue seconds behind a
+    crossing, agent teleports, queueTimeout / queueStalled failures."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    m = last.get('rc173m') or {}
+    inside = [e for e in ev('v2.agent.crossing') if (e.get('payload') or {}).get('startedInside')]
+    arb = ev('v2.arbiter.result')
+    requeued = [e for e in arb if (e.get('payload') or {}).get('outcome') == 'requeued']
+    tele = ev('v2.agent.teleport')
+    fails = ev('v2.agent.failure')
+    qt = [e for e in fails if (e.get('payload') or {}).get('reason') == 'queueTimeout']
+    qs = [e for e in fails if (e.get('payload') or {}).get('reason') == 'queueStalled']
+    if not (m or inside or requeued):
+        return
+    w('')
+    w('## RC173m Walk inside the passage, retries ended in line, queue behind a crossing')
+    w('- Crossings that started with the body already inside (Walk / Drop): %d (summary walks %s; raid 20261120-121921: WalkThrough #222 walked back to staging)' % (
+        len(inside), m.get('walksStartedInside')))
+    for e in inside[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s, %s m from staging' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('cls'), pl.get('distanceToStaging')))
+    w('- Recovery steps that ended in the line ("requeued"): %d (summary %s)' % (len(requeued), m.get('recoveryRequeues')))
+    for e in requeued[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s after %s s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('step'), pl.get('seconds')))
+    w('- Queue seconds behind a crossing bot (not counted toward the hard limit): %s' % m.get('queueCrossingWaitSeconds'))
+    w('- Queue failures: queueTimeout %d, queueStalled %d; agent teleports %d (raid 20261120-121921: queueTimeout 1, teleports 2)' % (len(qt), len(qs), len(tele)))
+    for e in tele[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s teleported' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId')))
+    out['rc173m'] = {'startedInside': len(inside), 'requeued': len(requeued), 'teleports': len(tele), 'queueTimeouts': len(qt),
+                     'queueStalled': len(qs), 'summary': m}
     w('')
 
 def rc173l_section(events, w, out):

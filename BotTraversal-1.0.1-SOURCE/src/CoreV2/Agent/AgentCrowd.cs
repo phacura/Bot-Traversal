@@ -1,6 +1,7 @@
 #nullable disable
 using System;
 using System.Collections.Generic;
+using EFT;
 using UnityEngine;
 using UnityEngine.AI;
 using BotTraversal.CoreV2.Crowd;
@@ -42,6 +43,7 @@ namespace BotTraversal.CoreV2.Agent
         // queue
         private float queueEnteredAt, queueProgressAt;
         private int queueBestIndex, queueEntryIndex;
+        private float queueCrossingWait, queueTickAt = -1f;   // RC173m: this wait's seconds behind a crossing bot
         private int spotIndex = -1;
         private Vector3? waitSpot;
         private bool waitArrived;
@@ -179,6 +181,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!EnsureLease(now)) return;
             JoinPortal();
             queueEnteredAt = now; queueProgressAt = now; queueBestIndex = queueIndex; queueEntryIndex = queueIndex;
+            queueCrossingWait = 0f; queueTickAt = -1f;   // RC173m
             spotIndex = -1; waitSpot = null; waitArrived = false; nextStopAt = 0f;
             AgentHost.Queued++;
             Runtime.WriteDiagnosticsV2Event("v2.agent.queue", Bot, new
@@ -205,9 +208,15 @@ namespace BotTraversal.CoreV2.Agent
             {
                 AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
-                if (crossing == AdmissionResult.WaitForExitClear) queueProgressAt = now;   // the line moves: someone is crossing
+                if (crossing == AdmissionResult.WaitForExitClear)
+                {
+                    queueProgressAt = now;   // the line moves: someone is crossing
+                    if (queueTickAt >= 0f && now > queueTickAt) { float dt = Math.Min(0.5f, now - queueTickAt); queueCrossingWait += dt; AgentHost.QueueCrossingWaitSeconds += dt; }   // RC173m
+                }
             }
             input.SinceQueueProgress = now - queueProgressAt;
+            input.QueueCrossingWaitSeconds = queueCrossingWait;   // RC173m
+            queueTickAt = now;
             if (input.EntryDenied || input.CrossingDenied) MoveToWaitSpot(now);
         }
 
@@ -371,6 +380,13 @@ namespace BotTraversal.CoreV2.Agent
                 d = 0f;
                 input.DistanceToStaging = 0f;
             }
+            // RC173m: a body already inside the Walk passage starts where it is (WalkThrough #222: walked back to the staging point, stalled)
+            if (edgeClass == EdgeClass.Walk && !detourAfterApproach && EdgeId >= 0 && !approachVia.HasValue && BodyInsideWalk(p))
+            {
+                if (!startedInside) { startedInside = true; AgentHost.WalksStartedInside++; }
+                d = 0f;
+                input.DistanceToStaging = 0f;
+            }
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)
             {
                 AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);
@@ -389,6 +405,31 @@ namespace BotTraversal.CoreV2.Agent
                 MotionDriver.Face(lease, facesLink ? link : to);
             }
         }
+
+        /// <summary>
+        /// RC173m: WalkPolicy.InsideWalk on the passage (staging, the learned lane, settle), with no wall at chest height between
+        /// the body and its nearest lane point (a body beside the passage on the far side of a fence is not inside).
+        /// </summary>
+        private bool BodyInsideWalk(Vector3 p)
+        {
+            try
+            {
+                WalkPolicy.Project(p.x, p.z, staging.x, staging.z, settle.x, settle.z, out float along, out _, out float length);
+                if (!(along >= WalkPolicy.InsideWalkMinAlong) || !(along <= length - WalkPolicy.InsideWalkEndMargin)) return false;
+                insideLane.Clear();
+                insideLane.Add(K(staging));
+                if (edge?.Lane != null) insideLane.AddRange(edge.Lane);
+                insideLane.Add(K(settle));
+                float lane = WalkPolicy.LaneDistance(insideLane, K(p), out V3 q);
+                if (!WalkPolicy.InsideWalk(along, length, lane, p.y - q.Y)) return false;
+                Vector3 up = Vector3.up * 1.2f, a = p + up, b = new Vector3(q.X, q.Y, q.Z) + up, dir = b - a;
+                float len = dir.magnitude;
+                return len < 0.05f || !Physics.SphereCast(a, 0.2f, dir / len, out _, len, LayersMaskController.HighPolyWithTerrainMask, QueryTriggerInteraction.Ignore);
+            }
+            catch { return false; }
+        }
+
+        private readonly List<V3> insideLane = new List<V3>();
 
         /// <summary>RC173j: this approach found the body already inside the Drop (reported on v2.agent.crossing).</summary>
         private bool startedInside;
