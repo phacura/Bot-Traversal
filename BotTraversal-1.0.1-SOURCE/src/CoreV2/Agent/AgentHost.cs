@@ -54,6 +54,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int WalksStartedInside, RecoveryRequeues;   // RC173m: approaches inside a Walk lane, retries that ended in the line
         internal static int RunUpHolds, RunUpWaitsOut, RunUpRetreats, RunUpStandIns, LineSplits;   // RC173n: run-up clearance (RunUpPolicy)
         internal static int QueueGrantsReturned, QueueLineMoving, DropAirborneExitSides, DropTeleportsKeptBelow;   // RC173o
+        internal static int PassageSprints, RunInBrakes;   // RC173p: passages run at a sprint into a Sprint jump / braked into a Vault or Climb
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
@@ -527,6 +528,7 @@ namespace BotTraversal.CoreV2.Agent
             WalksStartedInside = RecoveryRequeues = 0; QueueCrossingWaitSeconds = 0f;   // RC173m
             RunUpHolds = RunUpWaitsOut = RunUpRetreats = RunUpStandIns = LineSplits = 0; global::BotTraversal.CoreV2.Follow.TrailHost.StandIns = 0;   // RC173n
             QueueGrantsReturned = QueueLineMoving = DropAirborneExitSides = DropTeleportsKeptBelow = 0;   // RC173o
+            PassageSprints = RunInBrakes = 0;   // RC173p
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -588,6 +590,7 @@ namespace BotTraversal.CoreV2.Agent
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
+                rc173p = new { passageSprints = PassageSprints, runInBrakes = RunInBrakes },   // RC173p
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
                 rc173n = new { runUpHolds = RunUpHolds, runUpWaitsOut = RunUpWaitsOut, runUpRetreats = RunUpRetreats, retreatsRefused = WaitSpotPlanner.RetreatsRefused, runUpStandIns = RunUpStandIns, lineSplits = LineSplits, trailStandIns = global::BotTraversal.CoreV2.Follow.TrailHost.StandIns },   // RC173n
                 rc173m = new { walksStartedInside = WalksStartedInside, recoveryRequeues = RecoveryRequeues, queueCrossingWaitSeconds = Math.Round(QueueCrossingWaitSeconds, 1) },   // RC173m
@@ -954,12 +957,31 @@ namespace BotTraversal.CoreV2.Agent
                     float minWalk = edgeClass == EdgeClass.Drop && grounded ? DropPolicy.WalkOffMinSpeed : 0.7f;
                     float maxWalk = float.NaN;
                     Vector3 face = dir;
+                    bool walkPrecision = false;   // RC173p
                     if (edgeClass == EdgeClass.Walk && status == ExecutorStatus.Running && !doorHolding && !postureWaiting && exec.Precision(player, dir, speed))
                     {
                         // RC170: the legacy WalkThrough precision gait (WalkPolicy.Precision): walk, sprint released, at most 0.65
                         if (MotionDriver.ReleaseSprint(lease)) { exec.SprintReleased = true; AgentHost.WalkPrecisionReleases++; }
                         exec.PrecisionSeconds += Time.deltaTime;
                         maxWalk = WalkPolicy.PrecisionSpeed;
+                        walkPrecision = true;
+                    }
+                    if (edgeClass == EdgeClass.Walk && status == ExecutorStatus.Running && !doorHolding && !postureWaiting)
+                    {
+                        // RC173p: the gait into the run-up link this passage hands over to (HandoffGaitPolicy)
+                        var gait = HandoffGaitPolicy.Of(exec.HandoffArmed, exec.HandoffSprintJump, exec.HandoffRunIn, exec.HandoffForward, walkPrecision,
+                                                        PostureHolds && !postureDone && postureBeganAt >= 0f);
+                        if (gait == HandoffGaitPolicy.Gait.Sprint)
+                        {
+                            MotionDriver.RequestSprint(lease);
+                            if (handoffGaitAt != attemptStartedAt) { handoffGaitAt = attemptStartedAt; AgentHost.PassageSprints++; }
+                        }
+                        else if (gait == HandoffGaitPolicy.Gait.Brake)
+                        {
+                            MotionDriver.ReleaseSprint(lease);
+                            maxWalk = float.IsNaN(maxWalk) ? HandoffGaitPolicy.RunInBrakeSpeed : Math.Min(maxWalk, HandoffGaitPolicy.RunInBrakeSpeed);
+                            if (handoffGaitAt != attemptStartedAt) { handoffGaitAt = attemptStartedAt; AgentHost.RunInBrakes++; }
+                        }
                     }
                     if (edgeClass == EdgeClass.Walk) maxWalk = PostureSpeedCap(maxWalk);   // RC171h: crouched, at most 0.8
                     bool preciseFacing = false;

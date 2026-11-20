@@ -115,6 +115,7 @@ namespace BotTraversal.CoreV2.Agent
             MaxLateral = 0f; OutwardRefused = SlidesLeft = SlidesRight = 0;
             HasHit = false; LastHitName = null; Completion = null; ExitSidePath = -1f;
             handoffArmed = false; HandoffEdge = -1; handoffAccept = null;   // RC173g
+            HandoffSprintJump = HandoffRunIn = false; HandoffForward = float.NaN;   // RC173p
             LaneSegment = 0;
             Along = p0.Arc; Lateral = p0.Lateral;
             PrecisionSeconds = 0f; SprintReleased = false;   // RC170 (SpeedAtBegin / SprintAtBegin: set by the agent)
@@ -194,6 +195,8 @@ namespace BotTraversal.CoreV2.Agent
         private float handoffAhead;
         private Func<Vector3, bool> handoffAccept;
         internal int HandoffEdge = -1;   // the run-up link (published id) or the trail episode (negative: -episode)
+        internal bool HandoffSprintJump, HandoffRunIn;   // RC173p: the link is a Sprint jump / a Vault or Climb (HandoffGaitPolicy)
+        internal float HandoffForward = float.NaN;       // RC173p: the body along the link's direction from its raw start
         internal bool HandoffArmed => handoffArmed;
         internal Vector3 End => end;
 
@@ -210,7 +213,12 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         internal void ArmHandoff(int target, Vector3 rawStart, Vector3 dir, float ahead, Func<Vector3, bool> accept)
+            => ArmHandoff(target, rawStart, dir, ahead, accept, false, false);
+
+        /// <summary>RC173p: with what the run-up link is (a Sprint jump, a Vault / Climb run-in) for the passage's gait.</summary>
+        internal void ArmHandoff(int target, Vector3 rawStart, Vector3 dir, float ahead, Func<Vector3, bool> accept, bool sprintJump, bool runIn)
         {
+            HandoffSprintJump = sprintJump; HandoffRunIn = runIn; HandoffForward = float.NaN;
             handoffArmed = true; HandoffEdge = target; handoffStart = rawStart; handoffDir = dir; handoffAhead = ahead; handoffAccept = accept;
         }
 
@@ -234,6 +242,7 @@ namespace BotTraversal.CoreV2.Agent
                 // RC173g: before the run-up link this walk ends past: complete here, the link starts rolling
                 Vector3 r = pos - handoffStart; r.y = 0f;
                 float hf = Vector3.Dot(r, handoffDir), hl = Vector3.Dot(r, new Vector3(-handoffDir.z, 0f, handoffDir.x));
+                HandoffForward = hf;   // RC173p
                 if (RollingStartPolicy.HandoffReached(hf, hl, pos.y - handoffStart.y, handoffAhead) && (handoffAccept == null || handoffAccept(pos)))
                 { Completion = "handoff"; return ExecutorStatus.Completed; }
             }

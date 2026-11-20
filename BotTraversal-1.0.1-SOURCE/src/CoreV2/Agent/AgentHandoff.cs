@@ -17,6 +17,7 @@ namespace BotTraversal.CoreV2.Agent
     internal sealed partial class TraversalAgent
     {
         private float handoffScanAt;
+        private float handoffGaitAt = float.NaN;   // RC173p: the attempt whose hand-over gait was counted (its start)
         private static readonly List<TraversalEdge> HandoffLinks = new List<TraversalEdge>(64);
 
         private void ArmRunUpHandoff()
@@ -26,8 +27,8 @@ namespace BotTraversal.CoreV2.Agent
             if (wdir.sqrMagnitude < 0.5f) return;
             if (Planned)
             {
-                if (!TrailHost.PeekRunUp(Bot, EdgeId, out V3 rs, out V3 re, out bool isJump, out int episode)) return;
-                if (TryHandoff(end, wdir, rs, re, isJump, -episode, null)) AgentHost.RunUpHandoffsArmed++;
+                if (!TrailHost.PeekRunUp(Bot, EdgeId, out V3 rs, out V3 re, out bool isJump, out int episode, out int linkId)) return;
+                if (TryHandoff(end, wdir, rs, re, isJump, -episode, null, SprintJumpOf(isJump, linkId))) AgentHost.RunUpHandoffsArmed++;
                 return;
             }
             PrivateLinkPublisher.All(HandoffLinks);
@@ -35,15 +36,19 @@ namespace BotTraversal.CoreV2.Agent
             {
                 if (e == null || e.Id == EdgeId) continue;
                 if (e.Class == EdgeClass.VaultClimb && e.Vault != null)
-                { if (TryHandoff(end, wdir, e.Vault.RawStart, e.Vault.RawEnd, false, e.Id, OnHandoffNavMesh)) { AgentHost.RunUpHandoffsArmed++; return; } }
+                { if (TryHandoff(end, wdir, e.Vault.RawStart, e.Vault.RawEnd, false, e.Id, OnHandoffNavMesh, false)) { AgentHost.RunUpHandoffsArmed++; return; } }
                 else if (e.Class == EdgeClass.Jump && e.Jump != null)
-                { if (TryHandoff(end, wdir, e.Jump.RawStart, e.Jump.RawEnd, true, e.Id, OnHandoffNavMesh)) { AgentHost.RunUpHandoffsArmed++; return; } }
+                { if (TryHandoff(end, wdir, e.Jump.RawStart, e.Jump.RawEnd, true, e.Id, OnHandoffNavMesh, e.Jump.Sprint)) { AgentHost.RunUpHandoffsArmed++; return; } }
             }
         }
 
         private static bool OnHandoffNavMesh(Vector3 p) => OnPlainNavMesh(p, 0.35f, 0.4f);
 
-        private bool TryHandoff(Vector3 end, Vector3 wdir, V3 rawStart, V3 rawEnd, bool isJump, int target, Func<Vector3, bool> accept)
+        /// <summary>RC173p: a trail Jump step runs up at a sprint unless the link it was demonstrated on says Run.</summary>
+        private static bool SprintJumpOf(bool isJump, int linkId)
+            => isJump && !(linkId >= 0 && PrivateLinkPublisher.TryGetEdge(linkId, out TraversalEdge le) && le?.Jump != null && !le.Jump.Sprint);
+
+        private bool TryHandoff(Vector3 end, Vector3 wdir, V3 rawStart, V3 rawEnd, bool isJump, int target, Func<Vector3, bool> accept, bool sprintJump)
         {
             if (!RollingStartPolicy.Finite(rawStart.X) || !RollingStartPolicy.Finite(rawEnd.X)) return false;
             var s = new Vector3(rawStart.X, rawStart.Y, rawStart.Z);
@@ -57,7 +62,7 @@ namespace BotTraversal.CoreV2.Agent
             // RC173h: a Jump hands over up to 4.5 m before its takeoff - only where the run-up line to the takeoff is open NavMesh
             Func<Vector3, bool> take = accept;
             if (isJump) take = p => (accept == null || accept(p)) && RunUpLineOpen(p, s);
-            exec.ArmHandoff(target, s, d, ahead, take);
+            exec.ArmHandoff(target, s, d, ahead, take, isJump && sprintJump, !isJump);   // RC173p: the gait into the link
             return true;
         }
 

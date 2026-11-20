@@ -713,8 +713,12 @@ namespace BotTraversal.CoreV2.Follow
         /// ends, for the Walk step before it to hand over just before its start (RollingStartPolicy.HandoffApplies).
         /// </summary>
         internal static bool PeekRunUp(BotOwner bot, int edgeId, out V3 rawStart, out V3 rawEnd, out bool jump, out int episode)
+            => PeekRunUp(bot, edgeId, out rawStart, out rawEnd, out jump, out episode, out _);
+
+        /// <summary>RC173p: also the link the step was demonstrated on (its id; -1: none), for the gait into it.</summary>
+        internal static bool PeekRunUp(BotOwner bot, int edgeId, out V3 rawStart, out V3 rawEnd, out bool jump, out int episode, out int linkId)
         {
-            rawStart = rawEnd = default(V3); jump = false; episode = -1;
+            rawStart = rawEnd = default(V3); jump = false; episode = -1; linkId = -1;
             if (!TryActive(bot, edgeId, out Follower f)) return false;
             Refresh();
             int ni = TrailPolicy.NextOwedAfter(Episodes, Math.Max(f.Cursor, f.ActiveEndSeq), NewestSeq, f.ActiveEpisode);
@@ -725,7 +729,7 @@ namespace BotTraversal.CoreV2.Follow
             if (kind == EdgeKind.Unknown) return false;
             EdgeClass cls = PublishPolicy.ClassOf(kind);
             if (cls != EdgeClass.VaultClimb && cls != EdgeClass.Jump) return false;
-            rawStart = ep.RawStart; rawEnd = ep.RawEnd; jump = cls == EdgeClass.Jump; episode = ep.EpisodeId;
+            rawStart = ep.RawStart; rawEnd = ep.RawEnd; jump = cls == EdgeClass.Jump; episode = ep.EpisodeId; linkId = ep.EdgeId;
             return true;
         }
 

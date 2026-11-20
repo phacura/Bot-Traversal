@@ -284,6 +284,7 @@ def analyze(parts, source):
     rc173m_section(events, w, out)  # RC173m: Walk starts inside the passage, retries ended in line, queue time behind a crossing
     rc173n_section(events, w, out)  # RC173n: Jump run-up clearance, passages held at their entry, stand-in links
     rc173o_section(events, w, out)  # RC173o: crossing grants given back in line, the line behind moves, drops never sent back up
+    rc173p_section(events, w, out)  # RC173p: a passage into a Sprint jump sprints, a passage into a Vault / Climb brakes
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2811,6 +2812,46 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173p_section(events, w, out):
+    """RC173p: raid 20261120-153333 (bigmap). WalkThrough #197 -> Vault #126: Leon / Knight left the passage sprinting 1 m
+    before the vault point, ran through the entry window and walked back (401 / 398 degrees). PhysicalCorridor #1000046 ->
+    Jump #88: Chris / Ghost reached the Sprint jump's takeoff in the Run state, ran past and walked back (355 / 901 degrees).
+    Acceptance: passages sprinting into Sprint jumps and braking into run-ins, Sprint takeoffs not in the Sprint state,
+    Vault / Climb entries with corrections, Jump takeoff blocks by gait."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    o = last.get('rc173p') or {}
+    takeoffs = [(e.get('payload') or {}) for e in ev('v2.agent.jump')]
+    sprint_ok = [t for t in takeoffs if t.get('ok') and t.get('gait') == 'Sprint']
+    sprint_not = [t for t in sprint_ok if ((t.get('takeoff') or {}).get('state') or '') != 'Sprint']
+    jcorr = [t for t in takeoffs if t.get('ok') and (t.get('corrections') or 0) > 0]
+    vaults = [(e.get('payload') or {}) for e in ev('v2.agent.vault')]
+    vcorr = [v for v in vaults if (v.get('corrections') or 0) > 0]
+    gait_blocks = 0
+    for e in ev('v2.agent.failure'):
+        j = (e.get('payload') or {}).get('jump') or {}
+        gait_blocks += int((j.get('blocks') or {}).get('gait') or 0)
+    if not (o or takeoffs or vaults):
+        return
+    w('')
+    w('## RC173p Passage gait into run-up links')
+    w('- Passages run at a sprint into a Sprint jump: %s; braked into a Vault / Climb run-in: %s' % (o.get('passageSprints'), o.get('runInBrakes')))
+    w('- Sprint-jump takeoffs %d, not in the Sprint state %d; takeoffs after corrections %d; failed jumps blocked by gait %d frames' %
+      (len(sprint_ok), len(sprint_not), len(jcorr), gait_blocks))
+    for t in jcorr[:6]:
+        w('  - #%s %s: corrections %s, state %s, speed %s m/s' % (t.get('edgeId'), t.get('gait'), t.get('corrections'),
+                                                                 (t.get('takeoff') or {}).get('state'), (t.get('takeoff') or {}).get('speed')))
+    w('- Vault / Climb injections %d, after corrections %d (raid 20261120-153333: #126 Leon / Knight walked back after running through the window)' %
+      (len(vaults), len(vcorr)))
+    for v in vcorr[:6]:
+        en = v.get('entry') or {}
+        w('  - #%s %s: corrections %s, sprinting %s, speed %s, forward %s' % (v.get('edgeId'), v.get('strategy'), v.get('corrections'),
+                                                                          en.get('sprinting'), en.get('speed'), en.get('forward')))
+    out['rc173p'] = {'sprintTakeoffs': len(sprint_ok), 'sprintTakeoffsNotSprinting': len(sprint_not), 'jumpCorrections': len(jcorr),
+                     'vaults': len(vaults), 'vaultCorrections': len(vcorr), 'gaitBlockFrames': gait_blocks, 'summary': o}
     w('')
 
 def rc173o_section(events, w, out):
