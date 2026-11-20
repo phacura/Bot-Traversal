@@ -137,6 +137,15 @@ namespace BotTraversal.CoreV2.Agent
             return exitRunUpLinks.Count > 0;
         }
 
+        /// <summary>RC173s: Core v2 bots other than <paramref name="except"/> that hold this line for this very link (a Jump, not its stand-in).</summary>
+        private static int HoldersOn(int line, int edgeId, string except)
+        {
+            int n = 0;
+            foreach (TraversalAgent o in AgentHost.AllAgents)
+                if (o != null && o.EdgeId == edgeId && o.Id != except && PortalAdmission.Holds(line, o.Id)) n++;
+            return n;
+        }
+
         /// <summary>Rule 3: a Jump whose run-up this link's exit lies in holds another bot in its line now.</summary>
         private bool RunUpAhead(out int aheadEdge)
         {
@@ -146,7 +155,10 @@ namespace BotTraversal.CoreV2.Agent
             {
                 int line = PrivateLinkPublisher.AdmissionLine(m);
                 if (line < 0) line = m.Id;
-                int others = PortalAdmission.HolderCount(line) - (PortalAdmission.Holds(line, Id) ? 1 : 0);
+                // RC173s: only bots on the Jump itself run up (a line shared with its stand-in also holds the bots vaulting beside it)
+                int others = HoldersOn(line, m.Id, Id);
+                int all = PortalAdmission.HolderCount(line) - (PortalAdmission.Holds(line, Id) ? 1 : 0);
+                if (others == 0 && all > 0 && line != Line) AgentHost.StandInHoldsSkipped++;
                 if (RunUpPolicy.HoldForRunUpAhead(line == Line, others, true)) { aheadEdge = m.Id; return true; }
             }
             return false;
@@ -575,6 +587,21 @@ namespace BotTraversal.CoreV2.Agent
                 d = 0f;
                 input.DistanceToStaging = 0f;
             }
+            // RC173s rule 6: a body past the staging point on the Drop's own line, still on top, starts there (DropDown #1000039: three
+            // bots slid 0.65 m on while waiting and were walked back 0.25 m before every drop)
+            if (edgeClass == EdgeClass.Drop && !detourAfterApproach && EdgeId >= 0 && !approachVia.HasValue && d > arrive && BodyAheadOnDrop(p))
+            {
+                if (!startedInside) { startedInside = true; AgentHost.DropAheadStarts++; }
+                d = 0f;
+                input.DistanceToStaging = 0f;
+            }
+            // RC173s rule 5: a body on the jump line between its approach point and the takeoff point runs up from there
+            if (edgeClass == EdgeClass.Jump && !detourAfterApproach && EdgeId >= 0 && d > arrive && BodyInJumpRange(p))
+            {
+                if (!startedInside) { startedInside = true; AgentHost.JumpInPlaceStarts++; }
+                d = 0f;
+                input.DistanceToStaging = 0f;
+            }
             // RC173m: a body already inside the Walk passage starts where it is (WalkThrough #222: walked back to the staging point, stalled)
             if (edgeClass == EdgeClass.Walk && !detourAfterApproach && EdgeId >= 0 && !approachVia.HasValue && BodyInsideWalk(p))
             {
@@ -640,6 +667,31 @@ namespace BotTraversal.CoreV2.Agent
             return DropPolicy.InsideDrop(along, length, p.y - staging.y);
         }
 
+        /// <summary>RC173s rule 6: ForwardStartPolicy.DropAhead on staging -> settle.</summary>
+        private bool BodyAheadOnDrop(Vector3 p)
+        {
+            WalkPolicy.Project(p.x, p.z, staging.x, staging.z, settle.x, settle.z, out float along, out float lateral, out float length);
+            return ForwardStartPolicy.DropAhead(along, lateral, p.y - staging.y, length);
+        }
+
+        /// <summary>
+        /// RC173s rule 5: JumpForwardPolicy.StartsInPlace on the jump line (raw start -> raw end, else staging -> settle), within
+        /// the Jump's run-up approach distance and on the takeoff level (0.8 m).
+        /// </summary>
+        private bool BodyInJumpRange(Vector3 p)
+        {
+            var data = edge?.Jump;
+            if (data == null) return false;
+            Vector3 rawStart = PrivateLinkPublisher.U(data.RawStart), rawEnd = PrivateLinkPublisher.U(data.RawEnd);
+            Vector3 dir = rawEnd - rawStart; dir.y = 0f;
+            if (dir.sqrMagnitude < 0.09f) { dir = settle - staging; dir.y = 0f; }
+            if (dir.sqrMagnitude < 1e-6f || Mathf.Abs(p.y - rawStart.y) > 0.8f) return false;
+            dir.Normalize();
+            Vector3 r = p - rawStart; r.y = 0f;
+            float forward = Vector3.Dot(r, dir), lateral = Vector3.Dot(r, new Vector3(-dir.z, 0f, dir.x));
+            return JumpForwardPolicy.StartsInPlace(forward, lateral, JumpPolicy.RunUpApproachMetres(data.Sprint));
+        }
+
         /// <summary>
         /// RC173j: a Jump is approached at its run-up point (JumpPolicy.RunUpApproachPoint) when that point is on the plain
         /// NavMesh near the jump line, at most the hand-over height room from the staging point, joined to it by a short plain
@@ -653,10 +705,32 @@ namespace BotTraversal.CoreV2.Agent
                 if (data == null) return null;
                 Vector3 rawStart = PrivateLinkPublisher.U(data.RawStart), rawEnd = PrivateLinkPublisher.U(data.RawEnd);
                 if (!JumpPolicy.RunUpApproachPoint(K(rawStart), K(rawEnd), K(staging), K(settle), data.Sprint, out V3 point)) return null;
+                Vector3? full = RunUpPointAt(point, JumpPolicy.RunUpApproachMetres(data.Sprint), rawStart);
+                if (full.HasValue) return full;
+                // RC173s rule 5: no usable run-up point (a ramp lane, a wall) - the approach still ends before the takeoff point
+                // (JumpForwardPolicy.ShortApproachMetres), never on or past it, so the run-up never starts with a walk back
+                Vector3 dir = rawEnd - rawStart; dir.y = 0f;
+                if (dir.sqrMagnitude < 0.09f) { dir = settle - staging; dir.y = 0f; }
+                if (dir.sqrMagnitude < 1e-6f) return null;
+                dir.Normalize();
+                float stagingForward = Vector3.Dot(staging - rawStart, dir);
+                if (stagingForward <= -JumpForwardPolicy.ShortApproachMetres) return null;   // the staging point is that far back already
+                Vector3 shortPoint = rawStart - dir * JumpForwardPolicy.ShortApproachMetres;
+                Vector3? near = RunUpPointAt(new V3(shortPoint.x, staging.y, shortPoint.z), JumpForwardPolicy.ShortApproachMetres, rawStart);
+                if (near.HasValue) AgentHost.JumpShortApproaches++;
+                return near;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>RC173j / RC173s: a run-up approach point checked on the plain NavMesh (height, a short path from the staging point, an open line to the takeoff).</summary>
+        private Vector3? RunUpPointAt(V3 point, float back, Vector3 rawStart)
+        {
+            try
+            {
                 Vector3 c = new Vector3(point.X, point.Y, point.Z);
                 int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
                 if (!NavMesh.SamplePosition(c, out NavMeshHit hit, 0.6f, plain)) return null;
-                float back = JumpPolicy.RunUpApproachMetres(data.Sprint);
                 if (Math.Abs(hit.position.y - staging.y) > RollingStartPolicy.HandoffVerticalAt(-back) || Planar(hit.position, c) > 0.3f) return null;
                 if (!NavMesh.SamplePosition(rawStart, out NavMeshHit takeoff, 0.6f, plain)) return null;
                 if (NavMesh.Raycast(hit.position, takeoff.position, out _, plain)) return null;   // the run-up line is not open

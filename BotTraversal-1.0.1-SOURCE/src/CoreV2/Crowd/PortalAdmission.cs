@@ -78,7 +78,24 @@ namespace BotTraversal.CoreV2.Crowd
         /// this close (planar, and level within ShareVerticalMetres) share one admission line.
         /// </summary>
         internal static bool SharesLine(V3 stagingA, V3 settleA, V3 stagingB, V3 settleB)
-            => Close(stagingA, stagingB, ShareStagingMetres) && Close(settleA, settleB, ShareSettleMetres);
+            => Close(stagingA, stagingB, ShareStagingMetres) && (Close(settleA, settleB, ShareSettleMetres) || SameWay(stagingA, settleA, stagingB, settleB));   // RC173s: or the same way
+
+        // RC173s (raid 20261120-211118, bigmap): Jump #89 and Vault #126 start at one staging point (0.02 m apart) and land on one
+        // roof (same height) 3.66 m apart along the same way - one passage published twice, each with its own line: Knight ran up
+        // the jump while Chris vaulted at the same wall, Ghost's vault entry was blocked by Knight's body (vaultEntryNotAcquired),
+        // and the bots waiting for the vault were held 12.7 s / 23.3 s by the jump's line. Links from one staging point to one
+        // level along one way (settle points within 5 m, directions within 14 degrees) share one line too.
+        internal const float ShareWaySettleMetres = 5f, ShareWayDot = 0.97f, ShareWayMinLength = 0.5f;
+
+        /// <summary>RC173s: the settle points are on one level within 5 m and lie the same way from the staging points (dot 0.97).</summary>
+        internal static bool SameWay(V3 stagingA, V3 settleA, V3 stagingB, V3 settleB)
+        {
+            if (!Close(settleA, settleB, ShareWaySettleMetres)) return false;
+            float ax = settleA.X - stagingA.X, az = settleA.Z - stagingA.Z, bx = settleB.X - stagingB.X, bz = settleB.Z - stagingB.Z;
+            float la = (float)Math.Sqrt(ax * ax + az * az), lb = (float)Math.Sqrt(bx * bx + bz * bz);
+            if (!(la >= ShareWayMinLength) || !(lb >= ShareWayMinLength)) return false;
+            return (ax * bx + az * bz) / (la * lb) >= ShareWayDot;
+        }
 
         private static bool Close(V3 a, V3 b, float planarMetres)
         {

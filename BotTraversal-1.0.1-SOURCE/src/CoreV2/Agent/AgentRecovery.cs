@@ -467,7 +467,7 @@ namespace BotTraversal.CoreV2.Agent
             if (wasPlanned) { plannedEdge = alt; trail = global::BotTraversal.CoreV2.Follow.TrailHost.SwapActive(Bot, from, alt.Id); }
             alternateSwitches++;
             AgentHost.Alternates++;
-            if (fromClass == EdgeClass.Jump) AgentHost.RunUpStandIns++;
+            if (fromClass == EdgeClass.Jump) { AgentHost.RunUpStandIns++; standInFor = from; }   // RC173s: the route over the Jump stays this crossing's
             Runtime.WriteDiagnosticsV2Event("v2.agent.alternate", Bot, new { from, to = alt.Id, kind = alt.Kind.ToString(), staging = V(staging), reason, trail });
             return true;
         }

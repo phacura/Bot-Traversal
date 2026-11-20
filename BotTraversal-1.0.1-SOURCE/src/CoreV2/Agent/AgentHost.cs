@@ -57,6 +57,10 @@ namespace BotTraversal.CoreV2.Agent
         internal static int PassageSprints, RunInBrakes;   // RC173p: passages run at a sprint into a Sprint jump / braked into a Vault or Climb
         internal static int QueueTurnsGiven, WatchdogLineHoldTicks;   // RC173q: turns given to a blocking teammate / watchdog ticks that left a moving line to the agent
         internal static int BehindBodiesIgnored, ExitHolds;   // RC173r: crossings that did not wait for a body behind them / links held while a teammate waited on the exit
+        // RC173s (JumpForwardPolicy / ForwardStartPolicy): Jumps out of range that took their stand-in at once, Sprint jumps taken off
+        // in the Run state, Jump approaches ended where the body stood, short Jump approach points, Drops started past the staging
+        // point, stand-in crossings kept when the route still ran over the Jump, run-up holds skipped for bots on the stand-in
+        internal static int JumpStandInsFirst, JumpRunTakeoffs, JumpInPlaceStarts, JumpShortApproaches, DropAheadStarts, StandInRoutesKept, StandInHoldsSkipped;
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
@@ -536,6 +540,7 @@ namespace BotTraversal.CoreV2.Agent
             PassageSprints = RunInBrakes = 0;   // RC173p
             QueueTurnsGiven = WatchdogLineHoldTicks = 0;   // RC173q
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
+            JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -597,6 +602,8 @@ namespace BotTraversal.CoreV2.Agent
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
+                rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
+                               dropAheadStarts = DropAheadStarts, standInRoutesKept = StandInRoutesKept, standInHoldsSkipped = StandInHoldsSkipped },   // RC173s
                 rc173r = new { behindBodiesIgnored = BehindBodiesIgnored, exitHolds = ExitHolds, sprintGuard = SprintGuard.Summary() },   // RC173r
                 rc173q = new { turnsGiven = QueueTurnsGiven, admissionTurnsGiven = PortalAdmission.TurnsGiven, watchdogLineHoldTicks = WatchdogLineHoldTicks },   // RC173q
                 rc173p = new { passageSprints = PassageSprints, runInBrakes = RunInBrakes },   // RC173p
@@ -1193,6 +1200,10 @@ namespace BotTraversal.CoreV2.Agent
             if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) return false;   // RC173b
             if (ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners)) return false;
             int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
+            // RC173s: the route over the Jump a stand-in link replaced is still this crossing (raid 20261120-211118: Knight's route
+            // kept #89, so every switch to Vault #126 ended at once in "pathChanged" and Knight went back to #89, three times)
+            if (at < 0 && standInFor >= 0) at = PrivateLinkPublisher.FindPair(corners, index, EdgeClass.Jump, out id);
+            if (at >= 0 && id != EdgeId && id == standInFor) { if (!ReferenceEquals(corners, pathCorners)) AgentHost.StandInRoutesKept++; path = p; pathCorners = corners; return false; }
             if (at < 0 || id != EdgeId) return true;
             path = p; pathCorners = corners; startIndex = at;
             destination = AgentRoute.Destination(Bot, p, corners) ?? destination;
@@ -1240,6 +1251,8 @@ namespace BotTraversal.CoreV2.Agent
                     // Back at the staging point after a failure: route around from the NavMesh, not mid-corridor.
                     if (detourAfterApproach) { ReturnDetour(now); return; }
                     if (!EnsureLease(now)) return;
+                    // RC173s rule 3: a Jump this body cannot run up forward from here goes over its stand-in link at once (no walk back)
+                    if (edgeClass == EdgeClass.Jump && TakeStandInFirst(now)) return;
                     // RC169 test tool: an armed failure is taken at the takeover; a no-attempt one fires here.
                     if (!forced.HasValue && TestBotRoster.IsTest(Bot) && TestFailureInjector.TryTake(out FailureCause f))
                     {
@@ -1254,7 +1267,7 @@ namespace BotTraversal.CoreV2.Agent
                     ResetFacing();   // RC170c
                     if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, Bot.Position, now);
                     else if (edgeClass == EdgeClass.VaultClimb) vault.Begin(edge, staging, settle, Bot.GetPlayer, now);   // RC170
-                    else if (edgeClass == EdgeClass.Jump) jump.Begin(edge, staging, settle, Bot.GetPlayer, now);          // RC171
+                    else if (edgeClass == EdgeClass.Jump) jump.Begin(edge, staging, settle, Bot.GetPlayer, now, jumpHasStandIn);   // RC171; RC173s: forward only
                     else
                     {
                         if (postureEdge != EdgeId) ChoosePosture(now);                              // RC171h
@@ -1600,6 +1613,7 @@ namespace BotTraversal.CoreV2.Agent
             executeStartedAt = -1f; attempts = 0; detourAfterApproach = false;
             requeues = 0;   // RC173m
             alternateSwitches = 0; runUpHoldFor = -1; leavingRunUp = false;   // RC173n
+            standInFor = -1; jumpHasStandIn = false;   // RC173s
             lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null;
             partial = false; forced = null; forcedEpisode = false; blockedNow = false;
             approachVia = null; arriveMetres = 0f; approachEndsAtVia = false;

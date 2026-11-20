@@ -33,9 +33,13 @@ namespace BotTraversal.CoreV2.Crowd
         internal const float LineSplitWaitSeconds = 2.0f;
         internal const int AlternatesPerCrossing = 1;
 
-        /// <summary>Metres behind the takeoff point a Jump's run-up may reach: the longest run-up after corrections, plus a margin.</summary>
+        /// <summary>
+        /// Metres behind the takeoff point a Jump's run-up may reach. RC173s: the Jump executor never walks back (JumpForwardPolicy)
+        /// - the run-up starts at the run-up approach point at the furthest (Sprint 4.15 m, Run 1.75 m), plus the margin (was the
+        /// longest run-up after corrections, 6 m / 3.2 m).
+        /// </summary>
         internal static float JumpZoneBack(bool sprint)
-            => (sprint ? Agent.JumpPolicy.MaxRunUpSprintMetres : Agent.JumpPolicy.MaxRunUpRunMetres) + ZoneMarginMetres;
+            => Agent.JumpPolicy.RunUpApproachMetres(sprint) + ZoneMarginMetres;
 
         /// <summary>Is a point in the run-up zone (takeoff - back ... settle, LaneHalfWidth either side, on either end's level)?</summary>
         internal static bool InZone(V3 p, V3 takeoff, V3 settle, float back) => WaitSpotPolicy.InLeadInLane(p, takeoff, settle, back);

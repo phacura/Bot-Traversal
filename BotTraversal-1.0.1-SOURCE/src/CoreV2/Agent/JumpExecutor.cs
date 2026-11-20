@@ -16,6 +16,9 @@ namespace BotTraversal.CoreV2.Agent
     /// landing and walk on to the settle point.
     /// Not ported: the legacy V4.29 atomic admission, the cold Run trial and the JumpLanding repair (Core v2 has its
     /// lease and arbiter), the fallback to Vault (contract section 4).
+    /// RC173s (JumpForwardPolicy): forward only - the body is never walked back to a run-up point; it runs forward from
+    /// where it stands and jumps in the window (a Sprint jump in the Run state at RunTakeoffSpeed, or at any run speed with
+    /// no stand-in link); a missed window or a body past the takeoff point is the arbiter's (a stand-in first).
     /// Like the other executors it reports a direction, a speed cap and the gait; the agent writes through MotionDriver.
     /// </summary>
     internal sealed class JumpExecutor
@@ -51,9 +54,11 @@ namespace BotTraversal.CoreV2.Agent
         internal bool RaisedLanding;       // RC171b: came down on a raised surface between the two sides
         internal int RunUpLane = -1;       // RC171c: the learned Walk lane (a ramp) the run-up extends onto (-1: none)
         internal bool FarSide;             // RC171c: a short landing on the far side (NavMesh line to the settle point clear)
-        internal int SprintCorrections;    // RC171c: run-ups started again because the body was not sprinting near the takeoff
-        private readonly List<TraversalEdge> laneScratch = new List<TraversalEdge>(4);
-        private Vector3 laneEntry, laneExit;
+        internal int SprintCorrections;    // RC171c: run-ups started again because the body was not sprinting near the takeoff (RC173s: always 0)
+        internal bool StandIn;             // RC173s: a stand-in link needs no run-up here (the agent's FindRunUpStandIn)
+        internal float DemonstratedSpeed;  // RC173s: the player's approach speed (RunTakeoffSpeed)
+        internal string OutOfRange;        // RC173s: why the body cannot run up forward from where it stands (null: in range)
+        internal bool RunTakeoff;          // RC173s: a Sprint jump that took off in the Run state (JumpForwardPolicy rule 2)
 
         internal float Length => length;
         internal float Span => span;
@@ -65,7 +70,7 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>The body is in the run-up, facing the jump direction.</summary>
         internal bool FacesJump => Phase == JumpPhase.RunUp || Phase == JumpPhase.Triggered || Phase == JumpPhase.Airborne;
 
-        internal bool Begin(TraversalEdge edge, Vector3 stagingPoint, Vector3 settlePoint, Player player, float now)
+        internal bool Begin(TraversalEdge edge, Vector3 stagingPoint, Vector3 settlePoint, Player player, float now, bool standIn = false)
         {
             data = edge?.Jump;
             staging = stagingPoint; settle = settlePoint;
@@ -76,6 +81,7 @@ namespace BotTraversal.CoreV2.Agent
             Corrections = 0; SpeedCap = float.NaN; StateLatency = -1f; AirSeconds = 0f; LandForward = 0f; LandDrop = 0f; LandToSettle = -1f; MaxHeight = 0f;
             ToRunUp = 0f; SprintSeconds = 0f; sprintAskedAt = -1f; runUp = 0f; StartSpeedAlong = 0f; RunUpShortened = RaisedLanding = false;
             RunUpLane = -1; FarSide = false; SprintCorrections = 0;   // RC171c
+            StandIn = standIn; DemonstratedSpeed = 0f; OutOfRange = null; RunTakeoff = false;   // RC173s
             verticalSpeed.Reset();   // RC173j
             AtForward = AtLateral = AtFacing = AtHeading = AtSpeed = AtLead = AtDistance = 0f; AtState = null; AtSprinting = false;
             Vector3 pos = player.Position;
@@ -86,7 +92,30 @@ namespace BotTraversal.CoreV2.Agent
                 Phase = JumpPhase.RunUp;
                 return false;
             }
+            Setup(edge, player);
+            // RC173s rule 1: no lead-in behind the body - the run-up is the room ahead of it (RC171b's standing run-up and
+            // RC171c's ramp lane walked Knight back down #197 up to 6 m, three times)
+            runUp = Mathf.Max(0f, -Forward);
+            leadIn = pos;
+            entryStartedAt = now;
+            entryBudget = JumpPolicy.EntryBudget(0f);
+            // RC173f: a body already running along the line in the jump's gait (logged; every start is a run-up now)
+            EPlayerState state0 = player.CurrentStateName;
+            Rolling = RollingStartPolicy.Jump(sprintJump, Forward, Lateral, FacingDot, HeadingDot, StartSpeedAlong,
+                                              state0 == EPlayerState.Run, state0 == EPlayerState.Sprint, JumpPolicy.RunUpFor(sprintJump, 0, Forward, Lateral, StartSpeedAlong));
+            RollingMissed = false;
+            OutOfRange = JumpForwardPolicy.OutOfRange(sprintJump, Forward, Lateral, StartSpeedAlong, state0 == EPlayerState.Sprint, DemonstratedSpeed);
+            Enter(JumpPhase.RunUp, pos, now);
+            // RC173s rule 3: past the takeoff point is no takeoff from here - the arbiter's (a stand-in first), never a walk back
+            if (OutOfRange == JumpForwardPolicy.PastTakeoff) Fail("jumpTakeoffMissed", JumpForwardPolicy.PastTakeoff);
+            return true;
+        }
+
+        /// <summary>RC173s: the jump line, the body's place on it and its motion, without starting (the agent asks Range first).</summary>
+        private void Setup(TraversalEdge edge, Player player)
+        {
             sprintJump = data.Sprint;
+            DemonstratedSpeed = data.ApproachSpeed;
             rawStart = U(data.RawStart); rawEnd = U(data.RawEnd);
             dir = rawEnd - rawStart; dir.y = 0f;
             if (dir.sqrMagnitude < 0.09f) { dir = U(edge.Axis); dir.y = 0f; }
@@ -96,81 +125,25 @@ namespace BotTraversal.CoreV2.Agent
             Measure(player);
             Vector3 v = player.Velocity; v.y = 0f;
             StartSpeedAlong = Vector3.Dot(v, dir);
-            // RC171b: the standing run-up unless the body already runs along the line far enough back
-            PlaceLeadIn(JumpPolicy.RunUpFor(sprintJump, 0, Forward, Lateral, StartSpeedAlong));
-            entryStartedAt = now;
-            entryBudget = JumpPolicy.EntryBudget(Planar(pos, leadIn));
-            // RC173f: a body already running along the line in the jump's gait goes straight into the run-up
-            EPlayerState state0 = player.CurrentStateName;
-            Rolling = RollingStartPolicy.Jump(sprintJump, Forward, Lateral, FacingDot, HeadingDot, StartSpeedAlong,
-                                              state0 == EPlayerState.Run, state0 == EPlayerState.Sprint, runUp);
-            RollingMissed = false;
-            Enter(!Rolling && JumpPolicy.NeedsLeadIn(Forward, Lateral, runUp) ? JumpPhase.LeadIn : JumpPhase.RunUp, pos, now);
-            return true;
         }
 
         /// <summary>
-        /// RC171b: the run-up point on the jump line behind the takeoff point. Shortened (to the RC171 run-up at least) where
-        /// the NavMesh behind the takeoff point ends sooner (a wall); only the height comes from the NavMesh.
-        /// RC171c: a learned Walk lane ending at the takeoff point along the jump line (a ramp, #197 into #89) is run-up
-        /// room too: the run-up may reach back onto it (its height then comes from the lane).
+        /// RC173s rule 3: null when the body can run forward from where it stands into this jump's takeoff, else why not
+        /// (JumpForwardPolicy.OutOfRange). Changes nothing the next Begin does not set again.
         /// </summary>
-        private void PlaceLeadIn(float metres)
+        internal string Range(TraversalEdge edge, Vector3 stagingPoint, Vector3 settlePoint, Player player)
         {
-            runUp = metres;
-            RunUpLane = -1;
-            int mask = NavMesh.AllAreas & ~Topology.LinkRules.AllAreasMask;
-            Vector3 from = rawStart;
-            float navRoom = float.PositiveInfinity;
-            if (NavMesh.SamplePosition(rawStart, out NavMeshHit start, 0.6f, mask)) from = start.position;
-            if (NavMesh.Raycast(from, from - dir * metres, out NavMeshHit edgeHit, mask))
-            {
-                float room = Planar(from, edgeHit.position) - 0.3f;
-                navRoom = room;
-                float lane = LaneRoom();   // RC171c
-                if (lane <= room) RunUpLane = -1;
-                float shortened = Mathf.Max(JumpPolicy.RunUpMetres(sprintJump), Mathf.Max(room, lane));
-                if (shortened < metres) { runUp = shortened; RunUpShortened = true; }
-            }
-            leadIn = rawStart - dir * runUp;
-            if (RunUpLane >= 0 && runUp > navRoom)
-            {
-                float t = Mathf.InverseLerp(ForwardOf(laneEntry), ForwardOf(laneExit), -runUp);
-                leadIn.y = Mathf.Lerp(laneEntry.y, laneExit.y, t);
-            }
-            else if (NavMesh.SamplePosition(leadIn, out NavMeshHit hit, 0.6f, mask)) leadIn.y = hit.position.y;
+            data = edge?.Jump;
+            if (data == null || player == null) return null;
+            staging = stagingPoint; settle = settlePoint;
+            length = Planar(staging, settle);
+            Setup(edge, player);
+            EPlayerState state = player.CurrentStateName;
+            return JumpForwardPolicy.OutOfRange(sprintJump, Forward, Lateral, StartSpeedAlong, state == EPlayerState.Sprint, DemonstratedSpeed);
         }
 
-        /// <summary>RC171c: the run-up room of the best learned Walk lane into the takeoff point (0: none); sets RunUpLane.</summary>
-        private float LaneRoom()
-        {
-            RunUpLane = -1;
-            Topology.PrivateLinkPublisher.WalksEndingNear(rawStart, JumpPolicy.LaneExitGap, laneScratch);
-            float best = 0f;
-            foreach (var e in laneScratch)
-            {
-                Vector3 a = U(e.Entry), b = U(e.Exit);
-                Vector3 axis = b - a; axis.y = 0f;
-                if (axis.sqrMagnitude < 0.25f) continue;
-                float lateral = Mathf.Max(Mathf.Abs(LateralOf(a)), Mathf.Abs(LateralOf(b)));
-                if (e.Lane != null) foreach (var v in e.Lane) lateral = Mathf.Max(lateral, Mathf.Abs(LateralOf(U(v))));
-                float room = JumpPolicy.LaneRoom(Planar(b, rawStart), b.y - rawStart.y, Vector3.Dot(axis.normalized, dir), ForwardOf(a), lateral);
-                if (room > best) { best = room; RunUpLane = e.Id; laneEntry = a; laneExit = b; }
-            }
-            return best;
-        }
-
-        private float ForwardOf(Vector3 p) { Vector3 r = p - rawStart; r.y = 0f; return Vector3.Dot(r, dir); }
-        private float LateralOf(Vector3 p) { Vector3 r = p - rawStart; r.y = 0f; return Vector3.Dot(r, new Vector3(-dir.z, 0f, dir.x)); }
-
-        /// <summary>RC171c: run up again from further back (a Sprint run-up that never sprinted near the takeoff point).</summary>
-        private void RunUpAgain(Vector3 pos, float now)
-        {
-            PlaceLeadIn(JumpPolicy.StandingRunUpMetres(sprintJump, Corrections));
-            entryStartedAt = now;
-            entryBudget = JumpPolicy.EntryBudget(Planar(pos, leadIn));
-            Enter(JumpPhase.LeadIn, pos, now);
-        }
+        // RC173s: PlaceLeadIn / LaneRoom / RunUpAgain are gone - the executor never places a run-up point behind the body
+        // (JumpForwardPolicy rule 1); the RC171b / RC171c run-up lengths stay in JumpPolicy for the approach point and the range.
 
         /// <summary>
         /// RC171c: a jumpLandedShort on the far side of the obstacle (a narrow pipe the player jumped well past) is across:
@@ -232,41 +205,19 @@ namespace BotTraversal.CoreV2.Agent
             switch (Phase)
             {
                 case JumpPhase.LeadIn:
-                {
-                    if (EntryTimedOut(now)) return Fail("jumpEntryNotAcquired", "entryTimeout");
-                    float d = Planar(pos, leadIn);
-                    ToRunUp = d;
-                    if (-d >= bestForward + JumpPolicy.ProgressEpsilon) { bestForward = -d; lastProgressAt = now; }
-                    if (d <= JumpPolicy.LeadInArriveMetres || !JumpPolicy.NeedsLeadIn(Forward, Lateral, runUp))
-                    {
-                        Enter(JumpPhase.RunUp, pos, now);
-                        return ExecutorStatus.Running;
-                    }
-                    if (now - lastProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : JumpPolicy.EntryNoProgressSeconds))
-                        return Fail("jumpEntryNotAcquired", "leadInStalled");
-                    direction = leadIn - pos; direction.y = 0f;
-                    SpeedCap = JumpPolicy.LeadInSpeed;
+                    // RC173s rule 1: never entered (forward only); a stale phase runs up from where the body stands
+                    Enter(JumpPhase.RunUp, pos, now);
                     return ExecutorStatus.Running;
-                }
                 case JumpPhase.RunUp:
                 {
                     if (EntryTimedOut(now)) return Fail("jumpEntryNotAcquired", "entryTimeout");
                     if (sprintJump)
                     {
+                        // RC173s rule 2: sprint is asked for all the way; a run-up that never reaches the Sprint state is not run
+                        // again from further back (RC171c's SprintLate correction) - the takeoff gait decides (Run at RunTakeoffSpeed)
                         WantsSprint = true;
-                        // RC171c: the Sprint wait counts from when the body faces along the line (#89: the turn after the walk
-                        // back took 1.3 - 2.8 s of the 1.5 s); a body not sprinting near the takeoff point runs up again
                         if (sprintAskedAt < 0f && FacingDot >= JumpPolicy.SprintFacingDot) sprintAskedAt = now;
                         if (state == EPlayerState.Sprint) SprintSeconds += Time.deltaTime;
-                        string late = JumpPolicy.SprintLate(Forward, Speed, sprintAskedAt < 0f ? -1f : now - sprintAskedAt, SprintSeconds,
-                                                            mc == null || mc.CanSprint, Corrections);
-                        if (late == "correct")
-                        {
-                            Corrections++; SprintCorrections++;
-                            RunUpAgain(pos, now);
-                            return ExecutorStatus.Running;
-                        }
-                        if (late != null) return Fail("jumpCannotSprint", late);
                     }
                     var t = new JumpPolicy.Takeoff
                     {
@@ -274,7 +225,7 @@ namespace BotTraversal.CoreV2.Agent
                         Grounded = grounded, CanJump = mc != null && mc.CanJump, Transition = state == EPlayerState.Transition,
                         RunState = state == EPlayerState.Run, SprintState = state == EPlayerState.Sprint
                     };
-                    string block = JumpPolicy.Block(sprintJump, t);
+                    string block = JumpForwardPolicy.Block(sprintJump, t, DemonstratedSpeed, StandIn);   // RC173s rule 2
                     if (block == null)
                     {
                         // legacy ValidateProbePreconditions: no takeoff while the hands or the body are busy
@@ -283,6 +234,7 @@ namespace BotTraversal.CoreV2.Agent
                         AtForward = Forward; AtLateral = t.Lateral; AtFacing = FacingDot; AtHeading = HeadingDot; AtSpeed = Speed;
                         AtLead = JumpPolicy.TakeoffLead(Speed); AtDistance = Planar(pos, rawStart);
                         AtState = state.ToString(); AtSprinting = MotionDriver.IsSprinting(bot);
+                        RunTakeoff = sprintJump && state != EPlayerState.Sprint;   // RC173s rule 2
                         JumpNow = true;            // the agent calls TryJump through MotionDriver and reports Takeoff()
                         direction = dir;
                         SpeedCap = JumpPolicy.RunSpeed;
@@ -291,19 +243,9 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     TakeoffBlock = block;
                     Blocks[block] = Blocks.TryGetValue(block, out int n) ? n + 1 : 1;
-                    if (JumpPolicy.Overshot(Forward))
-                    {
-                        // past the takeoff point without jumping (legacy MissedJumpWindow): back to the run-up point, at most twice
-                        // RC173f: a rolling start's first miss walks back to the standing run-up, without using up a correction
-                        if (RollingStartPolicy.FreeMiss(Rolling, RollingMissed)) RollingMissed = true;
-                        else if (++Corrections > JumpPolicy.MaxCorrections) return Fail("jumpTakeoffMissed", "overshot:" + block);
-                        // RC171b: each correction runs up from further back, with a fresh entry budget
-                        PlaceLeadIn(JumpPolicy.StandingRunUpMetres(sprintJump, Corrections));
-                        entryStartedAt = now;
-                        entryBudget = JumpPolicy.EntryBudget(Planar(pos, leadIn));
-                        Enter(JumpPhase.LeadIn, pos, now);
-                        return ExecutorStatus.Running;
-                    }
+                    // RC173s rule 4: past the takeoff window without jumping (legacy MissedJumpWindow) is the arbiter's - a stand-in
+                    // link first - never a walk back to a run-up point (RC171b - RC173f walked back up to twice, 6 m)
+                    if (JumpForwardPolicy.Missed(Forward)) return Fail("jumpTakeoffMissed", "overshot:" + block);
                     if (Forward >= bestForward + JumpPolicy.ProgressEpsilon) { bestForward = Forward; lastProgressAt = now; }
                     if (now - lastProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : JumpPolicy.EntryNoProgressSeconds))
                         return Fail("jumpEntryNotAcquired", "runUpStalled:" + block);

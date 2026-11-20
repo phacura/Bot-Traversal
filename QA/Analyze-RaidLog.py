@@ -286,6 +286,7 @@ def analyze(parts, source):
     rc173o_section(events, w, out)  # RC173o: crossing grants given back in line, the line behind moves, drops never sent back up
     rc173p_section(events, w, out)  # RC173p: a passage into a Sprint jump sprints, a passage into a Vault / Climb brakes
     rc173r_section(events, w, out)  # RC173r: a body behind never blocks the staging point, exit holds, the sprint guard
+    rc173s_section(events, w, out)  # RC173s: forward-only Jump, Run takeoff, stand-in first, in-place Jump / Drop starts, one line per passage
     rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
     parity_section(events, w, out)
     sweep_section(events, w, out)
@@ -2814,6 +2815,64 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173s_section(events, w, out):
+    """RC173s: raid 20261120-211118 (bigmap). Jump #89 beside Vault #126 at the top of ramp #197: Knight walked back down the
+    ramp three times (up to 6 m) through the bots waiting for #126 on their own line; Chris at Jump #88 ran past the window in
+    the Run state and walked back twice; the bots waiting past DropDown #1000039's staging point stepped back before every drop.
+    Acceptance: jump corrections (walk-backs) 0, out-of-range Jumps go over the stand-in at once, Sprint jumps may take off in
+    the Run state, Jump / Drop approaches end in place, #89 / #126 share a line (no pathChanged between them)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    o = last.get('rc173s') or {}
+    def is_jump(p):
+        return (p.get('cls') == 'Jump') or (p.get('kind') == 'Jump')
+    standins = ev('v2.agent.jumpStandIn')
+    takeoffs = ev('v2.agent.jump')
+    run_takeoffs = [e for e in takeoffs if (e.get('payload') or {}).get('runTakeoff')]
+    walked = [e for e in takeoffs if ((e.get('payload') or {}).get('corrections') or 0) > 0]
+    fails = [e for e in ev('v2.agent.failure') if is_jump(e.get('payload') or {})]
+    fail_walked = [e for e in fails if (((e.get('payload') or {}).get('jump') or {}).get('corrections') or 0) > 0]
+    begins = [e for e in ev('v2.agent.crossing') if is_jump(e.get('payload') or {})]
+    out_of_range = [e for e in begins if ((e.get('payload') or {}).get('jump') or {}).get('outOfRange')]
+    path_changed = [e for e in ev('v2.agent.release') if (e.get('payload') or {}).get('reason') == 'pathChanged']
+    if not (o or standins or takeoffs):
+        return
+    w('')
+    w('## RC173s Forward-only Jump, stand-in first, in-place starts')
+    w('- Summary rc173s: %s' % (', '.join('%s %s' % kv for kv in o.items()) or 'none'))
+    w('- Jump takeoffs %d, in the Run state (Sprint jump, rule 2) %d, with corrections (walk-backs) %d (target 0; raid 20261120-211118: #89 Knight 3, #88 Chris 2)'
+      % (len(takeoffs), len(run_takeoffs), len(walked)))
+    for e in takeoffs[:10]:
+        pl = e.get('payload') or {}
+        tk = pl.get('takeoff') or {}
+        w('  - %.1f s %s #%s %s ok %s: speed %s, state %s, runTakeoff %s, standIn %s, corrections %s' % (
+            e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('gait'), pl.get('ok'), tk.get('speed'), tk.get('state'),
+            pl.get('runTakeoff'), pl.get('standIn'), pl.get('corrections')))
+    w('- Jumps that went over the stand-in link at once (out of range, rule 3): %d events (summary %s)' % (len(standins), o.get('jumpStandInsFirst')))
+    for e in standins[:10]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s -> #%s %s (%s; forward %s, lateral %s, along %s m/s)' % (
+            e.get('raidTime') or 0, nick(e), pl.get('from'), pl.get('to'), pl.get('kind'), pl.get('why'), pl.get('forward'), pl.get('lateral'), pl.get('speedAlong')))
+    w('- Jump crossings started out of range: %d (%s)' % (len(out_of_range), ', '.join(sorted(set(
+        str(((e.get('payload') or {}).get('jump') or {}).get('outOfRange')) for e in out_of_range))) or '-'))
+    reasons = {}
+    for e in fails:
+        pl = e.get('payload') or {}
+        k = '%s:%s' % (pl.get('reason'), ((pl.get('jump') or {}).get('takeoffBlock') or (pl.get('jump') or {}).get('outOfRange') or '-'))
+        reasons[k] = reasons.get(k, 0) + 1
+    w('- Jump failures %d (with walk-backs %d, target 0): %s' % (len(fails), len(fail_walked), ', '.join('%s %d' % kv for kv in sorted(reasons.items(), key=lambda kv: -kv[1])) or 'none'))
+    w('- Approaches ended in place: Jump %s, Drop past its staging point %s; short Jump approach points %s (raid 20261120-211118: every queued #1000039 drop stepped back 0.25 m)'
+      % (o.get('jumpInPlaceStarts'), o.get('dropAheadStarts'), o.get('jumpShortApproaches')))
+    w('- Stand-in routes kept (route over the replaced Jump, no pathChanged) %s; stand-in holders not counted as a run-up %s' % (o.get('standInRoutesKept'), o.get('standInHoldsSkipped')))
+    w('- pathChanged releases: %d (raid 20261120-211118: #126 bounced in Queue)' % len(path_changed))
+    for e in path_changed[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s in %s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('state')))
+    out['rc173s'] = {'takeoffs': len(takeoffs), 'runTakeoffs': len(run_takeoffs), 'walkBacks': len(walked) + len(fail_walked), 'standInsFirst': len(standins),
+                     'outOfRange': len(out_of_range), 'jumpFailures': len(fails), 'pathChanged': len(path_changed), 'summary': o}
     w('')
 
 def rc173r_section(events, w, out):
