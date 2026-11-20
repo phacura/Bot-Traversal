@@ -35,6 +35,7 @@ namespace BotTraversal.CoreV2.Crowd
             public bool Pending;                // RC172c6: granted, still walking to the staging point (Execute not begun)
             public bool ByYield;                // RC172c6: granted because another gave its grant up (never asked to yield again)
             public float DistanceToStaging;     // RC172b3: planar metres to the staging point (NaN: unknown, order only)
+            public string TurnFrom;             // RC173q: the bot that gave this one its turn (QueueTurnPolicy rule 1)
         }
 
         internal struct Input
@@ -134,11 +135,18 @@ namespace BotTraversal.CoreV2.Crowd
             if (occupants == null) return 0;
             int mine = int.MaxValue;
             float myDistance = float.NaN;
-            foreach (Occupant o in occupants) if (o.BotId == requesterId) { mine = o.Order; myDistance = o.DistanceToStaging; break; }
+            string myTurnFrom = null;   // RC173q
+            foreach (Occupant o in occupants) if (o.BotId == requesterId) { mine = o.Order; myDistance = o.DistanceToStaging; myTurnFrom = o.TurnFrom; break; }
             if (mine == int.MaxValue) return 0;
             int ahead = 0;
             foreach (Occupant o in occupants)
-                if (o.BotId != requesterId && (o.Zone == PortalZone.Entry || o.Zone == PortalZone.None) && Ahead(o.Order, o.DistanceToStaging, mine, myDistance)) ahead++;
+            {
+                if (o.BotId == requesterId || !(o.Zone == PortalZone.Entry || o.Zone == PortalZone.None)) continue;
+                // RC173q rule 1: a turn given goes over the closer-first and arrival rules between the two bots
+                if (o.TurnFrom == requesterId) { ahead++; continue; }
+                if (myTurnFrom != null && myTurnFrom == o.BotId) continue;
+                if (Ahead(o.Order, o.DistanceToStaging, mine, myDistance)) ahead++;
+            }
             return ahead;
         }
 
@@ -190,6 +198,7 @@ namespace BotTraversal.CoreV2.Crowd
             internal int Order;
             internal float Distance = float.NaN;   // RC172b3: planar metres to the staging point at the last request
             internal bool Pending, ByYield, Yielded;   // RC172c6: granted not begun / granted by a yield / gave its grant up
+            internal string TurnFrom;                  // RC173q: the bot that gave this one its turn
         }
 
         private static readonly Dictionary<int, List<Holder>> Lines = new Dictionary<int, List<Holder>>();
@@ -213,6 +222,7 @@ namespace BotTraversal.CoreV2.Crowd
             VaultFollowGrants = 0;   // RC172c3
             GrantsYielded = 0;   // RC172c6
             GrantsReturned = 0; HeldAt.Clear();   // RC173o
+            TurnsGiven = 0;   // RC173q
             WaitSeconds.Clear();
             GapSeconds.Clear();
             FreedAt.Clear();
@@ -370,6 +380,36 @@ namespace BotTraversal.CoreV2.Crowd
         private static readonly Dictionary<int, float> HeldAt = new Dictionary<int, float>();   // RC173o: line -> last head-of-line run-up hold
 
         /// <summary>RC173o rule 1: the bot waits in line - a crossing grant it still holds goes back (QueueGrantPolicy).</summary>
+        internal static int TurnsGiven;   // RC173q
+
+        /// <summary>RC173q: this bot waits in this line (not crossing, not on the exit side).</summary>
+        internal static bool WaitsInLine(int edgeId, string botId)
+        {
+            if (botId == null || !Lines.TryGetValue(edgeId, out var line)) return false;
+            foreach (Holder h in line) if (h.BotId == botId) return h.Zone == PortalZone.Entry || h.Zone == PortalZone.None;
+            return false;
+        }
+
+        /// <summary>RC173q: <paramref name="takerId"/> holds a turn <paramref name="giverId"/> gave it in this line.</summary>
+        internal static bool TurnGivenBy(int edgeId, string giverId, string takerId)
+        {
+            if (giverId == null || takerId == null || !Lines.TryGetValue(edgeId, out var line)) return false;
+            foreach (Holder h in line) if (h.BotId == takerId) return h.TurnFrom == giverId;
+            return false;
+        }
+
+        /// <summary>RC173q rule 1: the first in line gives its turn to the waiting body that blocks its staging point.</summary>
+        internal static bool GiveTurn(int edgeId, string giverId, string takerId)
+        {
+            if (giverId == null || takerId == null || giverId == takerId || !Lines.TryGetValue(edgeId, out var line)) return false;
+            Holder giver = null, taker = null;
+            foreach (Holder h in line) { if (h.BotId == giverId) giver = h; else if (h.BotId == takerId) taker = h; }
+            if (giver == null || taker == null || taker.TurnFrom == giverId || giver.TurnFrom == takerId) return false;
+            taker.TurnFrom = giverId;
+            TurnsGiven++;
+            return true;
+        }
+
         internal static bool ReturnGrant(int edgeId, string botId)
         {
             if (!Lines.TryGetValue(edgeId, out var line)) return false;
@@ -416,7 +456,7 @@ namespace BotTraversal.CoreV2.Crowd
             if (Lines.TryGetValue(edgeId, out var line))
                 foreach (Holder h in line)
                     Scratch.Add(new PortalAdmissionPolicy.Occupant { BotId = h.BotId, Zone = h.Zone, PastSettleMetres = h.Past, AlongCorridor = h.Along, Order = h.Order, DistanceToStaging = h.Distance,
-                                                                     Pending = h.Pending, ByYield = h.ByYield });   // RC172c6
+                                                                     Pending = h.Pending, ByYield = h.ByYield, TurnFrom = h.TurnFrom });   // RC172c6, RC173q
             var input = new PortalAdmissionPolicy.Input
             {
                 Class = c, AllowsFollowSpacing = followSpacing, Occupants = Scratch, RequesterId = botId,

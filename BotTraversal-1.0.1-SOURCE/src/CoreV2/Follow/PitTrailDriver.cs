@@ -589,7 +589,10 @@ namespace BotTraversal.CoreV2.Follow
             string hold = PitFollowerPolicy.ApiHold(global::BotTraversal.Api.ApiRegistry.ReasonOf(bot.ProfileId), AgentHost.HoldsBody(bot)) ?? PitFollowerPolicy.HoldReason(st, busy);
             string combat = PitFollowerPolicy.CombatReason(st);   // RC172b2: a fight is no hold, but it moves the bot
             why = hold ?? (combat != null ? "combat:" + combat : busy ? "coreV2Agent:" + AgentHost.StateOf(bot) : "none");
-            switch (PitFollowerPolicy.LivenessExemption(hold, combat, busy, AgentHost.Waits(bot)))
+            bool waits = AgentHost.Waits(bot);
+            int ex = PitFollowerPolicy.LivenessExemption(hold, combat, busy, waits, AgentHost.SinceLineMoved(bot, Time.time));   // RC173q rule 2
+            if (ex == 2 && hold == null && combat == null) { why = "coreV2Agent:lineMoving"; AgentHost.WatchdogLineHoldTicks++; }
+            switch (ex)
             {
                 case 2: return LivenessPolicy.Exemption.Hard;
                 case 1: return LivenessPolicy.Exemption.Soft;

@@ -266,6 +266,7 @@ namespace BotTraversal.CoreV2.Agent
             queueEnteredAt = now; queueProgressAt = now; queueBestIndex = queueIndex; queueEntryIndex = queueIndex;
             queueCrossingWait = 0f; queueTickAt = -1f;   // RC173m
             lineMovingNoted = false;   // RC173o
+            bodyBlockedSince = -1f;   // RC173q
             if (returned) AgentHost.QueueGrantsReturned++;
             spotIndex = -1; waitSpot = null; waitArrived = false; nextStopAt = 0f;
             AgentHost.Queued++;
@@ -279,6 +280,31 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         private bool lineMovingNoted;   // RC173o: counted once per wait
+        private float bodyBlockedSince = -1f;   // RC173q
+
+        /// <summary>RC173q: seconds since this bot's line last moved while it waits (NaN: not waiting in a line).</summary>
+        internal float SinceLineMoved(float now) => State == AgentState.Queue ? now - queueProgressAt : float.NaN;
+
+        /// <summary>
+        /// RC173q rule 1 (Vault #1000006, DropDown #1000033): first in line and body-blocked at the staging point by a teammate
+        /// waiting behind in the same line (a chain step's staging point can lie on the other's wait spot): that body goes first.
+        /// </summary>
+        private bool TryGiveTurn(float now)
+        {
+            if (bodyBlockedSince < 0f) bodyBlockedSince = now;
+            string blocker = AgentHost.BodyNearId(Bot, staging, StagingBlockMetres);
+            bool waits = PortalAdmission.WaitsInLine(Line, blocker);
+            if (!QueueTurnPolicy.GivesTurn(true, waits, PortalAdmission.TurnGivenBy(Line, blocker, Id), now - bodyBlockedSince)) return false;
+            if (!PortalAdmission.GiveTurn(Line, Id, blocker)) return false;
+            bodyBlockedSince = -1f;
+            AgentHost.QueueTurnsGiven++;
+            Runtime.WriteDiagnosticsV2Event("v2.agent.queueTurn", Bot, new
+            {
+                edgeId = EdgeId, kind = edge?.Kind.ToString(), line = Line, to = blocker, index = queueIndex,
+                distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2)
+            });
+            return true;
+        }
 
         private void TickQueue(ref AgentStateMachine.Input input, float now)
         {
@@ -299,6 +325,8 @@ namespace BotTraversal.CoreV2.Agent
                 AdmissionResult crossing = runUpAhead ? AdmissionResult.WaitForExitClear
                     : PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
+                if (crossing == AdmissionResult.WaitBodyBlocked) { if (TryGiveTurn(now)) queueProgressAt = now; }   // RC173q rule 1
+                else bodyBlockedSince = -1f;
                 if (crossing == AdmissionResult.WaitForExitClear)
                 {
                     queueProgressAt = now;   // the line moves: someone is crossing

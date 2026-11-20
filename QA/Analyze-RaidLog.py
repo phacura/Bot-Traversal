@@ -285,6 +285,7 @@ def analyze(parts, source):
     rc173n_section(events, w, out)  # RC173n: Jump run-up clearance, passages held at their entry, stand-in links
     rc173o_section(events, w, out)  # RC173o: crossing grants given back in line, the line behind moves, drops never sent back up
     rc173p_section(events, w, out)  # RC173p: a passage into a Sprint jump sprints, a passage into a Vault / Climb brakes
+    rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2812,6 +2813,34 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173q_section(events, w, out):
+    """RC173q: raid 20261120-170237 (bigmap). Vault #1000006 / DropDown #1000033: the first in line was body-blocked by a
+    teammate waiting behind it (3 queueStalled). WalkThrough #197: the watchdog teleported Chris after 20 s in a line that
+    moved. Acceptance: turns given, queueStalled, watchdog releases of a waiting agent (livenessTeleport / livenessKick)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    o = last.get('rc173q') or {}
+    turns = ev('v2.agent.queueTurn')
+    stalled = [e for e in ev('v2.agent.failure') if (e.get('payload') or {}).get('reason') == 'queueStalled']
+    released = [e for e in ev('v2.agent.release') if str((e.get('payload') or {}).get('reason') or '').startswith('liveness')]
+    if not (o or turns or stalled or released):
+        return
+    w('')
+    w('## RC173q Blocking teammate goes first, watchdog and a moving line')
+    w('- Turns given to a teammate blocking the staging point: %d events (summary %s, admission %s)' % (len(turns), o.get('turnsGiven'), o.get('admissionTurnsGiven')))
+    for e in turns[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s (index %s, %s m from staging)' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('kind'), pl.get('index'), pl.get('distanceToStaging')))
+    w('- queueStalled failures: %d (raid 20261120-170237: 3, all a body-blocked first in line)' % len(stalled))
+    w('- Agents released by the watchdog: %d (raid 20261120-170237: 1, Chris in line at #197); watchdog ticks that left a moving line to the agent %s' %
+      (len(released), o.get('watchdogLineHoldTicks')))
+    for e in released[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s in %s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('reason'), pl.get('state')))
+    out['rc173q'] = {'turnsGiven': len(turns), 'queueStalled': len(stalled), 'watchdogReleases': len(released), 'summary': o}
     w('')
 
 def rc173p_section(events, w, out):

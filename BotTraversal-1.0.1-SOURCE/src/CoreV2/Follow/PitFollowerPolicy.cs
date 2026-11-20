@@ -85,6 +85,16 @@ namespace BotTraversal.CoreV2.Follow
             => holdReason == null && combatReason == null && !btRoute && !agentBusy && grounded;
 
         /// <summary>The eight-second guarantee's exemption for a Core v2 follower (2 hard, 1 soft, 0 none). Combat is hard.</summary>
+        /// <summary>
+        /// RC173q rule 2 (WalkThrough #197, Chris teleported after 20 s in a moving line): a Core v2 bot waiting in a line that
+        /// moved within QueueTurnPolicy.LineMovedSeconds is held hard - the agent's own queue limits bound that wait.
+        /// </summary>
+        internal static int LivenessExemption(string holdReason, string combatReason, bool agentBusy, bool agentWaits, float sinceLineMoved)
+        {
+            int e = LivenessExemption(holdReason, combatReason, agentBusy, agentWaits);
+            return e == 1 && agentWaits && global::BotTraversal.CoreV2.Crowd.QueueTurnPolicy.LineMoving(sinceLineMoved) ? 2 : e;
+        }
+
         internal static int LivenessExemption(string holdReason, string combatReason, bool agentBusy, bool agentWaits)
         {
             if (holdReason != null || combatReason != null) return 2;

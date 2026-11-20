@@ -55,6 +55,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int RunUpHolds, RunUpWaitsOut, RunUpRetreats, RunUpStandIns, LineSplits;   // RC173n: run-up clearance (RunUpPolicy)
         internal static int QueueGrantsReturned, QueueLineMoving, DropAirborneExitSides, DropTeleportsKeptBelow;   // RC173o
         internal static int PassageSprints, RunInBrakes;   // RC173p: passages run at a sprint into a Sprint jump / braked into a Vault or Climb
+        internal static int QueueTurnsGiven, WatchdogLineHoldTicks;   // RC173q: turns given to a blocking teammate / watchdog ticks that left a moving line to the agent
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
@@ -529,6 +530,7 @@ namespace BotTraversal.CoreV2.Agent
             RunUpHolds = RunUpWaitsOut = RunUpRetreats = RunUpStandIns = LineSplits = 0; global::BotTraversal.CoreV2.Follow.TrailHost.StandIns = 0;   // RC173n
             QueueGrantsReturned = QueueLineMoving = DropAirborneExitSides = DropTeleportsKeptBelow = 0;   // RC173o
             PassageSprints = RunInBrakes = 0;   // RC173p
+            QueueTurnsGiven = WatchdogLineHoldTicks = 0;   // RC173q
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -590,6 +592,7 @@ namespace BotTraversal.CoreV2.Agent
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
+                rc173q = new { turnsGiven = QueueTurnsGiven, admissionTurnsGiven = PortalAdmission.TurnsGiven, watchdogLineHoldTicks = WatchdogLineHoldTicks },   // RC173q
                 rc173p = new { passageSprints = PassageSprints, runInBrakes = RunInBrakes },   // RC173p
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
                 rc173n = new { runUpHolds = RunUpHolds, runUpWaitsOut = RunUpWaitsOut, runUpRetreats = RunUpRetreats, retreatsRefused = WaitSpotPlanner.RetreatsRefused, runUpStandIns = RunUpStandIns, lineSplits = LineSplits, trailStandIns = global::BotTraversal.CoreV2.Follow.TrailHost.StandIns },   // RC173n
@@ -656,6 +659,34 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>RC169: planar distance of the nearest other body within <paramref name="radius"/> of a point; +inf when none.</summary>
+        /// <summary>RC173q: the profile id of the nearest other body within <paramref name="radius"/> of the point (null: none).</summary>
+        internal static string BodyNearId(BotOwner self, Vector3 point, float radius)
+        {
+            string id = null;
+            float best = float.PositiveInfinity;
+            try
+            {
+                var players = Comfort.Common.Singleton<GameWorld>.Instance?.AllAlivePlayersList;
+                if (players == null) return null;
+                Player me = self?.GetPlayer;
+                foreach (Player other in players)
+                {
+                    if (other == null || ReferenceEquals(other, me)) continue;
+                    Vector3 rel = other.Position - point;
+                    if (Mathf.Abs(rel.y) > 1.5f) continue;
+                    rel.y = 0f;
+                    float d = rel.magnitude;
+                    if (d <= radius && d < best) { best = d; id = other.ProfileId; }
+                }
+            }
+            catch { }
+            return id;
+        }
+
+        /// <summary>RC173q rule 2: seconds since this bot's line last moved while its agent waits in it (NaN: not waiting).</summary>
+        internal static float SinceLineMoved(BotOwner bot, float now)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.SinceLineMoved(now) : float.NaN;
+
         internal static float BodyNear(BotOwner self, Vector3 point, float radius)
         {
             float best = float.PositiveInfinity;
