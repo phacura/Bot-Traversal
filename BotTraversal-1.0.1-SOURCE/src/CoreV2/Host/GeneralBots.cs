@@ -219,6 +219,8 @@ namespace BotTraversal.CoreV2.Host
         internal static int OwnPathAreas(BotOwner bot)
         {
             if (Eligible.Count == 0 || bot == null || AgentHost.HoldsBody(bot) || !Holds(bot)) return 0;
+            // RC173l: a simple mover registered through TraversalApi never sees a link in its own queries (BT plans its way)
+            if (global::BotTraversal.Api.ExternalMovers.SimpleDrives(bot)) return 0;
             return AgentHost.VisibleAreas(bot, false);
         }
 

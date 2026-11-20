@@ -51,6 +51,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int ApproachSprintReleases;   // RC172c4: an Approach / wait-spot walk that turned sprint off
         internal static int SharedLineJoins, WaitsOutOfRunIn, TeleportScansExempt;   // RC172c5
         internal static int GrantsYieldedToCloser;   // RC172c6: Approaches that gave their grant to a closer bot
+        internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
         internal static int WaitsOutOfOwnLeadIn;   // RC173i: a waiter left the lead-in of its own link while a teammate ran in
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
@@ -314,6 +315,7 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     // RC168b: no new crossings, but a bot in a corridor is walked to its end first (soft reset).
                     if (Agents.Count > 0) { ResetAll("scopeOff"); TickAgents(now, false); }
+                    global::BotTraversal.Api.ExternalMovers.Tick(null);   // RC173l: a suspended external mover is handed back
                     MotionDriver.Tick();
                     lastTickAt = lastAgentTickAt = -10f;
                     linksWereOn = false;
@@ -345,6 +347,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (!Agents.ContainsKey(bot.ProfileId)) Agents[bot.ProfileId] = new TraversalAgent(bot);
                 }
                 TickAgents(now, true);
+                global::BotTraversal.Api.ExternalMovers.Tick(Roster);   // RC173l: Suspend / Resume the movers registered through TraversalApi
                 PortalAdmission.Tick(now);     // RC169: holders that stopped reporting leave their lines
                 MotionDriver.Tick();
                 if (now >= nextSummaryAt) { nextSummaryAt = now + 60f; Summary(); }
@@ -516,6 +519,7 @@ namespace BotTraversal.CoreV2.Agent
             SharedLineJoins = WaitsOutOfRunIn = TeleportScansExempt = 0;   // RC172c5
             GrantsYieldedToCloser = 0;   // RC172c6
             WaitsOutOfOtherLane = WaitSprintReleases = WaitsOutOfOwnLeadIn = 0;   // RC173, RC173i
+            DropSprintReleases = DropLandedStops = LowerLandingsOnWay = 0;   // RC173l
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -575,6 +579,8 @@ namespace BotTraversal.CoreV2.Agent
                                laneHairpinsRemoved = LaneHairpinsRemoved, crossingsCircled = CrossingsCircled },   // RC173j
                 api = global::BotTraversal.Api.ApiRegistry.Summary(),   // RC173k: TraversalApi subscribers, events, suppressions
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
+                rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
+                               leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
@@ -967,7 +973,10 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     bool still = (edgeClass == EdgeClass.VaultClimb && (vault.NativeActive || dir.sqrMagnitude < 1e-6f)) ||   // RC170: EFT's action owns the body
                                  (edgeClass == EdgeClass.Jump && dir.sqrMagnitude < 1e-6f) ||                                    // RC171: landing
-                                 (edgeClass == EdgeClass.Walk && postureWaiting);                                                // RC171h: stopped at the crouch gate
+                                 (edgeClass == EdgeClass.Walk && postureWaiting) ||                                              // RC171h: stopped at the crouch gate
+                                 (edgeClass == EdgeClass.Drop && dir.sqrMagnitude < 1e-6f);                                      // RC173l: landed past the settle point, standing
+                    // RC173l: a Drop is walked off, never sprinted (DropDown #1000017: in at 5.45 m/s, 4.5 m past the settle point, off the next ledge)
+                    if (edgeClass == EdgeClass.Drop && status == ExecutorStatus.Running && MotionDriver.ReleaseSprint(lease)) { drop.SprintReleases++; AgentHost.DropSprintReleases++; }
                     if (doorHolding && status == ExecutorStatus.Running) DriveAtDoor(now);   // RC169d: approach the handle, or hands off
                     else if (status == ExecutorStatus.Running && still)
                     {
@@ -1045,6 +1054,7 @@ namespace BotTraversal.CoreV2.Agent
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
             destination = AgentRoute.Destination(Bot, p, corners);   // RC173b
             if (AgentRoute.OrbitRoute(p)) AgentHost.OrbitRouteTakeovers++;
+            else if (p is global::BotTraversal.Api.ExternalRoute er) global::BotTraversal.Api.ExternalMovers.NoteTakeover(er);   // RC173l
             attempts = 0; trigger = null; executeStartedAt = -1f; detourAfterApproach = false;
             return true;
         }
@@ -1248,6 +1258,8 @@ namespace BotTraversal.CoreV2.Agent
             if (TestBotTargets.Reissue(Bot)) return true;
             if (global::BotTraversal.CoreV2.Follow.PitTrailDriver.Reissue(Bot, Planned)) return true;   // RC172b: the trail's next step, else PIT follows (RC172b2: a fresh route)
             // RC173b: ORBIT owns this general bot's destination and re-plans by itself; BotMover is not asked (it would fight ORBIT)
+            // RC173l: a mover registered through TraversalApi is resumed toward its destination (ExternalMovers.Tick)
+            if (General && path is global::BotTraversal.Api.ExternalRoute er) return global::BotTraversal.Api.ExternalMovers.Reissue(Bot, er);
             if (General && AgentRoute.OrbitRoute(path)) { OrbitRoutes.ReissuesLeftToOrbit++; return true; }
             if (!destination.HasValue) return false;
             try
@@ -1309,6 +1321,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!partial && General) GeneralBots.AgentsCrossed++;   // RC173b
             if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (!partial && edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
+            if (edgeClass == EdgeClass.Drop && drop.LandedStopFrames > 0) AgentHost.DropLandedStops++;   // RC173l
             if (!partial && edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }   // RC170
             if (!partial && edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;   // RC171
             if (!partial && edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g
@@ -1329,7 +1342,7 @@ namespace BotTraversal.CoreV2.Agent
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,                             // RC170
                 jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,                                     // RC171
                 posture = PostureTrace(),                                                                    // RC171h
-                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2) } : null,
+                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), sprintReleases = drop.SprintReleases, landedStopFrames = drop.LandedStopFrames } : null,   // RC173l
                 landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,                              // RC173e
                 ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(), turned = TurnTrace(),   // RC173j
@@ -1374,6 +1387,7 @@ namespace BotTraversal.CoreV2.Agent
             if (EdgeId >= 0) TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "failed:" + reason);
             NoteOutcome("failed");   // RC170e
             BotMoverAdapter.MarkNotMoving(Bot);
+            if (General && path is global::BotTraversal.Api.ExternalRoute) global::BotTraversal.Api.ExternalMovers.NoteDetour(Bot);   // RC173l: a full mover repaths
             bool reissued = Reissue();   // the link class is hidden now: a plain NavMesh route
             if (!reissued) Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason = "detourReissueFailed" });
             ClearCrossing();

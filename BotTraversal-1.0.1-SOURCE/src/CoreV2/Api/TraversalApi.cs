@@ -14,8 +14,11 @@ namespace BotTraversal.Api
     /// </summary>
     public static class TraversalApi
     {
-        /// <summary>Raised by one for every addition. Version 1: IsActive, IsTraversing, IsHandled, the two events, Suppress.</summary>
-        public const int ApiVersion = 1;
+        /// <summary>
+        /// Raised by one for every addition. Version 1: IsActive, IsTraversing, IsHandled, the two events, Suppress.
+        /// Version 2 (RC173l): RegisterSimpleMover, RegisterMover (<see cref="ITraversalMover"/>), OpenPathScope.
+        /// </summary>
+        public const int ApiVersion = 2;
 
         /// <summary>BepInEx plugin GUID of Bot Traversal.</summary>
         public const string PluginGuid = "bottraversal.standalone";
@@ -74,6 +77,82 @@ namespace BotTraversal.Api
 
         /// <summary>A <see cref="Suppress"/> handle for this bot is still open.</summary>
         public static bool IsSuppressed(BotOwner bot) => ApiRegistry.ReasonOf(bot?.ProfileId) != null;
+
+        // ---------------- version 2 (RC173l): movers of other mods ----------------
+
+        /// <summary>Where this bot is going now (false: nowhere).</summary>
+        public delegate bool TryGetDestination(BotOwner bot, out Vector3 destination);
+
+        /// <summary>
+        /// Register a mod that moves bots by itself and gives only its destination. Bot Traversal plans the way to that
+        /// destination over its links for each bot <paramref name="drives"/> claims (F12 07 = AllNonPit picks the bot as for any
+        /// brain); your own path queries keep the plain NavMesh. Near a link Bot Traversal calls <paramref name="suspend"/>
+        /// (stop writing movement, keep your goal); when it lets go it calls <paramref name="resume"/> with where the bot stands
+        /// (walk on from there). A callback that throws disables the registration for the session. Dispose the handle to unregister.
+        /// Invalid or duplicate ids (1 - 64 characters, no control characters) are refused: the returned handle does nothing.
+        /// </summary>
+        public static IDisposable RegisterSimpleMover(string moverId, Func<BotOwner, bool> drives, TryGetDestination getDestination,
+                                                      Action<BotOwner> suspend, Action<BotOwner, Vector3> resume)
+        {
+            try { return ExternalMovers.RegisterSimple(moverId, drives, getDestination, suspend, resume); }
+            catch { return ApiRegistry.Nothing; }
+        }
+
+        /// <summary>
+        /// Register a mod with its own path for each bot it drives: Bot Traversal reads the path (<see cref="ITraversalMover.TryGetActivePath"/>)
+        /// and crosses the links on it. Your queries see the links only inside <see cref="OpenPathScope"/> and inside Bot Traversal's
+        /// own calls into you (ResumeAt / ResumeToDestination / Repath). Same protection and handle as <see cref="RegisterSimpleMover"/>.
+        /// </summary>
+        public static IDisposable RegisterMover(ITraversalMover mover)
+        {
+            try { return ExternalMovers.RegisterFull(mover); }
+            catch { return ApiRegistry.Nothing; }
+        }
+
+        /// <summary>
+        /// For a mover registered with <see cref="RegisterMover"/> that drives this bot: NavMesh.CalculatePath calls made inside
+        /// the using block may plan over the links this bot may use now. Dispose it in the same frame (a using block). Anything
+        /// else (no such mover, Bot Traversal holds the body, no links for this bot now) gets a handle that does nothing.
+        /// </summary>
+        public static IDisposable OpenPathScope(BotOwner bot)
+        {
+            try { return ExternalMovers.OpenPathScope(bot); }
+            catch { return ApiRegistry.Nothing; }
+        }
+    }
+
+    /// <summary>
+    /// A mover with its own path (<see cref="TraversalApi.RegisterMover"/>). Called from the Unity main thread; every member
+    /// runs inside a try - one that throws disables the registration for the session.
+    /// </summary>
+    public interface ITraversalMover
+    {
+        /// <summary>A stable id: 1 - 64 characters, no control characters.</summary>
+        string Id { get; }
+
+        /// <summary>This mover moves this bot now.</summary>
+        bool Drives(BotOwner bot);
+
+        /// <summary>
+        /// The bot's current path: its corners, the corner it walks to, its destination, and a revision that changes whenever
+        /// the path changes (the same revision is read as the same path).
+        /// </summary>
+        bool TryGetActivePath(BotOwner bot, out Vector3[] corners, out int currentIndex, out Vector3 destination, out int revision);
+
+        /// <summary>Raise it when a bot's path changed (optional: the revision is what counts).</summary>
+        event Action<BotOwner> PathChanged;
+
+        /// <summary>Bot Traversal takes the body: stop writing movement and look, keep the path and the goal.</summary>
+        void Suspend(BotOwner bot);
+
+        /// <summary>Go on along the path of this revision from this corner. False: Bot Traversal calls <see cref="ResumeToDestination"/>.</summary>
+        bool ResumeAt(BotOwner bot, int revision, int cornerIndexAfter);
+
+        /// <summary>Plan again from where the bot stands to this destination and walk on.</summary>
+        void ResumeToDestination(BotOwner bot, Vector3 destination);
+
+        /// <summary>After a failed crossing: plan the current path again with this area mask (the failed link's class is out of it).</summary>
+        bool Repath(BotOwner bot, int areaMask);
     }
 
     /// <summary>What Bot Traversal crosses (the events' argument).</summary>

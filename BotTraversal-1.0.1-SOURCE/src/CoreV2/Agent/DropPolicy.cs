@@ -192,6 +192,31 @@ namespace BotTraversal.CoreV2.Agent
             => !float.IsNaN(along) && !float.IsNaN(length) && !float.IsNaN(dyFromStaging) && length > 1e-3f &&
                along >= InsideMinAlong && along <= length && dyFromStaging <= -InsideMinDescent;
 
+        // ---------------- RC173l: no run past the landing, a lower landing on the way on ----------------
+        // Raid 20261120-104816, DropDown #1000017 (a 0.62 m step, 1.51 m long): Chris came in sprinting at 5.45 m/s (the Approach
+        // had released sprint 36 times; EFT kept it), landed, and the RC173j rule walked it on along the axis at sprint speed,
+        // 4.5 m past the settle point and off the next ledge 3 m down (landingInvalid, fall 3.68 m). It was then walked toward the
+        // staging point 3.6 m above for 2 s (UnstickToNearestEnd) and teleported back up - while the player had run down to that
+        // same floor a second earlier. Ghost started the same drop standing and landed by the settle point.
+
+        /// <summary>RC173l: a landed body this far past the settle point stands while the landing settles.</summary>
+        internal const float LandedStopPastSettleMetres = 0.5f;
+
+        /// <summary>
+        /// RC173l: landed more than 0.5 m past the settle point (along the link): no input - the body stands and the landing
+        /// completes there (it is past 58 %); it never runs on off the next ledge.
+        /// </summary>
+        internal static bool LandedStops(DropPhase phase, float along, float length)
+            => phase == DropPhase.Landed && length > 1e-3f && !float.IsNaN(along) && along >= length + LandedStopPastSettleMetres;
+
+        /// <summary>
+        /// RC173l: a Drop that fell further than its settle point onto the plain NavMesh (at most 5 m below the settle point),
+        /// from where the way on is open (a follower: a plain path to the player; any other bot: to its destination), is
+        /// finished there (TreatAsPartial) - not walked back to the staging point above and teleported up.
+        /// </summary>
+        internal static bool LowerOnTheWay(bool onPlainNavMesh, float belowSettle, bool wayOnFromThere)
+            => onPlainNavMesh && wayOnFromThere && !float.IsNaN(belowSettle) && belowSettle > 0f && belowSettle <= LowerFloorMaxMetres;
+
         private static bool Advanced(float best, float along) => along >= best + WalkPolicy.ProgressStepMetres;
     }
 }

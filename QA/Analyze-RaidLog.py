@@ -280,6 +280,7 @@ def analyze(parts, source):
     rc173i_section(events, w, out)  # RC173i: Climb exit, chain admission, own lead-in, skip rule, movement quality
     rc173j_section(events, w, out)  # RC173j: measured landings, inside drops, run-up approach, lane hairpins, circling
     rc173k_section(events, w, out)  # RC173k: Walk steps passed at a later start, action frames out of the turn meter, TraversalApi
+    rc173l_section(events, w, out)  # RC173l: Drop sprint / landed stop / lower landing on the way, leader off the map, external movers
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -440,12 +441,18 @@ def _lv_dir(x, z, tx, tz):
     return (dx / m, dz / m) if m >= 0.05 else None
 
 
+LV_V2_SPAN_OPEN = ('v2.agent.queue', 'v2.agent.trail', 'v2.agent.crossing', 'v2.agent.admitted')   # RC173l
+LV_V2_SPAN_CLOSE = ('v2.agent.result', 'v2.trail.result')
+LV_V2_SPAN_MAX = 30.0   # a span with no result (a line left) exempts 30 s at most
+
+
 def snapshot_liveness(events, moving_follow=5.0):
     import bisect
     queue, attempts, targets = collections.defaultdict(list), collections.defaultdict(list), collections.defaultdict(list)
     # RC173c: PIT's own holds (v2.pit.hold medical / command, v2.pit.combat) - raid 20261118-214712: Ghost healing after a
     # fight (296.6 - 337.8 s) was counted as 35 s stuck / wrong way; the runtime watchdog already exempts these holds
     holds, open_holds = collections.defaultdict(list), {}
+    open_v2 = {}   # RC173l
     for e in events:
         b, t, et, p = nick(e), e.get('raidTime', 0), e.get('eventType'), e.get('payload') or {}
         if et in ('v2.pit.hold', 'v2.pit.combat'):
@@ -462,12 +469,21 @@ def snapshot_liveness(events, moving_follow=5.0):
                 targets[b].append((t, (ent.get('x', 0), ent.get('z', 0))))
         elif et == 'learningV322TraversalAttemptSummary':
             attempts[b].append((t - (p.get('elapsed') or 0), t))
+        elif et in LV_V2_SPAN_OPEN:
+            # RC173l: a Core v2 agent works on the bot (queue, trail step, crossing) until its result - raid 20261120-104816
+            # counted these spans as stuck while the runtime's own watchdog exempts them
+            open_v2.setdefault(b, t)
+        elif et in LV_V2_SPAN_CLOSE and b in open_v2:
+            t0 = open_v2.pop(b)
+            attempts[b].append((t0, min(t + LV_HOLD_GRACE, t0 + LV_V2_SPAN_MAX)))
         elif et == 'cf12BTRouteLeaseCommitted' and isinstance(p.get('target'), str):
             nums = re.findall(r'-?\d+\.?\d*', p['target'])
             if len(nums) == 3:
                 targets[b].append((t, (float(nums[0]), float(nums[2]))))
     for (b, _, _), t0 in open_holds.items():
         holds[b].append((t0, float('inf')))
+    for b, t0 in open_v2.items():   # RC173l: a span still open at the end of the log
+        attempts[b].append((t0, t0 + LV_V2_SPAN_MAX))
     snaps = collections.defaultdict(list)
     for e in events:
         if e.get('eventType') == 'followerSnapshot':
@@ -2792,6 +2808,42 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173l_section(events, w, out):
+    """RC173l: raid 20261120-104816 (bigmap). DropDown #1000017 sprinted over its settle point, ran off the next ledge, fell
+    2.9 m further and was teleported back up; after the extraction (the player moved 500 m up) both followers chased the
+    last breadcrumb and circled. Acceptance: Drop sprint releases, landed stops past the settle point, lower landings
+    finished on the way (no teleport), leader off the map stops, TraversalApi v2 movers."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    l = last.get('rc173l') or {}
+    off = ev('v2.trail.leaderOffMap')
+    susp, res, dis = ev('v2.api.moverSuspend'), ev('v2.api.moverResume'), ev('v2.api.moverDisabled')
+    drops = [e for e in ev('v2.agent.result') if (e.get('payload') or {}).get('cls') == 'Drop']
+    tele = [e for e in drops if 'teleport' in str((e.get('payload') or {}).get('reason') or '')]
+    if not (l or off or susp or dis):
+        return
+    w('')
+    w('## RC173l Drop landing, leader off the map, external movers')
+    w('- Drops: %d, sprint released during a Drop %s, landed stops past the settle point %s, lower landings finished on the way %s, Drop results with a teleport %d (raid 20261120-104816: #1000017 ran off the next ledge, teleported)' % (
+        len(drops), l.get('dropSprintReleases'), l.get('dropLandedStops'), l.get('lowerLandingsOnWay'), len(tele)))
+    w('- Leader off the map (extracted): %d stops (summary %s)' % (len(off), l.get('leaderOffMap')))
+    for e in off[:4]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s leader y %s, ground y %s' % (e.get('raidTime') or 0, nick(e), pl.get('leaderY'), pl.get('groundY')))
+    mv = l.get('movers') or {}
+    if mv:
+        w('- TraversalApi movers: registered %s, refused %s, faults %s%s, suspended now %s; events suspend %d, resume %d, disabled %d' % (
+            mv.get('registered'), mv.get('refused'), mv.get('faults'), (' (' + str(mv.get('lastFault')) + ')') if mv.get('lastFault') else '',
+            mv.get('suspendedNow'), len(susp), len(res), len(dis)))
+        for m in (mv.get('movers') or [])[:8]:
+            w('  - %s (%s, %s): takeovers %s, suspends %s, resumes %s (at corner %s, refused %s, to destination %s, repaths %s), routes %s, plan failures %s' % (
+                m.get('id'), m.get('kind'), m.get('status'), m.get('takeovers'), m.get('suspends'), m.get('resumes'), m.get('resumesAt'),
+                m.get('resumesAtRefused'), m.get('resumesToDestination'), m.get('repaths'), m.get('routes'), m.get('planFailures')))
+    out['rc173l'] = {'drops': len(drops), 'dropTeleports': len(tele), 'leaderOffMap': len(off), 'summary': l,
+                     'moverSuspends': len(susp), 'moverResumes': len(res), 'moverDisabled': len(dis)}
     w('')
 
 def rc173k_section(events, w, out):

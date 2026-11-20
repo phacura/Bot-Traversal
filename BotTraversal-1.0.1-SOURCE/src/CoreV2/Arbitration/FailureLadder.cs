@@ -72,6 +72,7 @@ namespace BotTraversal.CoreV2.Arbitration
             public float RescueSuccessEstimate;
             public bool CauseIsTransient, AlreadyRetried, AlreadyRestaged;
             public bool SettleReachableOnNavMesh;
+            public bool LandedLowerOnWay;           // RC173l: a Drop that fell further, onto the plain NavMesh, with the way on open
             public EdgeClass EdgeClass;
             public bool BodyInLane;                 // RC172b3: a Walk body inside its lane past the entry (InLane)
         }
@@ -109,6 +110,8 @@ namespace BotTraversal.CoreV2.Arbitration
                     if (i.Failure.Side == BodySide.ExitSide)
                     {
                         if (i.SettleReachableOnNavMesh) return Step(RecoveryStep.TreatAsPartial, left, skipped);
+                        // RC173l: landed lower on the way on (DropDown #1000017: walked back toward the staging point above, then teleported up)
+                        if (i.LandedLowerOnWay) return Step(RecoveryStep.TreatAsPartial, left, skipped);
                         skipped = Add(skipped, RecoveryStep.TreatAsPartial, "settleUnreachable");
                         return Step(RecoveryStep.UnstickToNearestEnd, left, skipped);
                     }

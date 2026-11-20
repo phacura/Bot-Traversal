@@ -321,6 +321,10 @@ namespace BotTraversal.CoreV2.Agent
             pre.AlreadyRestaged = FailureArbiter.AlreadyRestaged(Id, report.EdgeId, now);
             pre.AlreadyRetried = FailureArbiter.AlreadyRetried(Id, report.EdgeId, now);
             pre.SettleReachableOnNavMesh = edge != null && OnPlainNavMesh(settle, 0.6f, 1.0f) && Planar(body, settle) <= 3f;
+            // RC173l: a Drop that fell further than its settle point, onto the plain NavMesh, from where the way on is open
+            pre.LandedLowerOnWay = edgeClass == EdgeClass.Drop && report.Side == BodySide.ExitSide && alive &&
+                                   DropPolicy.LowerOnTheWay(OnPlainNavMesh(body, 0.35f, 0.4f), settle.y - body.y, WayOnFrom(body, pre.IsFollower, pre.PathExistsWithoutEdge));
+            if (pre.LandedLowerOnWay && !pre.SettleReachableOnNavMesh) AgentHost.LowerLandingsOnWay++;
             return pre;
         }
 
@@ -354,6 +358,22 @@ namespace BotTraversal.CoreV2.Agent
             if (WaitSpotPlanner.Reach(staging, hit.position) != null) return false;
             point = hit.position;
             return true;
+        }
+
+        /// <summary>
+        /// RC173l: the way on from where the body stands: a follower - a plain path to the player's newest point on the NavMesh;
+        /// any other bot - a plain path to its destination (PathWithoutLinks).
+        /// </summary>
+        private bool WayOnFrom(Vector3 body, bool follower, bool pathToDestination)
+        {
+            if (!follower) return pathToDestination;
+            if (!global::BotTraversal.CoreV2.Follow.TrailHost.LeaderGround(out Vector3 leader)) return false;
+            try
+            {
+                Vector3 from = NavMesh.SamplePosition(body, out NavMeshHit hit, 1f, PlainAreas) ? hit.position : body;
+                return NavMesh.CalculatePath(from, leader, PlainAreas, ScratchPath) && ScratchPath.status == NavMeshPathStatus.PathComplete;
+            }
+            catch { return false; }
         }
 
         /// <summary>A plain-NavMesh route from the body to the destination (the link not used).</summary>

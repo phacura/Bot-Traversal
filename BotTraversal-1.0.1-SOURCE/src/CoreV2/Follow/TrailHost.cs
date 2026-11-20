@@ -43,6 +43,7 @@ namespace BotTraversal.CoreV2.Follow
             internal int LastEpisode = -1;
             internal int ChainSteps;
             internal int LastCrossedEpisode = -1;
+            internal bool LeaderOffMap;   // RC173l: logged once per stretch
             internal readonly HashSet<int> HeldCrossed = new HashSet<int>();   // RC173f: held episodes this follower crosses (logged once)
             internal readonly HashSet<int> CrossedEpisodes = new HashSet<int>();   // RC173h: demonstrations this follower crossed (teammate rule)
         }
@@ -90,6 +91,7 @@ namespace BotTraversal.CoreV2.Follow
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
             LaterStarts = 0;   // RC173k
+            LeaderOffMaps = 0;   // RC173l
             ChainGaps.Clear(); DemoLags.Clear();
         }
 
@@ -153,6 +155,9 @@ namespace BotTraversal.CoreV2.Follow
             int headOf = -1;
             if (head >= 0 && head != oi) { headOf = owed.EpisodeId; owed = Episodes[head]; }
             Vector3 target = LeaderTarget(lp, out bool standIn);
+            // RC173l: the leader left the map (extracted: moved 500 m up) - stop, chase nothing
+            if (standIn && TrailPolicy.LeaderOffMap(lp.y, target.y)) return LeaderGone(bot, f, lp, target);
+            f.LeaderOffMap = false;
             bool plainComplete = false, plainKnown = false;
             float plainLength = float.PositiveInfinity, trailLength = 0f;
             TraversalEdge edge = null;
@@ -260,6 +265,35 @@ namespace BotTraversal.CoreV2.Follow
                 });
             }
             return order;
+        }
+
+        internal static int LeaderOffMaps;   // RC173l
+
+        /// <summary>RC173l: the leader is off the map - the follower stops (logged once per stretch).</summary>
+        private static TrailOrder LeaderGone(BotOwner bot, Follower f, Vector3 leader, Vector3 ground)
+        {
+            if (!f.LeaderOffMap)
+            {
+                f.LeaderOffMap = true;
+                LeaderOffMaps++;
+                Runtime.WriteDiagnosticsV2Event("v2.trail.leaderOffMap", bot, new { leaderY = Math.Round(leader.y, 2), groundY = Math.Round(ground.y, 2), ground = Vec(V(ground)) });
+            }
+            return new TrailOrder { Kind = TrailOrderKind.Stop, Reason = "leaderOffMap" };
+        }
+
+        /// <summary>RC173l: the player's newest grounded breadcrumb on the NavMesh (the way on for a follower that landed lower).</summary>
+        internal static bool LeaderGround(out Vector3 point)
+        {
+            point = default(Vector3);
+            try
+            {
+                Refresh();
+                int i = TrailPolicy.LeaderStandIn(Points);
+                if (i < 0) return false;
+                point = PrivateLinkPublisher.U(Points[i].Pos);
+                return true;
+            }
+            catch { return false; }
         }
 
         private static TrailOrder LeaderOrder(Vector3 body, Vector3 leader, string reason, bool standIn = false)
@@ -815,6 +849,7 @@ namespace BotTraversal.CoreV2.Follow
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f
                 laterStarts = LaterStarts,   // RC173k
+                leaderOffMap = LeaderOffMaps,   // RC173l
                 demoLagMedian = Math.Round(Median(DemoLags), 2), demoLagSamples = DemoLags.Count
             });
         }

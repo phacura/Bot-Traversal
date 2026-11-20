@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173k-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173l-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -232,6 +232,7 @@ namespace BotTraversal
                     MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);
                     global::BotTraversal.CoreV2.Diagnostics.MotionQuality.ResetRaid();   // RC173i
                     global::BotTraversal.Api.ApiRegistry.ResetRaid();   // RC173k
+                    global::BotTraversal.Api.ExternalMovers.ResetRaid();   // RC173l
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.Reset();
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Reset();
                     global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168

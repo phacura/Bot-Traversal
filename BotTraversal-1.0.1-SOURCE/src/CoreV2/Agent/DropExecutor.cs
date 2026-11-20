@@ -21,6 +21,10 @@ namespace BotTraversal.CoreV2.Agent
         internal bool Descended, Airborne;
         internal string FailureReason;
         internal float AirborneSeconds;
+        /// <summary>RC173l: frames the landed body stood past the settle point (no input).</summary>
+        internal int LandedStopFrames;
+        /// <summary>RC173l: sprint released during this Drop (it was on).</summary>
+        internal int SprintReleases;
         /// <summary>RC173e: "lowerFloor" when the crossing ended on the floor below the settle point, else null.</summary>
         internal string Completion;
 
@@ -37,6 +41,7 @@ namespace BotTraversal.CoreV2.Agent
             Descended = Airborne = false;
             Fall = 0f; AirborneSeconds = 0f;
             Completion = null;
+            LandedStopFrames = SprintReleases = 0;   // RC173l
             verticalSpeed.Reset();   // RC173j
         }
 
@@ -68,6 +73,8 @@ namespace BotTraversal.CoreV2.Agent
 
             Vector3 axis = length > 1e-3f ? new Vector3((end.x - start.x) / length, 0f, (end.z - start.z) / length) : Vector3.zero;
             if (!grounded && axis.sqrMagnitude > 0f) { direction = axis; return ExecutorStatus.Running; }
+            // RC173l: landed more than 0.5 m past the settle point: stand while the landing settles (DropDown #1000017 ran off the next ledge)
+            if (DropPolicy.LandedStops(r.Phase, along, length)) { LandedStopFrames++; return ExecutorStatus.Running; }
             // RC173j: landed on the far side: walk on along the axis, never back round the settle point (DropDown #72)
             if (axis.sqrMagnitude > 0f && DropPolicy.LandedSteersAlongAxis(r.Phase, along, length)) { direction = axis; return ExecutorStatus.Running; }
             float pursuit = WalkPolicy.PursuitAlong(along, length);

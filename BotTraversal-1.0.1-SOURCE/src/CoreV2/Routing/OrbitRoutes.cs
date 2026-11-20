@@ -326,6 +326,8 @@ namespace BotTraversal.CoreV2.Routing
     {
         internal static bool TryGet(BotOwner bot, bool general, out object route, out Vector3[] corners, out int index)
         {
+            // RC173l: a mover registered through TraversalApi first (it usually pauses BotMover), then ORBIT, then BotMover
+            if (general && global::BotTraversal.Api.ExternalMovers.Any && global::BotTraversal.Api.ExternalMovers.TryGetRoute(bot, out route, out corners, out index)) return true;
             if (general && OrbitRoutes.TryGetRoute(bot, out route, out corners, out index)) return true;
             bool ok = BotMoverAdapter.TryGetPath(bot, out AbstractBotPath p, out corners, out index);
             route = ok ? p : null;
@@ -334,16 +336,23 @@ namespace BotTraversal.CoreV2.Routing
 
         /// <summary>The route's destination: BotMover's target, or the last corner of ORBIT's route.</summary>
         internal static Vector3? Destination(BotOwner bot, object route, Vector3[] corners)
-            => route is AbstractBotPath || route == null ? BotMoverAdapter.Destination(bot)
+            => route is global::BotTraversal.Api.ExternalRoute er ? global::BotTraversal.Api.ExternalMovers.Destination(er)   // RC173l
+               : route is AbstractBotPath || route == null ? BotMoverAdapter.Destination(bot)
                : corners != null && corners.Length > 0 ? corners[corners.Length - 1] : (Vector3?)null;
 
         internal static bool AdvanceCorner(BotOwner bot, object route, Vector3[] corners, int startIndex)
-            => route is AbstractBotPath p ? BotMoverAdapter.AdvanceCorner(bot, p, startIndex + 2) : OrbitRoutes.AdvanceCorner(bot, route, corners, startIndex);
+            => route is AbstractBotPath p ? BotMoverAdapter.AdvanceCorner(bot, p, startIndex + 2)
+               : route is global::BotTraversal.Api.ExternalRoute er ? global::BotTraversal.Api.ExternalMovers.AdvanceCorner(bot, er, corners, startIndex)   // RC173l
+               : OrbitRoutes.AdvanceCorner(bot, route, corners, startIndex);
 
         /// <summary>The consumer writes again after the hand-back (BotMover moving, or ORBIT's movement update ran).</summary>
         internal static bool ConsumerWrote(BotOwner bot, object route, float since)
-            => route is AbstractBotPath || route == null ? BotMoverAdapter.IsWriting(bot) : OrbitRoutes.WroteSince(bot, since) || BotMoverAdapter.IsWriting(bot);
+            => route is global::BotTraversal.Api.ExternalRoute ? true   // RC173l: the external mover is resumed after the agent's tick (ExternalMovers.Tick)
+               : route is AbstractBotPath || route == null ? BotMoverAdapter.IsWriting(bot) : OrbitRoutes.WroteSince(bot, since) || BotMoverAdapter.IsWriting(bot);
 
-        internal static bool OrbitRoute(object route) => route != null && !(route is AbstractBotPath);
+        internal static bool OrbitRoute(object route) => route != null && !(route is AbstractBotPath) && !(route is global::BotTraversal.Api.ExternalRoute);   // RC173l
+
+        /// <summary>RC173l: a route of a mover registered through TraversalApi.</summary>
+        internal static bool ExternalRoute(object route) => route is global::BotTraversal.Api.ExternalRoute;
     }
 }

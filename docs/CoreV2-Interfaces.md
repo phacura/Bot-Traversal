@@ -796,6 +796,8 @@ namespace BotTraversal.CoreV2.Host
 
 > RC173k：v1 已交付（查詢、`TraversalStarted`／`TraversalEnded`、`Suppress`），給模組作者的說明見 `docs/Api-ForModAuthors.md`。下面的 `RegisterSimpleMover`／`RegisterMover` 排在 RC173l。
 
+> RC173l：v2 已交付（`ApiVersion = 2`）：`RegisterSimpleMover`、`RegisterMover`、`ITraversalMover` 照下面的簽名；另外加了 `OpenPathScope(bot)`，完整登記的模組在這個範圍內的 `CalculatePath` 才看得到 link（BT 呼叫它的 `ResumeAt`／`ResumeToDestination`／`Repath` 時也看得到）。實作在 `src/CoreV2/Api/ExternalMovers.cs`，純規則在 `ApiPolicy`。「`suspend` 之後仍寫入移動就停用」的偵測排在 RC173m；目前 BT 持有身體時 `Player.Move` 守衛本來就只接受 BT 的寫入。
+
 第 2～9 節的型別都是 `internal`。對外只公開這一節，命名空間 `BotTraversal.Api`，並維持向後相容（只加不改）。
 其他模組以軟相依使用：用 `Chainloader.PluginInfos` 確認 BT 已載入後再呼叫，或以反射呼叫。
 

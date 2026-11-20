@@ -302,7 +302,8 @@ namespace BotTraversal.CoreV2.Routing
             checkedHooks = done, driversReady = DriversReady, sain = MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks),
             orbit = MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks), sainMoveSkips = SainMoveSkips, sainLookSkips = SainLookSkips,
             orbitMoveSkips = OrbitMoveSkips, resolveFailures = ResolveFailures,
-            orbitRoutes = OrbitRoutes.Summary()   // RC173b
+            orbitRoutes = OrbitRoutes.Summary(),   // RC173b
+            external = global::BotTraversal.Api.ExternalMovers.Summary()   // RC173l: movers registered through TraversalApi
         };
     }
 }

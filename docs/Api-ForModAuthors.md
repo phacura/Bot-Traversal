@@ -1,15 +1,14 @@
 # Bot Traversal 公開 API（給其他模組作者）
 
-版本：`TraversalApi.ApiVersion = 1`（RC173k 起）。命名空間 `BotTraversal.Api`，在 `BotTraversal.dll` 裡。
+版本：`TraversalApi.ApiVersion = 2`（v1 從 RC173k 起；v2 從 RC173l 起，加入移動模組登記）。命名空間 `BotTraversal.Api`，在 `BotTraversal.dll` 裡。
 
 Bot Traversal（BT）會讓 Bot 翻越、攀爬、跳躍、跳下、穿過窄道。BT 接手時會暫時控制 Bot 的身體。
 這份 API 讓其他模組：
 
 - 知道 BT 什麼時候在控制某隻 Bot；
 - 在 BT 開始或結束一次通過時收到通知；
-- 要求 BT 暫時不要對某隻 Bot 開始新的通過。
-
-這一版只有查詢、事件和暫停。讓其他移動模組登記成轉接器（`RegisterSimpleMover`、`RegisterMover`，見 `docs/CoreV2-Interfaces.md` 第 10 節）會在之後的版本加入。
+- 要求 BT 暫時不要對某隻 Bot 開始新的通過；
+- （v2）把自己登記成移動模組：BT 在 link 附近接手、過完交回（`RegisterSimpleMover`、`RegisterMover`）。
 
 ## 相容性承諾
 
@@ -109,3 +108,64 @@ static class BtBridge
     internal static bool MayDrive(BotOwner bot) => !BotTraversal.Api.TraversalApi.IsTraversing(bot);
 }
 ```
+
+上面的範例只是「讓開」：BT 只會在 Bot 自己的路線（EFT BotMover、ORBIT）經過 link 時接手。你的模組自己移動 Bot 時，要讓 BT 也能帶它過 link，請用下面的登記（v2）。
+
+## 登記移動模組（v2，RC173l）
+
+只對一般 Bot 有效：F12「07 Core v2 Scope」要設成 `AllNonPit`，Bot 要在 07c 範圍、07d 數量內（和其他大腦一樣由 BT 挑選）。PIT 隊友和 F12 測試 Bot 不受影響。
+
+同一隻 Bot 的路線讀取順序：登記的移動模組 → ORBIT → EFT BotMover。多個登記都說要驅動同一隻 Bot 時，先登記的優先。
+
+### 簡易登記：只告訴 BT 目的地
+
+```csharp
+IDisposable reg = TraversalApi.RegisterSimpleMover(
+    "example.mymover",                                  // 1～64 字，不能有控制字元；同一個 id 不能重複登記
+    bot => MyMover.Drives(bot),                         // 這隻 Bot 現在是不是你在移動
+    (BotOwner bot, out Vector3 dest) => MyMover.TryGetGoal(bot, out dest),   // 它要去哪裡（沒有就回 false）
+    bot => MyMover.Pause(bot),                          // BT 接手：停止寫入移動與視線，但不要清掉目標
+    (bot, pos) => MyMover.ContinueFrom(bot, pos));      // BT 交回：從 pos（Bot 現在的位置）重新走向原目標
+// 不用了：reg.Dispose();
+```
+
+- BT 用你回報的目的地，以這隻 Bot 能用的 link 自己算一條路線，找出路上的 link。目的地移動超過 1.5 m、Bot 離開路線超過 4 m、或路線超過 5 秒，BT 會重算（BT 正在處理時不重算，最快每 0.5 秒一次）。
+- 你自己的尋路查詢永遠看不到 BT 的 link，所以你的路線不會帶 Bot 走進它不會過的 link。
+- Bot 走到 link 附近、BT 接手身體時，呼叫一次 `suspend`；BT 放手時（通過完成、失敗繞路、或 Bot 離開 BT 的範圍）呼叫一次 `resume`。
+- 注意：你的 Bot 要自己走到 link 附近 BT 才會接手。如果你的路線繞別的路，BT 不會強迫它改道。
+
+### 完整登記：你有自己的路徑
+
+```csharp
+class MyMoverAdapter : ITraversalMover
+{
+    public string Id => "example.mymover";
+    public bool Drives(BotOwner bot) => ...;
+    // corners：目前路徑；currentIndex：正走向的轉角；revision：路徑換掉時要變（同一個 revision 視為同一條路）
+    public bool TryGetActivePath(BotOwner bot, out Vector3[] corners, out int currentIndex, out Vector3 destination, out int revision) => ...;
+    public event Action<BotOwner> PathChanged;          // 選用：revision 才是判斷依據
+    public void Suspend(BotOwner bot) => ...;           // 停止寫入移動與視線，保留路徑與目標
+    public bool ResumeAt(BotOwner bot, int revision, int cornerIndexAfter) => ...;   // 從 link 對面的下一個轉角繼續；不行就回 false
+    public void ResumeToDestination(BotOwner bot, Vector3 destination) => ...;      // 從現在位置重新尋路
+    public bool Repath(BotOwner bot, int areaMask) => ...;                          // 失敗後用這個 areaMask 重算（失敗的 link 類別已拿掉）
+}
+
+IDisposable reg = TraversalApi.RegisterMover(new MyMoverAdapter());
+```
+
+- 你的路徑要經過 link，BT 才會接手。你的尋路查詢只有在下面兩種情況看得到 link：
+  1. 包在 `TraversalApi.OpenPathScope(bot)` 裡：
+     ```csharp
+     using (TraversalApi.OpenPathScope(bot))
+         NavMesh.CalculatePath(from, to, NavMesh.AllAreas, path);
+     ```
+     同一幀內 `Dispose`（用 `using`）。BT 正在控制身體、或這隻 Bot 現在不能用 link 時，拿到的是什麼都不做的 handle，查詢就是一般 NavMesh。
+  2. BT 呼叫你的 `ResumeAt`、`ResumeToDestination`、`Repath` 時（在這些呼叫裡同步算路就看得到）。
+- 交回順序：通過完成先試 `ResumeAt(revision, link 終點後一個轉角)`；回 false 就呼叫 `ResumeToDestination`。通過失敗、BT 要繞路時先呼叫 `Repath`；回 false 也改用 `ResumeToDestination`。
+
+### 保護
+
+- 每個回呼都包在 try/catch 裡。任何回呼丟出例外，這個登記在這次遊戲期間停用，它的 Bot 回到「沒有登記的移動模組」；`LogOutput.log` 會有 `[BT][API] mover ... disabled`。
+- 無效或重複的 id 會被拒絕，回傳一個什麼都不做的 handle。被停用或已 `Dispose` 的 id 可以重新登記。
+- 每局開始時，各登記的計數歸零，登記本身保留。
+- 記錄：`v2.api.moverSuspend`、`v2.api.moverResume`（`how`：`resume`／`resumeAt`／`toDestination`／`repath`）、`v2.api.moverDisabled`；`v2.agent.summary` 的 `rc173l.movers` 列出每個登記的狀態與次數。

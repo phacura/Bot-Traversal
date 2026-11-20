@@ -399,6 +399,16 @@ namespace BotTraversal.CoreV2.Follow
         // (turned 321 degrees), then started the Vault from the side (lead-in, a 1.73 m back-step, 683 degrees in all). A Walk
         // step only joins its start to the next step's start; a body already standing at that later start (0.6 m, 0.35 m
         // height, the NavMesh open between) has done it. Vault / Climb / Jump / Drop steps are never passed over this way.
+        // RC173l (raid 20261120-104816, 452 - 462 s): the player extracted; the game moved the player 500 m straight up (y 499.6)
+        // over the spot where the player stood. Both followers chased the stand-in (the newest breadcrumb on the NavMesh) and
+        // yielded to each other there for 10 s (two circling windows). A leader this far from the ground it last stood on
+        // is off the map: nothing is chased, the followers stop.
+        internal const float LeaderOffMapMetres = 50f;
+
+        /// <summary>RC173l: the leader is more than 50 m above or below the ground it last stood on (the newest breadcrumb on the NavMesh).</summary>
+        internal static bool LeaderOffMap(float leaderY, float groundY)
+            => Finite(leaderY) && Finite(groundY) && Math.Abs(leaderY - groundY) > LeaderOffMapMetres;
+
         internal const float LaterStartMetres = 0.6f, LaterStartVertical = 0.35f;
 
         internal static V3 StartOf(TrailEpisode e) => e.HasSettledStart ? e.Entry : e.RawStart;
