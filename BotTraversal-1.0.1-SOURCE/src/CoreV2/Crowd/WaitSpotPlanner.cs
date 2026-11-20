@@ -76,6 +76,55 @@ namespace BotTraversal.CoreV2.Crowd
 
         internal static int LeadInRefused;   // RC173i
 
+        internal static int Retreats, RetreatsRefused;   // RC173n
+        private static readonly List<Vector3> RetreatCandidates = new List<Vector3>();
+
+        /// <summary>
+        /// RC173n (RunUpPolicy rule 2): no wait spot outside the avoided lane (avoid = origin, settle, (back, 0, 0)) - a spot
+        /// behind its zone (1 m past it, then 1 m apart, on the axis and 0.9 m to either side) or beside it (1.3 / 2.0 m from the
+        /// axis at the body), on the plain NavMesh near the body's level, out of the zone, away from a drop and reachable from
+        /// the body without a detour; the nearest by path. A Walk link's lane is allowed here (a passage nobody crosses).
+        /// </summary>
+        internal static bool TryRetreat(Vector3 body, V3[] avoid, out Vector3 spot, out string refused)
+        {
+            spot = body;
+            refused = null;
+            if (avoid == null || avoid.Length != 3) { refused = "noLane"; RetreatsRefused++; return false; }
+            V3 o = avoid[0], e = avoid[1];
+            float back = avoid[2].X;
+            float dx = e.X - o.X, dz = e.Z - o.Z, len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (!(len >= 1e-3f)) { refused = "degenerate"; RetreatsRefused++; return false; }
+            float ux = dx / len, uz = dz / len, lx = -uz, lz = ux;
+            float along = (body.x - o.X) * ux + (body.z - o.Z) * uz;
+            RetreatCandidates.Clear();
+            for (int k = 0; k < RunUpPolicy.RetreatSteps; k++)
+            {
+                float b = RunUpPolicy.RetreatBack(back, k);
+                for (int side = -1; side <= 1; side++)
+                    RetreatCandidates.Add(new Vector3(o.X - ux * b + lx * side * 0.9f, body.y, o.Z - uz * b + lz * side * 0.9f));
+            }
+            foreach (float off in new[] { RunUpPolicy.SideStepMetres, RunUpPolicy.SideStepFarMetres })
+                for (int side = -1; side <= 1; side += 2)
+                    RetreatCandidates.Add(new Vector3(o.X + ux * along + lx * side * off, body.y, o.Z + uz * along + lz * side * off));
+            int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+            float best = float.PositiveInfinity;
+            int off0 = 0, zone = 0, drop = 0, far = 0;
+            foreach (Vector3 c in RetreatCandidates)
+            {
+                if (!NavMesh.SamplePosition(c, out NavMeshHit hit, 1.0f, plain) || Mathf.Abs(hit.position.y - body.y) > 1.2f) { off0++; continue; }
+                Vector3 m = hit.position;
+                if (WaitSpotPolicy.InLeadInLane(new V3(m.x, m.y, m.z), o, e, back)) { zone++; continue; }
+                if (NearDrop(m, plain)) { drop++; continue; }
+                float path = PlainPathLength(body, m);
+                if (!Agent.NavRoute.Reachable(path, Planar(body, m))) { far++; continue; }
+                if (path < best) { best = path; spot = m; }
+            }
+            if (!float.IsPositiveInfinity(best)) { Retreats++; return true; }
+            refused = "off" + off0 + ",zone" + zone + ",drop" + drop + ",far" + far;
+            RetreatsRefused++;
+            return false;
+        }
+
         /// <summary>RC169g: null when the plain NavMesh path from the staging point to the spot is short (no wall between).</summary>
         internal static string Reach(Vector3 staging, Vector3 spot)
         {
@@ -140,6 +189,6 @@ namespace BotTraversal.CoreV2.Crowd
             return false;
         }
 
-        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; LeadInRefused = 0; }
+        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; LeadInRefused = 0; Retreats = 0; RetreatsRefused = 0; }   // RC173n: retreats
     }
 }

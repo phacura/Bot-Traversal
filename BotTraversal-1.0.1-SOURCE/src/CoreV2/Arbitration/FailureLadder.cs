@@ -75,6 +75,7 @@ namespace BotTraversal.CoreV2.Arbitration
             public bool LandedLowerOnWay;           // RC173l: a Drop that fell further, onto the plain NavMesh, with the way on open
             public EdgeClass EdgeClass;
             public bool BodyInLane;                 // RC172b3: a Walk body inside its lane past the entry (InLane)
+            public bool RunUpFailed;                // RC173n: a Jump that could not run up (RunUpPolicy.RunUpFailure)
         }
 
         internal struct Decision
@@ -123,6 +124,15 @@ namespace BotTraversal.CoreV2.Arbitration
                     return Last(i, i.Previous + ":failed");
                 }
                 return Walk(i, AttemptedOrder, left, skipped);
+            }
+            // RC173n (raid 20261120-133137, Jump #89 / #88): a Jump that could not run up - crowded, no sprint, missed takeoff,
+            // a stalled line - takes a link beside it that needs no run-up first (Vault #126 by #89, Climb #31 by #88); the
+            // Restage / RetrySame steps would run up again through the same bodies
+            if (i.Previous == RecoveryStep.None && i.RunUpFailed)
+            {
+                string why = Precondition(i, RecoveryStep.AlternateTemplate);
+                if (why == null) return Step(RecoveryStep.AlternateTemplate, left, skipped);
+                skipped = Add(skipped, RecoveryStep.AlternateTemplate, why);
             }
             return Walk(i, NoAttemptOrder, left, skipped);
         }
@@ -223,7 +233,8 @@ namespace BotTraversal.CoreV2.Arbitration
         /// <summary>RC173m: a Restage / RetrySame / RetryTransient whose bot now waits in the link's line ends there ("requeued").</summary>
         internal static bool EndsInLine(RecoveryStep step, bool waitingInLine, int requeuesThisCrossing)
             => waitingInLine && requeuesThisCrossing < MaxRequeuesPerCrossing &&
-               (step == RecoveryStep.Restage || step == RecoveryStep.RetrySame || step == RecoveryStep.RetryTransient);
+               (step == RecoveryStep.Restage || step == RecoveryStep.RetrySame || step == RecoveryStep.RetryTransient ||
+                step == RecoveryStep.AlternateTemplate);   // RC173n: the stand-in link's line is a result too
 
         /// <summary>Steps that are a definite result as soon as they are applied (no budget to wait for).</summary>
         internal static bool IsImmediate(RecoveryStep s) => StepBudget(s) <= 0f;

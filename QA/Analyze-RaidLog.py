@@ -282,6 +282,7 @@ def analyze(parts, source):
     rc173k_section(events, w, out)  # RC173k: Walk steps passed at a later start, action frames out of the turn meter, TraversalApi
     rc173l_section(events, w, out)  # RC173l: Drop sprint / landed stop / lower landing on the way, leader off the map, external movers
     rc173m_section(events, w, out)  # RC173m: Walk starts inside the passage, retries ended in line, queue time behind a crossing
+    rc173n_section(events, w, out)  # RC173n: Jump run-up clearance, passages held at their entry, stand-in links
     parity_section(events, w, out)
     sweep_section(events, w, out)
 
@@ -2809,6 +2810,43 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173n_section(events, w, out):
+    """RC173n: raid 20261120-133137 (bigmap). Jump #89 / #88: the followers waited in place in the Jump's run-up (the end of
+    the passage before it), the jumper walked back and forth (971 degrees) or could not sprint, the first in line could not
+    start past a body on the staging point; Jump 11 / 16, 5 teleports. Acceptance: Jump crossings and teleports, waiters
+    moved out of the run-up, retreats, passages held at their entry, Vault / Climb stand-ins (ladder / line split)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    n = last.get('rc173n') or {}
+    holds = ev('v2.agent.runUpHold')
+    retreats = [e for e in ev('v2.agent.waitSpot') if (e.get('payload') or {}).get('source') == 'retreat']
+    alts = ev('v2.agent.alternate')
+    jumps = [e for e in ev('v2.agent.result') if (e.get('payload') or {}).get('cls') == 'Jump']
+    jok = [e for e in jumps if (e.get('payload') or {}).get('outcome') == 'crossed']
+    jtele = [e for e in jumps if 'teleport' in str((e.get('payload') or {}).get('reason') or '')]
+    circled = [e for e in jumps if ((e.get('payload') or {}).get('turned') or {}).get('circled')]
+    if not (n or holds or retreats or alts or jumps):
+        return
+    w('')
+    w('## RC173n Jump run-up clearance and stand-in links')
+    w('- Jump results: %d crossed of %d, teleported %d, circled %d (raid 20261120-133137: 11 of 16, 5 teleports with #89 / #88)' % (len(jok), len(jumps), len(jtele), len(circled)))
+    w('- Passages held at their entry while the Jump at their exit was busy: %d (summary %s)' % (len(holds), n.get('runUpHolds')))
+    for e in holds[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s %s held for Jump #%s (%s m from its staging point)' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('kind'), pl.get('ahead'), pl.get('distanceToStaging')))
+    w('- Waiters sent out of the run-up: %s; retreats (back / aside): %d (summary %s, none found %s)' % (n.get('runUpWaitsOut'), len(retreats), n.get('runUpRetreats'), n.get('retreatsRefused')))
+    for e in retreats[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s index %s to %s m away (run-up %s, other lane %s)' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('index'), pl.get('distance'), pl.get('runUp'), pl.get('otherLane')))
+    w('- Stand-in links: %d (from a Jump %s, line splits %s, trail steps moved %s)' % (len(alts), n.get('runUpStandIns'), n.get('lineSplits'), n.get('trailStandIns')))
+    for e in alts[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s -> #%s %s (%s, trail %s)' % (e.get('raidTime') or 0, nick(e), pl.get('from'), pl.get('to'), pl.get('kind'), pl.get('reason'), pl.get('trail')))
+    out['rc173n'] = {'jumps': len(jumps), 'jumpsCrossed': len(jok), 'jumpTeleports': len(jtele), 'jumpsCircled': len(circled), 'holds': len(holds),
+                     'retreats': len(retreats), 'standIns': len(alts), 'summary': n}
     w('')
 
 def rc173m_section(events, w, out):

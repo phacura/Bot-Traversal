@@ -68,6 +68,7 @@ namespace BotTraversal.CoreV2.Agent
             AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (input.EntryDenied || !takeover) return;
+            if (RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); input.CrossingDenied = true; return; }   // RC173n rule 3
             AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
             input.CrossingDenied = crossing != AdmissionResult.Granted;
         }
@@ -80,6 +81,8 @@ namespace BotTraversal.CoreV2.Agent
         {
             JoinPortal();
             AdmissionResult entry = PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex);
+            // RC173n rule 3: the step's exit is in a Jump run-up another bot holds - the step waits in the queue
+            if (entry == AdmissionResult.Granted && RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); denied = "runUpAhead"; return false; }
             AdmissionResult crossing = entry == AdmissionResult.Granted
                 ? PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex)
                 : entry;
@@ -87,7 +90,85 @@ namespace BotTraversal.CoreV2.Agent
             return denied == null;
         }
 
-        private bool FollowSpacing => edgeClass == EdgeClass.Walk;
+        private bool FollowSpacing => RunUpPolicy.FollowSpacing(edgeClass == EdgeClass.Walk, edgeClass == EdgeClass.Walk && ExitInRunUp());   // RC173n rule 3
+
+        // ---------------- RC173n: run-up clearance (RunUpPolicy) ----------------
+
+        private readonly V3[] runUpLane = new V3[3];   // this Jump's run-up zone (takeoff, settle, (back, 0, 0))
+        private int runUpFor = int.MinValue, exitRunUpFor = int.MinValue, runUpHoldFor = -1;
+        private bool hasRunUp, holderRunningIn, leavingRunUp;
+        private readonly List<TraversalEdge> exitRunUpLinks = new List<TraversalEdge>();
+        private static readonly List<KeyValuePair<float, TraversalEdge>> AheadLinks = new List<KeyValuePair<float, TraversalEdge>>();
+
+        private static V3 TakeoffOf(TraversalEdge e) => e.Jump != null && !float.IsNaN(e.Jump.RawStart.X) ? e.Jump.RawStart : e.Entry;
+
+        /// <summary>Rule 1: this link's own run-up zone (a Jump only), found once per link.</summary>
+        private bool OwnRunUpLane()
+        {
+            if (runUpFor == EdgeId) return hasRunUp;
+            runUpFor = EdgeId;
+            hasRunUp = edgeClass == EdgeClass.Jump && edge != null;
+            if (hasRunUp)
+            {
+                runUpLane[0] = TakeoffOf(edge); runUpLane[1] = edge.SettleOut;
+                runUpLane[2] = new V3(RunUpPolicy.JumpZoneBack(edge.Jump == null || edge.Jump.Sprint), 0f, 0f);
+            }
+            return hasRunUp;
+        }
+
+        /// <summary>Rule 3: the Jump links whose run-up zone this link's exit lies in (found once per link).</summary>
+        private bool ExitInRunUp()
+        {
+            if (exitRunUpFor == EdgeId) return exitRunUpLinks.Count > 0;
+            exitRunUpFor = EdgeId;
+            exitRunUpLinks.Clear();
+            if (edge == null || edgeClass == EdgeClass.Jump) return false;
+            try
+            {
+                PrivateLinkPublisher.Nearest(settle, LinkRules.ClassMask(EdgeClass.Jump), 4, AheadLinks);
+                foreach (var kv in AheadLinks)
+                {
+                    TraversalEdge m = kv.Value;
+                    if (m == null || m.Id == EdgeId || kv.Key > RunUpPolicy.AheadSearchMetres) continue;
+                    if (RunUpPolicy.InZone(K(settle), TakeoffOf(m), m.SettleOut, RunUpPolicy.JumpZoneBack(m.Jump == null || m.Jump.Sprint))) exitRunUpLinks.Add(m);
+                }
+            }
+            catch { exitRunUpLinks.Clear(); }
+            return exitRunUpLinks.Count > 0;
+        }
+
+        /// <summary>Rule 3: a Jump whose run-up this link's exit lies in holds another bot in its line now.</summary>
+        private bool RunUpAhead(out int aheadEdge)
+        {
+            aheadEdge = -1;
+            if (!ExitInRunUp()) return false;
+            foreach (TraversalEdge m in exitRunUpLinks)
+            {
+                int line = PrivateLinkPublisher.AdmissionLine(m);
+                if (line < 0) line = m.Id;
+                int others = PortalAdmission.HolderCount(line) - (PortalAdmission.Holds(line, Id) ? 1 : 0);
+                if (RunUpPolicy.HoldForRunUpAhead(line == Line, others, true)) { aheadEdge = m.Id; return true; }
+            }
+            return false;
+        }
+
+        private void NoteRunUpHold(int aheadEdge)
+        {
+            if (runUpHoldFor == EdgeId) return;
+            runUpHoldFor = EdgeId;
+            AgentHost.RunUpHolds++;
+            Runtime.WriteDiagnosticsV2Event("v2.agent.runUpHold", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), ahead = aheadEdge, distanceToStaging = Math.Round(ToStaging(), 2) });
+        }
+
+        /// <summary>Rule 2: the lane a wait spot must stay out of - another link's lead-in, or past this Jump's run-up when not next.</summary>
+        private V3[] WaitAvoid()
+        {
+            if (inOtherLane && !inOwnLeadIn) return avoidLane;
+            if (OwnRunUpLane() && (queueIndex >= 1 || holderRunningIn)) return runUpLane;
+            return inOtherLane ? avoidLane : null;
+        }
+
+        private V3[] RetreatLane() => WaitAvoid() ?? (OwnRunUpLane() ? runUpLane : avoidLane);
 
         /// <summary>RC172c3: a Vault's next follower may cross once the one crossing is over the obstacle.</summary>
         private float FollowAlong => PortalAdmissionPolicy.FollowAlong(edgeClass, edge?.Vault != null && edge.Vault.Climb);
@@ -206,7 +287,10 @@ namespace BotTraversal.CoreV2.Agent
             input.EntryDenied = entry != AdmissionResult.Granted;
             if (!input.EntryDenied)
             {
-                AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
+                bool runUpAhead = RunUpAhead(out int ahead);   // RC173n rule 3: the exit is in a Jump run-up another bot holds - wait here
+                if (runUpAhead) NoteRunUpHold(ahead);
+                AdmissionResult crossing = runUpAhead ? AdmissionResult.WaitForExitClear
+                    : PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, StagingBlocked(), now, ToStaging(), out queueIndex);
                 input.CrossingDenied = crossing != AdmissionResult.Granted;
                 if (crossing == AdmissionResult.WaitForExitClear)
                 {
@@ -228,12 +312,14 @@ namespace BotTraversal.CoreV2.Agent
         private bool InOtherCrossingLane(Vector3 p)
         {
             inOwnLeadIn = false;
+            holderRunningIn = false;   // RC173n
             string other = PortalAdmission.CrossingHolder(Line, Id);
             if (other == null || !AgentHost.CrossingLane(other, out Vector3 s, out Vector3 e, out EdgeClass cls, out Vector3 holder)) return false;
             // RC173i: the same link counts too while the holder has not passed its staging point; the back length follows
             // the holder's class (a Jump runs up from the rolling hand-over point)
             bool sameLink = Planar(s, staging) < 0.05f && Planar(e, settle) < 0.05f;
             if (!WaitSpotPolicy.LeadInMatters(sameLink, WaitSpotPolicy.Along(K(holder), K(s), K(e)))) return false;
+            holderRunningIn = true;   // RC173n: another bot of the line runs in (or runs up) now
             float back = WaitSpotPolicy.LeadInBackFor(cls);
             avoidLane[0] = K(s); avoidLane[1] = K(e); avoidLane[2] = new V3(back, 0f, 0f);
             bool inside = WaitSpotPolicy.InLeadInLane(K(p), K(s), K(e), back);
@@ -252,6 +338,13 @@ namespace BotTraversal.CoreV2.Agent
                 inOtherLane = otherLane;
                 if (otherLane) { spotIndex = int.MinValue; if (inOwnLeadIn) AgentHost.WaitsOutOfOwnLeadIn++; else AgentHost.WaitsOutOfOtherLane++; }   // plan the wait again, out of that lane
             }
+            // RC173n rule 2: never in this Jump's own run-up zone unless it goes next and nobody runs in
+            bool leaveRunUp = OwnRunUpLane() && !RunUpPolicy.MayWaitHere(RunUpPolicy.InZone(K(p), runUpLane[0], runUpLane[1], runUpLane[2].X), queueIndex, holderRunningIn);
+            if (leaveRunUp != leavingRunUp)
+            {
+                leavingRunUp = leaveRunUp;
+                if (leaveRunUp) { spotIndex = int.MinValue; AgentHost.RunUpWaitsOut++; }
+            }
             if (queueIndex != spotIndex)
             {
                 spotIndex = queueIndex;
@@ -260,6 +353,7 @@ namespace BotTraversal.CoreV2.Agent
                 bool ownRunIn = WaitSpotPolicy.InOwnRunIn(K(p), K(staging), K(settle));
                 if (ownRunIn) AgentHost.WaitsOutOfRunIn++;
                 ownRunIn |= inOtherLane;   // RC173: nor in another crossing link's lead-in lane
+                ownRunIn |= leavingRunUp;  // RC173n: nor in this Jump's run-up when not next
                 // RC172b3: WaitSpotPolicy.WaitInPlace - the first in line waits where it is (lanes too), a later one when it is clear
                 if (WaitSpotPolicy.WaitInPlace(queueIndex, mine, queueIndex > 0 && WaitSpotPlanner.IsInsideAnyPortalLane(p), ownRunIn))
                 {
@@ -267,7 +361,7 @@ namespace BotTraversal.CoreV2.Agent
                     waitSpot = null; waitArrived = true;        // already where it may wait: no walk back
                     Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, inPlace = true, distanceToStaging = Math.Round(mine, 2) });
                 }
-                else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), inOtherLane ? avoidLane : null, out Vector3 spot, out string source, out string refused))   // RC173i: out of that lane
+                else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), WaitAvoid(), out Vector3 spot, out string source, out string refused))   // RC173i: out of that lane; RC173n: past the run-up
                 {
                     if (!waitSpot.HasValue && !waitArrived || ownRunIn || Planar(spot, staging) < mine - 0.3f)   // RC172c5: out of the run-in
                     {
@@ -280,6 +374,19 @@ namespace BotTraversal.CoreV2.Agent
                             source, refused, route = RouteInfo(p), ownRunIn, ownLeadIn = inOwnLeadIn   // RC172c5, RC173i
                         });
                     }
+                }
+                else if ((leavingRunUp || inOtherLane) && WaitSpotPlanner.TryRetreat(p, RetreatLane(), out Vector3 back, out string retreatRefused))
+                {
+                    // RC173n rule 2: no spot past the lane - step back or aside out of it, never wait in it
+                    waitSpot = back; waitArrived = false; waitSource = "retreat";
+                    PlanRoute(p, back);
+                    waitBest = RouteLeft(p, back); waitProgressAt = now;
+                    AgentHost.RunUpRetreats++;
+                    Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new
+                    {
+                        edgeId = EdgeId, index = queueIndex, spot = V(back), distance = Math.Round(Planar(p, back), 2), source = "retreat",
+                        refused, route = RouteInfo(p), runUp = leavingRunUp, otherLane = inOtherLane
+                    });
                 }
                 else
                 {
@@ -389,8 +496,12 @@ namespace BotTraversal.CoreV2.Agent
             }
             if (d <= arrive && !detourAfterApproach && EdgeId >= 0)
             {
-                AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);
-                input.CrossingDenied = crossing != AdmissionResult.Granted;
+                if (RunUpAhead(out int ahead)) { NoteRunUpHold(ahead); input.CrossingDenied = true; }   // RC173n rule 3
+                else
+                {
+                    AdmissionResult crossing = PortalAdmission.RequestCrossing(Line, Id, edgeClass, FollowSpacing, FollowAlong, float.PositiveInfinity, now, ToStaging(), out queueIndex);
+                    input.CrossingDenied = crossing != AdmissionResult.Granted;
+                }
             }
             else if (EdgeId >= 0) PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex); // stay in line
             if (to.sqrMagnitude > 1e-4f)

@@ -729,6 +729,20 @@ namespace BotTraversal.CoreV2.Follow
             return true;
         }
 
+        internal static int StandIns;   // RC173n
+
+        /// <summary>
+        /// RC173n: the follower's active step goes on over a stand-in link (a Jump that cannot run up, crossed by the Vault /
+        /// Climb beside it that lands in the same place): the step's crossing is credited from that link.
+        /// </summary>
+        internal static bool SwapActive(BotOwner bot, int fromEdgeId, int toEdgeId)
+        {
+            if (toEdgeId < 0 || !TryActive(bot, fromEdgeId, out Follower f)) return false;
+            f.ActiveEdgeId = toEdgeId;
+            StandIns++;
+            return true;
+        }
+
         private static bool TryActive(BotOwner bot, int edgeId, out Follower f)
         {
             f = null;

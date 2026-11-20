@@ -188,15 +188,10 @@ namespace BotTraversal.CoreV2.Agent
                 case RecoveryStep.AlternateTemplate:
                 {
                     TraversalEdge alt = FindAlternate();
-                    if (alt == null || !EnsureLease(now)) { StepOutcome(false, "alternateGone", now); return; }
-                    int from = EdgeId;
-                    LeavePortal("alternate");
-                    EdgeId = alt.Id; edge = alt; edgeClass = alt.Class;
-                    staging = PrivateLinkPublisher.U(alt.StagingIn); settle = PrivateLinkPublisher.U(alt.SettleOut);
-                    pathCorners = null;     // the mover's path ran over the other link: rejoin re-issues the destination
-                    AgentHost.Alternates++;
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.alternate", Bot, new { from, to = alt.Id, kind = alt.Kind.ToString(), staging = V(staging) });
-                    EnterApproach(now, null, 0f);
+                    if (alt == null || !SwitchToAlternate(alt, "ladder", now)) { StepOutcome(false, "alternateGone", now); return; }
+                    Vector3? runIn = edgeClass == EdgeClass.VaultClimb ? VaultRunInPoint() : null;   // RC173n: a Vault / Climb at its run-in point
+                    EnterApproach(now, runIn, 0f);
+                    approachEndsAtVia = runIn.HasValue;
                     return;
                 }
                 case RecoveryStep.RouteAround:
@@ -328,6 +323,7 @@ namespace BotTraversal.CoreV2.Agent
             pre.HasRescueCandidate = false;          // the rescue search (architecture 8) is not part of RC169
             pre.RescueSuccessEstimate = 0f;
             pre.BodyInLane = BodyInLaneNow();   // RC172b3
+            pre.RunUpFailed = RunUpPolicy.RunUpFailure(edgeClass, report.Detail);   // RC173n
             pre.CauseIsTransient = FailureLadder.IsTransient(report.Cause, blockedNow) || FailureLadder.ResumesInLane(edgeClass, report.Cause, pre.BodyInLane);
             pre.AlreadyRestaged = FailureArbiter.AlreadyRestaged(Id, report.EdgeId, now);
             pre.AlreadyRetried = FailureArbiter.AlreadyRetried(Id, report.EdgeId, now);
@@ -403,6 +399,7 @@ namespace BotTraversal.CoreV2.Agent
         private TraversalEdge FindAlternate()
         {
             if (edge == null) return null;
+            if (edgeClass == EdgeClass.Jump) return FindRunUpStandIn();   // RC173n
             PrivateLinkPublisher.Nearest(staging, edgeClass, 6, Alternates);
             foreach (var kv in Alternates)
             {
@@ -413,6 +410,86 @@ namespace BotTraversal.CoreV2.Agent
             }
             return null;
         }
+
+        private static readonly EdgeClass[] NoRunUpClasses = { EdgeClass.VaultClimb, EdgeClass.Walk, EdgeClass.Drop };
+
+        /// <summary>
+        /// RC173n (RunUpPolicy rule 4): a published link this bot may use that needs no run-up, entered within 3 m of the Jump's
+        /// takeoff point and landing where the Jump lands (RunUpPolicy.AlternateFits: 3 m / 1.2 m, or a plain walk of 8 m on).
+        /// </summary>
+        private TraversalEdge FindRunUpStandIn()
+        {
+            try
+            {
+                Vector3 takeoff = PrivateLinkPublisher.U(edge.Jump != null && !float.IsNaN(edge.Jump.RawStart.X) ? edge.Jump.RawStart : edge.Entry);
+                Vector3 jumpSettle = PrivateLinkPublisher.U(edge.SettleOut);
+                int mask = 0;
+                foreach (EdgeClass c in NoRunUpClasses) mask |= LinkRules.ClassMask(c);
+                mask &= AgentHost.UsableClassMaskOf(Bot);
+                if (mask == 0) return null;
+                PrivateLinkPublisher.Nearest(takeoff, mask, 8, Alternates);
+                foreach (var kv in Alternates)
+                {
+                    TraversalEdge e = kv.Value;
+                    if (e == null || e.Id == EdgeId || e.Disabled || !RunUpPolicy.NeedsNoRunUp(e.Class)) continue;
+                    float entryGap = Planar(PrivateLinkPublisher.U(e.Entry), takeoff);
+                    if (!(entryGap <= RunUpPolicy.AlternateEntryMetres)) continue;
+                    Vector3 es = PrivateLinkPublisher.U(e.SettleOut);
+                    float settleGap = Planar(es, jumpSettle), dy = es.y - jumpSettle.y, walkOn = float.NaN;
+                    if (!RunUpPolicy.AlternateFits(entryGap, settleGap, dy, float.NaN))
+                    {
+                        float path = WaitSpotPlanner.PlainPathLength(es, jumpSettle);
+                        if (NavRoute.Reachable(path, settleGap)) walkOn = path;
+                    }
+                    if (RunUpPolicy.AlternateFits(entryGap, settleGap, dy, walkOn)) return e;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        /// <summary>
+        /// RC173n: this crossing goes on over another link (the ladder's AlternateTemplate, or a Jump line split): the line,
+        /// the ends and a trail step move with it (TrailHost.SwapActive).
+        /// </summary>
+        private bool SwitchToAlternate(TraversalEdge alt, string reason, float now)
+        {
+            if (alt == null || !EnsureLease(now)) return false;
+            int from = EdgeId;
+            EdgeClass fromClass = edgeClass;
+            bool wasPlanned = Planned;
+            LeavePortal("alternate");
+            EdgeId = alt.Id; edge = alt; edgeClass = alt.Class;
+            staging = PrivateLinkPublisher.U(alt.StagingIn); settle = PrivateLinkPublisher.U(alt.SettleOut);
+            pathCorners = null;     // the mover's path ran over the other link: rejoin re-issues the destination
+            bool trail = false;
+            if (wasPlanned) { plannedEdge = alt; trail = global::BotTraversal.CoreV2.Follow.TrailHost.SwapActive(Bot, from, alt.Id); }
+            alternateSwitches++;
+            AgentHost.Alternates++;
+            if (fromClass == EdgeClass.Jump) AgentHost.RunUpStandIns++;
+            Runtime.WriteDiagnosticsV2Event("v2.agent.alternate", Bot, new { from, to = alt.Id, kind = alt.Kind.ToString(), staging = V(staging), reason, trail });
+            return true;
+        }
+
+        /// <summary>RC173n: Jump line split - a Jump waiter behind others takes the free stand-in link (RunUpPolicy.SplitLine).</summary>
+        private bool TrySplitLine(float now, float speed)
+        {
+            if (edgeClass != EdgeClass.Jump || ticket.Valid || FinishOnly || queueIndex < 1 || now < nextSplitCheckAt) return false;
+            nextSplitCheckAt = now + 0.5f;
+            if (alternateSwitches >= RunUpPolicy.AlternatesPerCrossing || now - queueEnteredAt < RunUpPolicy.LineSplitWaitSeconds) return false;
+            TraversalEdge alt = FindRunUpStandIn();
+            if (alt == null) return false;
+            int altLine = PrivateLinkPublisher.AdmissionLine(alt);
+            if (altLine < 0) altLine = alt.Id;
+            if (!RunUpPolicy.SplitLine(edgeClass, queueIndex, now - queueEnteredAt, PortalAdmission.HolderCount(altLine) == 0, alternateSwitches)) return false;
+            if (!SwitchToAlternate(alt, "lineSplit", now)) return false;
+            AgentHost.LineSplits++;
+            Transition(new AgentStateMachine.Decision { Next = AgentState.Approach, Reason = "lineSplit" }, now, speed);
+            return true;
+        }
+
+        private float nextSplitCheckAt;
+        private int alternateSwitches;   // RC173n: per crossing (reset in ClearCrossing)
 
         /// <summary>RC172b3: a Walk crossing whose body is inside the lane (FailureLadder.InLane on the lane follower's projection).</summary>
         private bool BodyInLaneNow()

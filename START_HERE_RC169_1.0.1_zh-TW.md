@@ -1,6 +1,79 @@
-# Bot Traversal 1.0.1 / RC173m：已經走進通道的隊友不再被帶回起點、重試排到隊伍就算結束、等別人通過的時間不算排隊超時（含 RC173l Dropdown 落地後不再衝下一層、落在更低處就地完成、玩家撤離後隊友停下、移動模組登記 API、RC173k 已經站在下一步起點時不再回頭補走、Climb 動畫不再算成轉圈、公開 TraversalApi v1、RC173j Climb 後立刻接 Dropdown、不再回頭轉一圈（含崎嶇 WalkThrough）、DropDown 不再繞圈逾時、RC173i 爬上箱子立刻跳下、排隊不再同時衝、不擋住正要過的隊友、少繞遠路、記錄隊友跑步的實際狀態、RC173h F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢、RC173g 箱子鏈不再跳過還沒爬的那一步、斜坡跑上來直接跳過去或翻過去、RC173f 翻越與跳躍不再回頭轉一圈、隊友第一次就跟著跳下橋邊、RC173e1 修正 RC173e 無法啟動、RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC173n：排隊的隊友讓出 Jump 的助跑空間、通道出口是助跑區時在入口等、跳不過去改用 Vault／Climb（含 RC173m 已經走進通道的隊友不再被帶回起點、重試排到隊伍就算結束、等別人通過的時間不算排隊超時、RC173l Dropdown 落地後不再衝下一層、落在更低處就地完成、玩家撤離後隊友停下、移動模組登記 API、RC173k 已經站在下一步起點時不再回頭補走、Climb 動畫不再算成轉圈、公開 TraversalApi v1、RC173j Climb 後立刻接 Dropdown、不再回頭轉一圈（含崎嶇 WalkThrough）、DropDown 不再繞圈逾時、RC173i 爬上箱子立刻跳下、排隊不再同時衝、不擋住正要過的隊友、少繞遠路、記錄隊友跑步的實際狀態、RC173h F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢、RC173g 箱子鏈不再跳過還沒爬的那一步、斜坡跑上來直接跳過去或翻過去、RC173f 翻越與跳躍不再回頭轉一圈、隊友第一次就跟著跳下橋邊、RC173e1 修正 RC173e 無法啟動、RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1 以後（RC173i 確認 3.2.0、RC173j～RC173m 確認 3.2.1 的成員都還在）。包含 RC159～RC173m 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1 以後（RC173i 確認 3.2.0、RC173j～RC173n 確認 3.2.1 的成員都還在）。包含 RC159～RC173n 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC173n：排隊的隊友讓出 Jump 的助跑空間、通道出口是助跑區時在入口等、跳不過去改用 Vault／Climb（分析 raid `20261120-133137-862-bigmap-g2`）
+
+這局跑的是 RC173m。單純的 WalkThrough 沒問題，但 Jump 只有 16 次裡 11 次通過，整局 5 次傳送，幾乎都在 Jump #89／#88。兩個 Jump 的助跑區剛好是前一段通道的出口（#89 前面是 WalkThrough #197，#88 前面是 PhysicalCorridor #1000075），隊友一個接一個走出通道後就站在助跑區裡等。追下去是三個共通原因，這版用四條一般規則修，套用到所有 Jump 和所有 Bot，不是只修 #89、#88。
+
+**這局看到的狀況**
+- 等候點全部被拒絕（`inLinkLane`／`offNavMesh`／`leadIn`），隊友只好原地等，站在 staging 點和助跑區上。
+- Knight 在 #89 來回走了 14.8 s（轉了 971°，`jumpTakeoffMissed`），最後被傳送。
+- Ghost 是隊伍第一個，但 Knight 的身體站在 staging 點上，它無法起步（`queueStalled`）。
+- #88：Knight 在身體之間無法衝刺（`jumpCannotSprint`）被傳送；Leon 排隊超時被傳送。
+- 跳不過去時，失敗階梯從來沒有試過旁邊不需要助跑的 Vault／Climb。
+
+**規則 1：Jump 的助跑區**
+- 從起跳點往後 7 m（衝刺助跑最長 6 m＋1 m 餘量；不能衝刺時 3.2＋1 m）到落地點，lane 左右各 0.8 m（`RunUpPolicy.JumpZoneBack`／`InZone`）。
+
+**規則 2：排隊的隊友不站在助跑區裡**
+- 不是下一個（隊伍第 2 個以後），或有別人正在助跑時，不在助跑區裡等（`RunUpPolicy.MayWaitHere`）。等候點從助跑區外開始找。
+- 找不到等候點時不再原地等，而是往後退或往旁邊讓開（`WaitSpotPlanner.TryRetreat`）：
+  - 往後：助跑區外 1 m 起，每 1 m 一格，最多 5 格，正後方和左右 0.9 m；
+  - 往旁邊：身體所在位置左右 1.3 m、2.0 m；
+  - 每個候選點都要在平地 NavMesh 上、不在助跑區、不靠近落差、走得到，選路最短的。
+- 隊伍第一個在沒有人助跑時可以留在原地（它就從那裡助跑）。
+
+**規則 3：通道出口是別人的助跑區時，在通道入口等**
+- 一條 link 的出口落在 10 m 內某個 Jump 的助跑區裡，而那個 Jump 的隊伍還有別的 Bot，就先不進這條 link，在它自己的入口等（那裡有空間）（`RunUpPolicy.HoldForRunUpAhead`）。
+- 這種 Walk 通道一次只過一個，不再緊跟著過（`RunUpPolicy.FollowSpacing`）。
+- 記錄：`v2.agent.runUpHold`（每條 link 一次）。
+
+**規則 4：跳不過去改用不需要助跑的 link**
+- Jump 因為助跑失敗（`jumpCannotSprint`、`jumpTakeoffMissed`、`jumpEntryNotAcquired`、`queueStalled`、`queueTimeout`、`approachStalled`）時，失敗階梯第一步先換附近不需要助跑的 link（Vault／Climb／Walk／Drop）。條件：
+  - 入口在起跳點 3 m 內；
+  - 落點在 Jump 的落點 3 m（高差 1.2 m）內，或從它的落點平地走 8 m 內可以到。
+- 排在後面等超過 2 s、而那條 link 的隊伍是空的，排隊中就直接換過去（每次通過最多一次）。
+- 換過去時，跟隨足跡的這一步也一起換成新的 link（`TrailHost.SwapActive`），過完不會再回頭補跳。
+- 只用這個 Bot 自己能用的動作類別（`UsableClassMaskOf`）。
+- 記錄：`v2.agent.alternate`（`reason` 是 `ladder` 或 `lineSplit`）。
+
+**這局其他確認過的狀況（這版沒有改）**
+- Drop 24／24；重試排到隊伍 7 次（RC173m 有效）。
+- Walk #198、#1000026 `fellBelowCorridor`（1 次傳送、1 次部分完成）：觀察中。
+- Vault #1000035 `queueStalled` 重排 2 次：觀察中。
+- 隊友之間身體相碰 17 次。這版的規則 2、3 主要減少 Jump 附近的碰撞。
+
+**記錄與分析**
+- `v2.agent.summary` 新增 `rc173n`：`runUpHolds`、`runUpWaitsOut`、`runUpRetreats`、`retreatsRefused`、`runUpStandIns`、`lineSplits`、`trailStandIns`。
+- `QA/Analyze-RaidLog.py` 新增「RC173n」一節：Jump 通過／傳送／繞圈次數、在入口等的通道、退開的等候、換用的 link。
+
+**離線驗證**
+- RC169 QA 新增第 61 節（用 #89、#126、#31 的實際數字），共 1435 項全過。
+- 完整 `QA/Run-CorridorQA.ps1`：5324 項，0 FAIL，`.err` 空白。
+- 遷移的舊檢查（都有註解，沒有刪除）：
+  - 版本字串 RC173m → RC173n（RC169 測試、`Test-Ingress.ps1`）；
+  - `EndsInLine` 現在也包含 AlternateTemplate；
+  - Walk 的跟隨間距在出口是助跑區時關閉；
+  - 走向等候點時避開的區域改由 `WaitAvoid()` 提供。
+
+**測試方式**
+1. `LogOutput.log` 應出現 `Bot Traversal 1.0.1 loaded: V2-RC173n-SPT416`。
+2. 帶 3～4 個隊友過 #197 → #89（或 #1000075 → #88）：
+   - 前面有人在跳時，後面的隊友應該停在 #197 的入口，不再擠在助跑區；
+   - 已經在助跑區的隊友應該往後退或讓到旁邊。
+3. Jump 跳不過去時，應該看到隊友改用旁邊的 Vault／Climb。
+4. 分析器「RC173n」一節會列出 `runUpHold`、`retreat`、`alternate`。Jump 傳送應該減少。
+5. 把 `.jsonl` 和 `LogOutput.log` 一起給我。
+
+**還沒做（移到 RC173o）**：
+- 登記的移動模組在 Suspend 之後仍然寫入移動的偵測（`Player.Move` 守衛）；
+- `AgentScheduler` 分級更新與每幀預算；`IsPostureHeld`；
+- SAIN 戰鬥移動與敵人追擊；ORBIT 風格化行進換掉的路段；
+- Smoothie 開／關的比較局（跑步抖動）；PIT Follow 急停時旁邊有身體或視線偏離；
+- QB 1.2.0／LB 1.8.0 離線 stub 簽名驗證；
+- 通道裡隊友身體相碰；不是 Core v2 agent 的隊友站在助跑區時，由碰撞讓位系統讓開；
+- Walk `fellBelowCorridor`。
 
 ## RC173m：已經走進通道的隊友不再被帶回起點、重試排到隊伍就算結束、等別人通過的時間不算排隊超時（分析 raid `20261120-121921-698-bigmap-g2`）
 
