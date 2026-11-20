@@ -61,6 +61,9 @@ namespace BotTraversal.CoreV2.Agent
         // in the Run state, Jump approaches ended where the body stood, short Jump approach points, Drops started past the staging
         // point, stand-in crossings kept when the route still ran over the Jump, run-up holds skipped for bots on the stand-in
         internal static int JumpStandInsFirst, JumpRunTakeoffs, JumpInPlaceStarts, JumpShortApproaches, DropAheadStarts, StandInRoutesKept, StandInHoldsSkipped;
+        // RC173t: step-back vertices dropped from composed Walk lanes (rule 1); route Walks that handed over straight into their
+        // published run-up link / hand-overs that rejoined instead (rule 2)
+        internal static int LaneBacktracksDropped, RouteChained, RouteChainsRefused;
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
@@ -541,6 +544,7 @@ namespace BotTraversal.CoreV2.Agent
             QueueTurnsGiven = WatchdogLineHoldTicks = 0;   // RC173q
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
+            LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -602,6 +606,7 @@ namespace BotTraversal.CoreV2.Agent
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
+                rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
                                dropAheadStarts = DropAheadStarts, standInRoutesKept = StandInRoutesKept, standInHoldsSkipped = StandInHoldsSkipped },   // RC173s
                 rc173r = new { behindBodiesIgnored = BehindBodiesIgnored, exitHolds = ExitHolds, sprintGuard = SprintGuard.Summary() },   // RC173r
@@ -1302,6 +1307,7 @@ namespace BotTraversal.CoreV2.Agent
                             points = exec.LanePoints, learned = edge?.Lane != null ? edge.Lane.Count : 0, length = Math.Round(exec.Length, 2),
                             skippedBehind = exec.SkippedBehind,   // RC172b3
                             hairpinsRemoved = exec.HairpinsRemoved,   // RC173j
+                            backtracksDropped = exec.BacktracksDropped,   // RC173t rule 1
                             entryGate = exec.EntryGateAtBegin, entryDistance = Math.Round(exec.EntryDistanceAtBegin, 2), firstGate = exec.GateVertex,
                             blockedSegment = exec.LaneBlockedSegment, blockedAt = Math.Round(exec.LaneBlockedAt, 2), blocker = exec.LaneBlocker
                         }

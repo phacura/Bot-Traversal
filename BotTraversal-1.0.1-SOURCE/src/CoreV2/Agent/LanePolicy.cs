@@ -268,6 +268,64 @@ namespace BotTraversal.CoreV2.Agent
         // with a leg shorter than 1.5 m is dropped when the straight way past it is open.
         internal const float HairpinDegrees = 100f, HairpinLegMetres = 1.5f;
 
+        // ---------------- RC173t rule 1: no step back inside a composed lane ----------------
+        // Raid 20261120-223650, temporary WalkThrough #1000004 (legacy #215, a stair down to the north): the player sprinted
+        // north along x = 163.2; the episode's crossing points start two breadcrumbs before its raw start, so the lane went
+        // staging, entry, raw start (163.43 / 26.02), then back 0.37 m to breadcrumb 133 (163.24 / 25.70, 0.23 m behind the
+        // raw start along the passage), then on north: a 156-degree hairpin. RC173j left it in (the straight way past it ran
+        // over the stair edge, so the shortcut check said shut, although it is 0.19 m long); Ghost turned 411 degrees there in
+        // 2.2 s, back up the stair, and stalled. A short hairpin whose vertex steps back along the passage (the line from the
+        // lane's first point to its last) is a point recorded before the passage began: no lane turns round to come straight
+        // back. It is dropped without the shortcut check when the way past it is short and level (inside the body's own
+        // sweep). A switchback stair's landing lies ahead of the flight before it, and its two flights a storey apart.
+        internal const float BacktrackMetres = 0.1f, BacktrackSkipMetres = 1.0f, BacktrackSkipRise = 0.5f;
+
+        /// <summary>
+        /// RC173t rule 1: is the vertex b between a and c a step back? A hairpin (RC173j: turn of 100 degrees or more, a leg
+        /// shorter than 1.5 m) whose vertex lies more than 0.1 m behind a along (ux, uz), with a and c within 1 m and 0.5 m
+        /// of rise of each other. NaN anywhere: no.
+        /// </summary>
+        internal static bool Backtrack(float[] a, float[] b, float[] c, float ux, float uz)
+        {
+            if (a == null || b == null || c == null || a.Length < 3 || b.Length < 3 || c.Length < 3) return false;
+            if (!Finite(ux) || !Finite(uz) || ux * ux + uz * uz < 0.25f) return false;
+            for (int k = 0; k < 3; k++) if (!Finite(a[k]) || !Finite(b[k]) || !Finite(c[k])) return false;
+            float inX = b[0] - a[0], inZ = b[2] - a[2], outX = c[0] - b[0], outZ = c[2] - b[2];
+            float li = (float)Math.Sqrt(inX * inX + inZ * inZ), lo = (float)Math.Sqrt(outX * outX + outZ * outZ);
+            if (li < 1e-4f || lo < 1e-4f) return false;
+            float dot = (inX * outX + inZ * outZ) / (li * lo);
+            dot = dot < -1f ? -1f : dot > 1f ? 1f : dot;
+            if ((float)(Math.Acos(dot) * 180.0 / Math.PI) < HairpinDegrees || Math.Min(li, lo) >= HairpinLegMetres) return false;
+            if (inX * ux + inZ * uz >= -BacktrackMetres) return false;
+            float sx = c[0] - a[0], sz = c[2] - a[2];
+            return (float)Math.Sqrt(sx * sx + sz * sz) <= BacktrackSkipMetres && Math.Abs(c[1] - a[1]) <= BacktrackSkipRise;
+        }
+
+        /// <summary>RC173t rule 1: the points without their step-back vertices (first and last points kept).</summary>
+        internal static List<float[]> DropBacktracks(List<float[]> points, out int removed)
+        {
+            removed = 0;
+            if (points == null || points.Count < 3) return points;
+            float[] first = points[0], last = points[points.Count - 1];
+            if (first == null || last == null || first.Length < 3 || last.Length < 3) return points;
+            float dx = last[0] - first[0], dz = last[2] - first[2], len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (!Finite(len) || len < 0.3f) return points;
+            float ux = dx / len, uz = dz / len;
+            var kept = new List<float[]>(points);
+            for (int guard = 0; guard < points.Count && kept.Count >= 3; guard++)
+            {
+                int drop = -1;
+                for (int i = 1; i < kept.Count - 1 && drop < 0; i++)
+                    if (Backtrack(kept[i - 1], kept[i], kept[i + 1], ux, uz)) drop = i;
+                if (drop < 0) break;
+                kept.RemoveAt(drop);
+                removed++;
+            }
+            return removed > 0 ? kept : points;
+        }
+
+        private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+
         /// <summary>
         /// RC173j: the points without their short hairpins (first and last points kept). <paramref name="shortcutOpen"/>
         /// says whether the straight way between two points is open (null: assume open).

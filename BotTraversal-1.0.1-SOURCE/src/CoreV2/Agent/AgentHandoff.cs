@@ -4,7 +4,11 @@ using System.Collections.Generic;
 using UnityEngine;
 using BotTraversal.CoreV2.Follow;
 using BotTraversal.CoreV2.Knowledge;
+using BotTraversal.CoreV2.Crowd;
+using BotTraversal.CoreV2.Host;
+using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.Topology;
+using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -75,6 +79,51 @@ namespace BotTraversal.CoreV2.Agent
             if (!UnityEngine.AI.NavMesh.Raycast(a.position, s, out UnityEngine.AI.NavMeshHit h, mask)) return true;
             Vector3 left = s - h.position; left.y = 0f;
             return left.magnitude <= 0.6f;   // the NavMesh ends just at the takeoff edge
+        }
+
+        /// <summary>
+        /// RC173t rule 2 (RollingStartPolicy.RouteChains): at the Exit -> Rejoin boundary of a Walk on the bot's own route that
+        /// handed over to a published run-up link, that link starts at once from the hand-over point, the bot still held (no
+        /// BotMover frame in between to snap the body back). False: rejoin as usual.
+        /// </summary>
+        private bool ContinueRoute(float now, float speed)
+        {
+            bool handedOver = edgeClass == EdgeClass.Walk && exec.Completion == "handoff";
+            if (!handedOver || exec.HandoffEdge < 0) return false;
+            if (!lease.Valid || FinishOnly || ticket.Valid || !AgentHost.Alive(Bot) || SuspendNow() != SuspendReason.None) return false;
+            if (!PrivateLinkPublisher.TryGetEdge(exec.HandoffEdge, out TraversalEdge next) || next == null) return false;
+            if (General && GeneralBots.IsQuarantined(next.Id)) return false;
+            if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) return false;
+            if (!BotMoverAdapter.TryPosition(Bot, out Vector3 body)) return false;
+            int from = ReferenceEquals(corners, pathCorners) ? Math.Max(index, startIndex + 1) : index;
+            int at = PrivateLinkPublisher.FindPair(corners, from, next.Class, out int id);
+            V3 start = next.Class == EdgeClass.Jump && next.Jump != null ? next.Jump.RawStart : next.Class == EdgeClass.VaultClimb && next.Vault != null ? next.Vault.RawStart : next.Entry;
+            float planar = float.IsNaN(start.X) ? float.NaN : new Vector2(start.X - body.x, start.Z - body.z).magnitude;
+            float dy = float.IsNaN(start.Y) ? float.NaN : start.Y - body.y;
+            if (!RollingStartPolicy.RouteChains(handedOver, exec.HandoffEdge, at, id, planar, dy)) { AgentHost.RouteChainsRefused++; return false; }
+            ChainCrossed(now, "routeHandoff", 0f);
+            LeavePortal("routeChain");
+            EdgeId = next.Id; edge = next; edgeClass = next.Class;
+            path = p; pathCorners = corners; startIndex = at;
+            destination = AgentRoute.Destination(Bot, p, corners) ?? destination;
+            staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);
+            executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;
+            standInFor = -1;
+            ResetPosture();
+            AgentHost.RouteChained++;
+            if (!ChainAdmitted(now, out string denied))
+            {
+                AgentHost.ChainQueued++;
+                Runtime.WriteDiagnosticsV2Event("v2.trail.chainQueued", Bot, new
+                {
+                    edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), step = "routeHandoff", line = Line, denied,
+                    holder = PortalAdmission.CrossingHolder(Line, Id)
+                });
+                Transition(new AgentStateMachine.Decision { Next = AgentState.Queue, Reason = "routeChainQueued" }, now, speed);
+                return State == AgentState.Queue;
+            }
+            Transition(new AgentStateMachine.Decision { Next = AgentState.Execute, Reason = "routeChain" }, now, speed);
+            return State == AgentState.Execute;
         }
 
         /// <summary>RC173g: the lead-in walk back faces the link when it is short and behind it (FacingPolicy.LeadInFacesLink).</summary>

@@ -118,5 +118,16 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         internal static bool HandoffChains(bool handedOver, float nextPlanar, float nextDy)
             => handedOver && Finite(nextPlanar) && Finite(nextDy) && nextPlanar <= HandoffChainMetres && Math.Abs(nextDy) <= HandoffMaxVertical;
+
+        /// <summary>
+        /// RC173t rule 2: a Walk on the bot's own route that handed over to a published run-up link goes on to that link at once,
+        /// the body still held, when the route's next link pair (past the Walk's) is that link and its start is within the chain
+        /// reach. Raid 20261120-223650, 135.1 s / 142.9 s: WalkThrough #200 handed over to Jump #89 (RC173g); the agent rejoined
+        /// in between, gave the body back to BotMover for 0.32 s while it sprinted on up the wagon ramp off the NavMesh, and
+        /// BotMover snapped it 1.23 m / 1.58 m back to its last link point before #89 took it 0.03 s later.
+        /// <paramref name="handoffEdge"/>: the published link the Walk handed over to (negative: a trail episode, not this rule).
+        /// </summary>
+        internal static bool RouteChains(bool handedOver, int handoffEdge, int nextPairAt, int nextPairEdge, float nextPlanar, float nextDy)
+            => handoffEdge >= 0 && nextPairAt >= 0 && nextPairEdge == handoffEdge && HandoffChains(handedOver, nextPlanar, nextDy);
     }
 }

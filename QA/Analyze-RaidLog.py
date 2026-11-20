@@ -287,6 +287,7 @@ def analyze(parts, source):
     rc173p_section(events, w, out)  # RC173p: a passage into a Sprint jump sprints, a passage into a Vault / Climb brakes
     rc173r_section(events, w, out)  # RC173r: a body behind never blocks the staging point, exit holds, the sprint guard
     rc173s_section(events, w, out)  # RC173s: forward-only Jump, Run takeoff, stand-in first, in-place Jump / Drop starts, one line per passage
+    rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
     parity_section(events, w, out)
     sweep_section(events, w, out)
@@ -2815,6 +2816,53 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173t_section(events, w, out):
+    """RC173t: raid 20261120-223650 (bigmap). Temporary WalkThrough #1000004: the lane stepped 0.37 m back to a breadcrumb
+    recorded before the passage (a 156-degree hairpin); Ghost turned 411 degrees and stalled. WalkThrough #200 handed over to
+    Jump #89 and rejoined for 0.32 s: BotMover snapped Leon 1.23 m and Ghost 1.58 m back.
+    Acceptance: circled Walk crossings 0, snap-backs after a hand-over 0, route hand-overs chained."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    o = last.get('rc173t') or {}
+    begins = [e for e in ev('v2.agent.crossing') if (e.get('payload') or {}).get('cls') == 'Walk']
+    dropped = [e for e in begins if (((e.get('payload') or {}).get('lane') or {}).get('backtracksDropped') or 0) > 0]
+    results = ev('v2.agent.result')
+    walk_results = [e for e in results if (e.get('payload') or {}).get('cls') == 'Walk']
+    circled = [e for e in walk_results if ((e.get('payload') or {}).get('turned') or {}).get('circled')]
+    chained = [e for e in results if (e.get('payload') or {}).get('chained') == 'routeHandoff']
+    handoffs = [e for e in walk_results if (e.get('payload') or {}).get('completion') == 'handoff']
+    snaps = ev('v2.agent.snapBack')
+    if not (o or begins):
+        return
+    w('')
+    w('## RC173t No step back inside a Walk lane, route hand-over chains')
+    w('- Summary rc173t: %s' % (', '.join('%s %s' % kv for kv in o.items()) or 'none'))
+    w('- Walk crossings %d, lanes with step-back points dropped %d (rule 1); circled Walk crossings %d (target 0; raid 20261120-223650: #1000004 Ghost 411 degrees)'
+      % (len(begins), len(dropped), len(circled)))
+    for e in dropped[:8]:
+        pl = e.get('payload') or {}
+        ln = pl.get('lane') or {}
+        w('  - %.1f s %s #%s dropped %s (points %s, learned %s, hairpins %s)' % (
+            e.get('raidTime') or 0, nick(e), pl.get('edgeId'), ln.get('backtracksDropped'), ln.get('points'), ln.get('learned'), ln.get('hairpinsRemoved')))
+    for e in circled[:8]:
+        pl = e.get('payload') or {}
+        tr = pl.get('turned') or {}
+        w('  - circled: %.1f s %s #%s %s, max %s, net %s, %s s' % (
+            e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('kind'), tr.get('max'), tr.get('net'), pl.get('seconds')))
+    w('- Walk hand-overs %d, chained straight into the published run-up link %d (rule 2; refused %s); snap-backs %d (target 0; raid 20261120-223650: #200 -> #89 twice)'
+      % (len(handoffs), len(chained), o.get('routeChainsRefused'), len(snaps)))
+    for e in chained[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s -> #%s' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('handoff')))
+    for e in snaps[:8]:
+        pl = e.get('payload') or {}
+        w('  - snap: %.1f s %s #%s %s m, towardStaging %s, +%s s after the hand-over' % (
+            e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('jump'), pl.get('towardStaging'), pl.get('sinceHandover')))
+    out['rc173t'] = {'walkCrossings': len(begins), 'lanesDropped': len(dropped), 'circled': len(circled), 'handoffs': len(handoffs),
+                     'routeChained': len(chained), 'snapBacks': len(snaps), 'summary': o}
     w('')
 
 def rc173s_section(events, w, out):

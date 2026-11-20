@@ -30,6 +30,7 @@ namespace BotTraversal.CoreV2.Agent
         internal float Along, Lateral;
         internal int SkippedBehind;   // RC172b3: learned lane points behind the body at Begin (dropped)
         internal int HairpinsRemoved;   // RC173j: short hairpins taken out of the composed lane at Begin
+        internal int BacktracksDropped;   // RC173t rule 1: step-back vertices taken out of the composed lane at Begin
         internal bool BlockedByBody;      // RC169: set by the agent each tick (another bot in front)
         internal string FailureReason;
         internal EFT.Interactive.Door HitDoor;   // RC169c: the door whose collider the last blocked sweep hit
@@ -101,6 +102,9 @@ namespace BotTraversal.CoreV2.Agent
             points.Add(new[] { settle.x, settle.y, settle.z });
             points = LanePolicy.SkipBehind(points, position.x, position.y, position.z, out int skipped);   // RC172b3: never back into the lane
             SkippedBehind = skipped;
+            points = LanePolicy.DropBacktracks(points, out int backtracks);   // RC173t rule 1: no step back inside the lane
+            BacktracksDropped = backtracks;
+            if (backtracks > 0) AgentHost.LaneBacktracksDropped += backtracks;
             points = LanePolicy.RemoveHairpins(points, ShortcutOpen, out int hairpins);   // RC173j: no turn round on a rough lane
             HairpinsRemoved = hairpins;
             if (hairpins > 0) AgentHost.LaneHairpinsRemoved += hairpins;
