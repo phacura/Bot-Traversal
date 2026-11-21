@@ -688,6 +688,11 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc174a = new
+                {
+                    probeFrom = "entry", rescueFirst = global::BotTraversal.CoreV2.TestTools.TestToolsHost.RescueFirstOn,
+                    warm = new { ms = Math.Round(ObstacleProbe.WarmMs, 2), detail = ObstacleProbe.WarmDetail }
+                },
                 rc174 = new
                 {
                     rescue = new { probes = RescueProbes, planned = RescuePlanned, started = RescueStarted, crossed = RescueCrossed, partial = RescuePartial,

@@ -329,6 +329,7 @@ namespace BotTraversal.CoreV2.Agent
             pre.PathExistsWithoutEdge = PathWithoutLinks(body);
             pre.HasAlternateTemplate = !FinishOnly && edge != null && FindAlternate() != null;
             pre.RescueAllowed = pre.IsFollower || pre.MayTeleport;
+            pre.RescueFirst = RescueProbePolicy.RescueFirst(TestToolsHost.RescueFirstOn, TestBotRoster.IsTest(Bot), report.Detail);   // RC174a: F12 test tools 18
             RescuePreconditions(ref pre, report, body);   // RC174: the obstacle measured, the generalizer's plan (AgentRescue)
             pre.BodyInLane = BodyInLaneNow();   // RC172b3
             pre.RunUpFailed = RunUpPolicy.RunUpFailure(edgeClass, report.Detail);   // RC173n

@@ -17,6 +17,28 @@ namespace BotTraversal.CoreV2.Knowledge
     }
 
     /// <summary>
+    /// RC174a (raid 20261121-201741: 18 probes, 15 plans, 0 rescues). The rays started at the body: 13 of the 15 plans saw no
+    /// face (the body stood past the obstacle after landing, or short of it before the run-in) and became "walk on level
+    /// ground" plans for a Vault link, and 2 real faces were 1.57 / 1.60 m away (over the 1.5 m limit). The obstacle of a failed
+    /// edge is measured from that edge's own entry, along it, past its far end - whatever the body did. Pure.
+    /// </summary>
+    internal static class RescueProbePolicy
+    {
+        internal const float MinReach = 2f, MaxReach = 4f, PastEnd = 0.5f;
+
+        /// <summary>How far the rays look from the edge's entry: past its far end, at least 2 m, at most 4 m.</summary>
+        internal static float Reach(float planarSpan)
+            => float.IsNaN(planarSpan) || float.IsInfinity(planarSpan) ? MinReach : Math.Max(MinReach, Math.Min(MaxReach, planarSpan + PastEnd));
+
+        /// <summary>
+        /// F12 test tools "18": a test bot's test-forced failure ("forced:") starts the ladder at its rescue step, so the RC174
+        /// acceptance (20+ rescues) can be run. Never a real failure, never a follower or a general bot.
+        /// </summary>
+        internal static bool RescueFirst(bool optionOn, bool testBot, string detail)
+            => optionOn && testBot && detail != null && detail.StartsWith("forced:", StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// RC174 (architecture 8.3): zero-shot generalization. An obstacle measured in front of a stuck body (ObstacleProbe) is
     /// matched against the template library: the action its shape calls for, whether the body can do it there
     /// (feasibility), how alike the best template of that action is (similarity) and how often that template crossed
@@ -31,7 +53,7 @@ namespace BotTraversal.CoreV2.Knowledge
         internal const float WalkMaxLandingDy = 0.6f;
         internal const float VaultHeadroom = 0.9f, ClimbHeadroom = 1.5f;
         internal const float MinRoomBehind = 0.6f;
-        internal const float MaxFaceDistance = 1.5f;
+        internal const float MaxFaceDistance = RescueProbePolicy.MaxReach;   // RC174a: was 1.5 m from the body; now the probe's own reach from the entry
         internal const float PriorOnlySimilarity = 0.6f;     // no template of the action: the prior alone (0.6 x estimate < 0.6)
         internal const float MinScore = 0.6f;                // = FailureLadder.RescueMinSuccessEstimate (pinned by QA)
 
@@ -39,12 +61,9 @@ namespace BotTraversal.CoreV2.Knowledge
         internal static string StrategyFor(in ObstacleMeasure m, out string refused)
         {
             refused = null;
-            if (!m.Hit)
-            {
-                if (Finite(m.LandingDy) && Math.Abs(m.LandingDy) <= WalkMaxLandingDy && m.LandingOnNavMesh) return "Walk";
-                refused = Finite(m.LandingDy) ? "noFaceLandingTooFar" : "noFaceNoLanding";
-                return null;
-            }
+            // RC174a: no face along the edge - nothing to rescue over (the plain way is the ladder's route-around step). A Walk
+            // rescue comes only from a measured step (raid 20261121-201741: 13 "walk on level ground" plans for Vault links).
+            if (!m.Hit) { refused = "noObstacle"; return null; }
             if (!Finite(m.Height)) { refused = "heightUnknown"; return null; }
             if (m.Height <= WalkMaxHeight) return "Walk";
             if (m.Height > MaxHeight) { refused = "tooHigh"; return null; }

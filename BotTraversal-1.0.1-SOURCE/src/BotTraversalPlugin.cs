@@ -57,7 +57,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC174-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC174a-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -183,6 +183,8 @@ namespace BotTraversal
                 F12("RC169h: which links the sweep tests. Empty or 'all': every published Walk, Drop and Vault/Climb link. Otherwise ids ('153,159'), ranges ('150-160') and class names (walk, drop, vault/climb), separated by commas.", "16 Link Sweep Links", -16));
             t.CrouchWalk = Config.Bind(section, "17 以蹲姿走Walk Link", false,
                 F12("RC171h: test bots crouch-walk every Walk link (the posture gait of the crouch passages: crouch before the lane, wait at most 1.5 s for the body to go down, at most 0.8 speed, no sprint, stand again past the exit). Off: only the learned crouch passages are walked crouched.", "17 Crouch-Walk Walk Links", -17));
+            t.ForceFailureRescueFirst = Config.Bind(section, "18 強制失敗後直接自救", false,
+                F12("RC174a: a forced failure (12 / 13) of a test bot goes to the zero-shot rescue first - ZeroShotRescue when the crossing was attempted and the body is still on the entry side, RescueSearch when there was no attempt - instead of the retry steps. For the RC174 acceptance (20+ rescues, v2.rescue). Off: the normal failure ladder.", "18 Forced Failure Rescue First", -18));
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)
@@ -224,13 +226,20 @@ namespace BotTraversal
                 if(world?.MainPlayer?.HealthController?.IsAlive==true)
                 using(PerfSampler.Measure(PerfSampler.Hosts)) // RC173x rule 3
                 {
+                    long hostAt = System.Diagnostics.Stopwatch.GetTimestamp();   // RC174a: which host held the frame (raid 20261121-201741: 71.7 ms, unnamed)
                     // RC170b: patches on mods that load after Bot Traversal (ABPS, ORBIT, Adaptive Bot Culling).
                     global::BotTraversal.CoreV2.TestTools.TestBotHostility.EnsureLateTargets();
+                    PerfSampler.HostPart("lateTargets", ref hostAt);
                     global::BotTraversal.CoreV2.Host.CullingExemption.EnsureInstalled();
+                    PerfSampler.HostPart("culling", ref hostAt);
                     global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Tick(world); // RC170c: ORBIT Ghost Mode sleep
+                    PerfSampler.HostPart("orbitSleep", ref hostAt);
                     global::BotTraversal.CoreV2.Routing.MoverAdapters.EnsureInstalled();   // RC173: SAIN / ORBIT pause hooks (found by shape)
+                    PerfSampler.HostPart("moverAdapters", ref hostAt);
                     global::BotTraversal.CoreV2.Host.GeneralBots.Tick(world);             // RC173: the general bots (07 = AllNonPit)
+                    PerfSampler.HostPart("generalBots", ref hostAt);
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Tick(world);
+                    PerfSampler.HostPart("testTools", ref hostAt);
                 }
                 if(world?.MainPlayer?.HealthController?.IsAlive!=true)
                 {

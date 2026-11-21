@@ -28,6 +28,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal ConfigEntry<int> SweepAttempts;                    // RC169h
         internal ConfigEntry<string> SweepEdges;                    // RC169h
         internal ConfigEntry<bool> CrouchWalk;                      // RC171h
+        internal ConfigEntry<bool> ForceFailureRescueFirst;         // RC174a
     }
 
     /// <summary>
@@ -39,6 +40,9 @@ namespace BotTraversal.CoreV2.TestTools
     internal static class TestToolsHost
     {
         internal static TestToolsOptions Options;
+
+        /// <summary>RC174a: F12 test tools "18" - a forced failure goes to the zero-shot rescue first.</summary>
+        internal static bool RescueFirstOn => Options?.ForceFailureRescueFirst != null && Options.ForceFailureRescueFirst.Value;
         private static bool hostChecked, isHost;
         private static float nextHostCheck;
         private static bool clientNoticeShown;

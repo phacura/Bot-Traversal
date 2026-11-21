@@ -27,6 +27,12 @@ namespace BotTraversal.CoreV2.Diagnostics
         private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
 
         private static long frameStart;
+        // RC174a (raid 20261121-201741: 207 ms and 71.7 ms frames with no event to explain them): whether a garbage collection
+        // ran inside the frame, and which host call held the hosts' time
+        private static int gcAtFrameStart, gcFrames;
+        private static bool worstGc;
+        private static string hostPart, worstHostPart, windowHostPart;
+        private static double hostPartMs, worstHostPartMs, windowHostPartMs;
         private static readonly long[] subTicks = new long[Names.Length];
         private static readonly double[] subSum = new double[Names.Length];
         private static readonly double[] subMax = new double[Names.Length];
@@ -45,9 +51,20 @@ namespace BotTraversal.CoreV2.Diagnostics
 
         internal static Scope Measure(int subsystem) => new Scope(subsystem);
 
+        /// <summary>RC174a: one host call ended (its time since <paramref name="since"/>); the frame keeps its largest.</summary>
+        internal static void HostPart(string name, ref long since)
+        {
+            long t = Stopwatch.GetTimestamp();
+            double ms = (t - since) * TicksToMs;
+            since = t;
+            if (ms > hostPartMs) { hostPartMs = ms; hostPart = name; }
+        }
+
         internal static void BeginFrame()
         {
             frameStart = Stopwatch.GetTimestamp();
+            try { gcAtFrameStart = GC.CollectionCount(0); } catch { gcAtFrameStart = -1; }   // RC174a
+            hostPart = null; hostPartMs = 0.0;
             Array.Clear(subTicks, 0, subTicks.Length);
         }
 
@@ -56,7 +73,15 @@ namespace BotTraversal.CoreV2.Diagnostics
             if (!raidActive) return;
             double total = (Stopwatch.GetTimestamp() - frameStart) * TicksToMs;
             frameMs.Add((float)total);
-            if (total > worstMs) { worstMs = total; Array.Copy(subTicks, worstTicks, subTicks.Length); }   // RC173x rule 3
+            bool gc = false;
+            try { gc = gcAtFrameStart >= 0 && GC.CollectionCount(0) != gcAtFrameStart; } catch { }   // RC174a
+            if (gc) gcFrames++;
+            if (hostPartMs > windowHostPartMs) { windowHostPartMs = hostPartMs; windowHostPart = hostPart; }
+            if (total > worstMs)
+            {
+                worstMs = total; Array.Copy(subTicks, worstTicks, subTicks.Length);   // RC173x rule 3
+                worstGc = gc; worstHostPart = hostPart; worstHostPartMs = hostPartMs;   // RC174a
+            }
             for (int i = 0; i < Names.Length; i++)
             {
                 double ms = subTicks[i] * TicksToMs;
@@ -93,7 +118,9 @@ namespace BotTraversal.CoreV2.Diagnostics
                     maxMs = Math.Round(frameMs[n - 1], 3),
                     bots = maxBots,
                     subsystems = subs,
-                    worst = Worst()   // RC173x rule 3: the worst frame's own split
+                    worst = Worst(),   // RC173x rule 3: the worst frame's own split
+                    gcFrames,          // RC174a: frames with a garbage collection inside
+                    hostsTop = windowHostPart == null ? null : new { part = windowHostPart, ms = Math.Round(windowHostPartMs, 3) }   // RC174a
                 });
             }
             frameMs.Clear();
@@ -101,6 +128,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             Array.Clear(subMax, 0, subMax.Length);
             maxBots = 0;
             worstMs = 0.0; Array.Clear(worstTicks, 0, worstTicks.Length);
+            gcFrames = 0; worstGc = false; worstHostPart = windowHostPart = null; worstHostPartMs = windowHostPartMs = 0.0;   // RC174a
         }
 
         /// <summary>RC173x rule 3: the worst frame of the window - its largest subsystem and the time no subsystem held.</summary>
@@ -114,7 +142,8 @@ namespace BotTraversal.CoreV2.Diagnostics
                 measured += ms;
                 if (ms > topMs) { topMs = ms; top = Names[i]; }
             }
-            return new { ms = Math.Round(worstMs, 3), top, topMs = Math.Round(topMs, 3), unmeasuredMs = Math.Round(PerfSplitPolicy.Unmeasured(worstMs, measured), 3) };
+            return new { ms = Math.Round(worstMs, 3), top, topMs = Math.Round(topMs, 3), unmeasuredMs = Math.Round(PerfSplitPolicy.Unmeasured(worstMs, measured), 3),
+                         gc = worstGc, hostPart = worstHostPart, hostPartMs = Math.Round(worstHostPartMs, 3) };   // RC174a
         }
 
         private static void FlushGate(float now)

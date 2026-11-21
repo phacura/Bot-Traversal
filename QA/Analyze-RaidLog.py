@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc174a_section(events, w, out)  # RC174a: the rescue probe from the failed edge's entry, rescue first (F12 18), GC and host parts
     rc174_section(events, w, out)  # RC174: zero-shot rescue, templates, edge confidence, the NavMesh watch
     rc173z1_section(events, w, out)  # RC173z1: store files on a worker thread, the first crossing result named, the JIT warm-up
     rc173z_section(events, w, out)  # RC173z: the turn goes with the grant, the hand-over limit, door links at the raid start
@@ -2827,6 +2828,66 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc174a_section(events, w, out):
+    """RC174a (raid 20261121-201741: 15 rescue plans, 0 rescues): the failed edge's obstacle is measured from the edge's own
+    entry along it (2 - 4 m), no face is no rescue, F12 test tools 18 sends a test bot's forced failure to the rescue first;
+    the first probe is paid at the raid start; the perf log names a GC inside a frame and the host call that held the time."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    a = last.get('rc174a') or {}
+    plans = [e.get('payload') or {} for e in ev('v2.rescue') if (e.get('payload') or {}).get('phase') == 'plan']
+    perf = [(e.get('raidTime') or 0, e.get('payload') or {}) for e in ev('perf.frame')]
+    if not (a or any(p.get('origin') for p in plans) or any('gcFrames' in pl for _, pl in perf)):
+        return
+    w('')
+    w('## RC174a Rescue probe from the entry, rescue first, GC and host parts')
+    warm = a.get('warm') or {}
+    w('- Probe from %s, rescue first (F12 test tools 18) %s; raid-start warm-up %s ms (%s)'
+      % (a.get('probeFrom'), a.get('rescueFirst'), warm.get('ms'), warm.get('detail')))
+    entry = [p for p in plans if p.get('origin') == 'entry']
+    ok = [p for p in entry if p.get('ok')]
+    first = [p for p in entry if p.get('rescueFirst')]
+    refused = {}
+    for p in entry:
+        if not p.get('ok'):
+            k = p.get('refused') or 'unknown'
+            refused[k] = refused.get(k, 0) + 1
+    strat = {}
+    for p in ok:
+        k = p.get('strategy') or '?'
+        strat[k] = strat.get(k, 0) + 1
+    w('- Plans measured from the entry %d of %d: ok %d (%s), refused %s; with rescue first %d (RC174 raid: 0 rescues, 13 no-face Walk plans)'
+      % (len(entry), len(plans), len(ok), ', '.join('%s %d' % kv for kv in sorted(strat.items())) or '-',
+         ', '.join('%s %d' % kv for kv in sorted(refused.items(), key=lambda kv: -kv[1])) or '-', len(first)))
+    reach = [p.get('reach') for p in entry if p.get('reach') is not None]
+    fb = [p.get('fromBody') for p in entry if p.get('fromBody') is not None]
+    if reach:
+        w('  - reach %.2f - %.2f m; body to the entry %.2f - %.2f m' % (min(reach), max(reach), min(fb) if fb else 0, max(fb) if fb else 0))
+    gc = sum(pl.get('gcFrames') or 0 for _, pl in perf)
+    frames = sum(pl.get('frames') or 0 for _, pl in perf)
+    w('- Frames with a garbage collection inside %d of %d' % (gc, frames))
+    slow = sorted(((pl.get('worst') or {}).get('ms') or 0, t, pl) for t, pl in perf)[-5:]
+    for ms, t, pl in reversed(slow):
+        wo = pl.get('worst') or {}
+        ht = pl.get('hostsTop') or {}
+        w('  - worst %.1f ms (window to %.1f s): gc %s, largest %s %.1f ms, host part %s %s ms, unmeasured %.1f ms; window hosts top %s %s ms'
+          % (ms, t, wo.get('gc'), wo.get('top'), wo.get('topMs') or 0, wo.get('hostPart'), wo.get('hostPartMs'), wo.get('unmeasuredMs') or 0, ht.get('part'), ht.get('ms')))
+    tops = {}
+    for _, pl in perf:
+        ht = pl.get('hostsTop') or {}
+        if ht.get('part'):
+            k = ht['part']
+            tops[k] = max(tops.get(k, 0), ht.get('ms') or 0)
+    if tops:
+        w('- Host parts, slowest per part: ' + ', '.join('%s %.2f ms' % kv for kv in sorted(tops.items(), key=lambda kv: -kv[1])))
+    sched = last.get('scheduler') or {}
+    if str(sched.get('maxSection') or '').startswith('rescue') or sched.get('maxSection') == 'failure':
+        w('- Slowest Core v2 tick %s ms: section %s %s ms' % (sched.get('maxMs'), sched.get('maxSection'), sched.get('maxSectionMs')))
+    out['rc174a'] = {'probeFrom': a.get('probeFrom'), 'rescueFirst': a.get('rescueFirst'), 'warm': warm, 'entryPlans': len(entry), 'ok': len(ok),
+                     'refused': refused, 'rescueFirstPlans': len(first), 'gcFrames': gc, 'hostParts': tops}
     w('')
 
 def rc174_section(events, w, out):

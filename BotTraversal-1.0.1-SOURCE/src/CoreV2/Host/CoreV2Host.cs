@@ -102,6 +102,8 @@ namespace BotTraversal.CoreV2.Host
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.templates");
                 NavMeshWatch.Begin(mapId, edges);    // RC174: the NavMesh fingerprint and the re-proof gates
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.navmesh");
+                global::BotTraversal.CoreV2.Agent.ObstacleProbe.Warm();   // RC174a: the rescue probe's first use at the raid start
+                global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.rescueWarm");
                 Runtime.WriteDiagnosticsV2Event("link.import", null, new
                 {
                     map = mapId, file = Path.GetFileName(path), found, read = r.Read, imported = r.Imported,

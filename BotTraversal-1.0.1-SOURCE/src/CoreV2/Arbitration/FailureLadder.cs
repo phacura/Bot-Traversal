@@ -76,6 +76,7 @@ namespace BotTraversal.CoreV2.Arbitration
             public EdgeClass EdgeClass;
             public bool BodyInLane;                 // RC172b3: a Walk body inside its lane past the entry (InLane)
             public bool RunUpFailed;                // RC173n: a Jump that could not run up (RunUpPolicy.RunUpFailure)
+            public bool RescueFirst;                // RC174a: F12 test tools 18 - a test bot's test-forced failure (RescueProbePolicy.RescueFirst)
         }
 
         internal struct Decision
@@ -123,7 +124,22 @@ namespace BotTraversal.CoreV2.Arbitration
                     // Still stranded between the ends after walking toward one: the last step puts it back.
                     return Last(i, i.Previous + ":failed");
                 }
+                // RC174a: a test-forced failure on the entry side goes to the zero-shot rescue first (F12 test tools 18), then on
+                // down the ladder as usual; the body's side above still decides first
+                if (i.Previous == RecoveryStep.None && i.RescueFirst)
+                {
+                    string first = Precondition(i, RecoveryStep.ZeroShotRescue);
+                    if (first == null) return Step(RecoveryStep.ZeroShotRescue, left, skipped);
+                    skipped = Add(skipped, RecoveryStep.ZeroShotRescue, first);
+                }
                 return Walk(i, AttemptedOrder, left, skipped);
+            }
+            // RC174a: the same for a failure without an attempt (RescueSearch is the last step of its order)
+            if (i.Previous == RecoveryStep.None && i.RescueFirst)
+            {
+                string first = Precondition(i, RecoveryStep.RescueSearch);
+                if (first == null) return Step(RecoveryStep.RescueSearch, left, skipped);
+                skipped = Add(skipped, RecoveryStep.RescueSearch, first);
             }
             // RC173n (raid 20261120-133137, Jump #89 / #88): a Jump that could not run up - crowded, no sprint, missed takeoff,
             // a stalled line - takes a link beside it that needs no run-up first (Vault #126 by #89, Climb #31 by #88); the

@@ -29,8 +29,12 @@ namespace BotTraversal.CoreV2.Agent
         private static readonly float[] FaceHeights = { 0.5f, 0.25f, 0.9f };
         private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
 
-        internal static ObstacleMeasure Measure(Vector3 feet, Vector3 way)
+        internal static ObstacleMeasure Measure(Vector3 feet, Vector3 way) => Measure(feet, way, Reach);
+
+        /// <summary>RC174a: the rays reach <paramref name="reach"/> along the way (RescueProbePolicy.Reach from an edge's entry).</summary>
+        internal static ObstacleMeasure Measure(Vector3 feet, Vector3 way, float reach)
         {
+            if (!(reach > 0f)) reach = Reach;
             var m = new ObstacleMeasure
             {
                 FaceDistance = float.NaN, Height = float.NaN, Thickness = float.NaN, LandingDy = float.NaN, Headroom = float.NaN, RoomBehind = float.NaN,
@@ -48,7 +52,7 @@ namespace BotTraversal.CoreV2.Agent
                 bool hit = false;
                 foreach (float h in FaceHeights)
                 {
-                    if (!Physics.Raycast(feet + Vector3.up * h, way, out RaycastHit r, Reach, mask, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Physics.Raycast(feet + Vector3.up * h, way, out RaycastHit r, reach, mask, QueryTriggerInteraction.Ignore)) continue;
                     if (r.normal.y > 0.7f) continue;   // a floor or a ramp, not a face
                     if (!hit || r.distance < face.distance) { face = r; hit = true; }
                 }
@@ -90,6 +94,32 @@ namespace BotTraversal.CoreV2.Agent
             }
             catch (Exception ex) { m.Detail = "exception:" + ex.GetType().Name; }
             return m;
+        }
+
+        internal static double WarmMs = -1.0;
+        internal static string WarmDetail;
+
+        /// <summary>
+        /// RC174a (raid 20261121-201741: the raid's first rescue probe held its tick 16.4 ms, the later ones about 1 ms): one probe
+        /// and one plan from the player at the raid start, so their first use is paid inside the raid start's own frame.
+        /// </summary>
+        internal static void Warm()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            WarmDetail = null;
+            try
+            {
+                Player p = Comfort.Common.Singleton<GameWorld>.Instance?.MainPlayer;
+                if (p == null) WarmDetail = "noPlayer";
+                else
+                {
+                    ObstacleMeasure m = Measure(p.Position, p.MovementContext?.PlayerRealForward ?? p.LookDirection, RescueProbePolicy.MaxReach);
+                    RescuePlan plan = Generalizer.Plan(in m, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
+                    WarmDetail = (plan.Ok ? plan.Strategy : plan.Refused) + "/" + ObstacleSignature.Of(in m);
+                }
+            }
+            catch (Exception e) { WarmDetail = "exception:" + e.GetType().Name; }
+            WarmMs = sw.Elapsed.TotalMilliseconds;
         }
 
         private static void Landing(ref ObstacleMeasure m, Vector3 ground, Vector3 feet)
@@ -147,9 +177,16 @@ namespace BotTraversal.CoreV2.Agent
             if (!(rescueProbedFor == report.At && rescueProbedEdge == report.EdgeId))
             {
                 rescueProbedFor = report.At; rescueProbedEdge = report.EdgeId;
+                // RC174a: from the failed edge's own entry, along it, past its far end (raid 20261121-201741: from the body, 13 of
+                // 15 plans saw no face and 2 faces were out of reach) - wherever the body stood when it failed
                 Vector3 way = settle - staging;
-                rescueMeasure = ObstacleProbe.Measure(body, way);
+                Vector3 span = way; span.y = 0f;
+                float reach = RescueProbePolicy.Reach(span.magnitude);
+                global::BotTraversal.CoreV2.Host.AgentScheduler.Section("failure");   // RC174a: where the first probe's 16 ms went
+                rescueMeasure = ObstacleProbe.Measure(staging, way, reach);
+                global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.probe");
                 rescuePlan = Generalizer.Plan(in rescueMeasure, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
+                global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.plan");
                 AgentHost.RescueProbes++;
                 if (rescuePlan.Ok) AgentHost.RescuePlanned++; else AgentHost.NoteRescueRefused(rescuePlan.Refused);
                 Runtime.WriteDiagnosticsV2Event("v2.rescue", Bot, new
@@ -157,8 +194,10 @@ namespace BotTraversal.CoreV2.Agent
                     phase = "plan", edgeId = report.EdgeId, kind = edge?.Kind.ToString(), failure = report.Class.ToString(), detail = report.Detail,
                     ok = rescuePlan.Ok, refused = rescuePlan.Refused, strategy = rescuePlan.Strategy, template = rescuePlan.TemplateKey,
                     score = Math.Round(rescuePlan.Score, 3), estimate = Math.Round(rescuePlan.Estimate, 3), similarity = Math.Round(rescuePlan.Similarity, 3), feasibility = rescuePlan.Feasibility,
-                    measure = MeasureTrace(rescueMeasure), body = Body()
+                    measure = MeasureTrace(rescueMeasure), body = Body(), origin = "entry", reach = Math.Round(reach, 2),
+                    fromBody = Math.Round(Vector3.Distance(body, staging), 2), rescueFirst = pre.RescueFirst   // RC174a
                 });
+                global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.event");
             }
             pre.HasRescueCandidate = rescuePlan.Ok;
             pre.RescueSuccessEstimate = rescuePlan.Ok ? rescuePlan.Score : 0f;
