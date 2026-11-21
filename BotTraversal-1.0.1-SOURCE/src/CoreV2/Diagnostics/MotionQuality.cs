@@ -403,6 +403,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 animatorSpeed = R(w.AnimatorSpeedSum / sec), animator = s.Animator != null,
                 runFacing = new { redirected = s.Redirected, offWrites = s.OffWrites },
                 logic = global::BotTraversal.CoreV2.Follow.OwnLogic.Of(bot), agent = global::BotTraversal.CoreV2.Agent.AgentHost.StateOf(bot),   // RC173v: who drove the window
+                crowd = global::BotTraversal.CoreV2.Crowd.YieldController.IsYielding(bot) ? "yield" : global::BotTraversal.CoreV2.Crowd.YieldController.IsResting(bot) ? "rest" : null,   // RC173w
                 at = new[] { R(pos.x), R(pos.y), R(pos.z) }
             });
             s.Redirected = s.OffWrites = 0;

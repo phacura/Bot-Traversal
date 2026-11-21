@@ -224,10 +224,16 @@ namespace BotTraversal.Core
             if (goToPointDepth > 0) return true;   // inside a BotOwner.GoToPoint: already judged (and prepared) there
             BotOwner bot;
             try { bot = BotDataOwnerField.GetValue(__instance) as BotOwner; } catch { return true; }
-            if (bot == null || !BossPlayers.IsFollower(bot)) return true;
+            if (bot == null || !BossPlayers.IsPitFollower(bot)) return true;   // RC173w rule 3: Core v2 followers too (crowd rules only)
             if (!global::BotTraversal.LegacyOriginalPITFollowBridge.IsOriginalPITFollowCall()) return true;
             PitFollowWays++;
             Vector3 target = __0[__0.Length - 1];
+            if (!BossPlayers.IsFollower(bot))
+            {
+                if (Allow(bot, "BotOwner.GoToPoint", target)) return true;   // RC173w: judged by the crowd rules, no legacy follow path
+                PitFollowWaysRefused++;
+                return false;
+            }
             if (Allow(bot, "BotOwner.GoToPoint", target))
             {
                 __state = FollowerTraversalTestRuntime.PrepareCapabilityOriginalFollowPath(bot, target);
@@ -469,7 +475,19 @@ namespace BotTraversal.Core
         {
             if (bot == null || !BossPlayers.IsFollower(bot))
             {
-                return true;
+                // RC173w rule 3 (raid 20261121-115454: Knight circled 8 times in 60 s, stepping out of the standing player's way
+                // and walked straight back by PIT's follow; no refusal since RC172b2 - a Core v2 follower is not "IsFollower"): a
+                // Core v2 PIT follower keeps the core-independent crowd rules - no unscoped walk back while it yields or rests -
+                // and nothing of the legacy authority. Bot Traversal's own Core v2 writes are never refused here.
+                if (bot == null || !BossPlayers.IsPitFollower(bot)) return true;
+                bool refused = global::BotTraversal.CoreV2.Crowd.CrowdWritePolicy.Refuses(
+                    string.Equals(writeKind, "BotOwner.GoToPoint", StringComparison.Ordinal),
+                    global::BotTraversal.CoreV2.TestTools.TestBotMotionGuard.Issuing || FollowerMovementWriterAuthority.HasExplicitControlScope ||
+                    global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot) || global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(bot),   // BT's own routes and crossings
+                    global::BotTraversal.CoreV2.Crowd.YieldController.IsYielding(bot),
+                    candidate.HasValue && global::BotTraversal.CoreV2.Crowd.YieldController.RefuseApproachWhileResting(bot, candidate.Value));
+                if (refused) global::BotTraversal.CoreV2.Crowd.YieldController.CoreV2CrowdRefusals++;
+                return !refused;
             }
 
             if (global::BotTraversal.LegacyPITCompatibility.PermitOriginalManualRegroup(bot, writeKind))

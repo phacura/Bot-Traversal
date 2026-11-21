@@ -91,6 +91,6 @@ namespace BotTraversal.CoreV2.Host
             }
         }
 
-        internal static object Summary() => new { done = Done, types = Types, prepared = Prepared, failed = Failed, ms = Math.Round(Ms, 1) };
+        internal static object Summary() => new { started = Started, done = Done, types = Types, prepared = Prepared, failed = Failed, ms = Math.Round(Ms, 1) };   // RC173w: started false (not started)
     }
 }

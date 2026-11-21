@@ -437,6 +437,24 @@ namespace BotTraversal.CoreV2.Crowd
             => destinationToPlayer < Math.Min(followerToPlayer, RestKeepOut) - RestKeepOutSlack;
 
         /// <summary>
+        /// RC173w rule 3 (raid 20261121-115454, Knight 489 - 552 s): PIT's formation slot lay 3 m beyond the standing player, no
+        /// closer than Knight stood, so the rest let the walk through; the way ran through the player (0.13 m from his centre),
+        /// "predicted" fired and Knight stepped back to the same spot every 3 s. While resting, a way whose straight line passes
+        /// within RestPathClearance of the player is refused as well (the follower stays where it stepped to).
+        /// </summary>
+        internal const float RestPathClearance = 1.0f;
+
+        internal static bool RestPathThroughPlayer(float fromX, float fromZ, float toX, float toZ, float playerX, float playerZ)
+        {
+            float dx = toX - fromX, dz = toZ - fromZ, len2 = dx * dx + dz * dz;
+            if (!(len2 > 1e-6f)) return false;
+            float t = ((playerX - fromX) * dx + (playerZ - fromZ) * dz) / len2;
+            if (t <= 0f || t >= 1f) return false;   // the player is not between the follower and the destination
+            float cx = fromX + dx * t - playerX, cz = fromZ + dz * t - playerZ;
+            return cx * cx + cz * cz < RestPathClearance * RestPathClearance;
+        }
+
+        /// <summary>
         /// Rest ends when the player has moved more than 2 m since it began (ordinary following resumes),
         /// the follower is more than 7 m from the player, or after 60 s. Null while it continues.
         /// </summary>

@@ -44,7 +44,7 @@ namespace BotTraversal.CoreV2.Host
             resolved = true;
             try
             {
-                Type api = AccessTools.TypeByName(ApiType);
+                Type api = TypeLookup.Find(ApiType);   // RC173w rule 1: no type scan
                 if (api == null) return;
                 MethodInfo m = AccessTools.Method(api, ApiMethod, new[] { typeof(BotOwner), typeof(bool), typeof(string) });
                 if (m == null || !m.IsStatic || m.ReturnType != typeof(bool))

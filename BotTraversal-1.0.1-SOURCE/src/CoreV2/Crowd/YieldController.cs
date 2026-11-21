@@ -225,11 +225,16 @@ namespace BotTraversal.CoreV2.Crowd
             if (Rests.Count == 0 || bot == null || restPlayer == null) return false;
             if (!Rests.TryGetValue(bot.ProfileId ?? string.Empty, out Rest r)) return false;
             Vector3 p = restPlayer.Position, b = bot.Position;
-            if (!YieldPolicy.RestRefuses(new Vector2(p.x - b.x, p.z - b.z).magnitude, new Vector2(p.x - destination.x, p.z - destination.z).magnitude))
-                return false;
+            bool closer = YieldPolicy.RestRefuses(new Vector2(p.x - b.x, p.z - b.z).magnitude, new Vector2(p.x - destination.x, p.z - destination.z).magnitude);
+            // RC173w rule 3: or a way that runs through the standing player (Knight: a formation slot 3 m beyond the player)
+            bool through = !closer && YieldPolicy.RestPathThroughPlayer(b.x, b.z, destination.x, destination.z, p.x, p.z);
+            if (!closer && !through) return false;
             r.Refused++;
+            if (through) RestThroughPlayerRefusals++;
             return true;
         }
+
+        internal static int CoreV2CrowdRefusals, RestThroughPlayerRefusals;   // RC173w rule 3
 
         /// <summary>RC166f diagnostics: a BT follow path toward the player while resting (not refused yet).</summary>
         internal static void NoteScopedFollowWhileResting(BotOwner bot, Vector3 destination)
@@ -244,9 +249,14 @@ namespace BotTraversal.CoreV2.Crowd
         internal static bool IsYielding(BotOwner bot) =>
             bot != null && Yielding.Count > 0 && Yielding.ContainsKey(bot.ProfileId ?? string.Empty);
 
+        /// <summary>RC173w: the follower rests after a yield (diagnostics: a circling window during a yield / rest is told apart).</summary>
+        internal static bool IsResting(BotOwner bot) =>
+            bot != null && Rests.Count > 0 && Rests.ContainsKey(bot.ProfileId ?? string.Empty);
+
         internal static void Reset()
         {
             Yielding.Clear();
+            CoreV2CrowdRefusals = RestThroughPlayerRefusals = 0;   // RC173w
             Memories.Clear();
             Bodies.Clear();
             Contacts.Clear();

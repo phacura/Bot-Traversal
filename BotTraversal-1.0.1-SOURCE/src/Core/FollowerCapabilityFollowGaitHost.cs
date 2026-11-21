@@ -39,7 +39,7 @@ namespace BotTraversal.Core
         internal static bool NativeGaitHysteresis;
         internal static void Apply(Harmony harmony)
         {
-            var type=AccessTools.TypeByName("pitTeam.BigBrain.Actions.FollowAction");
+            var type=global::BotTraversal.CoreV2.Host.TypeLookup.Find("pitTeam.BigBrain.Actions.FollowAction");   // RC173w rule 1: no type scan
             if(type==null)return; // Optional compatibility with the installed PIT assembly.
             // RC171b: the members decide, not the module identity of two reviewed builds (PIT 1.1.2 was refused by
             // identity in RC171 although every member below was unchanged: Follow handoff, RC160 moving-leader chase

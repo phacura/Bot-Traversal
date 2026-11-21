@@ -71,6 +71,8 @@ namespace BotTraversal.CoreV2.Agent
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
+        internal static int OwnAiReleases;   // RC173w rule 2: trail steps given back while the follower's own AI drove the body
+        internal static int OwnAiAssignRefused;   // RC173w rule 2: trail steps not handed while it did
         internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
         internal static int LookBacks;          // RC169c
         internal static int OrbitRouteTakeovers;   // RC173b: crossings found on ORBIT's own route
@@ -267,6 +269,16 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool HoldsGeneralBody(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody && a.General;
 
+        /// <summary>RC173w rule 4: did the route the agent's last idle scan saw run over this link (null: no scan kept).</summary>
+        private static bool? LastScanUsed(TraversalAgent a, int edgeId)
+        {
+            Vector3[] c = a?.LastScannedCorners;
+            if (c == null || c.Length < 2) return null;
+            var used = new List<int>(2);
+            PrivateLinkPublisher.LinksUsed(c, used);
+            return used.Contains(edgeId);
+        }
+
         /// <summary>
         /// RC173v rule 4: what a general bot's agent knew when its body crossed a link alone (raid 20261121-103534: three
         /// leaks with nothing to tell a missed scan from the bot's own vault / drop): agent state, seconds since its last idle
@@ -287,7 +299,8 @@ namespace BotTraversal.CoreV2.Agent
                     sinceScan = a != null ? Math.Round(now - a.LastIdleTickAt, 2) : -1.0,
                     playerMetres = float.IsNaN(toPlayer) ? -1.0 : Math.Round(toPlayer, 1),
                     route = !route ? "none" : AgentRoute.ExternalRoute(r) ? "external" : AgentRoute.OrbitRoute(r) ? "orbit" : "botMover",
-                    routeUsesLink = used.Contains(edgeId), corners = corners?.Length ?? 0, logic = OwnLogic.Of(bot)
+                    routeUsesLink = used.Contains(edgeId), corners = corners?.Length ?? 0, logic = OwnLogic.Of(bot),
+                    lastScanUsedLink = LastScanUsed(a, edgeId)   // RC173w rule 4
                 };
             }
             catch { return null; }
@@ -588,6 +601,7 @@ namespace BotTraversal.CoreV2.Agent
             LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
             AgentScheduler.ResetRaid();   // RC173u
             OwnLogic.ResetRaid();   // RC173v
+            OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -651,6 +665,7 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc173w = new { ownAiReleases = OwnAiReleases, ownAiAssignRefused = OwnAiAssignRefused, crowdRefusals = YieldController.CoreV2CrowdRefusals, restThroughPlayer = YieldController.RestThroughPlayerRefusals, typeLookup = global::BotTraversal.CoreV2.Host.TypeLookup.Summary() },   // RC173w rules 1 / 2
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
                                dropAheadStarts = DropAheadStarts, standInRoutesKept = StandInRoutesKept, standInHoldsSkipped = StandInHoldsSkipped },   // RC173s
@@ -903,6 +918,24 @@ namespace BotTraversal.CoreV2.Agent
         private object lastScannedPath;   // RC173b
         private int lastScannedIndex = -2;
         private Vector3[] lastScannedCorners;   // RC170d: BotMover may reuse the path object for a new corner list
+        internal Vector3[] LastScannedCorners => lastScannedCorners;   // RC173w rule 4: the route the last idle scan saw (leak context)
+        private float ownAiSince = -1f;   // RC173w rule 2
+        internal string OwnAiLogic;       // RC173w rule 2: the logic that took the body (v2.agent.ownAi)
+
+        /// <summary>
+        /// RC173w rule 2: true once the follower's own AI (OwnLogicPolicy.OwnAi) has driven the body for
+        /// OwnAiReleasePolicy.TakeSeconds while this agent only tracks, queues for or approaches a trail step.
+        /// </summary>
+        private bool OwnAiTakes(float now)
+        {
+            if (!OwnAiReleasePolicy.Watches(Planned, State)) { ownAiSince = -1f; return false; }
+            string logic = global::BotTraversal.CoreV2.Follow.OwnLogic.Of(Bot);
+            if (!global::BotTraversal.CoreV2.Follow.OwnLogicPolicy.OwnAi(logic)) { ownAiSince = -1f; return false; }
+            if (ownAiSince < 0f) ownAiSince = now;
+            if (!OwnAiReleasePolicy.Releases(now - ownAiSince)) return false;
+            OwnAiLogic = logic;
+            return true;
+        }
 
         internal void ForgetScan() { lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null; nextScanAt = 0f; }
         internal void ForgetLookBack() { lookWatchUntil = -1f; }   // RC170h
@@ -1181,7 +1214,19 @@ namespace BotTraversal.CoreV2.Agent
                     break;
             }
 
+            input.OwnAiTook = OwnAiTakes(now);   // RC173w rule 2
+            input.OwnAiDriving = ownAiSince >= 0f;
             AgentStateMachine.Decision d = AgentStateMachine.Decide(input);
+            if (d.Reason == OwnAiReleasePolicy.Reason && d.Next == AgentState.Idle)
+            {
+                AgentHost.OwnAiReleases++;
+                Runtime.WriteDiagnosticsV2Event("v2.agent.ownAi", Bot, new
+                {
+                    edgeId = EdgeId, kind = edge?.Kind.ToString(), state = State.ToString(), logic = OwnAiLogic,
+                    seconds = Math.Round(now - ownAiSince, 2), distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), body = Body()
+                });
+                ownAiSince = -1f;
+            }
             if (d.Next != State || d.Failure) Transition(d, now, speed);
         }
 

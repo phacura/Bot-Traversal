@@ -57,7 +57,7 @@ namespace BotTraversal.CoreV2.Follow
             resolved = true;
             try
             {
-                Type brains = AccessTools.TypeByName("DrakiaXYZ.BigBrain.Brains.BrainManager");
+                Type brains = global::BotTraversal.CoreV2.Host.TypeLookup.Find("DrakiaXYZ.BigBrain.Brains.BrainManager");   // RC173w rule 1: no type scan
                 if (brains != null)
                     foreach (MethodInfo m in brains.GetMethods(BindingFlags.Public | BindingFlags.Static))
                     {
@@ -67,7 +67,7 @@ namespace BotTraversal.CoreV2.Follow
                         activeLogic = (Func<BotOwner, object>)Delegate.CreateDelegate(typeof(Func<BotOwner, object>), m, false);
                         if (activeLogic != null) break;
                     }
-                followAction = AccessTools.TypeByName("pitTeam.BigBrain.Actions.FollowAction");
+                followAction = global::BotTraversal.CoreV2.Host.TypeLookup.Find("pitTeam.BigBrain.Actions.FollowAction");   // RC173w rule 1
             }
             catch { activeLogic = null; }
         }

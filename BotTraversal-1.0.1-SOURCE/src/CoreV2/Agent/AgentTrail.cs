@@ -31,6 +31,8 @@ namespace BotTraversal.CoreV2.Agent
         internal bool AssignTrail(TraversalEdge e, float now)
         {
             if (e == null || State != AgentState.Idle || FinishOnly || SuspendNow() != SuspendReason.None) return false;
+            // RC173w rule 2: no trail step while the follower's own AI drives the body (it would only be given back)
+            if (OwnAiReleasePolicy.RefusesAssign(OwnLogicPolicy.OwnAi(OwnLogic.Of(Bot)))) { AgentHost.OwnAiAssignRefused++; return false; }
             plannedEdge = null;   // RC172a2: the last step was reported when it ended; ClearCrossing must not fail the new one ("cleared", 693.7 s)
             ClearCrossing();
             EdgeId = e.Id; edge = e; edgeClass = e.Class; plannedEdge = e;

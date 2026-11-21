@@ -26,7 +26,7 @@ namespace BotTraversal.CoreV2.TestTools
             resolved = true;
             try
             {
-                managerType = AccessTools.TypeByName("Orbit.Core.OrbitManager");
+                managerType = global::BotTraversal.CoreV2.Host.TypeLookup.Find("Orbit.Core.OrbitManager");   // RC173w rule 1: no type scan
                 if (managerType == null) { Status = "orbitNotInstalled"; return false; }
                 instanceProperty = typeof(Singleton<>).MakeGenericType(managerType).GetProperty("Instance", BindingFlags.Public | BindingFlags.Static);
                 const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;

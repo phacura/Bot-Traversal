@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173v-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173w-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -120,7 +120,8 @@ namespace BotTraversal
                 global::BotTraversal.CoreV2.Follow.PatrolStopGuard.Install(new HarmonyLib.Harmony("bottraversal.patrolstop"));   // RC173d
                 global::BotTraversal.CoreV2.Agent.SprintGuard.Install(new HarmonyLib.Harmony("bottraversal.sprintguard"));   // RC173r
                 global::BotTraversal.Api.MoverWriteGuard.Install(new HarmonyLib.Harmony("bottraversal.moveguard"));   // RC173u: a suspended API mover's own Player.Move writes
-                global::BotTraversal.CoreV2.Host.JitWarmup.Start();   // RC173v rule 3: Core v2 code compiled ahead of the first crossing
+                // RC173w: the RC173v warm-up (JitWarmup.Start) is not started - raid 20261121-115454 still took 77 ms at its first Climb
+                // (EFT's own action, measured now by injectMs) and gained nothing; the policy stays for a later measured use
                 FollowerTraversalTestRuntime.InstallLearningIntakeGate(new HarmonyLib.Harmony("bottraversal.learningintake")); // RC171d
                 FollowerTraversalTestRuntime.Initialize();
             }

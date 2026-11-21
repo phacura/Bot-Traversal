@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc173w_section(events, w, out)  # RC173w: type lookups, own-AI release, crowd rules for Core v2 followers, injection time
     rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
     parity_section(events, w, out)
     sweep_section(events, w, out)
@@ -2818,6 +2819,71 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173w_section(events, w, out):
+    """RC173w (raid 20261121-115454): other mods' types by full name (the raid-start frame took 1365 ms), a trail step given
+    back while the follower's own AI drives it (approachStalled -> ladder -> teleport there), the crowd write rules for Core v2
+    PIT followers (Knight circled 8 times in 60 s), EFT's Vault / Climb injection timed (77 ms first Climb), leak route."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    w173 = last.get('rc173w') or {}
+    sched = last.get('scheduler') or {}
+    own = last.get('ownLogic') or {}
+    rel = ev('v2.agent.ownAi')
+    vaults = ev('v2.agent.vault')
+    inj = [(e.get('payload') or {}).get('injectMs') for e in vaults if (e.get('payload') or {}).get('injectMs') is not None]
+    mq = ev('v2.motion.quality')
+    circ = [e for e in mq if (e.get('payload') or {}).get('verdict') == 'circling']
+    leaks = [e for e in ev('link.leak') if (e.get('payload') or {}).get('action') == 'generalBotCooled']
+    if not (w173 or rel or inj):
+        return
+    w('')
+    w('## RC173w Type lookups, own-AI release, crowd rules for Core v2 followers, injection time')
+    tl = w173.get('typeLookup') or {}
+    w('- Type lookups by full name: %s lookups, %s cached, %s misses, %s ms in all, slowest %s ms (%s) (target: every lookup well under 1 ms; RC173v: raid-start frame 1365 ms)'
+      % (tl.get('lookups'), tl.get('cached'), tl.get('misses'), tl.get('totalMs'), tl.get('maxMs'), tl.get('slowest')))
+    w('- Slowest Core v2 tick %s ms in %s %s; compiled ahead %s (RC173w: not started)'
+      % (sched.get('maxMs'), sched.get('maxState'), sched.get('maxEdge') or '', (sched.get('jit') or {}).get('started')))
+    w('- Trail steps given back to the own AI %s, not handed while it drove %s (target: no approachStalled -> teleport under an own AI)'
+      % (w173.get('ownAiReleases'), w173.get('ownAiAssignRefused')))
+    by = {}
+    for e in rel:
+        pl = e.get('payload') or {}
+        k = '%s in %s' % (pl.get('logic'), pl.get('state'))
+        by[k] = by.get(k, 0) + 1
+    if by:
+        w('  - ' + ', '.join('%s %d' % kv for kv in sorted(by.items(), key=lambda kv: -kv[1])))
+    w('- Watchdog soft waits on the own AI (ticks, from the summary) %s' % own.get('watchdogSoft'))
+    w('- Crowd write refusals for Core v2 followers %s, of them a way through the standing player %s'
+      % (w173.get('crowdRefusals'), w173.get('restThroughPlayer')))
+    drivers = {}
+    for e in circ:
+        pl = e.get('payload') or {}
+        crowd = pl.get('crowd')
+        if crowd:
+            k = 'crowd ' + crowd
+        elif pl.get('agent') and not str(pl.get('agent')).startswith('Idle'):
+            k = 'BT agent'
+        elif pl.get('logic') == 'follow':
+            k = 'PIT follow'
+        else:
+            k = 'own AI ' + str(pl.get('logic'))
+        drivers[k] = drivers.get(k, 0) + 1
+    w('- Circling windows %d: %s (target: none under crowd yield / rest; RC173v raid: Knight 8)' % (len(circ), ', '.join('%s %d' % kv for kv in sorted(drivers.items())) or 'none'))
+    if inj:
+        w('- EFT Vault / Climb injection: %d calls, slowest %.3f ms (scheduler: %s ms at %s), first %.3f ms (RC173v raid: first Climb tick 77 ms)'
+          % (len(inj), max(inj), sched.get('maxInjectMs'), sched.get('maxInjectEdge'), inj[0]))
+    else:
+        w('- EFT Vault / Climb injection: no Vault / Climb this raid')
+    for e in leaks[:6]:
+        c = (e.get('payload') or {}).get('context') or {}
+        w('  - leak %.1f s %s #%s: agent %s, route over the link %s, last scan over the link %s'
+          % (e.get('raidTime') or 0, nick(e), (e.get('payload') or {}).get('edgeId'), c.get('agent'), c.get('routeUsesLink'), c.get('lastScanUsedLink')))
+    out['rc173w'] = {'typeLookup': tl, 'ownAiReleases': w173.get('ownAiReleases'), 'ownAiAssignRefused': w173.get('ownAiAssignRefused'),
+                     'crowdRefusals': w173.get('crowdRefusals'), 'restThroughPlayer': w173.get('restThroughPlayer'),
+                     'circlingByDriver': drivers, 'injectMaxMs': max(inj) if inj else None, 'generalLeaks': len(leaks)}
     w('')
 
 def rc173v_section(events, w, out):

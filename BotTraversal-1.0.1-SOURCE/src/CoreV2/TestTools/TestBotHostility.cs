@@ -71,7 +71,7 @@ namespace BotTraversal.CoreV2.TestTools
             // RC168: ORBIT takes over every bot its role settings allow, test bots included (RC167b raid: every
             // test bot had an ORBIT agent and walked away from Native / QB targets). Only a test bot spawned with
             // "04 ORBIT Takeover" on stays eligible.
-            Type orbitLayer = AccessTools.TypeByName("Orbit.Brain.OrbitBrainLayer");
+            Type orbitLayer = global::BotTraversal.CoreV2.Host.TypeLookup.Find("Orbit.Brain.OrbitBrainLayer");   // RC173w rule 1: no type scan
             MethodBase excluded = orbitLayer != null ? AccessTools.Method(orbitLayer, "IsExcludedRole", new[] { typeof(BotOwner) }) : null;
             if (excluded != null)
             {

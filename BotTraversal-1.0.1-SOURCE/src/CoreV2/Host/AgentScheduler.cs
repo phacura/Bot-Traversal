@@ -63,8 +63,15 @@ namespace BotTraversal.CoreV2.Host
         private static bool hasPlayer;
 
         internal static long Ticks, IdleScans, Deferred, SlowTicks, NearLinkScans;
-        internal static double TotalMs, MaxMs;
-        internal static string MaxState, MaxEdge;
+        internal static double TotalMs, MaxMs, MaxInjectMs;
+        internal static string MaxState, MaxEdge, MaxInjectEdge;
+
+        /// <summary>RC173w rule 4: the slowest EFT Vault / Climb injection call (the first-crossing spike: EFT's code or BT's).</summary>
+        internal static void NoteInject(double ms, int edgeId)
+        {
+            if (double.IsNaN(ms) || ms <= MaxInjectMs) return;
+            MaxInjectMs = ms; MaxInjectEdge = "#" + edgeId;
+        }
 
         internal static void BeginFrame()
         {
@@ -119,7 +126,7 @@ namespace BotTraversal.CoreV2.Host
 
         internal static void ResetRaid()
         {
-            Ticks = IdleScans = Deferred = SlowTicks = NearLinkScans = 0; TotalMs = MaxMs = 0.0; MaxState = MaxEdge = null;
+            Ticks = IdleScans = Deferred = SlowTicks = NearLinkScans = 0; TotalMs = MaxMs = MaxInjectMs = 0.0; MaxState = MaxEdge = MaxInjectEdge = null;
             frame = -1; scans = 0; idleMs = 0.0;
         }
 
@@ -127,7 +134,8 @@ namespace BotTraversal.CoreV2.Host
         {
             ticks = Ticks, idleScans = IdleScans, deferred = Deferred, slowTicks = SlowTicks,
             avgMs = Ticks > 0 ? Math.Round(TotalMs / Ticks, 4) : 0.0, maxMs = Math.Round(MaxMs, 3), maxState = MaxState,
-            maxEdge = MaxEdge, nearLinkScans = NearLinkScans, jit = JitWarmup.Summary()   // RC173v
+            maxEdge = MaxEdge, nearLinkScans = NearLinkScans, jit = JitWarmup.Summary(),   // RC173v
+            maxInjectMs = Math.Round(MaxInjectMs, 3), maxInjectEdge = MaxInjectEdge   // RC173w rule 4
         };
     }
 }

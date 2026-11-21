@@ -29,11 +29,14 @@ namespace BotTraversal.CoreV2.Agent
                     Height = d?.Height ?? 0f, Length = d?.Length ?? 0f, BehindRatio = d?.BehindRatio ?? 0f,
                     ForwardVelocity = d?.ForwardVelocity ?? 0f, DemonstratedSpeed = d?.DemonstratedSpeed ?? 0f
                 };
+                long injectStart = System.Diagnostics.Stopwatch.GetTimestamp();   // RC173w rule 4: EFT's own action, timed
                 bool ok = MotionDriver.InjectVault(lease, v, out string error);
+                double injectMs = (System.Diagnostics.Stopwatch.GetTimestamp() - injectStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                global::BotTraversal.CoreV2.Host.AgentScheduler.NoteInject(injectMs, EdgeId);
                 vault.Injection(ok, error, Bot.Position, now);
                 Runtime.WriteDiagnosticsV2Event("v2.agent.vault", Bot, new
                 {
-                    edgeId = EdgeId, kind = edge?.Kind.ToString(), strategy = vault.Climb ? "Climb" : "Vault", ok, error,
+                    edgeId = EdgeId, kind = edge?.Kind.ToString(), strategy = vault.Climb ? "Climb" : "Vault", ok, error, injectMs = Math.Round(injectMs, 3),
                     entry = EntrySample(), corrections = vault.Corrections, blocks = vault.Blocks,
                     height = Math.Round(v.Height, 3), length = Math.Round(v.Length, 3), behindRatio = Math.Round(v.BehindRatio, 3), forwardVelocity = Math.Round(v.ForwardVelocity, 3),
                     body = Body()

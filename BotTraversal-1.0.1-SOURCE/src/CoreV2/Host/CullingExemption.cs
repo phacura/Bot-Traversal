@@ -46,7 +46,7 @@ namespace BotTraversal.CoreV2.Host
             done = true;
             try
             {
-                Type plugin = AccessTools.TypeByName(PluginType);
+                Type plugin = TypeLookup.Find(PluginType);   // RC173w rule 1: no type scan
                 Present = plugin != null;
                 if (!Present) return;
                 harmony = harmony ?? new Harmony("bottraversal.cullingexemption");

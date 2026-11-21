@@ -90,7 +90,7 @@ namespace BotTraversal.CoreV2.TestTools
                 if (!abpsResolved)
                 {
                     abpsResolved = true;
-                    Type api = HarmonyLib.AccessTools.TypeByName("BotPlacementSystemClient.AbpsExternalExemptions");
+                    Type api = global::BotTraversal.CoreV2.Host.TypeLookup.Find("BotPlacementSystemClient.AbpsExternalExemptions");   // RC173w rule 1: no type scan
                     abpsRegister = api?.GetMethod("Register", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, new[] { typeof(string) }, null);
                 }
                 abpsRegister?.Invoke(null, new object[] { profileId });
