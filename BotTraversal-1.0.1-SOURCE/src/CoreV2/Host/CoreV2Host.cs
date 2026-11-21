@@ -68,6 +68,11 @@ namespace BotTraversal.CoreV2.Host
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.hooks");
             LearningAudit.ResetRaid(mapId, Time.time);   // RC171d: audit the legacy records 3 s in (runs with Core v2 off too)
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.audit");
+            if (Enabled)
+            {
+                global::BotTraversal.CoreV2.Agent.DoorLinkIndex.Build();   // RC173z rule 3: the scene's door links now, not at the first Vault
+                global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.doors");
+            }
             agentsReported = false;
             edges = new List<TraversalEdge>();
             cursor = 0;

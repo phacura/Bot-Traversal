@@ -19,29 +19,65 @@ namespace BotTraversal.CoreV2.Agent
     /// - Find a door whose frame, not leaf, the travel line hits (an open gate: the capsule hit
     ///   Outside_Door_Metal_..._BALLISTIC, which is not under the Door): <see cref="OnLine"/>.
     /// </summary>
+    /// <summary>
+    /// RC173z rule 3 (raid 20261121-163411: the slowest Core v2 tick, 79.7 ms, was the first Vault's v2.agent.crossing
+    /// payload - enter.event 77.6 ms; RC173x raid 91 ms, RC173w 77 ms, RC173v 74.8 / 79.8 / 74.1 ms, each at the raid's first
+    /// Vault or first door crossing). The payload's door check (DoorOnLine) asked DoorLinkIndex for the first time, and the
+    /// index scanned the whole scene (FindObjectsOfType) then, in the middle of play; a destroyed link scanned it again.
+    /// The scene is scanned once, at the raid start; a destroyed link is dropped from the list, never a reason to scan again.
+    /// </summary>
+    internal static class DoorLinkIndexPolicy
+    {
+        /// <summary>The scene is scanned only when this raid has no list yet (the raid start builds it).</summary>
+        internal static bool ScansScene(bool builtThisRaid) => !builtThisRaid;
+
+        /// <summary>Destroyed links are dropped from the list (no scan).</summary>
+        internal static bool Prunes(int destroyed) => destroyed > 0;
+    }
+
     internal static class DoorLinkIndex
     {
         private static List<NavMeshDoorLink> links;
+        private static bool built;   // RC173z rule 3
         internal static int Stamps, LineFallbacks, Builds;
+        internal static int LazyScans, Pruned;   // RC173z rule 3: scans outside the raid start, destroyed links dropped
+        internal static double BuildMs;
+        internal static bool BuiltAtStart;
 
         internal static void ResetRaid()
         {
             links = null;
+            built = false;
             Stamps = LineFallbacks = Builds = 0;
+            LazyScans = Pruned = 0; BuildMs = 0d; BuiltAtStart = false;   // RC173z
+        }
+
+        internal static int Count => links == null ? -1 : links.Count;
+
+        /// <summary>RC173z rule 3: the raid start's scan (CoreV2Host.RaidStarted, RaidStartSplit "coreV2.doors").</summary>
+        internal static void Build()
+        {
+            Scan();
+            BuiltAtStart = true;
+        }
+
+        private static void Scan()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            links = new List<NavMeshDoorLink>();
+            try { links.AddRange(UnityEngine.Object.FindObjectsOfType<NavMeshDoorLink>()); } catch { }
+            built = true;
+            Builds++;
+            BuildMs += sw.Elapsed.TotalMilliseconds;
         }
 
         private static List<NavMeshDoorLink> All()
         {
-            bool stale = links == null;
-            if (!stale)
-                foreach (NavMeshDoorLink l in links)
-                    if (l == null) { stale = true; break; }
-            if (stale)
-            {
-                links = new List<NavMeshDoorLink>();
-                try { links.AddRange(UnityEngine.Object.FindObjectsOfType<NavMeshDoorLink>()); } catch { }
-                Builds++;
-            }
+            if (DoorLinkIndexPolicy.ScansScene(built)) { LazyScans++; Scan(); return links; }
+            int destroyed = 0;
+            foreach (NavMeshDoorLink l in links)
+                if (l == null) destroyed++;
+            if (DoorLinkIndexPolicy.Prunes(destroyed)) Pruned += links.RemoveAll(l => l == null);
             return links;
         }
 

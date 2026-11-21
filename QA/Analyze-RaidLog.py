@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc173z_section(events, w, out)  # RC173z: the turn goes with the grant, the hand-over limit, door links at the raid start
     rc173y_section(events, w, out)  # RC173y: waiters behind a Walk / Drop holder, the team's way, Execute-entry parts, raid-start split
     rc173x_section(events, w, out)  # RC173x: Approach progress on either measure, stacked group yields, frame split, tick sections
     rc173w_section(events, w, out)  # RC173w: type lookups, own-AI release, crowd rules for Core v2 followers, injection time
@@ -2824,6 +2825,62 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173z_section(events, w, out):
+    """RC173z (raid 20261121-163411): a grant given up to a closer bot carries the turn (Climb #1000009: Ghost and Knight
+    handed the grant over 35 times in 30 s, nobody climbed, the player teleported them), a line stops handing its grant
+    over after 4 hand-overs without a crossing, the door links are found at the raid start (first Vault: enter.event 77.6 ms)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    z = last.get('rc173z') or {}
+    sched = last.get('scheduler') or {}
+    # hand-overs per line since a crossing began on it (a yield, or a grant given back on entering the line)
+    lineOf, runs, best, firstAt = {}, {}, {}, {}
+    for e in events:
+        t = e.get('eventType')
+        if t not in ('v2.agent.yield', 'v2.agent.queue', 'v2.agent.crossing'):
+            continue
+        pl = e.get('payload') or {}
+        if t == 'v2.agent.crossing':
+            ln = lineOf.get(pl.get('edgeId'), pl.get('edgeId'))
+            runs[ln] = 0
+            continue
+        ln = pl.get('line')
+        if ln is None:
+            continue
+        if pl.get('edgeId') is not None:
+            lineOf[pl.get('edgeId')] = ln
+        if t == 'v2.agent.queue' and not pl.get('grantReturned'):
+            continue
+        n = runs.get(ln, 0) + 1
+        runs[ln] = n
+        if n == 1:
+            firstAt[ln] = e.get('raidTime') or 0
+        if n > best.get(ln, (0, 0, 0))[0]:
+            best[ln] = (n, firstAt.get(ln, 0), e.get('raidTime') or 0)
+    looping = sorted([(ln, v) for ln, v in best.items() if v[0] >= 4], key=lambda kv: -kv[1][0])
+    if not (z or looping or summ):
+        return
+    w('')
+    w('## RC173z The turn goes with the grant, the hand-over limit, door links at the raid start')
+    w('- Lines whose grant changed hands 4+ times without a crossing beginning: %d (target 0; RC173y raid: #1000009 35 in 30 s, nobody climbed)' % len(looping))
+    for ln, (n, a, b) in looping[:6]:
+        w('  - line #%s: %d hand-overs, %.1f - %.1f s' % (ln, n, a, b))
+    w('- Summary: turns carried with a yielded grant %s, yields refused by the hand-over limit %s, most hand-overs in one line %s'
+      % (z.get('turnsCarried'), z.get('flipHolds'), z.get('maxTransfers')))
+    di = z.get('doorIndex') or {}
+    rs = ev('perf.raidStart')
+    doorsMs = None
+    for e in rs[:1]:
+        doorsMs = ((e.get('payload') or {}).get('parts') or {}).get('coreV2.doors')
+    w('- Door links: found at the raid start %s (%s links, %s ms, raid-start part coreV2.doors %s ms); scans in play %s (target 0), destroyed links dropped %s'
+      % (di.get('builtAtStart'), di.get('links'), di.get('ms'), doorsMs, di.get('lazyScans'), di.get('pruned')))
+    w('- Slowest Core v2 tick %s ms in %s %s: longest section %s %s ms, first Execute of its class %s (RC173y raid: 79.7 ms, enter.event 77.6 ms at the first Vault #115)'
+      % (sched.get('maxMs'), sched.get('maxState'), sched.get('maxEdge') or '', sched.get('maxSection'), sched.get('maxSectionMs'), sched.get('maxFirstUse')))
+    out['rc173z'] = {'loopingLines': len(looping), 'maxHandOvers': max([v[0] for v in best.values()] or [0]), 'turnsCarried': z.get('turnsCarried'),
+                     'flipHolds': z.get('flipHolds'), 'doorIndex': di, 'maxSection': sched.get('maxSection'), 'maxSectionMs': sched.get('maxSectionMs')}
     w('')
 
 def rc173y_section(events, w, out):

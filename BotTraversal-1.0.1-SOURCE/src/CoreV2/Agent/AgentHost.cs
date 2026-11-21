@@ -673,6 +673,11 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc173z = new
+                {
+                    turnsCarried = PortalAdmission.TurnsCarried, flipHolds = PortalAdmission.FlipHolds, maxTransfers = PortalAdmission.MaxTransfers,   // RC173z rules 1 / 2
+                    doorIndex = new { builtAtStart = DoorLinkIndex.BuiltAtStart, builds = DoorLinkIndex.Builds, lazyScans = DoorLinkIndex.LazyScans, pruned = DoorLinkIndex.Pruned, links = DoorLinkIndex.Count, ms = Math.Round(DoorLinkIndex.BuildMs, 1) }   // RC173z rule 3
+                },
                 rc173y = new { waitsBehindHolder = WaitsBehindHolder, teammateChaseHolds = global::BotTraversal.CoreV2.Follow.TrailHost.TeammateChaseHolds },   // RC173y rules 1 / 2
                 rc173x = new { approachStraightProgress = ApproachStraightProgress, groupOverlapMoves = YieldController.GroupOverlapMoves },   // RC173x rules 1 / 2
                 rc173w = new { ownAiReleases = OwnAiReleases, ownAiAssignRefused = OwnAiAssignRefused, crowdRefusals = YieldController.CoreV2CrowdRefusals, restThroughPlayer = YieldController.RestThroughPlayerRefusals, typeLookup = global::BotTraversal.CoreV2.Host.TypeLookup.Summary() },   // RC173w rules 1 / 2

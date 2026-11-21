@@ -47,6 +47,7 @@ namespace BotTraversal.CoreV2.Crowd
             public bool RequestCrossing;
             public float BlockingBodyMetres;    // nearest other body ahead of the requester on the axis (inf: none)
             public float FollowAlongMetres;     // RC172c3: a Vault: the next may go once the one crossing is this far along (0: never)
+            public int GrantTransfers;          // RC173z rule 2: grant hand-overs in this line since a crossing last began
         }
 
         // RC172c3 (raid 20261118-100447, the fence Vault 1000040 - 42): the second follower waited 2.0 - 3.5 s each time for
@@ -116,6 +117,30 @@ namespace BotTraversal.CoreV2.Crowd
             => pending && !byYield && !float.IsNaN(holderDistance) && !float.IsNaN(requesterDistance) &&
                requesterDistance + YieldCloserMetres < holderDistance;
 
+        internal const int MaxGrantTransfers = 4;   // RC173z rule 2
+
+        /// <summary>
+        /// RC173z rule 2 (raid 20261121-163411, Climb #1000009, 254 - 283 s): the grant went between Ghost and Knight 35 times
+        /// in 30 s (18 yields, 17 given back) and neither climbed (the player teleported them with PIT F4). A line whose grant changed hands
+        /// MaxGrantTransfers times (a yield or a grant given back) without a crossing beginning gives no more grants up to a
+        /// closer bot until one begins: whatever two rules disagree next, the line still moves.
+        /// </summary>
+        internal static bool YieldsGrant(bool pending, bool byYield, float holderDistance, float requesterDistance, int transfersWithoutCrossing)
+            => transfersWithoutCrossing < MaxGrantTransfers && YieldsGrant(pending, byYield, holderDistance, requesterDistance);
+
+        /// <summary>
+        /// RC173z rule 1 (the same raid): the grant given up to a closer bot (RC172c6, closer by 0.5 m) did not carry the turn;
+        /// the line order (RC172b3, closer by 1.0 m, else arrival) still put the giver first. Ghost 0.6 m from the staging
+        /// point was granted, refused the crossing as second in line, gave the grant back (RC173o), Knight 1.1 m away was
+        /// granted and gave it to Ghost again. The grant given up carries the turn: the taker holds the giver's turn
+        /// (RC173q TurnFrom; returns the taker's new TurnFrom). A turn the giver had from the taker goes back.
+        /// </summary>
+        internal static string TurnAfterYield(string giverId, string giverTurnFrom, string takerId, out string giverTurnFromAfter)
+        {
+            giverTurnFromAfter = giverTurnFrom != null && giverTurnFrom == takerId ? null : giverTurnFrom;
+            return giverId;
+        }
+
         internal static AdmissionResult Decide(in Input i, out int queueIndex)
         {
             queueIndex = QueueIndex(i.Occupants, i.RequesterId);
@@ -127,7 +152,7 @@ namespace BotTraversal.CoreV2.Crowd
                 foreach (Occupant o in i.Occupants)
                 {
                     if (o.BotId == i.RequesterId) continue;
-                    if (o.Zone == PortalZone.Crossing && YieldsGrant(o.Pending, o.ByYield, o.DistanceToStaging, myDistance)) continue;   // RC172c6
+                    if (o.Zone == PortalZone.Crossing && YieldsGrant(o.Pending, o.ByYield, o.DistanceToStaging, myDistance, i.GrantTransfers)) continue;   // RC172c6, RC173z rule 2
                     bool vaultFollow = i.FollowAlongMetres > 0f;   // RC172c3
                     if (o.Zone == PortalZone.Crossing && !(i.AllowsFollowSpacing && o.AlongCorridor >= CorridorFollowSpacing) &&
                         !(vaultFollow && o.AlongCorridor >= i.FollowAlongMetres))
@@ -230,10 +255,22 @@ namespace BotTraversal.CoreV2.Crowd
         internal static readonly List<float> GapSeconds = new List<float>();
         private static readonly Dictionary<int, float> FreedAt = new Dictionary<int, float>();
         private static float clock;
+        private static readonly Dictionary<int, int> Transfers = new Dictionary<int, int>();   // RC173z rule 2: line -> hand-overs since a crossing began
+        internal static int TurnsCarried, FlipHolds, MaxTransfers;   // RC173z rules 1 / 2
+
+        private static int TransfersOf(int edgeId) => Transfers.TryGetValue(edgeId, out int n) ? n : 0;
+
+        private static void NoteTransfer(int edgeId)
+        {
+            int n = TransfersOf(edgeId) + 1;
+            Transfers[edgeId] = n;
+            if (n > MaxTransfers) MaxTransfers = n;
+        }
 
         internal static void Reset()
         {
             Lines.Clear();
+            Transfers.Clear(); TurnsCarried = FlipHolds = MaxTransfers = 0;   // RC173z
             order = 0;
             Granted = Waits = Dropped = 0;
             VaultFollowGrants = 0;   // RC172c3
@@ -277,6 +314,9 @@ namespace BotTraversal.CoreV2.Crowd
             Holder h = Join(edgeId, botId, now);
             if (!float.IsNaN(distanceToStaging)) h.Distance = distanceToStaging;
             var r = Decide(edgeId, botId, true, blockingBodyMetres, edgeClass, followSpacing, followAlongMetres, out queueIndex);
+            if (r != AdmissionResult.Granted && TransfersOf(edgeId) >= PortalAdmissionPolicy.MaxGrantTransfers && Lines.TryGetValue(edgeId, out var flipped))
+                foreach (Holder o in flipped)   // RC173z rule 2: a yield the hand-over limit refused
+                    if (o != h && o.Zone == PortalZone.Crossing && PortalAdmissionPolicy.YieldsGrant(o.Pending, o.ByYield, o.Distance, h.Distance)) { FlipHolds++; break; }
             if (r == AdmissionResult.Granted)
             {
                 if (h.Zone != PortalZone.Crossing)
@@ -295,10 +335,16 @@ namespace BotTraversal.CoreV2.Crowd
                 {
                     // RC172c6: a granted holder still walking in, farther from the staging point, gives its grant up and waits
                     bool byYield = false;
+                    int transfers = TransfersOf(edgeId);   // RC173z rule 2
                     if (Lines.TryGetValue(edgeId, out var all))
                         foreach (Holder o in all)
-                            if (o != h && o.Zone == PortalZone.Crossing && PortalAdmissionPolicy.YieldsGrant(o.Pending, o.ByYield, o.Distance, h.Distance))
-                            { o.Zone = PortalZone.Entry; o.Pending = false; o.Yielded = true; GrantsYielded++; byYield = true; }
+                            if (o != h && o.Zone == PortalZone.Crossing && PortalAdmissionPolicy.YieldsGrant(o.Pending, o.ByYield, o.Distance, h.Distance, transfers))
+                            {
+                                o.Zone = PortalZone.Entry; o.Pending = false; o.Yielded = true; GrantsYielded++; byYield = true;
+                                h.TurnFrom = PortalAdmissionPolicy.TurnAfterYield(o.BotId, o.TurnFrom, h.BotId, out o.TurnFrom);   // RC173z rule 1: the turn goes with the grant
+                                TurnsCarried++;
+                                NoteTransfer(edgeId);
+                            }
                     h.Pending = true; h.ByYield = byYield;
                 }
                 h.Zone = PortalZone.Crossing; h.Along = 0f; h.LastReportAt = now;
@@ -329,7 +375,7 @@ namespace BotTraversal.CoreV2.Crowd
             foreach (Holder h in line)
                 if (h.BotId == botId && (h.Zone == PortalZone.Crossing || h.Zone == PortalZone.Exit)) FreedAt[edgeId] = clock;
             line.RemoveAll(h => h.BotId == botId);
-            if (line.Count == 0) Lines.Remove(edgeId);
+            if (line.Count == 0) { Lines.Remove(edgeId); Transfers.Remove(edgeId); }   // RC173z
         }
 
         /// <summary>Leave every line this bot is in (agent reset, bot gone).</summary>
@@ -345,6 +391,7 @@ namespace BotTraversal.CoreV2.Crowd
         internal static void Start(int edgeId, string botId)
         {
             if (!Lines.TryGetValue(edgeId, out var line)) return;
+            Transfers.Remove(edgeId);   // RC173z rule 2: a crossing began
             foreach (Holder h in line) if (h.BotId == botId) { h.Pending = false; h.Yielded = false; return; }
         }
 
@@ -436,6 +483,7 @@ namespace BotTraversal.CoreV2.Crowd
                 if (!QueueGrantPolicy.ReturnsGrant(h.Zone)) return false;
                 h.Zone = PortalZone.Entry; h.Pending = false; h.ByYield = false; h.Along = 0f;
                 GrantsReturned++;
+                NoteTransfer(edgeId);   // RC173z rule 2
                 return true;
             }
             return false;
@@ -477,7 +525,8 @@ namespace BotTraversal.CoreV2.Crowd
             var input = new PortalAdmissionPolicy.Input
             {
                 Class = c, AllowsFollowSpacing = followSpacing, Occupants = Scratch, RequesterId = botId,
-                RequestCrossing = crossing, BlockingBodyMetres = blocking, FollowAlongMetres = followAlong   // RC172c3
+                RequestCrossing = crossing, BlockingBodyMetres = blocking, FollowAlongMetres = followAlong,   // RC172c3
+                GrantTransfers = TransfersOf(edgeId)   // RC173z rule 2
             };
             return PortalAdmissionPolicy.Decide(input, out queueIndex);
         }
