@@ -127,6 +127,7 @@ namespace BotTraversal.CoreV2.Agent
 
         internal static double WarmMs = -1.0;
         internal static string WarmDetail;
+        internal static int WarmHeading = -1;   // RC174c: the heading a face was seen at (-1: none)
 
         /// <summary>
         /// RC174a (raid 20261121-201741: the raid's first rescue probe held its tick 16.4 ms, the later ones about 1 ms): one probe
@@ -142,9 +143,25 @@ namespace BotTraversal.CoreV2.Agent
                 if (p == null) WarmDetail = "noPlayer";
                 else
                 {
-                    ObstacleMeasure m = Measure(p.Position, p.MovementContext?.PlayerRealForward ?? p.LookDirection, RescueProbePolicy.MaxReach);
+                    // RC174c: turn until a face is seen, so the top, the landing and the edge are used once too
+                    Vector3 forward = p.MovementContext?.PlayerRealForward ?? p.LookDirection;
+                    ObstacleMeasure m = default(ObstacleMeasure);
+                    int heading = 0;
+                    for (; heading < RescueWarmPolicy.Headings; heading++)
+                    {
+                        m = Measure(p.Position, Quaternion.Euler(0f, RescueWarmPolicy.Yaw(heading), 0f) * forward, RescueProbePolicy.MaxReach);
+                        if (m.Hit) break;
+                    }
                     RescuePlan plan = Generalizer.Plan(in m, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
-                    WarmDetail = (plan.Ok ? plan.Strategy : plan.Refused) + "/" + ObstacleSignature.Of(in m);
+                    string built = "-";
+                    if (plan.Ok)
+                    {
+                        // the temporary edge and its trail points (never published, never kept)
+                        TraversalEdge e = RescueEdges.Build(in m, in plan, RescueEdges.IdBase, out string why);
+                        built = e == null ? "build:" + why : (EdgeValidator.PrepareTrail(e, null, out _, out _) ?? "prepared");
+                    }
+                    WarmHeading = m.Hit ? heading : -1;
+                    WarmDetail = (plan.Ok ? plan.Strategy : plan.Refused) + "/" + ObstacleSignature.Of(in m) + "/" + built;
                 }
             }
             catch (Exception e) { WarmDetail = "exception:" + e.GetType().Name; }
@@ -253,13 +270,18 @@ namespace BotTraversal.CoreV2.Agent
         {
             why = null;
             if (!rescuePlan.Ok) { why = "noRescueCandidate"; return false; }
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.before");   // RC174c: the first rescue's tick took 18.5 ms ("decide")
             TraversalEdge e = RescueEdges.Build(in rescueMeasure, in rescuePlan, RescueEdges.IdBase + ++AgentHost.RescueIds, out why);
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.build");
             if (e == null) { AgentHost.NoteRescueRefused("build:" + why); return false; }
             string prep = EdgeValidator.PrepareTrail(e, null, out bool entryOn, out bool exitOn);
             if (prep == "entryOffNavMesh" && BotMoverAdapter.TryPosition(Bot, out Vector3 bodyNow)) prep = EdgeValidator.PrepareTrail(e, bodyNow, out entryOn, out exitOn);
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.prepare");
             if (prep != null) { why = "prepare:" + prep; AgentHost.NoteRescueRefused(why); return false; }
             int from = EdgeId;
-            if (!SwitchToAlternate(e, "zeroShot:" + ticket.Step, now)) { why = "switchRefused"; return false; }
+            bool switched = SwitchToAlternate(e, "zeroShot:" + ticket.Step, now);
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.switch");
+            if (!switched) { why = "switchRefused"; return false; }
             rescueEdge = e;
             rescueInTicket = true; rescueCounted = false;
             rescueFrom = from; rescueStrategy = rescuePlan.Strategy;   // RC174b
@@ -272,9 +294,11 @@ namespace BotTraversal.CoreV2.Agent
                 staging = V(staging), settle = V(settle), planned = Planned,
                 vault = e.Vault != null ? new { strategy = e.Vault.Strategy, height = Math.Round(e.Vault.Height, 2), length = Math.Round(e.Vault.Length, 2), speed = Math.Round(e.Vault.DemonstratedSpeed, 2) } : null
             });
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.event");
             Vector3? runIn = edgeClass == EdgeClass.VaultClimb ? VaultRunInPoint() : null;
             EnterApproach(now, runIn, 0f);
             approachEndsAtVia = runIn.HasValue;
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.approach");   // RC174c
             return true;
         }
 

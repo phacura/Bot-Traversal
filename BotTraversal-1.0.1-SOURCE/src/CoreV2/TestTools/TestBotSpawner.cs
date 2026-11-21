@@ -68,6 +68,7 @@ namespace BotTraversal.CoreV2.TestTools
             internal Profile Profile;
             internal Task Load;
             internal float LoadStartedAt;
+            internal double ProfileMs;   // RC174c
         }
 
         /// <summary>A bot handed to BotSpawner whose spawn callback has not arrived yet.</summary>
@@ -134,11 +135,22 @@ namespace BotTraversal.CoreV2.TestTools
             }
         }
 
+        // RC174c: each stage's own time (raids 20261121-214917 / -224954: one 74.2 / 72.7 ms frame each was the spawner)
+        internal static double ProfileMsMax, SpawnMsMax;
+        internal static int StagesDeferred;
+        private static readonly double TicksToMs = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
+        internal static object StageSummary() => new { profileMsMax = Math.Round(ProfileMsMax, 2), spawnMsMax = Math.Round(SpawnMsMax, 2), deferred = StagesDeferred };
+
+        internal static void ResetStages() { ProfileMsMax = SpawnMsMax = 0.0; StagesDeferred = 0; }
+
         internal static void Tick(float now)
         {
+            int spawnedThisFrame = 0;   // RC174c: SpawnStagePolicy
             for (int i = Queue.Count - 1; i >= 0; i--)
             {
                 Pending p = Queue[i];
+                bool loadStartedThisFrame = false;
                 if (p.Load == null)
                 {
                     // stage 1: the profile from the server
@@ -150,13 +162,20 @@ namespace BotTraversal.CoreV2.TestTools
                     if (p.Task.IsFaulted || p.Task.IsCanceled) { Queue.RemoveAt(i); Fail(p, "serverError:" + (p.Task.Exception?.GetBaseException().Message ?? "cancelled")); continue; }
                     ProfileDescriptor[] descriptors = p.Task.Result;
                     if (descriptors == null || descriptors.Length == 0) { Queue.RemoveAt(i); Fail(p, "serverReturnedNoBot"); continue; }
+                    long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     try
                     {
                         p.Profile = new Profile(descriptors[0]);
                         p.Load = StartLoad(p.Profile);
                         p.LoadStartedAt = now;
+                        loadStartedThisFrame = true;
                     }
                     catch (Exception e) { Queue.RemoveAt(i); Fail(p, "profileException:" + e.GetType().Name + ":" + e.Message); continue; }
+                    finally
+                    {
+                        p.ProfileMs = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * TicksToMs;
+                        if (p.ProfileMs > ProfileMsMax) ProfileMsMax = p.ProfileMs;
+                    }
                 }
                 // stage 2: the bot's prefabs in the raid pools
                 if (!p.Load.IsCompleted)
@@ -164,10 +183,19 @@ namespace BotTraversal.CoreV2.TestTools
                     if (now - p.LoadStartedAt > LoadTimeoutSeconds) { Queue.RemoveAt(i); Fail(p, "bundleLoadTimeout"); }
                     continue;
                 }
+                if (!p.Load.IsFaulted && !p.Load.IsCanceled && !global::BotTraversal.CoreV2.Knowledge.SpawnStagePolicy.MaySpawn(loadStartedThisFrame, spawnedThisFrame)) { StagesDeferred++; continue; }   // RC174c: a later frame
                 Queue.RemoveAt(i);
                 if (p.Load.IsFaulted || p.Load.IsCanceled) { Fail(p, "bundleLoadFailed:" + (p.Load.Exception?.GetBaseException().Message ?? "cancelled")); continue; }
+                long s0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                spawnedThisFrame++;
                 try { BotsGlobalStaistics.UseProfile(p.Profile); Spawn(p, p.Profile); }
                 catch (Exception e) { Fail(p, "spawnException:" + e.GetType().Name + ":" + e.Message); }
+                double spawnMs = (System.Diagnostics.Stopwatch.GetTimestamp() - s0) * TicksToMs;
+                if (spawnMs > SpawnMsMax) SpawnMsMax = spawnMs;
+                Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn.cost", null, new
+                {
+                    role = p.Role.ToString(), source = p.Source, profileMs = Math.Round(p.ProfileMs, 2), spawnMs = Math.Round(spawnMs, 2)   // RC174c
+                });
             }
             // stage 3: the bot has to report back; a silent spawn is a failure the user must see
             for (int i = WaitingForCallback.Count - 1; i >= 0; i--)

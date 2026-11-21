@@ -45,6 +45,32 @@ namespace BotTraversal.CoreV2.Knowledge
     /// down-ray 5 cm past it went over a thin sheet to the ground behind); a top found below where a face ray hit is a miss, and
     /// the top is then where the rays rising up the face stop hitting it. No place, object or version is named.
     /// </summary>
+    /// <summary>
+    /// RC174c (raid 20261121-224954: the raid-start warm-up looked ahead of the player, saw no face, and the first rescue's tick
+    /// took 18.5 ms): the warm-up turns until a face is seen (8 headings), so the face, top, landing, plan, temporary edge and
+    /// its trail points all have their first use at the raid start.
+    /// </summary>
+    internal static class RescueWarmPolicy
+    {
+        internal const int Headings = 8;
+
+        /// <summary>The i-th heading's yaw from the player's forward, in degrees: 0, 45, ... 315.</summary>
+        internal static float Yaw(int i) => (((i % Headings) + Headings) % Headings) * (360f / Headings);
+    }
+
+    /// <summary>
+    /// RC174c (raids 20261121-214917 / -224954: one 74.2 / 72.7 ms frame each, the test tools' spawner): a test bot's profile
+    /// and the start of its load are one frame, its spawn a later one, and at most one bot is spawned in a frame.
+    /// </summary>
+    internal static class SpawnStagePolicy
+    {
+        internal const int SpawnsPerFrame = 1;
+
+        /// <summary>The spawn may run in this frame: the load ended in an earlier frame and no other bot spawned in this one.</summary>
+        internal static bool MaySpawn(bool loadStartedThisFrame, int spawnedThisFrame)
+            => !loadStartedThisFrame && spawnedThisFrame < SpawnsPerFrame;
+    }
+
     internal static class ObstacleTopPolicy
     {
         internal static readonly float[] FaceHeights = { 0.15f, 0.25f, 0.35f, 0.5f, 0.7f, 0.9f, 1.2f };

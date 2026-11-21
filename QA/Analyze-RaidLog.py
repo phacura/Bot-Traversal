@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc174c_section(events, w, out)  # RC174c: the warm-up's heading, the rescue start's parts, a test bot's stages
     rc174b_section(events, w, out)  # RC174b: a thin face's top, rescue memory, the final summary, test tools parts
     rc174a_section(events, w, out)  # RC174a: the rescue probe from the failed edge's entry, rescue first (F12 18), GC and host parts
     rc174_section(events, w, out)  # RC174: zero-shot rescue, templates, edge confidence, the NavMesh watch
@@ -2829,6 +2830,39 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc174c_section(events, w, out):
+    """RC174c (raid 20261121-224954): the warm-up turns until a face is seen and builds the temporary edge once; the rescue
+    start's parts are scheduler sections (the first rescue's 18.53 ms tick was all 'decide'); a test bot's profile and spawn
+    are in different frames, at most one spawn a frame, each stage timed (test.spawn.cost)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    c, warm, sched = {}, {}, {}
+    for e in summ:
+        pl = e.get('payload') or {}
+        if pl.get('rc174c'):
+            c = pl['rc174c']
+            warm = (pl.get('rc174a') or {}).get('warm') or warm
+            sched = pl.get('scheduler') or sched
+    costs = [e.get('payload') or {} for e in ev('test.spawn.cost')]
+    if not (c or costs):
+        return
+    w('')
+    w('## RC174c Warm-up heading, rescue start parts, test bot stages')
+    w('- Warm-up: %s ms, heading %s (0 = the player\'s forward, -1 = no face at 8 headings), %s'
+      % (warm.get('ms'), warm.get('heading'), warm.get('detail')))
+    sec = str(sched.get('maxSection') or '')
+    w('- Slowest Core v2 tick %s ms (%s %s): section %s %s ms%s'
+      % (sched.get('maxMs'), sched.get('maxState'), sched.get('maxEdge') or '', sec, sched.get('maxSectionMs'),
+         ' (a rescue start part)' if sec.startswith('rescue.') else ''))
+    st = c.get('spawnStages') or {}
+    w('- Test bot stages: profile max %s ms, spawn max %s ms, spawns moved to a later frame %s; spawns timed %d'
+      % (st.get('profileMsMax'), st.get('spawnMsMax'), st.get('deferred'), len(costs)))
+    for p in sorted(costs, key=lambda p: -((p.get('spawnMs') or 0) + (p.get('profileMs') or 0)))[:5]:
+        w('  - %s (%s): profile %s ms, spawn %s ms' % (p.get('role'), p.get('source'), p.get('profileMs'), p.get('spawnMs')))
+    out['rc174c'] = {'warmHeading': warm.get('heading'), 'warmDetail': warm.get('detail'), 'maxSection': sec, 'maxSectionMs': sched.get('maxSectionMs'),
+                     'spawnStages': st, 'spawnsTimed': len(costs)}
     w('')
 
 def rc174b_section(events, w, out):
