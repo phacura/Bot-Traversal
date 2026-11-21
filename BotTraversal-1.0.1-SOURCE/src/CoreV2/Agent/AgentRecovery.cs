@@ -71,8 +71,11 @@ namespace BotTraversal.CoreV2.Agent
             if (ticket.Valid && ticket.EdgeId == EdgeId) { StepOutcome(false, reason, now); return; }
             if (ticket.Valid) FinishTicket("superseded:" + reason, now);
             FailureLadder.Input pre = Preconditions(report, now);
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("arbiter.pre");   // RC175: raid 20261121-233414 - 8.7 ms "rescue.before"
             ticket = FailureArbiter.Report(Id, report, pre, Goal());
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("arbiter.report");
             LogDecision(RecoveryStep.None, false, reason, now);
+            global::BotTraversal.CoreV2.Host.AgentScheduler.Section("arbiter.event");
             ApplyStep(now);
         }
 

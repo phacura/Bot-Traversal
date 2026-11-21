@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc175_section(events, w, out)  # RC175: automatic discovery (experimental), spawns that never called back, the arbiter's parts
     rc174c_section(events, w, out)  # RC174c: the warm-up's heading, the rescue start's parts, a test bot's stages
     rc174b_section(events, w, out)  # RC174b: a thin face's top, rescue memory, the final summary, test tools parts
     rc174a_section(events, w, out)  # RC174a: the rescue probe from the failed edge's entry, rescue first (F12 18), GC and host parts
@@ -436,6 +437,7 @@ def analyze(parts, source):
     out['legacyCounters'] = {'wtConstrained': len(wt), 'wtConstrainedZero': zero_wt,
                              'nativeInputNotPublished': sum(nip.values()), 'portalWaiting': dict(portal),
                              'completedFollowYielded': yielded, 'writerRejected': sum(rejected.values())}
+    matrix_section(events, w, out, t0, t1)  # RC175: this raid as one cell of the acceptance matrix (QA/Build-AcceptanceMatrix.py)
     w('')
     w('## Event volume (top 20)')
     for name, n in by_type.most_common(20):
@@ -2831,6 +2833,138 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc175_section(events, w, out):
+    """RC175: automatic discovery (F12 test tools 19, experimental) - hypotheses near the player, never published or walked;
+    a test bot spawn that never called back says where it stopped (raid 20261121-201741: 4 boss / lead roles); the
+    arbiter's parts of a failure tick (raid 20261121-233414: 8.7 ms 'rescue.before')."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    x = {}
+    for e in summ:
+        pl = e.get('payload') or {}
+        if pl.get('rc175'):
+            x = pl['rc175']
+    hyps = [e.get('payload') or {} for e in ev('v2.discovery')]
+    timeouts = [e.get('payload') or {} for e in ev('test.spawn') if (e.get('payload') or {}).get('error') == 'spawnCallbackTimeout']
+    if not (x or hyps or timeouts):
+        return
+    w('')
+    w('## RC175 Automatic discovery, spawns that never called back')
+    d = x.get('discovery') or {}
+    if d:
+        w('- Discovery on %s: probes %s, faces %s, plans %s, hypotheses %s (events %d), saving a way %s, slowest probe %s ms'
+          % (d.get('on'), d.get('probes'), d.get('hits'), d.get('plans'), d.get('hypotheses'), len(hyps), d.get('shortcuts'), d.get('maxMs')))
+    ref = d.get('refused') or {}
+    if ref:
+        w('  - not kept: ' + ', '.join('%s %d' % kv for kv in sorted(ref.items(), key=lambda kv: -kv[1])))
+    for h in hyps[:12]:
+        pl = h.get('plain') or {}
+        w('  - #%s %s %s m (%s, score %s): plain way %s %s m vs %s m straight%s'
+          % (h.get('id'), h.get('strategy'), h.get('height'), h.get('template'), h.get('score'), 'complete' if pl.get('complete') else 'none',
+             pl.get('length'), pl.get('straight'), ' - saves a way' if h.get('savesWay') else ''))
+    by = collections.Counter(h.get('strategy') for h in hyps)
+    if by:
+        w('  - by action: ' + ', '.join('%s %d' % kv for kv in by.most_common()))
+    if timeouts:
+        w('- Spawns that never called back %d:' % len(timeouts))
+        for t in timeouts[:8]:
+            st = t.get('stopped') or {}
+            w('  - %s (%s): activation %s, in the world %s, BotOwner %s, state %s'
+              % (t.get('role'), t.get('source'), st.get('activateTask', 'n/a'), st.get('playerFound'), st.get('botOwner'), st.get('botState')))
+    st = x.get('spawnTimeouts') or {}
+    if st:
+        w('  - by where they stopped: ' + ', '.join('%s %d' % kv for kv in sorted(st.items())))
+    out['rc175'] = {'discovery': d, 'hypotheses': len(hyps), 'byAction': dict(by), 'savesWay': sum(1 for h in hyps if h.get('savesWay')),
+                    'spawnTimeouts': len(timeouts), 'spawnTimeoutStates': st}
+    w('')
+
+
+MATRIX_TARGETS = [
+    # key, label, target text, pass(value)
+    ('attemptFailurePct', 'attempt failure', '<= 2 %', lambda v: v <= 2.0),
+    ('noAttemptPer10Min', 'no-attempt failures / 10 min', '<= 1', lambda v: v <= 1.0),
+    ('teleportsPer4BotsPer10Min', 'automatic teleports / 4 bots / 10 min', '<= 1', lambda v: v <= 1.0),
+    ('stuckOver8s', 'stuck or wrong way > 8 s', '0', lambda v: v == 0),
+    ('stillWhilePlayerMovesPct', 'still while the player moves (worst bot)', '<= 3 %', lambda v: v <= 3.0),
+    ('rejoinP90', 'action end -> moving again p90', '<= 0.3 s', lambda v: v <= 0.3),
+    ('waitP90', 'line wait p90', '<= 3 s', lambda v: v <= 3.0),
+    ('brakePct', 'hand-over brakes', '<= 5 %', lambda v: v <= 5.0),
+    ('frameMeanMs', 'BT main thread per frame (mean of 5 s averages)', '<= 1 ms', lambda v: v <= 1.0),
+]
+
+
+def matrix_section(events, w, out, t0, t1):
+    """RC175: the handoff document's 1.2 targets for this raid, and the matrix dimensions it covers (map, followers,
+    PassThrough, zombie mode, Fika host, the test bots' sources). QA/Build-AcceptanceMatrix.py joins the reports."""
+    header = out.get('header') or {}
+    minutes = max(0.0, (t1 - t0) / 60.0)
+    opts = header.get('options') or {}
+    kpi = out.get('followKpi') or {}
+    followers = len(kpi)
+    by_class = (out.get('rc169') or {}).get('byClass') or {}
+    total = sum(sum(v.values()) for v in by_class.values()) if by_class else 0
+    natural = collections.Counter()
+    for e in events:
+        if e.get('eventType') == 'v2.agent.failure':
+            p = e.get('payload') or {}
+            if not str(p.get('reason') or '').startswith('forced:'):
+                natural[p.get('failure') or '?'] += 1
+    agents = out.get('agents') or {}
+    teleports = ((out.get('rc173v') or {}).get('watchdogTeleports') or 0) + ((out.get('rc172c4') or {}).get('teleports') or 0)
+    v = {}
+    if total:
+        v['attemptFailurePct'] = round(100.0 * natural.get('Attempted', 0) / total, 2)
+    if minutes > 0:
+        v['noAttemptPer10Min'] = round(natural.get('NoAttempt', 0) * 10.0 / minutes, 2)
+        v['teleportsPer4BotsPer10Min'] = round(teleports * 10.0 / minutes * 4.0 / max(1, followers), 2)
+    if 'stuckOver8s' in out:
+        v['stuckOver8s'] = (out.get('stuckOver8s') or {}).get('count', 0)
+    if kpi:
+        v['stillWhilePlayerMovesPct'] = max((b.get('playerMovingBotStillPercent') or 0) for b in kpi.values())
+    if agents.get('rejoinP90') is not None:
+        v['rejoinP90'] = agents['rejoinP90']
+    if (out.get('rc169') or {}).get('waitP90') is not None:
+        v['waitP90'] = out['rc169']['waitP90']
+    if agents.get('crossed'):
+        v['brakePct'] = round(100.0 * (agents.get('brakes') or 0) / agents['crossed'], 2)
+    if (out.get('perf') or {}).get('meanAvgMs') is not None:
+        v['frameMeanMs'] = round(out['perf']['meanAvgMs'], 3)
+    targets, failing = {}, []
+    for key, label, text, ok in MATRIX_TARGETS:
+        if key in v:
+            passed = bool(ok(v[key]))
+            targets[key] = {'value': v[key], 'target': text, 'pass': passed}
+            if not passed:
+                failing.append(key)
+    roles = collections.Counter()
+    for e in events:
+        if e.get('eventType') == 'test.spawn' and (e.get('payload') or {}).get('ok'):
+            roles[str((e.get('payload') or {}).get('role'))] += 1
+    modes = collections.Counter(str((e.get('payload') or {}).get('mode')) for e in events if e.get('eventType') == 'test.target')
+    fika = header.get('fika') or {}
+    abps = header.get('abps') or {}
+    cell = {
+        'map': header.get('map'), 'version': (header.get('botTraversal') or {}).get('marker'), 'minutes': round(minutes, 1),
+        'followers': followers, 'passThrough': opts.get('passThrough'), 'zombie': abps.get('zombieSurvival'),
+        'fikaHost': bool(fika.get('installed')) and bool(fika.get('isServer')), 'roles': dict(roles), 'targetModes': dict(modes),
+        'playerTeleports': (out.get('rc173h') or {}).get('teleports', 0), 'fights': sum(((out.get('rc172b2') or {}).get('fights') or {}).values()),
+        'naturalFailures': dict(natural), 'crossings': total, 'automaticTeleports': teleports
+    }
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing}
+    w('')
+    w('## RC175 Acceptance matrix cell (handoff 1.2)')
+    w('- %s, %s, %.1f min, %d followers, PassThrough %s, zombie mode %s, Fika host %s; test bots %s; targets %s'
+      % (cell['map'], cell['version'], minutes, followers, cell['passThrough'], cell['zombie'], cell['fikaHost'],
+         dict(roles) or '-', dict(modes) or '-'))
+    w('| target | value | goal | |')
+    w('|---|---:|---|---|')
+    for key, label, text, ok in MATRIX_TARGETS:
+        t = targets.get(key)
+        w('| %s | %s | %s | %s |' % (label, t['value'] if t else 'n/a', text, ('OK' if t['pass'] else 'NOT MET') if t else '-'))
+    w('- Natural failures (not forced): %s over %d crossings; automatic teleports %d; player teleports (PIT F4) %s'
+      % (dict(natural) or 'none', total, teleports, cell['playerTeleports']))
+
 
 def rc174c_section(events, w, out):
     """RC174c (raid 20261121-224954): the warm-up turns until a face is seen and builds the temporary edge once; the rescue

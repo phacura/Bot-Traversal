@@ -27,7 +27,9 @@ namespace BotTraversal.CoreV2.Diagnostics
 
         private void OnGUI()
         {
-            if (!Enabled || Followers.Count == 0) return;
+            // RC175: the discovery hypotheses are drawn without followers too
+            bool hypotheses = global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.On && global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Hypotheses.Count > 0;
+            if (!Enabled || (Followers.Count == 0 && !hypotheses)) return;
             Camera camera = Camera.main;
             if (camera == null) return;
             if (labelStyle == null)
@@ -52,6 +54,14 @@ namespace BotTraversal.CoreV2.Diagnostics
                     DrawLabel(camera, scale, view.StepEntry, "> entry " + view.EdgeId, markerStyle, 110f, Color.yellow);
                     DrawLabel(camera, scale, view.StepExit, "< exit " + view.EdgeId, markerStyle, 110f, Color.green);
                 }
+            }
+            if (!hypotheses) return;
+            Vector3 eye = camera.transform.position;
+            foreach (var h in global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Hypotheses)
+            {
+                if ((h.Face - eye).sqrMagnitude > 40f * 40f) continue;
+                DrawLabel(camera, scale, h.Face + Vector3.up * 0.3f, "? " + h.Strategy + " " + h.Height.ToString("0.00") + " m" + (h.SavesWay ? " (shortcut)" : ""),
+                    markerStyle, 170f, new Color(1f, 0.4f, 1f));
             }
         }
 

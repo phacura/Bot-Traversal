@@ -630,6 +630,7 @@ namespace BotTraversal.CoreV2.Agent
             RescueProbes = RescuePlanned = RescueStarted = RescueCrossed = RescuePartial = RescueFailed = RescueThenTeleported = RescueCandidateNotes = 0; RescueRefusals.Clear();   // RC174 (RescueIds runs on)
             RescueFailures.Clear(); RescueRepeatsRefused = 0; ObstacleProbe.TopFromFace = 0;   // RC174b
             global::BotTraversal.CoreV2.TestTools.TestBotSpawner.ResetStages();   // RC174c
+            global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Reset();   // RC175
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -704,6 +705,7 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc175 = new { discovery = global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Summary(), spawnTimeouts = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.TimeoutSummary() },   // RC175
                 rc174c = new { spawnStages = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.StageSummary() },   // RC174c
                 rc174b = new { final = finalSummary, topFromFace = ObstacleProbe.TopFromFace, repeatsRefused = RescueRepeatsRefused, failedPlans = RescueFailures.Count },   // RC174b
                 rc174a = new

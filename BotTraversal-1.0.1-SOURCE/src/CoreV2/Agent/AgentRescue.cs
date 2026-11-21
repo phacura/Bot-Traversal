@@ -145,14 +145,23 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     // RC174c: turn until a face is seen, so the top, the landing and the edge are used once too
                     Vector3 forward = p.MovementContext?.PlayerRealForward ?? p.LookDirection;
-                    ObstacleMeasure m = default(ObstacleMeasure);
-                    int heading = 0;
-                    for (; heading < RescueWarmPolicy.Headings; heading++)
+                    ObstacleMeasure m = default(ObstacleMeasure), first = default(ObstacleMeasure), last = default(ObstacleMeasure);
+                    RescuePlan plan = default(RescuePlan);
+                    int heading = -1, firstHeading = -1;
+                    // RC175: on until a face has a plan (raid 20261121-233414: the first face was too high, nothing built)
+                    for (int h = 0; h < RescueWarmPolicy.Headings && heading < 0; h++)
                     {
-                        m = Measure(p.Position, Quaternion.Euler(0f, RescueWarmPolicy.Yaw(heading), 0f) * forward, RescueProbePolicy.MaxReach);
-                        if (m.Hit) break;
+                        last = Measure(p.Position, Quaternion.Euler(0f, RescueWarmPolicy.Yaw(h), 0f) * forward, RescueProbePolicy.MaxReach);
+                        if (!last.Hit) continue;
+                        RescuePlan tried = Generalizer.Plan(in last, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
+                        if (firstHeading < 0) { first = last; firstHeading = h; }
+                        if (RescueWarmPolicy.Done(last.Hit, tried.Ok)) { m = last; plan = tried; heading = h; }
                     }
-                    RescuePlan plan = Generalizer.Plan(in m, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
+                    if (heading < 0)
+                    {
+                        m = firstHeading >= 0 ? first : last; heading = firstHeading;
+                        plan = Generalizer.Plan(in m, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
+                    }
                     string built = "-";
                     if (plan.Ok)
                     {

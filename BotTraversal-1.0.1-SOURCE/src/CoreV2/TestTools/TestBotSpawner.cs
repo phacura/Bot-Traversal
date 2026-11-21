@@ -78,6 +78,39 @@ namespace BotTraversal.CoreV2.TestTools
             internal Vector3 Point;
             internal float CalledAt;
             internal int CorePointId = -1;
+            internal Task Activate;   // RC175: where a spawn that never called back stopped
+        }
+
+        // RC175 (raid 20261121-201741: bossTagilla, bossPartisan, bossKnight and blackDivLead never called back)
+        private static readonly Dictionary<string, int> TimeoutStates = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        internal static object TimeoutSummary() => new Dictionary<string, int>(TimeoutStates);
+
+        /// <summary>The spawn that never called back: the activation task, and the bot if it is in the world (its state).</summary>
+        private static object TimeoutTrace(Awaiting a)
+        {
+            Task t = a.Activate;
+            string task = t == null ? "none" : t.IsFaulted ? "faulted:" + (t.Exception?.GetBaseException().Message ?? "?") : t.IsCanceled ? "canceled" : t.IsCompleted ? "completed" : "running";
+            Player player = null;
+            try
+            {
+                var players = Singleton<GameWorld>.Instance?.AllAlivePlayersList;
+                if (players != null)
+                    foreach (Player x in players)
+                        if (x != null && x.ProfileId == a.ProfileId) { player = x; break; }
+            }
+            catch { }
+            BotOwner owner = null;
+            string state = null;
+            try { owner = player?.AIData?.BotOwner; state = owner != null ? owner.BotState.ToString() : null; } catch { }
+            string key = (t == null ? "none" : t.IsFaulted ? "faulted" : t.IsCompleted ? "completed" : "running") + "/" + (player == null ? "noPlayer" : owner == null ? "noBotOwner" : state);
+            TimeoutStates.TryGetValue(key, out int n);
+            TimeoutStates[key] = n + 1;
+            return new
+            {
+                activateTask = task, playerFound = player != null, botOwner = owner != null, botState = state, key,
+                position = player == null ? null : new[] { Math.Round(player.Position.x, 2), Math.Round(player.Position.y, 2), Math.Round(player.Position.z, 2) }
+            };
         }
 
         private const float LoadTimeoutSeconds = 90f, CallbackTimeoutSeconds = 25f;
@@ -90,7 +123,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static bool Busy => Queue.Count > 0 || WaitingForCallback.Count > 0;
 
-        internal static void Reset() { Queue.Clear(); WaitingForCallback.Clear(); Spawned = 0; Failed = 0; }
+        internal static void Reset() { Queue.Clear(); WaitingForCallback.Clear(); Spawned = 0; Failed = 0; TimeoutStates.Clear(); }
 
         /// <summary>
         /// What the game does before it creates a bot (BotProfileClient.CreateProfile): load the bundles of every
@@ -208,7 +241,8 @@ namespace BotTraversal.CoreV2.TestTools
                 Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn", null, new
                 {
                     ok = false, role = a.Role, source = a.Source, error = "spawnCallbackTimeout", profileId = a.ProfileId,
-                    point = new { x = Math.Round(a.Point.x, 2), y = Math.Round(a.Point.y, 2), z = Math.Round(a.Point.z, 2) }
+                    point = new { x = Math.Round(a.Point.x, 2), y = Math.Round(a.Point.y, 2), z = Math.Round(a.Point.z, 2) },
+                    stopped = TimeoutTrace(a)   // RC175
                 });
                 TestToolsHost.Notify("Test bot never finished spawning: " + a.Role + " (see test.spawn spawnCallbackTimeout)", true);
             }
@@ -271,7 +305,7 @@ namespace BotTraversal.CoreV2.TestTools
                 catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn callback: " + e.Message); }
             };
             waiting.CorePointId = ResolveCorePoint(point);
-            if (!ProfileSpawn(spawner, profile, data, zone, point, waiting.CorePointId, userCallback, out string startError))
+            if (!ProfileSpawn(spawner, profile, data, zone, point, waiting.CorePointId, userCallback, out string startError, out waiting.Activate))
             {
                 WaitingForCallback.Remove(waiting);
                 Fail(p, startError);
@@ -302,9 +336,10 @@ namespace BotTraversal.CoreV2.TestTools
 
         /// <summary>IBotCreator.ActivateBot(profile, position, zone, ...) plus BotSpawner.ActivateBotCallback.</summary>
         private static bool ProfileSpawn(BotSpawner spawner, Profile profile, BotCreationData data, BotZone zone, Vector3 point,
-            int corePointId, Action<BotOwner> userCallback, out string error)
+            int corePointId, Action<BotOwner> userCallback, out string error, out Task activate)
         {
             error = null;
+            activate = null;
             try
             {
                 IBotCreator creator = spawner._botCreator;
@@ -317,6 +352,7 @@ namespace BotTraversal.CoreV2.TestTools
                     bot => spawner.ActivateBotCallback(bot, data, userCallback, false, stopWatch), CancellationToken.None);
                 task.ContinueWith(t => Core.Logger.Instance?.LogWarning("[BT][TestTools] ActivateBot faulted: " + t.Exception?.GetBaseException().Message),
                     TaskContinuationOptions.OnlyOnFaulted);
+                activate = task;   // RC175
                 return true;
             }
             catch (Exception e) { error = "activateException:" + e.GetType().Name + ":" + e.Message; return false; }

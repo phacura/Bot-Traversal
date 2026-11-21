@@ -57,7 +57,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC174c-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC175-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -185,6 +185,8 @@ namespace BotTraversal
                 F12("RC171h: test bots crouch-walk every Walk link (the posture gait of the crouch passages: crouch before the lane, wait at most 1.5 s for the body to go down, at most 0.8 speed, no sprint, stand again past the exit). Off: only the learned crouch passages are walked crouched.", "17 Crouch-Walk Walk Links", -17));
             t.ForceFailureRescueFirst = Config.Bind(section, "18 強制失敗後直接自救", false,
                 F12("RC174a: a forced failure (12 / 13) of a test bot goes to the zero-shot rescue first - ZeroShotRescue when the crossing was attempted and the body is still on the entry side, RescueSearch when there was no attempt - instead of the retry steps. For the RC174 acceptance (20+ rescues, v2.rescue). Off: the normal failure ladder.", "18 Forced Failure Rescue First", -18));
+            t.Discovery = Config.Bind(section, "19 自動發現（實驗）", false,
+                F12("RC175 (experimental): looks around you for obstacles that a strong learned template would vault or climb (one probe every 0.5 s, 8 directions, 1 m and 3.5 m out) and keeps them as hypotheses for this raid: written as v2.discovery, counted in the summary, drawn by the debug overlay (05) as '? Vault 0.65 m'. Nothing is published, saved or walked. Needs 01.", "19 Automatic Discovery (Experimental)", -19));
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)

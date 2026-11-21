@@ -56,12 +56,56 @@ namespace BotTraversal.CoreV2.Knowledge
 
         /// <summary>The i-th heading's yaw from the player's forward, in degrees: 0, 45, ... 315.</summary>
         internal static float Yaw(int i) => (((i % Headings) + Headings) % Headings) * (360f / Headings);
+
+        /// <summary>RC175 (raid 20261121-233414: the first face was too high, nothing was built): turn on until a face has a plan.</summary>
+        internal static bool Done(bool hit, bool planOk) => hit && planOk;
     }
 
     /// <summary>
     /// RC174c (raids 20261121-214917 / -224954: one 74.2 / 72.7 ms frame each, the test tools' spawner): a test bot's profile
     /// and the start of its load are one frame, its spawn a later one, and at most one bot is spawned in a frame.
     /// </summary>
+    /// <summary>
+    /// RC175 (roadmap: automatic discovery, experimental; F12 test tools "19", off by default). One probe every 0.5 s from a
+    /// NavMesh point around the player - 8 headings, 1 m then 3.5 m out - measured and planned as a rescue is. Kept as a
+    /// hypothesis: a Vault or Climb plan of a strong template (similarity 0.8+, estimate 0.9+), 2 m+ from a known link's ends
+    /// and from another hypothesis, one per 2 m cell, 64 per raid. It saves a way when the plain NavMesh has no path between
+    /// its ends, or one at least twice and 5 m longer than straight. A hypothesis is never published, saved or walked.
+    /// </summary>
+    internal static class DiscoveryPolicy
+    {
+        internal const float IntervalSeconds = 0.5f;
+        internal const int Headings = 8;
+        internal static readonly float[] Rings = { 1f, 3.5f };
+        internal const float CellMetres = 2f, NearKnownMetres = 2f;
+        internal const int MaxHypotheses = 64;
+        internal const float MinSimilarity = 0.8f, MinEstimate = 0.9f;
+        internal const float ShortcutRatio = 2f, ShortcutMinSavedMetres = 5f;
+
+        internal static int Heading(int probe) => ((probe % Headings) + Headings) % Headings;
+
+        /// <summary>The ring of the probe: all 8 headings at 1 m, then all 8 at 3.5 m.</summary>
+        internal static float Ring(int probe) => Rings[((Math.Max(0, probe) / Headings) % Rings.Length)];
+
+        internal static long Cell(float x, float z)
+            => ((long)(int)Math.Floor(x / CellMetres) << 32) | (uint)(int)Math.Floor(z / CellMetres);
+
+        /// <summary>Why the probe is not kept (null: a hypothesis).</summary>
+        internal static string Judge(bool planOk, string strategy, float similarity, float estimate, bool nearKnown, bool cellSeen, int count)
+        {
+            if (!planOk) return "notPlanned";
+            if (strategy != "Vault" && strategy != "Climb") return "notAnObstacle";
+            if (similarity < MinSimilarity || estimate < MinEstimate) return "weakTemplate";
+            if (nearKnown) return "nearKnownLink";
+            if (cellSeen) return "cellSeen";
+            if (count >= MaxHypotheses) return "full";
+            return null;
+        }
+
+        internal static bool SavesWay(bool plainComplete, float plainLength, float straight)
+            => !plainComplete || (plainLength >= straight * ShortcutRatio && plainLength - straight >= ShortcutMinSavedMetres);
+    }
+
     internal static class SpawnStagePolicy
     {
         internal const int SpawnsPerFrame = 1;

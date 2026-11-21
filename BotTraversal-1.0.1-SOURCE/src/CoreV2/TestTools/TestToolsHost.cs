@@ -29,6 +29,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal ConfigEntry<string> SweepEdges;                    // RC169h
         internal ConfigEntry<bool> CrouchWalk;                      // RC171h
         internal ConfigEntry<bool> ForceFailureRescueFirst;         // RC174a
+        internal ConfigEntry<bool> Discovery;                       // RC175
     }
 
     /// <summary>
@@ -43,6 +44,9 @@ namespace BotTraversal.CoreV2.TestTools
 
         /// <summary>RC174a: F12 test tools "18" - a forced failure goes to the zero-shot rescue first.</summary>
         internal static bool RescueFirstOn => Options?.ForceFailureRescueFirst != null && Options.ForceFailureRescueFirst.Value;
+
+        /// <summary>RC175: F12 test tools "19" - automatic discovery (experimental), with "01" on.</summary>
+        internal static bool DiscoveryOn => Options?.Discovery != null && Options.Discovery.Value && Options.Enabled != null && Options.Enabled.Value;
         private static bool hostChecked, isHost;
         private static float nextHostCheck;
         private static bool clientNoticeShown;
@@ -152,6 +156,8 @@ namespace BotTraversal.CoreV2.TestTools
                 global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.targets", ref hostAt);
                 TestBotHostility.Sweep(world, now);   // RC168b: PIT writes enemy records around AddEnemy
                 global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.hostility", ref hostAt);
+                DiscoveryScanner.Tick(world?.MainPlayer, now);   // RC175: automatic discovery (experimental)
+                global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.discovery", ref hostAt);
             }
             catch (Exception e) { Core.Logger.Instance?.LogError("[BT][TestTools] tick: " + e); }
         }
