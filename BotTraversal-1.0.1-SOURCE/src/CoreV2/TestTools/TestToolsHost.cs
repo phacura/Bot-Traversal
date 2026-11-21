@@ -114,7 +114,7 @@ namespace BotTraversal.CoreV2.TestTools
             clientNoticeShown = false;
         }
 
-        internal static void Tick(GameWorld world)
+        internal static void Tick(GameWorld world, ref long hostAt)
         {
             if (Options == null) return;
             bool enabled = Options.Enabled.Value;
@@ -142,10 +142,16 @@ namespace BotTraversal.CoreV2.TestTools
                 if (Options.LinkKey != null && Options.LinkKey.Value.IsDown()) OnLinkKey(world);
                 if (Options.ForceFailureKey != null && Options.ForceFailureKey.Value.IsDown()) OnForceFailureKey();
                 if (Options.SweepKey != null && Options.SweepKey.Value.IsDown()) OnSweepKey();
+                // RC174b: the test tools' own parts (raid 20261121-214917: one 74.2 ms frame was "testTools" - spawn, sweep or a key)
+                global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.keys", ref hostAt);
                 TestLinkSweep.Tick(now);   // RC169h
+                global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.sweep", ref hostAt);
                 TestBotSpawner.Tick(Time.unscaledTime);
+                global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.spawner", ref hostAt);
                 TestBotTargets.Tick(now);
+                global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.targets", ref hostAt);
                 TestBotHostility.Sweep(world, now);   // RC168b: PIT writes enemy records around AddEnemy
+                global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.hostility", ref hostAt);
             }
             catch (Exception e) { Core.Logger.Instance?.LogError("[BT][TestTools] tick: " + e); }
         }

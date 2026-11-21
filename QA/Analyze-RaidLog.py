@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc174b_section(events, w, out)  # RC174b: a thin face's top, rescue memory, the final summary, test tools parts
     rc174a_section(events, w, out)  # RC174a: the rescue probe from the failed edge's entry, rescue first (F12 18), GC and host parts
     rc174_section(events, w, out)  # RC174: zero-shot rescue, templates, edge confidence, the NavMesh watch
     rc173z1_section(events, w, out)  # RC173z1: store files on a worker thread, the first crossing result named, the JIT warm-up
@@ -2830,6 +2831,57 @@ def rc173f_section(events, w, out):
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
 
+def rc174b_section(events, w, out):
+    """RC174b (raid 20261121-214917): a thin face's top from the rising rays (Vault #133 / #278 were walked as a step below the
+    entry), 21 face rays (#146 had no face), a plan that failed twice on a link not offered again there, one more summary when
+    the diagnostics file closes, the test tools' own parts in the perf log."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    b = {}
+    final = None
+    for e in summ:
+        x = (e.get('payload') or {}).get('rc174b')
+        if x:
+            b = x
+            if x.get('final'):
+                final = e
+    rescue = [e.get('payload') or {} for e in ev('v2.rescue')]
+    plans = [p for p in rescue if p.get('phase') == 'plan']
+    results = [p for p in rescue if p.get('phase') == 'result']
+    if not (b or any('refusesNext' in p for p in results)):
+        return
+    w('')
+    w('## RC174b Thin faces, rescue memory, the final summary, test tools parts')
+    thin = [p for p in plans if (p.get('measure') or {}).get('detail') == 'topFromFace']
+    w('- Tops from the rising rays (a thin face) %s (plans %d); plans with no face %d of %d'
+      % (b.get('topFromFace'), len(thin), sum(1 for p in plans if not (p.get('measure') or {}).get('hit')), len(plans)))
+    for p in thin[:8]:
+        m = p.get('measure') or {}
+        w('  - #%s %s: %s %s, face %s m, top %s m, landing %s' % (p.get('edgeId'), p.get('kind'), 'plan' if p.get('ok') else 'refused:' + str(p.get('refused')),
+                                                                  p.get('strategy'), m.get('face'), m.get('height'), m.get('landingDy')))
+    rep_ = sum(1 for p in plans if p.get('refused') == 'failedBefore')
+    w('- Plans not offered again (failed twice on the link) %s (events %d); failed plans remembered %s' % (b.get('repeatsRefused'), rep_, b.get('failedPlans')))
+    by = {}
+    for p in results:
+        k = '#%s %s' % (p.get('from'), p.get('strategy'))
+        d = by.setdefault(k, {'crossed': 0, 'partial': 0, 'failed': 0})
+        o = p.get('outcome') or 'failed'
+        d[o if o in d else 'failed'] += 1
+    if by:
+        w('- Rescues by failed link / action: ' + ', '.join('%s %d/%d/%d' % (k, v['crossed'], v['partial'], v['failed']) for k, v in sorted(by.items())) + ' (crossed / partial / failed)')
+    w('- Final summary at the file close: %s' % ('yes (%.1f s)' % (final.get('raidTime') or 0) if final else 'no'))
+    parts = {}
+    for e in ev('perf.frame'):
+        pl = e.get('payload') or {}
+        for name, ms in (((pl.get('hostsTop') or {}).get('part'), (pl.get('hostsTop') or {}).get('ms')), ((pl.get('worst') or {}).get('hostPart'), (pl.get('worst') or {}).get('hostPartMs'))):
+            if name and str(name).startswith('testTools'):
+                parts[name] = max(parts.get(name, 0), ms or 0)
+    if parts:
+        w('- Test tools parts, slowest: ' + ', '.join('%s %.2f ms' % kv for kv in sorted(parts.items(), key=lambda kv: -kv[1])))
+    out['rc174b'] = {'topFromFace': b.get('topFromFace'), 'thinPlans': len(thin), 'repeatsRefused': b.get('repeatsRefused', rep_), 'final': final is not None,
+                     'byLink': by, 'testToolsParts': parts}
+    w('')
+
 def rc174a_section(events, w, out):
     """RC174a (raid 20261121-201741: 15 rescue plans, 0 rescues): the failed edge's obstacle is measured from the edge's own
     entry along it (2 - 4 m), no face is no rescue, F12 test tools 18 sends a test bot's forced failure to the rescue first;
@@ -2873,7 +2925,9 @@ def rc174a_section(events, w, out):
     for ms, t, pl in reversed(slow):
         wo = pl.get('worst') or {}
         ht = pl.get('hostsTop') or {}
-        w('  - worst %.1f ms (window to %.1f s): gc %s, largest %s %.1f ms, host part %s %s ms, unmeasured %.1f ms; window hosts top %s %s ms'
+        if wo.get('ago') is not None:
+            t = t - (wo.get('ago') or 0)   # RC174b: the frame's own time
+        w('  - worst %.1f ms (at / window to %.1f s): gc %s, largest %s %.1f ms, host part %s %s ms, unmeasured %.1f ms; window hosts top %s %s ms'
           % (ms, t, wo.get('gc'), wo.get('top'), wo.get('topMs') or 0, wo.get('hostPart'), wo.get('hostPartMs'), wo.get('unmeasuredMs') or 0, ht.get('part'), ht.get('ms')))
     tops = {}
     for _, pl in perf:
@@ -2910,8 +2964,13 @@ def rc174_section(events, w, out):
         return
     w('')
     w('## RC174 Zero-shot rescue, templates, edge confidence, the NavMesh watch')
-    rs = r174.get('rescue') or {}
+    rs = dict(r174.get('rescue') or {})
     crossed = sum(1 for p in results if p.get('outcome') == 'crossed')
+    # RC174b: a summary written before the raid end counts fewer than the events (raid 20261121-214917: 18 vs 21)
+    for k, n in (('started', len(starts)), ('crossed', crossed), ('failed', sum(1 for p in results if p.get('outcome') == 'failed')),
+                 ('partial', sum(1 for p in results if p.get('outcome') == 'partial'))):
+        if rs and (rs.get(k) or 0) < n:
+            rs[k] = n
     forced = sum(1 for p in plans if str(p.get('detail') or '').startswith('forced:'))
     w('- Rescue: probes %s, planned %s, started %s, crossed %s, partial %s, failed %s, teleported after a rescue %s, candidate notes %s (forced-failure plans %d)'
       % (rs.get('probes', len(plans)), rs.get('planned', sum(1 for p in plans if p.get('ok'))), rs.get('started', len(starts)), rs.get('crossed', crossed),

@@ -31,6 +31,7 @@ namespace BotTraversal.CoreV2.Diagnostics
         // ran inside the frame, and which host call held the hosts' time
         private static int gcAtFrameStart, gcFrames;
         private static bool worstGc;
+        private static float worstAt;   // RC174b: when the worst frame was
         private static string hostPart, worstHostPart, windowHostPart;
         private static double hostPartMs, worstHostPartMs, windowHostPartMs;
         private static readonly long[] subTicks = new long[Names.Length];
@@ -81,6 +82,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             {
                 worstMs = total; Array.Copy(subTicks, worstTicks, subTicks.Length);   // RC173x rule 3
                 worstGc = gc; worstHostPart = hostPart; worstHostPartMs = hostPartMs;   // RC174a
+                worstAt = Time.time;   // RC174b
             }
             for (int i = 0; i < Names.Length; i++)
             {
@@ -143,7 +145,8 @@ namespace BotTraversal.CoreV2.Diagnostics
                 if (ms > topMs) { topMs = ms; top = Names[i]; }
             }
             return new { ms = Math.Round(worstMs, 3), top, topMs = Math.Round(topMs, 3), unmeasuredMs = Math.Round(PerfSplitPolicy.Unmeasured(worstMs, measured), 3),
-                         gc = worstGc, hostPart = worstHostPart, hostPartMs = Math.Round(worstHostPartMs, 3) };   // RC174a
+                         gc = worstGc, hostPart = worstHostPart, hostPartMs = Math.Round(worstHostPartMs, 3),   // RC174a
+                         ago = Math.Round(Math.Max(0f, Time.time - worstAt), 2) };   // RC174b: seconds before this window's event
         }
 
         private static void FlushGate(float now)

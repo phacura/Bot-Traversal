@@ -26,7 +26,8 @@ namespace BotTraversal.CoreV2.Agent
         internal const float BehindMax = 1.5f;
         internal const float HeadroomMax = 2.5f;
         internal const float NavMeshSample = 0.6f;
-        private static readonly float[] FaceHeights = { 0.5f, 0.25f, 0.9f };
+        private static readonly List<RaycastHit> FaceHits = new List<RaycastHit>(24);   // RC174b
+        internal static int TopFromFace;   // RC174b: tops taken from the rising rays (a thin face)
         private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
 
         internal static ObstacleMeasure Measure(Vector3 feet, Vector3 way) => Measure(feet, way, Reach);
@@ -50,12 +51,18 @@ namespace BotTraversal.CoreV2.Agent
                 m.RoomBehind = Physics.Raycast(feet + Vector3.up * 0.5f, -way, out RaycastHit back, BehindMax, mask, QueryTriggerInteraction.Ignore) ? back.distance : BehindMax;
                 RaycastHit face = default(RaycastHit);
                 bool hit = false;
-                foreach (float h in FaceHeights)
-                {
-                    if (!Physics.Raycast(feet + Vector3.up * h, way, out RaycastHit r, reach, mask, QueryTriggerInteraction.Ignore)) continue;
-                    if (r.normal.y > 0.7f) continue;   // a floor or a ramp, not a face
-                    if (!hit || r.distance < face.distance) { face = r; hit = true; }
-                }
+                float faceLat = 0f;
+                Vector3 side = new Vector3(-way.z, 0f, way.x);
+                FaceHits.Clear();
+                // RC174b: 7 heights on the edge's line and 0.2 m either side (raid 20261121-214917: Vault #146 no face with 3 rays)
+                foreach (float lat in ObstacleTopPolicy.Laterals)
+                    foreach (float h in ObstacleTopPolicy.FaceHeights)
+                    {
+                        if (!Physics.Raycast(feet + side * lat + Vector3.up * h, way, out RaycastHit r, reach, mask, QueryTriggerInteraction.Ignore)) continue;
+                        if (r.normal.y > 0.7f) continue;   // a floor or a ramp, not a face
+                        FaceHits.Add(r);
+                        if (!hit || r.distance < face.distance) { face = r; hit = true; faceLat = lat; }
+                    }
                 m.Hit = hit;
                 if (!hit)
                 {
@@ -70,17 +77,39 @@ namespace BotTraversal.CoreV2.Agent
                 m.FaceDistance = Planar(face.point - feet);
                 Vector3 facePoint = face.point; facePoint.y = feet.y;
                 m.FacePoint = V(facePoint);
-                // the top: down-rays from above, stepping along the way until the surface falls away
+                float faceTopY = float.NaN;   // RC174b: the highest point a ray hit on this face
+                foreach (RaycastHit r in FaceHits)
+                    if (r.distance <= face.distance + ObstacleTopPolicy.SameFace && (float.IsNaN(faceTopY) || r.point.y > faceTopY)) faceTopY = r.point.y;
+                // the top: down-rays from above, stepping along the way until the surface falls away (RC174b: from 1 cm past the face)
                 float topY = float.NaN, along = 0f;
                 Vector3 topPoint = default(Vector3);
-                for (float d = 0.05f; d <= ThicknessMax + 1e-3f; d += ThicknessStep)
+                for (int i = 0; ; i++)
                 {
+                    float d = ObstacleTopPolicy.TopStep(i);
+                    if (d > ThicknessMax + 1e-3f) break;
                     Vector3 at = facePoint + way * d;
                     if (!Down(at, feet.y + TopFrom, TopFrom + 0.2f, mask, out Vector3 surface)) break;
                     if (float.IsNaN(topY)) { topY = surface.y; topPoint = surface; along = d; continue; }
                     if (surface.y < topY - 0.25f) break;   // past the top
                     if (surface.y > topY) { topY = surface.y; topPoint = surface; }
                     along = d;
+                }
+                if (ObstacleTopPolicy.TopMissed(topY, faceTopY))
+                {
+                    // RC174b: the down-rays went past a thin face (raid 20261121-214917: a 5 cm sheet measured 0.18 m below the entry)
+                    // - the top is where the rays rising up the face stop hitting it
+                    float top = faceTopY;
+                    Vector3 origin = feet + side * faceLat;
+                    for (float y = faceTopY - feet.y + ObstacleTopPolicy.RiseStep; y <= TopFrom; y += ObstacleTopPolicy.RiseStep)
+                    {
+                        if (Physics.Raycast(origin + Vector3.up * y, way, out RaycastHit rise, face.distance + ObstacleTopPolicy.SameFace + 0.05f, mask, QueryTriggerInteraction.Ignore) &&
+                            rise.normal.y <= 0.7f) top = rise.point.y;
+                        else break;
+                    }
+                    topY = top; along = ThicknessStep * 0.5f;
+                    topPoint = facePoint + way * 0.02f; topPoint.y = top;
+                    m.Detail = "topFromFace";
+                    TopFromFace++;
                 }
                 if (float.IsNaN(topY)) { m.Detail = "noTop"; return m; }
                 m.Height = topY - feet.y;
@@ -164,6 +193,8 @@ namespace BotTraversal.CoreV2.Agent
         private float rescueProbedFor = float.NaN;
         private int rescueProbedEdge = -1;
         private bool rescueInTicket, rescueCounted;
+        private int rescueFrom = -1;        // RC174b: the failed edge a rescue is for
+        private string rescueStrategy;      // RC174b: and its plan's action
 
         /// <summary>The current crossing is a zero-shot rescue's edge.</summary>
         internal bool Rescuing => rescueEdge != null && ReferenceEquals(edge, rescueEdge);
@@ -186,6 +217,11 @@ namespace BotTraversal.CoreV2.Agent
                 rescueMeasure = ObstacleProbe.Measure(staging, way, reach);
                 global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.probe");
                 rescuePlan = Generalizer.Plan(in rescueMeasure, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
+                if (rescuePlan.Ok && AgentHost.RescueFailures.Refuses(report.EdgeId, rescuePlan.Strategy))
+                {
+                    rescuePlan.Ok = false; rescuePlan.Refused = "failedBefore";   // RC174b: the same plan failed twice on this link
+                    AgentHost.RescueRepeatsRefused++;
+                }
                 global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.plan");
                 AgentHost.RescueProbes++;
                 if (rescuePlan.Ok) AgentHost.RescuePlanned++; else AgentHost.NoteRescueRefused(rescuePlan.Refused);
@@ -226,6 +262,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!SwitchToAlternate(e, "zeroShot:" + ticket.Step, now)) { why = "switchRefused"; return false; }
             rescueEdge = e;
             rescueInTicket = true; rescueCounted = false;
+            rescueFrom = from; rescueStrategy = rescuePlan.Strategy;   // RC174b
             rescuePlan.Ok = false;   // one rescue per failure
             AgentHost.RescueStarted++;
             Runtime.WriteDiagnosticsV2Event("v2.rescue", Bot, new
@@ -249,9 +286,11 @@ namespace BotTraversal.CoreV2.Agent
             if (outcome == "crossed") AgentHost.RescueCrossed++;
             else if (outcome == "partial") AgentHost.RescuePartial++;
             else AgentHost.RescueFailed++;
+            AgentHost.RescueFailures.Note(rescueFrom, rescueStrategy, outcome);   // RC174b
             Runtime.WriteDiagnosticsV2Event("v2.rescue", Bot, new
             {
-                phase = "result", edgeId = EdgeId, kind = edge?.Kind.ToString(), outcome, seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1, body = Body()
+                phase = "result", edgeId = EdgeId, kind = edge?.Kind.ToString(), outcome, seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1, body = Body(),
+                from = rescueFrom, strategy = rescueStrategy, refusesNext = AgentHost.RescueFailures.Refuses(rescueFrom, rescueStrategy)   // RC174b
             });
         }
 

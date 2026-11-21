@@ -47,6 +47,9 @@ namespace BotTraversal.CoreV2.Agent
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
         // RC174 zero-shot rescue (AgentRescue): probes, plans, starts and results, teleports after a rescue, candidate notes
         internal static int RescueIds, RescueProbes, RescuePlanned, RescueStarted, RescueCrossed, RescuePartial, RescueFailed, RescueThenTeleported, RescueCandidateNotes;
+        internal static readonly global::BotTraversal.CoreV2.Knowledge.RescueMemory RescueFailures = new global::BotTraversal.CoreV2.Knowledge.RescueMemory();   // RC174b
+        internal static int RescueRepeatsRefused;   // RC174b
+        private static bool finalSummary;           // RC174b
         internal static readonly Dictionary<string, int> RescueRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
 
         internal static void NoteRescueRefused(string why)
@@ -625,6 +628,7 @@ namespace BotTraversal.CoreV2.Agent
             ApproachStraightProgress = 0;   // RC173x
             WaitsBehindHolder = 0;   // RC173y
             RescueProbes = RescuePlanned = RescueStarted = RescueCrossed = RescuePartial = RescueFailed = RescueThenTeleported = RescueCandidateNotes = 0; RescueRefusals.Clear();   // RC174 (RescueIds runs on)
+            RescueFailures.Clear(); RescueRepeatsRefused = 0; ObstacleProbe.TopFromFace = 0;   // RC174b
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -651,6 +655,17 @@ namespace BotTraversal.CoreV2.Agent
             linksWereOn = false;
             TicksWithoutLinks = LinksOffResets = StoppedShortAdmissions = 0;   // RC172b2
             nextSummaryAt = 0f;
+        }
+
+        /// <summary>
+        /// RC174b (raid 20261121-214917: the last summary was 50 s before the raid end, so it said 18 rescues where the events had
+        /// 21): one more summary when the diagnostics file closes (before the raid's counters are reset).
+        /// </summary>
+        internal static void FinalSummary()
+        {
+            finalSummary = true;
+            try { Summary(); } catch { }
+            finally { finalSummary = false; }
         }
 
         private static void Summary()
@@ -688,6 +703,7 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc174b = new { final = finalSummary, topFromFace = ObstacleProbe.TopFromFace, repeatsRefused = RescueRepeatsRefused, failedPlans = RescueFailures.Count },   // RC174b
                 rc174a = new
                 {
                     probeFrom = "entry", rescueFirst = global::BotTraversal.CoreV2.TestTools.TestToolsHost.RescueFirstOn,

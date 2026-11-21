@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC174a-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC174a.SPT416";
+        internal const string ReleaseMarker = "V2-RC174b-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC174b.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -55,6 +55,12 @@ namespace BotTraversal.CoreV2.Diagnostics
             {
                 dllSha256 = "unavailable";
             }
+        }
+
+        /// <summary>RC174b: the diagnostics file is closing (the raid end, F12 off): Core v2 writes its last summary into it.</summary>
+        internal static void OnDiagnosticsStopping(string reason)
+        {
+            try { global::BotTraversal.CoreV2.Agent.AgentHost.FinalSummary(); } catch { }
         }
 
         internal static void OnDiagnosticsStarted()

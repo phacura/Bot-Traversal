@@ -72626,6 +72626,7 @@ namespace BotTraversal.Core
             if (writer != null && diagnosticsEnabled)
             {
                 global::BotTraversal.CoreV2.Diagnostics.MotionTelemetry.FlushAll("diagnosticStop:" + (reason ?? "unknown"));
+                global::BotTraversal.CoreV2.Diagnostics.DiagnosticsSession.OnDiagnosticsStopping(reason);   // RC174b: the last v2.agent.summary
                 try
                 {
                     WriteEvent("diagnosticStop", null, new

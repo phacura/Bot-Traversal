@@ -39,6 +39,53 @@ namespace BotTraversal.CoreV2.Knowledge
     }
 
     /// <summary>
+    /// RC174b (raid 20261121-214917: Vault #133 / #278, a 5 cm metal sheet on falling ground, measured as a step 0.18 / 0.13 m
+    /// BELOW the entry and walked - #133 failed 3 times; Vault #146 no face at all along 4 m). The face is looked for with more
+    /// rays (7 heights, the edge's line and 0.2 m either side); the top is looked for from 1 cm past the face (the old first
+    /// down-ray 5 cm past it went over a thin sheet to the ground behind); a top found below where a face ray hit is a miss, and
+    /// the top is then where the rays rising up the face stop hitting it. No place, object or version is named.
+    /// </summary>
+    internal static class ObstacleTopPolicy
+    {
+        internal static readonly float[] FaceHeights = { 0.15f, 0.25f, 0.35f, 0.5f, 0.7f, 0.9f, 1.2f };
+        internal static readonly float[] Laterals = { 0f, -0.2f, 0.2f };
+        internal const float SameFace = 0.2f;     // a hit this much behind the nearest is the same face
+        internal const float TopSlack = 0.05f;    // a top this much below the highest face hit is not the top
+        internal const float RiseStep = 0.05f;    // the rising rays' step up the face
+
+        /// <summary>The i-th down-ray past the face: 1 cm, 3 cm, 6 cm, then every 10 cm (a 5 cm sheet's top is found).</summary>
+        internal static float TopStep(int i) => i <= 0 ? 0.01f : i == 1 ? 0.03f : 0.06f + (i - 2) * 0.1f;
+
+        /// <summary>The down-rays' top is below where the face itself was hit: they went past a thin face.</summary>
+        internal static bool TopMissed(float topY, float faceTopY)
+            => !float.IsNaN(faceTopY) && (float.IsNaN(topY) || topY < faceTopY - TopSlack);
+    }
+
+    /// <summary>
+    /// RC174b (raid 20261121-214917: the same Walk plan for Vault #133 failed 3 times, 4 s each, the body standing in front of
+    /// the sheet): a plan that failed twice on one link without a success between is not offered again for that link this
+    /// raid ("failedBefore"); the ladder goes on to its next step. A crossed or partial rescue clears the count.
+    /// </summary>
+    internal sealed class RescueMemory
+    {
+        internal const int MaxFailures = 2;
+        private readonly Dictionary<string, int> failures = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        private static string Key(int edge, string strategy) => edge + "/" + (strategy ?? "?");
+
+        internal void Note(int edge, string strategy, string outcome)
+        {
+            string k = Key(edge, strategy);
+            if (outcome == "crossed" || outcome == "partial") { failures.Remove(k); return; }
+            failures[k] = failures.TryGetValue(k, out int n) ? n + 1 : 1;
+        }
+
+        internal bool Refuses(int edge, string strategy) => failures.TryGetValue(Key(edge, strategy), out int n) && n >= MaxFailures;
+        internal int Count => failures.Count;
+        internal void Clear() => failures.Clear();
+    }
+
+    /// <summary>
     /// RC174 (architecture 8.3): zero-shot generalization. An obstacle measured in front of a stuck body (ObstacleProbe) is
     /// matched against the template library: the action its shape calls for, whether the body can do it there
     /// (feasibility), how alike the best template of that action is (similarity) and how often that template crossed

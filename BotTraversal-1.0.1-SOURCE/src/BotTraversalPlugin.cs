@@ -57,7 +57,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC174a-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC174b-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -238,7 +238,7 @@ namespace BotTraversal
                     PerfSampler.HostPart("moverAdapters", ref hostAt);
                     global::BotTraversal.CoreV2.Host.GeneralBots.Tick(world);             // RC173: the general bots (07 = AllNonPit)
                     PerfSampler.HostPart("generalBots", ref hostAt);
-                    global::BotTraversal.CoreV2.TestTools.TestToolsHost.Tick(world);
+                    global::BotTraversal.CoreV2.TestTools.TestToolsHost.Tick(world, ref hostAt);   // RC174b: its own parts
                     PerfSampler.HostPart("testTools", ref hostAt);
                 }
                 if(world?.MainPlayer?.HealthController?.IsAlive!=true)
