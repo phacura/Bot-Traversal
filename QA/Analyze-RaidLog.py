@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc173y_section(events, w, out)  # RC173y: waiters behind a Walk / Drop holder, the team's way, Execute-entry parts, raid-start split
     rc173x_section(events, w, out)  # RC173x: Approach progress on either measure, stacked group yields, frame split, tick sections
     rc173w_section(events, w, out)  # RC173w: type lookups, own-AI release, crowd rules for Core v2 followers, injection time
     rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
@@ -2823,6 +2824,57 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173y_section(events, w, out):
+    """RC173y (raid 20261121-141132): a waiter behind a Walk / Drop holder stays (the step back before the ramp
+    WalkThrough #1000025 -> DropDown #1000026), a teammate's chase over the links counts for the teammate rule (Chris, last
+    out of #1000016, took the 27.6 m plain round), the Execute entry's parts and first use, the raid start split (340 ms)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    y = last.get('rc173y') or {}
+    sched = last.get('scheduler') or {}
+    rs = ev('perf.raidStart')
+    if not (y or rs):
+        return
+    w('')
+    w("## RC173y Waiters behind the holder, the team's way, Execute-entry parts, raid-start split")
+    backs = [e for e in ev('v2.agent.waitSpot') if (e.get('payload') or {}).get('ownLeadIn') and (e.get('payload') or {}).get('spot')]
+    w('- Waiters left where they stood behind a Walk / Drop holder %s; walks to a wait spot out of the own link lead-in %d (RC173x raid: 25, the ramp #1000025 four of them)'
+      % (y.get('waitsBehindHolder'), len(backs)))
+    for e in backs[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s #%s: %.2f m to the spot' % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('distance') or 0))
+    chased = {}
+    for e in ev('v2.trail.chase'):
+        pl = e.get('payload') or {}
+        if pl.get('episode') is not None: chased.setdefault(pl.get('episode'), set()).add(nick(e))
+    longSkips = []
+    for e in ev('v2.trail.skip'):
+        pl = e.get('payload') or {}
+        pn = pl.get('plain') or {}
+        others = chased.get(pl.get('episode'), set()) - {nick(e)}
+        if others and (pn.get('length') or 0) > (pn.get('trail') or 0) + 1.0:
+            longSkips.append((e, pn, others))
+    mates = [e for e in ev('v2.trail.teammate') if (e.get('payload') or {}).get('chased')]
+    w('- Skips refused because a teammate chased the step over the links %s (events %d); plain rounds > trail + 1 m taken after a teammate chased the same step %d (target 0; RC173x raid: 1, Chris ep 20 27.6 / 21.8 m)'
+      % (y.get('teammateChaseHolds'), len(mates), len(longSkips)))
+    for e, pn, others in longSkips[:6]:
+        w('  - %.1f s %s ep %s: plain %s m vs trail %s m (chased by %s)' % (e.get('raidTime') or 0, nick(e), (e.get('payload') or {}).get('episode'), pn.get('length'), pn.get('trail'), ', '.join(sorted(others))))
+    w('- Slowest Core v2 tick %s ms in %s %s: longest section %s %s ms, first Execute of its class this game session %s (RC173x raid: 91.0 ms, decide 90.7 ms, first Vault)'
+      % (sched.get('maxMs'), sched.get('maxState'), sched.get('maxEdge') or '', sched.get('maxSection'), sched.get('maxSectionMs'), sched.get('maxFirstUse')))
+    for e in rs[:3]:
+        pl = e.get('payload') or {}
+        parts = pl.get('parts') or {}
+        top = sorted(parts.items(), key=lambda kv: -(kv[1] or 0))[:6]
+        w('- Raid start %.1f ms (%s): longest %s %.1f ms, unmeasured %.1f ms; parts %s (RC173x raid: raidStart 339.5 ms in one block)'
+          % (pl.get('totalMs') or 0, pl.get('map'), pl.get('top'), pl.get('topMs') or 0, pl.get('unmeasuredMs') or 0, ', '.join('%s %.1f' % (k, v or 0) for k, v in top)))
+    if not rs:
+        w('- Raid start split: no perf.raidStart event (RC173y not running?)')
+    out['rc173y'] = {'waitsBehindHolder': y.get('waitsBehindHolder'), 'ownLeadInSpots': len(backs), 'teammateChaseHolds': y.get('teammateChaseHolds'),
+                     'longSkipsAfterChase': len(longSkips), 'maxSection': sched.get('maxSection'), 'maxFirstUse': sched.get('maxFirstUse'),
+                     'raidStart': (rs[0].get('payload') if rs else None)}
     w('')
 
 def rc173x_section(events, w, out):

@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173x-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173y-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -283,9 +283,14 @@ namespace BotTraversal
                 using(PerfSampler.Measure(PerfSampler.RaidStart)) // RC173x rule 3
                 {
                     map=world.LocationId;
+                    RaidStartSplit.Begin(); // RC173y rule 4: which part of the raid start holds the frame
                     FollowerTraversalTestRuntime.StartRaid(map);
+                    RaidStartSplit.Mark("startRaid");
                     ResetRc164RaidState();
+                    RaidStartSplit.Mark("resetRc164");
                     global::BotTraversal.CoreV2.Host.CoreV2Host.RaidStarted(map); // RC166
+                    RaidStartSplit.Mark("coreV2.rest");
+                    RaidStartSplit.End(map);
                     active=true;
                 }
                 using(PerfSampler.Measure(PerfSampler.Legacy))

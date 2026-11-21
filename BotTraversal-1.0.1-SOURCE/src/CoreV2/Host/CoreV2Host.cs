@@ -55,14 +55,19 @@ namespace BotTraversal.CoreV2.Host
         internal static void RaidStarted(string mapId)
         {
             Shutdown("raidStart");
+            global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.shutdown");   // RC173y rule 4: the last raid's stores flushed
             map = mapId;
             PrivateLinkPublisher.ResetRaid();
             PhysicalTracks.Clear();
             ResetShadowStats();
+            global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.unpublish");
             AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0; FollowerLeaks = 0;   // RC172b2
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetRaid(); // RC168
+            global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.agents");
             global::BotTraversal.CoreV2.Routing.MoverAdapters.WriteHooksEvent("raidStart");   // RC173b: in this raid's file too
+            global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.hooks");
             LearningAudit.ResetRaid(mapId, Time.time);   // RC171d: audit the legacy records 3 s in (runs with Core v2 off too)
+            global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.audit");
             agentsReported = false;
             edges = new List<TraversalEdge>();
             cursor = 0;
@@ -72,6 +77,7 @@ namespace BotTraversal.CoreV2.Host
                 string path = Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "Learning", mapId + ".nativeproven.json");
                 bool found = File.Exists(path);
                 CandidateBook candidates = CandidateStore.Load(mapId);   // RC172c: Core v2's own learning store (Data/CoreV2)
+                global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.candidates");
                 if (!found && candidates.Items.Count == 0)
                 {
                     Runtime.WriteDiagnosticsV2Event("link.import", null, new { map = mapId, file = Path.GetFileName(path), found = false });
@@ -80,9 +86,12 @@ namespace BotTraversal.CoreV2.Host
                 }
                 ImportResult r = found ? LegacyLearningImporter.Import(File.ReadAllText(path)) : new ImportResult { Edges = new List<TraversalEdge>() };
                 edges = r.Edges;
+                global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.import");
                 CandidateStore.Merge(mapId, edges);   // RC172c: before the link numbers and the hygiene, like any record
                 LinkIdStore.Apply(mapId, edges);   // RC170g: the same number every raid (the learner inserts records)
+                global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.merge");
                 ApplyHygiene(mapId);   // RC170e
+                global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.hygiene");
                 Runtime.WriteDiagnosticsV2Event("link.import", null, new
                 {
                     map = mapId, file = Path.GetFileName(path), found, read = r.Read, imported = r.Imported,

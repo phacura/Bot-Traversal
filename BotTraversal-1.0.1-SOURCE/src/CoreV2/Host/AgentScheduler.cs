@@ -70,6 +70,11 @@ namespace BotTraversal.CoreV2.Host
         private static long sectionAt;
         private static double tickSectionMs;
         private static string tickSection;
+        internal static bool MaxFirstUse;   // RC173y rule 3: the slowest tick was the first Execute of its class this game session
+        private static bool tickFirstUse;
+
+        /// <summary>RC173y rule 3: this tick entered the first Execute of a class since the game started.</summary>
+        internal static void NoteFirstUse() { tickFirstUse = true; }
 
         /// <summary>
         /// RC173x rule 4: raid 20261121-131021's slowest Core v2 tick was 76.2 ms (Execute, the first Vault #1000004) with EFT's
@@ -131,6 +136,7 @@ namespace BotTraversal.CoreV2.Host
         {
             long t = Stopwatch.GetTimestamp();
             sectionAt = t; tickSectionMs = 0.0; tickSection = null;   // RC173x rule 4
+            tickFirstUse = false;   // RC173y rule 3
             return t;
         }
 
@@ -145,12 +151,13 @@ namespace BotTraversal.CoreV2.Host
             TotalMs += ms;
             if (idleScan) idleMs += ms;
             if (ms >= AgentSchedulerPolicy.SlowTickMs) SlowTicks++;
-            if (ms > MaxMs) { MaxMs = ms; MaxState = state.ToString(); MaxEdge = edgeId >= 0 ? "#" + edgeId : null; MaxSection = tickSection; MaxSectionMs = tickSectionMs; }
+            if (ms > MaxMs) { MaxMs = ms; MaxState = state.ToString(); MaxEdge = edgeId >= 0 ? "#" + edgeId : null; MaxSection = tickSection; MaxSectionMs = tickSectionMs; MaxFirstUse = tickFirstUse; }
         }
 
         internal static void ResetRaid()
         {
             Ticks = IdleScans = Deferred = SlowTicks = NearLinkScans = 0; TotalMs = MaxMs = MaxInjectMs = MaxSectionMs = 0.0; MaxState = MaxEdge = MaxInjectEdge = MaxSection = null;
+            MaxFirstUse = false; tickFirstUse = false;   // RC173y
             frame = -1; scans = 0; idleMs = 0.0;
         }
 
@@ -160,7 +167,8 @@ namespace BotTraversal.CoreV2.Host
             avgMs = Ticks > 0 ? Math.Round(TotalMs / Ticks, 4) : 0.0, maxMs = Math.Round(MaxMs, 3), maxState = MaxState,
             maxEdge = MaxEdge, nearLinkScans = NearLinkScans, jit = JitWarmup.Summary(),   // RC173v
             maxInjectMs = Math.Round(MaxInjectMs, 3), maxInjectEdge = MaxInjectEdge,   // RC173w rule 4
-            maxSection = MaxSection, maxSectionMs = Math.Round(MaxSectionMs, 3)   // RC173x rule 4
+            maxSection = MaxSection, maxSectionMs = Math.Round(MaxSectionMs, 3),   // RC173x rule 4
+            maxFirstUse = MaxFirstUse   // RC173y rule 3
         };
     }
 }

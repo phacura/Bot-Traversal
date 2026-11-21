@@ -544,6 +544,28 @@ namespace BotTraversal.CoreV2.Crowd
         internal static bool LeadInMatters(bool sameLink, float holderAlong)
             => !sameLink || float.IsNaN(holderAlong) || holderAlong <= RunInPastStagingMetres;
 
+        /// <summary>
+        /// RC173y rule 1 (raid 20261121-141132, ramp WalkThrough #1000025 -> DropDown #1000026, 514 - 519 s): every time the
+        /// next teammate took the crossing, the ones behind it in line were sent out of its lead-in lane - Knight and Leon
+        /// 0.2 m back, Ghost 0.9 m back (1.3 -> 2.4 m from the staging point) - and then walked in again: the step back before
+        /// the ramp. Each of them stood behind the bot crossing (0.8 - 1.6 m further back on the axis), where a Walk or a Drop
+        /// never goes: those crossings only move forward from the body (a Vault's lead-in and a Jump's run-up may walk back).
+        /// A waiter more than <see cref="BehindHolderMetres"/> behind such a holder is not in its way and stays where it is.
+        /// </summary>
+        internal const float BehindHolderMetres = 0.6f;
+
+        /// <summary>RC173y rule 1: the crossing of this class only moves forward from the holder's body (Walk, Drop).</summary>
+        internal static bool HolderOnlyForward(EdgeClass cls) => cls == EdgeClass.Walk || cls == EdgeClass.Drop;
+
+        /// <summary>RC173y rule 1: the waiter is more than BehindHolderMetres behind the holder along the link's axis.</summary>
+        internal static bool BehindHolder(float waiterAlong, float holderAlong)
+            => !float.IsNaN(waiterAlong) && !float.IsNaN(holderAlong) && !float.IsInfinity(waiterAlong) && !float.IsInfinity(holderAlong) &&
+               waiterAlong < holderAlong - BehindHolderMetres;
+
+        /// <summary>RC173y rule 1: <see cref="LeadInMatters(bool,float)"/>, never for a waiter behind a holder that only moves forward.</summary>
+        internal static bool LeadInMatters(bool sameLink, float holderAlong, float waiterAlong, EdgeClass holderClass)
+            => LeadInMatters(sameLink, holderAlong) && !(HolderOnlyForward(holderClass) && BehindHolder(waiterAlong, holderAlong));
+
         /// <summary>RC173i: how far along the axis a point is from the staging point (NaN for a degenerate link).</summary>
         internal static float Along(V3 p, V3 staging, V3 settle)
         {

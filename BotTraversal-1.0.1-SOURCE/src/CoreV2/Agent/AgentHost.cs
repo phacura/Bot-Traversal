@@ -74,6 +74,11 @@ namespace BotTraversal.CoreV2.Agent
         internal static int OwnAiReleases;   // RC173w rule 2: trail steps given back while the follower's own AI drove the body
         internal static int OwnAiAssignRefused;   // RC173w rule 2: trail steps not handed while it did
         internal static int ApproachStraightProgress;   // RC173x rule 1: Approach progress seen on the straight distance only
+        internal static int WaitsBehindHolder;   // RC173y rule 1: waiters left where they stood, behind a Walk / Drop holder in its lead-in lane
+        private static readonly HashSet<EdgeClass> executedClasses = new HashSet<EdgeClass>();   // RC173y rule 3: for the whole game session
+
+        /// <summary>RC173y rule 3: the first Execute of this class since the game started (the JIT compiles its code then).</summary>
+        internal static bool FirstExecuteOf(EdgeClass cls) => executedClasses.Add(cls);
         internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
         internal static int LookBacks;          // RC169c
         internal static int OrbitRouteTakeovers;   // RC173b: crossings found on ORBIT's own route
@@ -604,6 +609,7 @@ namespace BotTraversal.CoreV2.Agent
             OwnLogic.ResetRaid();   // RC173v
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
             ApproachStraightProgress = 0;   // RC173x
+            WaitsBehindHolder = 0;   // RC173y
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -667,6 +673,7 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc173y = new { waitsBehindHolder = WaitsBehindHolder, teammateChaseHolds = global::BotTraversal.CoreV2.Follow.TrailHost.TeammateChaseHolds },   // RC173y rules 1 / 2
                 rc173x = new { approachStraightProgress = ApproachStraightProgress, groupOverlapMoves = YieldController.GroupOverlapMoves },   // RC173x rules 1 / 2
                 rc173w = new { ownAiReleases = OwnAiReleases, ownAiAssignRefused = OwnAiAssignRefused, crowdRefusals = YieldController.CoreV2CrowdRefusals, restThroughPlayer = YieldController.RestThroughPlayerRefusals, typeLookup = global::BotTraversal.CoreV2.Host.TypeLookup.Summary() },   // RC173w rules 1 / 2
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
@@ -1225,6 +1232,7 @@ namespace BotTraversal.CoreV2.Agent
             input.OwnAiTook = OwnAiTakes(now);   // RC173w rule 2
             input.OwnAiDriving = ownAiSince >= 0f;
             AgentStateMachine.Decision d = AgentStateMachine.Decide(input);
+            AgentScheduler.Section("decision");   // RC173y rule 3: the state machine alone (the transition follows)
             if (d.Reason == OwnAiReleasePolicy.Reason && d.Next == AgentState.Idle)
             {
                 AgentHost.OwnAiReleases++;
@@ -1356,6 +1364,8 @@ namespace BotTraversal.CoreV2.Agent
                     if (!EnsureLease(now)) return;
                     // RC173s rule 3: a Jump this body cannot run up forward from here goes over its stand-in link at once (no walk back)
                     if (edgeClass == EdgeClass.Jump && TakeStandInFirst(now)) return;
+                    AgentScheduler.Section("enter.lease");   // RC173y rule 3: where the first Vault's 91 ms went
+                    if (AgentHost.FirstExecuteOf(edgeClass)) AgentScheduler.NoteFirstUse();
                     // RC169 test tool: an armed failure is taken at the takeover; a no-attempt one fires here.
                     if (!forced.HasValue && TestBotRoster.IsTest(Bot) && TestFailureInjector.TryTake(out FailureCause f))
                     {
@@ -1380,10 +1390,12 @@ namespace BotTraversal.CoreV2.Agent
                         BeginPostureGate();                                                         // RC171h
                         exec.SpeedAtBegin = speed; exec.SprintAtBegin = MotionDriver.IsSprinting(Bot);   // RC170
                     }
+                    AgentScheduler.Section("enter.begin");   // RC173y rule 3: the executor's Begin
                     ResetDoor();   // RC169c
                     if (EdgeId >= 0) PortalAdmission.Start(Line, Id);   // RC172c6: begun - the grant is no longer given up
                     if (ticket.Valid) StepOutcome(true, "reExecuting", now);
                     ApiStart();   // RC173k: TraversalApi.TraversalStarted
+                    AgentScheduler.Section("enter.api");   // RC173y rule 3: the TraversalApi listeners (other mods' code)
                     Runtime.WriteDiagnosticsV2Event("v2.agent.crossing", Bot, new
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), attempt = attempts, trigger = d.Reason,
@@ -1410,6 +1422,7 @@ namespace BotTraversal.CoreV2.Agent
                             blockedSegment = exec.LaneBlockedSegment, blockedAt = Math.Round(exec.LaneBlockedAt, 2), blocker = exec.LaneBlocker
                         }
                     });
+                    AgentScheduler.Section("enter.event");   // RC173y rule 3: the v2.agent.crossing payload
                     Enter(AgentState.Execute, now, Planar(Bot.Position, staging));
                     return;
                 }

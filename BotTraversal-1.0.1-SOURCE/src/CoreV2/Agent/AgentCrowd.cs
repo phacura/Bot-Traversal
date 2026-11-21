@@ -419,14 +419,22 @@ namespace BotTraversal.CoreV2.Agent
             // RC173i: the same link counts too while the holder has not passed its staging point; the back length follows
             // the holder's class (a Jump runs up from the rolling hand-over point)
             bool sameLink = Planar(s, staging) < 0.05f && Planar(e, settle) < 0.05f;
-            if (!WaitSpotPolicy.LeadInMatters(sameLink, WaitSpotPolicy.Along(K(holder), K(s), K(e)))) return false;
+            float holderAlong = WaitSpotPolicy.Along(K(holder), K(s), K(e));
+            if (!WaitSpotPolicy.LeadInMatters(sameLink, holderAlong)) { behindHolder = false; return false; }
             holderRunningIn = true;   // RC173n: another bot of the line runs in (or runs up) now
             float back = WaitSpotPolicy.LeadInBackFor(cls);
             avoidLane[0] = K(s); avoidLane[1] = K(e); avoidLane[2] = new V3(back, 0f, 0f);
             bool inside = WaitSpotPolicy.InLeadInLane(K(p), K(s), K(e), back);
+            // RC173y rule 1: behind a Walk / Drop holder the waiter is not in its way (no step back out of the lane)
+            bool behind = inside && !WaitSpotPolicy.LeadInMatters(sameLink, holderAlong, WaitSpotPolicy.Along(K(p), K(s), K(e)), cls);
+            if (behind && !behindHolder) AgentHost.WaitsBehindHolder++;
+            behindHolder = behind;
+            if (behind) return false;
             inOwnLeadIn = inside && sameLink;
             return inside;
         }
+
+        private bool behindHolder;   // RC173y rule 1: counted once per stretch
 
         /// <summary>Walk to this bot's wait spot (forward only - never back and forth) and stop there.</summary>
         private void MoveToWaitSpot(float now)

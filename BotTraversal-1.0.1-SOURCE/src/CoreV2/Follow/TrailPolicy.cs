@@ -177,6 +177,18 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool TeammateRefusesSkip(bool teammateCrosses, float plainLength, float trailLength)
             => teammateCrosses && Finite(plainLength) && Finite(trailLength) && plainLength > Math.Max(0f, trailLength) + TeammateSkipExtraMetres;
 
+        /// <summary>
+        /// RC173y rule 2 (raid 20261121-141132, WalkThrough #1000016 -> owed WalkThrough #217, 454 - 466 s): Ghost, Knight and
+        /// Leon each found #217's staging point unreachable and chased the player over the links (#160, #190: up the stairs,
+        /// about 13 m). Chris, last in line, came out of #1000016 1.4 - 3.2 s later with a longer trail behind it (21.8 m), so
+        /// its plain NavMesh round (27.6 m) fell just inside trail x 1.2 + 2 m (28.2 m; Leon's 28.0 m had been just outside
+        /// 27.6 m) and it was handed back to PIT's plain follow: 25 m round the lower yard, 4 s behind the others - the user's
+        /// "the last teammate in line goes straight round the long way". A teammate that gave the plain way up for this
+        /// demonstration - crossing it, holding it, or chasing over the links because it could not be used - is the team's
+        /// way as much as a crossing is: the teammate rule (plain way only when it is no longer than the trail + 1 m) counts it.
+        /// </summary>
+        internal static bool TeammateTookLinks(bool holdsStep, bool crossed, bool chasedOverLinks) => holdsStep || crossed || chasedOverLinks;
+
         /// <summary>The skip rule with the teammate rule on top (TrailHost and Decide use it).</summary>
         internal static bool ShouldSkip(bool plainComplete, float plainLength, float trailLength, bool teammateCrosses)
             => ShouldSkip(plainComplete, plainLength, trailLength) && !TeammateRefusesSkip(teammateCrosses, plainLength, trailLength);

@@ -172,5 +172,70 @@ namespace BotTraversal.CoreV2.Diagnostics
             if (double.IsNaN(frameMs) || double.IsNaN(measuredMs)) return 0.0;
             return Math.Max(0.0, frameMs - measuredMs);
         }
+
+        /// <summary>RC173y rule 4: the index of the longest part (NaN skipped; ties keep the first), -1 without one.</summary>
+        internal static int Longest(IList<double> ms)
+        {
+            int best = -1;
+            if (ms == null) return best;
+            for (int i = 0; i < ms.Count; i++)
+                if (!double.IsNaN(ms[i]) && (best < 0 || ms[i] > ms[best])) best = i;
+            return best;
+        }
+    }
+
+    /// <summary>
+    /// RC173y rule 4 (raid 20261121-141132: the worst frame, 454.0 ms, was the raid start - raidStart 339.5 ms of it, all in
+    /// one measured block of three calls). The raid start marks its parts (the legacy runtime's StartRaid, the RC164 reset and
+    /// Core v2's RaidStarted with its own steps) and writes them once as perf.raidStart (top, topMs, unmeasuredMs, parts).
+    /// </summary>
+    internal static class RaidStartSplit
+    {
+        private static readonly List<string> names = new List<string>(16);
+        private static readonly List<double> parts = new List<double>(16);
+        private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
+        private static long at, startedAt;
+        private static bool on;
+
+        internal static void Begin()
+        {
+            names.Clear(); parts.Clear();
+            at = startedAt = Stopwatch.GetTimestamp();
+            on = true;
+        }
+
+        /// <summary>The time since the previous mark, under this name (no-op outside a raid start).</summary>
+        internal static void Mark(string name)
+        {
+            if (!on) return;
+            long t = Stopwatch.GetTimestamp();
+            names.Add(name); parts.Add((t - at) * TicksToMs);
+            at = t;
+        }
+
+        internal static void End(string map)
+        {
+            if (!on) return;
+            on = false;
+            try
+            {
+                double total = (Stopwatch.GetTimestamp() - startedAt) * TicksToMs, sum = 0.0;
+                var byName = new Dictionary<string, double>(StringComparer.Ordinal);
+                for (int i = 0; i < names.Count; i++)
+                {
+                    sum += parts[i];
+                    byName[names[i]] = byName.TryGetValue(names[i], out double was) ? was + parts[i] : parts[i];
+                }
+                var rounded = new Dictionary<string, double>(StringComparer.Ordinal);
+                foreach (KeyValuePair<string, double> kv in byName) rounded[kv.Key] = Math.Round(kv.Value, 3);
+                int top = PerfSplitPolicy.Longest(parts);
+                Runtime.WriteDiagnosticsV2Event("perf.raidStart", null, new
+                {
+                    map, totalMs = Math.Round(total, 3), top = top >= 0 ? names[top] : null, topMs = top >= 0 ? Math.Round(parts[top], 3) : 0.0,
+                    unmeasuredMs = Math.Round(PerfSplitPolicy.Unmeasured(total, sum), 3), parts = rounded
+                });
+            }
+            catch { }
+        }
     }
 }

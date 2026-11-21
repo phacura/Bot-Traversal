@@ -46,6 +46,7 @@ namespace BotTraversal.CoreV2.Follow
             internal bool LeaderOffMap;   // RC173l: logged once per stretch
             internal readonly HashSet<int> HeldCrossed = new HashSet<int>();   // RC173f: held episodes this follower crosses (logged once)
             internal readonly HashSet<int> CrossedEpisodes = new HashSet<int>();   // RC173h: demonstrations this follower crossed (teammate rule)
+            internal readonly HashSet<int> ChasedEpisodes = new HashSet<int>();   // RC173y rule 2: owed demonstrations it chased over the links
         }
 
         private static readonly Dictionary<string, Follower> Followers = new Dictionary<string, Follower>(StringComparer.Ordinal);
@@ -69,6 +70,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int LanePointsDropped;   // RC172c3
         internal static int Futiles, RouteCredits;   // RC172a3
         internal static int Teleported, TeammateHolds, SameWayMatches;   // RC173h
+        internal static int TeammateChaseHolds;   // RC173y rule 2: skips refused because a teammate chased that demonstration over the links
         internal static int ChainLandings;   // RC173e: crossings that landed where a later step of the chain ended
         internal static int LaterStarts;   // RC173k: Walk steps passed over with the body at a later start
         internal static int HeldCrossings, HeldRefusals;   // RC173f: held records crossed (the plain NavMesh does not walk them) / still held
@@ -90,6 +92,7 @@ namespace BotTraversal.CoreV2.Follow
             Futiles = RouteCredits = 0;
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
+            TeammateChaseHolds = 0;   // RC173y
             LaterStarts = 0;   // RC173k
             LeaderOffMaps = 0;   // RC173l
             ChainGaps.Clear(); DemoLags.Clear();
@@ -170,15 +173,16 @@ namespace BotTraversal.CoreV2.Follow
                 plainKnown = true;
                 trailLength = TrailFrom(body, f.Cursor, leaderSeq, lp);
                 // RC173h: a teammate crosses this demonstration - the plain way only where it is no longer than the trail + 1 m
-                teammate = TeammateCrosses(f, owed, out teammateId);
+                teammate = TeammateCrosses(f, owed, out teammateId, out bool teammateChased);   // RC173y rule 2: or chased it over the links
                 if (!TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength, teammate))
                 {
                     if (TrailPolicy.TeammateRefusesSkip(teammate, plainLength, trailLength) && TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength))
                     {
                         TeammateHolds++;
+                        if (teammateChased) TeammateChaseHolds++;   // RC173y rule 2
                         Runtime.WriteDiagnosticsV2Event("v2.trail.teammate", bot, new
                         {
-                            episode = owed.EpisodeId, legacyEdge = owed.EdgeId, kind = owed.Kind, teammate = teammateId,
+                            episode = owed.EpisodeId, legacyEdge = owed.EdgeId, kind = owed.Kind, teammate = teammateId, chased = teammateChased,
                             plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) }
                         });
                     }
@@ -241,6 +245,7 @@ namespace BotTraversal.CoreV2.Follow
                         plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) },
                         owedAfter = CountOwed(leaderSeq, leaderSeq)
                     });
+                    if (d.Action == TrailAction.Chase && owed != null) f.ChasedEpisodes.Add(owed.EpisodeId);   // RC173y rule 2: the team's way
                     f.Cursor = Math.Max(f.Cursor, leaderSeq);   // the owed stretch is retired: the plain NavMesh (Skip) or the links (Chase) take the bot on
                     order = LeaderOrder(body, target, d.Action == TrailAction.Skip ? "skipped" : "chase", standIn);
                     break;
@@ -335,18 +340,27 @@ namespace BotTraversal.CoreV2.Follow
             ClearActive(f);
         }
 
-        /// <summary>RC173h: another follower holds this demonstration as its trail step, or crossed it.</summary>
-        private static bool TeammateCrosses(Follower f, TrailEpisode ep, out string who)
+        /// <summary>
+        /// RC173h: another follower holds this demonstration as its trail step, or crossed it. RC173y rule 2: or chased it over
+        /// the links (TrailPolicy.TeammateTookLinks); <paramref name="chased"/>: only by a chase.
+        /// </summary>
+        private static bool TeammateCrosses(Follower f, TrailEpisode ep, out string who, out bool chased)
         {
-            who = null;
+            who = null; chased = false;
             if (ep == null) return false;
+            string chaser = null;
             foreach (KeyValuePair<string, Follower> kv in Followers)
             {
                 Follower o = kv.Value;
                 if (o == f) continue;
-                if (o.ActiveEpisode == ep.EpisodeId || o.CrossedEpisodes.Contains(ep.EpisodeId)) { who = o.Id; return true; }
+                bool holds = o.ActiveEpisode == ep.EpisodeId, crossed = o.CrossedEpisodes.Contains(ep.EpisodeId), chasedIt = o.ChasedEpisodes.Contains(ep.EpisodeId);
+                if (!TrailPolicy.TeammateTookLinks(holds, crossed, chasedIt)) continue;
+                if (holds || crossed) { who = o.Id; chased = false; return true; }
+                if (chaser == null) chaser = o.Id;
             }
-            return false;
+            if (chaser == null) return false;
+            who = chaser; chased = true;
+            return true;
         }
 
         /// <summary>
@@ -865,6 +879,7 @@ namespace BotTraversal.CoreV2.Follow
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
+                teammateChaseHolds = TeammateChaseHolds,   // RC173y rule 2
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f
                 laterStarts = LaterStarts,   // RC173k
                 leaderOffMap = LeaderOffMaps,   // RC173l
