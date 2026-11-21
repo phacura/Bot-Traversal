@@ -75,6 +75,8 @@ namespace BotTraversal.CoreV2.Crowd
             public string[] Why;
             /// <summary>Search nodes visited; equal to the budget when the search was cut short.</summary>
             public int Nodes;
+            /// <summary>RC173x rule 2: movers that started closer than PathBodyClear to a body that stays (and walked away from it).</summary>
+            public int OverlapStarts;
         }
 
         private sealed class Ctx
@@ -137,6 +139,7 @@ namespace BotTraversal.CoreV2.Crowd
             {
                 Chosen = c.Best, Moves = new bool[agentCount], Why = new string[agentCount], Rounds = 1, Nodes = c.Nodes
             };
+            plan.OverlapStarts = CountOverlapStarts(c);   // RC173x rule 2
             for (int a = 0; a < agentCount; a++)
             {
                 plan.Moves[a] = agents[a].Need || c.Best[a] >= 0;
@@ -229,10 +232,53 @@ namespace BotTraversal.CoreV2.Crowd
         private static bool PathPastStayer(Ctx c, int o, int stayer)
         {
             var opt = c.Options[o];
-            float sx = c.Agents[stayer].X, sz = c.Agents[stayer].Z;
-            for (int k = 0; k < opt.PathCount; k++)
-                if (Dist(c.Px[opt.PathStart + k], c.Pz[opt.PathStart + k], sx, sz) < PathBodyClear) return false;
+            var mover = c.Agents[opt.Agent];
+            return PathClearOf(c.Px, c.Pz, opt.PathStart, opt.PathCount, mover.X, mover.Z, c.Agents[stayer].X, c.Agents[stayer].Z);
+        }
+
+        internal const float OverlapSlack = 0.05f;   // RC173x rule 2
+
+        /// <summary>
+        /// RC173x rule 2 (raid 20261121-131021, 121.3 - 124.1 s): the four followers spawned on one point beside the player. Each had
+        /// the same 6 spots (1.8 m and out, away from the player), but only three of them lay 0.9 m apart, so one follower had to
+        /// stay - and every path of the other three began inside its 0.55 m clearance, so every plan with a mover was
+        /// "pathThroughStuck" and all four stayed: 36 "groupNoSpot" in 3 s, until the player walked off. A path whose start is
+        /// already closer than PathBodyClear to a body (they overlap) only has to walk away from it: never closer than it started
+        /// (OverlapSlack), and once clear, clear from then on. A path that starts clear keeps PathBodyClear as before.
+        /// </summary>
+        internal static bool PathClearOf(float[] px, float[] pz, int start, int count, float fromX, float fromZ, float bodyX, float bodyZ)
+        {
+            float floor = Dist(fromX, fromZ, bodyX, bodyZ);
+            if (float.IsNaN(floor)) return false;
+            if (floor >= PathBodyClear)
+            {
+                for (int k = 0; k < count; k++)
+                    if (Dist(px[start + k], pz[start + k], bodyX, bodyZ) < PathBodyClear) return false;
+                return true;
+            }
+            for (int k = 0; k < count; k++)
+            {
+                float d = Dist(px[start + k], pz[start + k], bodyX, bodyZ);
+                if (d < floor - OverlapSlack) return false;
+                if (d > floor) floor = Math.Min(d, PathBodyClear);
+            }
             return true;
+        }
+
+        /// <summary>RC173x rule 2: chosen movers that started on top of a follower that stays (or cannot move).</summary>
+        private static int CountOverlapStarts(Ctx c)
+        {
+            int n = 0;
+            for (int a = 0; a < c.N; a++)
+            {
+                if (c.Best[a] < 0) continue;
+                for (int b = 0; b < c.N; b++)
+                {
+                    if (b == a || c.Agents[b].Active || (c.Searchable[b] && c.Best[b] >= 0)) continue;
+                    if (Dist(c.Agents[a].X, c.Agents[a].Z, c.Agents[b].X, c.Agents[b].Z) < PathBodyClear) { n++; break; }
+                }
+            }
+            return n;
         }
 
         /// <summary>
@@ -314,8 +360,8 @@ namespace BotTraversal.CoreV2.Crowd
                     continue;
                 }
                 if (Dist(opt.X, opt.Z, ag.X, ag.Z) < SpotSeparation) { why = "spotNearFixed"; return false; }
-                for (int k = 0; k < opt.PathCount; k++)
-                    if (Dist(c.Px[opt.PathStart + k], c.Pz[opt.PathStart + k], ag.X, ag.Z) < PathBodyClear) { why = "pathThroughFixed"; return false; }
+                // RC173x rule 2: a fixed body the mover starts on top of only has to be walked away from
+                if (!PathClearOf(c.Px, c.Pz, opt.PathStart, opt.PathCount, c.Agents[a].X, c.Agents[a].Z, ag.X, ag.Z)) { why = "pathThroughFixed"; return false; }
             }
             return true;
         }

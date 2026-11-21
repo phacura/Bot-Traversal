@@ -73,6 +73,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int QueuePathChanged;   // RC169b
         internal static int OwnAiReleases;   // RC173w rule 2: trail steps given back while the follower's own AI drove the body
         internal static int OwnAiAssignRefused;   // RC173w rule 2: trail steps not handed while it did
+        internal static int ApproachStraightProgress;   // RC173x rule 1: Approach progress seen on the straight distance only
         internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
         internal static int LookBacks;          // RC169c
         internal static int OrbitRouteTakeovers;   // RC173b: crossings found on ORBIT's own route
@@ -602,6 +603,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentScheduler.ResetRaid();   // RC173u
             OwnLogic.ResetRaid();   // RC173v
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
+            ApproachStraightProgress = 0;   // RC173x
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -665,6 +667,7 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc173x = new { approachStraightProgress = ApproachStraightProgress, groupOverlapMoves = YieldController.GroupOverlapMoves },   // RC173x rules 1 / 2
                 rc173w = new { ownAiReleases = OwnAiReleases, ownAiAssignRefused = OwnAiAssignRefused, crowdRefusals = YieldController.CoreV2CrowdRefusals, restThroughPlayer = YieldController.RestThroughPlayerRefusals, typeLookup = global::BotTraversal.CoreV2.Host.TypeLookup.Summary() },   // RC173w rules 1 / 2
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
@@ -987,6 +990,7 @@ namespace BotTraversal.CoreV2.Agent
             WatchSnap(now);
             Player player = Bot.GetPlayer;
             TickPostureHold(now);   // RC171h: the crouch hold of Approach / Execute / Recover
+            AgentScheduler.Section("watch");   // RC173x rule 4: where the slowest tick's time went
             var input = new AgentStateMachine.Input
             {
                 State = State, Now = now, StateEnteredAt = StateEnteredAt, EdgeClass = edge != null ? edgeClass : EdgeClass.Walk,
@@ -1009,7 +1013,9 @@ namespace BotTraversal.CoreV2.Agent
             input.GroundedStableFor = grounded ? now - groundedSince : 0f;
             float speed = PlanarSpeed(player);
             if (State == AgentState.Execute || State == AgentState.Exit) crossingTurn.Add(player.Velocity.x, player.Velocity.z, ActionState(player));   // RC173j; RC173k: not the action animation
+            AgentScheduler.Section("body");   // RC173x rule 4
             TickPortal(now);                       // RC169: the body is reported to the link's line until 1 m past settle
+            AgentScheduler.Section("portal");   // RC173x rule 4
             if (now < lookWatchUntil && (State == AgentState.Idle || State == AgentState.Tracking)) WatchLookBack(now);   // RC169c
             if (TickTicket(now)) return;           // RC169: a recovery step ran out of time; the arbiter chose the next one
             if (State == AgentState.Queue && TrySplitLine(now, speed)) return;   // RC173n: a Jump waiter takes the free stand-in link
@@ -1105,6 +1111,7 @@ namespace BotTraversal.CoreV2.Agent
                         }
                         input.DoorHoldSeconds = doorHoldSeconds;
                     }
+                    AgentScheduler.Section("executor");   // RC173x rule 4: the Drop / Vault / Jump / Walk executor (with EFT's action calls)
                     // RC169 test tool: an armed attempted failure fires at its point of the crossing.
                     // RC170: never while EFT's Vault / Climb action may own the body.
                     if (forced.HasValue && status != ExecutorStatus.Failed && !(edgeClass == EdgeClass.VaultClimb && vault.NativeActive) && !(edgeClass == EdgeClass.Jump && jump.Started) &&   // RC171: not once the body left the ground
@@ -1213,6 +1220,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (State != AgentState.Recover) return;
                     break;
             }
+            AgentScheduler.Section("state");   // RC173x rule 4: the state's own work (the rest of the tick is "decide")
 
             input.OwnAiTook = OwnAiTakes(now);   // RC173w rule 2
             input.OwnAiDriving = ownAiSince >= 0f;

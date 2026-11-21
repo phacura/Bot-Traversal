@@ -53,6 +53,7 @@ namespace BotTraversal.CoreV2.Agent
         private Vector3? approachVia;
         private bool approachEndsAtVia;   // RC172b3: a Vault / Climb's run-in point: the approach ends there (Execute runs in)
         private float arriveMetres, approachBest, approachProgressAt;
+        private float approachBestStraight;   // RC173x rule 1: the straight-distance best (ApproachProgressPolicy)
 
         // RC169g: the route off the lane (to the wait spot, to the staging point / restage point)
         private readonly NavRoute offLane = new NavRoute();
@@ -537,6 +538,7 @@ namespace BotTraversal.CoreV2.Agent
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
             PlanRoute(p, via ?? staging);                                       // RC169g
             approachBest = ApproachLeft(p);
+            approachBestStraight = ApproachDistance(p);   // RC173x rule 1
             approachProgressAt = now;
             JoinPortal();
             Enter(AgentState.Approach, now, approachBest);
@@ -559,11 +561,15 @@ namespace BotTraversal.CoreV2.Agent
                 approachVia = null;
                 PlanRoute(p, staging);                                          // RC169g
                 approachBest = ApproachLeft(p);
+                approachBestStraight = ApproachDistance(p);                     // RC173x rule 1
                 approachProgressAt = now;
             }
             float d = ApproachDistance(p);                                      // straight: the arrival test
             float left = ApproachLeft(p);                                       // RC169g: along the route: the progress test
-            if (left < approachBest - AgentStateMachine.ApproachProgressMetres) { approachBest = left; approachProgressAt = now; }
+            // RC173x rule 1: a new best of either measure is progress (a corner overshot by the sprint stop is not a stall)
+            var gain = ApproachProgressPolicy.Step(ref approachBest, left, ref approachBestStraight, d);
+            if (gain != ApproachProgressPolicy.Gain.None) approachProgressAt = now;
+            if (ApproachProgressPolicy.StraightOnly(gain)) AgentHost.ApproachStraightProgress++;
             Vector3 target = RouteTarget(p, approachVia ?? staging);
             Vector3 to = target - p;
             // RC163: a body in the way is a wait, not a failure (the Approach budget still bounds it).

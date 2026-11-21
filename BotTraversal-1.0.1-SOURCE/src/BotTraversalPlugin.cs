@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173w-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173x-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -217,6 +217,7 @@ namespace BotTraversal
                 var world=Singleton<GameWorld>.Instance;
                 // RC167: F12 test tools run with or without followers (inert until "01 Enable" is on).
                 if(world?.MainPlayer?.HealthController?.IsAlive==true)
+                using(PerfSampler.Measure(PerfSampler.Hosts)) // RC173x rule 3
                 {
                     // RC170b: patches on mods that load after Bot Traversal (ABPS, ORBIT, Adaptive Bot Culling).
                     global::BotTraversal.CoreV2.TestTools.TestBotHostility.EnsureLateTargets();
@@ -250,6 +251,7 @@ namespace BotTraversal
                     FollowerTraversalTestRuntime.ResetCapabilityReleasedFollowGuards();return;
                 }
                 if(Time.unscaledTime>=nextScan)
+                using(PerfSampler.Measure(PerfSampler.Scan)) // RC173x rule 3
                 {
                     nextScan=Time.unscaledTime+0.12f;
                     LegacyPITCompatibility.EnforceCollisionSingleOwner();
@@ -278,6 +280,7 @@ namespace BotTraversal
                 }
                 missingFollowersSince=-1f;
                 if(!active || map!=world.LocationId)
+                using(PerfSampler.Measure(PerfSampler.RaidStart)) // RC173x rule 3
                 {
                     map=world.LocationId;
                     FollowerTraversalTestRuntime.StartRaid(map);

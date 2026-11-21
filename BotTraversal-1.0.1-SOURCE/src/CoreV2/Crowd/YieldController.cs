@@ -235,6 +235,7 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         internal static int CoreV2CrowdRefusals, RestThroughPlayerRefusals;   // RC173w rule 3
+        internal static int GroupOverlapMoves;   // RC173x rule 2: followers that walked off a teammate they started on top of
 
         /// <summary>RC166f diagnostics: a BT follow path toward the player while resting (not refused yet).</summary>
         internal static void NoteScopedFollowWhileResting(BotOwner bot, Vector3 destination)
@@ -257,6 +258,7 @@ namespace BotTraversal.CoreV2.Crowd
         {
             Yielding.Clear();
             CoreV2CrowdRefusals = RestThroughPlayerRefusals = 0;   // RC173w
+            GroupOverlapMoves = 0;   // RC173x
             Memories.Clear();
             Bodies.Clear();
             Contacts.Clear();
@@ -515,6 +517,7 @@ namespace BotTraversal.CoreV2.Crowd
             }
 
             var plan = GroupYieldPlanner.Assign(agents, n, optionList.ToArray(), optionList.Count, xs.ToArray(), zs.ToArray());
+            GroupOverlapMoves += plan.OverlapStarts;   // RC173x rule 2
             int assigned = 0, unassigned = 0, kept = 0, regrouped = 0, stopped = 0;
             for (int k = 0; k < n; k++)
             {
@@ -544,7 +547,7 @@ namespace BotTraversal.CoreV2.Crowd
             if (assigned + unassigned > 1 || plan.BlockersAdded > 0 || kept + regrouped + stopped > 0)
                 Runtime.WriteDiagnosticsV2Event("yield.group", null, new
                 {
-                    conflicts = Conflicts.Count, movers = assigned, withoutSpot = unassigned, madeWay = plan.BlockersAdded,
+                    conflicts = Conflicts.Count, movers = assigned, withoutSpot = unassigned, madeWay = plan.BlockersAdded, overlapStarts = plan.OverlapStarts,   // RC173x
                     rounds = plan.Rounds, options = optionList.Count, activeKept = kept, activeRegrouped = regrouped, activeStopped = stopped
                 });
         }

@@ -16,7 +16,12 @@ namespace BotTraversal.CoreV2.Diagnostics
     internal static class PerfSampler
     {
         internal const int Legacy = 0, Watchdog = 1, Telemetry = 2, Probe = 3, Other = 4, Yield = 5, CoreV2 = 6;
-        private static readonly string[] Names = { "legacy", "watchdog", "telemetry", "probe", "other", "yield", "coreV2" };
+        // RC173x rule 3: raid 20261121-131021's worst frame was 477.8 ms and the subsystems held about 100 ms of it - the hosts
+        // (late patches, ORBIT, general bots, test tools), the follower scan and the raid start were not measured.
+        internal const int Hosts = 7, Scan = 8, RaidStart = 9;
+        private static readonly string[] Names = { "legacy", "watchdog", "telemetry", "probe", "other", "yield", "coreV2", "hosts", "scan", "raidStart" };
+        private static readonly long[] worstTicks = new long[10];
+        private static double worstMs;
         private const float FlushSeconds = 5f;
         private const float GateFlushSeconds = 10f;
         private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
@@ -51,6 +56,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             if (!raidActive) return;
             double total = (Stopwatch.GetTimestamp() - frameStart) * TicksToMs;
             frameMs.Add((float)total);
+            if (total > worstMs) { worstMs = total; Array.Copy(subTicks, worstTicks, subTicks.Length); }   // RC173x rule 3
             for (int i = 0; i < Names.Length; i++)
             {
                 double ms = subTicks[i] * TicksToMs;
@@ -86,13 +92,29 @@ namespace BotTraversal.CoreV2.Diagnostics
                     p99Ms = Math.Round(frameMs[Math.Min(n - 1, (int)(n * 0.99))], 4),
                     maxMs = Math.Round(frameMs[n - 1], 3),
                     bots = maxBots,
-                    subsystems = subs
+                    subsystems = subs,
+                    worst = Worst()   // RC173x rule 3: the worst frame's own split
                 });
             }
             frameMs.Clear();
             Array.Clear(subSum, 0, subSum.Length);
             Array.Clear(subMax, 0, subMax.Length);
             maxBots = 0;
+            worstMs = 0.0; Array.Clear(worstTicks, 0, worstTicks.Length);
+        }
+
+        /// <summary>RC173x rule 3: the worst frame of the window - its largest subsystem and the time no subsystem held.</summary>
+        private static object Worst()
+        {
+            double measured = 0.0, topMs = 0.0;
+            string top = null;
+            for (int i = 0; i < Names.Length; i++)
+            {
+                double ms = worstTicks[i] * TicksToMs;
+                measured += ms;
+                if (ms > topMs) { topMs = ms; top = Names[i]; }
+            }
+            return new { ms = Math.Round(worstMs, 3), top, topMs = Math.Round(topMs, 3), unmeasuredMs = Math.Round(PerfSplitPolicy.Unmeasured(worstMs, measured), 3) };
         }
 
         private static void FlushGate(float now)
@@ -131,9 +153,24 @@ namespace BotTraversal.CoreV2.Diagnostics
             Array.Clear(subMax, 0, subMax.Length);
             nextFlushAt = -1f;
             nextGateFlushAt = -1f;
+            worstMs = 0.0; Array.Clear(worstTicks, 0, worstTicks.Length);   // RC173x
             gateCallsAtFlush = NavQueryObserver.Calls;
             filterCallsAtFlush = NavQueryObserver.FilterCalls;
             maxBots = 0;
+        }
+    }
+}
+
+namespace BotTraversal.CoreV2.Diagnostics
+{
+    /// <summary>RC173x rule 3: pure arithmetic of the frame split (offline-tested).</summary>
+    internal static class PerfSplitPolicy
+    {
+        /// <summary>Frame time no subsystem held (never below 0; NaN in gives 0).</summary>
+        internal static double Unmeasured(double frameMs, double measuredMs)
+        {
+            if (double.IsNaN(frameMs) || double.IsNaN(measuredMs)) return 0.0;
+            return Math.Max(0.0, frameMs - measuredMs);
         }
     }
 }

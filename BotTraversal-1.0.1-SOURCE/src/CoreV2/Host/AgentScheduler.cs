@@ -65,6 +65,24 @@ namespace BotTraversal.CoreV2.Host
         internal static long Ticks, IdleScans, Deferred, SlowTicks, NearLinkScans;
         internal static double TotalMs, MaxMs, MaxInjectMs;
         internal static string MaxState, MaxEdge, MaxInjectEdge;
+        internal static double MaxSectionMs;   // RC173x rule 4
+        internal static string MaxSection;
+        private static long sectionAt;
+        private static double tickSectionMs;
+        private static string tickSection;
+
+        /// <summary>
+        /// RC173x rule 4: raid 20261121-131021's slowest Core v2 tick was 76.2 ms (Execute, the first Vault #1000004) with EFT's
+        /// own vault call only 0.88 ms of it - the rest was not attributed. A tick now marks its sections (watch, body, portal,
+        /// executor, state, decide); the slowest tick records its longest section (v2.agent.summary scheduler.maxSection).
+        /// </summary>
+        internal static void Section(string name)
+        {
+            long t = Stopwatch.GetTimestamp();
+            double ms = (t - sectionAt) * TicksToMs;
+            sectionAt = t;
+            if (ms > tickSectionMs) { tickSectionMs = ms; tickSection = name; }
+        }
 
         /// <summary>RC173w rule 4: the slowest EFT Vault / Climb injection call (the first-crossing spike: EFT's code or BT's).</summary>
         internal static void NoteInject(double ms, int edgeId)
@@ -109,7 +127,12 @@ namespace BotTraversal.CoreV2.Host
             try { return global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.NearestStartPlanar(bot.Position); } catch { return float.NaN; }
         }
 
-        internal static long Start() => Stopwatch.GetTimestamp();
+        internal static long Start()
+        {
+            long t = Stopwatch.GetTimestamp();
+            sectionAt = t; tickSectionMs = 0.0; tickSection = null;   // RC173x rule 4
+            return t;
+        }
 
         internal static void Note(long start, bool idleScan, AgentState state) => Note(start, idleScan, state, -1);
 
@@ -117,16 +140,17 @@ namespace BotTraversal.CoreV2.Host
         internal static void Note(long start, bool idleScan, AgentState state, int edgeId)
         {
             double ms = (Stopwatch.GetTimestamp() - start) * TicksToMs;
+            Section("decide");   // RC173x rule 4: after the state's work - the decision and its transition
             Ticks++;
             TotalMs += ms;
             if (idleScan) idleMs += ms;
             if (ms >= AgentSchedulerPolicy.SlowTickMs) SlowTicks++;
-            if (ms > MaxMs) { MaxMs = ms; MaxState = state.ToString(); MaxEdge = edgeId >= 0 ? "#" + edgeId : null; }
+            if (ms > MaxMs) { MaxMs = ms; MaxState = state.ToString(); MaxEdge = edgeId >= 0 ? "#" + edgeId : null; MaxSection = tickSection; MaxSectionMs = tickSectionMs; }
         }
 
         internal static void ResetRaid()
         {
-            Ticks = IdleScans = Deferred = SlowTicks = NearLinkScans = 0; TotalMs = MaxMs = MaxInjectMs = 0.0; MaxState = MaxEdge = MaxInjectEdge = null;
+            Ticks = IdleScans = Deferred = SlowTicks = NearLinkScans = 0; TotalMs = MaxMs = MaxInjectMs = MaxSectionMs = 0.0; MaxState = MaxEdge = MaxInjectEdge = MaxSection = null;
             frame = -1; scans = 0; idleMs = 0.0;
         }
 
@@ -135,7 +159,8 @@ namespace BotTraversal.CoreV2.Host
             ticks = Ticks, idleScans = IdleScans, deferred = Deferred, slowTicks = SlowTicks,
             avgMs = Ticks > 0 ? Math.Round(TotalMs / Ticks, 4) : 0.0, maxMs = Math.Round(MaxMs, 3), maxState = MaxState,
             maxEdge = MaxEdge, nearLinkScans = NearLinkScans, jit = JitWarmup.Summary(),   // RC173v
-            maxInjectMs = Math.Round(MaxInjectMs, 3), maxInjectEdge = MaxInjectEdge   // RC173w rule 4
+            maxInjectMs = Math.Round(MaxInjectMs, 3), maxInjectEdge = MaxInjectEdge,   // RC173w rule 4
+            maxSection = MaxSection, maxSectionMs = Math.Round(MaxSectionMs, 3)   // RC173x rule 4
         };
     }
 }

@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc173x_section(events, w, out)  # RC173x: Approach progress on either measure, stacked group yields, frame split, tick sections
     rc173w_section(events, w, out)  # RC173w: type lookups, own-AI release, crowd rules for Core v2 followers, injection time
     rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
     parity_section(events, w, out)
@@ -2484,6 +2485,9 @@ def rc172c6_section(events, w, out):
     for i, (t, kind, b, p) in enumerate(ev):
         if kind != 'v2.agent.queue' or p.get('distanceToStaging') is None:
             continue
+        # RC173x: only the head of the line may take a grant (RC172c6); a bot queued behind another waiter is not "closer first"
+        if p.get('index') not in (None, 0):
+            continue
         mine, eid = p.get('distanceToStaging'), p.get('edgeId')
         grant = None
         for t2, k2, b2, p2 in reversed(ev[:i]):
@@ -2819,6 +2823,60 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173x_section(events, w, out):
+    """RC173x (raid 20261121-131021): Approach progress on the route or the straight line (Chris #170 approachStalled while
+    coming in), group-yield paths walk off a body they start on (four followers stacked at the raid start, 3 s of groupNoSpot),
+    the plugin update's hosts / scan / raid start measured with the worst frame split (477.8 ms frame, ~370 ms unmeasured),
+    the slowest Core v2 tick's section (76.2 ms first Vault, EFT's call 0.88 ms)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    x = last.get('rc173x') or {}
+    sched = last.get('scheduler') or {}
+    perf = ev('perf.frame')
+    stalls = [e for e in ev('v2.agent.failure') if (e.get('payload') or {}).get('reason') == 'approachStalled']
+    groups = [(e.get('payload') or {}) for e in ev('yield.group')]
+    nospot = [e for e in ev('yield.noSpot') if (e.get('payload') or {}).get('lastRejection') == 'groupNoSpot']
+    if not (x or any(((e.get('payload') or {}).get('worst')) for e in perf)):
+        return
+    w('')
+    w('## RC173x Approach progress, stacked group yields, frame split, tick sections')
+    w('- Approach progress seen on the straight line only %s; approachStalled %d (RC173w raid: 1, Chris #170 0.66 m closer)'
+      % (x.get('approachStraightProgress'), len(stalls)))
+    for e in stalls[:6]:
+        pl = e.get('payload') or {}
+        ap = pl.get('approach') or {}
+        w('  - %.1f s %s #%s: %.2f m to staging (best on the route %s, left %s)'
+          % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), ap.get('toStaging') or 0, ap.get('best'), (ap.get('route') or {}).get('left')))
+    ov = sum(g.get('overlapStarts') or 0 for g in groups)
+    stuck = [g for g in groups if (g.get('withoutSpot') or 0) > 1 and (g.get('movers') or 0) == 0]
+    w('- Group yields that walked off a teammate they started on %s (summary %s); plans where nobody could move and 2+ had no spot %d; groupNoSpot %d (RC173w raid: 36 in 3 s at the raid start)'
+      % (ov, x.get('groupOverlapMoves'), len(stuck), len(nospot)))
+    worst = None
+    for e in perf:
+        pl = e.get('payload') or {}
+        wo = pl.get('worst') or {}
+        if wo and (worst is None or (wo.get('ms') or 0) > (worst[1].get('ms') or 0)):
+            worst = (e.get('raidTime') or 0, wo, pl.get('subsystems') or {})
+    if worst:
+        t, wo, subs = worst
+        w('- Worst frame %.1f ms (window to %.1f s): largest %s %.1f ms, unmeasured %.1f ms (RC173w raid: 477.8 ms, about 370 ms unmeasured)'
+          % (wo.get('ms') or 0, t, wo.get('top'), wo.get('topMs') or 0, wo.get('unmeasuredMs') or 0))
+        for k in ('hosts', 'scan', 'raidStart'):
+            mx = max(((((e.get('payload') or {}).get('subsystems') or {}).get(k) or {}).get('maxMs') or 0) for e in perf)
+            avg = [(((e.get('payload') or {}).get('subsystems') or {}).get(k) or {}).get('avgMs') for e in perf]
+            avg = [a for a in avg if a is not None]
+            w('  - %s: worst %.2f ms, mean of 5 s averages %.4f ms' % (k, mx, sum(avg) / len(avg) if avg else 0.0))
+    else:
+        w('- Worst frame split: no perf.frame worst field (RC173x not running?)')
+    w('- Slowest Core v2 tick %s ms in %s %s: longest section %s %s ms (EFT injection slowest %s ms at %s)'
+      % (sched.get('maxMs'), sched.get('maxState'), sched.get('maxEdge') or '', sched.get('maxSection'), sched.get('maxSectionMs'),
+         sched.get('maxInjectMs'), sched.get('maxInjectEdge')))
+    out['rc173x'] = {'approachStraightProgress': x.get('approachStraightProgress'), 'approachStalled': len(stalls),
+                     'groupOverlapMoves': x.get('groupOverlapMoves'), 'groupStuckPlans': len(stuck), 'groupNoSpot': len(nospot),
+                     'worstFrame': worst[1] if worst else None, 'maxSection': sched.get('maxSection'), 'maxSectionMs': sched.get('maxSectionMs')}
     w('')
 
 def rc173w_section(events, w, out):
