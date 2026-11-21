@@ -267,6 +267,32 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool HoldsGeneralBody(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody && a.General;
 
+        /// <summary>
+        /// RC173v rule 4: what a general bot's agent knew when its body crossed a link alone (raid 20261121-103534: three
+        /// leaks with nothing to tell a missed scan from the bot's own vault / drop): agent state, seconds since its last idle
+        /// scan, metres to the player, whose route it had and whether that route ran over the link.
+        /// </summary>
+        internal static object LeakContext(BotOwner bot, int edgeId, float now)
+        {
+            try
+            {
+                Agents.TryGetValue(bot?.ProfileId ?? string.Empty, out TraversalAgent a);
+                bool route = AgentRoute.TryGet(bot, true, out object r, out Vector3[] corners, out int index);
+                var used = new List<int>(2);
+                if (route) PrivateLinkPublisher.LinksUsed(corners, used);
+                float toPlayer = AgentScheduler.DistanceToPlayer(bot);
+                return new
+                {
+                    agent = a != null ? a.State.ToString() : "none",
+                    sinceScan = a != null ? Math.Round(now - a.LastIdleTickAt, 2) : -1.0,
+                    playerMetres = float.IsNaN(toPlayer) ? -1.0 : Math.Round(toPlayer, 1),
+                    route = !route ? "none" : AgentRoute.ExternalRoute(r) ? "external" : AgentRoute.OrbitRoute(r) ? "orbit" : "botMover",
+                    routeUsesLink = used.Contains(edgeId), corners = corners?.Length ?? 0, logic = OwnLogic.Of(bot)
+                };
+            }
+            catch { return null; }
+        }
+
         /// <summary>RC168f diagnostics: the agent's state for this bot, or null without an agent.</summary>
         internal static string StateOf(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.State + (a.EdgeId >= 0 ? " #" + a.EdgeId : "") : null;
@@ -439,14 +465,22 @@ namespace BotTraversal.CoreV2.Agent
                     bool idleScan = a.State == AgentState.Idle && a.General;
                     if (idleScan)
                     {
-                        if (!AgentSchedulerPolicy.Due(now, a.LastIdleTickAt, AgentSchedulerPolicy.IdleInterval(true, AgentScheduler.DistanceToPlayer(a.Bot))))
+                        // RC173v rule 2: within 20 m of a published link the bot scans every 0.1 s wherever the player is
+                        float toPlayer = AgentScheduler.DistanceToPlayer(a.Bot), interval = AgentSchedulerPolicy.IdleInterval(true, toPlayer);
+                        if (interval > AgentSchedulerPolicy.NearIdleSeconds && AgentSchedulerPolicy.Due(now, a.LastIdleTickAt, AgentSchedulerPolicy.NearIdleSeconds) &&
+                            !AgentSchedulerPolicy.Due(now, a.LastIdleTickAt, interval))
+                        {
+                            interval = AgentSchedulerPolicy.IdleInterval(true, toPlayer, AgentScheduler.DistanceToLink(a.Bot));
+                            if (interval <= AgentSchedulerPolicy.NearIdleSeconds) AgentScheduler.NearLinkScans++;
+                        }
+                        if (!AgentSchedulerPolicy.Due(now, a.LastIdleTickAt, interval))
                         { GeneralBots.IdleTicksSkipped++; continue; }
                         if (!AgentScheduler.TakeIdleSlot()) continue;
                         a.LastIdleTickAt = now;
                     }
                     long tickStart = AgentScheduler.Start();
                     a.Tick(now);
-                    AgentScheduler.Note(tickStart, idleScan, a.State);
+                    AgentScheduler.Note(tickStart, idleScan, a.State, a.EdgeId);   // RC173v rule 3: with the link
                     if (a.FinishOnly && a.State == AgentState.Idle) { a.Reset("finished", now); Gone.Add(kv.Key); FinishedAfterReset++; }
                 }
                 catch (Exception ex)
@@ -553,6 +587,7 @@ namespace BotTraversal.CoreV2.Agent
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
             LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
             AgentScheduler.ResetRaid();   // RC173u
+            OwnLogic.ResetRaid();   // RC173v
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -615,6 +650,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
+                ownLogic = OwnLogic.Summary(),   // RC173v rule 1
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
                                dropAheadStarts = DropAheadStarts, standInRoutesKept = StandInRoutesKept, standInHoldsSkipped = StandInHoldsSkipped },   // RC173s

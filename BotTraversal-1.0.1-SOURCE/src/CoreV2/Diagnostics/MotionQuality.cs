@@ -402,6 +402,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 animatorOff = R(w.AnimatorOffSeconds), animatorFrozen = R(w.FrozenSeconds), frozenFrames = w.FrozenFrames,
                 animatorSpeed = R(w.AnimatorSpeedSum / sec), animator = s.Animator != null,
                 runFacing = new { redirected = s.Redirected, offWrites = s.OffWrites },
+                logic = global::BotTraversal.CoreV2.Follow.OwnLogic.Of(bot), agent = global::BotTraversal.CoreV2.Agent.AgentHost.StateOf(bot),   // RC173v: who drove the window
                 at = new[] { R(pos.x), R(pos.y), R(pos.z) }
             });
             s.Redirected = s.OffWrites = 0;

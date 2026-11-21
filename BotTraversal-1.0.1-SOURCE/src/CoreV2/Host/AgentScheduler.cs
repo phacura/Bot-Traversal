@@ -19,6 +19,12 @@ namespace BotTraversal.CoreV2.Host
     internal static class AgentSchedulerPolicy
     {
         internal const float NearMetres = 60f, FarMetres = 150f;
+        /// <summary>
+        /// RC173v rule 2 (raid 20261121-103534: three general bots 228 - 800 m from the player, scanned every 0.5 s, crossed
+        /// links #257 / #34 / #72 on their own - leaks; 0 in every earlier AllNonPit raid at 0.1 s): within 20 m of a published
+        /// link's start an idle bot scans every 0.1 s wherever the player is (a sprint covers 20 m in about 3 s: 30 scans).
+        /// </summary>
+        internal const float LinkNearMetres = 20f;
         internal const float NearIdleSeconds = GeneralBotPolicy.IdleTickSeconds, MidIdleSeconds = 0.25f, FarIdleSeconds = 0.5f;
         internal const int IdleScansPerFrame = 8;
         internal const double IdleBudgetMs = 0.6;
@@ -30,6 +36,13 @@ namespace BotTraversal.CoreV2.Host
             if (!general) return 0f;
             if (float.IsNaN(distanceToPlayer) || float.IsInfinity(distanceToPlayer) || distanceToPlayer <= NearMetres) return NearIdleSeconds;
             return distanceToPlayer <= FarMetres ? MidIdleSeconds : FarIdleSeconds;
+        }
+
+        /// <summary>RC173v rule 2: the interval with the distance to the nearest published link start (unknown: the player rule).</summary>
+        internal static float IdleInterval(bool general, float distanceToPlayer, float distanceToLink)
+        {
+            float i = IdleInterval(general, distanceToPlayer);
+            return i > NearIdleSeconds && !float.IsNaN(distanceToLink) && distanceToLink <= LinkNearMetres ? NearIdleSeconds : i;
         }
 
         internal static bool Due(float now, float last, float interval)
@@ -49,9 +62,9 @@ namespace BotTraversal.CoreV2.Host
         private static Vector3 player;
         private static bool hasPlayer;
 
-        internal static long Ticks, IdleScans, Deferred, SlowTicks;
+        internal static long Ticks, IdleScans, Deferred, SlowTicks, NearLinkScans;
         internal static double TotalMs, MaxMs;
-        internal static string MaxState;
+        internal static string MaxState, MaxEdge;
 
         internal static void BeginFrame()
         {
@@ -82,28 +95,39 @@ namespace BotTraversal.CoreV2.Host
             return true;
         }
 
+        /// <summary>RC173v rule 2: planar metres to the nearest published link start (infinity without links).</summary>
+        internal static float DistanceToLink(BotOwner bot)
+        {
+            if (bot == null) return float.NaN;
+            try { return global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.NearestStartPlanar(bot.Position); } catch { return float.NaN; }
+        }
+
         internal static long Start() => Stopwatch.GetTimestamp();
 
-        internal static void Note(long start, bool idleScan, AgentState state)
+        internal static void Note(long start, bool idleScan, AgentState state) => Note(start, idleScan, state, -1);
+
+        /// <summary>RC173v rule 3: the slowest tick's link too (a first-use spike names its crossing).</summary>
+        internal static void Note(long start, bool idleScan, AgentState state, int edgeId)
         {
             double ms = (Stopwatch.GetTimestamp() - start) * TicksToMs;
             Ticks++;
             TotalMs += ms;
             if (idleScan) idleMs += ms;
             if (ms >= AgentSchedulerPolicy.SlowTickMs) SlowTicks++;
-            if (ms > MaxMs) { MaxMs = ms; MaxState = state.ToString(); }
+            if (ms > MaxMs) { MaxMs = ms; MaxState = state.ToString(); MaxEdge = edgeId >= 0 ? "#" + edgeId : null; }
         }
 
         internal static void ResetRaid()
         {
-            Ticks = IdleScans = Deferred = SlowTicks = 0; TotalMs = MaxMs = 0.0; MaxState = null;
+            Ticks = IdleScans = Deferred = SlowTicks = NearLinkScans = 0; TotalMs = MaxMs = 0.0; MaxState = MaxEdge = null;
             frame = -1; scans = 0; idleMs = 0.0;
         }
 
         internal static object Summary() => new
         {
             ticks = Ticks, idleScans = IdleScans, deferred = Deferred, slowTicks = SlowTicks,
-            avgMs = Ticks > 0 ? Math.Round(TotalMs / Ticks, 4) : 0.0, maxMs = Math.Round(MaxMs, 3), maxState = MaxState
+            avgMs = Ticks > 0 ? Math.Round(TotalMs / Ticks, 4) : 0.0, maxMs = Math.Round(MaxMs, 3), maxState = MaxState,
+            maxEdge = MaxEdge, nearLinkScans = NearLinkScans, jit = JitWarmup.Summary()   // RC173v
         };
     }
 }

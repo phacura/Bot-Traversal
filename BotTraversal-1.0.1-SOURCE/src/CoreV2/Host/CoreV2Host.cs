@@ -473,6 +473,7 @@ namespace BotTraversal.CoreV2.Host
             bool pitFollower = !testRun && !v2Follower && bot != null && BossPlayers.IsPitFollower(bot);
             // RC173: a general bot's leak is bound to that bot (its links cool for a minute); the raid's links stay on
             bool general = !testRun && !v2Follower && !pitFollower && bot != null && GeneralBots.Tracks(bot);
+            object context = general ? global::BotTraversal.CoreV2.Agent.AgentHost.LeakContext(bot, edgeId, UnityEngine.Time.time) : null;   // RC173v rule 4: before the agent ends
             if (testRun)
             {
                 TestRunLeaks++;
@@ -502,7 +503,8 @@ namespace BotTraversal.CoreV2.Host
                 source, edgeId, kind = e?.Kind.ToString(), role = bot?.Profile?.Info?.Settings?.Role.ToString(),
                 isFollower = bot != null && BossPlayers.IsPitFollower(bot), coreV2Follower = bot != null && FollowerOwnership.IsV2(bot), detail,
                 action = testRun ? "endTestRun" : v2Follower ? "rescueAndContinue" : pitFollower ? "followerLogged" : general ? "generalBotCooled" : "disableAllLinksForRaid",   /* RC173 generalBotCooled */   // RC172b3: was endFollowerRoute testRunLeaks = TestRunLeaks, testRunLeakLimit = TestRunLeakLimit,
-                followerLeaks = FollowerLeaks, followerLeakLimit = FollowerLeakLimit   // RC172b2
+                followerLeaks = FollowerLeaks, followerLeakLimit = FollowerLeakLimit,   // RC172b2
+                context   // RC173v rule 4
             });
             if (v2Follower || pitFollower || general) return;   // RC172b2; RC173 general: the links stay on (RC172b3: for every PIT follower)
             if (testRun)

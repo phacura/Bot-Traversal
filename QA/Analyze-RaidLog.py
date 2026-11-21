@@ -289,6 +289,7 @@ def analyze(parts, source):
     rc173s_section(events, w, out)  # RC173s: forward-only Jump, Run takeoff, stand-in first, in-place Jump / Drop starts, one line per passage
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
+    rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
     rc173q_section(events, w, out)  # RC173q: a blocking teammate in line goes first, the watchdog leaves a moving line to the agent
     parity_section(events, w, out)
     sweep_section(events, w, out)
@@ -2817,6 +2818,60 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173v_section(events, w, out):
+    """RC173v (raid 20261121-103534): the watchdog waits softly while a follower's own AI drives it (4 teleports there, all
+    after a fight), idle general bots within 20 m of a link scan every 0.1 s (3 far leaks there at 0.5 s), Core v2 code
+    compiled ahead of the first crossing (74 - 80 ms first-Vault / first-door spikes), and a general bot's leak context."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    own = last.get('ownLogic') or {}
+    sched = last.get('scheduler') or {}
+    wd = ev('v2.watchdog')
+    tele = [e for e in wd if (e.get('payload') or {}).get('action', '').startswith('teleport')]
+    soft = [e for e in wd if str((e.get('payload') or {}).get('exemptionDetail') or '').startswith('ownLogic:')]
+    leaks = ev('link.leak')
+    mq = ev('v2.motion.quality')
+    circ = [e for e in mq if (e.get('payload') or {}).get('verdict') == 'circling']
+    if not (own or wd or leaks or circ or sched.get('jit')):
+        return
+    w('')
+    w('## RC173v Own-AI watchdog wait, scans near a link, compiled ahead, leak context')
+    w('- Own logic (BigBrain active logic): %s' % (', '.join('%s %s' % kv for kv in own.items()) or 'none (pre-RC173v log)'))
+    w('- Watchdog teleports %d (target 0 while the own AI drives; raid 20261121-103534: 4, all in a post-fight linger / hold); watchdog lines waiting on the own AI %d'
+      % (len(tele), len(soft)))
+    for e in tele[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s teleported after %.1f s, leader %.1f m, exemption %s' % (e.get('raidTime') or 0, nick(e), pl.get('unhealthyFor') or 0,
+          pl.get('leaderDistance') or 0, pl.get('exemptionDetail')))
+    by = {}
+    for e in soft:
+        k = str((e.get('payload') or {}).get('exemptionDetail'))
+        by[k] = by.get(k, 0) + 1
+    if by:
+        w('  - waited on: ' + ', '.join('%s %d' % kv for kv in sorted(by.items(), key=lambda kv: -kv[1])))
+    w('- Scheduler: near-link scans %s, slowest tick %s ms in %s %s; compiled ahead %s'
+      % (sched.get('nearLinkScans'), sched.get('maxMs'), sched.get('maxState'), sched.get('maxEdge') or '', sched.get('jit')))
+    gl = [e for e in leaks if (e.get('payload') or {}).get('action') == 'generalBotCooled']
+    w('- General bot leaks %d (target 0; raid 20261120-223650 had none, raid 20261121-103534: 3 at 228 - 800 m)' % len(gl))
+    for e in gl[:6]:
+        pl = e.get('payload') or {}
+        c = pl.get('context') or {}
+        w('  - %.1f s %s #%s %s: agent %s, last scan %s s ago, %s m from the player, route %s over the link %s, logic %s'
+          % (e.get('raidTime') or 0, nick(e), pl.get('edgeId'), pl.get('kind'), c.get('agent'), c.get('sinceScan'), c.get('playerMetres'),
+             c.get('route'), c.get('routeUsesLink'), c.get('logic')))
+    drivers = {}
+    for e in circ:
+        pl = e.get('payload') or {}
+        if 'logic' not in pl:
+            continue
+        k = 'BT agent' if pl.get('agent') and not str(pl.get('agent')).startswith('Idle') else ('PIT follow' if pl.get('logic') == 'follow' else 'own AI ' + str(pl.get('logic')))
+        drivers[k] = drivers.get(k, 0) + 1
+    w('- Circling windows %d by driver: %s (target: 0 under the BT agent or PIT follow)' % (len(circ), ', '.join('%s %d' % kv for kv in drivers.items()) or 'n/a (pre-RC173v log)'))
+    out['rc173v'] = {'ownLogic': own, 'watchdogTeleports': len(tele), 'ownLogicWaits': len(soft), 'generalLeaks': len(gl),
+                     'nearLinkScans': sched.get('nearLinkScans'), 'jit': sched.get('jit'), 'circlingByDriver': drivers}
     w('')
 
 def rc173u_section(events, w, out):

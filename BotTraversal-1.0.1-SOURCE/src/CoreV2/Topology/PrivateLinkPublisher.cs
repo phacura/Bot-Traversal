@@ -222,6 +222,18 @@ namespace BotTraversal.CoreV2.Topology
             return line;
         }
 
+        /// <summary>RC173v: planar metres from the point to the nearest published link start (infinity without links).</summary>
+        internal static float NearestStartPlanar(Vector3 point)
+        {
+            float best = float.PositiveInfinity;
+            foreach (var p in Links.Values)
+            {
+                float dx = p.Start.X - point.x, dz = p.Start.Z - point.z, d = dx * dx + dz * dz;
+                if (d < best) best = d;
+            }
+            return float.IsPositiveInfinity(best) ? best : Mathf.Sqrt(best);
+        }
+
         /// <summary>Published link ids whose start is near the point (1 m).</summary>
         internal static void NearStarts(Vector3 point, List<int> into) => Near(StartCells, point, true, into);
         internal static void NearEnds(Vector3 point, List<int> into) => Near(EndCells, point, false, into);

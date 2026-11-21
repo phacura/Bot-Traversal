@@ -592,6 +592,13 @@ namespace BotTraversal.CoreV2.Follow
             bool waits = AgentHost.Waits(bot);
             int ex = PitFollowerPolicy.LivenessExemption(hold, combat, busy, waits, AgentHost.SinceLineMoved(bot, Time.time));   // RC173q rule 2
             if (ex == 2 && hold == null && combat == null) { why = "coreV2Agent:lineMoving"; AgentHost.WatchdogLineHoldTicks++; }
+            if (ex == 0)
+            {
+                // RC173v rule 1: the follower's own AI (a fight's linger or hold, SAIN, an EFT node) runs, not PIT's follow: a soft wait
+                string own = OwnLogic.Of(bot);
+                ex = OwnLogicPolicy.WithOwnLogic(ex, own);
+                if (ex == 1) { why = "ownLogic:" + own; OwnLogic.WatchdogSoft++; }
+            }
             switch (ex)
             {
                 case 2: return LivenessPolicy.Exemption.Hard;
