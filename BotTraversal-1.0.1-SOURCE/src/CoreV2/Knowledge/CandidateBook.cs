@@ -177,6 +177,7 @@ namespace BotTraversal.CoreV2.Knowledge
                 e.Failures = c.Failed;
                 e.CoreV2Proofs = c.Crossed;
                 e.FromCandidate = true;
+                e.FromRescue = MiniJson.Bool(c.Link, "CoreV2Rescue");   // RC174: a zero-shot rescue's record
                 edges.Add(e);
                 m.Imported++;
             }

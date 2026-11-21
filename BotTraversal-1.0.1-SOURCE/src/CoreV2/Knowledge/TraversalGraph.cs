@@ -65,6 +65,12 @@ namespace BotTraversal.CoreV2.Knowledge
         // edges) that count toward the publish gate, and an edge that came from the store alone (no legacy record)
         public int CoreV2Proofs;
         public bool FromCandidate;
+        // RC174: an edge a zero-shot rescue made (RescueEdges; from the learning store: its record's "CoreV2Rescue"), and the
+        // NavMesh watch (NavMeshChangePolicy): the proofs counted when the NavMesh changed under the edge (-1: not
+        // downgraded) and where the validator found its ends on the NavMesh this raid (NaN: not found)
+        public bool FromRescue;
+        public int ReproofBaseline = -1;
+        public V3 EntrySnap = new V3(float.NaN, float.NaN, float.NaN), ExitSnap = new V3(float.NaN, float.NaN, float.NaN);
 
         // Filled by the validator (main thread).
         public V3 StagingIn, SettleOut;
@@ -523,6 +529,8 @@ namespace BotTraversal.CoreV2.Knowledge
         {
             if (e.Disabled) return "disabled";
             if (e.Quarantine != null) return e.Quarantine;   // RC170e: LearningHygiene at import
+            string confidence = EdgeConfidencePolicy.PublishGate(e);   // RC174: a rescue candidate, a NavMesh re-proof
+            if (confidence != null) return confidence;
             // RC172c: the proofs are the legacy native successes + Core v2's own crossings (its learning store and, in this
             // release, its outcome ledger), against the same minimum as before
             int proofs = Proofs(e);

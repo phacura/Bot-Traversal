@@ -56,7 +56,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             // RC173h: teleports of followers (F4 and others), pull-backs undone, regroup spots replaced; trail cursor moved
             "v2.teleport", "v2.teleport.pullBack", "v2.teleport.respot", "v2.trail.teleported", "v2.trail.teammate", "v2.trail.sameWay",
             // RC173i: a chain step that waited for its line; a follower's movement quality every ~3 s while it moves
-            "v2.trail.chainQueued", "v2.motion.quality"
+            "v2.trail.chainQueued", "v2.motion.quality",
+            // RC174: zero-shot rescues (a few lines per failure), the template library and the NavMesh watch (a few per raid)
+            "v2.rescue", "v2.templates", "v2.navmesh"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

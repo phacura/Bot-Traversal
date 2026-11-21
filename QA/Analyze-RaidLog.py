@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc174_section(events, w, out)  # RC174: zero-shot rescue, templates, edge confidence, the NavMesh watch
     rc173z1_section(events, w, out)  # RC173z1: store files on a worker thread, the first crossing result named, the JIT warm-up
     rc173z_section(events, w, out)  # RC173z: the turn goes with the grant, the hand-over limit, door links at the raid start
     rc173y_section(events, w, out)  # RC173y: waiters behind a Walk / Drop holder, the team's way, Execute-entry parts, raid-start split
@@ -2826,6 +2827,72 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc174_section(events, w, out):
+    """RC174 (roadmap: rescue and generalization v2): a PIT follower's or test bot's failed crossing is rescued zero-shot - the
+    obstacle in front measured, the generalizer's plan from the template library (score >= 0.6), crossed as a temporary edge;
+    one native success is a candidate. Acceptance: 20+ forced-failure rescues, half of them without a teleport; PIT teleports
+    not above RC172; after F12 12 (NavMesh treated as changed) every edge re-validated and no link published with an end off
+    the NavMesh."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    r174 = last.get('rc174') or {}
+    rescue = [e.get('payload') or {} for e in ev('v2.rescue')]
+    plans = [p for p in rescue if p.get('phase') == 'plan']
+    starts = [p for p in rescue if p.get('phase') == 'start']
+    results = [p for p in rescue if p.get('phase') == 'result']
+    nav = [e.get('payload') or {} for e in ev('v2.navmesh')]
+    tmpl = [e.get('payload') or {} for e in ev('v2.templates')]
+    if not (r174 or rescue or nav or tmpl):
+        return
+    w('')
+    w('## RC174 Zero-shot rescue, templates, edge confidence, the NavMesh watch')
+    rs = r174.get('rescue') or {}
+    crossed = sum(1 for p in results if p.get('outcome') == 'crossed')
+    forced = sum(1 for p in plans if str(p.get('detail') or '').startswith('forced:'))
+    w('- Rescue: probes %s, planned %s, started %s, crossed %s, partial %s, failed %s, teleported after a rescue %s, candidate notes %s (forced-failure plans %d)'
+      % (rs.get('probes', len(plans)), rs.get('planned', sum(1 for p in plans if p.get('ok'))), rs.get('started', len(starts)), rs.get('crossed', crossed),
+         rs.get('partial'), rs.get('failed'), rs.get('teleportedAfter'), rs.get('candidateNotes'), forced))
+    started = rs.get('started', len(starts)) or 0
+    tele = rs.get('teleportedAfter') or 0
+    if started:
+        w('- Acceptance: %d rescues (target 20+ forced), %d without a teleport = %.0f %% (target 50 %%+)' % (started, started - tele, 100.0 * (started - tele) / started))
+    refused = rs.get('refused') or {}
+    if not refused:
+        for p in plans:
+            if not p.get('ok'):
+                k = p.get('refused') or 'unknown'
+                refused[k] = refused.get(k, 0) + 1
+    if refused:
+        w('- Plans refused: ' + ', '.join('%s %s' % (k, v) for k, v in sorted(refused.items(), key=lambda kv: -kv[1])))
+    by = {}
+    for p in starts:
+        k = (p.get('kind') or '?') + ' ' + str(p.get('template') or '-')
+        by[k] = by.get(k, 0) + 1
+    if by:
+        w('- Rescues by action / template: ' + ', '.join('%s %d' % (k, v) for k, v in sorted(by.items())))
+    for p in plans[:12]:
+        m = p.get('measure') or {}
+        w('  - #%s %s %s: %s %s score %s (estimate %s, similarity %s), face %s m, top %s m, thick %s, landing %s, headroom %s, %s'
+          % (p.get('edgeId'), p.get('kind'), p.get('detail'), 'plan' if p.get('ok') else 'refused:' + str(p.get('refused')), p.get('strategy'), p.get('score'),
+             p.get('estimate'), p.get('similarity'), m.get('face'), m.get('height'), m.get('thickness'), m.get('landingDy'), m.get('headroom'), m.get('collider')))
+    t = r174.get('templates') or {}
+    built = next((p for p in tmpl if p.get('action') == 'built'), {})
+    w('- Templates: library %s (this map %s, maps %s), legacy prior found %s %s, %s ms%s'
+      % (t.get('library', built.get('library')), t.get('mapTemplates', built.get('mapTemplates')), t.get('maps', built.get('maps')), t.get('priorsFound', built.get('priorsFound')),
+         built.get('priors') or '', t.get('ms', built.get('ms')), (', error ' + str(t.get('error'))) if t.get('error') else ''))
+    n = r174.get('navMesh') or {}
+    fp = next((p for p in nav if p.get('phase') == 'fingerprint'), {})
+    pub = next((p for p in nav if p.get('phase') == 'published'), {})
+    w('- NavMesh: fingerprint %s (last %s), changed %s (forced by F12 12 %s), %s ms; checked %s, kept %s, realigned %s, quarantined %s, ends gone %s, new %s, re-proven %s, still downgraded %s'
+      % (n.get('fingerprint', fp.get('fingerprint')), fp.get('last'), n.get('changed', fp.get('changed')), n.get('forced', fp.get('forced')), n.get('fingerprintMs', fp.get('ms')),
+         n.get('checkedEdges'), n.get('kept'), n.get('realigned'), n.get('quarantined'), n.get('invalidEnds'), n.get('newEdges'), n.get('reproven'), n.get('stillDowngraded')))
+    w('- Published links %s, with an end the validator did not find on the NavMesh %s (target 0); confidence %s'
+      % (pub.get('published'), n.get('publishedWithoutEnds', pub.get('publishedWithoutEnds')), n.get('confidence') or pub.get('confidence')))
+    out['rc174'] = {'rescue': rs or {'plans': len(plans), 'starts': len(starts), 'crossed': crossed}, 'forcedPlans': forced, 'refused': refused,
+                    'templates': t or built, 'navMesh': n or fp, 'publishedWithoutEnds': n.get('publishedWithoutEnds', pub.get('publishedWithoutEnds'))}
     w('')
 
 def rc173z1_section(events, w, out):

@@ -24,6 +24,7 @@ namespace BotTraversal.CoreV2.Knowledge
             e.Validated = true;
             e.Publishable = false;
             e.ReasonDetail = null;
+            e.EntrySnap = e.ExitSnap = new V3(float.NaN, float.NaN, float.NaN);   // RC174: the NavMesh watch's ends of this raid
             string gate = PublishPolicy.Eligibility(e);
             if (gate != null) { e.Reason = gate; return; }
             // RC171d: a WalkThrough / DropDown demonstration that teaches nothing is not published (LearningIntakePolicy).
@@ -53,6 +54,8 @@ namespace BotTraversal.CoreV2.Knowledge
             { e.Reason = "entryOffNavMesh"; e.ReasonDetail = OffDetail(entry); return; }
             if (!NavMesh.SamplePosition(exit, out NavMeshHit exitHit, EndpointSample, NavMesh.AllAreas) || Mathf.Abs(exitHit.position.y - exit.y) > MaxStepY)
             { e.Reason = "exitOffNavMesh"; e.ReasonDetail = OffDetail(exit); return; }
+            e.EntrySnap = new V3(entryHit.position.x, entryHit.position.y, entryHit.position.z);   // RC174 (NavMeshWatch)
+            e.ExitSnap = new V3(exitHit.position.x, exitHit.position.y, exitHit.position.z);
             if (!TryStand(entryHit.position, -axis, PublishPolicy.StagingBack(e.Class), out Vector3 staging, out string stagingDetail))
             { e.Reason = "stagingBlocked"; e.ReasonDetail = stagingDetail; return; }
             if (!TryStand(exitHit.position, axis, PublishPolicy.SettleAhead(e.Class), out Vector3 settle, out string settleDetail))

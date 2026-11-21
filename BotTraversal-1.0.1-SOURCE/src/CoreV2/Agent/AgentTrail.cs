@@ -56,7 +56,7 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>The crossing still exists: the published link, or the trail's current step.</summary>
-        private bool EdgeLive() => Planned ? TrailHost.StillWanted(Bot, EdgeId) : PrivateLinkPublisher.TryGetEdge(EdgeId, out _);
+        private bool EdgeLive() => Planned ? TrailHost.StillWanted(Bot, EdgeId) : Rescuing || PrivateLinkPublisher.TryGetEdge(EdgeId, out _);   // RC174: a rescue's edge is the agent's own
 
         /// <summary>A trail step ended without crossing (released, routed around, dropped): the trail counts it.</summary>
         private void TrailFailed(string reason, float now)

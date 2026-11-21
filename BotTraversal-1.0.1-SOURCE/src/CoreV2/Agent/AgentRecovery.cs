@@ -110,6 +110,7 @@ namespace BotTraversal.CoreV2.Agent
         private void FinishTicket(string outcome, float now)
         {
             if (!ticket.Valid) return;
+            RescueTicketEnded(outcome);   // RC174
             float seconds = now - ticket.FailedAt;
             bool within = seconds <= FailureLadder.GuaranteeSeconds + 0.05f;
             AgentHost.ArbiterResults++;
@@ -233,6 +234,7 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 case RecoveryStep.Teleport:
                 {
+                    RescueTeleportCheck();   // RC174
                     bool moved = TeleportToNearerEnd(out Vector3 to);
                     LastTeleportAt = now;   // RC172c5
                     AgentHost.Teleports++;
@@ -257,9 +259,15 @@ namespace BotTraversal.CoreV2.Agent
                     Detour("unreachable:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.ReleaseUnreachable));
                     FinishTicket("releasedUnreachable", now);
                     return;
+                case RecoveryStep.ZeroShotRescue:
+                case RecoveryStep.RescueSearch:
+                {
+                    // RC174: the generalizer's plan for the measured obstacle, crossed as a temporary edge (AgentRescue)
+                    if (!StartRescue(now, out string why)) StepOutcome(false, "rescue:" + why, now);
+                    return;
+                }
                 default:
-                    // RescueSearch / ZeroShotRescue are skipped by their preconditions until the rescue search exists.
-                    StepOutcome(false, "notImplemented", now);
+                    StepOutcome(false, "unknownStep", now);
                     return;
             }
         }
@@ -321,8 +329,7 @@ namespace BotTraversal.CoreV2.Agent
             pre.PathExistsWithoutEdge = PathWithoutLinks(body);
             pre.HasAlternateTemplate = !FinishOnly && edge != null && FindAlternate() != null;
             pre.RescueAllowed = pre.IsFollower || pre.MayTeleport;
-            pre.HasRescueCandidate = false;          // the rescue search (architecture 8) is not part of RC169
-            pre.RescueSuccessEstimate = 0f;
+            RescuePreconditions(ref pre, report, body);   // RC174: the obstacle measured, the generalizer's plan (AgentRescue)
             pre.BodyInLane = BodyInLaneNow();   // RC172b3
             pre.RunUpFailed = RunUpPolicy.RunUpFailure(edgeClass, report.Detail);   // RC173n
             pre.CauseIsTransient = FailureLadder.IsTransient(report.Cause, blockedNow) || FailureLadder.ResumesInLane(edgeClass, report.Cause, pre.BodyInLane);
@@ -456,6 +463,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool SwitchToAlternate(TraversalEdge alt, string reason, float now)
         {
             if (alt == null || !EnsureLease(now)) return false;
+            if (Rescuing) RescueResult("failed", now);   // RC174: the rescue is given up for another edge
             int from = EdgeId;
             EdgeClass fromClass = edgeClass;
             bool wasPlanned = Planned;

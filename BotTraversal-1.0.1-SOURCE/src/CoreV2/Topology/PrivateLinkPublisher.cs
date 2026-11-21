@@ -62,6 +62,7 @@ namespace BotTraversal.CoreV2.Topology
             Vector3 start = U(e.StagingIn), end = U(e.SettleOut);
             float length = Vector3.Distance(start, end);
             float costMetres = PublishPolicy.CostMetres(e.Class, e.Crouch, e.LearnedDuration, (e.Exit - e.Entry).PlanarLength, e.NativeSuccesses, e.Failures);
+            costMetres *= EdgeConfidencePolicy.CostFactor(EdgeConfidencePolicy.Of(e));   // RC174: a trusted link costs 15 % less
             var data = new NavMeshLinkData
             {
                 startPosition = start,

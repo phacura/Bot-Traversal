@@ -45,6 +45,16 @@ namespace BotTraversal.CoreV2.Agent
         internal static int LandingsUnsteady;                          // RC170f: landing window ran out on rubble, settled from there
         internal static int LandingsUngrounded;                        // RC172c3
         internal static int Partials, DropsCrossed, Alternates, Teleports, Unreachable, Queued, WaitStops, LinesCleared;   // RC169
+        // RC174 zero-shot rescue (AgentRescue): probes, plans, starts and results, teleports after a rescue, candidate notes
+        internal static int RescueIds, RescueProbes, RescuePlanned, RescueStarted, RescueCrossed, RescuePartial, RescueFailed, RescueThenTeleported, RescueCandidateNotes;
+        internal static readonly Dictionary<string, int> RescueRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        internal static void NoteRescueRefused(string why)
+        {
+            string k = string.IsNullOrEmpty(why) ? "unknown" : why;
+            RescueRefusals.TryGetValue(k, out int n);
+            RescueRefusals[k] = n + 1;
+        }
         internal static int DropsLandedBelow;   // RC173e: Drop crossings that ended on the floor below the settle point
         internal static int WaitsInPlace, LaneResumes, PostureRegates, StagingUnreachable, PlannedNearAdmissions, RunInApproaches;   // RC172b3
         internal static int ApproachesFacingLink;   // RC172c2
@@ -614,6 +624,7 @@ namespace BotTraversal.CoreV2.Agent
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
             ApproachStraightProgress = 0;   // RC173x
             WaitsBehindHolder = 0;   // RC173y
+            RescueProbes = RescuePlanned = RescueStarted = RescueCrossed = RescuePartial = RescueFailed = RescueThenTeleported = RescueCandidateNotes = 0; RescueRefusals.Clear();   // RC174 (RescueIds runs on)
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
             DoorClosingWaits = DoorFaced = DoorFaceTimeouts = DoorInteractStates = LedgerForcedSkipped = 0; DoorLinkIndex.ResetRaid();   // RC170e
             DoorStillWaits = DoorMoverPauses = 0;   // RC170h
@@ -677,6 +688,13 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc174 = new
+                {
+                    rescue = new { probes = RescueProbes, planned = RescuePlanned, started = RescueStarted, crossed = RescueCrossed, partial = RescuePartial,
+                                   failed = RescueFailed, teleportedAfter = RescueThenTeleported, candidateNotes = RescueCandidateNotes, refused = RescueRefusals },
+                    templates = global::BotTraversal.CoreV2.Host.TemplateStore.Summary(),
+                    navMesh = global::BotTraversal.CoreV2.Host.NavMeshWatch.Summary()
+                },
                 rc173z1 = new
                 {
                     stores = global::BotTraversal.CoreV2.Host.StoreWriter.Summary(),   // RC173z1 rule 1
@@ -1301,6 +1319,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             pastStaging = false;
             if (Planned) return TrailHost.StillWanted(Bot, EdgeId);   // RC172a: on no path; the trail's current step
+            if (Rescuing) return true;   // RC174: a rescue's edge is on no path either; the agent holds it
             if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) return false;   // RC173b
             if (!ReferenceEquals(p, path) || !ReferenceEquals(corners, pathCorners))
             {
@@ -1322,6 +1341,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool RouteLeftLink()
         {
             if (Planned) return !TrailHost.StillWanted(Bot, EdgeId);   // RC172a
+            if (Rescuing) return false;   // RC174
             if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) return false;   // RC173b
             if (ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners)) return false;
             int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
@@ -1554,8 +1574,10 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC170e: the crossing result into Core v2's own outcome ledger (never a test-forced failure, never without an Execute).</summary>
         private void NoteOutcome(string outcome)
         {
+            RescueResult(outcome, Time.time);   // RC174: a rescue's result (counted once)
             if (edge == null || executeStartedAt < 0f) return;
             if (forcedEpisode) { AgentHost.LedgerForcedSkipped++; return; }
+            if (RescueEdges.IsRescue(edge.Id)) { NoteRescueCandidate(outcome); return; }   // RC174: its own record, one success a candidate
             // RC172a: a temporary trail edge has no link key across raids; RC172c: Core v2's learning store keeps it instead
             if (TrailEdges.IsTrail(edge.Id)) { TrailHost.NoteCandidate(Bot, edge, outcome); return; }
             global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome);
@@ -1755,6 +1777,7 @@ namespace BotTraversal.CoreV2.Agent
             approachVia = null; arriveMetres = 0f; approachEndsAtVia = false;
             waitSpot = null; spotIndex = -1;
             recoverTarget = null;
+            ClearRescue();   // RC174
             ResetPosture();   // RC171h (the hold itself ends with the lease)
         }
 

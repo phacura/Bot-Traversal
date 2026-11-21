@@ -98,6 +98,10 @@ namespace BotTraversal.CoreV2.Host
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.merge");
                 ApplyHygiene(mapId);   // RC170e
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.hygiene");
+                TemplateStore.Build(mapId, edges);   // RC174: the template library (this map's edges into global.templates.v2.json)
+                global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.templates");
+                NavMeshWatch.Begin(mapId, edges);    // RC174: the NavMesh fingerprint and the re-proof gates
+                global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.navmesh");
                 Runtime.WriteDiagnosticsV2Event("link.import", null, new
                 {
                     map = mapId, file = Path.GetFileName(path), found, read = r.Read, imported = r.Imported,
@@ -164,8 +168,8 @@ namespace BotTraversal.CoreV2.Host
                         phase = Phase.Validating;
                         break;
                     case Phase.Validating:
-                        for (int n = 0; n < ValidatePerFrame && cursor < edges.Count; n++) EdgeValidator.Validate(edges[cursor++]);
-                        if (cursor >= edges.Count) { Deduplicate(); ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }
+                        for (int n = 0; n < ValidatePerFrame && cursor < edges.Count; n++) { EdgeValidator.Validate(edges[cursor]); NavMeshWatch.Check(edges[cursor]); cursor++; }   // RC174
+                        if (cursor >= edges.Count) { NavMeshWatch.Finish(); Deduplicate(); ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }
                         break;
                     case Phase.Publishing:
                         PublishSome();
@@ -335,6 +339,7 @@ namespace BotTraversal.CoreV2.Host
                     : "F12 test bots (Walk, Drop and Vault/Climb links, in BT's own queries for them)"
             });
             ReportEdges();   // RC169d
+            NavMeshWatch.Published(edges);   // RC174: no link with an end off the NavMesh; the confidence states
             Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
                 (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)"
                  : CoreSelector.Scope == CoreScope.AllNonPit ? " (visible to Core v2 PIT followers, F12 test bots and the general bots' own routes)"   // RC173b
