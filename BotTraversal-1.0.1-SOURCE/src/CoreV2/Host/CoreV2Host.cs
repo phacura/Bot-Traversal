@@ -56,6 +56,7 @@ namespace BotTraversal.CoreV2.Host
         {
             Shutdown("raidStart");
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.shutdown");   // RC173y rule 4: the last raid's stores flushed
+            StoreWriter.ResetRaid();   // RC173z1 rule 1: after the last raid's raid-end writes
             map = mapId;
             PrivateLinkPublisher.ResetRaid();
             PhysicalTracks.Clear();
@@ -151,6 +152,7 @@ namespace BotTraversal.CoreV2.Host
             try
             {
                 float now = Time.time;
+                StoreWriter.Drain();            // RC173z1 rule 1: the worker's finished writes, reported here
                 OutcomeLedgerStore.Tick(now);   // RC170e
                 CandidateStore.Tick(now);       // RC172c
                 LearningAudit.Tick(now);        // RC171d

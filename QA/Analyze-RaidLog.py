@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc173z1_section(events, w, out)  # RC173z1: store files on a worker thread, the first crossing result named, the JIT warm-up
     rc173z_section(events, w, out)  # RC173z: the turn goes with the grant, the hand-over limit, door links at the raid start
     rc173y_section(events, w, out)  # RC173y: waiters behind a Walk / Drop holder, the team's way, Execute-entry parts, raid-start split
     rc173x_section(events, w, out)  # RC173x: Approach progress on either measure, stacked group yields, frame split, tick sections
@@ -2825,6 +2826,46 @@ def rc173f_section(events, w, out):
     w('- Watchdog wrongDirection: %d (plain direction counted %d), teleported %d (raid 20261119-143334: 2 teleports)' % (len(wd), len(wd_plain), len(wd_tp)))
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
+    w('')
+
+def rc173z1_section(events, w, out):
+    """RC173z1 (raid 20261121-174655): Core v2's own files are written on a worker thread in play (every 30 s interval
+    write took a 10 - 15 ms frame), the first crossing result of a class is first use and its parts are named (Rejoin #170:
+    decide 17.2 ms), the JIT warm-up runs again before any raid."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    summ = ev('v2.agent.summary')
+    last = (summ[-1].get('payload') or {}) if summ else {}
+    z1 = last.get('rc173z1') or {}
+    sched = last.get('scheduler') or {}
+    writes = [e for e in events if e.get('eventType') in ('v2.ledger', 'v2.candidates') and ((e.get('payload') or {}).get('action') in ('written', 'writeFailed'))]
+    bg = [e for e in writes if (e.get('payload') or {}).get('background') is True]
+    fg = [e for e in writes if (e.get('payload') or {}).get('background') is False]
+    failed = [e for e in writes if (e.get('payload') or {}).get('action') == 'writeFailed']
+    # the 5 s frame window around each write: the slowest frame and its top subsystem
+    frames = [(e.get('raidTime') or 0, e.get('payload') or {}) for e in ev('perf.frame')]
+    spikes = []
+    for e in writes:
+        t = e.get('raidTime') or 0
+        win = next((p for (ft, p) in frames if ft >= t), None)
+        if win is not None:
+            spikes.append(win.get('maxMs') or 0)
+    if not (z1 or writes):
+        return
+    w('')
+    w('## RC173z1 Store files on a worker thread, the first crossing result named, the JIT warm-up')
+    st = z1.get('stores') or {}
+    w('- Store writes in play on the worker %d, on the caller (raid end) %d, failed %d; writer summary: background %s, foreground %s, replaced %s, dropped %s, failed %s, slowest file %s ms (worker) / %s ms (caller)'
+      % (len(bg), len(fg), len(failed), st.get('background'), st.get('foreground'), st.get('replaced'), st.get('dropped'), st.get('failed'), st.get('maxWorkerMs'), st.get('maxCallerMs')))
+    if spikes:
+        w('- Slowest frame in the 5 s window of each write: max %.1f ms, median %.1f ms (RC173z raid: 10 - 15 ms in every candidates window)'
+          % (max(spikes), sorted(spikes)[len(spikes) // 2]))
+    jit = z1.get('jit') or sched.get('jit') or {}
+    w('- JIT warm-up: started %s, done %s, %s types, %s methods compiled, %s failed, %s ms (on its own thread at plugin load)'
+      % (jit.get('started'), jit.get('done'), jit.get('types'), jit.get('prepared'), jit.get('failed'), jit.get('ms')))
+    w('- Slowest Core v2 tick %s ms in %s %s: longest section %s %s ms, first use %s (RC173z raid: 17.42 ms, decide 17.211 ms, the first result Rejoin #170)'
+      % (sched.get('maxMs'), sched.get('maxState'), sched.get('maxEdge') or '', sched.get('maxSection'), sched.get('maxSectionMs'), sched.get('maxFirstUse')))
+    out['rc173z1'] = {'backgroundWrites': len(bg), 'foregroundWrites': len(fg), 'failedWrites': len(failed), 'stores': st, 'jit': jit,
+                      'maxWriteWindowFrameMs': max(spikes) if spikes else None, 'maxSection': sched.get('maxSection'), 'maxSectionMs': sched.get('maxSectionMs')}
     w('')
 
 def rc173z_section(events, w, out):

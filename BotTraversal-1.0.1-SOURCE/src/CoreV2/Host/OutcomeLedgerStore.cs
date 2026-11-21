@@ -64,23 +64,32 @@ namespace BotTraversal.CoreV2.Host
         internal static void Flush(string why)
         {
             if (ledger == null || !ledger.Dirty || string.IsNullOrEmpty(ledger.Map) || BotTraversalPlugin.DataRoot == null) return;
-            string path = PathFor(ledger.Map);
-            string tmp = path + ".tmp";
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(tmp, ledger.ToJson());
-                if (File.Exists(path)) File.Replace(tmp, path, null);
-                else File.Move(tmp, path);
-                ledger.Dirty = false;
-                Writes++;
-                Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map = ledger.Map, action = "written", why, entries = ledger.Entries.Count, notes = ledger.Notes, release = Release });
-            }
+            OutcomeLedger l = ledger;
+            string map = l.Map;
+            int entries = l.Entries.Count, notes = l.Notes;
+            string json;
+            try { json = l.ToJson(); }
             catch (Exception ex)
             {
                 WriteErrors++;
-                Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map = ledger.Map, action = "writeFailed", why, error = ex.GetType().Name + ": " + ex.Message });
+                Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map, action = "writeFailed", why, error = ex.GetType().Name + ": " + ex.Message });
+                return;
             }
+            l.Dirty = false;   // RC173z1 rule 1: the content is made here; the file is written on the worker in play
+            StoreWriter.Write(PathFor(map), json, why, (ok, error, ms, background) =>
+            {
+                if (ok)
+                {
+                    Writes++;
+                    Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map, action = "written", why, entries, notes, release = Release, background, ms = Math.Round(ms, 2) });
+                }
+                else
+                {
+                    WriteErrors++;
+                    if (ReferenceEquals(l, ledger)) l.Dirty = true;   // written again at the next interval
+                    Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map, action = "writeFailed", why, error, background });
+                }
+            });
         }
 
         internal static object Summary() => new { noted = Noted, ignored = Ignored, writes = Writes, writeErrors = WriteErrors, entries = ledger?.Entries.Count ?? 0 };

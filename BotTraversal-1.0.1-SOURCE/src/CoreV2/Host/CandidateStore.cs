@@ -102,23 +102,32 @@ namespace BotTraversal.CoreV2.Host
         internal static void Flush(string why)
         {
             if (book == null || readFailed || !book.Dirty || string.IsNullOrEmpty(book.Map) || BotTraversalPlugin.DataRoot == null) return;
-            string path = PathFor(book.Map);
-            string tmp = path + ".tmp";
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(tmp, book.ToJson());
-                if (File.Exists(path)) File.Replace(tmp, path, null);
-                else File.Move(tmp, path);
-                book.Dirty = false;
-                Writes++;
-                Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map = book.Map, action = "written", why, candidates = book.Items.Count, notes = book.Notes, release = Release });
-            }
+            CandidateBook b = book;
+            string map = b.Map;
+            int candidates = b.Items.Count, notes = b.Notes;
+            string json;
+            try { json = b.ToJson(); }
             catch (Exception ex)
             {
                 WriteErrors++;
-                Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map = book.Map, action = "writeFailed", why, error = ex.GetType().Name + ": " + ex.Message });
+                Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map, action = "writeFailed", why, error = ex.GetType().Name + ": " + ex.Message });
+                return;
             }
+            b.Dirty = false;   // RC173z1 rule 1: the content is made here; the file is written on the worker in play
+            StoreWriter.Write(PathFor(map), json, why, (ok, error, ms, background) =>
+            {
+                if (ok)
+                {
+                    Writes++;
+                    Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map, action = "written", why, candidates, notes, release = Release, background, ms = Math.Round(ms, 2) });
+                }
+                else
+                {
+                    WriteErrors++;
+                    if (ReferenceEquals(b, book)) b.Dirty = true;   // written again at the next interval
+                    Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map, action = "writeFailed", why, error, background });
+                }
+            });
         }
 
         private static string Short(string key) => key == null ? null : key.Length <= 8 || key.StartsWith("v2place:", StringComparison.Ordinal) ? key : key.Substring(0, 8);

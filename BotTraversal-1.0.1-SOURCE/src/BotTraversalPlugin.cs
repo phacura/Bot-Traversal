@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173z-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC173z1-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -120,8 +120,10 @@ namespace BotTraversal
                 global::BotTraversal.CoreV2.Follow.PatrolStopGuard.Install(new HarmonyLib.Harmony("bottraversal.patrolstop"));   // RC173d
                 global::BotTraversal.CoreV2.Agent.SprintGuard.Install(new HarmonyLib.Harmony("bottraversal.sprintguard"));   // RC173r
                 global::BotTraversal.Api.MoverWriteGuard.Install(new HarmonyLib.Harmony("bottraversal.moveguard"));   // RC173u: a suspended API mover's own Player.Move writes
-                // RC173w: the RC173v warm-up (JitWarmup.Start) is not started - raid 20261121-115454 still took 77 ms at its first Climb
-                // (EFT's own action, measured now by injectMs) and gained nothing; the policy stays for a later measured use
+                // RC173w stopped the RC173v warm-up: the first Climb still took 77 ms. RC173z found that was the scene scan for doors
+                // (DoorLinkIndex, now at the raid start), not the JIT. RC173z1 rule 2: started again - raid 20261121-174655's first
+                // crossing result took 17.2 ms in one tick (Crossed, compiled at its first call). In the background, before any raid.
+                global::BotTraversal.CoreV2.Host.JitWarmup.Start();
                 FollowerTraversalTestRuntime.InstallLearningIntakeGate(new HarmonyLib.Harmony("bottraversal.learningintake")); // RC171d
                 FollowerTraversalTestRuntime.Initialize();
             }

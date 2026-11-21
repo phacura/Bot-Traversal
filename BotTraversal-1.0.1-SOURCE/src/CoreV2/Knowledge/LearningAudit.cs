@@ -370,7 +370,11 @@ namespace BotTraversal.CoreV2.Knowledge
                       .Append(F(r.End.x)).Append(", ").Append(F(r.End.y)).Append(", ").Append(F(r.End.z)).Append("]}");
                 }
                 sb.Append(firstKept ? "]\n}\n" : "\n  ]\n}\n");
-                File.WriteAllText(System.IO.Path.Combine(dir, map + Suffix), sb.ToString());
+                // RC173z1 rule 1: in play on the worker (Data/CoreV2 only; Data/Learning is never written)
+                Host.StoreWriter.Write(System.IO.Path.Combine(dir, map + Suffix), sb.ToString(), "report", (ok, error, ms, background) =>
+                {
+                    if (!ok) Core.Logger.LogWarning("[BT] learning audit report not written: " + error);
+                });
             }
             catch (Exception ex)
             {

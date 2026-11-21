@@ -79,6 +79,10 @@ namespace BotTraversal.CoreV2.Agent
 
         /// <summary>RC173y rule 3: the first Execute of this class since the game started (the JIT compiles its code then).</summary>
         internal static bool FirstExecuteOf(EdgeClass cls) => executedClasses.Add(cls);
+        private static readonly HashSet<EdgeClass> resultClasses = new HashSet<EdgeClass>();   // RC173z1 rule 2: for the whole game session
+
+        /// <summary>RC173z1 rule 2: the first crossing result of this class since the game started (raid 20261121-174655: 17.2 ms).</summary>
+        internal static bool FirstResultOf(EdgeClass cls) => resultClasses.Add(cls);
         internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
         internal static int LookBacks;          // RC169c
         internal static int OrbitRouteTakeovers;   // RC173b: crossings found on ORBIT's own route
@@ -673,6 +677,11 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc173z1 = new
+                {
+                    stores = global::BotTraversal.CoreV2.Host.StoreWriter.Summary(),   // RC173z1 rule 1
+                    jit = global::BotTraversal.CoreV2.Host.JitWarmup.Summary()        // RC173z1 rule 2
+                },
                 rc173z = new
                 {
                     turnsCarried = PortalAdmission.TurnsCarried, flipHolds = PortalAdmission.FlipHolds, maxTransfers = PortalAdmission.MaxTransfers,   // RC173z rules 1 / 2
@@ -1554,7 +1563,10 @@ namespace BotTraversal.CoreV2.Agent
 
         private void Crossed(string reason, float now)
         {
+            if (AgentHost.FirstResultOf(edgeClass)) AgentScheduler.NoteFirstUse();   // RC173z1 rule 2
+            AgentScheduler.Section("transition");   // RC173z1 rule 2: from the decision to the result (the result's parts are named below)
             ApiEnd(!partial);   // RC173k: TraversalApi.TraversalEnded
+            AgentScheduler.Section("result.api");   // RC173z1 rule 2: the API subscribers
             lookWatchUntil = now + WalkPolicy.LookBackWatchSeconds; lookEdge = EdgeId; lookStaging = staging; lookSettle = settle;   // RC169c
             float latency = consumerWrote ? consumerWroteAt - rejoinStartedAt : -1f;
             bool brake = WalkPolicy.IsBrake(speedBefore, minSpeed);
@@ -1589,8 +1601,10 @@ namespace BotTraversal.CoreV2.Agent
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(), turned = TurnTrace(),   // RC173j
                 relink = new { ok = relinked, gap = Math.Round(relinkGap, 2) }
             });
+            AgentScheduler.Section("result.event");   // RC173z1 rule 2: the counters and the v2.agent.result event
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), partial ? "partial" : "crossed");
             NoteOutcome(partial ? "partial" : "crossed");   // RC170e
+            AgentScheduler.Section("result.ledger");   // RC173z1 rule 2: the test targets and the outcome ledger
             FailureArbiter.EndEpisode(Id);
             portalLeaveBy = now + PortalHoldAfterCrossingSeconds;   // the line is held until the body is 1 m past settle
             ClearCrossing();
