@@ -23,6 +23,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public string Collider;         // the face's collider name (null without a face)
         public int ColliderId;          // RC175b: the face's collider instance (0 without a face) - one obstacle, not one name
         public V3 FaceNormal;           // RC175c: the nearest face hit's normal (zero without a face)
+        public int LandingTry;          // RC175e: which of ObstacleTopPolicy.LandingPasts the landing was taken at (0: 0.6 m, as before)
     }
 
     /// <summary>

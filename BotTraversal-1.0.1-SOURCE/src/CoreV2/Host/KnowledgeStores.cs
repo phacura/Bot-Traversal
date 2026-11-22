@@ -36,6 +36,7 @@ namespace BotTraversal.CoreV2.Host
         {
             long t0 = Stopwatch.GetTimestamp();
             error = null; written = false;
+            NativeMoveLimitsReader.Read();   // RC175e: the game's own vault / climb limits (Generalizer.StrategyFor)
             try
             {
                 string legacy = Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "Learning", LegacyProfiles);

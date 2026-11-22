@@ -28,6 +28,10 @@ namespace BotTraversal.CoreV2.Agent
         internal const float NavMeshSample = 0.6f;
         private static readonly List<RaycastHit> FaceHits = new List<RaycastHit>(24);   // RC174b
         internal static int TopFromFace;   // RC174b: tops taken from the rising rays (a thin face)
+        internal static int LandingsFurther;   // RC175e: landings taken past the first point tried (ObstacleTopPolicy.PickLanding)
+        private static readonly int LandingTries = ObstacleTopPolicy.LandingPasts.Length;
+        private static readonly Vector3[] LandPoints = new Vector3[LandingTries];
+        private static readonly bool[] LandFound = new bool[LandingTries], LandOk = new bool[LandingTries], LandNav = new bool[LandingTries];
         private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
 
         internal static ObstacleMeasure Measure(Vector3 feet, Vector3 way) => Measure(feet, way, Reach);
@@ -119,8 +123,28 @@ namespace BotTraversal.CoreV2.Agent
                 m.TopPoint = V(topPoint);
                 m.TopOnNavMesh = OnNavMesh(topPoint);
                 m.Headroom = Physics.Raycast(topPoint + Vector3.up * 0.05f, Vector3.up, out RaycastHit up, HeadroomMax, mask, QueryTriggerInteraction.Ignore) ? up.distance : HeadroomMax;
-                Vector3 past = facePoint + way * (along + LandingPast);
-                if (Down(past, topY + 1f, m.Height + 4f, mask, out Vector3 land)) Landing(ref m, land, feet);
+                // RC175e: the landing at 0.6 m past the top, then 0.3, 0.9 and 1.2 m - the first on the NavMesh and not above
+                // the top by more than ObstacleTopPolicy.OverheadAbove (ObstacleTopPolicy.PickLanding)
+                for (int i = 0; i < LandingTries; i++)
+                {
+                    LandFound[i] = LandOk[i] = LandNav[i] = false;
+                }
+                for (int i = 0; i < LandingTries; i++)
+                {
+                    Vector3 past = facePoint + way * (along + ObstacleTopPolicy.LandingPasts[i]);
+                    if (!Down(past, topY + 1f, m.Height + 4f, mask, out LandPoints[i])) continue;
+                    LandFound[i] = true;
+                    LandOk[i] = ObstacleTopPolicy.Landable(topY, LandPoints[i].y);
+                    LandNav[i] = LandOk[i] && OnNavMesh(LandPoints[i]);
+                    if (LandNav[i]) break;
+                }
+                int pick = ObstacleTopPolicy.PickLanding(LandFound, LandOk, LandNav);
+                if (pick >= 0)
+                {
+                    Landing(ref m, LandPoints[pick], feet);
+                    m.LandingTry = pick;
+                    if (pick > 0) LandingsFurther++;
+                }
                 else m.Detail = "noLanding";
             }
             catch (Exception ex) { m.Detail = "exception:" + ex.GetType().Name; }

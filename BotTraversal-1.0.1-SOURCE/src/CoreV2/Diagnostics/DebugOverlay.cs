@@ -28,7 +28,8 @@ namespace BotTraversal.CoreV2.Diagnostics
         private void OnGUI()
         {
             // RC175: the discovery hypotheses are drawn without followers too
-            bool hypotheses = global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.On && global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Hypotheses.Count > 0;
+            bool hypotheses = global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.On &&
+                (global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Hypotheses.Count > 0 || global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.KnownShown.Count > 0);   // RC175e
             if (!Enabled || (Followers.Count == 0 && !hypotheses)) return;
             Camera camera = Camera.main;
             if (camera == null) return;
@@ -63,6 +64,15 @@ namespace BotTraversal.CoreV2.Diagnostics
                 // RC175b: at the side it is crossed from, so the two ways over one obstacle are two labels
                 DrawLabel(camera, scale, h.Entry + Vector3.up * (h.Height + 0.3f), "? " + h.Strategy + " " + h.Height.ToString("0.00") + " m" + (h.SavesWay ? " (shortcut)" : "") + " ->",
                     markerStyle, 170f, new Color(1f, 0.4f, 1f));
+            }
+            // RC175e: the known links that held a probe back, at the side they are crossed from
+            foreach (var k in global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.KnownShown)
+            {
+                Vector3 entry = new Vector3(k.Entry.X, k.Entry.Y, k.Entry.Z);
+                if ((entry - eye).sqrMagnitude > 40f * 40f) continue;
+                float height = global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.KnownHeight(k);
+                DrawLabel(camera, scale, entry + Vector3.up * ((float.IsNaN(height) ? 1f : height) + 0.3f),
+                    global::BotTraversal.CoreV2.Knowledge.DiscoveryPolicy.KnownLabel(k.Kind.ToString(), height), markerStyle, 170f, new Color(0.45f, 1f, 0.55f));
             }
         }
 

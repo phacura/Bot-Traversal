@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc175e_section(events, w, out)  # RC175e: Vault / Climb by the game's limits, landing tries, known links drawn
     rc175d_section(events, w, out)  # RC175d: discovery shape window, square re-measure, shape / plan / follow-up traces
     rc175c_section(events, w, out)  # RC175c: discovery follow-ups, ORBIT takeover under BT runs, link cost by the bots' pace
     rc175b_section(events, w, out)  # RC175b: leg refusals, discovery ways, test-bot readiness, ORBIT control, run-driven own AI
@@ -2837,6 +2838,57 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc175e_section(events, w, out):
+    """RC175e: Vault or Climb by the game's own move limits (read by name at raid start: rc175e.nativeLimits), a Climb over
+    and down ending at its landing (v2.discovery over), the landing looked for at 0.6 / 0.3 / 0.9 / 1.2 m past the top
+    (landingTry, landingsFurther), and the known links that hold a discovery probe back drawn and written
+    (v2.discovery.known) - raid 20261122-154702: a 1.15 - 1.21 m top planned as a Vault, the face in front of the player
+    unmarked behind two learned Climbs."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    x, disc = {}, {}
+    for e in ev('v2.agent.summary'):
+        pl = e.get('payload') or {}
+        if pl.get('rc175e'):
+            x = pl['rc175e']
+        d = (pl.get('rc175') or {}).get('discovery')
+        if d:
+            disc = d
+    known = [e.get('payload') or {} for e in ev('v2.discovery.known')]
+    hyps = [e.get('payload') or {} for e in ev('v2.discovery')]
+    plans = [e.get('payload') or {} for e in ev('v2.discovery.plan')]
+    if not (x or known or any('over' in h for h in hyps)):
+        return
+    w('')
+    w('## RC175e Vault or Climb by the game\'s limits, landing tries, known links shown')
+    lim = x.get('nativeLimits') or {}
+    if lim:
+        w('- Game limits: vault up to %s m high and %s m long, climb up to %s m (source %s, %s)' % (
+            lim.get('vaultMaxHeight'), lim.get('vaultMaxLength'), lim.get('climbMaxHeight'), lim.get('source'), lim.get('detail')))
+        if lim.get('source') != 'game':
+            w('  - **not all read from the game** - the shipped defaults are in use for the rest')
+    if 'landingsFurther' in x or 'landingsFurther' in disc:
+        w('- Landings taken past the first point tried: %s (discovery and rescue probes)' % x.get('landingsFurther', disc.get('landingsFurther')))
+    if hyps:
+        strat = collections.Counter(str(h.get('strategy')) for h in hyps)
+        over = sum(1 for h in hyps if h.get('over'))
+        tries = collections.Counter(int(h.get('landingTry') or 0) for h in hyps)
+        w('- Finds %d: %s; Climbs over and down %d; landing taken at try %s' % (
+            len(hyps), ', '.join('%s %d' % kv for kv in strat.most_common()), over, ', '.join('%d: %d' % kv for kv in sorted(tries.items()))))
+        tall = [h for h in hyps if h.get('strategy') == 'Vault' and float(h.get('height') or 0) > float(lim.get('vaultMaxHeight') or 1.1)]
+        if tall:
+            w('  - **Vault finds higher than the game\'s vault: %d**' % len(tall))
+    if plans:
+        why = collections.Counter(str(p.get('why')) for p in plans)
+        land = sum(n for k, n in why.items() if 'OffNavMesh' in k)
+        w('- Plan refusals traced %d, of them landing / top off the NavMesh %d' % (len(plans), land))
+    w('- Known links shown (held a probe back): %d%s' % (len(known), ' (summary %s)' % disc.get('knownShown') if 'knownShown' in disc else ''))
+    for k in known[:12]:
+        w('  - #%s %s %s m at %s' % (k.get('id'), k.get('kind'), k.get('height'), k.get('face')))
+    out['rc175e'] = {'limits': lim, 'finds': len(hyps), 'climbsOver': sum(1 for h in hyps if h.get('over')), 'knownShown': len(known),
+                     'landingsFurther': x.get('landingsFurther')}
+    w('')
+
 
 def rc175d_section(events, w, out):
     """RC175d: discovery's face window (three neighbouring side rays around the hit), shape refusals in 0.5 m cells, a

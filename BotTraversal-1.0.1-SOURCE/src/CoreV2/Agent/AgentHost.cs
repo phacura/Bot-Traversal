@@ -633,6 +633,7 @@ namespace BotTraversal.CoreV2.Agent
             WaitsBehindHolder = 0;   // RC173y
             RescueProbes = RescuePlanned = RescueStarted = RescueCrossed = RescuePartial = RescueFailed = RescueThenTeleported = RescueCandidateNotes = 0; RescueRefusals.Clear();   // RC174 (RescueIds runs on)
             RescueFailures.Clear(); RescueRepeatsRefused = 0; ObstacleProbe.TopFromFace = 0;   // RC174b
+            ObstacleProbe.LandingsFurther = 0;   // RC175e
             global::BotTraversal.CoreV2.TestTools.TestBotSpawner.ResetStages();   // RC174c
             global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Reset();   // RC175
             VaultsCrossed = ClimbsCrossed = VaultNoState = VaultEntryFailures = WalkPrecisionReleases = 0;   // RC170
@@ -709,6 +710,7 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc175e = new { nativeLimits = global::BotTraversal.CoreV2.Host.NativeMoveLimitsReader.Summary(), landingsFurther = ObstacleProbe.LandingsFurther },   // RC175e (discovery: rc175.discovery.knownShown / climbsOver)
                 rc175c = new { orbitReissues = global::BotTraversal.CoreV2.TestTools.TestBotTargets.OrbitReissues, pacedEdges = global::BotTraversal.CoreV2.Host.CoreV2Host.PacedEdges,
                                crouchPace = PosturePolicy.CrouchMetresPerSecond },   // RC175c (the discovery follow-ups: rc175.discovery.followUps)
                 rc175b = new { ownAiRunDriven = OwnAiRunDriven, orbitControl = global::BotTraversal.CoreV2.Host.OrbitControlGuard.Summary(),

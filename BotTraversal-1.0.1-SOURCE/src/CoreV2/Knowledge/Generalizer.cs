@@ -129,6 +129,17 @@ namespace BotTraversal.CoreV2.Knowledge
             return (ax * bx + az * bz) / (la * lb) >= SameWayDot;
         }
 
+        /// <summary>
+        /// RC175e (raid 20261122-154702, F12 "19": the face right in front of the player had no mark while both ends of the
+        /// obstacle had one - that face already had two learned links, one each way, and its 82 probes were held back as
+        /// "nearKnownLink", which the overlay never showed): a known link that holds a probe back is now drawn too, with its
+        /// action and "known" (DebugOverlay), at the side it is crossed from, and written once (v2.discovery.known).
+        /// </summary>
+        internal const int MaxKnownShown = 64;
+
+        internal static string KnownLabel(string kind, float height)
+            => "= " + (kind ?? "?") + (!float.IsNaN(height) && !float.IsInfinity(height) && height > 0f ? " " + height.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m" : "") + " (known) ->";
+
         /// <summary>An earlier find (or a known link: sameObstacle) holds this probe back.</summary>
         internal static bool HoldsBack(float distance, bool sameWay, bool sameObstacle)
             => sameWay && distance <= (sameObstacle ? NearKnownMetres : NearOtherMetres);
@@ -357,6 +368,31 @@ namespace BotTraversal.CoreV2.Knowledge
         /// <summary>The down-rays' top is below where the face itself was hit: they went past a thin face.</summary>
         internal static bool TopMissed(float topY, float faceTopY)
             => !float.IsNaN(faceTopY) && (float.IsNaN(topY) || topY < faceTopY - TopSlack);
+
+        /// <summary>
+        /// RC175e (raid 20261122-154702: 74 discovery probes refused "landingOffNavMesh" and 16 "topOffNavMesh", among them a
+        /// landing 2.13 m up - the top of a taller obstacle standing 1 m behind - and landings in the gap before one): the
+        /// landing was looked for at one point, 0.6 m past the top. It is now looked for at 0.6 m, then 0.3, 0.9 and 1.2 m:
+        /// the first that is on the NavMesh and not over the top by more than OverheadAbove (a surface that high is another
+        /// obstacle or a roof, not a landing) is taken; with none, the 0.6 m one as before (its refusal says why).
+        /// </summary>
+        internal static readonly float[] LandingPasts = { 0.6f, 0.3f, 0.9f, 1.2f };
+        internal const float OverheadAbove = 0.5f;
+
+        internal static bool Landable(float topY, float landY) => !float.IsNaN(landY) && !(landY > topY + OverheadAbove);
+
+        /// <summary>The landing taken: the first found, landable and on the NavMesh; else the first found; -1: none found.</summary>
+        internal static int PickLanding(bool[] found, bool[] landable, bool[] onNavMesh)
+        {
+            int first = -1;
+            for (int i = 0; i < found.Length; i++)
+            {
+                if (!found[i]) continue;
+                if (landable[i] && onNavMesh[i]) return i;
+                if (first < 0) first = i;
+            }
+            return first;
+        }
     }
 
     /// <summary>
@@ -414,8 +450,18 @@ namespace BotTraversal.CoreV2.Knowledge
             if (m.Height > MaxHeight) { refused = "tooHigh"; return null; }
             if (Finite(m.LandingDy) && m.LandingDy >= m.Height - ClimbLandingTolerance) return "Climb";
             if (!Finite(m.LandingDy) && m.TopOnNavMesh) return "Climb";
+            // RC175e: what the game itself climbs (too high or too long along the way for its vault) is a Climb (NativeMovePolicy)
+            if (!NativeMovePolicy.VaultFits(m.Height, m.Thickness, NativeMovePolicy.Current)) return "Climb";
             return "Vault";
         }
+
+        /// <summary>
+        /// RC175e: a Climb that goes over and down - its landing is below the top (not on it) and on the NavMesh, its top is
+        /// not. The game climbs onto the top and the body goes on down the far side (the player's own learned Climbs over such
+        /// an obstacle end on the ground beyond it), so the way ends at the landing.
+        /// </summary>
+        internal static bool ClimbsOver(in ObstacleMeasure m)
+            => !m.TopOnNavMesh && m.LandingOnNavMesh && Finite(m.LandingDy) && Finite(m.Height) && m.LandingDy < m.Height - ClimbLandingTolerance;
 
         /// <summary>0 or 1: the body can do the action here (a landing on the NavMesh, the headroom, a run-in, the face in reach).</summary>
         internal static float Feasibility(in ObstacleMeasure m, string strategy, out string why)
@@ -448,6 +494,10 @@ namespace BotTraversal.CoreV2.Knowledge
         {
             ObstacleSignature s = ObstacleSignature.Of(in m);
             if (strategy == "Walk") s.Thickness = float.NaN;
+            // RC175e: a Climb ends on the top; a landing below it is the way down after the move, not part of it (the
+            // templates' Climbs land on the top, the learned Climbs over an obstacle on the ground beyond): left out
+            if (strategy == "Climb" && Finite(m.LandingDy) && Finite(m.Height) && m.LandingDy < m.Height - ClimbLandingTolerance)
+                s = ObstacleSignature.Of(m.Height, m.Thickness, float.NaN, m.Headroom);
             return s;
         }
 
@@ -515,7 +565,7 @@ namespace BotTraversal.CoreV2.Knowledge
             if (axis.PlanarLength < 0.5f) { reason = "noAxis"; return null; }
             V3 entry = m.Hit ? Flat(m.FacePoint - axis * EntryBackMetres, m.Body.Y) : m.Body;
             V3 exit;
-            if (plan.Strategy == "Climb") exit = m.TopPoint + axis * Math.Min(ClimbOnTopMetres, Finite(m.Thickness) ? m.Thickness * 0.5f : ClimbOnTopMetres);
+            if (plan.Strategy == "Climb" && !Generalizer.ClimbsOver(in m)) exit = m.TopPoint + axis * Math.Min(ClimbOnTopMetres, Finite(m.Thickness) ? m.Thickness * 0.5f : ClimbOnTopMetres);
             else exit = m.Landing;
             if (!Finite(exit.X) || !Finite(entry.X)) { reason = "noEnds"; return null; }
             TemplateGroup t = plan.Template;
