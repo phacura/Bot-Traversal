@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc175c_section(events, w, out)  # RC175c: discovery follow-ups, ORBIT takeover under BT runs, link cost by the bots' pace
     rc175b_section(events, w, out)  # RC175b: leg refusals, discovery ways, test-bot readiness, ORBIT control, run-driven own AI
     rc175a_section(events, w, out)  # RC175a: leg chains (Climb + Climb + Drop), the discovery's shape refusals, the spawn profile data
     rc175_section(events, w, out)  # RC175: automatic discovery (experimental), spawns that never called back, the arbiter's parts
@@ -2835,6 +2836,61 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc175c_section(events, w, out):
+    """RC175c: discovery follow-ups straight at a find's face (its far side, the next one along it) and the side-ray angle
+    allowance (raid 20261122-123724: 7 finds in 4 minutes, each from the player's side only); a BT run takes a test bot
+    spawned with ORBIT Takeover from ORBIT while it drives it (orbitExcludedNow, orbitReissues); the link cost by the bots'
+    own crossing time (pacedEdges) with class floors and the crouch pace 1.25 m/s (from one side the bots went over a
+    vehicle's roof, never through its crouch passage)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    x, disc = {}, {}
+    for e in ev('v2.agent.summary'):
+        pl = e.get('payload') or {}
+        if pl.get('rc175c'):
+            x = pl['rc175c']
+        d = (pl.get('rc175') or {}).get('discovery')
+        if d:
+            disc = d
+    hyps = [e.get('payload') or {} for e in ev('v2.discovery')]
+    kinds = collections.Counter(str(h.get('kind') or 'seed') for h in hyps)
+    targets = [e.get('payload') or {} for e in ev('test.target')]
+    excludedNow = sum(1 for p in targets if p.get('orbitExcludedNow'))
+    stillOrbit = sum(1 for p in targets if p.get('orbitAgent') and p.get('mode') != 'Orbit' and not p.get('orbitExcludedNow'))
+    if not (x or 'kind' in ''.join(map(str, hyps[:1])) or excludedNow):
+        return
+    w('')
+    w('## RC175c Discovery follow-ups, ORBIT under BT runs, cost by the bots\' pace')
+    if hyps:
+        w('- Discovery finds by probe: ' + ', '.join('%s %d' % kv for kv in kinds.most_common()))
+        t0 = min(float((e.get('raidTime') or 0)) for e in ev('v2.discovery'))
+        t1 = max(float((e.get('raidTime') or 0)) for e in ev('v2.discovery'))
+        w('- Finds from %.0f s to %.0f s of the raid (%.1f per minute)' % (t0, t1, len(hyps) * 60.0 / max(1.0, t1 - t0)))
+        sides = collections.Counter()
+        for h in hyps:
+            sides[str(h.get('collider'))] += 1
+        both = 0
+        byObstacle = collections.defaultdict(set)
+        for h in hyps:
+            byObstacle[str(h.get('collider'))].add(h.get('sector'))
+        for k, s in byObstacle.items():
+            if any(((a - b) % 8) == 4 for a in s for b in s if a is not None and b is not None):
+                both += 1
+        w('- Obstacle names with finds from both sides (opposite sectors): %d of %d' % (both, len(byObstacle)))
+    fu = disc.get('followUps') if disc else None
+    if fu:
+        w('- Follow-up probes %s, finds %s, dropped %s, still queued %s' % (fu.get('probes'), fu.get('finds'), fu.get('dropped'), fu.get('queued')))
+        ref = disc.get('refused') or {}
+        fref = {k: v for k, v in ref.items() if str(k).startswith('followUp:')}
+        if fref:
+            w('  - follow-up refusals: ' + ', '.join('%s %d' % kv for kv in sorted(fref.items(), key=lambda kv: -kv[1])[:8]))
+    w('- Test targets that took the bot from ORBIT at the issue: %d; non-ORBIT targets still with an ORBIT agent: %d' % (excludedNow, stillOrbit))
+    if x:
+        w('- Re-issued after ORBIT let go: %s; edges costed by the bots\' own pace: %s; crouch pace %s m/s' % (x.get('orbitReissues'), x.get('pacedEdges'), x.get('crouchPace')))
+    out['rc175c'] = {'finds': len(hyps), 'kinds': dict(kinds), 'followUps': fu, 'orbitExcludedNow': excludedNow, 'stillOrbit': stillOrbit,
+                     'orbitReissues': x.get('orbitReissues'), 'pacedEdges': x.get('pacedEdges')}
+    w('')
+
 
 def rc175b_section(events, w, out):
     """RC175b: leg-chain legs told by their ends, each through its own gate ('legRefused:<gate>'); discovery finds held back

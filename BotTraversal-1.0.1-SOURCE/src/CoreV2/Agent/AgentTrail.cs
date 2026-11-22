@@ -189,7 +189,7 @@ namespace BotTraversal.CoreV2.Agent
                 ladder = FailureArbiter.StepsOf(Id), body = Body(), navMesh = Gap(), turned = TurnTrace()   // RC173j
             });
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), "crossed");
-            NoteOutcome("crossed");
+            NoteOutcome("crossed", executeStartedAt >= 0f ? now - executeStartedAt : float.NaN);   // RC175c the time
             FailureArbiter.EndEpisode(Id);
         }
     }

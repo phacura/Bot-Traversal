@@ -20,6 +20,8 @@ namespace BotTraversal.CoreV2.Knowledge
         {
             public string Release, Kind, Last;
             public int Attempts, Crossed, Partial, Failed, PriorAttempts, PriorCrossed;
+            public int Timed;        // RC175c: crossings timed (any release: the bots' pace, not a verdict)
+            public float Seconds;    // RC175c: their mean (BotPacePolicy.Mean)
         }
 
         internal readonly Dictionary<string, Entry> Entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
@@ -28,7 +30,10 @@ namespace BotTraversal.CoreV2.Knowledge
         internal int Notes;
 
         /// <summary>One finished crossing of a link. Outcome: "crossed", "partial" or "failed"; anything else is ignored.</summary>
-        internal bool Note(string key, string kind, string release, string outcome)
+        internal bool Note(string key, string kind, string release, string outcome) => Note(key, kind, release, outcome, float.NaN);
+
+        /// <summary>RC175c: and how long a crossed one took (NaN: not timed).</summary>
+        internal bool Note(string key, string kind, string release, string outcome, float seconds)
         {
             if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(release)) return false;
             if (outcome != "crossed" && outcome != "partial" && outcome != "failed") return false;
@@ -40,6 +45,7 @@ namespace BotTraversal.CoreV2.Knowledge
                 e.Release = release;
             }
             e.Attempts++;
+            if (outcome == "crossed" && BotPacePolicy.Usable(seconds)) { e.Seconds = BotPacePolicy.Mean(e.Seconds, e.Timed, seconds); e.Timed++; }   // RC175c
             if (outcome == "crossed") e.Crossed++;
             else if (outcome == "partial") e.Partial++;
             else e.Failed++;
@@ -60,6 +66,15 @@ namespace BotTraversal.CoreV2.Knowledge
             return d;
         }
 
+        /// <summary>RC175c: the bots' pace per key (every release).</summary>
+        internal Dictionary<string, BotPace> Paces()
+        {
+            var d = new Dictionary<string, BotPace>(StringComparer.Ordinal);
+            foreach (var kv in Entries)
+                if (kv.Value.Timed > 0) d[kv.Key] = new BotPace { Timed = kv.Value.Timed, Seconds = kv.Value.Seconds };
+            return d;
+        }
+
         internal string ToJson()
         {
             var sb = new StringBuilder();
@@ -76,7 +91,9 @@ namespace BotTraversal.CoreV2.Knowledge
                   .Append(", \"Attempts\": ").Append(N(e.Attempts)).Append(", \"Crossed\": ").Append(N(e.Crossed))
                   .Append(", \"Partial\": ").Append(N(e.Partial)).Append(", \"Failed\": ").Append(N(e.Failed))
                   .Append(", \"PriorAttempts\": ").Append(N(e.PriorAttempts)).Append(", \"PriorCrossed\": ").Append(N(e.PriorCrossed))
-                  .Append(", \"Last\": ").Append(Q(e.Last)).Append(" }");
+                  .Append(", \"Last\": ").Append(Q(e.Last));
+                if (e.Timed > 0) sb.Append(", \"Timed\": ").Append(N(e.Timed)).Append(", \"Seconds\": ").Append(e.Seconds.ToString("0.###", CultureInfo.InvariantCulture));   // RC175c
+                sb.Append(" }");
             }
             sb.Append(first ? "}\n}\n" : "\n  }\n}\n");
             return sb.ToString();
@@ -99,8 +116,11 @@ namespace BotTraversal.CoreV2.Knowledge
                 {
                     Release = release, Kind = MiniJson.Str(o, "Kind"), Last = MiniJson.Str(o, "Last"),
                     Attempts = I(o, "Attempts"), Crossed = I(o, "Crossed"), Partial = I(o, "Partial"), Failed = I(o, "Failed"),
-                    PriorAttempts = I(o, "PriorAttempts"), PriorCrossed = I(o, "PriorCrossed")
+                    PriorAttempts = I(o, "PriorAttempts"), PriorCrossed = I(o, "PriorCrossed"),
+                    Timed = I(o, "Timed"), Seconds = (float)MiniJson.Num(o, "Seconds", 0)   // RC175c
                 };
+                Entry pe = ledger.Entries[kv.Key];
+                if (!BotPacePolicy.Usable(pe.Seconds)) { pe.Timed = 0; pe.Seconds = 0f; }
             }
             return ledger;
         }

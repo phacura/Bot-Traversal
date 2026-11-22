@@ -217,6 +217,7 @@ namespace BotTraversal.CoreV2.Host
             OutcomeLedger ledger = OutcomeLedgerStore.Load(mapId);
             Dictionary<string, V2Outcomes> v2 = ledger.Current(OutcomeLedgerStore.Release);
             hygieneQuarantined = LearningHygiene.Apply(edges, evidence, v2);
+            PacedEdges = BotPacePolicy.Attach(edges, ledger.Paces());   // RC175c: the bots' own crossing times into the cost
             var list = new List<object>();
             foreach (TraversalEdge e in edges)
             {
@@ -317,6 +318,8 @@ namespace BotTraversal.CoreV2.Host
             Vector3 entry = PrivateLinkPublisher.U(e.Entry);
             return UnityEngine.AI.NavMesh.SamplePosition(entry, out UnityEngine.AI.NavMeshHit hit, 0.6f, UnityEngine.AI.NavMesh.AllAreas) && Mathf.Abs(hit.position.y - entry.y) <= 0.6f;
         }
+
+        internal static int PacedEdges;   // RC175c
 
         internal static object HygieneSummary() => new { quarantined = hygieneQuarantined, duplicates = hygieneDuplicates, reasons = hygieneReasons, ledger = OutcomeLedgerStore.Summary(), candidates = CandidateStore.Summary() };
 

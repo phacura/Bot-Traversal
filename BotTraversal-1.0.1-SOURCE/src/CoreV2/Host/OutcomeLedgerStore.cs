@@ -47,9 +47,9 @@ namespace BotTraversal.CoreV2.Host
         }
 
         /// <summary>One finished crossing (the agent's v2.agent.result); forced test failures never come here.</summary>
-        internal static void Note(string key, string kind, string outcome)
+        internal static void Note(string key, string kind, string outcome, float seconds = float.NaN)   // RC175c: seconds
         {
-            if (ledger != null && ledger.Note(key, kind, Release, outcome)) Noted++;
+            if (ledger != null && ledger.Note(key, kind, Release, outcome, seconds)) Noted++;
             else Ignored++;
         }
 

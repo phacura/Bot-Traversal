@@ -29,8 +29,17 @@ namespace BotTraversal.CoreV2.Agent
         internal const float ForcedPose = 0f;              // the F12 forced-crouch mode (every learned crouch record has 0)
         // Execute time budget: AgentStateMachine reads CorridorLength as seconds at 1 m/s; a crouch walk is slower
         internal const float BudgetSpeed = 0.5f;
-        // Link cost: a crouch link is walked at MaxSpeed, plus a class bonus between Walk (1) and Drop (3)
+        // Link cost: a crouch link is walked at the bots' crouch pace (RC175c: was MaxSpeed), plus a class bonus between Walk (1) and Drop (3)
         internal const float CostBonus = 2f;
+
+        /// <summary>
+        /// RC175c (raid 20261122-123724: from one side the bots went over a parked vehicle's roof - a Climb and a DropDown - and
+        /// never through it, a 4.45 m crouch passage with 18 native successes): the cost read MaxSpeed (0.8, an EFT move-speed
+        /// fraction, not metres per second) as the pace and took the player's own slower crossing time over it, so a 4.45 m
+        /// crouch walk cost as much as 5.6 s of walking. The bots' crouch crossings in that raid went at 1.15 - 1.55 m/s
+        /// (v2.agent.crossing): the cost now uses 1.25 m/s over the planar length, and the player's pace no longer counts.
+        /// </summary>
+        internal const float CrouchMetresPerSecond = 1.25f;
 
         internal static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
@@ -103,12 +112,12 @@ namespace BotTraversal.CoreV2.Agent
         internal static float BudgetLength(float corridorLength) =>
             (Finite(corridorLength) && corridorLength > 0f ? corridorLength : 0f) / BudgetSpeed + ReachTimeoutSeconds;
 
-        /// <summary>Learned duration for the link cost when the record has none: the walk at MaxSpeed.</summary>
+        /// <summary>
+        /// The duration a crouch link costs: its planar length (1 m when unknown) at the bots' crouch pace. RC175c: the learned
+        /// duration (the player's crossing) is no longer taken over it - the parameter stays for the callers.
+        /// </summary>
         internal static float CostDuration(float learned, float planarLength)
-        {
-            float walk = (Finite(planarLength) && planarLength > 0f ? planarLength : 1f) / MaxSpeed;
-            return Finite(learned) && learned > 0f ? Math.Max(learned, walk) : walk;
-        }
+            => (Finite(planarLength) && planarLength > 0f ? planarLength : 1f) / CrouchMetresPerSecond;
 
         // The crouched sweep capsule when EFT's own cannot be read (a crouched body is about 1.1 m)
         internal const float FallbackCapsuleTop = 0.8f, FallbackCapsuleRadius = 0.3f, StepClearance = 0.3f;

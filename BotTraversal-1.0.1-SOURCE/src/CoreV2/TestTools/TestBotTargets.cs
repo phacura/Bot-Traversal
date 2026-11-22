@@ -114,6 +114,7 @@ namespace BotTraversal.CoreV2.TestTools
             internal int FollowIssues, FollowStops;
             internal int FollowMoverStops;   // RC172a3: the mover's path stopped (nothing to send after a crossing, or a stop over a staging route)
             internal bool FollowStaging;     // RC172a3: the mover's path leads to a trail step's staging point
+            internal float ReissueAt;        // RC175c: ORBIT let the bot go at the issue: issue again then, moving or not (0: none)
         }
 
         /// <summary>RC168f: a run whose body moved less than this ...</summary>
@@ -235,10 +236,11 @@ namespace BotTraversal.CoreV2.TestTools
         private static readonly List<KeyValuePair<string, string>> Finished = new List<KeyValuePair<string, string>>();
         private static readonly NavMeshPath ScratchPath = new NavMeshPath();
         internal static int Started, Arrived, TimedOut;
+        internal static int OrbitReissues;   // RC175c
 
         internal static int Active => Runs.Count;
 
-        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; FollowMoverStops = 0; }
+        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; FollowMoverStops = 0; OrbitReissues = 0; }
 
         internal static void Cancel(string profileId, string reason)
         {
@@ -256,6 +258,8 @@ namespace BotTraversal.CoreV2.TestTools
             if (mode == TestTargetMode.FollowPlayer) return StartFollow(bot, now);   // RC172a: the target is the player, not the point
             if (NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) target = hit.position;
             else return "targetNotOnNavMesh";
+            // RC175c: a BT run takes the bot from ORBIT now (a bot spawned with "04 ORBIT Takeover" too)
+            bool orbitLetGo = mode != TestTargetMode.Orbit && global::BotTraversal.CoreV2.Host.OrbitControlGuard.ExcludeNow(bot);
             string status = Issue(bot, target, mode, out string pathStatus, out int areas, force);
             var route = new List<int>();
             if (status == null && mode != TestTargetMode.Orbit) RouteLinks(bot, route);
@@ -264,6 +268,7 @@ namespace BotTraversal.CoreV2.TestTools
                 mode = mode.ToString(), ok = status == null, error = status, pathStatus,
                 from = V(bot.Position), to = V(target), force,   // RC170d
                 straight = Math.Round(Vector3.Distance(bot.Position, target), 1), orbitAgent = OrbitBridge.HasAgent(bot),
+                orbitExcludedNow = orbitLetGo,   // RC175c
                 coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), linkAreas = areas,
                 routeLinks = route // RC168f: the Walk links on the issued path (what the num5 hint used to be needed for)
             });
@@ -274,7 +279,7 @@ namespace BotTraversal.CoreV2.TestTools
             Runs[id] = new Run
             {
                 Bot = bot, Mode = mode, Target = target, NextResend = now + ResendSeconds, PathStatus = pathStatus, LinkAreas = areas,
-                StillAnchor = p, StillSince = now,
+                StillAnchor = p, StillSince = now, ReissueAt = orbitLetGo ? now + global::BotTraversal.CoreV2.Host.OrbitControlPolicy.ReleaseSeconds : 0f,   // RC175c
                 Tracker = new TestToolsPolicy.RunTracker(now, p.x, p.y, p.z, target.x, target.y, target.z)
             };
             Started++;
@@ -365,6 +370,13 @@ namespace BotTraversal.CoreV2.TestTools
                 string end = r.Tracker.Update(now, p.x, p.y, p.z);
                 if (end != null) { Finished.Add(new KeyValuePair<string, string>(kv.Key, end)); continue; }
                 if (r.Mode != TestTargetMode.Orbit) WatchStuck(r, p, now); // RC168f
+                if (r.ReissueAt > 0f && now >= r.ReissueAt && !global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(r.Bot))
+                {
+                    // RC175c: ORBIT held the bot when the run was issued; now that it let go, the run's own path again
+                    r.ReissueAt = 0f;
+                    string again = Issue(r.Bot, r.Target, r.Mode, out _, out int areas, true);
+                    if (again == null) { r.Resends++; r.LinkAreas = areas; OrbitReissues++; }
+                }
                 if (now >= r.NextResend)
                 {
                     r.NextResend = now + ResendSeconds;
@@ -567,11 +579,13 @@ namespace BotTraversal.CoreV2.TestTools
             string id = bot.ProfileId;
             if (Runs.TryGetValue(id, out Run old)) Finish(id, old, "replaced", now);
             Vector3 p = bot.Position, t = leader.Position;
+            // RC175c: a BT run takes the bot from ORBIT now; the trail's first order waits until ORBIT let go
+            bool orbitLetGo = global::BotTraversal.CoreV2.Host.OrbitControlGuard.ExcludeNow(bot);
             global::BotTraversal.CoreV2.Follow.TrailHost.Begin(bot);
             var r = new Run
             {
                 Bot = bot, Mode = TestTargetMode.FollowPlayer, Target = t, NextResend = float.MaxValue, PathStatus = "follow",
-                StillAnchor = p, StillSince = now, FollowNextAt = now,
+                StillAnchor = p, StillSince = now, FollowNextAt = orbitLetGo ? now + global::BotTraversal.CoreV2.Host.OrbitControlPolicy.ReleaseSeconds : now,   // RC175c
                 Tracker = new TestToolsPolicy.RunTracker(now, p.x, p.y, p.z, t.x, t.y, t.z)
             };
             Runs[id] = r;
@@ -579,7 +593,8 @@ namespace BotTraversal.CoreV2.TestTools
             Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.target", bot, new
             {
                 mode = TestTargetMode.FollowPlayer.ToString(), ok = true, from = V(p), to = V(t), straight = Math.Round(Vector3.Distance(p, t), 1),
-                coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), trailNewest = Core.FollowerTraversalTestRuntime.LeaderTrailNewestSequence
+                coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), trailNewest = Core.FollowerTraversalTestRuntime.LeaderTrailNewestSequence,
+                orbitAgent = OrbitBridge.HasAgent(bot), orbitExcludedNow = orbitLetGo   // RC175c
             });
             return null;
         }

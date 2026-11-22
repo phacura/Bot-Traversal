@@ -16,6 +16,10 @@ namespace BotTraversal.CoreV2.Host
     /// as long as it is a test bot, unless it was spawned with "04 ORBIT Takeover" or an ORBIT-mode run drives it
     /// (OrbitControlPolicy.Exclude); when that ends, the living bot is enabled again. No ORBIT method is patched,
     /// ORBIT is resolved by name and shape with no version pinned; without ORBIT this is a no-op.
+    /// RC175c (in-game, "04 ORBIT Takeover" on: a test Scav kept doing ORBIT's own thing under Native and Follow-the-player
+    /// orders, "orbitAgent": true on its targets; with the takeover off it obeyed): a bot spawned for ORBIT is ORBIT's only
+    /// while no BT run (Native, QB, LB, Follow the player) drives it. Such a run excludes it at once when it is issued
+    /// (ExcludeNow), the run is issued again once ORBIT has let go, and when the run ends ORBIT gets the bot back.
     /// </summary>
     internal static class OrbitControlGuard
     {
@@ -28,6 +32,7 @@ namespace BotTraversal.CoreV2.Host
         private static float nextTick;
         internal static bool Present;
         internal static int Excludes, Enables, Refusals, Errors;
+        internal static int ImmediateExcludes;   // RC175c: excluded when a BT run was issued (not at the next tick)
 
         private static readonly Dictionary<string, BotOwner> Excluded = new Dictionary<string, BotOwner>(StringComparer.Ordinal);
         private static readonly HashSet<string> Wanted = new HashSet<string>(StringComparer.Ordinal);
@@ -80,7 +85,7 @@ namespace BotTraversal.CoreV2.Host
                     BotOwner bot = player.AIData?.BotOwner;
                     if (bot == null || bot.IsDead || string.IsNullOrEmpty(bot.ProfileId)) continue;
                     string id = bot.ProfileId;
-                    if (!OrbitControlPolicy.Exclude(TestTools.TestBotRoster.IsTest(id), TestTools.TestBotRoster.OrbitMayTakeOver(id), TestTools.TestBotTargets.OrbitRun(id))) continue;
+                    if (!OrbitControlPolicy.Exclude(TestTools.TestBotRoster.IsTest(id), TestTools.TestBotRoster.OrbitMayTakeOver(id), TestTools.TestBotTargets.OrbitRun(id), TestTools.TestBotTargets.GuardsRun(id))) continue;   // RC175c: btRun
                     Wanted.Add(id);
                     if (Excluded.ContainsKey(id)) continue;
                     if (Call(exclude, bot)) { Excluded[id] = bot; Excludes++; }
@@ -115,21 +120,46 @@ namespace BotTraversal.CoreV2.Host
 
         internal static bool IsExcluded(BotOwner bot) => bot?.ProfileId != null && Excluded.ContainsKey(bot.ProfileId);
 
+        /// <summary>
+        /// RC175c: a BT run (not the ORBIT mode) is being issued for this test bot: exclude it from ORBIT now rather than at the
+        /// next tick. True when it was newly excluded (ORBIT held it until now: the caller issues the run again once ORBIT let go).
+        /// </summary>
+        internal static bool ExcludeNow(BotOwner bot)
+        {
+            string id = bot?.ProfileId;
+            if (string.IsNullOrEmpty(id) || bot.IsDead) return false;
+            Resolve();
+            if (!Present || Excluded.ContainsKey(id)) return false;
+            if (!OrbitControlPolicy.Exclude(TestTools.TestBotRoster.IsTest(id), TestTools.TestBotRoster.OrbitMayTakeOver(id), false, true)) return false;
+            if (!Call(exclude, bot)) return false;
+            Excluded[id] = bot; Excludes++; ImmediateExcludes++;
+            return true;
+        }
+
         internal static void ResetRaid()
         {
             Excluded.Clear(); Wanted.Clear();
-            Excludes = Enables = Refusals = Errors = 0;
+            Excludes = Enables = Refusals = Errors = ImmediateExcludes = 0;
             nextTick = 0f;
         }
 
         internal static object Summary()
-            => Present ? new { excludes = Excludes, enables = Enables, refusals = Refusals, errors = Errors, excludedNow = Excluded.Count } : null;
+            => Present ? new { excludes = Excludes, enables = Enables, refusals = Refusals, errors = Errors, excludedNow = Excluded.Count, immediate = ImmediateExcludes } : null;   // RC175c immediate
     }
 
     /// <summary>RC175b: which bots ORBIT must not drive at all (pure).</summary>
     internal static class OrbitControlPolicy
     {
         /// <summary>A test bot, unless it was spawned for ORBIT ("04 ORBIT Takeover") or an ORBIT-mode run drives it.</summary>
-        internal static bool Exclude(bool testBot, bool orbitTakeover, bool orbitRun) => testBot && !orbitTakeover && !orbitRun;
+        internal static bool Exclude(bool testBot, bool orbitTakeover, bool orbitRun) => Exclude(testBot, orbitTakeover, orbitRun, false);
+
+        /// <summary>
+        /// RC175c: and a bot spawned for ORBIT is excluded while a BT run (btRun: Native, QB, LB, Follow the player) drives it;
+        /// an ORBIT-mode run always leaves it to ORBIT.
+        /// </summary>
+        internal static bool Exclude(bool testBot, bool orbitTakeover, bool orbitRun, bool btRun) => testBot && !orbitRun && (!orbitTakeover || btRun);
+
+        /// <summary>RC175c: ORBIT lets a newly excluded bot go at its next update; the run is issued again after this, moving or not.</summary>
+        internal const float ReleaseSeconds = 1f;
     }
 }

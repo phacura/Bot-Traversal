@@ -74,7 +74,7 @@ namespace BotTraversal.CoreV2.Knowledge
     /// </summary>
     internal static class DiscoveryPolicy
     {
-        internal const float IntervalSeconds = 0.5f;
+        internal const float IntervalSeconds = 0.25f;   // RC175c: was 0.5 (see the follow-ups below)
         internal const int Headings = 8;
         internal static readonly float[] Rings = { 1f, 3.5f };
         internal const float CellMetres = 2f, NearKnownMetres = 2f;
@@ -135,6 +135,69 @@ namespace BotTraversal.CoreV2.Knowledge
 
         /// <summary>The cell of a find: its 2 m cell, its way's sector and its obstacle.</summary>
         internal static long CellKey(long cell, int sector, int colliderId) => unchecked((cell * 31L + sector) * 1000003L + colliderId);
+
+        // RC175c (raid 20261122-123724, F12 "19" walking a row of obstacles: 7 finds in about 4 minutes, every one from the side
+        // the player stood on - the 16 probes around the player start beside the player and look away from it, so the far face
+        // of an obstacle is seen only from the far side, and a probe meets a row's next obstacle only when the player walks up to
+        // it). A find now asks for follow-up probes straight at its face (the way into the face, from its normal): one from its
+        // far side looking back, and one 2.5 m to either side along the face (a row's next obstacle). A find from a side probe
+        // asks for its own far side and the next one on that side; a side probe that finds nothing goes on once more. The
+        // follow-ups come first, one every 0.1 s; the round of the player's probes is one every 0.25 s (was 0.5; a probe costs
+        // at most 1.9 ms, raid 20261122-123724).
+        internal const int Seed = 0, Reverse = 1, Left = 2, Right = 3;
+        internal const float FollowUpIntervalSeconds = 0.1f;
+        internal const float LateralMetres = 2.5f, ReverseBackMetres = 0.6f, FollowUpMaxFromPlayer = 40f;
+        internal const int MaxFollowUps = 24, MaxLateralMisses = 1;
+
+        internal static float Interval(bool followUpsQueued) => followUpsQueued ? FollowUpIntervalSeconds : IntervalSeconds;
+
+        /// <summary>The follow-ups a find of this kind asks for.</summary>
+        internal static int[] FollowUps(int kind)
+        {
+            switch (kind)
+            {
+                case Seed: return new[] { Reverse, Left, Right };
+                case Left: return new[] { Reverse, Left };
+                case Right: return new[] { Reverse, Right };
+                default: return new int[0];
+            }
+        }
+
+        /// <summary>A side follow-up that found nothing (or nothing new) goes on once more along the face.</summary>
+        internal static bool GoesOn(int kind, int misses) => (kind == Left || kind == Right) && misses < MaxLateralMisses;
+
+        /// <summary>A follow-up is queued while the queue has room and it is near the player.</summary>
+        internal static bool Queues(int queued, float fromPlayer) => queued < MaxFollowUps && fromPlayer <= FollowUpMaxFromPlayer;
+
+        /// <summary>
+        /// The way into a face: its planar normal reversed, when it faces the probe (else the probe's own way, planar unit).
+        /// </summary>
+        internal static V3 FaceWay(V3 probeWay, V3 normal)
+        {
+            V3 w = new V3(probeWay.X, 0f, probeWay.Z).PlanarUnit;
+            V3 n = new V3(-normal.X, 0f, -normal.Z).PlanarUnit;
+            if (n.PlanarLength < 0.5f) return w;
+            if (w.PlanarLength > 0.5f && n.X * w.X + n.Z * w.Z < SameWayDot) return w;   // more than 60 degrees off: keep the probe's way
+            return n;
+        }
+
+        /// <summary>
+        /// Where a follow-up of a find starts and which way it looks: the far side from past the exit, looking back; a side one
+        /// from the entry 2.5 m along the face (a step further per miss), looking the find's way.
+        /// </summary>
+        internal static void FollowUp(int kind, V3 entry, V3 exit, V3 way, int step, out V3 start, out V3 look)
+        {
+            V3 w = new V3(way.X, 0f, way.Z).PlanarUnit;
+            V3 side = new V3(-w.Z, 0f, w.X);
+            float lateral = LateralMetres * Math.Max(1, step);
+            switch (kind)
+            {
+                case Reverse: start = exit + w * ReverseBackMetres; look = w * -1f; return;
+                case Left: start = entry + side * lateral; look = w; return;
+                case Right: start = entry + side * -lateral; look = w; return;
+                default: start = entry; look = w; return;
+            }
+        }
     }
 
     /// <summary>
@@ -160,6 +223,30 @@ namespace BotTraversal.CoreV2.Knowledge
         /// same-face allowance.
         /// </summary>
         internal static float SideReach(float back, float thickness) => back + Math.Max(0.1f, thickness) + ObstacleTopPolicy.SameFace;
+
+        /// <summary>
+        /// RC175c (raid 20261122-123724: 35 of 42 shape refusals were still "narrow"): the probe goes along its own heading, which
+        /// meets a face at up to 22.5 degrees off its normal (more on a ring point beside it), and the face 0.3 m to the side of
+        /// the hit then stands up to 0.3 tan(angle) further back. The side rays reach that much further (the angle capped at 60
+        /// degrees). cosToFace 1 (or NaN: no normal) is the reach as before.
+        /// </summary>
+        internal static float SideReach(float back, float thickness, float cosToFace)
+        {
+            float reach = SideReach(back, thickness);
+            if (!(cosToFace < 1f)) return reach;
+            float c = Math.Max(MinFaceCos, cosToFace);
+            return reach + SideMetres * (float)Math.Sqrt(Math.Max(0f, 1f - c * c)) / c;
+        }
+
+        internal const float MinFaceCos = 0.5f;
+
+        /// <summary>The cosine between the probe's way and the way into the face (-normal, planar); NaN without a normal.</summary>
+        internal static float FaceCos(float wx, float wz, float nx, float nz)
+        {
+            float lw = (float)Math.Sqrt(wx * wx + wz * wz), ln = (float)Math.Sqrt(nx * nx + nz * nz);
+            if (lw < 1e-4f || ln < 1e-4f) return float.NaN;
+            return Math.Max(0f, -(wx * nx + wz * nz) / (lw * ln));
+        }
 
         internal static float[] Clearance(string strategy) => strategy == "Climb" ? ClimbClearance : VaultClearance;
 

@@ -60,6 +60,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public bool HasEvidence, HasV2;
         public SkillEvidence Evidence;         // skillevidence.json (the legacy follower's real attempts and failures)
         public V2Outcomes V2;                  // Core v2's own outcomes in this release (OutcomeLedger)
+        public BotPace Pace;                   // RC175c: how long Core v2's bots took to cross it (OutcomeLedger, any release)
         public string Quarantine;              // set at import: the record is not used (reason)
         public int DuplicateOf = -1;           // set after validation: the kept record of the same crossing
         // RC172c Core v2's own learning store (CandidateBook): crossings of this demonstration by Core v2 (temporary trail
@@ -557,7 +558,7 @@ namespace BotTraversal.CoreV2.Knowledge
         }
 
         /// <summary>
-        /// RC171h: a crouch Walk link: walked at the crouch speed cap (PosturePolicy.CostDuration) and a bonus of 2
+        /// RC171h: a crouch Walk link: walked at the crouch pace (PosturePolicy.CostDuration; RC175c: 1.25 m/s, was the 0.8 speed cap) and a bonus of 2
         /// (between Walk 1 and Drop 3), so it is taken only where it saves a real detour.
         /// </summary>
         internal static float CostMetres(EdgeClass c, bool crouch, float duration, float planarLength, int successes, int failures)
@@ -576,6 +577,19 @@ namespace BotTraversal.CoreV2.Knowledge
             float failRate = attempts > 0 ? (float)failures / attempts : 0f;
             float d = float.IsNaN(duration) || duration <= 0f ? 1f : duration;
             return d * 4.5f + bonus + 10f * failRate;
+        }
+
+        /// <summary>
+        /// RC175c: the cost the publisher uses - by the bots' own crossing time once 3 are timed (BotPacePolicy), otherwise by
+        /// the learned time held to the class's floor (a crouch Walk link by its planar length at the crouch pace, as before).
+        /// </summary>
+        internal static float CostMetres(EdgeClass c, bool crouch, float learned, float planarLength, int successes, int failures, BotPace pace)
+        {
+            if (!BotPacePolicy.Timed(pace)) return CostMetres(c, crouch, BotPacePolicy.Prior(c, learned), planarLength, successes, failures);
+            if (!crouch || c != EdgeClass.Walk) return CostMetres(c, pace.Seconds, successes, failures);
+            int attempts = successes + failures;
+            float failRate = attempts > 0 ? (float)failures / attempts : 0f;
+            return pace.Seconds * 4.5f + Agent.PosturePolicy.CostBonus + 10f * failRate;
         }
 
         /// <summary>Unity link cost = link length x costModifier.</summary>

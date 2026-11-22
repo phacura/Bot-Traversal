@@ -709,6 +709,8 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc175c = new { orbitReissues = global::BotTraversal.CoreV2.TestTools.TestBotTargets.OrbitReissues, pacedEdges = global::BotTraversal.CoreV2.Host.CoreV2Host.PacedEdges,
+                               crouchPace = PosturePolicy.CrouchMetresPerSecond },   // RC175c (the discovery follow-ups: rc175.discovery.followUps)
                 rc175b = new { ownAiRunDriven = OwnAiRunDriven, orbitControl = global::BotTraversal.CoreV2.Host.OrbitControlGuard.Summary(),
                                spawnReadiness = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.ReadinessSummary() },   // RC175b
                 rc175a = new { legChainsStarted = LegChainsStarted, legsChained = LegsChained, legChains = global::BotTraversal.CoreV2.Host.CoreV2Host.LegChainSummary(),
@@ -1615,7 +1617,7 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>RC170e: the crossing result into Core v2's own outcome ledger (never a test-forced failure, never without an Execute).</summary>
-        private void NoteOutcome(string outcome)
+        private void NoteOutcome(string outcome, float seconds = float.NaN)   // RC175c: a crossing's time
         {
             RescueResult(outcome, Time.time);   // RC174: a rescue's result (counted once)
             if (edge == null || executeStartedAt < 0f) return;
@@ -1623,7 +1625,7 @@ namespace BotTraversal.CoreV2.Agent
             if (RescueEdges.IsRescue(edge.Id)) { NoteRescueCandidate(outcome); return; }   // RC174: its own record, one success a candidate
             // RC172a: a temporary trail edge has no link key across raids; RC172c: Core v2's learning store keeps it instead
             if (TrailEdges.IsTrail(edge.Id)) { TrailHost.NoteCandidate(Bot, edge, outcome); return; }
-            global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome);
+            global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome, seconds);
         }
 
         private void Crossed(string reason, float now)
@@ -1668,7 +1670,7 @@ namespace BotTraversal.CoreV2.Agent
             });
             AgentScheduler.Section("result.event");   // RC173z1 rule 2: the counters and the v2.agent.result event
             TestBotTargets.NoteCrossing(Bot, EdgeId, edge?.Kind.ToString(), partial ? "partial" : "crossed");
-            NoteOutcome(partial ? "partial" : "crossed");   // RC170e
+            NoteOutcome(partial ? "partial" : "crossed", partial ? float.NaN : rejoinStartedAt - executeStartedAt);   // RC170e; RC175c the time
             AgentScheduler.Section("result.ledger");   // RC173z1 rule 2: the test targets and the outcome ledger
             FailureArbiter.EndEpisode(Id);
             portalLeaveBy = now + PortalHoldAfterCrossingSeconds;   // the line is held until the body is 1 m past settle

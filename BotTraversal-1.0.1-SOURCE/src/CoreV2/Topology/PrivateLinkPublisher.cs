@@ -61,7 +61,8 @@ namespace BotTraversal.CoreV2.Topology
             int area = LinkRules.AreaOf(e.Class, e.Crouch);   // RC171h: crouch passages in their own area
             Vector3 start = U(e.StagingIn), end = U(e.SettleOut);
             float length = Vector3.Distance(start, end);
-            float costMetres = PublishPolicy.CostMetres(e.Class, e.Crouch, e.LearnedDuration, (e.Exit - e.Entry).PlanarLength, e.NativeSuccesses, e.Failures);
+            // RC175c: by the bots' own crossing time (BotPacePolicy), not the player's alone
+            float costMetres = PublishPolicy.CostMetres(e.Class, e.Crouch, e.LearnedDuration, (e.Exit - e.Entry).PlanarLength, e.NativeSuccesses, e.Failures, e.Pace);
             costMetres *= EdgeConfidencePolicy.CostFactor(EdgeConfidencePolicy.Of(e));   // RC174: a trusted link costs 15 % less
             var data = new NavMeshLinkData
             {

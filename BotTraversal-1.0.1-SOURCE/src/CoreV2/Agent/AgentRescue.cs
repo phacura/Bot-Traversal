@@ -75,6 +75,7 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 m.Collider = face.collider != null ? face.collider.name : null;
                 m.ColliderId = face.collider != null ? face.collider.GetInstanceID() : 0;   // RC175b
+                m.FaceNormal = V(face.normal);   // RC175c
                 m.FaceDistance = Planar(face.point - feet);
                 Vector3 facePoint = face.point; facePoint.y = feet.y;
                 m.FacePoint = V(facePoint);
@@ -165,7 +166,8 @@ namespace BotTraversal.CoreV2.Agent
                     Vector3 o = face - way * back + side * lat;
                     float low = Mathf.Max(0.1f, m.Height - DiscoveryShapePolicy.SideBelowTop);
                     // RC175b: as far as the top goes (a sloped face stands back from its foot near the top)
-                    if (Physics.Raycast(o + Vector3.up * low, way, out RaycastHit sh, DiscoveryShapePolicy.SideReach(back, thickness), mask, QueryTriggerInteraction.Ignore) && sh.normal.y <= 0.7f) s.SidesHit++;
+                    // RC175c: and further for a probe at an angle to the face (the face 0.3 m aside stands back by 0.3 tan(angle))
+                    if (Physics.Raycast(o + Vector3.up * low, way, out RaycastHit sh, DiscoveryShapePolicy.SideReach(back, thickness, DiscoveryShapePolicy.FaceCos(way.x, way.z, m.FaceNormal.X, m.FaceNormal.Z)), mask, QueryTriggerInteraction.Ignore) && sh.normal.y <= 0.7f) s.SidesHit++;
                     if (Physics.Raycast(o + Vector3.up * (m.Height + DiscoveryShapePolicy.SideAboveTop), way, out RaycastHit hi, back + thickness + 0.1f, mask, QueryTriggerInteraction.Ignore)) s.SidesHigher++;
                     Vector3 t = top + side * lat;
                     if (Physics.Raycast(new Vector3(t.x, top.y + 0.5f, t.z), Vector3.down, out RaycastHit d, 1f, mask, QueryTriggerInteraction.Ignore))
