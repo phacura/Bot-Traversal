@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc176a_section(events, w, out)  # RC176a: link agent types from the loaded NavMesh, round trips by direction, detours past an on-mesh trail
     rc176_section(events, w, out)  # RC176: Core v2 the default for PIT followers, same-way links, the settings type found ahead
     rc175f_section(events, w, out)  # RC175f: strong template of the action, Climb without the top length, the game's climb height
     rc175e_section(events, w, out)  # RC175e: Vault / Climb by the game's limits, landing tries, known links drawn
@@ -2840,6 +2841,47 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc176a_section(events, w, out):
+    """RC176a: private links tried per agent type of the loaded NavMesh (link.publish agentTypes, navlink.probe
+    agentTypesTried / agentTypeId), round trips only against the first demonstration's direction (v2.trail.futile
+    roundTrip), and the detours past a trail the leader walked on the NavMesh (v2.trail.onMeshDetour gap) -
+    raid 20261122-213046: 0 of 101 links published, same-direction duplicates retired as round trips."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    pub = [e.get('payload') or {} for e in ev('link.publish')]
+    probes = [e.get('payload') or {} for e in ev('navlink.probe')]
+    det = [e for e in ev('v2.trail.onMeshDetour')]
+    if not (any('agentTypes' in p for p in pub) or any('agentTypesTried' in p for p in probes) or det):
+        return
+    w('')
+    w('## RC176a Link agent types, round trips by direction, detours past an on-mesh trail')
+    if pub:
+        p = pub[-1]
+        at = p.get('agentTypes') or {}
+        w('- Links published %s; self-check failures %s' % (p.get('published'), (p.get('failures') or {}).get('selfCheckFailed', 0)))
+        w('  - agent types: settings %s, of agents %s (%s components); published by type %s; retries %s; no surface %s' % (
+            at.get('settings'), at.get('ofAgents'), at.get('agentComponents'), at.get('published'), at.get('retries'), at.get('noSurface')))
+        if p.get('published') == 0 and (p.get('failures') or {}).get('selfCheckFailed', 0) > 0:
+            w('  - **no link published: every agent type failed the self-check**')
+    for p in probes[:1]:
+        w('- Probe: %s, tried %s, used type %s; surfaces at start %s, at end %s' % (
+            p.get('outcome'), p.get('agentTypesTried'), p.get('agentTypeId'), p.get('agentTypeSurfacesAtStart'), p.get('agentTypeSurfacesAtEnd')))
+    rt = [e for e in ev('v2.trail.futile') if (e.get('payload') or {}).get('reason') == 'roundTrip']
+    w('- Round trips retired: %d' % len(rt))
+    gaps = [e for e in det if (e.get('payload') or {}).get('gap')]
+    w('- Detours past an on-mesh trail: %d logged, %d with a gap found' % (len(det), len(gaps)))
+    for e in gaps[:8]:
+        pl = e.get('payload') or {}
+        g = pl.get('gap') or {}
+        w('  - %.1f s %s: plain %s m / trail %s m; gap #%s->#%s %s -> %s straight %s m, plain %s (%s m), area %s/%s cost %s/%s, surfaces %s / %s' % (
+            e.get('raidTime', 0), (e.get('bot') or {}).get('nickname'), pl.get('plain'), pl.get('trail'), g.get('seqFrom'), g.get('seqTo'),
+            g.get('from'), g.get('to'), g.get('straight'), 'complete' if g.get('complete') else 'partial', g.get('length'),
+            g.get('areaFrom'), g.get('areaTo'), g.get('costFrom'), g.get('costTo'), g.get('surfacesFrom'), g.get('surfacesTo')))
+    out['rc176a'] = {'published': pub[-1].get('published') if pub else None, 'agentTypes': (pub[-1].get('agentTypes') if pub else None),
+                     'probe': probes[0].get('outcome') if probes else None, 'probeAgentType': probes[0].get('agentTypeId') if probes else None,
+                     'roundTrips': len(rt), 'onMeshDetours': len(det), 'onMeshGaps': len(gaps)}
+    w('')
+
 
 def rc176_section(events, w, out):
     """RC176: PIT followers on Core v2 by default (options pitFollowersCoreIs), a link left out behind a published one of

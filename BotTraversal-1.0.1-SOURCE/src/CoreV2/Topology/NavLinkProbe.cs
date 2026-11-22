@@ -96,26 +96,42 @@ namespace BotTraversal.CoreV2.Topology
                 result["baselineLength"] = baselineLength;
                 result["straightDistance"] = Vector3.Distance(linkStart, linkEnd);
 
-                int agentType = agentTypes.Count > 0 ? agentTypes[0] : 0;
-                var data = new NavMeshLinkData
-                {
-                    startPosition = linkStart,
-                    endPosition = linkEnd,
-                    width = 0f,
-                    costModifier = 0.01f,
-                    bidirectional = false,
-                    area = area,
-                    agentTypeID = agentType
-                };
+                // RC176a: the agent types with a surface here, and the link tried with each candidate type in turn
+                // (LinkAgentTypePolicy) until the plain query uses it - a link attaches only to its own type's surface
+                result["agentTypeSurfacesAtStart"] = LinkAgentTypes.SurfacesAt(linkStart);
+                result["agentTypeSurfacesAtEnd"] = LinkAgentTypes.SurfacesAt(linkEnd);
+                result["agentTypeOfAgents"] = new List<int>(LinkAgentTypes.OfAgents);
+                List<int> candidates = LinkAgentTypes.Candidates(linkStart, linkEnd);
+                var tried = new List<int>();
+                int agentType = candidates[0];
                 long callsBefore = NavQueryObserver.Calls;
-                link = NavMesh.AddLink(data);
-                linkAdded = link.valid;
-                result["linkValid"] = link.valid;
+                QueryResult with = default(QueryResult);
+                foreach (int candidate in candidates)
+                {
+                    if (linkAdded) { NavMesh.RemoveLink(link); linkAdded = false; }
+                    agentType = candidate;
+                    tried.Add(candidate);
+                    var data = new NavMeshLinkData
+                    {
+                        startPosition = linkStart,
+                        endPosition = linkEnd,
+                        width = 0f,
+                        costModifier = 0.01f,
+                        bidirectional = false,
+                        area = area,
+                        agentTypeID = candidate
+                    };
+                    link = NavMesh.AddLink(data);
+                    linkAdded = link.valid;
+                    if (!link.valid) continue;
+                    // 3. corners contain the link endpoints (query made with -1, link present).
+                    with = Query(query, linkEnd, NavMesh.AllAreas);
+                    if (with.UsesLink(linkStart, linkEnd)) { LinkAgentTypes.NoteProbe(candidate); break; }
+                }
+                result["agentTypesTried"] = tried;
+                result["linkValid"] = linkAdded;
                 result["agentTypeId"] = agentType;
-                if (!link.valid) { result["outcome"] = "addLinkInvalid"; return; }
-
-                // 3. corners contain the link endpoints (query made with -1, link present).
-                var with = Query(query, linkEnd, NavMesh.AllAreas);
+                if (!linkAdded) { result["outcome"] = "addLinkInvalid"; return; }
                 result["withLink"] = with.Payload(linkStart, linkEnd);
                 // Explicit mask without the probe area: the link must not be used.
                 var excluded = Query(query, linkEnd, ~(1 << area));

@@ -44,6 +44,7 @@ namespace BotTraversal.CoreV2.Follow
             internal int ChainSteps;
             internal int LastCrossedEpisode = -1;
             internal bool LeaderOffMap;   // RC173l: logged once per stretch
+            internal float NextOnMeshDetourAt;   // RC176a
             internal readonly HashSet<int> HeldCrossed = new HashSet<int>();   // RC173f: held episodes this follower crosses (logged once)
             internal readonly HashSet<int> CrossedEpisodes = new HashSet<int>();   // RC173h: demonstrations this follower crossed (teammate rule)
             internal readonly HashSet<int> ChasedEpisodes = new HashSet<int>();   // RC173y rule 2: owed demonstrations it chased over the links
@@ -73,6 +74,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int TeammateChaseHolds;   // RC173y rule 2: skips refused because a teammate chased that demonstration over the links
         internal static int ChainLandings;   // RC173e: crossings that landed where a later step of the chain ended
         internal static int LaterStarts;   // RC173k: Walk steps passed over with the body at a later start
+        internal static int OnMeshDetours, OnMeshGaps;   // RC176a: detours past a trail walked on the NavMesh / the gaps found on it
         internal static int HeldCrossings, HeldRefusals;   // RC173f: held records crossed (the plain NavMesh does not walk them) / still held
         internal static readonly List<float> ChainGaps = new List<float>();
         internal static readonly List<float> DemoLags = new List<float>();
@@ -94,6 +96,7 @@ namespace BotTraversal.CoreV2.Follow
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
             TeammateChaseHolds = 0;   // RC173y
             LaterStarts = 0;   // RC173k
+            OnMeshDetours = OnMeshGaps = 0;   // RC176a
             LeaderOffMaps = 0;   // RC173l
             ChainGaps.Clear(); DemoLags.Clear();
         }
@@ -209,6 +212,16 @@ namespace BotTraversal.CoreV2.Follow
                 Plain(body, lp, out plainComplete, out plainLength);
                 plainKnown = true;
                 PlainChecks++;
+                // RC176a: the plain way far longer than the trail the leader walked on the NavMesh - where the NavMesh does not join
+                if (now >= f.NextOnMeshDetourAt)
+                {
+                    float walked = TrailFrom(body, f.Cursor, leaderSeq, lp);
+                    if (TrailPolicy.OnMeshDetour(plainComplete, plainLength, walked))
+                    {
+                        f.NextOnMeshDetourAt = now + TrailPolicy.OnMeshDetourLogSeconds;
+                        LogOnMeshDetour(bot, f.Cursor, leaderSeq, plainLength, walked);
+                    }
+                }
             }
             var input = new TrailInput
             {
@@ -815,6 +828,75 @@ namespace BotTraversal.CoreV2.Follow
             catch { return false; }
         }
 
+        /// <summary>
+        /// RC176a v2.trail.onMeshDetour: walks the breadcrumbs from the cursor to the leader pair by pair (at most 48) and
+        /// reports the first pair the plain NavMesh does not join, with the agent types that have a surface at each end and
+        /// the area (and its cost) the plain sample lands in. Diagnostics only: the decision is unchanged.
+        /// </summary>
+        private static void LogOnMeshDetour(BotOwner bot, int cursor, int leaderSeq, float plainLength, float walked)
+        {
+            OnMeshDetours++;
+            object gap = null;
+            int pairs = 0, onMesh = 0, points = 0;
+            TrailPoint prev = default(TrailPoint);
+            bool havePrev = false;
+            try
+            {
+                foreach (TrailPoint p in Points)
+                {
+                    if (p.Seq < cursor || p.Seq > leaderSeq) continue;
+                    points++;
+                    if (p.OnNavMesh) onMesh++;
+                    if (havePrev && gap == null && pairs < TrailPolicy.OnMeshGapMaxPairs)
+                    {
+                        pairs++;
+                        Vector3 a = PrivateLinkPublisher.U(prev.Pos), b = PrivateLinkPublisher.U(p.Pos);
+                        bool sa = NavMesh.SamplePosition(a, out NavMeshHit ha, 1.0f, PlainAreas), sb = NavMesh.SamplePosition(b, out NavMeshHit hb, 1.0f, PlainAreas);
+                        bool complete = false; float length = float.PositiveInfinity;
+                        if (sa && sb)
+                            using (NavQueryObserver.Scope(0))
+                                if (NavMesh.CalculatePath(ha.position, hb.position, PlainAreas, PlainPath))
+                                {
+                                    complete = PlainPath.status == NavMeshPathStatus.PathComplete;
+                                    Vector3[] c = PlainPath.corners;
+                                    length = 0f;
+                                    for (int i = 1; i < c.Length; i++) length += Vector3.Distance(c[i - 1], c[i]);
+                                }
+                        float straight = Vector3.Distance(a, b);
+                        if (sa && sb && TrailPolicy.OnMeshGap(complete, length, straight))
+                        {
+                            OnMeshGaps++;
+                            gap = new
+                            {
+                                seqFrom = prev.Seq, seqTo = p.Seq, from = Vec(prev.Pos), to = Vec(p.Pos), onNavMeshFrom = prev.OnNavMesh, onNavMeshTo = p.OnNavMesh,
+                                straight = Round(straight), complete, length = Round(length),
+                                areaFrom = AreaOf(ha.mask), areaTo = AreaOf(hb.mask), costFrom = Round(AreaCost(ha.mask)), costTo = Round(AreaCost(hb.mask)),
+                                surfacesFrom = LinkAgentTypes.SurfacesAt(a), surfacesTo = LinkAgentTypes.SurfacesAt(b)
+                            };
+                        }
+                    }
+                    prev = p; havePrev = true;
+                }
+            }
+            catch { }
+            Runtime.WriteDiagnosticsV2Event("v2.trail.onMeshDetour", bot, new
+            {
+                plain = Round(plainLength), trail = Round(walked), cursor, leaderSeq, points, onNavMesh = onMesh, pairsChecked = pairs, gap
+            });
+        }
+
+        private static int AreaOf(int mask)
+        {
+            for (int i = 0; i < 32; i++) if ((mask & (1 << i)) != 0) return i;
+            return -1;
+        }
+
+        private static float AreaCost(int mask)
+        {
+            int area = AreaOf(mask);
+            try { return area >= 0 ? NavMesh.GetAreaCost(area) : float.NaN; } catch { return float.NaN; }
+        }
+
         private static void Plain(Vector3 from, Vector3 to, out bool complete, out float length)
         {
             complete = false; length = float.PositiveInfinity;
@@ -883,6 +965,7 @@ namespace BotTraversal.CoreV2.Follow
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f
                 laterStarts = LaterStarts,   // RC173k
                 leaderOffMap = LeaderOffMaps,   // RC173l
+                onMeshDetour = new { logged = OnMeshDetours, gaps = OnMeshGaps },   // RC176a
                 demoLagMedian = Math.Round(Median(DemoLags), 2), demoLagSamples = DemoLags.Count
             });
         }

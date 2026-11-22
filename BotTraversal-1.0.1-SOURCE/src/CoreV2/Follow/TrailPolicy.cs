@@ -520,6 +520,30 @@ namespace BotTraversal.CoreV2.Follow
 
         internal const float FutileSpanMetres = 0.5f, FutileSpanVertical = 0.5f, ClimbMinRise = 0.4f;
         internal const float RoundTripMetres = 1.0f, RoundTripVertical = 0.6f;
+        // RC176a: the second demonstration must point back against the first (planar cosine of the two spans at most -0.5).
+        // The recorder may register one short crossing twice in the same direction (two records of the same passage, the
+        // second starting a few breadcrumbs earlier); start and end then lie within the round-trip reach of each other, and
+        // without the direction both were retired as a round trip: every follower took the plain way round instead, and one
+        // that met the plain way's dead end stalled until the watchdog moved it. Spans shorter than 0.1 m have no direction.
+        internal const float RoundTripMaxCos = -0.5f, RoundTripMinSpan = 0.1f;
+
+        // ---------------- RC176a: the leader walked the NavMesh, the plain way is far longer (diagnostics) ----------------
+        // Raid 20261122-213046: the player walked up a narrow ramp, over a raised top and down again, every breadcrumb sampled
+        // on the NavMesh, so no demonstration was registered; the plain path to the player was 120 - 133 m for a 6 - 15 m walk and
+        // every follower went round, both ways. Either the NavMesh the bots' queries use does not join there (another agent
+        // type's surface, or two pieces that do not connect), or an area cost steers the path round. The trail now says which.
+        internal const float OnMeshDetourRatio = 3f, OnMeshDetourExtraMetres = 10f;
+        internal const float OnMeshGapRatio = 3f, OnMeshGapExtraMetres = 5f;
+        internal const float OnMeshDetourLogSeconds = 15f;
+        internal const int OnMeshGapMaxPairs = 48;
+
+        /// <summary>RC176a: nothing owed, the plain way to the leader is complete but over 3 x the trail + 10 m.</summary>
+        internal static bool OnMeshDetour(bool plainComplete, float plainLength, float trailLength)
+            => plainComplete && Finite(plainLength) && Finite(trailLength) && trailLength > 0f && plainLength > trailLength * OnMeshDetourRatio + OnMeshDetourExtraMetres;
+
+        /// <summary>RC176a: two neighbouring breadcrumbs the plain NavMesh does not join directly (no complete path, or over 3 x + 5 m).</summary>
+        internal static bool OnMeshGap(bool complete, float plainLength, float straight)
+            => Finite(straight) && (!complete || !Finite(plainLength) || plainLength > straight * OnMeshGapRatio + OnMeshGapExtraMetres);
 
         /// <summary>
         /// Why an owed demonstration is not worth following, or null. "inPlace": it ends within 0.5 m (0.5 m height) of where
@@ -550,7 +574,17 @@ namespace BotTraversal.CoreV2.Follow
             if (a == null || b == null || ReferenceEquals(a, b)) return false;
             if (b.StartSeq < a.EndSeq - ChainOverlapBreadcrumbs || b.StartSeq > a.EndSeq + ChainOverlapBreadcrumbs) return false;
             if (Planar(a.RawEnd, b.RawStart) > ChainNextMetres || Math.Abs(a.RawEnd.Y - b.RawStart.Y) > ChainNextVertical) return false;
-            return Planar(b.RawEnd, a.RawStart) <= RoundTripMetres && Math.Abs(b.RawEnd.Y - a.RawStart.Y) <= RoundTripVertical;
+            if (!(Planar(b.RawEnd, a.RawStart) <= RoundTripMetres && Math.Abs(b.RawEnd.Y - a.RawStart.Y) <= RoundTripVertical)) return false;
+            return PointsBack(a.RawEnd - a.RawStart, b.RawEnd - b.RawStart);   // RC176a
+        }
+
+        /// <summary>RC176a: b's planar span points back against a's (cosine at most -0.5), or either span is too short to tell.</summary>
+        internal static bool PointsBack(V3 a, V3 b)
+        {
+            float la = a.PlanarLength, lb = b.PlanarLength;
+            if (!Finite(la) || !Finite(lb)) return false;
+            if (la < RoundTripMinSpan || lb < RoundTripMinSpan) return true;
+            return (a.X * b.X + a.Z * b.Z) / (la * lb) <= RoundTripMaxCos;
         }
 
         /// <summary>

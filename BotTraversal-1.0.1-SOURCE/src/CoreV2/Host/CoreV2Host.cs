@@ -404,6 +404,12 @@ namespace BotTraversal.CoreV2.Host
             {
                 map, published = PrivateLinkPublisher.Count, byClass, failures,
                 sameWay = PrivateLinkPublisher.SameWaySkipped,   // RC176: left out, another published link is the same way
+                // RC176a: the agent types the loaded NavMesh knows and the ones the links were published with
+                agentTypes = new
+                {
+                    settings = LinkAgentTypes.Settings, ofAgents = LinkAgentTypes.OfAgents, agentComponents = LinkAgentTypes.AgentComponents,
+                    published = LinkAgentTypes.PublishedByTypeCopy(), retries = LinkAgentTypes.Retries, noSurface = LinkAgentTypes.NoSurface
+                },
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump, crouch = LinkRules.AreaCrouch },
                 crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone },   // RC171h
                 gateMask = NavQueryObserver.BtAreaMask,

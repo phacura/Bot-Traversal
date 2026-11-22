@@ -79,6 +79,7 @@
 | RC175e | 實機修正（2026-11-22 已實作，raid 20261122-154702 Interchange）：Vault 或 Climb 改照遊戲自己的移動限制（開局用成員名稱讀取，`NativeMovePolicy`），爬過去再下來的 Climb 終點在落地點、比對模板時不看落地高度；落地點依序找 0.6／0.3／0.9／1.2 m（`ObstacleTopPolicy.PickLanding`）；擋下探測的已知 link 也畫出來並記錄（`v2.discovery.known`） | 實機確認截圖那面出現已知的 Climb 標籤、1.15～1.2 m 的變成 Climb；`rc175e.nativeLimits.source` 是 `game` | Opus 5.5／high |
 | RC175f | 實機修正（2026-11-22 已實作，raid 20261122-192804 Interchange）：自動發現在分數最高的模板不夠強時，改用同動作中夠強的模板（`Generalizer.PreferStrong`）；Climb 比對時不看頂端深度，因為遊戲的 Climb 不限深度（`NativeMovePolicy.LengthMatters`，Climb 深度上限開局讀取）；太高改照遊戲自己的攀爬高度，不低於原本的 1.5 m（`NativeMovePolicy.TooHigh`） | 實機確認沙袋牆、歐式桶、停著的車出現 `? Climb`，`strongerTemplates` 大於 0，1.5～1.7 m 的不再判 `tooHigh` | Opus 5.5／high |
 | RC176 | 已實作（2026-11-22；raid 20261122-203015 Interchange：RC175f 沒有問題、驗收矩陣全部達標）：F12「11 PIT 隊友核心」預設改為 `All`（`PitFollowerCoreDefaults`），`None` 保留可切回；驗收矩陣加上 `core` 欄與切換條件（`QA/Build-AcceptanceMatrix.py` 的 RC176 gate，目前只差一局 bigmap）；舊核心退役計畫（`docs/CoreV2-LegacyRetirement_zh-TW.md`，搬移 RC177～RC180）；遊戲設定型別改在背景預熱時找；與已發佈 link 同路的 link 記成 `sameWayPublished` | 4 個隊友的 bigmap 一局 3 分鐘以上，切換條件變成 met | Opus 5.5／high |
+| RC176a | 實機修正（2026-11-22 已實作，raid 20261122-213046 bigmap：切換條件沒過，0 條 link 發佈）：私有 link 的 agent type 改從實際載入的 NavMesh 找（另一個 mod 開局換掉了地圖的 NavMesh，agent type 0 的 link 接不上；`LinkAgentTypePolicy`），依序試到自我檢查有走 link 為止；「來回」要第二筆方向相反（`TrailPolicy.PointsBack`），同一次短穿越被記兩次不再被當成白走；玩家走在 NavMesh 上但一般 NavMesh 繞遠路時記下第一個接不起來的位置（`v2.trail.onMeshDetour`，只記錄） | bigmap 一局 link 發佈數大於 0、切換條件 met；火車雙木板的斷點資料 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -703,6 +704,20 @@
 | 內容 | F12 預設值改為 Core v2（包含 PIT 隊友）；舊核心保留為可切回的選項。列出舊核心中仍被 v2 使用的部分（傳送、防止拉回 NavMesh 的 patch、控制呼叫點），規劃搬移。 |
 | 之後 | 再過 2 個 RC 沒有回報需要切回，才移除舊核心的程式與只屬於它的 QA 套件。移除本身是獨立的 RC。 |
 | 實作（2026-11-22） | 預設值已改；搬移清單與順序見 `docs/CoreV2-LegacyRetirement_zh-TW.md`：RC177 輸出、隊友名單、純規則與資料型別；RC178 傳送、PIT 環境、Fika 同步、更新順序；RC179 移動寫入權限與防拉回 patch；RC180 玩家示範的學習。 |
+
+---
+
+## RC176a：私有 link 的 agent type、來回要看方向（實機修正）
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC176 的 bigmap 實機（raid 20261122-213046）：切換條件沒過（卡住 5 次、傳送 6 次），101 條 link 全部 `selfCheckFailed`。 |
+| 原因 1 | 另一個 mod 開局換掉了地圖的 NavMesh，新的 NavMesh 不是 agent type 0 烘焙的。link 只接到同一個 agent type 的表面，所以 agent type 0 的 link 全部沒接上。 |
+| 修正 1 | `LinkAgentTypePolicy`（純規則）＋`LinkAgentTypes`：這局成功過的 → NavMeshAgent 用的（多的先）→ 設定裡其他的，只試兩端都有表面的，自我檢查有走 link 就留下並記住。只用 Unity 公開 API。 |
+| 原因 2 | 「來回」只看位置，同一次短穿越被記兩次（方向相同）也符合，兩筆都被丟掉，隊友改走不通的一般 NavMesh。 |
+| 修正 2 | `TrailPolicy.PointsBack`：第二筆方向要相反（餘弦 −0.5 以下）；短於 0.1 m 看不出方向時照舊。 |
+| 待查 | 玩家走在 NavMesh 上、一般 NavMesh 卻繞遠路（木板與車頂）。`v2.trail.onMeshDetour` 記下第一個接不起來的位置、各 agent type 的表面與區域成本；確定原因後再做通用修正。 |
+| 切換條件 | 原訂「沒過就改回 `None`」。沒過的原因已修正，預設先維持 `All`；RC176a 的 bigmap 還沒過就改回。 |
 
 ---
 
