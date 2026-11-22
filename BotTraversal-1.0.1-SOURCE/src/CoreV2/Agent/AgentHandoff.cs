@@ -26,7 +26,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private void ArmRunUpHandoff()
         {
-            if (exec.HandoffArmed || edgeClass != EdgeClass.Walk) return;
+            if (exec.HandoffArmed || edgeClass != EdgeClass.Walk || ChainLinkId >= 0) return;   // RC175a: a leg ends where the next leg starts
             Vector3 end = exec.End, wdir = exec.EndDirection;
             if (wdir.sqrMagnitude < 0.5f) return;
             if (Planned)
@@ -107,6 +107,8 @@ namespace BotTraversal.CoreV2.Agent
             path = p; pathCorners = corners; startIndex = at;
             destination = AgentRoute.Destination(Bot, p, corners) ?? destination;
             staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);
+            BeginLegChain(next);   // RC175a: a run-up into a leg chain's first leg
+            staging = body;
             executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;
             standInFor = -1;
             ResetPosture();

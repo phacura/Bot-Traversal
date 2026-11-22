@@ -252,7 +252,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (global::BotTraversal.CoreV2.Host.GeneralBotPolicy.Quarantines(General, true))
                     {
                         bool off = AgentHost.Alive(Bot) && !OnPlainNavMesh(Bot.Position, 0.35f, 0.4f);
-                        global::BotTraversal.CoreV2.Host.GeneralBots.Quarantine(EdgeId, staging);
+                        global::BotTraversal.CoreV2.Host.GeneralBots.Quarantine(RouteEdgeId, staging);   // RC175a: a leg chain's link
                         Runtime.WriteDiagnosticsV2Event("v2.stranded", Bot, new
                         {
                             edgeId = EdgeId, kind = edge?.Kind.ToString(), detail = ticket.Failure.Detail, bodyOffNavMesh = off,
@@ -466,7 +466,7 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         private bool SwitchToAlternate(TraversalEdge alt, string reason, float now)
         {
-            if (alt == null || !EnsureLease(now)) return false;
+            if (alt == null || alt.Legs != null || ChainLinkId >= 0 || !EnsureLease(now)) return false;   // RC175a: no alternate into or out of a leg chain
             if (Rescuing) RescueResult("failed", now);   // RC174: the rescue is given up for another edge
             int from = EdgeId;
             EdgeClass fromClass = edgeClass;

@@ -106,6 +106,42 @@ namespace BotTraversal.CoreV2.Knowledge
             => !plainComplete || (plainLength >= straight * ShortcutRatio && plainLength - straight >= ShortcutMinSavedMetres);
     }
 
+    /// <summary>
+    /// RC175a (raids 20261122-093801 / -094808: discovery marked a tank wagon's under-frame, a bus-stop bin under its rail, a
+    /// barrier with a fence behind it, a box pile, a forklift wheel and sandbags under a leaning shield - none of them a way
+    /// over): before a probe is kept as a hypothesis, the obstacle's shape must let a body over. Measured by rays
+    /// (ObstacleProbe.Shape) only for a probe that passed DiscoveryPolicy.Judge. The rescue does not use these rules.
+    /// </summary>
+    internal static class DiscoveryShapePolicy
+    {
+        internal const float SideMetres = 0.3f;      // the face goes on 0.3 m to either side (a body is about 0.6 m wide)
+        internal const float SideBelowTop = 0.1f;    // ... up to 0.1 m below the top
+        internal const float SideAboveTop = 0.15f;   // nothing at either side rises 0.15 m over the top
+        internal const float TopTolerance = 0.12f;   // the top is level across the body's width
+        internal const float ClearanceBack = 0.4f;   // the body-room rays start this far before the face
+        internal static readonly float[] VaultClearance = { 0.3f, 0.6f, 0.9f }, ClimbClearance = { 0.3f, 0.9f, 1.5f };
+        internal static readonly float[] ClearanceLaterals = { -0.2f, 0f, 0.2f };
+
+        internal static float[] Clearance(string strategy) => strategy == "Climb" ? ClimbClearance : VaultClearance;
+
+        /// <summary>How far past the top the body needs room: a Climb stands on it, a Vault goes over and down.</summary>
+        internal static float ClearancePast(string strategy) => strategy == "Climb" ? 0.3f : 0.8f;
+
+        /// <summary>Why the obstacle is not a way over (null: it may be).</summary>
+        internal static string Judge(bool movable, int sidesHit, int sidesHigher, float topSpread, int bodyBlocked)
+        {
+            if (movable) return "movable";
+            if (sidesHit < 2) return "narrow";
+            if (sidesHigher > 0) return "higherBeside";
+            if (!(topSpread <= TopTolerance)) return "unevenTop";   // NaN (a side has no top) too
+            if (bodyBlocked > 0) return "bodyBlocked";
+            return null;
+        }
+
+        /// <summary>The plain NavMesh query between the ends ran (a path of at least one segment): else the ends are not usable.</summary>
+        internal static bool PlainUsable(bool calculated, int corners, float length) => calculated && corners >= 2 && length > 0.05f;
+    }
+
     internal static class SpawnStagePolicy
     {
         internal const int SpawnsPerFrame = 1;

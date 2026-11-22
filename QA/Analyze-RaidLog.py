@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc175a_section(events, w, out)  # RC175a: leg chains (Climb + Climb + Drop), the discovery's shape refusals, the spawn profile data
     rc175_section(events, w, out)  # RC175: automatic discovery (experimental), spawns that never called back, the arbiter's parts
     rc174c_section(events, w, out)  # RC174c: the warm-up's heading, the rescue start's parts, a test bot's stages
     rc174b_section(events, w, out)  # RC174b: a thin face's top, rescue memory, the final summary, test tools parts
@@ -2833,6 +2834,49 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc175a_section(events, w, out):
+    """RC175a: records refused only for an end off the NavMesh joined into one leg-chain link (raid 20261122-094808: the
+    followers never took a Climb + Climb + DropDown way), crossed leg by leg; the discovery's shape refusals (a movable face,
+    a narrow or uneven top, a higher face beside it, no room for the body, no usable plain way); test bots of any role get
+    the spawn profile data the game's own spawn sets (raid 20261122-093801: no role but Scav ever spawned)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    x = {}
+    for e in ev('v2.agent.summary'):
+        pl = e.get('payload') or {}
+        if pl.get('rc175a'):
+            x = pl['rc175a']
+    built = ev('link.legChains')
+    legs = [e.get('payload') or {} for e in ev('v2.agent.result') if (e.get('payload') or {}).get('chainLink') is not None]
+    disc = {}
+    for e in ev('v2.agent.summary'):
+        pl = e.get('payload') or {}
+        if (pl.get('rc175') or {}).get('discovery'):
+            disc = pl['rc175']['discovery']
+    if not (x or built or legs):
+        return
+    w('')
+    w('## RC175a Leg chains, discovery shape, spawn profile data')
+    for b in built:
+        p = b.get('payload') or {}
+        w('- Leg chains on %s: built %s, publishable %s, refused %s' % (p.get('map'), p.get('built'), p.get('publishable'), p.get('refused') or {}))
+        for c in (p.get('chains') or [])[:10]:
+            w('  - #%s %s legs %s, proofs %s: %s%s' % (c.get('id'), c.get('chain'), c.get('legs'), c.get('proofs'), c.get('reason'),
+                                                    (' (%s)' % c.get('detail')) if c.get('detail') else ''))
+    if x:
+        w('- Agents started %s leg chains, chained %s legs; legs crossed as part of a chain %d' % (x.get('legChainsStarted'), x.get('legsChained'), len(legs)))
+        sp = x.get('spawn') or {}
+        w('- Test bots given the spawn profile data: %s' % sp.get('spawnDataSet'))
+    if disc:
+        w('- Discovery shape checks %s, refused %s, no usable plain way %s' % (disc.get('shapeChecks'), disc.get('shapeRefusals'), disc.get('plainInvalid')))
+    roles = collections.Counter(str((e.get('payload') or {}).get('role')) for e in ev('test.spawn') if (e.get('payload') or {}).get('ok'))
+    if roles:
+        w('- Test bots spawned by role: ' + ', '.join('%s %d' % kv for kv in roles.most_common()))
+    out['rc175a'] = {'legChains': [(b.get('payload') or {}).get('built') for b in built], 'publishable': [(b.get('payload') or {}).get('publishable') for b in built],
+                     'legChainsStarted': x.get('legChainsStarted'), 'legsChained': x.get('legsChained'), 'chainLegsCrossed': len(legs),
+                     'shapeRefusals': disc.get('shapeRefusals'), 'plainInvalid': disc.get('plainInvalid'), 'rolesSpawned': dict(roles)}
+    w('')
+
 
 def rc175_section(events, w, out):
     """RC175: automatic discovery (F12 test tools 19, experimental) - hypotheses near the player, never published or walked;

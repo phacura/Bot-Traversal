@@ -125,6 +125,71 @@ namespace BotTraversal.CoreV2.Agent
             return m;
         }
 
+        /// <summary>RC175a: what the rays found about an obstacle's shape (DiscoveryShapePolicy).</summary>
+        internal struct Shape
+        {
+            public bool Movable;
+            public int SidesHit, SidesHigher, BodyRays, BodyBlocked;
+            public float TopSpread;
+            public string BlockedBy;
+        }
+
+        /// <summary>
+        /// RC175a (DiscoveryShapePolicy): the face either side of the hit, the top across the body's width, the room for a body
+        /// over the top, and whether the face is a loose physics body. Rays only; for a measured face (m.Hit).
+        /// </summary>
+        internal static Shape MeasureShape(in ObstacleMeasure m, string strategy)
+        {
+            var s = new Shape { TopSpread = float.NaN };
+            if (!m.Hit || float.IsNaN(m.Height) || float.IsNaN(m.TopPoint.X)) { s.SidesHit = 0; return s; }
+            int mask = LayersMaskController.HighPolyWithTerrainMask;
+            Vector3 way = new Vector3(m.Axis.X, 0f, m.Axis.Z);
+            if (way.sqrMagnitude < 1e-4f) return s;
+            way.Normalize();
+            Vector3 side = new Vector3(-way.z, 0f, way.x);
+            Vector3 face = new Vector3(m.FacePoint.X, m.FacePoint.Y, m.FacePoint.Z), top = new Vector3(m.TopPoint.X, m.TopPoint.Y, m.TopPoint.Z);
+            float thickness = float.IsNaN(m.Thickness) ? ThicknessStep : Mathf.Max(ThicknessStep, m.Thickness);
+            try
+            {
+                const float back = 0.5f;
+                // the face itself: a loose physics body is never a way over
+                if (Physics.Raycast(face - way * back + Vector3.up * Mathf.Max(0.1f, m.Height * 0.5f), way, out RaycastHit mid, back + 0.3f, mask, QueryTriggerInteraction.Ignore))
+                {
+                    Rigidbody rb = mid.collider != null ? mid.collider.attachedRigidbody : null;
+                    s.Movable = rb != null && !rb.isKinematic;
+                }
+                float spread = 0f;
+                foreach (float lat in new[] { -DiscoveryShapePolicy.SideMetres, DiscoveryShapePolicy.SideMetres })
+                {
+                    Vector3 o = face - way * back + side * lat;
+                    float low = Mathf.Max(0.1f, m.Height - DiscoveryShapePolicy.SideBelowTop);
+                    if (Physics.Raycast(o + Vector3.up * low, way, out RaycastHit sh, back + ObstacleTopPolicy.SameFace + 0.1f, mask, QueryTriggerInteraction.Ignore) && sh.normal.y <= 0.7f) s.SidesHit++;
+                    if (Physics.Raycast(o + Vector3.up * (m.Height + DiscoveryShapePolicy.SideAboveTop), way, out RaycastHit hi, back + thickness + 0.1f, mask, QueryTriggerInteraction.Ignore)) s.SidesHigher++;
+                    Vector3 t = top + side * lat;
+                    if (Physics.Raycast(new Vector3(t.x, top.y + 0.5f, t.z), Vector3.down, out RaycastHit d, 1f, mask, QueryTriggerInteraction.Ignore))
+                        spread = Mathf.Max(spread, Mathf.Abs(d.point.y - top.y));
+                    else spread = float.NaN;
+                    if (float.IsNaN(spread)) break;
+                }
+                s.TopSpread = spread;
+                float past = DiscoveryShapePolicy.ClearancePast(strategy);
+                foreach (float h in DiscoveryShapePolicy.Clearance(strategy))
+                    foreach (float lat in DiscoveryShapePolicy.ClearanceLaterals)
+                    {
+                        s.BodyRays++;
+                        Vector3 o = face - way * DiscoveryShapePolicy.ClearanceBack + side * lat;
+                        o.y = top.y + h;
+                        if (Physics.Raycast(o, way, out RaycastHit b, DiscoveryShapePolicy.ClearanceBack + thickness + past, mask, QueryTriggerInteraction.Ignore))
+                        {
+                            s.BodyBlocked++;
+                            if (s.BlockedBy == null) s.BlockedBy = b.collider != null ? b.collider.name : "?";
+                        }
+                    }
+            }
+            catch (Exception) { s.SidesHit = 0; }
+            return s;
+        }
+
         internal static double WarmMs = -1.0;
         internal static string WarmDetail;
         internal static int WarmHeading = -1;   // RC174c: the heading a face was seen at (-1: none)

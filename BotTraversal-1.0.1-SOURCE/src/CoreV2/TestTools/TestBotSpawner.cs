@@ -102,13 +102,14 @@ namespace BotTraversal.CoreV2.TestTools
             catch { }
             BotOwner owner = null;
             string state = null;
-            try { owner = player?.AIData?.BotOwner; state = owner != null ? owner.BotState.ToString() : null; } catch { }
+            bool? spawnData = null;
+            try { owner = player?.AIData?.BotOwner; state = owner != null ? owner.BotState.ToString() : null; spawnData = owner != null ? owner.SpawnProfileData != null : (bool?)null; } catch { }
             string key = (t == null ? "none" : t.IsFaulted ? "faulted" : t.IsCompleted ? "completed" : "running") + "/" + (player == null ? "noPlayer" : owner == null ? "noBotOwner" : state);
             TimeoutStates.TryGetValue(key, out int n);
             TimeoutStates[key] = n + 1;
             return new
             {
-                activateTask = task, playerFound = player != null, botOwner = owner != null, botState = state, key,
+                activateTask = task, playerFound = player != null, botOwner = owner != null, botState = state, key, spawnProfileData = spawnData,   // RC175a
                 position = player == null ? null : new[] { Math.Round(player.Position.x, 2), Math.Round(player.Position.y, 2), Math.Round(player.Position.z, 2) }
             };
         }
@@ -123,7 +124,18 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static bool Busy => Queue.Count > 0 || WaitingForCallback.Count > 0;
 
-        internal static void Reset() { Queue.Clear(); WaitingForCallback.Clear(); Spawned = 0; Failed = 0; TimeoutStates.Clear(); }
+        internal static void Reset() { Queue.Clear(); WaitingForCallback.Clear(); Spawned = 0; Failed = 0; TimeoutStates.Clear(); SpawnDataSet = 0; }
+
+        /// <summary>
+        /// RC175a (raid 20261122-094808: blackDivLead, bossTagilla and two pmcUSEC stayed NonActive; Player.log: SPT's
+        /// FixPmcSpawnParamsNullErrorPatch threw a NullReferenceException in BotSpawner.GetGroupAndSetEnemies): the profile
+        /// overload of IBotCreator.ActivateBot never sets BotOwner.SpawnProfileData (the creation-data overload does, right
+        /// before the same group call), and a boss or PMC's spawn reads it there, so PreActivate never ran. The test bot's
+        /// own spawn data is set before the group call when nothing set it - every role, no role list.
+        /// </summary>
+        internal static int SpawnDataSet;
+
+        internal static object SpawnDataSummary() => new { spawnDataSet = SpawnDataSet };
 
         /// <summary>
         /// What the game does before it creates a bot (BotProfileClient.CreateProfile): load the bundles of every
@@ -305,7 +317,7 @@ namespace BotTraversal.CoreV2.TestTools
                 catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn callback: " + e.Message); }
             };
             waiting.CorePointId = ResolveCorePoint(point);
-            if (!ProfileSpawn(spawner, profile, data, zone, point, waiting.CorePointId, userCallback, out string startError, out waiting.Activate))
+            if (!ProfileSpawn(spawner, profile, data, profileData, zone, point, waiting.CorePointId, userCallback, out string startError, out waiting.Activate))
             {
                 WaitingForCallback.Remove(waiting);
                 Fail(p, startError);
@@ -335,7 +347,7 @@ namespace BotTraversal.CoreV2.TestTools
         }
 
         /// <summary>IBotCreator.ActivateBot(profile, position, zone, ...) plus BotSpawner.ActivateBotCallback.</summary>
-        private static bool ProfileSpawn(BotSpawner spawner, Profile profile, BotCreationData data, BotZone zone, Vector3 point,
+        private static bool ProfileSpawn(BotSpawner spawner, Profile profile, BotCreationData data, IGetProfileData profileData, BotZone zone, Vector3 point,
             int corePointId, Action<BotOwner> userCallback, out string error, out Task activate)
         {
             error = null;
@@ -347,8 +359,15 @@ namespace BotTraversal.CoreV2.TestTools
                 inSpawnProcess = inSpawnProcess ?? typeof(BotSpawner).GetField("_inSpawnProcess", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 if (inSpawnProcess != null) inSpawnProcess.SetValue(spawner, (int)inSpawnProcess.GetValue(spawner) + 1);
                 var stopWatch = Stopwatch.StartNew();
+                // RC175a: the spawn data the creation-data overload would have set, before the group call reads it
+                Func<BotOwner, BotZone, BotsGroup> group = (bot, z) =>
+                {
+                    try { if (bot != null && bot.SpawnProfileData == null && profileData != null) { bot.SpawnProfileData = profileData; SpawnDataSet++; } }
+                    catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn data: " + e.Message); }
+                    return spawner.GetGroupAndSetEnemies(bot, z);
+                };
                 Task task = creator.ActivateBot(profile, new PositionNote(point, corePointId, false), zone, false,
-                    new Func<BotOwner, BotZone, BotsGroup>(spawner.GetGroupAndSetEnemies),
+                    group,
                     bot => spawner.ActivateBotCallback(bot, data, userCallback, false, stopWatch), CancellationToken.None);
                 task.ContinueWith(t => Core.Logger.Instance?.LogWarning("[BT][TestTools] ActivateBot faulted: " + t.Exception?.GetBaseException().Message),
                     TaskContinuationOptions.OnlyOnFaulted);

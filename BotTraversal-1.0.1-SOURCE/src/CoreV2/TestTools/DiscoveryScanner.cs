@@ -32,6 +32,8 @@ namespace BotTraversal.CoreV2.TestTools
     {
         internal static readonly List<DiscoveryHypothesis> Hypotheses = new List<DiscoveryHypothesis>();
         private static readonly HashSet<long> Cells = new HashSet<long>();
+        private static readonly HashSet<long> ShapeRefused = new HashSet<long>();   // RC175a: a cell and heading whose shape was refused
+        internal static int ShapeChecks, ShapeRefusals, PlainInvalid;              // RC175a
         private static readonly Dictionary<string, int> Refused = new Dictionary<string, int>(StringComparer.Ordinal);
         private static readonly NavMeshPath Path = new NavMeshPath();
         internal static int Probes, Hits, Plans, Shortcuts;
@@ -46,13 +48,15 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static void Reset()
         {
-            Hypotheses.Clear(); Cells.Clear(); Refused.Clear();
+            Hypotheses.Clear(); Cells.Clear(); Refused.Clear(); ShapeRefused.Clear();
             Probes = Hits = Plans = Shortcuts = 0; MaxMs = 0.0; nextAt = 0f; probe = 0;
+            ShapeChecks = ShapeRefusals = PlainInvalid = 0;   // RC175a
         }
 
         internal static object Summary() => new
         {
             on = On, probes = Probes, hits = Hits, plans = Plans, hypotheses = Hypotheses.Count, shortcuts = Shortcuts,
+            shapeChecks = ShapeChecks, shapeRefusals = ShapeRefusals, plainInvalid = PlainInvalid,   // RC175a
             refused = new Dictionary<string, int>(Refused), maxMs = Math.Round(MaxMs, 2)
         };
 
@@ -89,18 +93,31 @@ namespace BotTraversal.CoreV2.TestTools
             long cell = DiscoveryPolicy.Cell(face.x, face.z);
             string why = DiscoveryPolicy.Judge(plan.Ok, plan.Strategy, plan.Similarity, plan.Estimate, NearKnown(face), Cells.Contains(cell), Hypotheses.Count);
             if (why != null) { Note(why == "notPlanned" ? "plan:" + plan.Refused : why); return; }
+            // RC175a: the shape must let a body over (DiscoveryShapePolicy); a refused cell and heading is not measured again
+            long shapeKey = cell * 31L + DiscoveryPolicy.Heading(i);
+            if (ShapeRefused.Contains(shapeKey)) { Note("shapeSeen"); return; }
+            ShapeChecks++;
+            ObstacleProbe.Shape shape = ObstacleProbe.MeasureShape(in m, plan.Strategy);
+            string shapeWhy = DiscoveryShapePolicy.Judge(shape.Movable, shape.SidesHit, shape.SidesHigher, shape.TopSpread, shape.BodyBlocked);
+            if (shapeWhy != null) { ShapeRefused.Add(shapeKey); ShapeRefusals++; Note("shape:" + shapeWhy); return; }
             TraversalEdge e = RescueEdges.Build(in m, in plan, RescueEdges.IdBase, out string buildWhy);
             if (e == null) { Note("build:" + buildWhy); return; }
-            Cells.Add(cell);
             Vector3 entry = new Vector3(e.Entry.X, e.Entry.Y, e.Entry.Z), exit = new Vector3(e.Exit.X, e.Exit.Y, e.Exit.Z);
-            bool complete = false;
+            bool complete = false, calculated = false;
             float length = 0f;
+            int cornerCount = 0;
             if (NavMesh.CalculatePath(entry, exit, PlainAreas, Path))
             {
+                calculated = true;
                 complete = Path.status == NavMeshPathStatus.PathComplete;
                 Vector3[] corners = Path.corners;
+                cornerCount = corners.Length;
                 for (int c = 1; c < corners.Length; c++) length += Vector3.Distance(corners[c - 1], corners[c]);
             }
+            // RC175a: no plain query between the ends (raid 20261122-094808: "complete": false, length 0 at a pallet tank) - the
+            // ends are not on usable NavMesh, so nothing is learned from them
+            if (!DiscoveryShapePolicy.PlainUsable(calculated, cornerCount, length)) { ShapeRefused.Add(shapeKey); PlainInvalid++; Note("plainInvalid"); return; }
+            Cells.Add(cell);
             float straight = Vector3.Distance(entry, exit);
             bool saves = DiscoveryPolicy.SavesWay(complete, length, straight);
             if (saves) Shortcuts++;
@@ -116,6 +133,7 @@ namespace BotTraversal.CoreV2.TestTools
                 similarity = Math.Round(plan.Similarity, 3), height = Math.Round(m.Height, 2), thickness = float.IsNaN(m.Thickness) ? (double?)null : Math.Round(m.Thickness, 2),
                 landingDy = float.IsNaN(m.LandingDy) ? (double?)null : Math.Round(m.LandingDy, 2), collider = m.Collider,
                 entry = P(entry), exit = P(exit), face = P(face), plain = new { complete, length = Math.Round(length, 1), straight = Math.Round(straight, 1) }, savesWay = saves,
+                shape = new { sides = shape.SidesHit, higher = shape.SidesHigher, topSpread = float.IsNaN(shape.TopSpread) ? (double?)null : Math.Round(shape.TopSpread, 2), bodyRays = shape.BodyRays },   // RC175a
                 player = P(player.Position)
             });
         }

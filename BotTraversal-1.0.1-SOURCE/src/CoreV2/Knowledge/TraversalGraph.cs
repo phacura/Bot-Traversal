@@ -38,6 +38,7 @@ namespace BotTraversal.CoreV2.Knowledge
         public bool Disabled;
         public bool RawEndpoints;   // RC169d: a Walk record whose start or end never settled; the raw point is used
         public string Chain;        // RC169e: "walk+drop" for a WalkThrough record joined to the DropDown record after it
+        public List<TraversalEdge> Legs;   // RC175a: a leg-chain link (LegChainPolicy): the records crossed one after another, in order; null otherwise
         public List<V3> Lane;       // RC169f: Walk class: entry, the recorded lane points, exit (WalkLane.Build); null otherwise
         public VaultData Vault;     // RC170: VaultClimb class: what the native action needs (null when the record has none)
         public JumpData Jump;       // RC171: Jump class: the takeoff and landing points and the demonstrated gait (null when the record has none)
@@ -538,7 +539,16 @@ namespace BotTraversal.CoreV2.Knowledge
             int attempts = proofs + e.Failures;
             if (e.Class != EdgeClass.Walk && attempts >= 5 && (float)e.Failures / attempts > 0.2f) return "failureRateTooHigh";
             V3 span = e.Exit - e.Entry;
-            if (!SpanPlausible(e.Class, span.PlanarLength, span.Y)) return "spanImplausible";
+            if (e.Legs != null)
+            {
+                // RC175a: a leg-chain link is as plausible as each of its legs (a Climb + Climb rises more than one Climb)
+                foreach (TraversalEdge leg in e.Legs)
+                {
+                    V3 ls = leg.Exit - leg.Entry;
+                    if (!SpanPlausible(leg.Class, ls.PlanarLength, ls.Y)) return "spanImplausible";
+                }
+            }
+            else if (!SpanPlausible(e.Class, span.PlanarLength, span.Y)) return "spanImplausible";
             // RC170: a Vault / Climb link needs the learned animator parameters the native action is started with
             if (e.Class == EdgeClass.VaultClimb && (e.Vault == null || !Agent.VaultClimbPolicy.ParametersValid(e.Vault.Height, e.Vault.Length))) return "vaultParametersInvalid";
             // RC171: a Jump link needs the takeoff and landing points the executor runs to

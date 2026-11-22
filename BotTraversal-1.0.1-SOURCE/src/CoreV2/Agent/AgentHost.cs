@@ -77,6 +77,7 @@ namespace BotTraversal.CoreV2.Agent
         // RC173t: step-back vertices dropped from composed Walk lanes (rule 1); route Walks that handed over straight into their
         // published run-up link / hand-overs that rejoined instead (rule 2)
         internal static int LaneBacktracksDropped, RouteChained, RouteChainsRefused;
+        internal static int LegChainsStarted, LegsChained;   // RC175a
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
@@ -200,8 +201,8 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool CrossedByAgent(BotOwner bot, int edgeId, float now)
         {
             if (bot == null || Agents.Count == 0 || !Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a)) return false;
-            if (a.EdgeId == edgeId && (a.State == AgentState.Execute || a.State == AgentState.Exit || a.State == AgentState.Approach || a.State == AgentState.Rejoin || a.State == AgentState.Recover)) return true;
-            return a.LastCrossedEdge == edgeId && now - a.LastCrossedAt < 30f;
+            if ((a.EdgeId == edgeId || a.ChainLinkId == edgeId) && (a.State == AgentState.Execute || a.State == AgentState.Exit || a.State == AgentState.Approach || a.State == AgentState.Rejoin || a.State == AgentState.Recover)) return true;
+            return (a.LastCrossedEdge == edgeId || a.LastCrossedChain == edgeId) && now - a.LastCrossedAt < 30f;   // RC175a: or the leg chain
         }
 
         /// <summary>
@@ -622,6 +623,7 @@ namespace BotTraversal.CoreV2.Agent
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
             LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
+            LegChainsStarted = LegsChained = 0;   // RC175a
             AgentScheduler.ResetRaid();   // RC173u
             OwnLogic.ResetRaid();   // RC173v
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
@@ -705,6 +707,8 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc175a = new { legChainsStarted = LegChainsStarted, legsChained = LegsChained, legChains = global::BotTraversal.CoreV2.Host.CoreV2Host.LegChainSummary(),
+                               spawn = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.SpawnDataSummary() },   // RC175a
                 rc175 = new { discovery = global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Summary(), spawnTimeouts = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.TimeoutSummary() },   // RC175
                 rc174c = new { spawnStages = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.StageSummary() },   // RC174c
                 rc174b = new { final = finalSummary, topFromFace = ObstacleProbe.TopFromFace, repeatsRefused = RescueRepeatsRefused, failedPlans = RescueFailures.Count },   // RC174b
@@ -913,6 +917,14 @@ namespace BotTraversal.CoreV2.Agent
 
         // the crossing
         internal int EdgeId = -1;
+        // RC175a: a leg-chain link (LegChainPolicy) being crossed leg by leg: the published link (its id is on the route) and
+        // the leg now under way (EdgeId / edge are the leg's); -1 / null otherwise
+        internal int ChainLinkId = -1;
+        private int chainLeg = -1;
+        private TraversalEdge chainLink;
+        internal int LastCrossedChain = -1;
+        /// <summary>The id the mover's route carries for this crossing: the leg chain's link, else the edge's own.</summary>
+        private int RouteEdgeId => ChainLinkId >= 0 ? ChainLinkId : EdgeId;
         private TraversalEdge edge;
         private EdgeClass edgeClass = EdgeClass.Walk;
         private object path;   // RC173b: BotMover's AbstractBotPath, or ORBIT's movement state (AgentRoute)
@@ -1332,6 +1344,7 @@ namespace BotTraversal.CoreV2.Agent
             if (General) GeneralBots.Takeovers++;   // RC173b
             EdgeId = id; edge = e; edgeClass = e.Class; path = p; pathCorners = corners; startIndex = at;
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
+            BeginLegChain(e);   // RC175a: a leg chain starts with its first leg (the link's staging, the leg's settle)
             destination = AgentRoute.Destination(Bot, p, corners);   // RC173b
             if (AgentRoute.OrbitRoute(p)) AgentHost.OrbitRouteTakeovers++;
             else if (p is global::BotTraversal.Api.ExternalRoute er) global::BotTraversal.Api.ExternalMovers.NoteTakeover(er);   // RC173l
@@ -1349,7 +1362,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!ReferenceEquals(p, path) || !ReferenceEquals(corners, pathCorners))
             {
                 int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
-                if (at < 0 || id != EdgeId) return false;
+                if (at < 0 || id != RouteEdgeId) return false;   // RC175a: a leg chain's link
                 path = p; pathCorners = corners; startIndex = at;
                 destination = AgentRoute.Destination(Bot, p, corners) ?? destination;
             }
@@ -1373,8 +1386,8 @@ namespace BotTraversal.CoreV2.Agent
             // RC173s: the route over the Jump a stand-in link replaced is still this crossing (raid 20261120-211118: Knight's route
             // kept #89, so every switch to Vault #126 ended at once in "pathChanged" and Knight went back to #89, three times)
             if (at < 0 && standInFor >= 0) at = PrivateLinkPublisher.FindPair(corners, index, EdgeClass.Jump, out id);
-            if (at >= 0 && id != EdgeId && id == standInFor) { if (!ReferenceEquals(corners, pathCorners)) AgentHost.StandInRoutesKept++; path = p; pathCorners = corners; return false; }
-            if (at < 0 || id != EdgeId) return true;
+            if (at >= 0 && id != RouteEdgeId && id == standInFor) { if (!ReferenceEquals(corners, pathCorners)) AgentHost.StandInRoutesKept++; path = p; pathCorners = corners; return false; }
+            if (at < 0 || id != RouteEdgeId) return true;   // RC175a: a leg chain's link
             path = p; pathCorners = corners; startIndex = at;
             destination = AgentRoute.Destination(Bot, p, corners) ?? destination;
             return false;
@@ -1492,7 +1505,7 @@ namespace BotTraversal.CoreV2.Agent
                 case AgentState.Rejoin:
                     if (ContinueTrail(now, speed)) return;   // RC172a: the next trail step within 2 m (or back to the NavMesh), bot still held
                     speedBefore = speed; minSpeed = speed;
-                    LastCrossedEdge = EdgeId; LastCrossedAt = now;
+                    LastCrossedEdge = EdgeId; LastCrossedChain = ChainLinkId; LastCrossedAt = now;
                     // RC168d: re-anchor BotMover at the body first, or its first frame back pulls the bot to the
                     // point before the corridor (method_12 / FindBetterPosition use the stale link).
                     relinked = BotMoverAdapter.Relink(Bot, out relinkGap);
@@ -1797,6 +1810,7 @@ namespace BotTraversal.CoreV2.Agent
             requeues = 0;   // RC173m
             alternateSwitches = 0; runUpHoldFor = -1; leavingRunUp = false;   // RC173n
             standInFor = -1; jumpHasStandIn = false;   // RC173s
+            EndLegChain();   // RC175a
             lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null;
             partial = false; forced = null; forcedEpisode = false; blockedNow = false;
             approachVia = null; arriveMetres = 0f; approachEndsAtVia = false;

@@ -56,7 +56,7 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         /// <summary>The crossing still exists: the published link, or the trail's current step.</summary>
-        private bool EdgeLive() => Planned ? TrailHost.StillWanted(Bot, EdgeId) : Rescuing || PrivateLinkPublisher.TryGetEdge(EdgeId, out _);   // RC174: a rescue's edge is the agent's own
+        private bool EdgeLive() => Planned ? TrailHost.StillWanted(Bot, EdgeId) : Rescuing || PrivateLinkPublisher.TryGetEdge(RouteEdgeId, out _);   // RC174: a rescue's edge is the agent's own; RC175a: a leg chain's link
 
         /// <summary>A trail step ended without crossing (released, routed around, dropped): the trail counts it.</summary>
         private void TrailFailed(string reason, float now)
@@ -71,7 +71,12 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         private bool ContinueTrail(float now, float speed)
         {
-            if (!Planned) { TrailHost.NoteRouteCrossed(Bot, edge, now); return ContinueRoute(now, speed); }   // RC172a3: a crossing on the route can stand for an owed step; RC173t rule 2
+            if (!Planned)
+            {
+                TrailHost.NoteRouteCrossed(Bot, edge, now);   // RC172a3: a crossing on the route can stand for an owed step
+                if (ContinueLeg(now, speed)) return true;     // RC175a: the next leg of a leg chain, the bot still held
+                return ContinueRoute(now, speed);             // RC173t rule 2
+            }
             float gap = State == AgentState.Exit ? now - StateEnteredAt : 0f;
             TrailHost.NoteCrossed(Bot, EdgeId, now);
             if (!lease.Valid || FinishOnly || ticket.Valid || !AgentHost.Alive(Bot) || SuspendNow() != SuspendReason.None) return false;
@@ -106,6 +111,57 @@ namespace BotTraversal.CoreV2.Agent
             return State == AgentState.Execute;
         }
 
+        /// <summary>RC175a: a published leg chain (LegChainPolicy) starts with its first leg; any other link ends a chain.</summary>
+        private void BeginLegChain(TraversalEdge link)
+        {
+            EndLegChain();
+            if (link?.Legs == null || link.Legs.Count < 2) return;
+            TraversalEdge first = link.Legs[0];
+            chainLink = link; ChainLinkId = link.Id; chainLeg = 0;
+            EdgeId = first.Id; edge = first; edgeClass = first.Class;
+            settle = PrivateLinkPublisher.U(first.SettleOut);   // staging stays the link's (on the NavMesh)
+            AgentHost.LegChainsStarted++;
+        }
+
+        private void EndLegChain() { chainLink = null; ChainLinkId = -1; chainLeg = -1; }
+
+        /// <summary>
+        /// RC175a: at the Exit -> Rejoin boundary of a leg that is not the chain's last, the next leg starts at once from the body
+        /// (the leg ended off the NavMesh: no rejoin there). The result of each leg is written and counted as its own crossing.
+        /// </summary>
+        private bool ContinueLeg(float now, float speed)
+        {
+            if (chainLink == null || chainLeg < 0 || chainLeg + 1 >= chainLink.Legs.Count) return false;
+            if (!ReferenceEquals(edge, chainLink.Legs[chainLeg])) { EndLegChain(); return false; }
+            if (!lease.Valid || FinishOnly || ticket.Valid || !AgentHost.Alive(Bot) || SuspendNow() != SuspendReason.None) return false;
+            if (!PrivateLinkPublisher.TryGetEdge(ChainLinkId, out _)) return false;
+            if (!BotMoverAdapter.TryPosition(Bot, out Vector3 body)) return false;
+            float gap = State == AgentState.Exit ? now - StateEnteredAt : 0f;
+            TraversalEdge next = chainLink.Legs[chainLeg + 1];
+            ChainCrossed(now, "leg" + (chainLeg + 1), gap);
+            LeavePortal("legChain");
+            chainLeg++;
+            EdgeId = next.Id; edge = next; edgeClass = next.Class;
+            staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);
+            executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;
+            standInFor = -1;
+            ResetPosture();
+            AgentHost.LegsChained++;
+            if (!ChainAdmitted(now, out string denied))
+            {
+                AgentHost.ChainQueued++;
+                Runtime.WriteDiagnosticsV2Event("v2.trail.chainQueued", Bot, new
+                {
+                    edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), step = "leg" + chainLeg, line = Line, denied,
+                    holder = PortalAdmission.CrossingHolder(Line, Id), chainLink = ChainLinkId
+                });
+                Transition(new AgentStateMachine.Decision { Next = AgentState.Queue, Reason = "legChainQueued" }, now, speed);
+                return State == AgentState.Queue;
+            }
+            Transition(new AgentStateMachine.Decision { Next = AgentState.Execute, Reason = "legChain" }, now, speed);
+            return State == AgentState.Execute;
+        }
+
         /// <summary>The result of a chain step that hands straight on to the next one (no rejoin in between).</summary>
         private void ChainCrossed(float now, string step, float gap)
         {
@@ -117,12 +173,12 @@ namespace BotTraversal.CoreV2.Agent
             if (edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;
             if (edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g
             if (postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }
-            LastCrossedEdge = EdgeId; LastCrossedAt = now;
+            LastCrossedEdge = EdgeId; LastCrossedChain = ChainLinkId; LastCrossedAt = now;
             Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = "crossed", attempts,
                 seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1, trigger,
-                chained = step, chainGap = Math.Round(gap, 3), temporary = TrailEdges.IsTrail(EdgeId),
+                chained = step, chainGap = Math.Round(gap, 3), temporary = TrailEdges.IsTrail(EdgeId), chainLink = ChainLinkId >= 0 ? (int?)ChainLinkId : null,   // RC175a
                 completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : edgeClass == EdgeClass.Jump ? jump.Completion : exec.Completion,
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null, jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null, posture = PostureTrace(),
                 landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,   // RC173e

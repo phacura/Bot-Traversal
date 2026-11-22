@@ -171,7 +171,7 @@ namespace BotTraversal.CoreV2.Host
                         break;
                     case Phase.Validating:
                         for (int n = 0; n < ValidatePerFrame && cursor < edges.Count; n++) { EdgeValidator.Validate(edges[cursor]); NavMeshWatch.Check(edges[cursor]); cursor++; }   // RC174
-                        if (cursor >= edges.Count) { NavMeshWatch.Finish(); Deduplicate(); ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }
+                        if (cursor >= edges.Count) { NavMeshWatch.Finish(); Deduplicate(); BuildLegChains(); ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }   // RC175a: leg chains
                         break;
                     case Phase.Publishing:
                         PublishSome();
@@ -249,6 +249,67 @@ namespace BotTraversal.CoreV2.Host
         }
 
         private static string Short(string key) => key == null ? null : key.Length <= 8 ? key : key.Substring(0, 8);
+
+        // ---------------- RC175a leg chains ----------------
+
+        internal static int LegChainsBuilt, LegChainsPublishable;
+        internal static Dictionary<string, int> LegChainRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        internal static object LegChainSummary() => new { built = LegChainsBuilt, publishable = LegChainsPublishable, refused = new Dictionary<string, int>(LegChainRefusals) };
+
+        /// <summary>
+        /// RC175a (LegChainPolicy): records refused only for an end off the NavMesh, joined end to start into one link. The
+        /// link is validated like any edge; its legs get their own staging and settle points (EdgeValidator.PrepareTrail, each
+        /// from the previous leg's exit) and keep the reason "chainLeg" (link.edges). The links join the edges, so they are
+        /// published, reported and drawn like any other.
+        /// </summary>
+        private static void BuildLegChains()
+        {
+            LegChainsBuilt = LegChainsPublishable = 0;
+            LegChainRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
+            List<TraversalEdge> chains;
+            try { chains = LegChainPolicy.Build(edges, ExitOnNavMesh, out LegChainRefusals); }
+            catch (Exception ex) { Core.Logger.LogWarning("[BT] leg chains: " + ex.Message); return; }
+            var list = new List<object>(chains.Count);
+            foreach (TraversalEdge c in chains)
+            {
+                LegChainsBuilt++;
+                EdgeValidator.Validate(c);
+                string legsWhy = null;
+                var reasons = new List<KeyValuePair<string, string>>(c.Legs.Count);   // a chain that is not published leaves its legs' reasons
+                foreach (TraversalEdge leg in c.Legs) reasons.Add(new KeyValuePair<string, string>(leg.Reason, leg.ReasonDetail));
+                if (c.Publishable)
+                {
+                    Vector3? approach = null;
+                    for (int i = 0; i < c.Legs.Count && legsWhy == null; i++)
+                    {
+                        TraversalEdge leg = c.Legs[i];
+                        legsWhy = EdgeValidator.PrepareTrail(leg, approach, out _, out _);
+                        approach = PrivateLinkPublisher.U(leg.Exit);
+                    }
+                    if (legsWhy != null) { c.Publishable = false; c.Reason = "legNotReady"; c.ReasonDetail = legsWhy; }
+                }
+                if (c.Publishable)
+                {
+                    LegChainsPublishable++;
+                    for (int i = 0; i < c.Legs.Count; i++) { c.Legs[i].Reason = "chainLeg"; c.Legs[i].ReasonDetail = "leg " + (i + 1) + "/" + c.Legs.Count + " of #" + c.Id; }
+                }
+                else
+                    for (int i = 0; i < c.Legs.Count; i++) { c.Legs[i].Reason = reasons[i].Key; c.Legs[i].ReasonDetail = reasons[i].Value; }
+                edges.Add(c);
+                var ids = new List<int>(c.Legs.Count);
+                foreach (TraversalEdge leg in c.Legs) ids.Add(leg.Id);
+                list.Add(new { id = c.Id, chain = c.Chain, legs = ids, proofs = PublishPolicy.Proofs(c), reason = c.Reason, detail = c.ReasonDetail });
+            }
+            Runtime.WriteDiagnosticsV2Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list });
+        }
+
+        /// <summary>The record's exit stands on the NavMesh (the validator's own end test).</summary>
+        private static bool ExitOnNavMesh(TraversalEdge e)
+        {
+            Vector3 exit = PrivateLinkPublisher.U(e.Exit);
+            return UnityEngine.AI.NavMesh.SamplePosition(exit, out UnityEngine.AI.NavMeshHit hit, 0.6f, UnityEngine.AI.NavMesh.AllAreas) && Mathf.Abs(hit.position.y - exit.y) <= 0.6f;
+        }
 
         internal static object HygieneSummary() => new { quarantined = hygieneQuarantined, duplicates = hygieneDuplicates, reasons = hygieneReasons, ledger = OutcomeLedgerStore.Summary(), candidates = CandidateStore.Summary() };
 
