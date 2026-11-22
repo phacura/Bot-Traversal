@@ -72,6 +72,8 @@ namespace BotTraversal.CoreV2.Host
             catch { }
             Ms = sw.Elapsed.TotalMilliseconds;
             Done = true;
+            // RC176: the game settings' type for the native move limits, found before any raid (NativeMoveLimitsReader)
+            try { NativeMoveLimitsReader.FindTypeAhead(); } catch { }
         }
 
         private static void Prepare(MethodBase[] methods)

@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc176_section(events, w, out)  # RC176: Core v2 the default for PIT followers, same-way links, the settings type found ahead
     rc175f_section(events, w, out)  # RC175f: strong template of the action, Climb without the top length, the game's climb height
     rc175e_section(events, w, out)  # RC175e: Vault / Climb by the game's limits, landing tries, known links drawn
     rc175d_section(events, w, out)  # RC175d: discovery shape window, square re-measure, shape / plan / follow-up traces
@@ -2840,6 +2841,47 @@ def rc173f_section(events, w, out):
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
 
+def rc176_section(events, w, out):
+    """RC176: PIT followers on Core v2 by default (options pitFollowersCoreIs), a link left out behind a published one of
+    the same way (link.publish sameWay, link.edges sameWayPublished), the game settings' type found on the warm-up thread
+    (rc175e.nativeLimits aheadMs / scansAtRaidStart) and the raid start's template part."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    opts = ((out.get('header') or {}).get('options') or {})
+    pub = [e.get('payload') or {} for e in ev('link.publish')]
+    lim = {}
+    for e in ev('v2.agent.summary'):
+        l = ((e.get('payload') or {}).get('rc175e') or {}).get('nativeLimits')
+        if l:
+            lim = l
+    if not ('pitFollowersCoreIs' in opts or any('sameWay' in p for p in pub) or 'aheadMs' in lim):
+        return
+    w('')
+    w('## RC176 Core v2 the default, same-way links, the settings type found ahead')
+    w('- PIT followers core: %s (%s)' % (opts.get('pitFollowersCore'), opts.get('pitFollowersCoreIs')))
+    if opts.get('pitFollowersCoreIs') == 'legacy':
+        w('  - **every PIT follower on the legacy core this raid**')
+    same = []
+    for e in ev('link.edges'):
+        for x in (e.get('payload') or {}).get('edges') or []:
+            if x.get('reason') == 'sameWayPublished':
+                same.append(x)
+    if pub:
+        p = pub[-1]
+        w('- Links left out behind a published one of the same way: %s; self-check failures %s' % (p.get('sameWay'), (p.get('failures') or {}).get('selfCheckFailed', 0)))
+    for x in same[:8]:
+        w('  - #%s %s: %s' % (x.get('id'), x.get('kind'), x.get('detail')))
+    if lim:
+        w('- Game settings type: found ahead %s in %s ms; scans left to the raid start %s' % (lim.get('aheadDone'), lim.get('aheadMs'), lim.get('scansAtRaidStart')))
+    for e in events:
+        pl = e.get('payload') or {}
+        if pl.get('totalMs') is not None and isinstance(pl.get('parts'), dict) and 'coreV2.templates' in pl['parts']:
+            w('- Raid start %.1f ms, template part %.1f ms (RC175f raid 20261122-203015: 507 / 78 ms)' % (pl['totalMs'], pl['parts']['coreV2.templates']))
+            break
+    out['rc176'] = {'core': opts.get('pitFollowersCore'), 'coreIs': opts.get('pitFollowersCoreIs'), 'sameWay': len(same),
+                    'aheadMs': lim.get('aheadMs'), 'scansAtRaidStart': lim.get('scansAtRaidStart')}
+    w('')
+
+
 def rc175f_section(events, w, out):
     """RC175f: a discovery find kept by any strong template of its action (v2.discovery switched, summary
     rc175.discovery.strongerTemplates), a Climb compared without the top's length (the game's climb length limit,
@@ -3239,7 +3281,8 @@ def matrix_section(events, w, out, t0, t1):
         'followers': followers, 'passThrough': opts.get('passThrough'), 'zombie': abps.get('zombieSurvival'),
         'fikaHost': bool(fika.get('installed')) and bool(fika.get('isServer')), 'roles': dict(roles), 'targetModes': dict(modes),
         'playerTeleports': (out.get('rc173h') or {}).get('teleports', 0), 'fights': sum(((out.get('rc172b2') or {}).get('fights') or {}).values()),
-        'naturalFailures': dict(natural), 'crossings': total, 'automaticTeleports': teleports
+        'naturalFailures': dict(natural), 'crossings': total, 'automaticTeleports': teleports,
+        'pitCore': opts.get('pitFollowersCore'), 'pitCoreIs': opts.get('pitFollowersCoreIs')   # RC176: which core drove the PIT followers
     }
     out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing}
     w('')

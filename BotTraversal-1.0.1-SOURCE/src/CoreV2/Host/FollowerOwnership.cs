@@ -10,6 +10,23 @@ namespace BotTraversal.CoreV2.Host
     /// <summary>F12 "11 PIT Followers Core" (RC172b): which PIT followers Core v2 drives. Read once per raid.</summary>
     internal enum PitFollowerCore { None, EveryOther, All }
 
+    /// <summary>
+    /// RC176 (roadmap: Core v2 the default; acceptance matrix 20261122: the last three Interchange raids with every PIT
+    /// follower on Core v2 met every target of the handoff document 1.2, the last full bigmap raids RC174b / RC174c too):
+    /// a new install drives its PIT followers with Core v2. The legacy core stays one setting away (None) until the
+    /// retirement plan's own RC removes it (docs/CoreV2-LegacyRetirement_zh-TW.md). A value already saved in the
+    /// configuration file is kept as it is: BepInEx applies a default only to a setting it has not stored. Pure.
+    /// </summary>
+    internal static class PitFollowerCoreDefaults
+    {
+        internal const PitFollowerCore Default = PitFollowerCore.All;
+        internal const PitFollowerCore Legacy = PitFollowerCore.None;   // the way back
+
+        /// <summary>"default", "legacy" (every follower on the legacy core) or "custom" - written with the raid's options.</summary>
+        internal static string Describe(PitFollowerCore value)
+            => value == Default ? "default" : value == Legacy ? "legacy" : "custom";
+    }
+
     /// <summary>RC172b ownership rule (pure, offline-tested).</summary>
     internal static class FollowerOwnershipPolicy
     {
@@ -57,7 +74,7 @@ namespace BotTraversal.CoreV2.Host
         internal static int V2Count, LegacyCount, Conflicts;
 
         internal static PitFollowerCore Setting =>
-            BotTraversalPlugin.PitFollowersCore != null ? BotTraversalPlugin.PitFollowersCore.Value : PitFollowerCore.None;
+            BotTraversalPlugin.PitFollowersCore != null ? BotTraversalPlugin.PitFollowersCore.Value : PitFollowerCoreDefaults.Default;   // RC176: was None
 
         /// <summary>This raid's mode (the setting at the first registration; RC172b2: or the last change applied in the raid).</summary>
         internal static PitFollowerCore RaidMode => armed ? raidMode : Setting;

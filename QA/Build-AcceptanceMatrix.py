@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """RC175: join several raid reports into one acceptance-matrix table (roadmap RC175, handoff document 1.2).
+RC176: a core column (v2 / legacy / mixed: which core drove the PIT followers) and the default switch gate.
 
     python -I QA/Build-AcceptanceMatrix.py <report.json | log.jsonl | Logs directory> [...] [--out matrix.md] [--reanalyze]
 
@@ -33,6 +34,11 @@ TARGETS = [
 MAPS = ['bigmap', 'interchange', 'sandbox']
 TARGET_MODES = ['Native', 'Orbit', 'QuestingBotsSim', 'LootingBotsSim']
 ROLE_FAMILIES = {'BlackDiv': 'blackdiv', 'RUAF': 'ruaf', 'UNTAR': 'untar'}
+# RC176 (roadmap): PIT followers go to Core v2 by default once the KPI of PIT followers on Core v2 is, three raids in a row
+# and over two maps, no worse than the legacy core's. A raid counts when it is long enough to say something.
+GATE_RAIDS, GATE_MAPS, GATE_MIN_MINUTES = 3, 2, 3.0
+LOWER_IS_BETTER = [k for k, _ in TARGETS]
+WORSE_MARGIN = 0.1   # a Core v2 mean more than 10 % (and 0.01) above the legacy core's is worse
 MANUAL = ['forward and reverse on the same links', 'stop half-way and walk on', 'combat interruption (fights in the log count)']
 
 
@@ -66,7 +72,9 @@ def collect(paths, reanalyze):
                 continue
             jsonl = report[:-len('.report.json')] + '.jsonl'
             data = load(report)
-            if (data is None or 'matrix' not in data or reanalyze) and os.path.exists(jsonl):
+            # RC176: a report from before the cell said which core drove the PIT followers is analyzed again too
+            stale = data is not None and 'pitCore' not in ((data.get('matrix') or {}).get('cell') or {})
+            if (data is None or 'matrix' not in data or stale or reanalyze) and os.path.exists(jsonl):
                 report = analyze(jsonl) or report
                 data = load(report)
             if data is None or 'matrix' not in data:
@@ -92,8 +100,8 @@ def mark(t):
 
 def build(reports):
     md = ['# Acceptance matrix (RC175)', '', '%d raids. X marks a value that misses the handoff document 1.2 target.' % len(reports), '']
-    md.append('| raid | version | map | min | bots | PassThrough | zombie | Fika host | sources | ' + ' | '.join(l for _, l in TARGETS) + ' | met |')
-    md.append('|' + '---|' * (9 + len(TARGETS) + 1))
+    md.append('| raid | version | map | min | bots | core | PassThrough | zombie | Fika host | sources | ' + ' | '.join(l for _, l in TARGETS) + ' | met |')
+    md.append('|' + '---|' * (10 + len(TARGETS) + 1))
     rows = []
     for path, data in reports:
         m = data['matrix']
@@ -102,8 +110,8 @@ def build(reports):
         met = not m.get('failing')
         rows.append((path, c, t, met, m.get('failing') or []))
         name = os.path.basename(path).replace('.report.json', '')
-        md.append('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
-            name, c.get('version'), c.get('map'), c.get('minutes'), c.get('followers'), on(c.get('passThrough')), on(c.get('zombie')),
+        md.append('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
+            name, c.get('version'), c.get('map'), c.get('minutes'), c.get('followers'), core_of(c) or '?', on(c.get('passThrough')), on(c.get('zombie')),
             on(c.get('fikaHost')), ', '.join(sources) or '-', ' | '.join(mark(t.get(k)) for k, _ in TARGETS), 'yes' if met else 'no'))
     md += ['', '## Coverage', '', '| dimension | value | raids | raids that met every target |', '|---|---|---:|---:|']
     missing = []
@@ -137,6 +145,7 @@ def build(reports):
         md.append('- %s: %s' % (os.path.basename(p).replace('.report.json', ''), ', '.join(f)))
     for m in missing:
         md.append('- not covered by a raid that met every target: ' + m)
+    md += gate_lines(rows)   # RC176
     md += ['', '## Checked by hand (not in the log)', ''] + ['- ' + m for m in MANUAL]
     md.append('- the routes: each source one route over 100 m through at least 2 links (the sweep and target events show the links crossed)')
     return '\n'.join(md) + '\n'
@@ -144,6 +153,58 @@ def build(reports):
 
 def on(v):
     return 'on' if v else 'off'
+
+
+def core_of(c):
+    """'v2' (every PIT follower on Core v2), 'legacy' (none), 'mixed', or None (a raid from before RC172b2 wrote it)."""
+    v = c.get('pitCore')
+    return {'All': 'v2', 'None': 'legacy', 'EveryOther': 'mixed'}.get(v)
+
+
+def gate(rows):
+    """RC176: the default switch gate over rows of (path, cell, targets, met, failing) in time order. Returns a dict:
+    counted - the raids that count (Core v2 for every follower, at least one follower, GATE_MIN_MINUTES long);
+    streak - the latest of those in a row that met every target; maps - their map families; legacy - per target, the
+    legacy core's mean and Core v2's over the streak (None when there is no legacy raid); ok - the gate is met."""
+    counted = [r for r in rows if core_of(r[1]) == 'v2' and (r[1].get('followers') or 0) >= 1 and (r[1].get('minutes') or 0) >= GATE_MIN_MINUTES]
+    streak = []
+    for r in reversed(counted):
+        if not r[3]:
+            break
+        streak.append(r)
+    streak.reverse()
+    maps = sorted(set(map_family(r[1].get('map')) for r in streak))
+    legacy_rows = [r for r in rows if core_of(r[1]) == 'legacy' and (r[1].get('minutes') or 0) >= GATE_MIN_MINUTES]
+    compare, worse = {}, []
+    if legacy_rows and streak:
+        for key in LOWER_IS_BETTER:
+            lv = [r[2][key]['value'] for r in legacy_rows if key in r[2]]
+            vv = [r[2][key]['value'] for r in streak if key in r[2]]
+            if lv and vv:
+                lm, vm = sum(lv) / len(lv), sum(vv) / len(vv)
+                compare[key] = (round(lm, 3), round(vm, 3))
+                if vm > lm * (1 + WORSE_MARGIN) + 0.01:
+                    worse.append(key)
+    ok = len(streak) >= GATE_RAIDS and len(maps) >= GATE_MAPS and not worse
+    return {'counted': counted, 'streak': streak, 'maps': maps, 'legacy': compare if legacy_rows else None, 'worse': worse, 'ok': ok}
+
+
+def gate_lines(rows):
+    g = gate(rows)
+    md = ['', '## RC176 default switch gate (PIT followers on Core v2)', '']
+    md.append('- Rule: the last %d raids in a row with every PIT follower on Core v2 (%.0f min or longer) met every target, over %d maps or more, and no target worse than the legacy core\'s'
+              % (GATE_RAIDS, GATE_MIN_MINUTES, GATE_MAPS))
+    md.append('- Raids that count: %d; the latest run that met every target: %d (%s), maps %s'
+              % (len(g['counted']), len(g['streak']), ', '.join(os.path.basename(r[0]).replace('.report.json', '') for r in g['streak'][-GATE_RAIDS:]) or '-',
+                 ', '.join(g['maps']) or '-'))
+    if g['legacy'] is None:
+        md.append('- Legacy core: no raid with every PIT follower on the legacy core (%.0f min or longer) in these logs - the targets alone decide' % GATE_MIN_MINUTES)
+    else:
+        md.append('- Legacy core mean vs Core v2 over the run: ' + ', '.join('%s %s / %s' % (k, lv, vv) for k, (lv, vv) in g['legacy'].items()))
+        if g['worse']:
+            md.append('  - **worse than the legacy core: %s**' % ', '.join(g['worse']))
+    md.append('- Gate: **%s**' % ('met' if g['ok'] else 'not met'))
+    return md
 
 
 def main():

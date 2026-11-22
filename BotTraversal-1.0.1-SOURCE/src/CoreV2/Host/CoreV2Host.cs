@@ -403,6 +403,7 @@ namespace BotTraversal.CoreV2.Host
             Runtime.WriteDiagnosticsV2Event("link.publish", null, new
             {
                 map, published = PrivateLinkPublisher.Count, byClass, failures,
+                sameWay = PrivateLinkPublisher.SameWaySkipped,   // RC176: left out, another published link is the same way
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump, crouch = LinkRules.AreaCrouch },
                 crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone },   // RC171h
                 gateMask = NavQueryObserver.BtAreaMask,

@@ -8,6 +8,8 @@ namespace BotTraversal.CoreV2.Topology
     internal static class LinkRules
     {
         internal const int AreaWalk = 30, AreaDrop = 29, AreaVaultClimb = 28, AreaJump = 27;
+        /// <summary>RC176: not published - its self-check path took another published link of the same way (not a failure).</summary>
+        internal const string SameWayReason = "sameWayPublished";
         /// <summary>
         /// RC171h: crouch passages (a Walk edge a standing body does not fit) get an area of their own (architecture 2.3
         /// reserved 26 - 30): an area can only be hidden as a whole, and crouching must be switched off on its own - per

@@ -78,6 +78,7 @@
 | RC175d | 實機修正（2026-11-22 已實作，raid 20261122-144956 Interchange）：自動發現的形狀判斷改成在打到的點附近找一段 0.6 m 寬的正面（五條側面射線中連續三條，`DiscoveryShapePolicy.WindowCentre`），頂端與身體空間在這一段上量；形狀拒絕只封住 0.5 m 格子（`DiscoveryPolicy.ShapeCell`）；斜超過 20 度的探測改成正對正面再量（`Squares`）；每局有上限的單次紀錄 `v2.discovery.shape`／`.plan`／`.followUp` | 實機確認一排障礙物兩側各走一次就每一個兩面都標；沒標到的由紀錄看出是哪條規則擋下 | Opus 5.5／high |
 | RC175e | 實機修正（2026-11-22 已實作，raid 20261122-154702 Interchange）：Vault 或 Climb 改照遊戲自己的移動限制（開局用成員名稱讀取，`NativeMovePolicy`），爬過去再下來的 Climb 終點在落地點、比對模板時不看落地高度；落地點依序找 0.6／0.3／0.9／1.2 m（`ObstacleTopPolicy.PickLanding`）；擋下探測的已知 link 也畫出來並記錄（`v2.discovery.known`） | 實機確認截圖那面出現已知的 Climb 標籤、1.15～1.2 m 的變成 Climb；`rc175e.nativeLimits.source` 是 `game` | Opus 5.5／high |
 | RC175f | 實機修正（2026-11-22 已實作，raid 20261122-192804 Interchange）：自動發現在分數最高的模板不夠強時，改用同動作中夠強的模板（`Generalizer.PreferStrong`）；Climb 比對時不看頂端深度，因為遊戲的 Climb 不限深度（`NativeMovePolicy.LengthMatters`，Climb 深度上限開局讀取）；太高改照遊戲自己的攀爬高度，不低於原本的 1.5 m（`NativeMovePolicy.TooHigh`） | 實機確認沙袋牆、歐式桶、停著的車出現 `? Climb`，`strongerTemplates` 大於 0，1.5～1.7 m 的不再判 `tooHigh` | Opus 5.5／high |
+| RC176 | 已實作（2026-11-22；raid 20261122-203015 Interchange：RC175f 沒有問題、驗收矩陣全部達標）：F12「11 PIT 隊友核心」預設改為 `All`（`PitFollowerCoreDefaults`），`None` 保留可切回；驗收矩陣加上 `core` 欄與切換條件（`QA/Build-AcceptanceMatrix.py` 的 RC176 gate，目前只差一局 bigmap）；舊核心退役計畫（`docs/CoreV2-LegacyRetirement_zh-TW.md`，搬移 RC177～RC180）；遊戲設定型別改在背景預熱時找；與已發佈 link 同路的 link 記成 `sameWayPublished` | 4 個隊友的 bigmap 一局 3 分鐘以上，切換條件變成 met | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -698,9 +699,10 @@
 
 | 項目 | 內容 |
 |---|---|
-| 條件 | PIT 隊友使用 Core v2 的 KPI 連續 3 局、2 張地圖都不低於舊核心。 |
+| 條件 | PIT 隊友使用 Core v2 的 KPI 連續 3 局、2 張地圖都不低於舊核心。RC176 起由 `QA/Build-AcceptanceMatrix.py` 的「RC176 default switch gate」自動檢查。 |
 | 內容 | F12 預設值改為 Core v2（包含 PIT 隊友）；舊核心保留為可切回的選項。列出舊核心中仍被 v2 使用的部分（傳送、防止拉回 NavMesh 的 patch、控制呼叫點），規劃搬移。 |
 | 之後 | 再過 2 個 RC 沒有回報需要切回，才移除舊核心的程式與只屬於它的 QA 套件。移除本身是獨立的 RC。 |
+| 實作（2026-11-22） | 預設值已改；搬移清單與順序見 `docs/CoreV2-LegacyRetirement_zh-TW.md`：RC177 輸出、隊友名單、純規則與資料型別；RC178 傳送、PIT 環境、Fika 同步、更新順序；RC179 移動寫入權限與防拉回 patch；RC180 玩家示範的學習。 |
 
 ---
 

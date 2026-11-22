@@ -35,6 +35,7 @@ namespace BotTraversal.CoreV2.Topology
         internal static string DisabledReason { get; private set; } = string.Empty;
         internal static int Count => Links.Count;
         internal static int SelfCheckFailures { get; private set; }
+        internal static int SameWaySkipped { get; private set; }   // RC176: not published, another published link is the same way
         // RC170f: links held off the NavMesh while the F12 sweep tests a neighbour of the same crossing
         private static readonly List<int> HeldIds = new List<int>();
         internal static int HeldCount => HeldIds.Count;
@@ -46,6 +47,7 @@ namespace BotTraversal.CoreV2.Topology
             Disabled = false;
             DisabledReason = string.Empty;
             SelfCheckFailures = 0;
+            SameWaySkipped = 0;   // RC176
             Holds = HoldReleases = HoldReaddFailures = 0;
         }
 
@@ -77,12 +79,25 @@ namespace BotTraversal.CoreV2.Topology
             NavMeshLinkInstance instance = NavMesh.AddLink(data);
             if (!instance.valid) { reason = "addLinkInvalid"; return false; }
             // Self-check with a scoped query that may see exactly this area.
-            bool used;
+            bool used, calculated;
             using (NavQueryObserver.Scope(1 << area))
-                used = NavMesh.CalculatePath(start, end, NavMesh.AllAreas, CheckPath) && UsesLink(CheckPath.corners, e.StagingIn, e.SettleOut);
+            {
+                calculated = NavMesh.CalculatePath(start, end, NavMesh.AllAreas, CheckPath);
+                used = calculated && UsesLink(CheckPath.corners, e.StagingIn, e.SettleOut);
+            }
             if (!used)
             {
                 NavMesh.RemoveLink(instance);
+                // RC176 (raid 20261122-203015: DropDown #12 "selfCheckFailed" - its check path took DropDown #5, published
+                // before it, whose ends are 0.25 m from its own): a link the check path takes instead is the same way
+                int sameWay = calculated ? SameWayTaken(CheckPath.corners, e.Id) : -1;
+                if (sameWay >= 0)
+                {
+                    SameWaySkipped++;
+                    reason = LinkRules.SameWayReason;
+                    e.ReasonDetail = "check path took published #" + sameWay;
+                    return false;
+                }
                 SelfCheckFailures++;
                 reason = "selfCheckFailed";
                 return false;
@@ -302,6 +317,14 @@ namespace BotTraversal.CoreV2.Topology
             }
             into.Sort((a, b) => a.Key.CompareTo(b.Key));
             if (into.Count > n) into.RemoveRange(n, into.Count - n);
+        }
+
+        /// <summary>RC176: the published link the check path took instead (-1: none).</summary>
+        private static int SameWayTaken(Vector3[] corners, int self)
+        {
+            foreach (var q in Links.Values)
+                if (q.Edge != null && q.Edge.Id != self && UsesLink(corners, q.Start, q.End)) return q.Edge.Id;
+            return -1;
         }
 
         private static bool UsesLink(Vector3[] corners, V3 start, V3 end)
