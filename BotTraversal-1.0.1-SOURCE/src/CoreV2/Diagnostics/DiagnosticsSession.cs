@@ -10,6 +10,7 @@ using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using UnityEngine;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Diagnostics
 {
@@ -19,8 +20,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC176a-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC176a.SPT416";
+        internal const string ReleaseMarker = "V2-RC177-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC177.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -75,7 +76,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                     plugins.Add(new { guid = meta.GUID, name = meta.Name, version = meta.Version?.ToString() });
                 }
 
-                Runtime.WriteDiagnosticsV2Event("session.header", null, new
+                V2Log.Event("session.header", null, new
                 {
                     telemetrySchema = TelemetrySchema,
                     botTraversal = new
@@ -126,7 +127,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             }
             catch (Exception ex)
             {
-                Core.Logger.LogWarning("[RC159 telemetry] session header failed: " + ex.Message);
+                V2Log.Warning("[RC159 telemetry] session header failed: " + ex.Message);
             }
         }
 
@@ -147,7 +148,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                     originalFollowBridge = global::BotTraversal.LegacyPITCompatibility.SupportsOriginalFollowBridge,
                     standaloneVersion = global::BotTraversal.LegacyPITCompatibility.StandaloneVersion,
                     contract = global::BotTraversal.LegacyPITCompatibility.ContractStatus,
-                    gait = global::BotTraversal.Core.FollowerCapabilityFollowGaitPatch.NativeGaitHysteresis ? "PIT's own hysteresis" : "BT hysteresis",
+                    gait = PitFollowers.NativeGaitHysteresis ? "PIT's own hysteresis" : "BT hysteresis",
                     movingFollowDistance = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance,
                     movingFollow = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance > 0f ? "active (RC160, yields to traversal work ahead since RC161)" : "disabled"
                 },
@@ -163,7 +164,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 ViaBotMover("QuestingBots", "com.DanW.QuestingBots"),
                 ViaBotMover("LootingBots", "me.skwizzy.lootingbots")
             };
-            Runtime.WriteDiagnosticsV2Event("adapter.status", null, new { adapters });
+            V2Log.Event("adapter.status", null, new { adapters });
         }
 
         /// <summary>RC173: a brain that walks its bot through BotMover is covered by the native path; its offline stub QA is RC173b.</summary>

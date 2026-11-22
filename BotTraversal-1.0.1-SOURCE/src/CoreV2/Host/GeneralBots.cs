@@ -8,6 +8,7 @@ using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -149,7 +150,7 @@ namespace BotTraversal.CoreV2.Host
             if (now < nextRefreshAt) return;
             nextRefreshAt = now + GeneralBotPolicy.RefreshSeconds;
             try { Refresh(world); }
-            catch (Exception ex) { Eligible.Clear(); Bots.Clear(); Core.Logger.Instance?.LogWarning("[BT][CoreV2] general bots: " + ex.Message); }
+            catch (Exception ex) { Eligible.Clear(); Bots.Clear(); V2Log.Warning("[BT][CoreV2] general bots: " + ex.Message); }
         }
 
         private static void Refresh(GameWorld world)
@@ -173,7 +174,7 @@ namespace BotTraversal.CoreV2.Host
                 bool infected = TestToolsPolicy.IsInfectedRole(b.Profile?.Info?.Settings?.Role.ToString());
                 float d = Vector3.Distance(me, b.Position);
                 LastAi++;
-                string why = GeneralBotPolicy.Rejection(alive, b.BotState == EBotState.Active, Core.BossPlayers.IsPitFollower(b), TestBotRoster.IsTest(b),
+                string why = GeneralBotPolicy.Rejection(alive, b.BotState == EBotState.Active, PitFollowers.IsPit(b), TestBotRoster.IsTest(b),
                                                         infected, MoverAdapters.IsDormant(b), d, range);
                 if (why != null) { LastRejected.TryGetValue(why, out int n); LastRejected[why] = n + 1; continue; }   // RC173c
                 Scratch.Add(new KeyValuePair<float, BotOwner>(d, b));
@@ -202,7 +203,7 @@ namespace BotTraversal.CoreV2.Host
 
         /// <summary>This bot was a general bot of Core v2 this raid (its leak and its strandings are bound to it).</summary>
         internal static bool Tracks(BotOwner bot)
-            => bot?.ProfileId != null && Seen.Contains(bot.ProfileId) && !Core.BossPlayers.IsPitFollower(bot) && !TestBotRoster.IsTest(bot);
+            => bot?.ProfileId != null && Seen.Contains(bot.ProfileId) && !PitFollowers.IsPit(bot) && !TestBotRoster.IsTest(bot);
 
         /// <summary>The links may be visible in this general bot's own path queries (AgentHost.VisibleAreas adds the class rules).</summary>
         internal static bool Holds(BotOwner bot)
@@ -288,7 +289,7 @@ namespace BotTraversal.CoreV2.Host
                 if (b.Memory != null && b.Memory.HaveEnemy) combat++;
                 if (Holds(b)) visible++;
             }
-            Runtime.WriteDiagnosticsV2Event("v2.general.summary", null, new
+            V2Log.Event("v2.general.summary", null, new
             {
                 general = Summary(),
                 candidates = new { ai = LastAi, picked = LastPicked, cutBeyondNearest = LastCut, rejected = new Dictionary<string, int>(LastRejected) },   // RC173c

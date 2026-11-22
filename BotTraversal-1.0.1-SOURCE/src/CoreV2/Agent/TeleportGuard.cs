@@ -10,6 +10,8 @@ using BotTraversal.CoreV2.Follow;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -67,9 +69,9 @@ namespace BotTraversal.CoreV2.Agent
                     harmony.Patch(m, prefix: prefix, postfix: postfix);
                     Hooked++;
                 }
-                Core.Logger.LogRuntimeInfo("[BT] RC173h teleport guard: Player.Teleport hooked (" + Hooked + " overload(s)); body jump watch on.");
+                V2Log.Info("[BT] RC173h teleport guard: Player.Teleport hooked (" + Hooked + " overload(s)); body jump watch on.");
             }
-            catch (Exception ex) { Core.Logger.LogWarning("[BT] RC173h teleport guard: Player.Teleport not hooked (" + ex.Message + "); body jump watch only."); }
+            catch (Exception ex) { V2Log.Warning("[BT] RC173h teleport guard: Player.Teleport not hooked (" + ex.Message + "); body jump watch only."); }
         }
 
         internal static void ResetRaid()
@@ -84,7 +86,7 @@ namespace BotTraversal.CoreV2.Agent
             => bot?.ProfileId != null && Records.TryGetValue(bot.ProfileId, out Record r) ? now - r.At : float.PositiveInfinity;
 
         private static bool Watched(BotOwner bot)
-            => bot != null && (Core.BossPlayers.IsPitFollower(bot) || AgentHost.IsBusy(bot));
+            => bot != null && (PitFollowers.IsPit(bot) || AgentHost.IsBusy(bot));
 
         private static void TeleportPrefix(Player __instance, Vector3 __0, out KeyValuePair<Vector3, Vector3> __state)
         {
@@ -133,7 +135,7 @@ namespace BotTraversal.CoreV2.Agent
                 AgentHost.EndFor(bot, "teleported");
                 if (ended) AgentsEnded++;
             }
-            Runtime.WriteDiagnosticsV2Event("v2.teleport", bot, new
+            V2Log.Event("v2.teleport", bot, new
             {
                 source, own = isOwn, from = V(from), to = V(to), length = Math.Round(r.Length, 2), relinked, relinkGap = Math.Round(gap, 2),
                 agentEnded = ended, pitF4 = global::BotTraversal.LegacyPITCompatibility.IsOriginalManualRegroupInProgress
@@ -154,7 +156,7 @@ namespace BotTraversal.CoreV2.Agent
                 BotOwner bot = followers[i];
                 if (bot == null || bot.IsDead || string.IsNullOrEmpty(bot.ProfileId)) continue;
                 try { TickBot(bot, followers, leader, now); }
-                catch (Exception ex) { Core.Logger.LogWarning("[BT] RC173h teleport guard: " + ex.Message); }
+                catch (Exception ex) { V2Log.Warning("[BT] RC173h teleport guard: " + ex.Message); }
             }
         }
 
@@ -173,7 +175,7 @@ namespace BotTraversal.CoreV2.Agent
                     Vector3 back = pos;
                     bool restore = TeleportPolicy.Restore(true, r.Restores);
                     if (restore && Put(bot, r.To)) { r.Restores++; Restored++; pos = r.To; }
-                    Runtime.WriteDiagnosticsV2Event("v2.teleport.pullBack", bot, new
+                    V2Log.Event("v2.teleport.pullBack", bot, new
                     {
                         source = r.Source, from = V(r.From), to = V(r.To), back = V(back), toFrom = Math.Round(toFrom, 2),
                         sinceTeleport = Math.Round(now - r.At, 2), restored = restore, restores = r.Restores, mover = BotMoverAdapter.LinkState(bot)
@@ -209,7 +211,7 @@ namespace BotTraversal.CoreV2.Agent
         private static void CheckRegroupSpot(BotOwner bot, Record r, Vector3 pos, List<BotOwner> followers, Player leader)
         {
             Vector3 lp = leader.Position;
-            if (!TeleportPolicy.IsRegroup(Core.BossPlayers.IsPitFollower(bot), Planar(pos, lp))) return;
+            if (!TeleportPolicy.IsRegroup(PitFollowers.IsPit(bot), Planar(pos, lp))) return;
             string problem = SpotProblem(pos, lp);
             if (problem == null) return;
             SpotProblems.TryGetValue(problem, out int n); SpotProblems[problem] = n + 1;
@@ -225,7 +227,7 @@ namespace BotTraversal.CoreV2.Agent
             }
             bool moved = found && Put(bot, spot);
             if (moved) { Respotted++; r.To = spot; r.Length = Vector3.Distance(r.From, spot); } else RespotMisses++;
-            Runtime.WriteDiagnosticsV2Event("v2.teleport.respot", bot, new
+            V2Log.Event("v2.teleport.respot", bot, new
             {
                 problem, at = V(pos), leader = V(lp), dy = Math.Round(pos.y - lp.y, 2), moved, spot = moved ? V(spot) : null
             });
@@ -260,7 +262,7 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     // like AgentRecovery's teleport, the mover is not stopped (RC168: agent code never stops it); the Relink below
                     // re-anchors BotMover's link at the spot
-                    Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId)?.BeginTeleportGrace(spot);
+                    PitFollowers.BeginTeleportGrace(bot, spot);
                     bot.Mover.Teleport(spot);
                 }
                 if (BotMoverAdapter.Relink(bot, out _)) Relinks++;

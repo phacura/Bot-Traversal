@@ -40,7 +40,7 @@ namespace BotTraversal.CoreV2.Host
             }
             catch (Exception ex)
             {
-                Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map, action = "readFailed", error = ex.GetType().Name + ": " + ex.Message });
+                V2Log.Event("v2.ledger", null, new { map, action = "readFailed", error = ex.GetType().Name + ": " + ex.Message });
                 ledger = new OutcomeLedger { Map = map };
             }
             return ledger;
@@ -72,7 +72,7 @@ namespace BotTraversal.CoreV2.Host
             catch (Exception ex)
             {
                 WriteErrors++;
-                Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map, action = "writeFailed", why, error = ex.GetType().Name + ": " + ex.Message });
+                V2Log.Event("v2.ledger", null, new { map, action = "writeFailed", why, error = ex.GetType().Name + ": " + ex.Message });
                 return;
             }
             l.Dirty = false;   // RC173z1 rule 1: the content is made here; the file is written on the worker in play
@@ -81,13 +81,13 @@ namespace BotTraversal.CoreV2.Host
                 if (ok)
                 {
                     Writes++;
-                    Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map, action = "written", why, entries, notes, release = Release, background, ms = Math.Round(ms, 2) });
+                    V2Log.Event("v2.ledger", null, new { map, action = "written", why, entries, notes, release = Release, background, ms = Math.Round(ms, 2) });
                 }
                 else
                 {
                     WriteErrors++;
                     if (ReferenceEquals(l, ledger)) l.Dirty = true;   // written again at the next interval
-                    Runtime.WriteDiagnosticsV2Event("v2.ledger", null, new { map, action = "writeFailed", why, error, background });
+                    V2Log.Event("v2.ledger", null, new { map, action = "writeFailed", why, error, background });
                 }
             });
         }

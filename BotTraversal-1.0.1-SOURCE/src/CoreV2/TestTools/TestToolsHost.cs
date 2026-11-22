@@ -7,6 +7,7 @@ using Comfort.Common;
 using EFT;
 using UnityEngine;
 using UnityEngine.AI;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.TestTools
 {
@@ -159,7 +160,7 @@ namespace BotTraversal.CoreV2.TestTools
                 DiscoveryScanner.Tick(world?.MainPlayer, now);   // RC175: automatic discovery (experimental)
                 global::BotTraversal.CoreV2.Diagnostics.PerfSampler.HostPart("testTools.discovery", ref hostAt);
             }
-            catch (Exception e) { Core.Logger.Instance?.LogError("[BT][TestTools] tick: " + e); }
+            catch (Exception e) { V2Log.Error("[BT][TestTools] tick: " + e); }
         }
 
         // ---------------- keys ----------------
@@ -263,7 +264,7 @@ namespace BotTraversal.CoreV2.TestTools
                 if (Despawn(controller, bot)) removed++;
                 TestBotRoster.Remove(bot.ProfileId);
             }
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.clear", null, new { removed, listed = Scratch.Count });
+            V2Log.Event("test.clear", null, new { removed, listed = Scratch.Count });
             Notify("Test bots removed: " + removed, false);
         }
 
@@ -331,7 +332,7 @@ namespace BotTraversal.CoreV2.TestTools
                     detail = e.ReasonDetail, native = e.NativeSuccesses, raw = e.RawEndpoints, chain = e.Chain, filtered });
             }
             if (near.Count == 0) Notify("Not usable: none within " + UnusedHintMetres + " m of the " + from + ".", false);
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.linkHint", null, new
+            V2Log.Event("test.linkHint", null, new
             {
                 from, at = new { x = Math.Round(here.x, 1), y = Math.Round(here.y, 1), z = Math.Round(here.z, 1) }, links = listed, unused
             });
@@ -351,7 +352,7 @@ namespace BotTraversal.CoreV2.TestTools
             ForcedFailureType type = Options.ForceFailureType != null ? Options.ForceFailureType.Value : ForcedFailureType.Cycle;
             var cause = TestFailureInjector.Arm(type);
             bool noAttempt = global::BotTraversal.CoreV2.Arbitration.FailureLadder.ClassOf(cause) == global::BotTraversal.CoreV2.Arbitration.FailureClass.NoAttempt;
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.forceFailure", null,
+            V2Log.Event("test.forceFailure", null,
                 new { type = type.ToString(), cause = cause.ToString(), noAttempt, pending = TestFailureInjector.Pending, armed = TestFailureInjector.ArmedTotal });
             Notify("Forced failure armed: " + cause + " (" + (noAttempt ? "at the next takeover" : "during the next crossing") + "; " +
                    TestFailureInjector.Pending + " pending)", false);
@@ -388,7 +389,7 @@ namespace BotTraversal.CoreV2.TestTools
             }
             catch (Exception e)
             {
-                Core.Logger.Instance?.LogWarning("[BT][TestTools] despawn failed: " + e.Message);
+                V2Log.Warning("[BT][TestTools] despawn failed: " + e.Message);
                 return false;
             }
         }
@@ -412,7 +413,7 @@ namespace BotTraversal.CoreV2.TestTools
         {
             try
             {
-                Core.Logger.Instance?.LogInfo("[BT][TestTools] " + message);
+                V2Log.Info("[BT][TestTools] " + message);
                 if (warning) EFT.Communications.NotificationManager.DisplayWarningNotification("[BT] " + message);
                 else EFT.Communications.NotificationManager.DisplayMessageNotification("[BT] " + message);
             }

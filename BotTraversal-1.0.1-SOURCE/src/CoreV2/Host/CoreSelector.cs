@@ -16,7 +16,7 @@ namespace BotTraversal.CoreV2.Host
         {
             CoreScope scope = Scope;
             if (bot == null || scope == CoreScope.Off) return false;
-            bool pit = Core.BossPlayers.IsPitFollower(bot);   // RC172b: any PIT follower; Core v2 owns some (FollowerOwnership)
+            bool pit = PitFollowers.IsPit(bot);   // RC172b: any PIT follower; Core v2 owns some (FollowerOwnership)
             bool test = TestTools.TestBotRoster.IsTest(bot);
             return Decide(scope, pit, test, pit && FollowerOwnership.IsV2(bot), !pit && !test && scope == CoreScope.AllNonPit && GeneralBots.IsGeneral(bot));   // RC173
         }

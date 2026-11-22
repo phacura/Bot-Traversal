@@ -12,6 +12,7 @@ using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -454,7 +455,7 @@ namespace BotTraversal.CoreV2.Agent
             pendingHard = false;
             Faults++;
             string stack = ex.ToString();
-            if (stack != lastFaultStack) { lastFaultStack = stack; Core.Logger.LogWarning(where + stack); }
+            if (stack != lastFaultStack) { lastFaultStack = stack; V2Log.Warning(where + stack); }
             try { ResetAll("exception:" + ex.GetType().Name, true); }
             catch { Agents.Clear(); Suppressed.Clear(); }
         }
@@ -592,7 +593,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             AgentFaults++;
             string stack = ex.ToString();
-            if (stack != lastFaultStack) { lastFaultStack = stack; Core.Logger.LogWarning("[BT] Core v2 agent dropped: " + stack); }
+            if (stack != lastFaultStack) { lastFaultStack = stack; V2Log.Warning("[BT] Core v2 agent dropped: " + stack); }
             try { a.Drop("exception:" + ex.GetType().Name, now); } catch { }
         }
 
@@ -679,7 +680,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             // RC173b: under AllNonPit always (raid 20261118-201457 had no crossing, so the general counters were never written)
             if (!GeneralBots.On && Started == 0 && Failed == 0 && Faults == 0 && AgentFaults == 0 && Queued == 0 && ArbiterDecisions == 0) return;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.summary", null, new
+            V2Log.Event("v2.agent.summary", null, new
             {
                 scope = CoreSelector.Scope.ToString(), agents = Agents.Count, started = Started, crossed = Crossed, failed = Failed,
                 reapproaches = Reapproaches, detours = Detours, rejoinTimeouts = RejoinTimeouts, brakes = Brakes,
@@ -1059,7 +1060,7 @@ namespace BotTraversal.CoreV2.Agent
         internal void BeginFinish(string reason, float now)
         {
             FinishOnly = true;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.finishing", Bot, new
+            V2Log.Event("v2.agent.finishing", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, state = State.ToString(),
                 along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), body = Body(), navMesh = Gap()
@@ -1314,7 +1315,7 @@ namespace BotTraversal.CoreV2.Agent
             if (d.Reason == OwnAiReleasePolicy.Reason && d.Next == AgentState.Idle)
             {
                 AgentHost.OwnAiReleases++;
-                Runtime.WriteDiagnosticsV2Event("v2.agent.ownAi", Bot, new
+                V2Log.Event("v2.agent.ownAi", Bot, new
                 {
                     edgeId = EdgeId, kind = edge?.Kind.ToString(), state = State.ToString(), logic = OwnAiLogic,
                     seconds = Math.Round(now - ownAiSince, 2), distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), body = Body()
@@ -1430,7 +1431,7 @@ namespace BotTraversal.CoreV2.Agent
                     EnterApproach(now, runIn, 0f);
                     approachEndsAtVia = runIn.HasValue;
                     if (runIn.HasValue) { AgentHost.RunInApproaches++; if (edgeClass == EdgeClass.Jump) AgentHost.RunUpApproaches++; }
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.admitted", Bot, new
+                    V2Log.Event("v2.agent.admitted", Bot, new
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), reason = d.Reason, planned = Planned,   // RC172b2
                         waited = stoppedShort ? 0.0 : Math.Round(now - queueEnteredAt, 2),
@@ -1477,7 +1478,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (ticket.Valid) StepOutcome(true, "reExecuting", now);
                     ApiStart();   // RC173k: TraversalApi.TraversalStarted
                     AgentScheduler.Section("enter.api");   // RC173y rule 3: the TraversalApi listeners (other mods' code)
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.crossing", Bot, new
+                    V2Log.Event("v2.agent.crossing", Bot, new
                     {
                         edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), attempt = attempts, trigger = d.Reason,
                         planned = Planned,   // RC172b2: a trail step (else the bot's own route: a fight, a chase)
@@ -1612,7 +1613,7 @@ namespace BotTraversal.CoreV2.Agent
             if (State == AgentState.Tracking) { LeavePortal("lookBack"); ClearCrossing(); Enter(AgentState.Idle, now, 0f); }
             BotMoverAdapter.MarkNotMoving(Bot);
             bool reissued = Reissue();
-            Runtime.WriteDiagnosticsV2Event("v2.agent.lookBack", Bot, new
+            V2Log.Event("v2.agent.lookBack", Bot, new
             {
                 edgeId = lookEdge, state = was.ToString(), index, corners = corners.Length, next = V(next), body = V(body), reissued
             });
@@ -1650,7 +1651,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!partial && postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }   // RC171h
             if (latency >= 0f) AgentHost.RejoinLatencies.Add(latency); else AgentHost.RejoinTimeouts++;
             if (brake) AgentHost.Brakes++;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
+            V2Log.Event("v2.agent.result", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = partial ? "partial" : "crossed", attempts,
                 seconds = Math.Round(rejoinStartedAt - executeStartedAt, 2), trigger,
@@ -1694,13 +1695,13 @@ namespace BotTraversal.CoreV2.Agent
             TrailFailed("detour:" + reason, now);   // RC172a
             float until = now + cooldownSeconds;
             // RC171h: a crouch link cools down apart. RC172a3: a trail step's own edge does not cool its class (the trail counts it)
-            if (TrailPolicy.FailureCoolsClass(EdgeId, Core.BossPlayers.IsPitFollower(Bot)) && CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;
+            if (TrailPolicy.FailureCoolsClass(EdgeId, PitFollowers.IsPit(Bot)) && CooldownUntil[CooldownSlot] < until) CooldownUntil[CooldownSlot] = until;
             if (lease.Valid && AgentHost.Alive(Bot)) BotMoverAdapter.Relink(Bot, out _); // RC168d
             AgentHost.Suppress(Bot, false);
             if (lease.Valid) MotionDriver.Release(lease, false);
             lease = default(MotionLease);
             LeavePortal("detour");
-            Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
+            V2Log.Event("v2.agent.result", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = "failed", reason, attempts,
                 seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1,
@@ -1713,7 +1714,7 @@ namespace BotTraversal.CoreV2.Agent
             BotMoverAdapter.MarkNotMoving(Bot);
             if (General && path is global::BotTraversal.Api.ExternalRoute) global::BotTraversal.Api.ExternalMovers.NoteDetour(Bot);   // RC173l: a full mover repaths
             bool reissued = Reissue();   // the link class is hidden now: a plain NavMesh route
-            if (!reissued) Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason = "detourReissueFailed" });
+            if (!reissued) V2Log.Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason = "detourReissueFailed" });
             ClearCrossing();
             Enter(AgentState.Idle, now, 0f);
             return reissued;
@@ -1728,7 +1729,7 @@ namespace BotTraversal.CoreV2.Agent
             if (lease.Valid) MotionDriver.Release(lease, carry);
             lease = default(MotionLease);
             if (EdgeId >= 0 || held)
-                Runtime.WriteDiagnosticsV2Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason, state = State.ToString(), held, body = Body(), navMesh = Gap() });
+                V2Log.Event("v2.agent.release", Bot, new { edgeId = EdgeId, reason, state = State.ToString(), held, body = Body(), navMesh = Gap() });
             if (ticket.Valid) FinishTicket("released:" + reason, now);
             TrailFailed("released:" + reason, now);   // RC172a
             LeavePortal(reason);
@@ -1754,7 +1755,7 @@ namespace BotTraversal.CoreV2.Agent
             try { AgentHost.Suppress(Bot, false); } catch { }
             try { if (lease.Valid) MotionDriver.Release(lease, false); } catch { }
             lease = default(MotionLease);
-            try { Runtime.WriteDiagnosticsV2Event("v2.agent.release", null, new { edgeId = EdgeId, reason, state = State.ToString(), held = true, dropped = true }); } catch { }
+            try { V2Log.Event("v2.agent.release", null, new { edgeId = EdgeId, reason, state = State.ToString(), held = true, dropped = true }); } catch { }
             try { PortalAdmission.LeaveAll(Id); FailureArbiter.EndEpisode(Id); } catch { }
             portalEdge = -1;
             ticket = default(RecoveryTicket);
@@ -1788,7 +1789,7 @@ namespace BotTraversal.CoreV2.Agent
             {
                 AgentHost.SnapBacks++;
                 bool backToStaging = Planar(p, snapStaging) < Planar(snapLast, snapStaging) && Planar(p, snapSettle) > Planar(snapLast, snapSettle);
-                Runtime.WriteDiagnosticsV2Event("v2.agent.snapBack", Bot, new
+                V2Log.Event("v2.agent.snapBack", Bot, new
                 {
                     edgeId = snapEdge, from = V(snapLast), to = V(p), jump = Math.Round(jump, 2), towardStaging = backToStaging,
                     sinceHandover = Math.Round(now - handoverAt, 2), relinked = snapRelinked, relinkGap = Math.Round(snapRelinkGap, 2),

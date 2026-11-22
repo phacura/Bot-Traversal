@@ -4,6 +4,7 @@ using EFT;
 using UnityEngine;
 using BotTraversal.CoreV2.Knowledge;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -34,7 +35,7 @@ namespace BotTraversal.CoreV2.Agent
                 double injectMs = (System.Diagnostics.Stopwatch.GetTimestamp() - injectStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 global::BotTraversal.CoreV2.Host.AgentScheduler.NoteInject(injectMs, EdgeId);
                 vault.Injection(ok, error, Bot.Position, now);
-                Runtime.WriteDiagnosticsV2Event("v2.agent.vault", Bot, new
+                V2Log.Event("v2.agent.vault", Bot, new
                 {
                     edgeId = EdgeId, kind = edge?.Kind.ToString(), strategy = vault.Climb ? "Climb" : "Vault", ok, error, injectMs = Math.Round(injectMs, 3),
                     entry = EntrySample(), corrections = vault.Corrections, blocks = vault.Blocks,

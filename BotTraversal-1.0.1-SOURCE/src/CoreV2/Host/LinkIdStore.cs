@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using BotTraversal.CoreV2.Knowledge;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -29,7 +30,7 @@ namespace BotTraversal.CoreV2.Host
             try { reg = found ? LinkIdRegistry.Parse(File.ReadAllText(path), map) : new LinkIdRegistry { Map = map }; }
             catch (Exception ex)
             {
-                Runtime.WriteDiagnosticsV2Event("link.ids", null, new { map, action = "readFailed", error = ex.GetType().Name + ": " + ex.Message, numbering = "fileOrder" });
+                V2Log.Event("link.ids", null, new { map, action = "readFailed", error = ex.GetType().Name + ": " + ex.Message, numbering = "fileOrder" });
                 return;
             }
             int known = reg.Ids.Count;
@@ -50,7 +51,7 @@ namespace BotTraversal.CoreV2.Host
                 }
                 catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
             }
-            Runtime.WriteDiagnosticsV2Event("link.ids", null, new
+            V2Log.Event("link.ids", null, new
             {
                 map, action = "assigned", found, known, kept = r.Kept, added = r.Added, unkeyed = r.Unkeyed, repeated = r.Repeated,
                 moved = r.Moved, highest = reg.Highest, written, error

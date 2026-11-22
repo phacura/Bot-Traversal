@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using BotTraversal.Core;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Crowd
 {
@@ -184,7 +185,7 @@ namespace BotTraversal.CoreV2.Crowd
 
         private static void EndRest(string id, Rest r, string reason, float now)
         {
-            Runtime.WriteDiagnosticsV2Event("yield.rest", r.Bot, new
+            V2Log.Event("yield.rest", r.Bot, new
             {
                 endReason = reason, seconds = Math.Round(now - r.Since, 2), refused = r.Refused,
                 scopedFollowTowardPlayer = r.ScopedTowardPlayer, after = r.After
@@ -545,7 +546,7 @@ namespace BotTraversal.CoreV2.Crowd
                 StartYield(self, Bodies[threatOf[k]], decisionOf[k], optionData[plan.Chosen[k]], memory, now, conflictOf[k] < 0);
             }
             if (assigned + unassigned > 1 || plan.BlockersAdded > 0 || kept + regrouped + stopped > 0)
-                Runtime.WriteDiagnosticsV2Event("yield.group", null, new
+                V2Log.Event("yield.group", null, new
                 {
                     conflicts = Conflicts.Count, movers = assigned, withoutSpot = unassigned, madeWay = plan.BlockersAdded, overlapStarts = plan.OverlapStarts,   // RC173x
                     rounds = plan.Rounds, options = optionList.Count, activeKept = kept, activeRegrouped = regrouped, activeStopped = stopped
@@ -781,7 +782,7 @@ namespace BotTraversal.CoreV2.Crowd
             bool latchIgnored = Runtime.YieldLatchIgnored(self.Bot);   // RC171c
             if (latchIgnored) LatchIgnoredYields++;
             if (other.Body.IsPlayer && playerBlockedSince >= 0f) playerBlockerYielded = true;
-            Runtime.WriteDiagnosticsV2Event("yield.start", self.Bot, new
+            V2Log.Event("yield.start", self.Bot, new
             {
                 other = active.Other,
                 otherPriority = other.Body.Priority.ToString(),
@@ -954,7 +955,7 @@ namespace BotTraversal.CoreV2.Crowd
         {
             // Rate-limit through the cooldown so an unresolvable contact is reported once per 1.5 s.
             memory.LastYieldAt = now;
-            Runtime.WriteDiagnosticsV2Event("yield.noSpot", self.Bot, new
+            V2Log.Event("yield.noSpot", self.Bot, new
             {
                 other = other.Body.IsPlayer ? "player" : other.Bot?.Profile?.Nickname ?? "follower",
                 reason = decision.Reason,
@@ -1079,7 +1080,7 @@ namespace BotTraversal.CoreV2.Crowd
         private static void EmitEnd(Active a, string reason, float now)
         {
             Vector3 pos = a.Bot != null ? a.Bot.Position : a.Start;
-            Runtime.WriteDiagnosticsV2Event("yield.end", a.Bot, new
+            V2Log.Event("yield.end", a.Bot, new
             {
                 other = a.Other,
                 endReason = reason,
@@ -1149,7 +1150,7 @@ namespace BotTraversal.CoreV2.Crowd
             {
                 float seconds = now - playerBlockedSince;
                 if (seconds >= PlayerBlockedReportSeconds)
-                    Runtime.WriteDiagnosticsV2Event("yield.playerBlocked", null, new
+                    V2Log.Event("yield.playerBlocked", null, new
                     {
                         seconds = Math.Round(seconds, 2),
                         blocker = playerBlocker,
@@ -1190,7 +1191,7 @@ namespace BotTraversal.CoreV2.Crowd
                     PairContacts.Remove(key);
                     float seconds = now - c.Since;
                     if (seconds >= ContactReportSeconds)
-                        Runtime.WriteDiagnosticsV2Event("yield.contactFollowers", a.Bot, new
+                        V2Log.Event("yield.contactFollowers", a.Bot, new
                         {
                             other = b.Bot.Profile?.Nickname,
                             seconds = Math.Round(seconds, 2),
@@ -1232,7 +1233,7 @@ namespace BotTraversal.CoreV2.Crowd
                 Contacts.Remove(id);
                 float seconds = now - c.Since;
                 if (seconds >= ContactReportSeconds)
-                    Runtime.WriteDiagnosticsV2Event("yield.contact", f.Bot, new
+                    V2Log.Event("yield.contact", f.Bot, new
                     {
                         seconds = Math.Round(seconds, 2),
                         minDistance = Math.Round(c.MinDistance, 2),

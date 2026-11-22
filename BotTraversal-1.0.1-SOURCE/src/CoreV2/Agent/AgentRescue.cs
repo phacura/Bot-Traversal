@@ -9,6 +9,7 @@ using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -358,7 +359,7 @@ namespace BotTraversal.CoreV2.Agent
                 global::BotTraversal.CoreV2.Host.AgentScheduler.Section("rescue.plan");
                 AgentHost.RescueProbes++;
                 if (rescuePlan.Ok) AgentHost.RescuePlanned++; else AgentHost.NoteRescueRefused(rescuePlan.Refused);
-                Runtime.WriteDiagnosticsV2Event("v2.rescue", Bot, new
+                V2Log.Event("v2.rescue", Bot, new
                 {
                     phase = "plan", edgeId = report.EdgeId, kind = edge?.Kind.ToString(), failure = report.Class.ToString(), detail = report.Detail,
                     ok = rescuePlan.Ok, refused = rescuePlan.Refused, strategy = rescuePlan.Strategy, template = rescuePlan.TemplateKey,
@@ -403,7 +404,7 @@ namespace BotTraversal.CoreV2.Agent
             rescueFrom = from; rescueStrategy = rescuePlan.Strategy;   // RC174b
             rescuePlan.Ok = false;   // one rescue per failure
             AgentHost.RescueStarted++;
-            Runtime.WriteDiagnosticsV2Event("v2.rescue", Bot, new
+            V2Log.Event("v2.rescue", Bot, new
             {
                 phase = "start", edgeId = e.Id, from, step = ticket.Step.ToString(), kind = e.Kind.ToString(), cls = e.Class.ToString(),
                 template = rescuePlan.TemplateKey, score = Math.Round(rescuePlan.Score, 3), entryOnNavMesh = entryOn, exitOnNavMesh = exitOn,
@@ -427,7 +428,7 @@ namespace BotTraversal.CoreV2.Agent
             else if (outcome == "partial") AgentHost.RescuePartial++;
             else AgentHost.RescueFailed++;
             AgentHost.RescueFailures.Note(rescueFrom, rescueStrategy, outcome);   // RC174b
-            Runtime.WriteDiagnosticsV2Event("v2.rescue", Bot, new
+            V2Log.Event("v2.rescue", Bot, new
             {
                 phase = "result", edgeId = EdgeId, kind = edge?.Kind.ToString(), outcome, seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1, body = Body(),
                 from = rescueFrom, strategy = rescueStrategy, refusesNext = AgentHost.RescueFailures.Refuses(rescueFrom, rescueStrategy)   // RC174b

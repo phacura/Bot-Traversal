@@ -8,6 +8,7 @@ using UnityEngine;
 using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Host;
 using BotTraversal.CoreV2.Topology;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Routing
 {
@@ -148,7 +149,7 @@ namespace BotTraversal.CoreV2.Routing
                         catch (Exception ex)
                         {
                             Schedules.Remove(m);
-                            Core.Logger.Instance?.LogWarning("[BT][CoreV2] ORBIT route hook " + t.FullName + "." + m.Name + ": " + ex.Message);
+                            V2Log.Warning("[BT][CoreV2] ORBIT route hook " + t.FullName + "." + m.Name + ": " + ex.Message);
                         }
                     }
                 }

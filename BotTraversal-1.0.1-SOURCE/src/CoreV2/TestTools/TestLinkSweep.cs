@@ -9,6 +9,7 @@ using BotTraversal.CoreV2.Crowd;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.Topology;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.TestTools
 {
@@ -93,7 +94,7 @@ namespace BotTraversal.CoreV2.TestTools
             sweepStartedAt = Time.time;
             phase = Phase.Between; phaseAt = Time.time;
             TestBotTargets.Cancel(pick.ProfileId, "sweepStart");
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.start", pick, new
+            V2Log.Event("test.sweep.start", pick, new
             {
                 attempts, filter = filter.Text, planned = orderedIds.Count, perAttempt = "place on the entry side, Native target past the end",
                 notTestable = skipped, ids = orderedIds, estimateMinutes = Math.Round(orderedIds.Count * attempts * 18f / 60f, 0)
@@ -146,7 +147,7 @@ namespace BotTraversal.CoreV2.TestTools
                     if (e.Verdict() == "fail") failing.Add(new { id = e.Id, crossed = e.Crossed, partial = e.Partial, failed = e.Failed, reasons = e.Reasons });
                     else if (e.Verdict() == "unverified") unverified.Add(new { id = e.Id, counted = e.Counted, notUsed = e.LinkNotUsed, unrouted = e.Unrouted, giveUp = e.GiveUpReason });
                 }
-                Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.done", bot, new
+                V2Log.Event("test.sweep.done", bot, new
                 {
                     reason, links = book.Total, finished = book.Done, pass = verdicts["pass"], fail = verdicts["fail"], unverified = verdicts["unverified"],
                     attempts = ended, seconds = Math.Round(Time.time - sweepStartedAt, 0), perClass, failing, unverifiedLinks = unverified,
@@ -185,7 +186,7 @@ namespace BotTraversal.CoreV2.TestTools
             if (!PrivateLinkPublisher.TryGetEdge(current.Id, out TraversalEdge edge))
             {
                 book.GiveUp("revoked");
-                Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.edge", bot, EdgeSummary(current));
+                V2Log.Event("test.sweep.edge", bot, EdgeSummary(current));
                 return;
             }
             AgentHost.ResetForSweep(bot);          // cooldowns and the arbiter's ladder of the last attempt do not carry over
@@ -319,7 +320,7 @@ namespace BotTraversal.CoreV2.TestTools
                         BotMoverAdapter.MarkNotMoving(bot);
                         StopOldPath();   // RC170h: the last attempt's path would walk the body on from here
                     }
-                    catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][Sweep] teleport failed: " + e.GetType().Name); why = "teleportFailed"; return false; }
+                    catch (Exception e) { V2Log.Warning("[BT][Sweep] teleport failed: " + e.GetType().Name); why = "teleportFailed"; return false; }
                     PlanTeleports++; teleportedThisAttempt = true;
                     TestBodySpacing.NotePending(free, now, 3f);
                     placedAt = free; target = th.position;
@@ -446,7 +447,7 @@ namespace BotTraversal.CoreV2.TestTools
             string deferred = deferredRun;
             deferredRun = null;   // RC170d
             Vector3 p = BotMoverAdapter.TryPosition(bot, out Vector3 body) ? body : placedAt;
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.attempt", bot, new
+            V2Log.Event("test.sweep.attempt", bot, new
             {
                 edgeId = current.Id, cls = ((EdgeClass)current.Class).ToString(), attempt, outcome = outcome.ToString(), reason,
                 seconds = Math.Round(seconds, 1), startCandidate = startCursor - 1, start = V(placedAt), target = V(target), end = V(p),
@@ -459,7 +460,7 @@ namespace BotTraversal.CoreV2.TestTools
             });
             ReleaseHolds("attemptEnd");
             bool last = book.Record(outcome, reason, seconds);
-            if (last) Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.sweep.edge", bot, EdgeSummary(current));
+            if (last) V2Log.Event("test.sweep.edge", bot, EdgeSummary(current));
             if (outcome == SweepOutcome.Failed || last)
                 TestToolsHost.Notify("Sweep " + book.Done + "/" + book.Total + ": #" + current.Id + " " + (last ? current.Verdict() + " (" + (current.Crossed + current.Partial) + "/" + current.Counted + ")" : "attempt " + attempt + " " + outcome), outcome == SweepOutcome.Failed);
             phase = Phase.Between; phaseAt = now;

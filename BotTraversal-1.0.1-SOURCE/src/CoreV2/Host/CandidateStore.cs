@@ -54,7 +54,7 @@ namespace BotTraversal.CoreV2.Host
             catch (Exception ex)
             {
                 readFailed = true;
-                Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map, action = "readFailed", error = ex.GetType().Name + ": " + ex.Message, merged = false });
+                V2Log.Event("v2.candidates", null, new { map, action = "readFailed", error = ex.GetType().Name + ": " + ex.Message, merged = false });
                 book = new CandidateBook { Map = map };
             }
             return book;
@@ -65,7 +65,7 @@ namespace BotTraversal.CoreV2.Host
         {
             if (book == null || readFailed) return;
             LastMerge = book.Merge(edges);
-            Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new
+            V2Log.Event("v2.candidates", null, new
             {
                 map, action = "merged", candidates = book.Items.Count, read = LastMerge.Read, matchedKey = LastMerge.MatchedKey,
                 matchedPlace = LastMerge.MatchedPlace, imported = LastMerge.Imported, refused = LastMerge.Refused,
@@ -84,7 +84,7 @@ namespace BotTraversal.CoreV2.Host
             else Ignored++;
             CandidateBook.Candidate c = book.Find(link != null ? MiniJson.Str(link, "ExperienceKey") : null) ?? book.FindPlace(edge.Class, edge.Entry, edge.Exit);
             if (NoteEvents++ < MaxNoteEvents)
-                Runtime.WriteDiagnosticsV2Event("v2.candidate", bot, new
+                V2Log.Event("v2.candidate", bot, new
                 {
                     edgeId = edge.Id, kind = edge.Kind.ToString(), outcome, result, key = Short(c?.Key),
                     crossed = c?.Crossed ?? 0, failed = c?.Failed ?? 0, publishAt = PublishPolicy.MinNativeSuccesses(edge.Class)
@@ -110,7 +110,7 @@ namespace BotTraversal.CoreV2.Host
             catch (Exception ex)
             {
                 WriteErrors++;
-                Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map, action = "writeFailed", why, error = ex.GetType().Name + ": " + ex.Message });
+                V2Log.Event("v2.candidates", null, new { map, action = "writeFailed", why, error = ex.GetType().Name + ": " + ex.Message });
                 return;
             }
             b.Dirty = false;   // RC173z1 rule 1: the content is made here; the file is written on the worker in play
@@ -119,13 +119,13 @@ namespace BotTraversal.CoreV2.Host
                 if (ok)
                 {
                     Writes++;
-                    Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map, action = "written", why, candidates, notes, release = Release, background, ms = Math.Round(ms, 2) });
+                    V2Log.Event("v2.candidates", null, new { map, action = "written", why, candidates, notes, release = Release, background, ms = Math.Round(ms, 2) });
                 }
                 else
                 {
                     WriteErrors++;
                     if (ReferenceEquals(b, book)) b.Dirty = true;   // written again at the next interval
-                    Runtime.WriteDiagnosticsV2Event("v2.candidates", null, new { map, action = "writeFailed", why, error, background });
+                    V2Log.Event("v2.candidates", null, new { map, action = "writeFailed", why, error, background });
                 }
             });
         }

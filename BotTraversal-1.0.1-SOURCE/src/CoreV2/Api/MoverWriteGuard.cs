@@ -5,6 +5,7 @@ using System.Reflection;
 using EFT;
 using HarmonyLib;
 using UnityEngine;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.Api
 {
@@ -54,7 +55,7 @@ namespace BotTraversal.Api
             Type[] types;
             try { types = typeof(Player).Assembly.GetTypes(); }
             catch (ReflectionTypeLoadException e) { types = e.Types; }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][MoveGuard] types not read: " + e.Message); return; }
+            catch (Exception e) { V2Log.Warning("[BT][MoveGuard] types not read: " + e.Message); return; }
             foreach (Type t in types)
             {
                 if (t == null || !typeof(Player).IsAssignableFrom(t)) continue;
@@ -70,11 +71,11 @@ namespace BotTraversal.Api
                         harmony.Patch(m, prefix: new HarmonyMethod(typeof(MoverWriteGuard), nameof(Prefix)) { priority = Priority.First });
                         Patched++;
                     }
-                    catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][MoveGuard] patch failed for " + t.Name + ".Move: " + e.Message); }
+                    catch (Exception e) { V2Log.Warning("[BT][MoveGuard] patch failed for " + t.Name + ".Move: " + e.Message); }
                 }
             }
             Installed = Patched > 0;
-            if (!Installed) Core.Logger.Instance?.LogWarning("[BT][MoveGuard] no Player.Move(Vector2, ...) found");
+            if (!Installed) V2Log.Warning("[BT][MoveGuard] no Player.Move(Vector2, ...) found");
         }
 
         private static bool Prefix(Player __instance)

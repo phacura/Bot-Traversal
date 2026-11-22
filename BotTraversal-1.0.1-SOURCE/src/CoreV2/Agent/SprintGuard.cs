@@ -6,6 +6,7 @@ using System.Reflection;
 using EFT;
 using HarmonyLib;
 using UnityEngine;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -95,7 +96,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             List<MethodInfo> methods;
             try { methods = AccessTools.GetDeclaredMethods(type); }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][SprintGuard] " + type.Name + " methods not read: " + e.Message); return; }
+            catch (Exception e) { V2Log.Warning("[BT][SprintGuard] " + type.Name + " methods not read: " + e.Message); return; }
             int found = 0;
             foreach (MethodInfo m in methods)
             {
@@ -108,9 +109,9 @@ namespace BotTraversal.CoreV2.Agent
                     harmony.Patch(m, prefix: new HarmonyMethod(typeof(SprintGuard), prefix) { priority = Priority.First });
                     Patched++;
                 }
-                catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][SprintGuard] patch failed for " + type.Name + "." + name + ": " + e.Message); }
+                catch (Exception e) { V2Log.Warning("[BT][SprintGuard] patch failed for " + type.Name + "." + name + ": " + e.Message); }
             }
-            if (found == 0) Core.Logger.Instance?.LogWarning("[BT][SprintGuard] no " + type.Name + "." + name + "(bool, ...) found");
+            if (found == 0) V2Log.Warning("[BT][SprintGuard] no " + type.Name + "." + name + "(bool, ...) found");
         }
 
         private static bool MoverPrefix(BotMover __instance, bool __0)

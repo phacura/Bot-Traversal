@@ -10,6 +10,8 @@ using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -54,7 +56,7 @@ namespace BotTraversal.CoreV2.Agent
                 : FailureLadder.SideOf(edgeClass, Fraction, edgeClass == EdgeClass.Drop && DropWentDown(), edgeClass == EdgeClass.Drop && drop.Airborne);   // RC173o
             if (edgeClass == EdgeClass.Drop && cls == FailureClass.Attempted && drop.Airborne && side == BodySide.ExitSide) AgentHost.DropAirborneExitSides++;   // RC173o
             var report = new FailureReport { Class = cls, Cause = cause, EdgeId = EdgeId, Side = side, At = now, Detail = reason };
-            Runtime.WriteDiagnosticsV2Event("v2.agent.failure", Bot, new
+            V2Log.Event("v2.agent.failure", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), reason, failure = cls.ToString(), cause = cause.ToString(),
                 side = side.ToString(), attempt = attempts, state = State.ToString(), blocked = blockedNow, step = ticket.Valid ? ticket.Step.ToString() : null,
@@ -118,7 +120,7 @@ namespace BotTraversal.CoreV2.Agent
             bool within = seconds <= FailureLadder.GuaranteeSeconds + 0.05f;
             AgentHost.ArbiterResults++;
             if (!within) AgentHost.ArbiterLate++;
-            Runtime.WriteDiagnosticsV2Event("v2.arbiter.result", Bot, new
+            V2Log.Event("v2.arbiter.result", Bot, new
             {
                 edgeId = ticket.EdgeId, outcome, step = ticket.Step.ToString(), seconds = Math.Round(seconds, 2), withinGuarantee = within,
                 failure = new { cls = ticket.Failure.Class.ToString(), cause = ticket.Failure.Cause.ToString(), detail = ticket.Failure.Detail },
@@ -154,7 +156,7 @@ namespace BotTraversal.CoreV2.Agent
             if (refreshed.Generation != ticket.Generation)
             {
                 ticket = refreshed;
-                Runtime.WriteDiagnosticsV2Event("v2.arbiter.refresh", Bot, new { edgeId = ticket.EdgeId, step = ticket.Step.ToString(), generation = ticket.Generation });
+                V2Log.Event("v2.arbiter.refresh", Bot, new { edgeId = ticket.EdgeId, step = ticket.Step.ToString(), generation = ticket.Generation });
             }
             return false;
         }
@@ -179,7 +181,7 @@ namespace BotTraversal.CoreV2.Agent
                     {
                         // RC172b3: walk on from where the body is (the lane follower projects it), never back to the entry
                         AgentHost.LaneResumes++;
-                        Runtime.WriteDiagnosticsV2Event("v2.agent.resume", Bot, new
+                        V2Log.Event("v2.agent.resume", Bot, new
                         {
                             edgeId = EdgeId, kind = edge?.Kind.ToString(), cause = ticket.Failure.Detail, along = Math.Round(exec.Along, 2),
                             lateral = Math.Round(exec.Lateral, 2), corridor = Math.Round(Length, 2), body = Body()
@@ -209,7 +211,7 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     float cooldown = FailureLadder.CooldownSeconds(RecoveryStep.ReturnAndRouteAround);
                     // RC171h: crouch links apart. RC172a3: not for a trail step's own edge
-                    if (global::BotTraversal.CoreV2.Follow.TrailPolicy.FailureCoolsClass(EdgeId, Core.BossPlayers.IsPitFollower(Bot)) && CooldownUntil[CooldownSlot] < now + cooldown) CooldownUntil[CooldownSlot] = now + cooldown;
+                    if (global::BotTraversal.CoreV2.Follow.TrailPolicy.FailureCoolsClass(EdgeId, PitFollowers.IsPit(Bot)) && CooldownUntil[CooldownSlot] < now + cooldown) CooldownUntil[CooldownSlot] = now + cooldown;
                     // Walk back to the staging point first (still on the NavMesh), then route around from there.
                     if (lease.Valid && AgentHost.Alive(Bot) && Planar(Bot.Position, staging) > AgentStateMachine.ApproachArriveMetres)
                     {
@@ -241,7 +243,7 @@ namespace BotTraversal.CoreV2.Agent
                     bool moved = TeleportToNearerEnd(out Vector3 to);
                     LastTeleportAt = now;   // RC172c5
                     AgentHost.Teleports++;
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.teleport", Bot, new { edgeId = EdgeId, moved, to = moved ? V(to) : null });
+                    V2Log.Event("v2.agent.teleport", Bot, new { edgeId = EdgeId, moved, to = moved ? V(to) : null });
                     Detour("teleport:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.Teleport));
                     FinishTicket(moved ? "teleported" : "teleportFailedReleased", now);
                     return;
@@ -253,7 +255,7 @@ namespace BotTraversal.CoreV2.Agent
                     {
                         bool off = AgentHost.Alive(Bot) && !OnPlainNavMesh(Bot.Position, 0.35f, 0.4f);
                         global::BotTraversal.CoreV2.Host.GeneralBots.Quarantine(RouteEdgeId, staging);   // RC175a: a leg chain's link
-                        Runtime.WriteDiagnosticsV2Event("v2.stranded", Bot, new
+                        V2Log.Event("v2.stranded", Bot, new
                         {
                             edgeId = EdgeId, kind = edge?.Kind.ToString(), detail = ticket.Failure.Detail, bodyOffNavMesh = off,
                             role = Bot?.Profile?.Info?.Settings?.Role.ToString(), quarantinedForGeneralBots = true
@@ -323,7 +325,7 @@ namespace BotTraversal.CoreV2.Agent
             var pre = new FailureLadder.Input { EdgeClass = edgeClass };
             bool alive = AgentHost.Alive(Bot);
             Vector3 body = alive && BotMoverAdapter.TryPosition(Bot, out Vector3 b) ? b : staging;
-            pre.IsFollower = Core.BossPlayers.IsPitFollower(Bot);   // RC172b: Core v2's PIT followers too
+            pre.IsFollower = PitFollowers.IsPit(Bot);   // RC172b: Core v2's PIT followers too
             pre.MayTeleport = global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MayTeleport(General, TestBotRoster.IsTest(Bot));   // RC173: never a general bot
             pre.BodyOffNavMesh = !OnPlainNavMesh(body, 0.35f, 0.4f);
             pre.HasRoomToRestage = edge != null && RestagePoint(out _);
@@ -480,7 +482,7 @@ namespace BotTraversal.CoreV2.Agent
             alternateSwitches++;
             AgentHost.Alternates++;
             if (fromClass == EdgeClass.Jump) { AgentHost.RunUpStandIns++; standInFor = from; }   // RC173s: the route over the Jump stays this crossing's
-            Runtime.WriteDiagnosticsV2Event("v2.agent.alternate", Bot, new { from, to = alt.Id, kind = alt.Kind.ToString(), staging = V(staging), reason, trail });
+            V2Log.Event("v2.agent.alternate", Bot, new { from, to = alt.Id, kind = alt.Kind.ToString(), staging = V(staging), reason, trail });
             return true;
         }
 
@@ -538,7 +540,7 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 using (TeleportGuard.Own())   // RC173h: Core v2's own teleport (the guard re-anchors BotMover, nothing more)
                 {
-                    Core.BossPlayers.GetFollowerByProfileId(Bot.ProfileId)?.BeginTeleportGrace(to);   // RC172b: PIT hears of it
+                    PitFollowers.BeginTeleportGrace(Bot, to);   // RC172b: PIT hears of it
                     Bot.Mover.Teleport(to);
                 }
                 return true;
@@ -552,7 +554,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (!ticket.Valid) return;
             AgentHost.ArbiterDecisions++;
-            Runtime.WriteDiagnosticsV2Event("v2.arbiter.decision", Bot, new
+            V2Log.Event("v2.arbiter.decision", Bot, new
             {
                 edgeId = ticket.EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), generation = ticket.Generation,
                 failure = new { cls = ticket.Failure.Class.ToString(), cause = ticket.Failure.Cause.ToString(), side = ticket.Failure.Side.ToString(), detail = ticket.Failure.Detail },

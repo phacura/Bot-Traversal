@@ -1,4 +1,4 @@
-# 舊核心退役計畫（RC176）
+# 舊核心退役計畫（RC176；RC177 完成第一步）
 
 這份文件是路線圖 RC176 的第二項：「列出舊核心中仍被 v2 使用的部分，規劃搬移」。RC176 已經讓 PIT 隊友預設改用 Core v2；舊核心還在，隨時可以切回。
 
@@ -41,10 +41,25 @@
 
 | RC | 搬什麼（第 2 節的編號） | 怎麼確認沒壞 |
 |---|---|---|
-| RC177 | 1、2、8、9、11：輸出、隊友名單、純規則、資料型別。複製到 `CoreV2`，Core v2 改用自己的那一份；舊核心在退役前繼續用它自己的。 | 完整 QA；實機一局的 log 跟之前一樣能被分析器讀 |
+| RC177（已完成） | 1、2、8、9、11：輸出、隊友名單、純規則、資料型別。複製到 `CoreV2`，Core v2 改用自己的那一份；舊核心在退役前繼續用它自己的。 | 完整 QA；實機一局的 log 跟之前一樣能被分析器讀 |
 | RC178 | 3、6、7、10：傳送、PIT 環境、Fika 同步、更新順序。改成 Core v2 的 host，舊核心改呼叫 Core v2 的那一份。 | 實機：F4 集合、治療中、PIT 指令、Fika 兩人同局各一局 |
 | RC179 | 4、5：移動寫入權限與防拉回 patch。這兩項兩個核心都要用，搬到 Core v2 後，舊核心反過來依賴 Core v2。 | 實機：每種動作（Walk、Drop、Vault、Climb、Jump、蹲姿）各跨過一次以上，`Movement writer rejected` 不增加 |
 | RC180 | 12：玩家示範的學習由 Core v2 自己記錄，寫同樣的 `nativeproven.json` 格式（`Data/Learning` 仍然只讀，新的寫在 `Data/CoreV2`），匯入時兩邊都讀。 | 實機：新示範一條 Vault 與一條 WalkThrough，下一局 Core v2 會發佈 |
+
+## 3.1 RC177 做了什麼（2026-11-22）
+
+- **第 1 項 輸出**：`CoreV2/Diagnostics/V2Log.cs`。Core v2 的 BepInEx log（81 處）與 JSONL 事件（179 處）都走這裡。log 來源由 plugin 給，跟舊核心的 `Logger` 是同一個。
+  - 一局只有一個 JSONL 檔，兩個核心都寫進去，所以事件仍交給同一個 session 寫。`V2Log` 是 Core v2 唯一碰到它的地方。
+  - session 的開檔與關檔屬於第 10 項（開局與結束），RC178 搬過來時只要改 `V2Log` 的兩行。
+- **第 2 項 隊友名單**：`CoreV2/Host/PitFollowers.cs`。`IsPit` 對應 `IsPitFollower`，`LegacyManages` 對應 `IsFollower`，判斷逐行照抄 `FollowerEnvironment.Owns`。plugin 的每幀分派也改用它。
+  - `GetFollowerByProfileId` 拿到的是舊核心的隊友紀錄，用途只有傳送緩衝期與 PIT 指令（第 3、6 項）。現在只在 `PitFollowers` 裡用，RC178 換掉這三個方法即可。
+- **第 8 項 純規則**：`WallBlocks` 複製到 `WalkPolicy.WallBlocks`。`WalkingLanePrecision` 與姿勢的 `Normalize`／`Crouched`／`QueryCapsule`／`Capture` 從 RC170 起就已經是 Core v2 自己的常數與規則，Core v2 只在註解裡提到舊的名稱。
+- **第 9 項**：總開關 `PitFollowers.TraversalEnabled`。PIT 步態事實 `PitFollowers.NativeGaitHysteresis` 由 Core v2 自己照成員名稱檢查，不看版本，也不在編譯時參照 BigBrain。
+- **第 11 項 資料型別**：`PlayerBreadcrumbNode`、`TraversalEpisodeMetadata` 從 RC172a 起就有 Core v2 自己的版本（`TrailPolicy`）。`NativeVaultParameters` 是直接讀 JSON。`VaultEvent` 屬於 Fika 橋接（第 7 項），RC178 一起搬。
+- **QA 第 88 節**：
+  - 除了 `V2Log` 與 `PitFollowers`，Core v2 不能再直接用舊核心的 Logger、事件寫入、`BossPlayers`、`BotTraversalSharedSettings`、入口與姿勢的純規則、步態 patch。
+  - 兩份的牆判斷（864 組輸入）與步態契約（32 種組合）答案要相同，隊友判斷要逐行相同。
+- **第 2 節的次數**：本文件原本寫第 1 項約 23 + 73 處，實際是 179 + 81 處（第一個數字原本算成了檔案數）。
 
 ## 4. 移除舊核心
 

@@ -7,6 +7,7 @@ using EFT;
 using HarmonyLib;
 using UnityEngine;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -97,7 +98,7 @@ namespace BotTraversal.CoreV2.Agent
             if (alive) { WritePose(hold.Mover, to); PoseRestores++; } else PoseHoldsDropped++;
             try
             {
-                Runtime.WriteDiagnosticsV2Event("v2.agent.pose", alive ? hold.Bot : null, new
+                V2Log.Event("v2.agent.pose", alive ? hold.Bot : null, new
                 {
                     phase = "restored", reason, held = Math.Round(hold.Pose, 2), restoredTo = Math.Round(to, 2),
                     before = Math.Round(hold.Before, 2), deferred = float.IsNaN(hold.Deferred) ? (double?)null : Math.Round(hold.Deferred, 2),
@@ -128,7 +129,7 @@ namespace BotTraversal.CoreV2.Agent
             bool first = !CrouchHidden;
             CrouchHidden = true;
             Held h = Current(lease);
-            Runtime.WriteDiagnosticsV2Event("v2.pose.bypass", h?.Bot, new
+            V2Log.Event("v2.pose.bypass", h?.Bot, new
             {
                 level = Math.Round(level, 2), held = PoseHolds.TryGetValue(lease.BotInstanceId, out PoseHold hold) ? Math.Round(hold.Pose, 2) : -1,
                 crouchHidden = true, first, guardInstalled = PoseGuard.Installed
@@ -261,13 +262,13 @@ namespace BotTraversal.CoreV2.Agent
 
         private static void Patch(Harmony harmony, MethodBase target, string prefix)
         {
-            if (target == null) { Core.Logger.Instance?.LogWarning("[BT][PoseGuard] patch target missing for " + prefix); return; }
+            if (target == null) { V2Log.Warning("[BT][PoseGuard] patch target missing for " + prefix); return; }
             try
             {
                 harmony.Patch(target, prefix: new HarmonyMethod(typeof(PoseGuard), prefix) { priority = Priority.First });
                 Patched++;
             }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][PoseGuard] patch failed for " + prefix + ": " + e.Message); }
+            catch (Exception e) { V2Log.Warning("[BT][PoseGuard] patch failed for " + prefix + ": " + e.Message); }
         }
 
         // RC171i: the legacy follower holds (MotionDriver.FollowerPosture) go through the same prefixes

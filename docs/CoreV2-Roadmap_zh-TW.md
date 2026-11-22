@@ -80,6 +80,7 @@
 | RC175f | 實機修正（2026-11-22 已實作，raid 20261122-192804 Interchange）：自動發現在分數最高的模板不夠強時，改用同動作中夠強的模板（`Generalizer.PreferStrong`）；Climb 比對時不看頂端深度，因為遊戲的 Climb 不限深度（`NativeMovePolicy.LengthMatters`，Climb 深度上限開局讀取）；太高改照遊戲自己的攀爬高度，不低於原本的 1.5 m（`NativeMovePolicy.TooHigh`） | 實機確認沙袋牆、歐式桶、停著的車出現 `? Climb`，`strongerTemplates` 大於 0，1.5～1.7 m 的不再判 `tooHigh` | Opus 5.5／high |
 | RC176 | 已實作（2026-11-22；raid 20261122-203015 Interchange：RC175f 沒有問題、驗收矩陣全部達標）：F12「11 PIT 隊友核心」預設改為 `All`（`PitFollowerCoreDefaults`），`None` 保留可切回；驗收矩陣加上 `core` 欄與切換條件（`QA/Build-AcceptanceMatrix.py` 的 RC176 gate，目前只差一局 bigmap）；舊核心退役計畫（`docs/CoreV2-LegacyRetirement_zh-TW.md`，搬移 RC177～RC180）；遊戲設定型別改在背景預熱時找；與已發佈 link 同路的 link 記成 `sameWayPublished` | 4 個隊友的 bigmap 一局 3 分鐘以上，切換條件變成 met | Opus 5.5／high |
 | RC176a | 實機修正（2026-11-22 已實作，raid 20261122-213046 bigmap：切換條件沒過，0 條 link 發佈）：私有 link 的 agent type 改從實際載入的 NavMesh 找（另一個 mod 開局換掉了地圖的 NavMesh，agent type 0 的 link 接不上；`LinkAgentTypePolicy`），依序試到自我檢查有走 link 為止；「來回」要第二筆方向相反（`TrailPolicy.PointsBack`），同一次短穿越被記兩次不再被當成白走；玩家走在 NavMesh 上但一般 NavMesh 繞遠路時記下第一個接不起來的位置（`v2.trail.onMeshDetour`，只記錄） | bigmap 一局 link 發佈數大於 0、切換條件 met；火車雙木板的斷點資料 | Opus 5.5／high |
+| RC177 | 已實作（2026-11-22；raid 20261122-224327 bigmap：101 條 link 全部發佈，卡住 0、傳送 0、跨越 126 次自然失敗 0；沒達標：靜止 4.8 %、排隊 p90 3.66 s）：舊核心退役第一步，Core v2 改用自己的輸出（`V2Log`）、隊友名單（`PitFollowers`）、入口牆判斷（`WalkPolicy.WallBlocks`）、總開關與 PIT 步態；舊核心保留自己的一份，QA 比對兩份相同。撤回只為 FumsCustoms 做的 link agent type（使用者已移除該 mod）。分析器把玩家自己傳送的樣本另外列出。行為不變。 | 完整 QA；實機一局的 log 照樣能分析 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -718,6 +719,19 @@
 | 修正 2 | `TrailPolicy.PointsBack`：第二筆方向要相反（餘弦 −0.5 以下）；短於 0.1 m 看不出方向時照舊。 |
 | 待查 | 玩家走在 NavMesh 上、一般 NavMesh 卻繞遠路（木板與車頂）。`v2.trail.onMeshDetour` 記下第一個接不起來的位置、各 agent type 的表面與區域成本；確定原因後再做通用修正。 |
 | 切換條件 | 原訂「沒過就改回 `None`」。沒過的原因已修正，預設先維持 `All`；RC176a 的 bigmap 還沒過就改回。 |
+
+---
+
+## RC177：舊核心退役第一步（輸出、隊友名單、純規則）
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC176a 的 bigmap 實機（raid 20261122-224327，7.3 分鐘，FumsCustoms 已移除）沒有 BT 錯誤：101 條 link 全部發佈，卡住 0、傳送 0，126 次跨越自然失敗 0。使用者要求撤回只為該 mod 做的修改，並照計畫做 RC177。 |
+| 撤回 | RC176a 修正 1（`LinkAgentTypePolicy`、`LinkAgentTypes` 刪除；`PrivateLinkPublisher`、`NavLinkProbe` 回到 RC176，agent type 0）。保留：`TrailPolicy.PointsBack`、`v2.trail.onMeshDetour`（去掉 agent type 表面兩欄）。 |
+| 搬移 | 退役計畫第 1、2、8、9、11 項：`V2Log`（Core v2 的 BepInEx log 與 JSONL 事件的唯一入口，一局一個檔，session 本身 RC178 搬）、`PitFollowers`（隊友判斷逐行照抄；傳送緩衝期與 PIT 指令只經過這裡，RC178 換掉）、`WalkPolicy.WallBlocks`、總開關與 PIT 步態事實（照成員名稱，不看版本）。資料型別早已是 Core v2 自己的，只剩 Fika 的 Vault 事件（RC178）。 |
+| 驗證 | QA 第 88 節：除了 `V2Log`／`PitFollowers`，Core v2 不再直接用舊核心的 Logger、事件寫入、BossPlayers、設定與純規則；牆判斷 864 組輸入、步態契約 32 種組合與舊核心相同；隊友判斷逐行相同。指向舊位置的結構檢查照規則加註「RC177 migration」。 |
+| 沒達標 | 靜止（玩家在動、隊友沒動）最差 4.8 %，扣掉玩家自己傳送的樣本 4.1 %；排隊 p90 3.66 s（WalkThrough #197 出口在 Jump 助跑區，一次放一個）。都是排隊效率。分析器多兩欄（玩家傳送的樣本、扣掉後的 %），驗收矩陣仍用原本的 %。 |
+| 切換條件 | RC176a 寫「bigmap 再沒過就改回 `None`」。這局沒過，但沒過的是排隊效率、可靠度是最好的一局，而且沒有舊核心的局可比，所以這版沒改預設，交給使用者決定。 |
 
 ---
 

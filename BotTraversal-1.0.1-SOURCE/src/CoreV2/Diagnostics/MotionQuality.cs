@@ -5,6 +5,7 @@ using EFT;
 using UnityEngine;
 using BotTraversal.Core;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Diagnostics
 {
@@ -319,7 +320,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             bool held = Agent.AgentHost.HoldsBody(bot);
             bool enemy = false, underFire = false, command = false;
             try { enemy = bot.Memory != null && bot.Memory.GoalEnemy != null; underFire = bot.Memory != null && bot.Memory.IsUnderFire; } catch { }
-            try { var f = BossPlayers.GetFollowerByProfileId(bot.ProfileId); command = f != null && f.TryPeekActiveCommand(out var c, out _, out _) && c != FollowerCommandType.None; } catch { }
+            try { command = PitFollowers.HasCommand(bot.ProfileId); } catch { }
             float pathLeft = float.NaN;
             try { BotMover m = bot.Mover; if (m != null && m.HasPathAndNoComplete) { Vector3 to = m.RealDestPoint - pos; to.y = 0f; pathLeft = to.magnitude; } } catch { }
             if (RunFacingPolicy.Wanted(true, held, enemy, underFire, command, speed, pathLeft)) RunFacingNow[bot.GetInstanceID()] = new Vector3(v.x, 0f, v.z);
@@ -391,7 +392,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             Verdicts.TryGetValue(verdict, out int n); Verdicts[verdict] = n + 1;
             WindowsWritten++; s.Windows++;
             float sec = Math.Max(w.Seconds, 1e-3f);
-            Runtime.WriteDiagnosticsV2Event("v2.motion.quality", bot, new
+            V2Log.Event("v2.motion.quality", bot, new
             {
                 verdict, seconds = R(w.Seconds), frames = w.Frames, speed = R(w.Speed), maxStep = R(w.MaxStep),
                 sprint = R(w.SprintSeconds), run = R(w.RunSeconds), walk = R(w.WalkSeconds), sprintSlow = R(w.SprintSlowSeconds),
@@ -417,7 +418,7 @@ namespace BotTraversal.CoreV2.Diagnostics
         {
             if (warned) return;
             warned = true;
-            Core.Logger.LogWarning("[BT][MotionQuality] tick failed (reported once): " + e);
+            V2Log.Warning("[BT][MotionQuality] tick failed (reported once): " + e);
         }
 
         internal static void ResetRaid()

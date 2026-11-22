@@ -245,7 +245,8 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     int zeroAt = md.IndexOf("Move(Vector2.zero)", StringComparison.Ordinal);
     Check(stopAt > 0 && zeroAt > stopAt && zeroAt < releaseAt, "the zero-input write lives inside MotionDriver.Stop");
     Check(md.Contains("intent == StopIntent.None") && md.Contains("v2.zeroInput.violation"), "Stop refuses (and records) a zero input without a reason");
-    Check(md.Contains("BossPlayers.IsFollower(bot)) return false"), "MotionDriver refuses PIT followers in RC168");
+    // RC177 migration: Core v2 asks its own follower list (PitFollowers.LegacyManages = the legacy BossPlayers.IsFollower)
+    Check(md.Contains("PitFollowers.LegacyManages(bot)) return false"), "MotionDriver refuses PIT followers in RC168");
     Check(rawMoves == 3, "MotionDriver has exactly three raw Player.Move writers: Move, Stop and the release carry (" + rawMoves + ")");
 }
 
@@ -415,7 +416,8 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
 
     // a test bot's leak is bound to its run
     string leak = Body(v2host, "private static void Leak(string source, BotOwner bot, int edgeId, object detail)");
-    Check(leak.Contains("TestBotRoster.IsTest(bot)") && leak.Contains("!BossPlayers.IsFollower(bot)") && leak.Contains("TestRunLeaks < TestRunLeakLimit"),
+    // RC177 migration: Core v2 asks its own follower list (PitFollowers.LegacyManages = the legacy BossPlayers.IsFollower)
+    Check(leak.Contains("TestBotRoster.IsTest(bot)") && leak.Contains("!PitFollowers.LegacyManages(bot)") && leak.Contains("TestRunLeaks < TestRunLeakLimit"),
         "only an F12 test bot (never a PIT follower), and only up to the limit, has its leak bound to its run");
     Check(Regex.IsMatch(leak, @"if \(testRun\)\s*\{\s*TestRunLeaks\+\+;\s*global::BotTraversal\.CoreV2\.Agent\.AgentHost\.EndFor\(bot, reason\);\s*global::BotTraversal\.CoreV2\.TestTools\.TestBotTargets\.End\(bot\.ProfileId, reason\);"),
         "a test-run leak ends that bot's agent and its run");

@@ -6,6 +6,7 @@ using BotTraversal.CoreV2.Knowledge;
 using EFT;
 using UnityEngine;
 using UnityEngine.AI;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.TestTools
 {
@@ -105,7 +106,7 @@ namespace BotTraversal.CoreV2.TestTools
         {
             if (traces >= MaxTraces) return;
             traces++;
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event(what, null, payload);
+            V2Log.Event(what, null, payload);
         }
 
         private static void ProbeOnce(Player player)
@@ -179,7 +180,7 @@ namespace BotTraversal.CoreV2.TestTools
                 Note(pre + reason);
                 // RC175d: which obstacle a plan was refused at, once per cell, way and reason (the held-back and seen ones are not)
                 if (DiscoveryPolicy.TracesRefusal(why) && PlanTraced.Count < MaxPlanTraces && PlanTraced.Add(cell * 31L + reason.GetHashCode()))
-                    Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("v2.discovery.plan", null, new
+                    V2Log.Event("v2.discovery.plan", null, new
                     {
                         why = reason, kind = KindName(kind), collider = m.Collider, sector = DiscoveryPolicy.Sector(axis.x, axis.z), face = P(face), height = Math.Round(m.Height, 2),
                         thickness = float.IsNaN(m.Thickness) ? (double?)null : Math.Round(m.Thickness, 2), landingDy = float.IsNaN(m.LandingDy) ? (double?)null : Math.Round(m.LandingDy, 2),
@@ -234,7 +235,7 @@ namespace BotTraversal.CoreV2.TestTools
             };
             Hypotheses.Add(h);
             if (over) ClimbsOver++;   // RC175e
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("v2.discovery", null, new
+            V2Log.Event("v2.discovery", null, new
             {
                 id = h.Id, strategy = h.Strategy, template = h.Template, score = Math.Round(plan.Score, 3), estimate = Math.Round(plan.Estimate, 3),
                 similarity = Math.Round(plan.Similarity, 3), height = Math.Round(m.Height, 2), thickness = float.IsNaN(m.Thickness) ? (double?)null : Math.Round(m.Thickness, 2),
@@ -258,7 +259,7 @@ namespace BotTraversal.CoreV2.TestTools
         {
             if (KnownShown.Count >= DiscoveryPolicy.MaxKnownShown || !KnownShownIds.Add(k.Id)) return;
             KnownShown.Add(k);
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("v2.discovery.known", null, new
+            V2Log.Event("v2.discovery.known", null, new
             {
                 id = k.Id, kind = k.Kind.ToString(), height = KnownHeight(k) is float hk && !float.IsNaN(hk) ? Math.Round(hk, 2) : (double?)null,
                 entry = P(new Vector3(k.Entry.X, k.Entry.Y, k.Entry.Z)), exit = P(new Vector3(k.Exit.X, k.Exit.Y, k.Exit.Z)), face = P(face), collider

@@ -5,6 +5,8 @@ using System.Reflection;
 using EFT;
 using UnityEngine;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Follow
 {
@@ -95,7 +97,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             try
             {
-                if (!global::BotTraversal.Core.BotTraversalSharedSettings.TraversalEnabled) return false;
+                if (!PitFollowers.TraversalEnabled) return false;
                 if (bot == null || string.IsNullOrEmpty(bot.ProfileId) || bot.GetPlayer == null) return false;
                 var boss = bot.BotFollower?.BossToFollow;
                 if (boss == null) return false;
@@ -141,7 +143,7 @@ namespace BotTraversal.CoreV2.Follow
                 state.Active = true;
                 state.ActivatedAt = now;
                 state.Forces = 0;
-                Runtime.WriteDiagnosticsV2Event("follow.movingLeader.start", bot, new
+                V2Log.Event("follow.movingLeader.start", bot, new
                 {
                     distance = Math.Round(distance, 2),
                     pitFollowDistance,
@@ -153,7 +155,7 @@ namespace BotTraversal.CoreV2.Follow
             }
             else
             {
-                Runtime.WriteDiagnosticsV2Event("follow.movingLeader.end", bot, new
+                V2Log.Event("follow.movingLeader.end", bot, new
                 {
                     distance = Math.Round(distance, 2),
                     leaderSpeed = Math.Round(leaderSpeed, 2),

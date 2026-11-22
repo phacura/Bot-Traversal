@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using EFT;
 using UnityEngine;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -53,7 +55,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             lease = default(MotionLease);
             if (bot == null || bot.IsDead || bot.GetPlayer == null || owner == null) return false;
-            if (Core.BossPlayers.IsFollower(bot)) return false;   // RC172b: the legacy core's followers only (Core v2's are leased)
+            if (PitFollowers.LegacyManages(bot)) return false;   // RC172b: the legacy core's followers only (Core v2's are leased)
             int id = bot.GetInstanceID();
             if (Leases.TryGetValue(id, out Held held) && !ReferenceEquals(held.Owner, owner)) return false;
             Carries.Remove(id);
@@ -302,7 +304,7 @@ namespace BotTraversal.CoreV2.Agent
             if (intent == StopIntent.None)
             {
                 ZeroInputViolations++;
-                Runtime.WriteDiagnosticsV2Event("v2.zeroInput.violation", h.Bot, new { owner = h.Owner?.GetType().Name, refused = true });
+                V2Log.Event("v2.zeroInput.violation", h.Bot, new { owner = h.Owner?.GetType().Name, refused = true });
                 return false;
             }
             Player player = h.Bot?.GetPlayer;

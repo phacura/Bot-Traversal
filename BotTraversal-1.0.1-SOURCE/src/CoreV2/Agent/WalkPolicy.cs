@@ -204,6 +204,15 @@ namespace BotTraversal.CoreV2.Agent
             return pathLength <= Math.Max(ExitSideMinPathMetres, 1.5f * planarToEnd + 1f);
         }
 
+        /// <summary>
+        /// RC177 (retirement plan, item 8): a hit is a wall the body walks into, Core v2's copy of the legacy ingress rule
+        /// (FollowerCapabilityIngressMotionPolicy.WallBlocks): steeper than 0.65 of the up axis, facing the move by more than
+        /// 0.10, at a real distance. Pure.
+        /// </summary>
+        internal static bool WallBlocks(bool hit, double normalY, double opposition, double distance)
+            => hit && Finite(normalY) && normalY < .65 && Finite(opposition) && opposition > .10 && Finite(distance) && distance >= 0;
+        private static bool Finite(double x) => !double.IsNaN(x) && !double.IsInfinity(x);
+
         // RC170: the legacy WalkThrough precision gait (FollowerCapabilityIngressMotionPolicy.WalkingLanePrecision,
         // WalkingTurnPrecision, WalkingTurnSpeed, BrakingDistance; NeedsCapabilityWalkThroughPrecision). Off the lane,
         // facing away from the next step, or a lane bend within braking distance: walk (sprint released) at most 0.65.

@@ -8,6 +8,7 @@ using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Follow
 {
@@ -183,7 +184,7 @@ namespace BotTraversal.CoreV2.Follow
                     {
                         TeammateHolds++;
                         if (teammateChased) TeammateChaseHolds++;   // RC173y rule 2
-                        Runtime.WriteDiagnosticsV2Event("v2.trail.teammate", bot, new
+                        V2Log.Event("v2.trail.teammate", bot, new
                         {
                             episode = owed.EpisodeId, legacyEdge = owed.EdgeId, kind = owed.Kind, teammate = teammateId, chased = teammateChased,
                             plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) }
@@ -238,7 +239,7 @@ namespace BotTraversal.CoreV2.Follow
                     Crosses++;
                     if (source == "published") CrossesPublished++; else CrossesTemporary++;
                     DemoLags.Add(now - owed.At);
-                    Runtime.WriteDiagnosticsV2Event("v2.trail.cross", bot, new
+                    V2Log.Event("v2.trail.cross", bot, new
                     {
                         episode = owed.EpisodeId, legacyEdge = owed.EdgeId, chainId = owed.ChainId, kind = owed.Kind, edgeId = edge.Id, source,
                         cls = edge.Class.ToString(), crouch = edge.Crouch, demoAge = Math.Round(now - owed.At, 2), cursor = f.Cursor, leaderSeq,
@@ -251,7 +252,7 @@ namespace BotTraversal.CoreV2.Follow
                 case TrailAction.Chase:
                     if (d.Action == TrailAction.Skip) Skips++; else Chases++;
                     if (owed == null) PlainPartialChases++;   // RC172b2: nothing owed, no plain way to the player
-                    Runtime.WriteDiagnosticsV2Event(d.Action == TrailAction.Skip ? "v2.trail.skip" : "v2.trail.chase", bot, new
+                    V2Log.Event(d.Action == TrailAction.Skip ? "v2.trail.skip" : "v2.trail.chase", bot, new
                     {
                         episode = owed?.EpisodeId, legacyEdge = owed?.EdgeId, kind = owed?.Kind, reason = d.Action == TrailAction.Skip ? d.Reason : refused ?? d.Reason,
                         demoAge = owed != null ? Math.Round(now - owed.At, 2) : (double?)null, cursorFrom = f.Cursor, cursorTo = leaderSeq,
@@ -275,7 +276,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 f.LastAction = d.Action;
                 f.LastEpisode = owed?.EpisodeId ?? -1;
-                Runtime.WriteDiagnosticsV2Event("v2.trail.decision", bot, new
+                V2Log.Event("v2.trail.decision", bot, new
                 {
                     action = d.Action.ToString(), reason = d.Reason, order = order.Kind.ToString(), cursor = f.Cursor, leaderSeq,
                     owed = owed?.EpisodeId, kind = owed?.Kind, refused, leader = Round(input.LeaderPlanar), leaderDy = Round(input.LeaderDy), fromAgent,
@@ -294,7 +295,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 f.LeaderOffMap = true;
                 LeaderOffMaps++;
-                Runtime.WriteDiagnosticsV2Event("v2.trail.leaderOffMap", bot, new { leaderY = Math.Round(leader.y, 2), groundY = Math.Round(ground.y, 2), ground = Vec(V(ground)) });
+                V2Log.Event("v2.trail.leaderOffMap", bot, new { leaderY = Math.Round(leader.y, 2), groundY = Math.Round(ground.y, 2), ground = Vec(V(ground)) });
             }
             return new TrailOrder { Kind = TrailOrderKind.Stop, Reason = "leaderOffMap" };
         }
@@ -345,7 +346,7 @@ namespace BotTraversal.CoreV2.Follow
             Crossed++;
             f.Cursor = Math.Max(f.Cursor, f.ActiveEndSeq);
             if (f.ActiveEpisode >= 0) f.CrossedEpisodes.Add(f.ActiveEpisode);   // RC173h
-            Runtime.WriteDiagnosticsV2Event("v2.trail.result", bot, new
+            V2Log.Event("v2.trail.result", bot, new
             {
                 episode = f.ActiveEpisode, edgeId, source = f.ActiveSource, outcome = "crossed", seconds = Math.Round(now - f.ActiveSince, 2),
                 sinceDemo = Math.Round(now - f.ActiveDemoAt, 2), chainStep = f.ChainSteps, cursor = f.Cursor
@@ -391,7 +392,7 @@ namespace BotTraversal.CoreV2.Follow
             f.ActiveEdgeId = -1; f.ActiveEpisode = -1; f.ActiveEndSeq = 0; f.ActiveSource = null;
             f.ChainSteps = 0;
             Teleported++;
-            Runtime.WriteDiagnosticsV2Event("v2.trail.teleported", bot, new { cursorFrom = from, cursorTo = f.Cursor, activeEpisode = active >= 0 ? (int?)active : null });
+            V2Log.Event("v2.trail.teleported", bot, new { cursorFrom = from, cursorTo = f.Cursor, activeEpisode = active >= 0 ? (int?)active : null });
         }
 
         /// <summary>
@@ -418,7 +419,7 @@ namespace BotTraversal.CoreV2.Follow
             f.LastCrossedEpisode = e.EpisodeId;
             f.CrossedEpisodes.Add(e.EpisodeId);   // RC173h
             RouteCredits++;
-            Runtime.WriteDiagnosticsV2Event("v2.trail.routeCrossed", bot, new
+            V2Log.Event("v2.trail.routeCrossed", bot, new
             {
                 episode = e.EpisodeId, legacyEdge = e.EdgeId, kind = e.Kind, edgeId = edge.Id, cursorFrom = from, cursorTo = f.Cursor,
                 sinceDemo = Math.Round(now - e.At, 2)
@@ -439,7 +440,7 @@ namespace BotTraversal.CoreV2.Follow
             f.Cursor = Math.Max(f.Cursor, e.EndSeq);
             f.LastCrossedEpisode = e.EpisodeId;
             ChainLandings++;
-            Runtime.WriteDiagnosticsV2Event("v2.trail.landedAhead", bot, new
+            V2Log.Event("v2.trail.landedAhead", bot, new
             {
                 after = ci >= 0 ? Episodes[ci].EpisodeId : -1, episode = e.EpisodeId, legacyEdge = e.EdgeId, kind = e.Kind, chainId = e.ChainId,
                 cursorFrom = from, cursorTo = f.Cursor, body = Vec(V(body)), sinceDemo = Math.Round(now - e.At, 2)
@@ -459,7 +460,7 @@ namespace BotTraversal.CoreV2.Follow
             LaterStarts++;
             TrailEpisode passed = Episodes[index], later = Episodes[li];
             V3 start = TrailPolicy.StartOf(later);
-            Runtime.WriteDiagnosticsV2Event("v2.trail.atLaterStart", bot, new
+            V2Log.Event("v2.trail.atLaterStart", bot, new
             {
                 passed = passed.EpisodeId, passedKind = passed.Kind, later = later.EpisodeId, laterKind = later.Kind, legacyEdge = later.EdgeId,
                 cursorFrom = from, cursorTo = f.Cursor, toStart = Math.Round(TrailPolicy.Planar(start, V(body)), 2),
@@ -513,7 +514,7 @@ namespace BotTraversal.CoreV2.Follow
             int from = f.Cursor;
             f.Cursor = Math.Max(f.Cursor, e.EndSeq);
             Futiles++;
-            Runtime.WriteDiagnosticsV2Event("v2.trail.futile", bot, new
+            V2Log.Event("v2.trail.futile", bot, new
             {
                 episode = e.EpisodeId, legacyEdge = e.EdgeId, kind = e.Kind, reason = why, cursorFrom = from, cursorTo = f.Cursor,
                 span = Round((e.RawEnd - e.RawStart).PlanarLength), rise = Math.Round(e.RawEnd.Y - e.RawStart.Y, 2)
@@ -529,7 +530,7 @@ namespace BotTraversal.CoreV2.Follow
             int n = 0;
             if (f.ActiveEpisode > 0) { f.Failures.TryGetValue(f.ActiveEpisode, out n); f.Failures[f.ActiveEpisode] = ++n; }
             else f.Cursor = Math.Max(f.Cursor, f.ActiveEndSeq);   // a lane back to the NavMesh is not retried
-            Runtime.WriteDiagnosticsV2Event("v2.trail.result", bot, new
+            V2Log.Event("v2.trail.result", bot, new
             {
                 episode = f.ActiveEpisode, edgeId, source = f.ActiveSource, outcome = attempted ? "failed" : "abandoned", reason,
                 seconds = Math.Round(now - f.ActiveSince, 2), failures = n, givesUp = n >= TrailPolicy.MaxFailuresPerEpisode, chainStep = f.ChainSteps
@@ -593,7 +594,7 @@ namespace BotTraversal.CoreV2.Follow
                 else { edge = null; step = "noLane"; ChainLaneMisses++; }
             }
             else edge = null;
-            Runtime.WriteDiagnosticsV2Event("v2.trail.chain", bot, new
+            V2Log.Event("v2.trail.chain", bot, new
             {
                 step, after = previousEpisode, next = next?.EpisodeId, kind = next?.Kind, edgeId = edge?.Id, source = edge == null ? null : f.ActiveSource,
                 refused, gap = Math.Round(gap, 3), bodyOnNavMesh, nextDistance = Round(nextPlanar), nextDy = Math.Round(nextDy, 2), lane = edge != null && TrailEdges.IsLane(edge.Id) ? edge.Lane.Count : 0,
@@ -649,7 +650,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 SameWayMatches++;
                 if (SameWayLogged.Add(ep.EpisodeId))
-                    Runtime.WriteDiagnosticsV2Event("v2.trail.sameWay", bot, new
+                    V2Log.Event("v2.trail.sameWay", bot, new
                     {
                         episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, edgeId = way.Id, cls = way.Class.ToString(),
                         native = way.NativeSuccesses, entryGap = Round(wayGap), exitGap = Round((way.Exit - exit).PlanarLength)
@@ -673,7 +674,7 @@ namespace BotTraversal.CoreV2.Follow
             refused = EdgeValidator.PrepareTrail(e, approach, out bool entryOn, out bool exitOn);
             if (refused != null) { if (!chainFrom.HasValue) Refuse(bot, ep, refused, true); return null; }
             source = "temporary";
-            Runtime.WriteDiagnosticsV2Event("v2.trail.edge", bot, new
+            V2Log.Event("v2.trail.edge", bot, new
             {
                 episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, edgeId = e.Id, cls = e.Class.ToString(), entryOnNavMesh = entryOn, exitOnNavMesh = exitOn,
                 chain = chainFrom.HasValue, crouch = e.Crouch, pose = Math.Round(e.RequiredPose, 2), lane = e.Lane != null ? e.Lane.Count : 0,
@@ -698,7 +699,7 @@ namespace BotTraversal.CoreV2.Follow
             if (f.HeldCrossed.Add(ep.EpisodeId))
             {
                 HeldCrossings++;
-                Runtime.WriteDiagnosticsV2Event("v2.trail.heldCrossed", bot, new
+                V2Log.Event("v2.trail.heldCrossed", bot, new
                 {
                     episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, chain = chainFrom.HasValue,
                     plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) }
@@ -712,7 +713,7 @@ namespace BotTraversal.CoreV2.Follow
             if (Refused.ContainsKey(ep.EpisodeId)) return;
             Refused[ep.EpisodeId] = reason;
             TemporaryRefused++;
-            Runtime.WriteDiagnosticsV2Event("v2.trail.refused", bot, new { episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, reason, record });
+            V2Log.Event("v2.trail.refused", bot, new { episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, reason, record });
         }
 
         /// <summary>The last breadcrumb on the NavMesh before the demonstration, within 4 m of its entry (an entry off the NavMesh).</summary>
@@ -830,8 +831,8 @@ namespace BotTraversal.CoreV2.Follow
 
         /// <summary>
         /// RC176a v2.trail.onMeshDetour: walks the breadcrumbs from the cursor to the leader pair by pair (at most 48) and
-        /// reports the first pair the plain NavMesh does not join, with the agent types that have a surface at each end and
-        /// the area (and its cost) the plain sample lands in. Diagnostics only: the decision is unchanged.
+        /// reports the first pair the plain NavMesh does not join, with the area (and its cost) the plain sample lands in.
+        /// Diagnostics only: the decision is unchanged.
         /// </summary>
         private static void LogOnMeshDetour(BotOwner bot, int cursor, int leaderSeq, float plainLength, float walked)
         {
@@ -870,8 +871,7 @@ namespace BotTraversal.CoreV2.Follow
                             {
                                 seqFrom = prev.Seq, seqTo = p.Seq, from = Vec(prev.Pos), to = Vec(p.Pos), onNavMeshFrom = prev.OnNavMesh, onNavMeshTo = p.OnNavMesh,
                                 straight = Round(straight), complete, length = Round(length),
-                                areaFrom = AreaOf(ha.mask), areaTo = AreaOf(hb.mask), costFrom = Round(AreaCost(ha.mask)), costTo = Round(AreaCost(hb.mask)),
-                                surfacesFrom = LinkAgentTypes.SurfacesAt(a), surfacesTo = LinkAgentTypes.SurfacesAt(b)
+                                areaFrom = AreaOf(ha.mask), areaTo = AreaOf(hb.mask), costFrom = Round(AreaCost(ha.mask)), costTo = Round(AreaCost(hb.mask))
                             };
                         }
                     }
@@ -879,7 +879,7 @@ namespace BotTraversal.CoreV2.Follow
                 }
             }
             catch { }
-            Runtime.WriteDiagnosticsV2Event("v2.trail.onMeshDetour", bot, new
+            V2Log.Event("v2.trail.onMeshDetour", bot, new
             {
                 plain = Round(plainLength), trail = Round(walked), cursor, leaderSeq, points, onNavMesh = onMesh, pairsChecked = pairs, gap
             });
@@ -951,7 +951,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (now < nextSummaryAt || (Followers.Count == 0 && Decisions == 0)) return;
             nextSummaryAt = now + 60f;
-            Runtime.WriteDiagnosticsV2Event("v2.trail.summary", null, new
+            V2Log.Event("v2.trail.summary", null, new
             {
                 followers = Followers.Count, decisions = Decisions,
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },

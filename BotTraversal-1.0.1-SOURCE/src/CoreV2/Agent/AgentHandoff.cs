@@ -9,6 +9,7 @@ using BotTraversal.CoreV2.Host;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -116,7 +117,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!ChainAdmitted(now, out string denied))
             {
                 AgentHost.ChainQueued++;
-                Runtime.WriteDiagnosticsV2Event("v2.trail.chainQueued", Bot, new
+                V2Log.Event("v2.trail.chainQueued", Bot, new
                 {
                     edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), step = "routeHandoff", line = Line, denied,
                     holder = PortalAdmission.CrossingHolder(Line, Id)

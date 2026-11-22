@@ -10,6 +10,7 @@ using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -50,7 +51,7 @@ namespace BotTraversal.CoreV2.Agent
             trackingStillSince = -1f;   // RC172b2
             Enter(AgentState.Tracking, now, Planar(Bot.Position, staging));
             AgentHost.TrailAssigned++;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.trail", Bot, new
+            V2Log.Event("v2.agent.trail", Bot, new
             {
                 edgeId = EdgeId, kind = e.Kind.ToString(), cls = edgeClass.ToString(), temporary = TrailEdges.IsTrail(EdgeId),
                 distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), staging = V(staging), settle = V(settle), body = Body()
@@ -102,7 +103,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!ChainAdmitted(now, out string denied))
             {
                 AgentHost.ChainQueued++;
-                Runtime.WriteDiagnosticsV2Event("v2.trail.chainQueued", Bot, new
+                V2Log.Event("v2.trail.chainQueued", Bot, new
                 {
                     edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), step, line = Line, denied,
                     holder = PortalAdmission.CrossingHolder(Line, Id)
@@ -153,7 +154,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!ChainAdmitted(now, out string denied))
             {
                 AgentHost.ChainQueued++;
-                Runtime.WriteDiagnosticsV2Event("v2.trail.chainQueued", Bot, new
+                V2Log.Event("v2.trail.chainQueued", Bot, new
                 {
                     edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), step = "leg" + chainLeg, line = Line, denied,
                     holder = PortalAdmission.CrossingHolder(Line, Id), chainLink = ChainLinkId
@@ -177,7 +178,7 @@ namespace BotTraversal.CoreV2.Agent
             if (edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g
             if (postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }
             LastCrossedEdge = EdgeId; LastCrossedChain = ChainLinkId; LastCrossedAt = now;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.result", Bot, new
+            V2Log.Event("v2.agent.result", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = "crossed", attempts,
                 seconds = executeStartedAt >= 0f ? Math.Round(now - executeStartedAt, 2) : -1, trigger,

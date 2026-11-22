@@ -9,6 +9,7 @@ using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -177,7 +178,7 @@ namespace BotTraversal.CoreV2.Agent
             {
                 exitHeldFor = EdgeId;
                 AgentHost.ExitHolds++;
-                Runtime.WriteDiagnosticsV2Event("v2.agent.exitHold", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), waiterEdge = aheadEdge, waiter, distanceToStaging = Math.Round(ToStaging(), 2) });
+                V2Log.Event("v2.agent.exitHold", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), waiterEdge = aheadEdge, waiter, distanceToStaging = Math.Round(ToStaging(), 2) });
             }
             return true;
         }
@@ -208,7 +209,7 @@ namespace BotTraversal.CoreV2.Agent
             if (runUpHoldFor == EdgeId) return;
             runUpHoldFor = EdgeId;
             AgentHost.RunUpHolds++;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.runUpHold", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), ahead = aheadEdge, distanceToStaging = Math.Round(ToStaging(), 2) });
+            V2Log.Event("v2.agent.runUpHold", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), ahead = aheadEdge, distanceToStaging = Math.Round(ToStaging(), 2) });
         }
 
         /// <summary>Rule 2: the lane a wait spot must stay out of - another link's lead-in, or past this Jump's run-up when not next.</summary>
@@ -308,7 +309,7 @@ namespace BotTraversal.CoreV2.Agent
             {
                 behindNotedFor = EdgeId;
                 AgentHost.BehindBodiesIgnored++;
-                Runtime.WriteDiagnosticsV2Event("v2.agent.behindIgnored", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), index = queueIndex, distanceToStaging = Math.Round(ToStaging(), 2) });
+                V2Log.Event("v2.agent.behindIgnored", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), index = queueIndex, distanceToStaging = Math.Round(ToStaging(), 2) });
             }
             return ahead <= StagingBlockMetres ? 0f : float.PositiveInfinity;
         }
@@ -328,7 +329,7 @@ namespace BotTraversal.CoreV2.Agent
             if (returned) AgentHost.QueueGrantsReturned++;
             spotIndex = -1; waitSpot = null; waitArrived = false; nextStopAt = 0f;
             AgentHost.Queued++;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.queue", Bot, new
+            V2Log.Event("v2.agent.queue", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), reason, index = queueIndex,
                 line = Line, holders = PortalAdmission.HolderCount(Line), distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2),
@@ -357,7 +358,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!PortalAdmission.GiveTurn(Line, Id, blocker)) return false;
             bodyBlockedSince = -1f;
             AgentHost.QueueTurnsGiven++;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.queueTurn", Bot, new
+            V2Log.Event("v2.agent.queueTurn", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), line = Line, to = blocker, index = queueIndex,
                 distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2)
@@ -468,7 +469,7 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     if (!waitArrived || waitSpot.HasValue) AgentHost.WaitsInPlace++;
                     waitSpot = null; waitArrived = true;        // already where it may wait: no walk back
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, inPlace = true, distanceToStaging = Math.Round(mine, 2) });
+                    V2Log.Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, inPlace = true, distanceToStaging = Math.Round(mine, 2) });
                 }
                 else if (WaitSpotPlanner.TryGetWaitSpot(edge, queueIndex, ArrivalRoute(), WaitAvoid(), out Vector3 spot, out string source, out string refused))   // RC173i: out of that lane; RC173n: past the run-up
                 {
@@ -477,7 +478,7 @@ namespace BotTraversal.CoreV2.Agent
                         waitSpot = spot; waitArrived = false; waitSource = source;
                         PlanRoute(p, spot);                                     // RC169g: along the NavMesh, not one straight line
                         waitBest = RouteLeft(p, spot); waitProgressAt = now;
-                        Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new
+                        V2Log.Event("v2.agent.waitSpot", Bot, new
                         {
                             edgeId = EdgeId, index = queueIndex, spot = V(spot), distance = Math.Round(Planar(p, spot), 2),
                             source, refused, route = RouteInfo(p), ownRunIn, ownLeadIn = inOwnLeadIn   // RC172c5, RC173i
@@ -491,7 +492,7 @@ namespace BotTraversal.CoreV2.Agent
                     PlanRoute(p, back);
                     waitBest = RouteLeft(p, back); waitProgressAt = now;
                     AgentHost.RunUpRetreats++;
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new
+                    V2Log.Event("v2.agent.waitSpot", Bot, new
                     {
                         edgeId = EdgeId, index = queueIndex, spot = V(back), distance = Math.Round(Planar(p, back), 2), source = "retreat",
                         refused, route = RouteInfo(p), runUp = leavingRunUp, otherLane = inOtherLane
@@ -500,7 +501,7 @@ namespace BotTraversal.CoreV2.Agent
                 else
                 {
                     if (!waitSpot.HasValue) waitArrived = true; // no good spot: wait where the bot is
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, refused });
+                    V2Log.Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, refused });
                 }
             }
             if (waitSpot.HasValue && !waitArrived)
@@ -589,7 +590,7 @@ namespace BotTraversal.CoreV2.Agent
             {
                 input.GrantYielded = true;
                 AgentHost.GrantsYieldedToCloser++;
-                Runtime.WriteDiagnosticsV2Event("v2.agent.yield", Bot, new { edgeId = EdgeId, line = Line, distanceToStaging = Math.Round(Planar(p, staging), 2) });
+                V2Log.Event("v2.agent.yield", Bot, new { edgeId = EdgeId, line = Line, distanceToStaging = Math.Round(Planar(p, staging), 2) });
                 return;
             }
             input.ArriveMetres = arriveMetres;

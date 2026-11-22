@@ -8,6 +8,7 @@ using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -79,7 +80,7 @@ namespace BotTraversal.CoreV2.Agent
                 postureBeganAt = now; postureReachFrom = now;
                 AgentHost.PostureHolds++;
                 if (postureForced) AgentHost.PostureForcedHolds++;
-                Runtime.WriteDiagnosticsV2Event("v2.agent.pose", Bot, new
+                V2Log.Event("v2.agent.pose", Bot, new
                 {
                     phase = "hold", edgeId = EdgeId, kind = edge?.Kind.ToString(), pose = Math.Round(postureRequired, 2), forced = postureForced,
                     edgeCrouch = postureEdgeCrouch, state = State.ToString(), level = Math.Round(MotionDriver.PoseLevel(Bot), 2),
@@ -125,7 +126,7 @@ namespace BotTraversal.CoreV2.Agent
                     AgentHost.PostureReached++;
                     AgentHost.PostureReachSeconds.Add(postureReachSeconds);
                     if (postureGateFrom >= 0f) postureGateWaited = now - postureGateFrom;
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.pose", Bot, new
+                    V2Log.Event("v2.agent.pose", Bot, new
                     {
                         phase = "reached", edgeId = EdgeId, seconds = Math.Round(postureReachSeconds, 2), level = Math.Round(level, 2),
                         along = Math.Round(exec.Along, 2), gateAlong = Math.Round(postureGateAlong, 2), gateWaited = Math.Round(postureGateWaited, 2)
@@ -147,7 +148,7 @@ namespace BotTraversal.CoreV2.Agent
                     postureEverReached = false; postureAboveSince = -1f; postureReachFrom = now;
                     postureGateAlong = Math.Min(postureGateAlong, exec.Along);
                     postureGateFrom = -1f;
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.pose", Bot, new
+                    V2Log.Event("v2.agent.pose", Bot, new
                     {
                         phase = "regate", edgeId = EdgeId, level = Math.Round(level, 2), pose = Math.Round(postureRequired, 2),
                         along = Math.Round(exec.Along, 2), regates = postureRegates
@@ -158,7 +159,7 @@ namespace BotTraversal.CoreV2.Agent
                 postureRefusals = MotionDriver.PoseRefusals(lease);
                 postureBypass = MotionDriver.NotePoseLost(lease, level);
                 AgentHost.PostureLost++;
-                Runtime.WriteDiagnosticsV2Event("v2.agent.pose", Bot, new
+                V2Log.Event("v2.agent.pose", Bot, new
                 {
                     phase = "lost", edgeId = EdgeId, level = Math.Round(level, 2), pose = Math.Round(postureRequired, 2),
                     above = Math.Round(now - postureAboveSince, 2), along = Math.Round(exec.Along, 2), refusals = postureRefusals, bypass = postureBypass
@@ -179,7 +180,7 @@ namespace BotTraversal.CoreV2.Agent
                 case PostureGate.NotReached:
                     postureGateWaited = waited;
                     AgentHost.PostureNotReached++;
-                    Runtime.WriteDiagnosticsV2Event("v2.agent.pose", Bot, new
+                    V2Log.Event("v2.agent.pose", Bot, new
                     {
                         phase = "notReached", edgeId = EdgeId, level = Math.Round(level, 2), pose = Math.Round(postureRequired, 2),
                         waited = Math.Round(waited, 2), along = Math.Round(exec.Along, 2), refusals = MotionDriver.PoseRefusals(lease)

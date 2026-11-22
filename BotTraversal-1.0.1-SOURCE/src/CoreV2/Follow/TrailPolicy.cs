@@ -530,8 +530,8 @@ namespace BotTraversal.CoreV2.Follow
         // ---------------- RC176a: the leader walked the NavMesh, the plain way is far longer (diagnostics) ----------------
         // Raid 20261122-213046: the player walked up a narrow ramp, over a raised top and down again, every breadcrumb sampled
         // on the NavMesh, so no demonstration was registered; the plain path to the player was 120 - 133 m for a 6 - 15 m walk and
-        // every follower went round, both ways. Either the NavMesh the bots' queries use does not join there (another agent
-        // type's surface, or two pieces that do not connect), or an area cost steers the path round. The trail now says which.
+        // every follower went round, both ways. Either the NavMesh does not join there (two pieces that do not connect) or an
+        // area cost steers the path round. The trail now says where and which.
         internal const float OnMeshDetourRatio = 3f, OnMeshDetourExtraMetres = 10f;
         internal const float OnMeshGapRatio = 3f, OnMeshGapExtraMetres = 5f;
         internal const float OnMeshDetourLogSeconds = 15f;

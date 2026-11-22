@@ -5,6 +5,7 @@ using System.Linq;
 using EFT;
 using UnityEngine;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -57,7 +58,7 @@ namespace BotTraversal.CoreV2.Agent
                 FollowerHolds[id] = hold;
                 FollowerHoldsStarted++;
                 try { if (bot.BotLay != null && bot.BotLay.IsLay) bot.BotLay.GetUp(true); } catch { }
-                try { Runtime.WriteDiagnosticsV2Event("v2.follower.pose", bot, new { phase = "held", pose = Math.Round(pose, 2), edge }); } catch { }
+                try { V2Log.Event("v2.follower.pose", bot, new { phase = "held", pose = Math.Round(pose, 2), edge }); } catch { }
             }
             hold.Pose = pose;
             if (edge > 0) hold.Edge = edge;
@@ -98,7 +99,7 @@ namespace BotTraversal.CoreV2.Agent
             if (alive && !agent) { WritePose(hold.Mover, to); FollowerRestores++; } else FollowerHoldsDropped++;
             try
             {
-                Runtime.WriteDiagnosticsV2Event("v2.follower.pose", alive ? hold.Bot : null, new
+                V2Log.Event("v2.follower.pose", alive ? hold.Bot : null, new
                 {
                     phase = "restored", reason = agent ? "agentHold" : reason, held = Math.Round(hold.Pose, 2), restoredTo = Math.Round(to, 2),
                     deferred = float.IsNaN(hold.Deferred) ? (double?)null : Math.Round(hold.Deferred, 2), edge = hold.Edge,

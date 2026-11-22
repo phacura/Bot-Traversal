@@ -6,6 +6,8 @@ using EFT;
 using UnityEngine;
 using UnityEngine.AI;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Follow
 {
@@ -60,7 +62,7 @@ namespace BotTraversal.CoreV2.Follow
                 float entryDistance = mission.Active ? Vector3.Distance(player.Position, mission.Entry) : float.MaxValue;
                 bool edge = velocity.sqrMagnitude > 0.01f &&
                             NavMesh.Raycast(player.Position, player.Position + velocity.normalized * EdgeProbeMeters, out _, NavMesh.AllAreas);
-                if (!Qualifies(BotTraversalSharedSettings.TraversalEnabled, player.MovementContext.IsGrounded, running,
+                if (!Qualifies(PitFollowers.TraversalEnabled, player.MovementContext.IsGrounded, running,
                     input.magnitude, velocity.magnitude, Runtime.HasActiveTraversalProbe(bot), entryDistance, edge))
                     return;
                 Active[bot.ProfileId] = new Carry
@@ -146,8 +148,8 @@ namespace BotTraversal.CoreV2.Follow
 
         private static void EmitEnd(Carry carry, string reason)
         {
-            if (!Runtime.DiagnosticsV2WriterActive || carry.Frames <= 0) return; // RC163: skip no-op carries
-            Runtime.WriteDiagnosticsV2Event("motion.carry", carry.Bot, new
+            if (!V2Log.EventsActive || carry.Frames <= 0) return; // RC163: skip no-op carries
+            V2Log.Event("motion.carry", carry.Bot, new
             {
                 source = carry.Reason,
                 frames = carry.Frames,

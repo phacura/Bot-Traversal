@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using EFT;
 using UnityEngine;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -118,7 +119,7 @@ namespace BotTraversal.CoreV2.Host
         /// <summary>RC172b2: an owner event waits for the raid's log (the first followers are registered before it opens).</summary>
         private static void Emit(BotOwner bot, object payload)
         {
-            if (Runtime.DiagnosticsV2WriterActive && Unwritten.Count == 0) { Runtime.WriteDiagnosticsV2Event("v2.owner", bot, payload); return; }
+            if (V2Log.EventsActive && Unwritten.Count == 0) { V2Log.Event("v2.owner", bot, payload); return; }
             if (Unwritten.Count < 64) Unwritten.Add(new KeyValuePair<BotOwner, object>(bot, payload));
         }
 
@@ -129,9 +130,9 @@ namespace BotTraversal.CoreV2.Host
         /// </summary>
         internal static void Tick(float now)
         {
-            if (Unwritten.Count > 0 && Runtime.DiagnosticsV2WriterActive)
+            if (Unwritten.Count > 0 && V2Log.EventsActive)
             {
-                foreach (var kv in Unwritten) Runtime.WriteDiagnosticsV2Event("v2.owner", kv.Key, kv.Value);
+                foreach (var kv in Unwritten) V2Log.Event("v2.owner", kv.Key, kv.Value);
                 Unwritten.Clear();
             }
             if (!armed || now < nextLiveCheckAt) return;
@@ -186,7 +187,7 @@ namespace BotTraversal.CoreV2.Host
             Conflicts++;
             global::BotTraversal.CoreV2.Agent.AgentHost.EndFor(bot, "ownerConflict");
             global::BotTraversal.CoreV2.Follow.PitTrailDriver.Drop(bot, "ownerConflict");
-            Runtime.WriteDiagnosticsV2Event("v2.owner.conflict", bot, new { reason, detail, action = "handedBackToLegacy", conflicts = Conflicts });
+            V2Log.Event("v2.owner.conflict", bot, new { reason, detail, action = "handedBackToLegacy", conflicts = Conflicts });
         }
     }
 }

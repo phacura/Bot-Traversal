@@ -12,6 +12,7 @@ using EFT;
 using EFT.Game.Spawning;
 using UnityEngine;
 using UnityEngine.AI;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.TestTools
 {
@@ -115,8 +116,8 @@ namespace BotTraversal.CoreV2.TestTools
                 StayedInactive++;
                 string state = null; bool? weaponReady = null, firearm = null, spawnData = null;
                 try { state = bot.BotState.ToString(); weaponReady = bot.WeaponManager?.IsReady; firearm = HasFirearm(bot.Profile); spawnData = bot.SpawnProfileData != null; } catch { }
-                Core.Logger.Instance?.LogWarning("[BT][TestTools] test bot not active (" + w.Role + "): state=" + state + " weaponReady=" + weaponReady + " firearm=" + firearm);
-                Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn.inactive", bot, new
+                V2Log.Warning("[BT][TestTools] test bot not active (" + w.Role + "): state=" + state + " weaponReady=" + weaponReady + " firearm=" + firearm);
+                V2Log.Event("test.spawn.inactive", bot, new
                 {
                     role = w.Role, botState = state, weaponReady, firearm, spawnProfileData = spawnData, seconds = Math.Round(now - w.Since, 1),
                     position = new[] { Math.Round(bot.Position.x, 2), Math.Round(bot.Position.y, 2), Math.Round(bot.Position.z, 2) }
@@ -233,7 +234,7 @@ namespace BotTraversal.CoreV2.TestTools
             }
             catch (Exception e)
             {
-                Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn request failed: " + e.Message);
+                V2Log.Warning("[BT][TestTools] spawn request failed: " + e.Message);
                 return "requestException";
             }
         }
@@ -278,7 +279,7 @@ namespace BotTraversal.CoreV2.TestTools
                             if (global::BotTraversal.CoreV2.Knowledge.SpawnReadinessPolicy.AskAgain(unready, p.Retries) && Request(p.Role, p.Difficulty, p.Point, p.Source, p.Retries + 1) == null)
                             {
                                 ProfilesAskedAgain++;
-                                Core.Logger.Instance?.LogWarning("[BT][TestTools] test bot profile without a firearm (" + p.Role + "), asking for another (" + (p.Retries + 1) + "/" + global::BotTraversal.CoreV2.Knowledge.SpawnReadinessPolicy.Retries + ")");
+                                V2Log.Warning("[BT][TestTools] test bot profile without a firearm (" + p.Role + "), asking for another (" + (p.Retries + 1) + "/" + global::BotTraversal.CoreV2.Knowledge.SpawnReadinessPolicy.Retries + ")");
                             }
                             else { ProfilesRefused++; Fail(p, unready + ":retries=" + p.Retries); }
                             continue;
@@ -309,7 +310,7 @@ namespace BotTraversal.CoreV2.TestTools
                 catch (Exception e) { Fail(p, "spawnException:" + e.GetType().Name + ":" + e.Message); }
                 double spawnMs = (System.Diagnostics.Stopwatch.GetTimestamp() - s0) * TicksToMs;
                 if (spawnMs > SpawnMsMax) SpawnMsMax = spawnMs;
-                Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn.cost", null, new
+                V2Log.Event("test.spawn.cost", null, new
                 {
                     role = p.Role.ToString(), source = p.Source, profileMs = Math.Round(p.ProfileMs, 2), spawnMs = Math.Round(spawnMs, 2)   // RC174c
                 });
@@ -321,8 +322,8 @@ namespace BotTraversal.CoreV2.TestTools
                 if (now - a.CalledAt <= CallbackTimeoutSeconds) continue;
                 WaitingForCallback.RemoveAt(i);
                 Failed++;
-                Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn never completed (" + a.Role + ")");
-                Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn", null, new
+                V2Log.Warning("[BT][TestTools] spawn never completed (" + a.Role + ")");
+                V2Log.Event("test.spawn", null, new
                 {
                     ok = false, role = a.Role, source = a.Source, error = "spawnCallbackTimeout", profileId = a.ProfileId,
                     point = new { x = Math.Round(a.Point.x, 2), y = Math.Round(a.Point.y, 2), z = Math.Round(a.Point.z, 2) },
@@ -335,8 +336,8 @@ namespace BotTraversal.CoreV2.TestTools
         private static void Fail(Pending p, string why)
         {
             Failed++;
-            Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn failed (" + p.Role + "): " + why);
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn", null, new
+            V2Log.Warning("[BT][TestTools] spawn failed (" + p.Role + "): " + why);
+            V2Log.Event("test.spawn", null, new
             {
                 ok = false, role = p.Role.ToString(), source = p.Source, error = why,
                 point = new { x = Math.Round(p.Point.x, 2), y = Math.Round(p.Point.y, 2), z = Math.Round(p.Point.z, 2) }
@@ -373,7 +374,7 @@ namespace BotTraversal.CoreV2.TestTools
                     // RC168: a test bot must keep running far from the player (ORBIT does the same for its bots).
                     bool standByOff = false;
                     try { bot.StandBy.CanDoStandBy = false; bot.StandBy.Activate(); standByOff = true; } catch { }
-                    Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn", bot, new
+                    V2Log.Event("test.spawn", bot, new
                     {
                         ok = true, role, source, abpsExemptionApi = TestBotRoster.AbpsApiPresent,
                         abpsDespawnGuard = TestBotHostility.AbpsDespawnGuardInstalled, orbitExclusion = TestBotHostility.OrbitExclusionInstalled,   // RC170b
@@ -388,7 +389,7 @@ namespace BotTraversal.CoreV2.TestTools
                     });
                     TestToolsHost.Notify("Test bot spawned: " + role + " (" + bot.Profile?.Info?.Nickname + ")", false);
                 }
-                catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn callback: " + e.Message); }
+                catch (Exception e) { V2Log.Warning("[BT][TestTools] spawn callback: " + e.Message); }
             };
             waiting.CorePointId = ResolveCorePoint(point);
             if (!ProfileSpawn(spawner, profile, data, profileData, zone, point, waiting.CorePointId, userCallback, out string startError, out waiting.Activate))
@@ -415,7 +416,7 @@ namespace BotTraversal.CoreV2.TestTools
             }
             catch (Exception e)
             {
-                Core.Logger.Instance?.LogWarning("[BT][TestTools] core point lookup failed: " + e.Message);
+                V2Log.Warning("[BT][TestTools] core point lookup failed: " + e.Message);
                 return -1;
             }
         }
@@ -437,13 +438,13 @@ namespace BotTraversal.CoreV2.TestTools
                 Func<BotOwner, BotZone, BotsGroup> group = (bot, z) =>
                 {
                     try { if (bot != null && bot.SpawnProfileData == null && profileData != null) { bot.SpawnProfileData = profileData; SpawnDataSet++; } }
-                    catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] spawn data: " + e.Message); }
+                    catch (Exception e) { V2Log.Warning("[BT][TestTools] spawn data: " + e.Message); }
                     return spawner.GetGroupAndSetEnemies(bot, z);
                 };
                 Task task = creator.ActivateBot(profile, new PositionNote(point, corePointId, false), zone, false,
                     group,
                     bot => spawner.ActivateBotCallback(bot, data, userCallback, false, stopWatch), CancellationToken.None);
-                task.ContinueWith(t => Core.Logger.Instance?.LogWarning("[BT][TestTools] ActivateBot faulted: " + t.Exception?.GetBaseException().Message),
+                task.ContinueWith(t => V2Log.Warning("[BT][TestTools] ActivateBot faulted: " + t.Exception?.GetBaseException().Message),
                     TaskContinuationOptions.OnlyOnFaulted);
                 activate = task;   // RC175
                 return true;

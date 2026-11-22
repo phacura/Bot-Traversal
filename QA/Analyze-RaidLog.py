@@ -129,11 +129,14 @@ def legacy_kpi(events):
     result = {}
     for bot, snaps in per_bot.items():
         moving_still = 0
+        teleport_still = 0   # RC177: of those, the player's own teleport (over 15 m in one second; no run is that fast)
         for t, lead, disp, combat in snaps:
             if disp < 0.15 and lead > 3:
                 a, b = player_pos(t - 1), player_pos(t)
                 if a and b and dist(a, b) > 1.0:
                     moving_still += 1
+                    if dist(a, b) > 15.0:
+                        teleport_still += 1
         windows, cur = [], None
         moving_windows, mcur = [], None
         for t, lead, disp, combat in snaps:
@@ -161,6 +164,8 @@ def legacy_kpi(events):
             'snapshots': len(snaps),
             'playerMovingBotStillSnapshots': moving_still,
             'playerMovingBotStillPercent': round(100.0 * moving_still / len(snaps), 1) if snaps else 0,
+            'playerTeleportBotStillSnapshots': teleport_still,
+            'playerMovingBotStillPercentNoTeleport': round(100.0 * (moving_still - teleport_still) / len(snaps), 1) if snaps else 0,
             'stillWindowsOver1p5s': len(windows),
             'stillWindowSeconds': round(sum(w[1] - w[0] for w in windows), 1),
             'longestStillWindow': max(windows, key=lambda w: w[1] - w[0]) if windows else None,
@@ -239,12 +244,15 @@ def analyze(parts, source):
     kpi = legacy_kpi(events)
     out['followKpi'] = kpi
     w('## Follow KPI (from 1 Hz snapshots)')
-    w('| bot | snapshots | player moving & bot still | % | still windows >=1.5s | total s | longest | windows while player moving | s |')
-    w('|---|---:|---:|---:|---:|---:|---|---:|---:|')
+    # RC177: "player's teleport" = of those samples, the player moved over 15 m in the second (the player's own teleport,
+    # which no follower can walk after); "% without" leaves them out. The acceptance matrix keeps the old % (comparable).
+    w('| bot | snapshots | player moving & bot still | % | of them the player teleported | % without | still windows >=1.5s | total s | longest | windows while player moving | s |')
+    w('|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|')
     for bot, k in kpi.items():
         lw = k['longestStillWindow']
-        w('| %s | %d | %d | %s | %d | %s | %s | %d | %s |' % (bot, k['snapshots'], k['playerMovingBotStillSnapshots'],
-                                                    k['playerMovingBotStillPercent'], k['stillWindowsOver1p5s'],
+        w('| %s | %d | %d | %s | %d | %s | %d | %s | %s | %d | %s |' % (bot, k['snapshots'], k['playerMovingBotStillSnapshots'],
+                                                    k['playerMovingBotStillPercent'], k['playerTeleportBotStillSnapshots'],
+                                                    k['playerMovingBotStillPercentNoTeleport'], k['stillWindowsOver1p5s'],
                                                     k['stillWindowSeconds'],
                                                     '%.1f-%.1f' % tuple(lw) if lw else '-',
                                                     k['stillWhileLeaderMovingWindows'], k['stillWhileLeaderMovingSeconds']))

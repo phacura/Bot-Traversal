@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using BotTraversal.CoreV2.Knowledge;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Topology
 {
@@ -48,7 +49,6 @@ namespace BotTraversal.CoreV2.Topology
             DisabledReason = string.Empty;
             SelfCheckFailures = 0;
             SameWaySkipped = 0;   // RC176
-            LinkAgentTypes.ResetRaid();   // RC176a
             Holds = HoldReleases = HoldReaddFailures = 0;
         }
 
@@ -67,44 +67,28 @@ namespace BotTraversal.CoreV2.Topology
             // RC175c: by the bots' own crossing time (BotPacePolicy), not the player's alone
             float costMetres = PublishPolicy.CostMetres(e.Class, e.Crouch, e.LearnedDuration, (e.Exit - e.Entry).PlanarLength, e.NativeSuccesses, e.Failures, e.Pace);
             costMetres *= EdgeConfidencePolicy.CostFactor(EdgeConfidencePolicy.Of(e));   // RC174: a trusted link costs 15 % less
-            // RC176a: a link attaches only to the surface of its own agent type; the type is resolved from the loaded NavMesh
-            // (LinkAgentTypePolicy) and the candidates are tried in order until the self-check uses the link
-            List<int> types = LinkAgentTypes.Candidates(start, end);
-            NavMeshLinkData data = default(NavMeshLinkData);
-            NavMeshLinkInstance instance = default(NavMeshLinkInstance);
-            bool used = false, calculated = false, anyValid = false;
-            int attempt = 0;
-            for (int t = 0; t < types.Count; t++)
+            var data = new NavMeshLinkData
             {
-                data = new NavMeshLinkData
-                {
-                    startPosition = start,
-                    endPosition = end,
-                    width = 0f,
-                    costModifier = PublishPolicy.CostModifier(costMetres, length),
-                    bidirectional = false,
-                    area = area,
-                    agentTypeID = types[t]
-                };
-                instance = NavMesh.AddLink(data);
-                if (!instance.valid) continue;
-                anyValid = true;
-                // Self-check with a scoped query that may see exactly this area (unfiltered, as the bots' own queries are).
-                using (NavQueryObserver.Scope(1 << area))
-                {
-                    calculated = NavMesh.CalculatePath(start, end, NavMesh.AllAreas, CheckPath);
-                    used = calculated && UsesLink(CheckPath.corners, e.StagingIn, e.SettleOut);
-                }
-                if (used) { attempt = t; break; }
-                // the last candidate, or another published link of the same way taken: the block below removes it
-                if (t + 1 >= types.Count || (calculated && SameWayTaken(CheckPath.corners, e.Id) >= 0)) break;
-                NavMesh.RemoveLink(instance);
-                instance = default(NavMeshLinkInstance);
+                startPosition = start,
+                endPosition = end,
+                width = 0f,
+                costModifier = PublishPolicy.CostModifier(costMetres, length),
+                bidirectional = false,
+                area = area,
+                agentTypeID = 0
+            };
+            NavMeshLinkInstance instance = NavMesh.AddLink(data);
+            if (!instance.valid) { reason = "addLinkInvalid"; return false; }
+            // Self-check with a scoped query that may see exactly this area.
+            bool used, calculated;
+            using (NavQueryObserver.Scope(1 << area))
+            {
+                calculated = NavMesh.CalculatePath(start, end, NavMesh.AllAreas, CheckPath);
+                used = calculated && UsesLink(CheckPath.corners, e.StagingIn, e.SettleOut);
             }
-            if (!anyValid) { reason = "addLinkInvalid"; return false; }
             if (!used)
             {
-                if (instance.valid) NavMesh.RemoveLink(instance);
+                NavMesh.RemoveLink(instance);
                 // RC176 (raid 20261122-203015: DropDown #12 "selfCheckFailed" - its check path took DropDown #5, published
                 // before it, whose ends are 0.25 m from its own): a link the check path takes instead is the same way
                 int sameWay = calculated ? SameWayTaken(CheckPath.corners, e.Id) : -1;
@@ -117,10 +101,8 @@ namespace BotTraversal.CoreV2.Topology
                 }
                 SelfCheckFailures++;
                 reason = "selfCheckFailed";
-                e.ReasonDetail = "agent types tried " + string.Join(",", types);   // RC176a
                 return false;
             }
-            LinkAgentTypes.NoteWorked(types[attempt], attempt);   // RC176a
             var p = new Published { Edge = e, Instance = instance, Start = e.StagingIn, End = e.SettleOut, Data = data };
             Links[e.Id] = p;
             AddCell(StartCells, p.Start, e.Id);
@@ -142,7 +124,7 @@ namespace BotTraversal.CoreV2.Topology
             EndCells.Clear();
             NavQueryObserver.BtAreaMask = 0;
             if (log && n > 0)
-                Runtime.WriteDiagnosticsV2Event("link.revoke", null, new { scope = "all", reason, revoked = n });
+                V2Log.Event("link.revoke", null, new { scope = "all", reason, revoked = n });
         }
 
         internal static void DisableForRaid(string reason)
@@ -151,7 +133,7 @@ namespace BotTraversal.CoreV2.Topology
             Disabled = true;
             DisabledReason = reason;
             RevokeAll(reason);
-            Core.Logger.LogWarning("[BT] private links disabled for this raid: " + reason);
+            V2Log.Warning("[BT] private links disabled for this raid: " + reason);
         }
 
         internal static bool TryGetEdge(int id, out TraversalEdge edge)
@@ -198,7 +180,7 @@ namespace BotTraversal.CoreV2.Topology
             if (lost != null)
             {
                 foreach (int id in lost) Forget(id);
-                Runtime.WriteDiagnosticsV2Event("link.revoke", null, new { scope = "held", reason = "readdInvalid:" + why, revoked = lost.Count, ids = lost });
+                V2Log.Event("link.revoke", null, new { scope = "held", reason = "readdInvalid:" + why, revoked = lost.Count, ids = lost });
             }
             return n;
         }

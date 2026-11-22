@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -55,14 +56,14 @@ namespace BotTraversal.CoreV2.Host
                 exclude = Find(api, ExcludeMethod); enable = Find(api, EnableMethod);
                 if (exclude == null || enable == null)
                 {
-                    Core.Logger.Instance?.LogWarning("[BT] ORBIT present but " + ApiType + "." + ExcludeMethod + " / " + EnableMethod + "(BotOwner, string) not found; test bots rely on the role exclusion only.");
+                    V2Log.Warning("[BT] ORBIT present but " + ApiType + "." + ExcludeMethod + " / " + EnableMethod + "(BotOwner, string) not found; test bots rely on the role exclusion only.");
                     exclude = enable = null;
                     return;
                 }
                 Present = true;
-                Core.Logger.Instance?.LogInfo("[BT] ORBIT control API present: test bots are excluded from ORBIT through " + ApiType + "." + ExcludeMethod + " (no ORBIT patch).");
+                V2Log.Info("[BT] ORBIT control API present: test bots are excluded from ORBIT through " + ApiType + "." + ExcludeMethod + " (no ORBIT patch).");
             }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT] ORBIT control guard unavailable: " + e.Message); }
+            catch (Exception e) { V2Log.Warning("[BT] ORBIT control guard unavailable: " + e.Message); }
         }
 
         /// <summary>Called every raid frame (main thread, ORBIT asks for it); does its work once a second.</summary>
@@ -113,7 +114,7 @@ namespace BotTraversal.CoreV2.Host
             }
             catch (Exception e)
             {
-                if (Errors++ < 3) Core.Logger.Instance?.LogWarning("[BT] ORBIT " + m.Name + " failed: " + (e.InnerException ?? e).Message);
+                if (Errors++ < 3) V2Log.Warning("[BT] ORBIT " + m.Name + " failed: " + (e.InnerException ?? e).Message);
                 return false;
             }
         }

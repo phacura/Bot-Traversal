@@ -6,6 +6,7 @@ using System.Reflection;
 using EFT;
 using HarmonyLib;
 using UnityEngine;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -50,7 +51,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             Patched = 0;
             try { ownerRef = AccessTools.FieldRefAccess<BotData, BotOwner>("_owner"); }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][LookGuard] BotData owner not found: " + e.Message); return; }
+            catch (Exception e) { V2Log.Warning("[BT][LookGuard] BotData owner not found: " + e.Message); return; }
             Type s = typeof(BotSteering);
             // RC173i: the direction / point writes get the typed prefix (their Vector3 for the run-facing rule, no argument array)
             Patch(harmony, AccessTools.Method(s, nameof(BotSteering.LookToDirection), new[] { typeof(Vector3), typeof(float) }), nameof(PrefixDirection));
@@ -72,7 +73,7 @@ namespace BotTraversal.CoreV2.Agent
                 harmony.Patch(target, prefix: new HarmonyMethod(typeof(LookGuard), prefix) { priority = Priority.First });
                 Patched++;
             }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][LookGuard] patch failed for " + target.Name + ": " + e.Message); }
+            catch (Exception e) { V2Log.Warning("[BT][LookGuard] patch failed for " + target.Name + ": " + e.Message); }
         }
 
         /// <summary>The movement-aligned writes (LookToMovingDirection, LookToPathDestPoint): the general-bot guard only.</summary>

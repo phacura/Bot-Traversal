@@ -9,6 +9,7 @@ using UnityEngine;
 using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Host;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Routing
 {
@@ -118,7 +119,7 @@ namespace BotTraversal.CoreV2.Routing
                 catch (Exception ex) { OrbitError = ex.GetType().Name + ": " + ex.Message; }
                 OrbitRoutes.Install(harmony, orbit);   // RC173b: ORBIT's own path jobs (found by shape too)
             }
-            Core.Logger.Instance?.LogInfo("[BT][CoreV2] mover adapters: SAIN " + MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks) +
+            V2Log.Info("[BT][CoreV2] mover adapters: SAIN " + MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks) +
                 " (move " + SainMoveHooks + ", look " + SainLookHooks + ")" + ", ORBIT " + MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks) +
                 " (move " + OrbitMoveHooks + ", route " + OrbitRoutes.ScheduleHooks + "), general bots " + (DriversReady ? "ready" : "off (a pause hook is missing)"));
             WriteHooksEvent("installed");
@@ -131,7 +132,7 @@ namespace BotTraversal.CoreV2.Routing
         internal static void WriteHooksEvent(string when)
         {
             if (!done) return;
-            Runtime.WriteDiagnosticsV2Event("v2.adapter.hooks", null, new
+            V2Log.Event("v2.adapter.hooks", null, new
             {
                 when,
                 sain = new { installed = SainInstalled, version = SainVersion, status = MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks), move = SainMoveHooks, look = SainLookHooks, error = SainError },
@@ -200,7 +201,7 @@ namespace BotTraversal.CoreV2.Routing
                     catch (Exception ex)
                     {
                         Hooks.Remove(m);
-                        Core.Logger.Instance?.LogWarning("[BT][CoreV2] mover adapter " + t.FullName + "." + m.Name + ": " + ex.Message);
+                        V2Log.Warning("[BT][CoreV2] mover adapter " + t.FullName + "." + m.Name + ": " + ex.Message);
                     }
                 }
             }

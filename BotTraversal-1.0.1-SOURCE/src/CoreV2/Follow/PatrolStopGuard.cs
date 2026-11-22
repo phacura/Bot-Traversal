@@ -2,6 +2,7 @@
 using System;
 using EFT;
 using HarmonyLib;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Follow
 {
@@ -45,7 +46,7 @@ namespace BotTraversal.CoreV2.Follow
                 var stop = AccessTools.Method(typeof(BotOwner), nameof(BotOwner.StopMove), Type.EmptyTypes);
                 if (setter == null || stop == null)
                 {
-                    Core.Logger.Instance?.LogWarning("[BT][RC173d] patrol stop guard: hook missing (status setter " + (setter != null) + ", StopMove " + (stop != null) + ")");
+                    V2Log.Warning("[BT][RC173d] patrol stop guard: hook missing (status setter " + (setter != null) + ", StopMove " + (stop != null) + ")");
                     return;
                 }
                 harmony.Patch(setter, prefix: new HarmonyMethod(typeof(PatrolStopGuard), nameof(StatusPrefix)) { priority = Priority.First },
@@ -54,7 +55,7 @@ namespace BotTraversal.CoreV2.Follow
                 harmony.Patch(stop, prefix: new HarmonyMethod(typeof(PatrolStopGuard), nameof(StopPrefix)) { priority = Priority.First });
                 Patches++;
             }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][RC173d] patrol stop guard not installed: " + e.Message); }
+            catch (Exception e) { V2Log.Warning("[BT][RC173d] patrol stop guard not installed: " + e.Message); }
         }
 
         private static void StatusPrefix() => statusDepth++;

@@ -11,6 +11,7 @@ using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Follow
 {
@@ -157,7 +158,7 @@ namespace BotTraversal.CoreV2.Follow
                 Summary(now);
                 TrailHost.Summary(now);   // RC172c4: the trail summary for PIT followers too (only the F12 test bots wrote it)
             }
-            catch (Exception ex) { Core.Logger.LogWarning("[BT] Core v2 PIT followers: " + ex.Message); }
+            catch (Exception ex) { V2Log.Warning("[BT] Core v2 PIT followers: " + ex.Message); }
         }
 
         private static Run Begin(BotOwner bot, float now)
@@ -166,7 +167,7 @@ namespace BotTraversal.CoreV2.Follow
             Runs[bot.ProfileId] = r;
             TrailHost.Begin(bot);
             Begun++;
-            Runtime.WriteDiagnosticsV2Event("v2.pit.begin", bot, new { trailNewest = Runtime.LeaderTrailNewestSequence, mode = FollowerOwnership.RaidMode.ToString() });
+            V2Log.Event("v2.pit.begin", bot, new { trailNewest = Runtime.LeaderTrailNewestSequence, mode = FollowerOwnership.RaidMode.ToString() });
             return r;
         }
 
@@ -206,7 +207,7 @@ namespace BotTraversal.CoreV2.Follow
                     CombatSpells++;
                     CombatReasons.TryGetValue(combat, out int c); CombatReasons[combat] = c + 1;
                 }
-                Runtime.WriteDiagnosticsV2Event("v2.pit.combat", bot, new
+                V2Log.Event("v2.pit.combat", bot, new
                 {
                     reason = combat ?? r.Combat, phase = combat != null ? (r.Combat != null ? "change" : "start") : "end",
                     seconds = r.Combat != null ? Math.Round(now - r.CombatSince, 1) : 0.0,
@@ -222,7 +223,7 @@ namespace BotTraversal.CoreV2.Follow
                     PolicyHolds++;
                     HoldReasons.TryGetValue(Head(hold), out int n); HoldReasons[Head(hold)] = n + 1;
                 }
-                Runtime.WriteDiagnosticsV2Event("v2.pit.hold", bot, new
+                V2Log.Event("v2.pit.hold", bot, new
                 {
                     reason = hold ?? r.PolicyHold, phase = hold != null ? "start" : "end",
                     seconds = r.PolicyHold != null ? Math.Round(now - r.PolicySince, 1) : 0.0,
@@ -331,7 +332,7 @@ namespace BotTraversal.CoreV2.Follow
             r.Issues++; Issues++;
             r.HandBackPending = null;   // RC172b2: a new BT route replaces a hand-back that was waiting
             if (r.Combat != null) CombatRoutes++;
-            Runtime.WriteDiagnosticsV2Event("v2.pit.route", r.Bot, new
+            V2Log.Event("v2.pit.route", r.Bot, new
             {
                 kind, target = V(target), distance = Math.Round(Vector3.Distance(r.Bot.Position, target), 1), combat = r.Combat
             });
@@ -350,7 +351,7 @@ namespace BotTraversal.CoreV2.Follow
             r.Hold = null; r.Pending = null; r.PendingTries = 0;
             r.Releases++; Releases++;
             bool later = defer || !immediate && AgentHost.IsBusy(r.Bot);
-            Runtime.WriteDiagnosticsV2Event("v2.pit.release", r.Bot, new
+            V2Log.Event("v2.pit.release", r.Bot, new
             {
                 kind, why, held = Math.Round(now - r.HoldSince, 1), handBack = later ? "pending" : "now", refused = r.Refused
             });
@@ -378,7 +379,7 @@ namespace BotTraversal.CoreV2.Follow
                 try { using (TestBotMotionGuard.Issue()) bot.Mover?.Stop(); MoverStops++; HandBackStops++; } catch { status = "stopException"; }
             }
             else if (mode == HandBackMode.Route) HandBacks++;
-            Runtime.WriteDiagnosticsV2Event("v2.pit.handback", bot, new
+            V2Log.Event("v2.pit.handback", bot, new
             {
                 why, mode = mode.ToString(), leader = Math.Round(planar, 1), status, combat = r.Combat, agent = AgentHost.StateOf(bot)
             });
@@ -446,7 +447,7 @@ namespace BotTraversal.CoreV2.Follow
             FollowerLeaks++;
             r.Leaks++;
             r.RescuePending = reason ?? "leak";
-            Runtime.WriteDiagnosticsV2Event("v2.pit.leak", bot, new
+            V2Log.Event("v2.pit.leak", bot, new
             {
                 reason, action = "rescueAndContinue", coolSeconds = 0, btRoute = r.Hold, issuing = r.Issuing, ownLinks = r.OwnLinks, combat = r.Combat,
                 agent = AgentHost.StateOf(bot), leaks = FollowerLeaks, followerLeaks = r.Leaks
@@ -479,7 +480,7 @@ namespace BotTraversal.CoreV2.Follow
             string outcome = action;
             if (action == PitFollowerPolicy.RescueTeleport)
                 outcome = TeleportTo(bot, spot, ref Rescues);
-            Runtime.WriteDiagnosticsV2Event("v2.pit.rescue", bot, new
+            V2Log.Event("v2.pit.rescue", bot, new
             {
                 reason = why, action, outcome, from = V(from), to = sampled ? V(spot) : null,
                 gap = sampled ? Math.Round(gap, 2) : -1, dy = sampled ? Math.Round(dy, 2) : -1, agent = AgentHost.StateOf(bot), btRoute = r.Hold
@@ -491,13 +492,12 @@ namespace BotTraversal.CoreV2.Follow
         {
             try
             {
-                var follower = Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId);
-                if (follower?.IsTeleportStabilizing == true) return "teleportActive";
+                if (PitFollowers.TeleportStabilizing(bot)) return "teleportActive";
                 if (bot.Mover == null) return "noMover";
                 using (TestBotMotionGuard.Issue())
                 {
                     bot.Mover.Stop();
-                    follower?.BeginTeleportGrace(spot);
+                    PitFollowers.BeginTeleportGrace(bot, spot);
                     bot.Mover.Teleport(spot);
                 }
                 counter++;
@@ -534,7 +534,7 @@ namespace BotTraversal.CoreV2.Follow
                 s.Medical = Core.FollowerMedical.IsUsingMedical(bot);
                 var mc = p?.MovementContext;
                 s.Overridden = mc != null && (mc.OverridenState != null || mc.OverridenControlsState != null);
-                s.Teleporting = Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId)?.IsTeleportStabilizing == true;
+                s.Teleporting = PitFollowers.TeleportStabilizing(bot);
                 s.Command = Core.FollowerEnvironment.GetExternalCommand(bot.ProfileId);
                 if (s.Command > 0 && s.Command <= (int)Core.FollowerCommandType.TakeContainerLoot) s.CommandName = ((Core.FollowerCommandType)s.Command).ToString();
             }
@@ -638,7 +638,7 @@ namespace BotTraversal.CoreV2.Follow
                 Player leader = Comfort.Common.Singleton<GameWorld>.Instance?.MainPlayer;
                 if (bot == null || bot.IsDead) return "notAlive";
                 if (leader == null) return "noLeader";
-                if (Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId)?.IsTeleportStabilizing == true) return "teleportActive";
+                if (PitFollowers.TeleportStabilizing(bot)) return "teleportActive";
                 if (bot.Mover == null) return "noMover";
                 if (AgentHost.HoldsBody(bot)) { AgentHost.EndFor(bot, "livenessTeleport"); return "agentFinishing"; }
                 Vector3 spot;
@@ -653,7 +653,7 @@ namespace BotTraversal.CoreV2.Follow
                 using (TestBotMotionGuard.Issue())
                 {
                     bot.Mover?.Stop();
-                    Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId)?.BeginTeleportGrace(spot);
+                    PitFollowers.BeginTeleportGrace(bot, spot);
                     bot.Mover.Teleport(spot);
                 }
                 LivenessTeleports++;
@@ -677,7 +677,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (now < nextSummaryAt || Runs.Count == 0) return;
             nextSummaryAt = now + 60f;
-            Runtime.WriteDiagnosticsV2Event("v2.pit.summary", null, new
+            V2Log.Event("v2.pit.summary", null, new
             {
                 followers = Runs.Count, mode = FollowerOwnership.RaidMode.ToString(), v2 = FollowerOwnership.V2Count, legacy = FollowerOwnership.LegacyCount,
                 conflicts = FollowerOwnership.Conflicts, switches = FollowerOwnership.Switches, switchesWaiting = FollowerOwnership.SwitchesWaiting, issues = Issues, staging = StagingIssues, chase = ChaseIssues, releases = Releases,

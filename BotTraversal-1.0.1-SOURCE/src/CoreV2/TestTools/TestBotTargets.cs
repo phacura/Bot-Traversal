@@ -7,6 +7,7 @@ using EFT;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.AI;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.TestTools
 {
@@ -263,7 +264,7 @@ namespace BotTraversal.CoreV2.TestTools
             string status = Issue(bot, target, mode, out string pathStatus, out int areas, force);
             var route = new List<int>();
             if (status == null && mode != TestTargetMode.Orbit) RouteLinks(bot, route);
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.target", bot, new
+            V2Log.Event("test.target", bot, new
             {
                 mode = mode.ToString(), ok = status == null, error = status, pathStatus,
                 from = V(bot.Position), to = V(target), force,   // RC170d
@@ -342,7 +343,7 @@ namespace BotTraversal.CoreV2.TestTools
             {
                 // RC168: the RC167b raid only showed "NullReferenceException"; log the stack once per distinct one.
                 string stack = e.ToString();
-                if (stack != lastIssueStack) { lastIssueStack = stack; Core.Logger.Instance?.LogWarning("[BT][TestTools] issue " + mode + " failed: " + stack); }
+                if (stack != lastIssueStack) { lastIssueStack = stack; V2Log.Warning("[BT][TestTools] issue " + mode + " failed: " + stack); }
                 return "issueException:" + e.GetType().Name;
             }
         }
@@ -411,7 +412,7 @@ namespace BotTraversal.CoreV2.TestTools
                         object gap = null;
                         if (NavMesh.SamplePosition(p, out NavMeshHit hit, 3f, NavMesh.AllAreas))
                             gap = new { dy = Math.Round(p.y - hit.position.y, 2), planar = Math.Round(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(hit.position.x, hit.position.z)), 2) };
-                        Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.jump", r.Bot, new
+                        V2Log.Event("test.jump", r.Bot, new
                         {
                             mode = r.Mode.ToString(), from = V(r.LastPos), to = V(p), jump = Math.Round(jump, 2), dy = Math.Round(p.y - r.LastPos.y, 2),
                             dt = Math.Round(now - r.LastAt, 3), at = Math.Round(now - r.Tracker.StartedAt, 1),
@@ -456,7 +457,7 @@ namespace BotTraversal.CoreV2.TestTools
             if (again == null) r.LinkAreas = areas;
             r.Unsticks++; StuckTotal++;
             r.UnstickStage = stage;
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.stuck", r.Bot, new
+            V2Log.Event("test.stuck", r.Bot, new
             {
                 mode = r.Mode.ToString(), stage, stillSeconds = Math.Round(still, 1), at = Math.Round(now - r.Tracker.StartedAt, 1),
                 body = V(p), action = teleported ? "teleport" : "relinkReissue", teleportTo = to.HasValue ? V(to.Value) : null,
@@ -544,7 +545,7 @@ namespace BotTraversal.CoreV2.TestTools
             if (outcome == "arrived") Arrived++; else if (outcome == "timeout") TimedOut++;
             if (r.Mode == TestTargetMode.FollowPlayer) global::BotTraversal.CoreV2.Follow.TrailHost.End(id);   // RC172a
             Vector3 p = global::BotTraversal.CoreV2.Routing.BotMoverAdapter.TryPosition(r.Bot, out Vector3 body) ? body : r.Target;
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.result", r.Bot, new
+            V2Log.Event("test.result", r.Bot, new
             {
                 mode = r.Mode.ToString(), outcome,
                 seconds = Math.Round(now - r.Tracker.StartedAt, 1),
@@ -590,7 +591,7 @@ namespace BotTraversal.CoreV2.TestTools
             };
             Runs[id] = r;
             Started++;
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.target", bot, new
+            V2Log.Event("test.target", bot, new
             {
                 mode = TestTargetMode.FollowPlayer.ToString(), ok = true, from = V(p), to = V(t), straight = Math.Round(Vector3.Distance(p, t), 1),
                 coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), trailNewest = Core.FollowerTraversalTestRuntime.LeaderTrailNewestSequence,

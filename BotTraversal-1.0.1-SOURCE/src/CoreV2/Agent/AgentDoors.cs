@@ -7,6 +7,7 @@ using EFT.Interactive;
 using UnityEngine;
 using BotTraversal.CoreV2.Knowledge;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -443,7 +444,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private void LogDoor(string action, byte state, float distance, float waited, float swing)
         {
-            Runtime.WriteDiagnosticsV2Event("v2.agent.door", Bot, new
+            V2Log.Event("v2.agent.door", Bot, new
             {
                 edgeId = EdgeId, cls = edgeClass.ToString(), action, state = ((EDoorState)state).ToString(),   // RC170d: cls
                 distance = Math.Round(distance, 2), waited = Math.Round(waited, 2),   // RC170e: RC170d had commented these out by mistake

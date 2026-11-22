@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -49,14 +50,14 @@ namespace BotTraversal.CoreV2.Host
                 MethodInfo m = AccessTools.Method(api, ApiMethod, new[] { typeof(BotOwner), typeof(bool), typeof(string) });
                 if (m == null || !m.IsStatic || m.ReturnType != typeof(bool))
                 {
-                    Core.Logger.Instance?.LogWarning("[BT] ORBIT present but " + ApiType + "." + ApiMethod + "(BotOwner, bool, string) not found; Ghost Mode sleep is not blocked for test bots / followers.");
+                    V2Log.Warning("[BT] ORBIT present but " + ApiType + "." + ApiMethod + "(BotOwner, bool, string) not found; Ghost Mode sleep is not blocked for test bots / followers.");
                     return;
                 }
                 setSleepAllowed = m;
                 Present = true;
-                Core.Logger.Instance?.LogInfo("[BT] ORBIT Ghost Mode present: test bots, followers and bots in a traversal are kept awake through " + ApiType + "." + ApiMethod + " (no ORBIT patch).");
+                V2Log.Info("[BT] ORBIT Ghost Mode present: test bots, followers and bots in a traversal are kept awake through " + ApiType + "." + ApiMethod + " (no ORBIT patch).");
             }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT] ORBIT sleep guard unavailable: " + e.Message); }
+            catch (Exception e) { V2Log.Warning("[BT] ORBIT sleep guard unavailable: " + e.Message); }
         }
 
         /// <summary>Called every raid frame (main thread, ORBIT checks it); does its work once a second.</summary>
@@ -109,7 +110,7 @@ namespace BotTraversal.CoreV2.Host
             }
             catch (Exception e)
             {
-                if (Errors++ < 3) Core.Logger.Instance?.LogWarning("[BT] ORBIT SetBotSleepAllowed failed: " + (e.InnerException ?? e).Message);
+                if (Errors++ < 3) V2Log.Warning("[BT] ORBIT SetBotSleepAllowed failed: " + (e.InnerException ?? e).Message);
                 return false;
             }
         }

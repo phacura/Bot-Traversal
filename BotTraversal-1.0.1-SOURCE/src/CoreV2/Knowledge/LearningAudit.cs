@@ -270,8 +270,8 @@ namespace BotTraversal.CoreV2.Knowledge
             catch (Exception ex)
             {
                 finished = true;
-                Core.Logger.LogWarning("[BT] learning audit failed: " + ex.Message);
-                Runtime.WriteDiagnosticsV2Event("learning.audit", null, new { map, error = ex.GetType().Name + ": " + ex.Message });
+                V2Log.Warning("[BT] learning audit failed: " + ex.Message);
+                V2Log.Event("learning.audit", null, new { map, error = ex.GetType().Name + ": " + ex.Message });
             }
         }
 
@@ -316,7 +316,7 @@ namespace BotTraversal.CoreV2.Knowledge
                 });
             }
             KeptCrouchPassages = crouch.Count;
-            Runtime.WriteDiagnosticsV2Event("learning.audit", null, new
+            V2Log.Event("learning.audit", null, new
             {
                 map, audited = Audited, flagged = Flagged, reasons = AuditReasons, walkThroughsSetAside = WalkThroughsSetAside,
                 dropDownsFlagged = DropDownsFlagged, dropDownsHeld = DropDownsHeld, legacyFilesTouched = false, report = Folder + "/" + map + Suffix, records = list,
@@ -373,12 +373,12 @@ namespace BotTraversal.CoreV2.Knowledge
                 // RC173z1 rule 1: in play on the worker (Data/CoreV2 only; Data/Learning is never written)
                 Host.StoreWriter.Write(System.IO.Path.Combine(dir, map + Suffix), sb.ToString(), "report", (ok, error, ms, background) =>
                 {
-                    if (!ok) Core.Logger.LogWarning("[BT] learning audit report not written: " + error);
+                    if (!ok) V2Log.Warning("[BT] learning audit report not written: " + error);
                 });
             }
             catch (Exception ex)
             {
-                Core.Logger.LogWarning("[BT] learning audit report not written: " + ex.Message);
+                V2Log.Warning("[BT] learning audit report not written: " + ex.Message);
             }
         }
 

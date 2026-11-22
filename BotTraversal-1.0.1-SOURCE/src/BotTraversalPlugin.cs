@@ -51,13 +51,14 @@ namespace BotTraversal
         private void Awake()
         {
             Core.Logger.Instance = Logger;
+            global::BotTraversal.CoreV2.Diagnostics.V2Log.Instance = Logger;   // RC177: Core v2's own output, the same source
             try { Startup(); }
             catch (Exception e) { Logger.LogError("[BT] Bot Traversal start-up failed - the mod is not running: " + e); }
         }
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC176a-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC177-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -319,14 +320,14 @@ namespace BotTraversal
                     // Every registered follower receives one update per frame; no PIT bot list is consumed.
                     // RC172b: the legacy update runs for the legacy core's followers only; Core v2's keep the black box.
                     foreach(BotOwner bot in followers)
-                        if(BossPlayers.IsFollower(bot))
+                        if(global::BotTraversal.CoreV2.Host.PitFollowers.LegacyManages(bot))   // RC177: Core v2's follower list
                         {
                             BotOwnerUpdateHub.Invoke(bot);
                             if (LegacyPITCompatibilityEnabled)
                                 LegacyOriginalPITFollowBridge.Tick(bot);
                             FollowerTraversalTestRuntime.TickCapabilityReleasedFollowStuckGuard(bot); // RC163
                         }
-                        else if(BossPlayers.IsPitFollower(bot))
+                        else if(global::BotTraversal.CoreV2.Host.PitFollowers.IsPit(bot))
                             FollowerTraversalTestRuntime.RecordCoreV2FollowerSnapshot(bot);
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Tick(); // RC162
                 }

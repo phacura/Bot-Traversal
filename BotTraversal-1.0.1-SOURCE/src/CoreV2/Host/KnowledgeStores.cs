@@ -55,7 +55,7 @@ namespace BotTraversal.CoreV2.Host
                     StoreWriter.Write(path, json, "raidStart", (ok, err, wms, background) =>
                     {
                         written = ok;
-                        Runtime.WriteDiagnosticsV2Event("v2.templates", null, new { map = mapId, action = ok ? "written" : "writeFailed", error = err, ms = Math.Round(wms, 2), background });
+                        V2Log.Event("v2.templates", null, new { map = mapId, action = ok ? "written" : "writeFailed", error = err, ms = Math.Round(wms, 2), background });
                     });
                 }
             }
@@ -67,7 +67,7 @@ namespace BotTraversal.CoreV2.Host
             ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
             var priors = new Dictionary<string, int[]>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, LegacyPrior> kv in Priors) priors[kv.Key] = new[] { kv.Value.Attempts, kv.Value.Successes };
-            Runtime.WriteDiagnosticsV2Event("v2.templates", null, new
+            V2Log.Event("v2.templates", null, new
             {
                 map = mapId, action = "built", mapTemplates, library = Library.Count, maps, priorsFound, priors, error, ms = Math.Round(ms, 2),
                 learningFilesWritten = false
@@ -131,7 +131,7 @@ namespace BotTraversal.CoreV2.Host
                     if (NavMeshChangePolicy.Reproven(PublishPolicy.Proofs(e), proofsThen, e.Class)) { book.Downgraded.Remove(e.Key); Reproven++; }
                     else { e.ReproofBaseline = proofsThen; StillDowngraded++; }
                 }
-            Runtime.WriteDiagnosticsV2Event("v2.navmesh", null, new
+            V2Log.Event("v2.navmesh", null, new
             {
                 map = mapId, phase = "fingerprint", fingerprint = current.ToString(), last = baseline ? book.Fingerprint.ToString() : null,
                 changed, forced, baseline, downgraded = book.Downgraded.Count, reproven = Reproven, stillDowngraded = StillDowngraded,
@@ -178,7 +178,7 @@ namespace BotTraversal.CoreV2.Host
             if (book == null || finished) return;
             finished = true;
             if (current.Known) book.Fingerprint = current;
-            Runtime.WriteDiagnosticsV2Event("v2.navmesh", null, new
+            V2Log.Event("v2.navmesh", null, new
             {
                 map, phase = "validated", changed, forced, checkedEdges = Checked, kept = Kept, realigned = Realigned, quarantined = Quarantined,
                 invalidEnds = InvalidEnds, newEdges = NewEdges, downgraded = book.Downgraded.Count
@@ -186,7 +186,7 @@ namespace BotTraversal.CoreV2.Host
             if (BotTraversalPlugin.DataRoot == null || string.IsNullOrEmpty(map) || !current.Known) return;
             string m = map;
             StoreWriter.Write(PathFor(m), book.ToJson(CandidateStore.Release), "validated", (ok, err, wms, background) =>
-                Runtime.WriteDiagnosticsV2Event("v2.navmesh", null, new { map = m, phase = ok ? "written" : "writeFailed", error = err, ms = Math.Round(wms, 2), background }));
+                V2Log.Event("v2.navmesh", null, new { map = m, phase = ok ? "written" : "writeFailed", error = err, ms = Math.Round(wms, 2), background }));
         }
 
         /// <summary>After publishing: links whose ends the validator did not find on the NavMesh this raid (must be 0).</summary>
@@ -204,7 +204,7 @@ namespace BotTraversal.CoreV2.Host
                     published++;
                     if (float.IsNaN(e.EntrySnap.X) || float.IsNaN(e.ExitSnap.X)) PublishedWithoutEnds++;
                 }
-            Runtime.WriteDiagnosticsV2Event("v2.navmesh", null, new { map, phase = "published", changed, published, publishedWithoutEnds = PublishedWithoutEnds, confidence = states });
+            V2Log.Event("v2.navmesh", null, new { map, phase = "published", changed, published, publishedWithoutEnds = PublishedWithoutEnds, confidence = states });
             Confidence = states;
         }
 

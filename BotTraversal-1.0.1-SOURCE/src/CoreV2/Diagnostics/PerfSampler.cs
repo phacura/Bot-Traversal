@@ -102,7 +102,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             nextFlushAt = now + FlushSeconds;
             int n = frameMs.Count;
             if (n == 0) return;
-            if (Runtime.DiagnosticsV2WriterActive)
+            if (V2Log.EventsActive)
             {
                 frameMs.Sort();
                 double sum = 0;
@@ -110,7 +110,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 var subs = new Dictionary<string, object>(StringComparer.Ordinal);
                 for (int i = 0; i < Names.Length; i++)
                     subs[Names[i]] = new { avgMs = Math.Round(subSum[i] / n, 4), maxMs = Math.Round(subMax[i], 3) };
-                Runtime.WriteDiagnosticsV2Event("perf.frame", null, new
+                V2Log.Event("perf.frame", null, new
                 {
                     scope = "BotTraversalPlugin.Update",
                     frames = n,
@@ -154,9 +154,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             nextGateFlushAt = now + GateFlushSeconds;
             long calls = NavQueryObserver.Calls, filterCalls = NavQueryObserver.FilterCalls;
             var callers = NavQueryObserver.TakeCallerSamples();
-            if (Runtime.DiagnosticsV2WriterActive)
+            if (V2Log.EventsActive)
             {
-                Runtime.WriteDiagnosticsV2Event("link.gate.stats", null, new
+                V2Log.Event("link.gate.stats", null, new
                 {
                     observerInstalled = NavQueryObserver.Installed,
                     calculatePathCalls = calls - gateCallsAtFlush,
@@ -261,7 +261,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 var rounded = new Dictionary<string, double>(StringComparer.Ordinal);
                 foreach (KeyValuePair<string, double> kv in byName) rounded[kv.Key] = Math.Round(kv.Value, 3);
                 int top = PerfSplitPolicy.Longest(parts);
-                Runtime.WriteDiagnosticsV2Event("perf.raidStart", null, new
+                V2Log.Event("perf.raidStart", null, new
                 {
                     map, totalMs = Math.Round(total, 3), top = top >= 0 ? names[top] : null, topMs = top >= 0 ? Math.Round(parts[top], 3) : 0.0,
                     unmeasuredMs = Math.Round(PerfSplitPolicy.Unmeasured(total, sum), 3), parts = rounded

@@ -11,6 +11,7 @@ using BotTraversal.Core;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -86,7 +87,7 @@ namespace BotTraversal.CoreV2.Host
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.candidates");
                 if (!found && candidates.Items.Count == 0)
                 {
-                    Runtime.WriteDiagnosticsV2Event("link.import", null, new { map = mapId, file = Path.GetFileName(path), found = false });
+                    V2Log.Event("link.import", null, new { map = mapId, file = Path.GetFileName(path), found = false });
                     phase = Phase.Off;
                     return;
                 }
@@ -104,7 +105,7 @@ namespace BotTraversal.CoreV2.Host
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.navmesh");
                 global::BotTraversal.CoreV2.Agent.ObstacleProbe.Warm();   // RC174a: the rescue probe's first use at the raid start
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.rescueWarm");
-                Runtime.WriteDiagnosticsV2Event("link.import", null, new
+                V2Log.Event("link.import", null, new
                 {
                     map = mapId, file = Path.GetFileName(path), found, read = r.Read, imported = r.Imported,
                     candidates = new { merged = CandidateStore.LastMerge.Read, matchedKey = CandidateStore.LastMerge.MatchedKey, matchedPlace = CandidateStore.LastMerge.MatchedPlace, imported = CandidateStore.LastMerge.Imported },   // RC172c
@@ -115,8 +116,8 @@ namespace BotTraversal.CoreV2.Host
             }
             catch (Exception ex)
             {
-                Core.Logger.LogWarning("[BT] Core v2 import failed: " + ex.Message);
-                Runtime.WriteDiagnosticsV2Event("link.import", null, new { map = mapId, error = ex.GetType().Name + ": " + ex.Message });
+                V2Log.Warning("[BT] Core v2 import failed: " + ex.Message);
+                V2Log.Event("link.import", null, new { map = mapId, error = ex.GetType().Name + ": " + ex.Message });
                 phase = Phase.Off;
             }
         }
@@ -187,7 +188,7 @@ namespace BotTraversal.CoreV2.Host
             }
             catch (Exception ex)
             {
-                Core.Logger.LogWarning("[BT] Core v2 tick: " + ex.Message);
+                V2Log.Warning("[BT] Core v2 tick: " + ex.Message);
                 PrivateLinkPublisher.DisableForRaid("exception:" + ex.GetType().Name);
                 phase = Phase.Off;
             }
@@ -213,7 +214,7 @@ namespace BotTraversal.CoreV2.Host
                 string ePath = Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "Learning", mapId + ".skillevidence.json");
                 if (File.Exists(ePath)) { evidence = LegacyLearningImporter.ReadEvidence(File.ReadAllText(ePath)); evidenceFound = true; }
             }
-            catch (Exception ex) { Runtime.WriteDiagnosticsV2Event("link.hygiene", null, new { map = mapId, phase = "evidence", error = ex.GetType().Name + ": " + ex.Message }); }
+            catch (Exception ex) { V2Log.Event("link.hygiene", null, new { map = mapId, phase = "evidence", error = ex.GetType().Name + ": " + ex.Message }); }
             OutcomeLedger ledger = OutcomeLedgerStore.Load(mapId);
             Dictionary<string, V2Outcomes> v2 = ledger.Current(OutcomeLedgerStore.Release);
             hygieneQuarantined = LearningHygiene.Apply(edges, evidence, v2);
@@ -231,7 +232,7 @@ namespace BotTraversal.CoreV2.Host
                     v2 = e.HasV2 ? new[] { e.V2.Attempts, e.V2.Crossed, e.V2.Partial, e.V2.Failed } : null
                 });
             }
-            Runtime.WriteDiagnosticsV2Event("link.hygiene", null, new
+            V2Log.Event("link.hygiene", null, new
             {
                 map = mapId, phase = "import", edges = edges.Count, evidenceFound, evidenceRecords = evidence?.Count ?? 0,
                 ledgerEntries = ledger.Entries.Count, ledgerCurrent = v2.Count, release = OutcomeLedgerStore.Release,
@@ -246,7 +247,7 @@ namespace BotTraversal.CoreV2.Host
             var list = new List<object>();
             foreach (TraversalEdge e in edges)
                 if (e.DuplicateOf >= 0) list.Add(new { id = e.Id, kind = e.Kind.ToString(), of = e.DuplicateOf, detail = e.ReasonDetail });
-            Runtime.WriteDiagnosticsV2Event("link.hygiene", null, new { map, phase = "dedupe", duplicates = hygieneDuplicates, records = list });
+            V2Log.Event("link.hygiene", null, new { map, phase = "dedupe", duplicates = hygieneDuplicates, records = list });
         }
 
         private static string Short(string key) => key == null ? null : key.Length <= 8 ? key : key.Substring(0, 8);
@@ -270,7 +271,7 @@ namespace BotTraversal.CoreV2.Host
             LegChainRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
             List<TraversalEdge> chains;
             try { chains = LegChainPolicy.Build(edges, EntryOnNavMesh, ExitOnNavMesh, out LegChainRefusals); }   // RC175b: legs by their ends
-            catch (Exception ex) { Core.Logger.LogWarning("[BT] leg chains: " + ex.Message); return; }
+            catch (Exception ex) { V2Log.Warning("[BT] leg chains: " + ex.Message); return; }
             var list = new List<object>(chains.Count);
             foreach (TraversalEdge c in chains)
             {
@@ -302,7 +303,7 @@ namespace BotTraversal.CoreV2.Host
                 foreach (TraversalEdge leg in c.Legs) ids.Add(leg.Id);
                 list.Add(new { id = c.Id, chain = c.Chain, legs = ids, proofs = PublishPolicy.Proofs(c), reason = c.Reason, detail = c.ReasonDetail });
             }
-            Runtime.WriteDiagnosticsV2Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list });
+            V2Log.Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list });
         }
 
         /// <summary>The record's exit stands on the NavMesh (the validator's own end test).</summary>
@@ -335,7 +336,7 @@ namespace BotTraversal.CoreV2.Host
                 reasons.TryGetValue(e.Reason, out int n);
                 reasons[e.Reason] = n + 1;
             }
-            Runtime.WriteDiagnosticsV2Event("link.validate", null, new { map, edges = edges.Count, byKind });
+            V2Log.Event("link.validate", null, new { map, edges = edges.Count, byKind });
         }
 
         /// <summary>RC169d: every imported edge with its result, so a raid log can say why a link was not used.</summary>
@@ -359,7 +360,7 @@ namespace BotTraversal.CoreV2.Host
                     baseline = float.IsInfinity(e.BaselinePathLength) ? (double?)null : Math.Round(e.BaselinePathLength, 1)
                 });
             }
-            Runtime.WriteDiagnosticsV2Event("link.edges", null, new { map, count = edges.Count, edges = list });
+            V2Log.Event("link.edges", null, new { map, count = edges.Count, edges = list });
         }
 
         /// <summary>RC169d: the imported edges with their validation result (for the F12 link hint).</summary>
@@ -400,16 +401,10 @@ namespace BotTraversal.CoreV2.Host
                     failures[e.Reason] = f + 1;
                 }
             }
-            Runtime.WriteDiagnosticsV2Event("link.publish", null, new
+            V2Log.Event("link.publish", null, new
             {
                 map, published = PrivateLinkPublisher.Count, byClass, failures,
                 sameWay = PrivateLinkPublisher.SameWaySkipped,   // RC176: left out, another published link is the same way
-                // RC176a: the agent types the loaded NavMesh knows and the ones the links were published with
-                agentTypes = new
-                {
-                    settings = LinkAgentTypes.Settings, ofAgents = LinkAgentTypes.OfAgents, agentComponents = LinkAgentTypes.AgentComponents,
-                    published = LinkAgentTypes.PublishedByTypeCopy(), retries = LinkAgentTypes.Retries, noSurface = LinkAgentTypes.NoSurface
-                },
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump, crouch = LinkRules.AreaCrouch },
                 crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone },   // RC171h
                 gateMask = NavQueryObserver.BtAreaMask,
@@ -420,7 +415,7 @@ namespace BotTraversal.CoreV2.Host
             });
             ReportEdges();   // RC169d
             NavMeshWatch.Published(edges);   // RC174: no link with an end off the NavMesh; the confidence states
-            Core.Logger.LogInfo("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
+            V2Log.Info("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
                 (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)"
                  : CoreSelector.Scope == CoreScope.AllNonPit ? " (visible to Core v2 PIT followers, F12 test bots and the general bots' own routes)"   // RC173b
                  : " (visible to Core v2 PIT followers and F12 test bots only)"));
@@ -449,7 +444,7 @@ namespace BotTraversal.CoreV2.Host
             if (!agentsReported || stripped > 0)
             {
                 agentsReported = true;
-                Runtime.WriteDiagnosticsV2Event("navmesh.agents", null, new { count = agents.Length, strippedBtAreas = stripped, names,
+                V2Log.Event("navmesh.agents", null, new { count = agents.Length, strippedBtAreas = stripped, names,
                     agentPrefixes = NavQueryObserver.AgentPrefixesInstalled });
             }
         }
@@ -478,7 +473,7 @@ namespace BotTraversal.CoreV2.Host
             }
             catch (Exception ex)
             {
-                Core.Logger.LogWarning("[BT] Core v2 leak patch not installed: " + ex.Message);
+                V2Log.Warning("[BT] Core v2 leak patch not installed: " + ex.Message);
             }
         }
 
@@ -515,7 +510,7 @@ namespace BotTraversal.CoreV2.Host
                 Player p = players[i];
                 BotOwner bot = p?.AIData?.BotOwner;
                 if (bot == null || bot.IsDead) continue;
-                if (BossPlayers.IsFollower(bot)) continue; // the legacy core executes its followers' traversals (RC172b: Core v2's are checked)
+                if (PitFollowers.LegacyManages(bot)) continue; // the legacy core executes its followers' traversals (RC172b: Core v2's are checked)
                 Vector3 pos = p.Position;
                 if (!float.IsPositiveInfinity(range) && (pos - origin).sqrMagnitude > range * range) continue;   // RC173e (was PhysicalRangeMetres)
                 int key = p.Id;
@@ -567,11 +562,11 @@ namespace BotTraversal.CoreV2.Host
             // run ends (its agent finishes a corridor first), the links stay on for the next target. Every other bot,
             // or a test bot past the limit, still revokes every link for the raid.
             bool testRun = bot != null && global::BotTraversal.CoreV2.TestTools.TestBotRoster.IsTest(bot) &&
-                           !BossPlayers.IsFollower(bot) && TestRunLeaks < TestRunLeakLimit;
+                           !PitFollowers.LegacyManages(bot) && TestRunLeaks < TestRunLeakLimit;
             bool v2Follower = !testRun && bot != null && FollowerOwnership.IsV2(bot) &&
                               global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tracks(bot);   // RC172b2; RC172b3: no limit (FollowerLeakLimit is only reported)
             // RC172b3: a legacy-core PIT follower (EveryOther) never turns the raid's links off either: logged, its agent ends
-            bool pitFollower = !testRun && !v2Follower && bot != null && BossPlayers.IsPitFollower(bot);
+            bool pitFollower = !testRun && !v2Follower && bot != null && PitFollowers.IsPit(bot);
             // RC173: a general bot's leak is bound to that bot (its links cool for a minute); the raid's links stay on
             bool general = !testRun && !v2Follower && !pitFollower && bot != null && GeneralBots.Tracks(bot);
             object context = general ? global::BotTraversal.CoreV2.Agent.AgentHost.LeakContext(bot, edgeId, UnityEngine.Time.time) : null;   // RC173v rule 4: before the agent ends
@@ -599,10 +594,10 @@ namespace BotTraversal.CoreV2.Host
             }
             else global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168
             PrivateLinkPublisher.TryGetEdge(edgeId, out var e);
-            Runtime.WriteDiagnosticsV2Event("link.leak", bot, new
+            V2Log.Event("link.leak", bot, new
             {
                 source, edgeId, kind = e?.Kind.ToString(), role = bot?.Profile?.Info?.Settings?.Role.ToString(),
-                isFollower = bot != null && BossPlayers.IsPitFollower(bot), coreV2Follower = bot != null && FollowerOwnership.IsV2(bot), detail,
+                isFollower = bot != null && PitFollowers.IsPit(bot), coreV2Follower = bot != null && FollowerOwnership.IsV2(bot), detail,
                 action = testRun ? "endTestRun" : v2Follower ? "rescueAndContinue" : pitFollower ? "followerLogged" : general ? "generalBotCooled" : "disableAllLinksForRaid",   /* RC173 generalBotCooled */   // RC172b3: was endFollowerRoute testRunLeaks = TestRunLeaks, testRunLeakLimit = TestRunLeakLimit,
                 followerLeaks = FollowerLeaks, followerLeakLimit = FollowerLeakLimit,   // RC172b2
                 context   // RC173v rule 4
@@ -649,7 +644,7 @@ namespace BotTraversal.CoreV2.Host
                 var used = new List<object>();
                 foreach (int id in Scratch)
                     if (PrivateLinkPublisher.TryGetEdge(id, out var e)) used.Add(new { id, kind = e.Kind.ToString() });
-                Runtime.WriteDiagnosticsV2Event("link.shadow", bot, new
+                V2Log.Event("link.shadow", bot, new
                 {
                     baseline = baseComplete ? "complete" : ShadowBase.status.ToString(),
                     baselineLength = baseComplete ? Math.Round(baseLen, 1) : -1,
@@ -664,7 +659,7 @@ namespace BotTraversal.CoreV2.Host
         private static void ShadowSummary()
         {
             if (shadowSamples == 0) return;
-            Runtime.WriteDiagnosticsV2Event("link.shadow.summary", null, new
+            V2Log.Event("link.shadow.summary", null, new
             {
                 samples = shadowSamples,
                 baselineIncomplete = shadowBaseIncomplete,

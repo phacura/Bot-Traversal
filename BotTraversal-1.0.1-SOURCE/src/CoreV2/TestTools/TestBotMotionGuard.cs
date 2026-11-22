@@ -5,6 +5,7 @@ using EFT;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.AI;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.TestTools
 {
@@ -47,9 +48,9 @@ namespace BotTraversal.CoreV2.TestTools
 
         private static void Patch(Harmony harmony, MethodBase target, string prefix)
         {
-            if (target == null) { Core.Logger.Instance?.LogWarning("[BT][TestTools] motion guard target missing for " + prefix); return; }
+            if (target == null) { V2Log.Warning("[BT][TestTools] motion guard target missing for " + prefix); return; }
             try { harmony.Patch(target, prefix: new HarmonyMethod(typeof(TestBotMotionGuard), prefix) { priority = Priority.First }); }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] motion guard patch failed for " + prefix + ": " + e.Message); }
+            catch (Exception e) { V2Log.Warning("[BT][TestTools] motion guard patch failed for " + prefix + ": " + e.Message); }
         }
 
         /// <summary>A foreign write to this bot is dropped.</summary>

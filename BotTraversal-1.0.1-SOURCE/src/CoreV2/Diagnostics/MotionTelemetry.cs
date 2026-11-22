@@ -7,6 +7,7 @@ using BotTraversal.Core;
 using EFT;
 using UnityEngine;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Diagnostics
 {
@@ -192,7 +193,7 @@ namespace BotTraversal.CoreV2.Diagnostics
         private static float leaderSpeed;
         private static int stallEpisodeSerial;
 
-        private static bool WriterActive => Runtime.DiagnosticsV2WriterActive;
+        private static bool WriterActive => V2Log.EventsActive;
 
         // ------------------------------------------------------------------ hooks
 
@@ -327,7 +328,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 {
                     var stages = new Dictionary<string, double>(StringComparer.Ordinal);
                     foreach (var kv in record.StageSeconds) stages[kv.Key] = Round(kv.Value, 2);
-                    Runtime.WriteDiagnosticsV2Event("traversal.timeline", bot, new
+                    V2Log.Event("traversal.timeline", bot, new
                     {
                         attemptId,
                         edgeId,
@@ -424,7 +425,7 @@ namespace BotTraversal.CoreV2.Diagnostics
         {
             string key = where + ":" + ex.GetType().Name;
             if (!Warned.Add(key)) return;
-            Core.Logger.LogWarning("[RC159 telemetry] " + where + " failed (reported once): " + ex);
+            V2Log.Warning("[RC159 telemetry] " + where + " failed (reported once): " + ex);
         }
 
         internal static void FlushAll(string reason)
@@ -533,8 +534,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             bool command = false;
             try
             {
-                var follower = BossPlayers.GetFollowerByProfileId(track.ProfileId);
-                command = follower != null && follower.TryPeekActiveCommand(out var cmd, out _, out _) && cmd != FollowerCommandType.None;
+                command = PitFollowers.HasCommand(track.ProfileId);
             }
             catch
             {
@@ -584,7 +584,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             {
                 track.NextTraceAt = now + 1f;
                 if (WriterActive)
-                    Runtime.WriteDiagnosticsV2Event("motion.trace", bot, new { samples = Columns(track, now - 1f, now, now) });
+                    V2Log.Event("motion.trace", bot, new { samples = Columns(track, now - 1f, now, now) });
             }
         }
 
@@ -637,7 +637,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             track.PendingHandoff = null;
             h.SpeedAfter = AverageSpeed(track, h.At, h.At + HandoffMeasureWindow);
             if (!WriterActive) return;
-            Runtime.WriteDiagnosticsV2Event("motion.handoff", track.Bot, new
+            V2Log.Event("motion.handoff", track.Bot, new
             {
                 from = h.From,
                 to = h.To,
@@ -707,7 +707,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             track.StuckEpisode = false;
             track.MovingSince = -1f;
             if (!WriterActive) return;
-            Runtime.WriteDiagnosticsV2Event("motion.stallEnd", track.Bot, new
+            V2Log.Event("motion.stallEnd", track.Bot, new
             {
                 episodeId = track.StuckEpisodeId,
                 durationSeconds = Round(now - track.StuckEpisodeStart, 2),
@@ -740,7 +740,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 if (now < dump.DetectAt + StallPostWindow) continue;
                 track.Dumps.RemoveAt(k);
                 if (!WriterActive) continue;
-                Runtime.WriteDiagnosticsV2Event("motion.stall", track.Bot, new
+                V2Log.Event("motion.stall", track.Bot, new
                 {
                     kind = dump.Kind,
                     episodeId = dump.EpisodeId,
@@ -774,7 +774,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             RejoinWatch w = track.Rejoin;
             track.Rejoin = null;
             if (w == null || !WriterActive) return;
-            Runtime.WriteDiagnosticsV2Event("traversal.rejoin", track.Bot, new
+            V2Log.Event("traversal.rejoin", track.Bot, new
             {
                 attemptId = w.AttemptId,
                 edgeId = w.EdgeId,
@@ -813,7 +813,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             Increment(track.ZeroSummaryCount, key);
             if (track.StuckEpisode) Increment(track.EpisodeZeroWriters, key, duration);
             if (duration < ZeroStreakMinEmitSeconds || !WriterActive) return;
-            Runtime.WriteDiagnosticsV2Event("motion.zeroInput", track.Bot, new
+            V2Log.Event("motion.zeroInput", track.Bot, new
             {
                 site = track.ZeroSite,
                 partnerSite = track.ZeroSiteAlt,
@@ -844,7 +844,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                     track.ZeroSummaryCount.TryGetValue(ordered[i].Key, out int count);
                     entries.Add(new { writer = ordered[i].Key, seconds = Round(ordered[i].Value, 2), streaks = count });
                 }
-                Runtime.WriteDiagnosticsV2Event("motion.zeroInputSummary", track.Bot, new
+                V2Log.Event("motion.zeroInputSummary", track.Bot, new
                 {
                     windowSeconds = window,
                     entries

@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.AI;
 using BotTraversal.CoreV2.Follow;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Arbitration
 {
@@ -62,7 +63,7 @@ namespace BotTraversal.CoreV2.Arbitration
                 if (now < track.NextSampleAt) continue;
                 track.NextSampleAt = now + SampleInterval;
                 try { TickBot(bot, leader, track, now); }
-                catch (Exception ex) { Core.Logger.LogWarning("[BT] liveness watchdog: " + ex.Message); }
+                catch (Exception ex) { V2Log.Warning("[BT] liveness watchdog: " + ex.Message); }
             }
         }
 
@@ -105,7 +106,7 @@ namespace BotTraversal.CoreV2.Arbitration
 
             if (stageBefore > 0 && track.State.Stage == 0 && !track.State.EpisodeOpen)
             {
-                Runtime.WriteDiagnosticsV2Event("v2.watchdog.cleared", bot, new
+                V2Log.Event("v2.watchdog.cleared", bot, new
                 {
                     episodeSeconds = track.EpisodeStartedAt < 0f ? 0f : now - track.EpisodeStartedAt,
                     stageReached = stageBefore,
@@ -134,7 +135,7 @@ namespace BotTraversal.CoreV2.Arbitration
                 TotalFinals++;
                 action = v2 ? PitTrailDriver.LivenessTeleport(bot, step.Reason) : Runtime.LivenessTeleport(bot, step.Reason);
             }
-            Runtime.WriteDiagnosticsV2Event("v2.watchdog", bot, new
+            V2Log.Event("v2.watchdog", bot, new
             {
                 stage = step.Fire,
                 verdict = verdict.ToString(),

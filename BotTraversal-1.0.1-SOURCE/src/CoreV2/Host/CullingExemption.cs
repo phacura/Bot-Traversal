@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -54,9 +55,9 @@ namespace BotTraversal.CoreV2.Host
                 PatchedMethods += Patch(plugin, CulledTarget, nameof(CulledPostfix));
                 PatchedMethods += Patch(plugin, VisibleTarget, nameof(VisiblePostfix));
                 Installed = PatchedMethods > 0;
-                Core.Logger.Instance?.LogInfo("[BT] Adaptive Bot Culling present: test bots, bots in a traversal and the player's followers (RC173h) exempt from AI / look / animator culling (" + PatchedMethods + " method(s)); renderer culling left native.");
+                V2Log.Info("[BT] Adaptive Bot Culling present: test bots, bots in a traversal and the player's followers (RC173h) exempt from AI / look / animator culling (" + PatchedMethods + " method(s)); renderer culling left native.");
             }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT] Adaptive Bot Culling exemption failed: " + e.Message); }
+            catch (Exception e) { V2Log.Warning("[BT] Adaptive Bot Culling exemption failed: " + e.Message); }
         }
 
         private static int Patch(Type plugin, string name, string postfix)
@@ -64,7 +65,7 @@ namespace BotTraversal.CoreV2.Host
             MethodInfo target = AccessTools.Method(plugin, name);
             if (target == null || target.ReturnType != typeof(bool) || target.GetParameters().Length != 1)
             {
-                Core.Logger.Instance?.LogWarning("[BT] Adaptive Bot Culling: " + name + "(Player) not found; that part of the exemption is off.");
+                V2Log.Warning("[BT] Adaptive Bot Culling: " + name + "(Player) not found; that part of the exemption is off.");
                 return 0;
             }
             harmony.Patch(target, postfix: new HarmonyMethod(typeof(CullingExemption), postfix) { priority = Priority.Last });
@@ -85,7 +86,7 @@ namespace BotTraversal.CoreV2.Host
             bool test = TestTools.TestBotRoster.Any && TestTools.TestBotRoster.IsTest(player.ProfileId);
             bool agent = bot != null && Agent.AgentHost.HoldsBody(bot);
             // RC173h: the player's own followers too (they run behind the camera, where ABC stopped their brain and mover)
-            return CullingPolicy.Exempt(test, agent) ?? CullingPolicy.Follower(bot != null && Core.BossPlayers.IsPitFollower(bot));
+            return CullingPolicy.Exempt(test, agent) ?? CullingPolicy.Follower(bot != null && PitFollowers.IsPit(bot));
         }
 
         private static void SuppressPostfix(object __0, ref bool __result)

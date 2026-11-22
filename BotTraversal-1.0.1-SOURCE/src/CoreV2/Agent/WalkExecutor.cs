@@ -149,7 +149,7 @@ namespace BotTraversal.CoreV2.Agent
                     Vector3 planar = new Vector3(dir.x, 0f, dir.z);
                     if (planar.sqrMagnitude < 1e-6f) continue;
                     planar.Normalize();
-                    if (!Core.FollowerCapabilityIngressMotionPolicy.WallBlocks(true, hit.normal.y, -Vector3.Dot(planar, hit.normal), hit.distance)) continue;
+                    if (!WalkPolicy.WallBlocks(true, hit.normal.y, -Vector3.Dot(planar, hit.normal), hit.distance)) continue;
                     LaneBlockedSegment = i; LaneBlockedAt = hit.distance;
                     LaneBlocker = hit.collider != null ? hit.collider.name : null;
                     return;
@@ -285,14 +285,14 @@ namespace BotTraversal.CoreV2.Agent
             Capsule(pos, out Vector3 bottom, out Vector3 top, out float radius);
             if (!Sweep(player, bottom, top, radius, dir, distance, out RaycastHit hit)) return dir;
             float facing = Vector3.Dot(dir, hit.normal);
-            bool blocked = Core.FollowerCapabilityIngressMotionPolicy.WallBlocks(true, hit.normal.y, -facing, hit.distance);
+            bool blocked = WalkPolicy.WallBlocks(true, hit.normal.y, -facing, hit.distance);
             if (blocked && TraversalRecoveryPolicy.IsInitialOverlap(hit.distance, facing))
             {
                 float narrow = Mathf.Max(0.18f, radius * 0.7f);
                 bool narrowHit = Sweep(player, bottom, top, narrow, dir, distance, out RaycastHit n);
                 bool narrowOverlap = narrowHit && TraversalRecoveryPolicy.IsInitialOverlap(n.distance, Vector3.Dot(dir, n.normal));
                 bool narrowBlocked = narrowHit && !narrowOverlap &&
-                    Core.FollowerCapabilityIngressMotionPolicy.WallBlocks(true, n.normal.y, -Vector3.Dot(dir, n.normal), n.distance);
+                    WalkPolicy.WallBlocks(true, n.normal.y, -Vector3.Dot(dir, n.normal), n.distance);
                 OverlapsIgnored++;
                 if (narrowOverlap || !narrowBlocked) return dir;
                 hit = n;
@@ -308,7 +308,7 @@ namespace BotTraversal.CoreV2.Agent
                 var slide = new Vector3(sx, 0f, sz);
                 float budget = TraversalRecoveryPolicy.SlideBudget(distance, tangent);
                 bool slideHit = Sweep(player, bottom, top, Mathf.Max(0.18f, radius * 0.7f), slide, budget, out RaycastHit s);
-                bool slideBlocked = slideHit && Core.FollowerCapabilityIngressMotionPolicy.WallBlocks(true, s.normal.y, -Vector3.Dot(slide, s.normal), s.distance);
+                bool slideBlocked = slideHit && WalkPolicy.WallBlocks(true, s.normal.y, -Vector3.Dot(slide, s.normal), s.distance);
                 float slideAvailable = slideBlocked ? Mathf.Max(0f, s.distance - 0.03f) : budget;
                 if (slideAvailable > TraversalRecoveryPolicy.MinUsefulSlideMeters)
                 {

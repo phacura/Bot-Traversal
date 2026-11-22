@@ -11,6 +11,7 @@ using BotTraversal.CoreV2.Host;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Topology;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.Api
 {
@@ -124,7 +125,7 @@ namespace BotTraversal.Api
             Registrations.Add(r);
             Registered++;
             ClearDriverCache();
-            Core.Logger.Instance?.LogInfo("[BT][API] mover registered: " + r.Id + (r.Simple ? " (simple)" : " (full)"));
+            V2Log.Info("[BT][API] mover registered: " + r.Id + (r.Simple ? " (simple)" : " (full)"));
             return r;
         }
 
@@ -143,8 +144,8 @@ namespace BotTraversal.Api
             Note(r, ex, where);
             if (r.Mover != null && r.PathChangedHandler != null) { try { r.Mover.PathChanged -= r.PathChangedHandler; } catch { } }
             ClearDriverCache();
-            Core.Logger.Instance?.LogWarning("[BT][API] mover " + r.Id + " disabled: " + r.Fault);
-            try { Runtime.WriteDiagnosticsV2Event("v2.api.moverDisabled", null, new { id = r.Id, simple = r.Simple, fault = r.Fault }); } catch { }
+            V2Log.Warning("[BT][API] mover " + r.Id + " disabled: " + r.Fault);
+            try { V2Log.Event("v2.api.moverDisabled", null, new { id = r.Id, simple = r.Simple, fault = r.Fault }); } catch { }
         }
 
         private static void Note(Registration r, Exception ex, string where)
@@ -372,7 +373,7 @@ namespace BotTraversal.Api
                     try { if (r.Simple) r.SuspendFn(bot); else r.Mover.Suspend(bot); }
                     catch (Exception ex) { Disable(r, ex, "Suspend"); Forget(s); return; }
                     Guard(bot, r);   // RC173u rule 1: its own Player.Move writes are refused until Bot Traversal lets go
-                    Runtime.WriteDiagnosticsV2Event("v2.api.moverSuspend", bot, new { id = r.Id, simple = r.Simple });
+                    V2Log.Event("v2.api.moverSuspend", bot, new { id = r.Id, simple = r.Simple });
                     return;
                 case ApiPolicy.MoverSync.Resume:
                     Resume(bot, r, s, s.ResumeToDestination || !s.ResumePending);
@@ -430,7 +431,7 @@ namespace BotTraversal.Api
             {
                 MoveDisables++;
                 Disable(g.Mover, new InvalidOperationException("Player.Move written " + g.Violations + " times while suspended"), "movedWhileSuspended");
-                try { Runtime.WriteDiagnosticsV2Event("v2.api.moverWrites", g.Bot, new { id = g.Mover.Id, refused = g.Mover.WritesRefused, violations = g.Violations }); } catch { }
+                try { V2Log.Event("v2.api.moverWrites", g.Bot, new { id = g.Mover.Id, refused = g.Mover.WritesRefused, violations = g.Violations }); } catch { }
             }
             return false;
         }
@@ -492,7 +493,7 @@ namespace BotTraversal.Api
                 }
             }
             catch (Exception ex) { Disable(r, ex, "Resume"); return; }
-            Runtime.WriteDiagnosticsV2Event("v2.api.moverResume", bot, new { id = r.Id, simple = r.Simple, how, corner = s.ResumeCorner });
+            V2Log.Event("v2.api.moverResume", bot, new { id = r.Id, simple = r.Simple, how, corner = s.ResumeCorner });
         }
 
         // ---------------- a full mover's own queries ----------------

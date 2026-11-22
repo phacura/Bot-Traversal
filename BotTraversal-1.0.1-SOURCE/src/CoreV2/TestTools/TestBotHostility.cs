@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT;
 using HarmonyLib;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.TestTools
 {
@@ -47,7 +48,7 @@ namespace BotTraversal.CoreV2.TestTools
             MethodBase makeEnemy = AccessTools.Method("pitTeam.Utils.Enemy:MakeEnemy", new[] { typeof(BotOwner), typeof(Player), typeof(EBotEnemyCause), typeof(bool) });
             if (makeEnemy != null) PitGuardInstalled = Patch(harmony, makeEnemy, nameof(PitMakeEnemyPrefix));
             lateHarmony = harmony;
-            Core.Logger.Instance?.LogInfo("[BT][TestTools] test bot hostility guards: memory=" + MemoryGuardInstalled + " pitMakeEnemy=" + PitGuardInstalled + " (PIT " + (makeEnemy != null ? "present" : "absent") + ")");
+            V2Log.Info("[BT][TestTools] test bot hostility guards: memory=" + MemoryGuardInstalled + " pitMakeEnemy=" + PitGuardInstalled + " (PIT " + (makeEnemy != null ? "present" : "absent") + ")");
             TestBotMotionGuard.Install(harmony);
             global::BotTraversal.CoreV2.Follow.PitOwnPathScope.Install(harmony);   // RC172b2: a follower's own moves in a fight may use the links
         }
@@ -80,9 +81,9 @@ namespace BotTraversal.CoreV2.TestTools
                     harmony.Patch(excluded, postfix: new HarmonyMethod(typeof(TestBotHostility), nameof(OrbitExcludedPostfix)));
                     OrbitExclusionInstalled = true;
                 }
-                catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] ORBIT exclusion patch failed: " + e.Message); }
+                catch (Exception e) { V2Log.Warning("[BT][TestTools] ORBIT exclusion patch failed: " + e.Message); }
             }
-            Core.Logger.Instance?.LogInfo("[BT][TestTools] late guards: abpsDespawn=" + AbpsDespawnGuardInstalled + " (ABPS " + (despawn != null ? "present" : "absent") +
+            V2Log.Info("[BT][TestTools] late guards: abpsDespawn=" + AbpsDespawnGuardInstalled + " (ABPS " + (despawn != null ? "present" : "absent") +
                                           ") orbitExclusion=" + OrbitExclusionInstalled + " (ORBIT " + (orbitLayer != null ? "present" : "absent") + ")");
         }
 
@@ -94,13 +95,13 @@ namespace BotTraversal.CoreV2.TestTools
 
         private static bool Patch(Harmony harmony, MethodBase target, string prefixName)
         {
-            if (target == null) { Core.Logger.Instance?.LogWarning("[BT][TestTools] patch target missing for " + prefixName); return false; }
+            if (target == null) { V2Log.Warning("[BT][TestTools] patch target missing for " + prefixName); return false; }
             try
             {
                 harmony.Patch(target, prefix: new HarmonyMethod(typeof(TestBotHostility), prefixName) { priority = Priority.First });
                 return true;
             }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][TestTools] patch failed for " + prefixName + ": " + e.Message); return false; }
+            catch (Exception e) { V2Log.Warning("[BT][TestTools] patch failed for " + prefixName + ": " + e.Message); return false; }
         }
 
         /// <summary>
@@ -246,7 +247,7 @@ namespace BotTraversal.CoreV2.TestTools
             {
                 if (sweepErrorLogged) return;
                 sweepErrorLogged = true;
-                Core.Logger.Instance?.LogWarning("[BT][TestTools] hostility sweep: " + e);
+                V2Log.Warning("[BT][TestTools] hostility sweep: " + e);
             }
         }
 
@@ -257,7 +258,7 @@ namespace BotTraversal.CoreV2.TestTools
             if (g == 0 && m == 0 && a == 0 && k == 0) return;
             nextReport = now + ReportInterval;
             reportedGroup = GroupPurges; reportedMemory = MemoryPurges; reportedMemAdd = MemoryAddsBlocked; reportedPit = PitMakeEnemyBlocked;
-            Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.hostility", null, new
+            V2Log.Event("test.hostility", null, new
             {
                 groupPurged = g, memoryPurged = m, memoryAddBlocked = a, pitMakeEnemyBlocked = k,
                 totals = new { groupPurged = GroupPurges, memoryPurged = MemoryPurges, memoryAddBlocked = MemoryAddsBlocked, pitMakeEnemyBlocked = PitMakeEnemyBlocked, groupChecksOverridden = Overrides },

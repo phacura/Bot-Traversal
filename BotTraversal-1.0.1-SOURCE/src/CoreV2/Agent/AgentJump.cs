@@ -5,6 +5,7 @@ using UnityEngine;
 using BotTraversal.CoreV2.Crowd;
 using BotTraversal.CoreV2.Knowledge;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -38,7 +39,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!SwitchToAlternate(alt, "outOfRange:" + why, now)) return false;
             jumpHasStandIn = false;
             AgentHost.JumpStandInsFirst++;
-            Runtime.WriteDiagnosticsV2Event("v2.agent.jumpStandIn", Bot, new
+            V2Log.Event("v2.agent.jumpStandIn", Bot, new
             {
                 from, to = alt.Id, kind = alt.Kind.ToString(), why, forward = Math.Round(forward, 2), lateral = Math.Round(lateral, 2),
                 speedAlong = Math.Round(along, 2), body = Body()
@@ -64,7 +65,7 @@ namespace BotTraversal.CoreV2.Agent
                 jump.Takeoff(called, refused, now);
                 if (called) AgentHost.JumpTakeoffs++;
                 if (called && jump.RunTakeoff) AgentHost.JumpRunTakeoffs++;   // RC173s rule 2
-                Runtime.WriteDiagnosticsV2Event("v2.agent.jump", Bot, new
+                V2Log.Event("v2.agent.jump", Bot, new
                 {
                     edgeId = EdgeId, kind = edge?.Kind.ToString(), ok = called, refused,
                     gait = jump.Sprint ? "Sprint" : "Run", takeoff = TakeoffSample(), corrections = jump.Corrections, blocks = jump.Blocks,

@@ -6,6 +6,7 @@ using HarmonyLib;
 using UnityEngine;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Follow
 {
@@ -26,7 +27,7 @@ namespace BotTraversal.CoreV2.Follow
             if (Installed || harmony == null) return;
             MethodBase target = AccessTools.Method(typeof(BotOwner), "GoToPoint",
                 new[] { typeof(Vector3), typeof(bool), typeof(float), typeof(bool), typeof(bool), typeof(bool), typeof(bool), typeof(bool) });
-            if (target == null) { Core.Logger.Instance?.LogWarning("[BT][CoreV2] own-path scope: GoToPoint not found"); return; }
+            if (target == null) { V2Log.Warning("[BT][CoreV2] own-path scope: GoToPoint not found"); return; }
             try
             {
                 harmony.Patch(target,
@@ -34,7 +35,7 @@ namespace BotTraversal.CoreV2.Follow
                     finalizer: new HarmonyMethod(typeof(PitOwnPathScope), nameof(Finalizer)));
                 Installed = true;
             }
-            catch (Exception e) { Core.Logger.Instance?.LogWarning("[BT][CoreV2] own-path scope patch failed: " + e.Message); }
+            catch (Exception e) { V2Log.Warning("[BT][CoreV2] own-path scope patch failed: " + e.Message); }
         }
 
         private static void Prefix(BotOwner __instance, out bool __state)
