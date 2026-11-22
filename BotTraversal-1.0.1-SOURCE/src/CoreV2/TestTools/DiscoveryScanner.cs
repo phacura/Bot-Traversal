@@ -47,6 +47,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal static readonly List<TraversalEdge> KnownShown = new List<TraversalEdge>();   // RC175e: known links that held a probe back
         private static readonly HashSet<int> KnownShownIds = new HashSet<int>();
         internal static int ClimbsOver;   // RC175e: finds that climb over and down (Generalizer.ClimbsOver)
+        internal static int StrongerTemplates;   // RC175f: plans kept by a strong template other than the highest-score one
 
         internal static readonly List<DiscoveryHypothesis> Hypotheses = new List<DiscoveryHypothesis>();
         private static readonly HashSet<long> Cells = new HashSet<long>();
@@ -72,6 +73,7 @@ namespace BotTraversal.CoreV2.TestTools
             FollowUps.Clear(); FollowUpProbes = FollowUpFinds = FollowUpDropped = 0;   // RC175c
             Squared = OffCentre = traces = 0; lastWhy = null; PlanTraced.Clear();   // RC175d
             KnownShown.Clear(); KnownShownIds.Clear(); ClimbsOver = 0;   // RC175e
+            StrongerTemplates = 0;   // RC175f
         }
 
         internal static object Summary() => new
@@ -81,6 +83,7 @@ namespace BotTraversal.CoreV2.TestTools
             followUps = new { probes = FollowUpProbes, finds = FollowUpFinds, dropped = FollowUpDropped, queued = FollowUps.Count },   // RC175c
             squared = Squared, offCentre = OffCentre, traces,   // RC175d
             knownShown = KnownShown.Count, climbsOver = ClimbsOver, landingsFurther = ObstacleProbe.LandingsFurther,   // RC175e
+            strongerTemplates = StrongerTemplates,   // RC175f
             refused = new Dictionary<string, int>(Refused), maxMs = Math.Round(MaxMs, 2)
         };
 
@@ -160,6 +163,10 @@ namespace BotTraversal.CoreV2.TestTools
             Hits++;
             RescuePlan plan = Generalizer.Plan(in m, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
             if (plan.Ok) Plans++;
+            // RC175f: any strong template of the action keeps it (the plan's own is the highest score, maybe a weak one)
+            bool switched = Generalizer.PreferStrong(ref plan, in m, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors,
+                                                     DiscoveryPolicy.MinSimilarity, DiscoveryPolicy.MinEstimate);
+            if (switched) StrongerTemplates++;
             Vector3 face = new Vector3(m.FacePoint.X, m.FacePoint.Y, m.FacePoint.Z);
             Vector3 axis = new Vector3(m.Axis.X, 0f, m.Axis.Z);
             // RC175b: one cell per way and obstacle, so the other side of the same obstacle is a find of its own
@@ -234,6 +241,7 @@ namespace BotTraversal.CoreV2.TestTools
                 landingDy = float.IsNaN(m.LandingDy) ? (double?)null : Math.Round(m.LandingDy, 2), collider = m.Collider, sector = DiscoveryPolicy.Sector(axis.x, axis.z),   // RC175b
                 kind = KindName(kind),   // RC175c
                 over, landingTry = m.LandingTry, headroom = float.IsNaN(m.Headroom) ? (double?)null : Math.Round(m.Headroom, 2),   // RC175e
+                switched,   // RC175f: a strong template other than the highest-score one
                 entry = P(entry), exit = P(exit), face = P(face), plain = new { complete, length = Math.Round(length, 1), straight = Math.Round(straight, 1) }, savesWay = saves,
                 shape = new { sides = shape.SidesHit, higher = shape.SidesHigher, topSpread = float.IsNaN(shape.TopSpread) ? (double?)null : Math.Round(shape.TopSpread, 2), bodyRays = shape.BodyRays,
                               rays = shape.Rays, centre = float.IsNaN(shape.Centre) ? (double?)null : Math.Round(shape.Centre, 1) },   // RC175a; RC175d rays, centre

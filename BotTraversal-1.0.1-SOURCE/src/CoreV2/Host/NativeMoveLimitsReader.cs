@@ -29,7 +29,8 @@ namespace BotTraversal.CoreV2.Host
                 object moves = Get(Get(config, "VaultingSettings"), "MovesSettings");
                 object vault = Get(Get(moves, "VaultSettings"), "MoveRestrictions");
                 object climb = Get(Get(moves, "ClimbSettings"), "MoveRestrictions");
-                NativeMovePolicy.Current = NativeMovePolicy.Accept(Num(Get(vault, "MaxHeight")), Num(Get(vault, "MaxLength")), Num(Get(climb, "MaxHeight")), "game");
+                NativeMovePolicy.Current = NativeMovePolicy.Accept(Num(Get(vault, "MaxHeight")), Num(Get(vault, "MaxLength")), Num(Get(climb, "MaxHeight")),
+                    Num(Get(climb, "MaxLength")), "game");   // RC175f: the climb's length limit too
                 detail = moves == null ? "noMovesSettings" : vault == null ? "noVaultRestrictions" : climb == null ? "noClimbRestrictions" : "read";
             }
             catch (Exception e)
@@ -45,6 +46,7 @@ namespace BotTraversal.CoreV2.Host
             return new
             {
                 vaultMaxHeight = Math.Round(l.VaultMaxHeight, 2), vaultMaxLength = Math.Round(l.VaultMaxLength, 2), climbMaxHeight = Math.Round(l.ClimbMaxHeight, 2),
+                climbMaxLength = Math.Round(l.ClimbMaxLength, 2),   // RC175f
                 source = l.Source, detail, reads
             };
         }

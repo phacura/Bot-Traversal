@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc175f_section(events, w, out)  # RC175f: strong template of the action, Climb without the top length, the game's climb height
     rc175e_section(events, w, out)  # RC175e: Vault / Climb by the game's limits, landing tries, known links drawn
     rc175d_section(events, w, out)  # RC175d: discovery shape window, square re-measure, shape / plan / follow-up traces
     rc175c_section(events, w, out)  # RC175c: discovery follow-ups, ORBIT takeover under BT runs, link cost by the bots' pace
@@ -2838,6 +2839,52 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc175f_section(events, w, out):
+    """RC175f: a discovery find kept by any strong template of its action (v2.discovery switched, summary
+    rc175.discovery.strongerTemplates), a Climb compared without the top's length (the game's climb length limit,
+    rc175e.nativeLimits.climbMaxLength), too high only above the game's own climb height (never below 1.5 m) -
+    raid 20261122-192804: 24 weakTemplate refusals, 19 tooHigh ones at 1.5 - 1.72 m."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    lim, disc = {}, {}
+    for e in ev('v2.agent.summary'):
+        pl = e.get('payload') or {}
+        if (pl.get('rc175e') or {}).get('nativeLimits'):
+            lim = pl['rc175e']['nativeLimits']
+        d = (pl.get('rc175') or {}).get('discovery')
+        if d:
+            disc = d
+    hyps = [e.get('payload') or {} for e in ev('v2.discovery')]
+    plans = [e.get('payload') or {} for e in ev('v2.discovery.plan')]
+    if not ('strongerTemplates' in disc or 'climbMaxLength' in lim or any('switched' in h for h in hyps)):
+        return
+    w('')
+    w("## RC175f Strong template of the action, Climb without the top length, the game's climb height")
+    ceiling = max(1.5, float(lim.get('climbMaxHeight') or 0))
+    if lim:
+        w('- Climb limits: up to %s m high, %s m long (source %s); too high above %.2f m' % (lim.get('climbMaxHeight'), lim.get('climbMaxLength'), lim.get('source'), ceiling))
+    switched = [h for h in hyps if h.get('switched')]
+    w('- Finds kept by a strong template other than the highest-score one: %d (summary %s)' % (len(switched), disc.get('strongerTemplates')))
+    for h in switched[:8]:
+        w('  - #%s %s %s m -> %s (similarity %s, estimate %s)' % (h.get('id'), h.get('strategy'), h.get('height'), h.get('template'), h.get('similarity'), h.get('estimate')))
+    climbs = [h for h in hyps if h.get('strategy') == 'Climb']
+    tall = [h for h in climbs if float(h.get('height') or 0) > 1.5]
+    if hyps:
+        w('- Climb finds %d of %d; above the former 1.5 m: %d' % (len(climbs), len(hyps), len(tall)))
+    if plans:
+        weak = [p for p in plans if p.get('why') == 'weakTemplate']
+        high = [p for p in plans if p.get('why') == 'plan:tooHigh']
+        w('- Plan refusals traced: weakTemplate %d (Climb %d), tooHigh %d' % (len(weak), sum(1 for p in weak if p.get('strategy') == 'Climb'), len(high)))
+        under = [p for p in high if float(p.get('height') or 0) <= ceiling]
+        if under:
+            w('  - **tooHigh at or under the climb height: %d**' % len(under))
+        for p in weak[:8]:
+            w('  - weak: %s %s m t %s -> %s (similarity %s, estimate %s) %s' % (p.get('strategy'), p.get('height'), p.get('thickness'), p.get('template'),
+                                                                              p.get('similarity'), p.get('estimate'), p.get('collider')))
+    out['rc175f'] = {'strongerTemplates': disc.get('strongerTemplates'), 'switched': len(switched), 'climbFinds': len(climbs), 'climbsAbove15': len(tall),
+                     'weakTemplate': sum(1 for p in plans if p.get('why') == 'weakTemplate'), 'climbMaxLength': lim.get('climbMaxLength')}
+    w('')
+
 
 def rc175e_section(events, w, out):
     """RC175e: Vault or Climb by the game's own move limits (read by name at raid start: rc175e.nativeLimits), a Climb over

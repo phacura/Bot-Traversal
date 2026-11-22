@@ -429,7 +429,6 @@ namespace BotTraversal.CoreV2.Knowledge
     internal static class Generalizer
     {
         internal const float WalkMaxHeight = 0.35f;          // a step a walking body takes
-        internal const float MaxHeight = 1.5f;               // above: nothing native climbs it
         internal const float ClimbLandingTolerance = 0.35f;  // landing this close to the top: the body ends on the top (Climb)
         internal const float WalkMaxLandingDy = 0.6f;
         internal const float VaultHeadroom = 0.9f, ClimbHeadroom = 1.5f;
@@ -447,7 +446,7 @@ namespace BotTraversal.CoreV2.Knowledge
             if (!m.Hit) { refused = "noObstacle"; return null; }
             if (!Finite(m.Height)) { refused = "heightUnknown"; return null; }
             if (m.Height <= WalkMaxHeight) return "Walk";
-            if (m.Height > MaxHeight) { refused = "tooHigh"; return null; }
+            if (NativeMovePolicy.TooHigh(m.Height, NativeMovePolicy.Current)) { refused = "tooHigh"; return null; }   // RC175f: the game's own climb height (was 1.5 m)
             if (Finite(m.LandingDy) && m.LandingDy >= m.Height - ClimbLandingTolerance) return "Climb";
             if (!Finite(m.LandingDy) && m.TopOnNavMesh) return "Climb";
             // RC175e: what the game itself climbs (too high or too long along the way for its vault) is a Climb (NativeMovePolicy)
@@ -494,10 +493,12 @@ namespace BotTraversal.CoreV2.Knowledge
         {
             ObstacleSignature s = ObstacleSignature.Of(in m);
             if (strategy == "Walk") s.Thickness = float.NaN;
+            // RC175f: a top's length only for an action the game limits by it (NativeMovePolicy.LengthMatters)
+            if (strategy == "Climb" && !NativeMovePolicy.LengthMatters(strategy, NativeMovePolicy.Current)) s.Thickness = float.NaN;
             // RC175e: a Climb ends on the top; a landing below it is the way down after the move, not part of it (the
             // templates' Climbs land on the top, the learned Climbs over an obstacle on the ground beyond): left out
             if (strategy == "Climb" && Finite(m.LandingDy) && Finite(m.Height) && m.LandingDy < m.Height - ClimbLandingTolerance)
-                s = ObstacleSignature.Of(m.Height, m.Thickness, float.NaN, m.Headroom);
+                s = ObstacleSignature.Of(m.Height, s.Thickness, float.NaN, m.Headroom);
             return s;
         }
 
@@ -534,6 +535,39 @@ namespace BotTraversal.CoreV2.Knowledge
             if (plan.Score < MinScore) { plan.Refused = plan.Template == null ? "noTemplate" : "scoreLow"; return plan; }
             plan.Ok = true;
             return plan;
+        }
+
+        /// <summary>
+        /// RC175f (raid 20261122-192804: a wall 1.2 m high refused "weakTemplate" with the closest template's estimate at
+        /// 0.896 - 12 of 13 crossings - while a template of 273 of 284 crossings was 0.86 alike): the plan takes the template
+        /// of the highest score, and discovery then asked that one template to be strong on both counts. Discovery now keeps a
+        /// plan when any template of its action is strong (similarity and estimate at least the minimums): the strongest of
+        /// those by score is taken. The rescue's own choice (Plan) does not change.
+        /// </summary>
+        internal static bool PreferStrong(ref RescuePlan plan, in ObstacleMeasure m, IList<TemplateGroup> library, IDictionary<string, LegacyPrior> priors,
+                                          float minSimilarity, float minEstimate)
+        {
+            if (!plan.Ok || library == null || plan.Strategy == null) return false;
+            if (plan.Similarity >= minSimilarity && plan.Estimate >= minEstimate) return false;
+            LegacyPrior prior = default(LegacyPrior);
+            if (priors != null) priors.TryGetValue(plan.Strategy, out prior);
+            ObstacleSignature sig = SignatureFor(in m, plan.Strategy);
+            TemplateGroup best = null;
+            float bestScore = -1f, bestSimilarity = 0f, bestEstimate = 0f;
+            foreach (TemplateGroup g in library)
+            {
+                if (g == null || g.Strategy != plan.Strategy) continue;
+                ObstacleSignature t = g.Signature;
+                if (plan.Strategy == "Walk") t.Thickness = float.NaN;
+                float similarity = ObstacleSignature.Similarity(in sig, in t);
+                float estimate = TemplateLibrary.Estimate(g.Attempts, g.Successes, prior);
+                if (similarity < minSimilarity || estimate < minEstimate) continue;
+                if (similarity * estimate > bestScore) { bestScore = similarity * estimate; best = g; bestSimilarity = similarity; bestEstimate = estimate; }
+            }
+            if (best == null) return false;
+            plan.Template = best; plan.Similarity = bestSimilarity; plan.Estimate = bestEstimate;
+            plan.Score = bestEstimate * bestSimilarity * plan.Feasibility;
+            return true;
         }
 
         private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
