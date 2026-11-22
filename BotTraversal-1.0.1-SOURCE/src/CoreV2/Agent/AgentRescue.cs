@@ -134,6 +134,8 @@ namespace BotTraversal.CoreV2.Agent
             public int SidesHit, SidesHigher, BodyRays, BodyBlocked;
             public float TopSpread;
             public string BlockedBy;
+            public float Centre;    // RC175d: the centre of the body-wide stretch of face (NaN: none)
+            public string Rays;     // RC175d: the side rays at -0.6, -0.3, the hit, +0.3, +0.6 ("o" on the face, "." not)
         }
 
         /// <summary>
@@ -142,7 +144,7 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         internal static Shape MeasureShape(in ObstacleMeasure m, string strategy)
         {
-            var s = new Shape { TopSpread = float.NaN };
+            var s = new Shape { TopSpread = float.NaN, Centre = float.NaN };
             if (!m.Hit || float.IsNaN(m.Height) || float.IsNaN(m.TopPoint.X)) { s.SidesHit = 0; return s; }
             int mask = LayersMaskController.HighPolyWithTerrainMask;
             Vector3 way = new Vector3(m.Axis.X, 0f, m.Axis.Z);
@@ -161,13 +163,25 @@ namespace BotTraversal.CoreV2.Agent
                     s.Movable = rb != null && !rb.isKinematic;
                 }
                 float spread = 0f;
-                foreach (float lat in new[] { -DiscoveryShapePolicy.SideMetres, DiscoveryShapePolicy.SideMetres })
+                // RC175d: the face at 0.3 m and 0.6 m either side; a body-wide stretch of it around the hit (DiscoveryShapePolicy.WindowCentre)
+                float low = Mathf.Max(0.1f, m.Height - DiscoveryShapePolicy.SideBelowTop), cos = DiscoveryShapePolicy.FaceCos(way.x, way.z, m.FaceNormal.X, m.FaceNormal.Z);
+                bool[] on = new bool[DiscoveryShapePolicy.WindowLaterals.Length];
+                for (int k = 0; k < on.Length; k++)
                 {
+                    float lat = DiscoveryShapePolicy.WindowLaterals[k];
                     Vector3 o = face - way * back + side * lat;
-                    float low = Mathf.Max(0.1f, m.Height - DiscoveryShapePolicy.SideBelowTop);
                     // RC175b: as far as the top goes (a sloped face stands back from its foot near the top)
-                    // RC175c: and further for a probe at an angle to the face (the face 0.3 m aside stands back by 0.3 tan(angle))
-                    if (Physics.Raycast(o + Vector3.up * low, way, out RaycastHit sh, DiscoveryShapePolicy.SideReach(back, thickness, DiscoveryShapePolicy.FaceCos(way.x, way.z, m.FaceNormal.X, m.FaceNormal.Z)), mask, QueryTriggerInteraction.Ignore) && sh.normal.y <= 0.7f) s.SidesHit++;
+                    // RC175c: and further for a probe at an angle to the face (the face aside stands back by lateral x tan(angle))
+                    on[k] = Physics.Raycast(o + Vector3.up * low, way, out RaycastHit sh, DiscoveryShapePolicy.SideReach(back, thickness, cos, lat), mask, QueryTriggerInteraction.Ignore) && sh.normal.y <= 0.7f;
+                }
+                s.Rays = (on[0] ? "o" : ".") + (on[1] ? "o" : ".") + "o" + (on[2] ? "o" : ".") + (on[3] ? "o" : ".");
+                s.Centre = DiscoveryShapePolicy.WindowCentre(on[0], on[1], on[2], on[3]);
+                s.SidesHit = float.IsNaN(s.Centre) ? (on[1] ? 1 : 0) + (on[2] ? 1 : 0) : 2;
+                float c = float.IsNaN(s.Centre) ? 0f : s.Centre;
+                foreach (float lat0 in new[] { -DiscoveryShapePolicy.SideMetres, DiscoveryShapePolicy.SideMetres })
+                {
+                    float lat = lat0 + c;   // RC175d: either side of the stretch's centre
+                    Vector3 o = face - way * back + side * lat;
                     if (Physics.Raycast(o + Vector3.up * (m.Height + DiscoveryShapePolicy.SideAboveTop), way, out RaycastHit hi, back + thickness + 0.1f, mask, QueryTriggerInteraction.Ignore)) s.SidesHigher++;
                     Vector3 t = top + side * lat;
                     if (Physics.Raycast(new Vector3(t.x, top.y + 0.5f, t.z), Vector3.down, out RaycastHit d, 1f, mask, QueryTriggerInteraction.Ignore))
@@ -181,7 +195,7 @@ namespace BotTraversal.CoreV2.Agent
                     foreach (float lat in DiscoveryShapePolicy.ClearanceLaterals)
                     {
                         s.BodyRays++;
-                        Vector3 o = face - way * DiscoveryShapePolicy.ClearanceBack + side * lat;
+                        Vector3 o = face - way * DiscoveryShapePolicy.ClearanceBack + side * (lat + c);   // RC175d: across the stretch
                         o.y = top.y + h;
                         if (Physics.Raycast(o, way, out RaycastHit b, DiscoveryShapePolicy.ClearanceBack + thickness + past, mask, QueryTriggerInteraction.Ignore))
                         {

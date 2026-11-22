@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc175d_section(events, w, out)  # RC175d: discovery shape window, square re-measure, shape / plan / follow-up traces
     rc175c_section(events, w, out)  # RC175c: discovery follow-ups, ORBIT takeover under BT runs, link cost by the bots' pace
     rc175b_section(events, w, out)  # RC175b: leg refusals, discovery ways, test-bot readiness, ORBIT control, run-driven own AI
     rc175a_section(events, w, out)  # RC175a: leg chains (Climb + Climb + Drop), the discovery's shape refusals, the spawn profile data
@@ -2836,6 +2837,46 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc175d_section(events, w, out):
+    """RC175d: discovery's face window (three neighbouring side rays around the hit), shape refusals in 0.5 m cells, a
+    slanted probe measured again square to the face, and bounded traces of single probes (v2.discovery.shape / .plan /
+    .followUp) - raid 20261122-144956: one find on a row walked on both sides, 331 probes refused unmeasured."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    shapes = [e.get('payload') or {} for e in ev('v2.discovery.shape')]
+    plans = [e.get('payload') or {} for e in ev('v2.discovery.plan')]
+    fups = [e.get('payload') or {} for e in ev('v2.discovery.followUp')]
+    disc = {}
+    for e in ev('v2.agent.summary'):
+        d = ((e.get('payload') or {}).get('rc175') or {}).get('discovery')
+        if d:
+            disc = d
+    if not (shapes or plans or fups or 'squared' in disc):
+        return
+    w('')
+    w('## RC175d Discovery shape window and single-probe traces')
+    if 'squared' in disc:
+        w('- Measured again square to the face %s; finds off the hit\'s centre %s; traces %s' % (disc.get('squared'), disc.get('offCentre'), disc.get('traces')))
+    if shapes:
+        why = collections.Counter(str(p.get('why')) for p in shapes)
+        rays = collections.Counter(str(p.get('rays')) for p in shapes if p.get('why') == 'narrow')
+        w('- Shape refusals traced %d: %s' % (len(shapes), ', '.join('%s %d' % kv for kv in why.most_common())))
+        if rays:
+            w('  - narrow side rays (-0.6 .. +0.6): ' + ', '.join('%s %d' % kv for kv in rays.most_common(6)))
+        byObj = collections.Counter(str(p.get('collider')) for p in shapes)
+        w('  - by obstacle: ' + ', '.join('%s %d' % kv for kv in byObj.most_common(6)))
+    if plans:
+        why = collections.Counter(str(p.get('why')) for p in plans)
+        w('- Plan refusals traced %d: %s' % (len(plans), ', '.join('%s %d' % kv for kv in why.most_common(8))))
+        byObj = collections.Counter((str(p.get('collider')), str(p.get('why'))) for p in plans)
+        for (c, y), n in byObj.most_common(8):
+            w('  - %s: %s x%d' % (c, y, n))
+    if fups:
+        res = collections.Counter((str(p.get('kind')), 'found' if p.get('found') else str(p.get('why'))) for p in fups)
+        w('- Follow-ups traced %d: %s' % (len(fups), ', '.join('%s/%s %d' % (k, y, n) for (k, y), n in res.most_common(10))))
+    out['rc175d'] = {'shapeTraces': len(shapes), 'planTraces': len(plans), 'followUpTraces': len(fups), 'squared': disc.get('squared'), 'offCentre': disc.get('offCentre')}
+    w('')
+
 
 def rc175c_section(events, w, out):
     """RC175c: discovery follow-ups straight at a find's face (its far side, the next one along it) and the side-ray angle

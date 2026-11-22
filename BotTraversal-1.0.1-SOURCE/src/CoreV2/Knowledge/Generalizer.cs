@@ -152,6 +152,19 @@ namespace BotTraversal.CoreV2.Knowledge
         internal static float Interval(bool followUpsQueued) => followUpsQueued ? FollowUpIntervalSeconds : IntervalSeconds;
 
         /// <summary>The follow-ups a find of this kind asks for.</summary>
+        // RC175d: a probe that meets the face more than 20 degrees off its normal is measured again straight at it (the seed's
+        // way was the player-relative heading; the shape rays then ran slanted along the face)
+        internal const float SquareCos = 0.94f;
+        /// <summary>RC175d: a refusal worth a trace (not one held back by a find, a known link or a full list).</summary>
+        internal static bool TracesRefusal(string why) => why != null && why != "nearKnownLink" && why != "cellSeen" && why != "full";
+
+        internal static bool Squares(float cosToFace) => !float.IsNaN(cosToFace) && cosToFace < SquareCos;
+
+        // RC175d: a shape refusal closes a 0.5 m cell (was the find's 2 m cell): the rest of the obstacle is still measured
+        internal const float ShapeCellMetres = 0.5f;
+        internal static long ShapeCell(float x, float z)
+            => ((long)(int)Math.Floor(x / ShapeCellMetres) << 32) | (uint)(int)Math.Floor(z / ShapeCellMetres);
+
         internal static int[] FollowUps(int kind)
         {
             switch (kind)
@@ -239,6 +252,34 @@ namespace BotTraversal.CoreV2.Knowledge
         }
 
         internal const float MinFaceCos = 0.5f;
+
+        /// <summary>RC175d: the reach of a side ray this far to the side (the angle allowance grows with it).</summary>
+        internal static float SideReach(float back, float thickness, float cosToFace, float lateral)
+        {
+            float reach = SideReach(back, thickness);
+            if (!(cosToFace < 1f)) return reach;
+            float c = Math.Max(MinFaceCos, cosToFace);
+            return reach + Math.Abs(lateral) * (float)Math.Sqrt(Math.Max(0f, 1f - c * c)) / c;
+        }
+
+        /// <summary>
+        /// RC175d (raid 20261122-144956, F12 "19" walked along both sides of a row of obstacles: one find on that row, 43
+        /// "narrow" refusals and 331 probes refused unmeasured as "shapeSeen"): the face had to go on 0.3 m to both sides of
+        /// the hit, so a probe that met an obstacle near its end (or a joint between two) was refused, and the refusal then
+        /// closed that 2 m cell for the obstacle and way. The face is now looked for 0.3 m and 0.6 m to either side; it is wide
+        /// enough when three neighbouring rays (0.6 m, a body) are on it - centred on the hit if it can be, else 0.3 m to the
+        /// side that has the face. The top and the body room are then measured across that stretch.
+        /// </summary>
+        internal static readonly float[] WindowLaterals = { -0.6f, -0.3f, 0.3f, 0.6f };
+
+        /// <summary>The centre of a body-wide stretch of face around the hit (the hit's own ray is on it); NaN: none.</summary>
+        internal static float WindowCentre(bool left2, bool left1, bool right1, bool right2)
+        {
+            if (left1 && right1) return 0f;
+            if (right1 && right2) return SideMetres;
+            if (left1 && left2) return -SideMetres;
+            return float.NaN;
+        }
 
         /// <summary>The cosine between the probe's way and the way into the face (-normal, planar); NaN without a normal.</summary>
         internal static float FaceCos(float wx, float wz, float nx, float nz)
