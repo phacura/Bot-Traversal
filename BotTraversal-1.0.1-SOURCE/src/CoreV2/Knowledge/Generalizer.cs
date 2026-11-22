@@ -69,7 +69,7 @@ namespace BotTraversal.CoreV2.Knowledge
     /// RC175 (roadmap: automatic discovery, experimental; F12 test tools "19", off by default). One probe every 0.5 s from a
     /// NavMesh point around the player - 8 headings, 1 m then 3.5 m out - measured and planned as a rescue is. Kept as a
     /// hypothesis: a Vault or Climb plan of a strong template (similarity 0.8+, estimate 0.9+), 2 m+ from a known link's ends
-    /// and from another hypothesis, one per 2 m cell, 64 per raid. It saves a way when the plain NavMesh has no path between
+    /// and from another hypothesis, one per 2 m cell, 64 per raid (RC175b: each of these only for the same way - HoldsBack). It saves a way when the plain NavMesh has no path between
     /// its ends, or one at least twice and 5 m longer than straight. A hypothesis is never published, saved or walked.
     /// </summary>
     internal static class DiscoveryPolicy
@@ -104,6 +104,37 @@ namespace BotTraversal.CoreV2.Knowledge
 
         internal static bool SavesWay(bool plainComplete, float plainLength, float straight)
             => !plainComplete || (plainLength >= straight * ShortcutRatio && plainLength - straight >= ShortcutMinSavedMetres);
+
+        // RC175b (raid 20261122-110641: every barrier was marked one way only, 149 probes "nearKnownLink"; one of four barriers
+        // in a row had no mark): a find or a known link kept every probe within 2 m away, whichever way it crossed, and one per
+        // 2 m cell. A find now holds back only a probe that crosses the same way (within 60 degrees): within 2 m on the same
+        // obstacle (its collider), within 0.6 m (a body's width) on another one beside it. The cell is one per way and obstacle.
+        internal const float SameWayDot = 0.5f, NearOtherMetres = 0.6f;
+        internal const int Sectors = 8;
+
+        /// <summary>The world direction of a crossing, in 8 sectors (0: +z, clockwise).</summary>
+        internal static int Sector(float x, float z)
+        {
+            if (x * x + z * z < 1e-6f) return 0;
+            double deg = Math.Atan2(x, z) * 180.0 / Math.PI;
+            if (deg < 0) deg += 360.0;
+            return ((int)Math.Floor((deg + 22.5) / 45.0)) % Sectors;
+        }
+
+        /// <summary>Two crossings go the same way (planar axes within 60 degrees).</summary>
+        internal static bool SameWay(float ax, float az, float bx, float bz)
+        {
+            float la = (float)Math.Sqrt(ax * ax + az * az), lb = (float)Math.Sqrt(bx * bx + bz * bz);
+            if (la < 1e-4f || lb < 1e-4f) return true;   // no axis: as before, any way
+            return (ax * bx + az * bz) / (la * lb) >= SameWayDot;
+        }
+
+        /// <summary>An earlier find (or a known link: sameObstacle) holds this probe back.</summary>
+        internal static bool HoldsBack(float distance, bool sameWay, bool sameObstacle)
+            => sameWay && distance <= (sameObstacle ? NearKnownMetres : NearOtherMetres);
+
+        /// <summary>The cell of a find: its 2 m cell, its way's sector and its obstacle.</summary>
+        internal static long CellKey(long cell, int sector, int colliderId) => unchecked((cell * 31L + sector) * 1000003L + colliderId);
     }
 
     /// <summary>
@@ -121,6 +152,14 @@ namespace BotTraversal.CoreV2.Knowledge
         internal const float ClearanceBack = 0.4f;   // the body-room rays start this far before the face
         internal static readonly float[] VaultClearance = { 0.3f, 0.6f, 0.9f }, ClimbClearance = { 0.3f, 0.9f, 1.5f };
         internal static readonly float[] ClearanceLaterals = { -0.2f, 0f, 0.2f };
+
+        /// <summary>
+        /// RC175b (raid 20261122-110641: 24 of 28 shape refusals were "narrow", sloped road barriers among them): the side
+        /// rays near the top reached only 0.3 m past the face's foot, and a sloped face stands back further than that near its
+        /// top (more so for a probe at an angle). They now reach over the whole top: the run-in, the top's thickness and the
+        /// same-face allowance.
+        /// </summary>
+        internal static float SideReach(float back, float thickness) => back + Math.Max(0.1f, thickness) + ObstacleTopPolicy.SameFace;
 
         internal static float[] Clearance(string strategy) => strategy == "Climb" ? ClimbClearance : VaultClearance;
 
@@ -140,6 +179,31 @@ namespace BotTraversal.CoreV2.Knowledge
 
         /// <summary>The plain NavMesh query between the ends ran (a path of at least one segment): else the ends are not usable.</summary>
         internal static bool PlainUsable(bool calculated, int corners, float length) => calculated && corners >= 2 && length > 0.05f;
+    }
+
+    /// <summary>
+    /// RC175b (raid 20261122-110641: a blackDivLead test bot came without any gear and a pmcUSEC one with gear but no gun
+    /// - the server's DB lacked four item ids - and neither ever moved): EFT turns a bot Active only once its weapon
+    /// manager is ready (BotOwner.UpdateManual -> method_10 only when WeaponManager.IsReady), and that is set only when a
+    /// firearm is in its hands (BotWeaponManager.UpdateFirearmsController). A profile without a firearm in a weapon slot
+    /// would stand PreActive for the raid, so it is asked for again (another profile of the role) up to Retries times,
+    /// then refused with the reason; a spawned bot that is still not Active after InactiveSeconds is reported with its state
+    /// (test.spawn.inactive). Every role, no role list.
+    /// </summary>
+    internal static class SpawnReadinessPolicy
+    {
+        internal const string NoFirearm = "noFirearm";
+        internal const int Retries = 2;
+        internal const float InactiveSeconds = 10f;
+
+        /// <summary>Why this profile is not spawned (null: it is).</summary>
+        internal static string Refuse(bool hasFirearm) => hasFirearm ? null : NoFirearm;
+
+        /// <summary>A refused profile is asked for again while retries remain.</summary>
+        internal static bool AskAgain(string refused, int retries) => refused != null && retries < Retries;
+
+        /// <summary>A spawned bot that is not Active this long after its callback is reported.</summary>
+        internal static bool Inactive(bool active, float sinceCallback) => !active && sinceCallback >= InactiveSeconds;
     }
 
     internal static class SpawnStagePolicy

@@ -12,6 +12,12 @@ namespace BotTraversal.CoreV2.Knowledge
     /// starts on the NavMesh, every leg ends where the next begins, and only the last leg's exit is on the NavMesh again. The
     /// link is published like any edge (EdgeValidator, from the first leg's entry to the last leg's exit); the agent crosses
     /// it leg by leg, each with its own executor (TraversalAgent.ContinueLeg). Nothing here is fixed to a place or a map.
+    ///
+    /// RC175b (raid 20261122-110641: the Climb + Climb + DropDown way still had no link, "noNextLeg" 2): a leg was told by the
+    /// validator's first refusal, so a record refused earlier (the DropDown down from the top: "tooFewNativeSuccesses", 1
+    /// proof) was no leg at all and the chain ended with nothing said. A leg is now told by its ends on the NavMesh (the
+    /// host's own end tests), and each leg must pass the publish gate of its class on its own (PublishPolicy.Eligibility);
+    /// a chain that stops at a leg that does not is refused as "legRefused:" + that gate, so the reason is in link.legChains.
     /// </summary>
     internal static class LegChainPolicy
     {
@@ -26,43 +32,63 @@ namespace BotTraversal.CoreV2.Knowledge
         internal static bool Joins(V3 exit, V3 entry)
             => (exit - entry).PlanarLength <= JoinPlanar && Math.Abs(exit.Y - entry.Y) <= JoinVertical;
 
-        /// <summary>The validator refused the record only for an end off the NavMesh (every gate before it was passed).</summary>
-        internal static bool StartLeg(TraversalEdge e) => Usable(e) && e.Reason == "exitOffNavMesh";
-        internal static bool NextLeg(TraversalEdge e) => Usable(e) && e.Reason == "entryOffNavMesh";
+        internal const string LegRefusedPrefix = "legRefused:";
+
+        /// <summary>RC175b: the first leg starts on the NavMesh and ends off it; a later leg starts off it.</summary>
+        internal static bool StartLeg(TraversalEdge e, bool entryOn, bool exitOn) => Usable(e) && entryOn && !exitOn;
+        internal static bool NextLeg(TraversalEdge e, bool entryOn) => Usable(e) && !entryOn;
+
+        /// <summary>RC175b: why a leg may not be crossed on its own (its class's publish gate), null when it may.</summary>
+        internal static string LegGate(TraversalEdge e) => PublishPolicy.Eligibility(e);
 
         private static bool Usable(TraversalEdge e) => e != null && e.Legs == null && e.DuplicateOf < 0 && !e.Disabled && e.Quarantine == null;
 
         /// <summary>
-        /// The leg chains among the validated records. <paramref name="exitOnNavMesh"/> says whether a record's exit stands on
-        /// the NavMesh (the record's own entry was off it, so its reason says nothing about its exit). A chain ends at the first
-        /// leg whose exit is on the NavMesh; without one within <see cref="MaxLegs"/> legs there is no chain. The next leg is
-        /// the one with the most proofs that starts where the current one ends and does not lead back to its start.
+        /// The leg chains among the validated records. <paramref name="entryOnNavMesh"/> and <paramref name="exitOnNavMesh"/>
+        /// say whether a record's entry and exit stand on the NavMesh (RC175b: not its reason, which names only the first gate
+        /// it failed). A chain ends at the first leg whose exit is on the NavMesh; without one within <see cref="MaxLegs"/> legs
+        /// there is no chain. The next leg is the one that passes its gate with the most proofs, starts where the current one
+        /// ends and does not lead back to its start; when only legs that fail their gate start there, the chain is refused with
+        /// the gate of the one with the most proofs.
         /// </summary>
-        internal static List<TraversalEdge> Build(List<TraversalEdge> edges, Func<TraversalEdge, bool> exitOnNavMesh, out Dictionary<string, int> refused)
+        internal static List<TraversalEdge> Build(List<TraversalEdge> edges, Func<TraversalEdge, bool> entryOnNavMesh, Func<TraversalEdge, bool> exitOnNavMesh, out Dictionary<string, int> refused)
         {
             refused = new Dictionary<string, int>(StringComparer.Ordinal);
             var chains = new List<TraversalEdge>();
             if (edges == null) return chains;
+            var entryOn = new Dictionary<TraversalEdge, bool>();
+            var exitOn = new Dictionary<TraversalEdge, bool>();
+            bool EntryOn(TraversalEdge e) { if (!entryOn.TryGetValue(e, out bool v)) entryOn[e] = v = entryOnNavMesh == null || entryOnNavMesh(e); return v; }
+            bool ExitOn(TraversalEdge e) { if (!exitOn.TryGetValue(e, out bool v)) exitOn[e] = v = exitOnNavMesh == null || exitOnNavMesh(e); return v; }
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (TraversalEdge first in edges)
             {
-                if (!StartLeg(first)) continue;
+                if (!Usable(first) || !StartLeg(first, EntryOn(first), ExitOn(first))) continue;
+                string why = LegGate(first);
+                if (why != null) { why = LegRefusedPrefix + why; refused.TryGetValue(why, out int r0); refused[why] = r0 + 1; continue; }
                 var legs = new List<TraversalEdge> { first };
-                string why = null;
                 while (true)
                 {
                     TraversalEdge cur = legs[legs.Count - 1];
-                    TraversalEdge next = null;
+                    TraversalEdge next = null, gated = null;
+                    string gatedWhy = null;
                     foreach (TraversalEdge n in edges)
                     {
-                        if (!NextLeg(n) || legs.Contains(n)) continue;
+                        if (!Usable(n) || legs.Contains(n)) continue;
                         if (!Joins(cur.Exit, n.Entry)) continue;
                         if (Joins(n.Exit, cur.Entry)) continue;   // the way back
+                        if (!NextLeg(n, EntryOn(n))) continue;
+                        string gate = LegGate(n);
+                        if (gate != null)
+                        {
+                            if (gated == null || PublishPolicy.Proofs(n) > PublishPolicy.Proofs(gated)) { gated = n; gatedWhy = gate; }
+                            continue;
+                        }
                         if (next == null || PublishPolicy.Proofs(n) > PublishPolicy.Proofs(next)) next = n;
                     }
-                    if (next == null) { why = "noNextLeg"; break; }
+                    if (next == null) { why = gated != null ? LegRefusedPrefix + gatedWhy : "noNextLeg"; break; }
                     legs.Add(next);
-                    if (exitOnNavMesh != null && exitOnNavMesh(next)) break;
+                    if (ExitOn(next)) break;
                     if (legs.Count >= MaxLegs) { why = "tooManyLegs"; break; }
                 }
                 if (why != null) { refused.TryGetValue(why, out int r); refused[why] = r + 1; continue; }

@@ -1,6 +1,54 @@
-# Bot Traversal 1.0.1 / RC175a：自動發現不再標在不能翻的東西上、所有種類的測試 Bot 都生得出來、隊友會走 Climb + Climb + DropDown（含 RC175 自動發現（實驗）、驗收矩陣彙整、Boss 測試 Bot 生不出來時記下卡在哪裡、RC174c 開局預熱會轉向找到障礙物，第一次自救那一個 tick 分段計時，測試 Bot 不再在同一幀讀設定檔又生出來、RC174b 薄鐵板這類很薄的障礙物量得出真正的高度，同一個自救方法在同一條 link 失敗兩次就不再用、RC174a 自救改從失敗那條 link 的入口量障礙物，沒有障礙物就不自救，F12 測試工具可以讓強制失敗直接自救、RC174 通過失敗時隊友先量前面的障礙物、照學過的樣板自己想辦法過去，NavMesh 改變時舊的 link 自動重新驗證、RC173z1 存檔卡頓移到背景執行緒、第一次翻越結束的卡頓在開局前先編譯好、RC173z 兩隻隊友在同一個入口互相讓來讓去、誰都不過的情況不會再發生，第一次翻越的卡頓移到開局、RC173y 排隊的隊友不再先退一步才往前，排最後的隊友跟著大家走同一條路，第一次翻越與開局的卡頓拆成更細的段落記錄、RC173x 衝刺煞車時走過轉角不再被當成卡住，開局四隻疊在一起時能各自讓開，開局與第一次翻越的卡頓會記錄是哪一段、RC173w 開局不再卡 1.4 秒，隊友自己的 AI 在動時不再被當成過不去而傳送，讓路後不再被 PIT 拉回玩家身上繞圈、RC173v 看門狗不再把剛打完仗、還在自己 AI 裡的隊友傳送走，遠處一般 Bot 靠近 link 時照樣每 0.1 秒掃路線、RC173u 把剩下的項目做完——一般 Bot 的分級更新與每幀預算、公開 API v3（`IsPostureHeld`、暫停中仍寫移動的模組會被停用）、QuestingBots／LootingBots 呼叫的離線驗證（含 RC173t Walk 路線不再往回折，WalkThrough 交棒給 Jump／Vault 時不再先放手、RC173s Jump 只往前跑、不再回頭助跑，跳不了就立刻改走旁邊的 Vault，DropDown／Jump 從原地開始，同一個通道只排一條隊、RC173r 已經過了起點的隊友不再讓給後面的人、出口有隊友在等時在入口等、別的模組不能在煞車時把隊友切回衝刺、RC173q 擋住隊伍第一個的隊友先走、隊伍有在動時看門狗不傳送、RC173p 通道交給 Jump 時用衝刺跑完、交給 Vault／Climb 時先減速、RC173o 退回隊伍的隊友交出通過權、前面在等時後面不算卡住、跳下去的隊友不再被傳送回上面、RC173n 排隊的隊友讓出 Jump 的助跑空間、通道出口是助跑區時在入口等、跳不過去改用 Vault／Climb、RC173m 已經走進通道的隊友不再被帶回起點、重試排到隊伍就算結束、等別人通過的時間不算排隊超時、RC173l Dropdown 落地後不再衝下一層、落在更低處就地完成、玩家撤離後隊友停下、移動模組登記 API、RC173k 已經站在下一步起點時不再回頭補走、Climb 動畫不再算成轉圈、公開 TraversalApi v1、RC173j Climb 後立刻接 Dropdown、不再回頭轉一圈（含崎嶇 WalkThrough）、DropDown 不再繞圈逾時、RC173i 爬上箱子立刻跳下、排隊不再同時衝、不擋住正要過的隊友、少繞遠路、記錄隊友跑步的實際狀態、RC173h F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢、RC173g 箱子鏈不再跳過還沒爬的那一步、斜坡跑上來直接跳過去或翻過去、RC173f 翻越與跳躍不再回頭轉一圈、隊友第一次就跟著跳下橋邊、RC173e1 修正 RC173e 無法啟動、RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
+# Bot Traversal 1.0.1 / RC175b：自動發現兩個方向都標、一排障礙物每一個都標，沒有槍的測試 Bot 會換一個設定檔，測試 Scav 不再被 ORBIT 帶走，Boss 測試 Bot 跟隨時不再卡在 link 前，Climb + Climb + DropDown 每一段各自把關（含 RC175a 自動發現不再標在不能翻的東西上、所有種類的測試 Bot 都生得出來、隊友會走 Climb + Climb + DropDown、RC175 自動發現（實驗）、驗收矩陣彙整、Boss 測試 Bot 生不出來時記下卡在哪裡、RC174c 開局預熱會轉向找到障礙物，第一次自救那一個 tick 分段計時，測試 Bot 不再在同一幀讀設定檔又生出來、RC174b 薄鐵板這類很薄的障礙物量得出真正的高度，同一個自救方法在同一條 link 失敗兩次就不再用、RC174a 自救改從失敗那條 link 的入口量障礙物，沒有障礙物就不自救，F12 測試工具可以讓強制失敗直接自救、RC174 通過失敗時隊友先量前面的障礙物、照學過的樣板自己想辦法過去，NavMesh 改變時舊的 link 自動重新驗證、RC173z1 存檔卡頓移到背景執行緒、第一次翻越結束的卡頓在開局前先編譯好、RC173z 兩隻隊友在同一個入口互相讓來讓去、誰都不過的情況不會再發生，第一次翻越的卡頓移到開局、RC173y 排隊的隊友不再先退一步才往前，排最後的隊友跟著大家走同一條路，第一次翻越與開局的卡頓拆成更細的段落記錄、RC173x 衝刺煞車時走過轉角不再被當成卡住，開局四隻疊在一起時能各自讓開，開局與第一次翻越的卡頓會記錄是哪一段、RC173w 開局不再卡 1.4 秒，隊友自己的 AI 在動時不再被當成過不去而傳送，讓路後不再被 PIT 拉回玩家身上繞圈、RC173v 看門狗不再把剛打完仗、還在自己 AI 裡的隊友傳送走，遠處一般 Bot 靠近 link 時照樣每 0.1 秒掃路線、RC173u 把剩下的項目做完——一般 Bot 的分級更新與每幀預算、公開 API v3（`IsPostureHeld`、暫停中仍寫移動的模組會被停用）、QuestingBots／LootingBots 呼叫的離線驗證（含 RC173t Walk 路線不再往回折，WalkThrough 交棒給 Jump／Vault 時不再先放手、RC173s Jump 只往前跑、不再回頭助跑，跳不了就立刻改走旁邊的 Vault，DropDown／Jump 從原地開始，同一個通道只排一條隊、RC173r 已經過了起點的隊友不再讓給後面的人、出口有隊友在等時在入口等、別的模組不能在煞車時把隊友切回衝刺、RC173q 擋住隊伍第一個的隊友先走、隊伍有在動時看門狗不傳送、RC173p 通道交給 Jump 時用衝刺跑完、交給 Vault／Climb 時先減速、RC173o 退回隊伍的隊友交出通過權、前面在等時後面不算卡住、跳下去的隊友不再被傳送回上面、RC173n 排隊的隊友讓出 Jump 的助跑空間、通道出口是助跑區時在入口等、跳不過去改用 Vault／Climb、RC173m 已經走進通道的隊友不再被帶回起點、重試排到隊伍就算結束、等別人通過的時間不算排隊超時、RC173l Dropdown 落地後不再衝下一層、落在更低處就地完成、玩家撤離後隊友停下、移動模組登記 API、RC173k 已經站在下一步起點時不再回頭補走、Climb 動畫不再算成轉圈、公開 TraversalApi v1、RC173j Climb 後立刻接 Dropdown、不再回頭轉一圈（含崎嶇 WalkThrough）、DropDown 不再繞圈逾時、RC173i 爬上箱子立刻跳下、排隊不再同時衝、不擋住正要過的隊友、少繞遠路、記錄隊友跑步的實際狀態、RC173h F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢、RC173g 箱子鏈不再跳過還沒爬的那一步、斜坡跑上來直接跳過去或翻過去、RC173f 翻越與跳躍不再回頭轉一圈、隊友第一次就跟著跳下橋邊、RC173e1 修正 RC173e 無法啟動、RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）
 
-適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1 以後（RC173i 確認 3.2.0、RC173j～RC175a 確認 3.2.1 的成員都還在）。包含 RC159～RC175a 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2（以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1 以後（RC173i 確認 3.2.0、RC173j～RC175b 確認 3.2.1 的成員都還在）。包含 RC159～RC175b 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC175b：自動發現兩個方向都標、一排障礙物每一個都標，沒有槍的測試 Bot 換設定檔，測試 Scav 不再被 ORBIT 帶走，Boss 測試 Bot 跟隨時不再卡住，腿鏈每一段各自把關
+
+這版修 RC175a 實機（raid 20261122-110641 Interchange）回報的五個問題。所有規則都是通用的：不針對某張地圖、某個位置、某個物件、某個角色或某一條 link；ORBIT 的 API 用名稱與成員的形狀查找，不寫死版本，也不 patch ORBIT 的任何方法。
+
+**1. 自動發現：有些能翻的地方沒標，而且只標一個方向（`DiscoveryPolicy`、`DiscoveryShapePolicy.SideReach`、`DiscoveryScanner`）**
+- 沒標的原因：這局形狀規則拒絕了 28 次，其中 24 次是 `narrow`。判斷「左右 0.3 m 也有正面」的那兩條射線打在接近頂端的高度，但只往前打到正面底部再過去 0.3 m。水泥護欄這類斜面障礙物，越靠近頂端越往後縮，探測方向又常常是斜的，射線就碰不到，被當成太窄。
+- 修正：左右射線改成打過整個頂端（助跑距離 + 頂端厚度 + 同一面的容許值）。
+- 只標一個方向的原因：舊規則下，已經有假設或已知 link 的 2 m 內，任何方向的探測都不收（這局 `nearKnownLink` 149 次），每個 2 m 格子也只收一個。護欄只有約 0.6 m 厚，另一面一定在 2 m 內，所以永遠只有先量到的那一面。
+- 修正：
+  - 只有「同一個方向」（相差 60 度以內）的假設或 link 才會擋住新的探測；
+  - 同一個障礙物（碰撞體）2 m 內擋，旁邊的另一個障礙物只在 0.6 m（一個身體寬）內擋，所以一排護欄每一個都會標；
+  - 格子改成「2 m 格子 × 世界方向（8 個方向）× 障礙物」，不再用「相對玩家的探測方向」；
+  - 畫面上的標記改畫在「從哪一邊翻過去」的那一側，並加上 `->`，兩個方向是兩個標記。
+- `v2.discovery` 多了 `sector`（世界方向 0～7）。
+
+**2. Black Div 叫出來沒有裝備也不會動、PMC USEC 叫出來有裝備但不會動（`SpawnReadinessPolicy`、`TestBotSpawner`）**
+- 原因：查 EFT 的程式，Bot 要等 `WeaponManager.IsReady` 才會從 PreActive 變成 Active，而 `IsReady` 只有在手上拿到槍時才會設定。這局伺服器給的 blackDivLead 設定檔整個沒有裝備，pmcUSEC 的設定檔有裝備但伺服器資料庫少了 4 個物品 ID，槍沒生出來；兩個都永遠停在 PreActive。Tagilla 有槍，所以正常。
+- 修正：
+  - 拿到設定檔、還沒載入資源前，先看主武器、副武器、手槍欄有沒有槍；沒有槍就再跟伺服器要一個同角色的設定檔，最多再要 2 次，還是沒有就放棄並顯示原因（`noFirearm`）。
+  - 生出來之後持續看 10 秒，還不是 Active 就寫 `test.spawn.inactive`（狀態、武器準備好沒、有沒有槍、生成資料），並在畫面上提示。
+- 這是伺服器資料（Black Div 模組的資料庫）的問題，BT 只能換設定檔或告訴你原因；如果 Black Div 的設定檔永遠沒有槍，會看到「Test bot failed: blackDivLead (noFirearm:retries=2)」。
+- `rc175b.spawnReadiness`：再要設定檔、放棄、變成 Active、一直沒 Active 的次數。
+
+**3. Climb + Climb + DropDown 一樣不會選（`LegChainPolicy`、`CoreV2Host.EntryOnNavMesh`）**
+- 原因：RC175a 用「驗證器第一個拒絕的原因」判斷一條紀錄能不能當腿：出口不在 NavMesh 的才能當第一段，入口不在 NavMesh 的才能當後面的段。從高箱跳下的 DropDown（#22）證據只有 1 次，驗證器第一個就因為證據不夠拒絕它，原因不是 `entryOffNavMesh`，所以根本不算腿，腿鏈接到第二段 Climb 就斷了，只記成 `noNextLeg`。
+- 修正：
+  - 腿改成看「兩端在不在 NavMesh 上」（入口用跟出口一樣的檢查）：第一段入口在、出口不在；後面的段入口不在。
+  - 每一段要各自通過自己種類的發布門檻（證據次數、失敗率、跨距、Vault 參數……）。卡在某一段的門檻時，記成 `legRefused:<門檻>`，在 `link.legChains` 看得到。
+- 這局 DropDown #22 又被走了 3 次（Core v2 自己的記錄），下一局證據是 3，超過 DropDown 的門檻 2，所以「Climb #4 + Climb #19 + DropDown #22」會接成一條腿鏈發布。如果還是沒有，`link.legChains` 會寫出是哪一段的哪個門檻。
+
+**4. 先叫 Tagilla 再叫 Scav，跟隨玩家或 Native 對 Scav 都沒用（`OrbitControlGuard`、`OrbitControlPolicy`）**
+- 原因：Scav 生出來時 ORBIT 還沒接手（`orbitAgent: false`），但之後 ORBIT 還是給它掛上了自己的 agent（下一次下指令時 `orbitAgent: true`），Scav 一路走到 117～195 m 外。RC168 的做法只在 ORBIT 註冊大腦那一刻把測試 Bot 標成排除，之後 ORBIT 重新接手就擋不住。
+- 修正：用 ORBIT 自己公開的 API `Orbit.Api.OrbitBotControl.ExcludeBot`／`EnableBot`。測試 Bot 只要還是測試 Bot，就請 ORBIT 完全不要控制它；生成時勾了「04 ORBIT Takeover」或正在跑 ORBIT 模式的指令時例外；不再是測試 Bot、而且還活著時交還給 ORBIT。每秒檢查一次，不 patch ORBIT。沒有 ORBIT 或 API 不在時什麼都不做。
+- `rc175b.orbitControl`：排除、交還、被拒、錯誤的次數與現在排除中的數量；`test.spawn` 也多了 `orbitControl`。
+
+**5. Tagilla 跟隨玩家做 Traversal 時常常卡在原地（`OwnAiReleasePolicy`）**
+- 原因：RC173w 為 PIT 隊友加的規則是「隊友自己的 AI 在動時（治療、撿東西、戰鬥），不交新的足跡步驟，已經交的也收回」。Boss 的大腦一直都是它自己的邏輯，所以 Tagilla 每一步都被拒絕（這局 148 次），站在玩家剛走過的 link 前面不動。
+- 修正：BT 自己的測試指令（跟隨玩家、Native 等，ORBIT 模式除外）在帶這隻 Bot 時，這條規則不套用：照樣交步驟、不收回。PIT 隊友與一般 Bot 不受影響。
+- `rc175b.ownAiRunDriven`：在 Bot 自己的 AI 運作中仍交給它的步驟數。
+
+**實機要確認的事**
+- F12 測試工具 19 開著繞一圈：一排水泥護欄每一個都有標記，而且兩邊都有（標記在翻過去的起點那一側，有 `->`）；`rc175.discovery.refused` 的 `shape:narrow` 明顯變少。
+- 叫 Black Div、PMC USEC：會動；如果還是不會動，畫面會說原因（`noFirearm` 或 `not active`），把 `test.spawn`／`test.spawn.inactive` 給我看。
+- 先叫 Tagilla 再叫 Scav：對 Scav 下「跟隨玩家」「Native」都會照做，不會走掉；`rc175b.orbitControl.excludes` 至少 1。
+- Tagilla 跟隨玩家走過 link：不會站在 link 前面不動；`rc173w.ownAiAssignRefused` 接近 0、`rc175b.ownAiRunDriven` 有數字。
+- 立交橋：`link.legChains` 出現 `legs:Climb+Climb+DropDown` 且 `publishable`，隊友會走；沒有的話看 `refused` 的 `legRefused:*`。
+- 分析器新增「RC175b Leg gates, discovery ways, test-bot readiness, ORBIT control」一節。
 
 ## RC175a：自動發現不再標在不能翻的東西上、所有種類的測試 Bot 都生得出來、隊友會走 Climb + Climb + DropDown
 

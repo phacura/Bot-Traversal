@@ -60,7 +60,8 @@ namespace BotTraversal.CoreV2.Diagnostics
             foreach (var h in global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Hypotheses)
             {
                 if ((h.Face - eye).sqrMagnitude > 40f * 40f) continue;
-                DrawLabel(camera, scale, h.Face + Vector3.up * 0.3f, "? " + h.Strategy + " " + h.Height.ToString("0.00") + " m" + (h.SavesWay ? " (shortcut)" : ""),
+                // RC175b: at the side it is crossed from, so the two ways over one obstacle are two labels
+                DrawLabel(camera, scale, h.Entry + Vector3.up * (h.Height + 0.3f), "? " + h.Strategy + " " + h.Height.ToString("0.00") + " m" + (h.SavesWay ? " (shortcut)" : "") + " ->",
                     markerStyle, 170f, new Color(1f, 0.4f, 1f));
             }
         }

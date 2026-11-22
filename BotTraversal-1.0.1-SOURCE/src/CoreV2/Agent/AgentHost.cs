@@ -87,6 +87,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int QueuePathChanged;   // RC169b
         internal static int OwnAiReleases;   // RC173w rule 2: trail steps given back while the follower's own AI drove the body
         internal static int OwnAiAssignRefused;   // RC173w rule 2: trail steps not handed while it did
+        internal static int OwnAiRunDriven;       // RC175b: trail steps handed to a test bot a BT run drives while its own AI ran
         internal static int ApproachStraightProgress;   // RC173x rule 1: Approach progress seen on the straight distance only
         internal static int WaitsBehindHolder;   // RC173y rule 1: waiters left where they stood, behind a Walk / Drop holder in its lead-in lane
         private static readonly HashSet<EdgeClass> executedClasses = new HashSet<EdgeClass>();   // RC173y rule 3: for the whole game session
@@ -627,6 +628,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentScheduler.ResetRaid();   // RC173u
             OwnLogic.ResetRaid();   // RC173v
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
+            OwnAiRunDriven = 0;   // RC175b
             ApproachStraightProgress = 0;   // RC173x
             WaitsBehindHolder = 0;   // RC173y
             RescueProbes = RescuePlanned = RescueStarted = RescueCrossed = RescuePartial = RescueFailed = RescueThenTeleported = RescueCandidateNotes = 0; RescueRefusals.Clear();   // RC174 (RescueIds runs on)
@@ -707,6 +709,8 @@ namespace BotTraversal.CoreV2.Agent
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
+                rc175b = new { ownAiRunDriven = OwnAiRunDriven, orbitControl = global::BotTraversal.CoreV2.Host.OrbitControlGuard.Summary(),
+                               spawnReadiness = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.ReadinessSummary() },   // RC175b
                 rc175a = new { legChainsStarted = LegChainsStarted, legsChained = LegsChained, legChains = global::BotTraversal.CoreV2.Host.CoreV2Host.LegChainSummary(),
                                spawn = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.SpawnDataSummary() },   // RC175a
                 rc175 = new { discovery = global::BotTraversal.CoreV2.TestTools.DiscoveryScanner.Summary(), spawnTimeouts = global::BotTraversal.CoreV2.TestTools.TestBotSpawner.TimeoutSummary() },   // RC175
@@ -1008,6 +1012,7 @@ namespace BotTraversal.CoreV2.Agent
         private bool OwnAiTakes(float now)
         {
             if (!OwnAiReleasePolicy.Watches(Planned, State)) { ownAiSince = -1f; return false; }
+            if (!OwnAiReleasePolicy.Applies(TestBotTargets.GuardsRun(Bot.ProfileId))) { ownAiSince = -1f; return false; }   // RC175b
             string logic = global::BotTraversal.CoreV2.Follow.OwnLogic.Of(Bot);
             if (!global::BotTraversal.CoreV2.Follow.OwnLogicPolicy.OwnAi(logic)) { ownAiSince = -1f; return false; }
             if (ownAiSince < 0f) ownAiSince = now;

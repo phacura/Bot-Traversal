@@ -15,6 +15,8 @@ namespace BotTraversal.CoreV2.TestTools
         internal int Id;
         internal string Strategy, Template;
         internal Vector3 Entry, Exit, Face;
+        internal Vector3 Axis;        // RC175b: the way it crosses
+        internal int ColliderId;      // RC175b: the obstacle
         internal float Height, Score;
         internal bool PlainComplete, SavesWay;
         internal float PlainLength, Straight;
@@ -90,11 +92,13 @@ namespace BotTraversal.CoreV2.TestTools
             RescuePlan plan = Generalizer.Plan(in m, global::BotTraversal.CoreV2.Host.TemplateStore.Library, global::BotTraversal.CoreV2.Host.TemplateStore.Priors);
             if (plan.Ok) Plans++;
             Vector3 face = new Vector3(m.FacePoint.X, m.FacePoint.Y, m.FacePoint.Z);
-            long cell = DiscoveryPolicy.Cell(face.x, face.z);
-            string why = DiscoveryPolicy.Judge(plan.Ok, plan.Strategy, plan.Similarity, plan.Estimate, NearKnown(face), Cells.Contains(cell), Hypotheses.Count);
+            Vector3 axis = new Vector3(m.Axis.X, 0f, m.Axis.Z);
+            // RC175b: one cell per way and obstacle, so the other side of the same obstacle is a find of its own
+            long cell = DiscoveryPolicy.CellKey(DiscoveryPolicy.Cell(face.x, face.z), DiscoveryPolicy.Sector(axis.x, axis.z), m.ColliderId);
+            string why = DiscoveryPolicy.Judge(plan.Ok, plan.Strategy, plan.Similarity, plan.Estimate, NearKnown(face, axis, m.ColliderId), Cells.Contains(cell), Hypotheses.Count);
             if (why != null) { Note(why == "notPlanned" ? "plan:" + plan.Refused : why); return; }
             // RC175a: the shape must let a body over (DiscoveryShapePolicy); a refused cell and heading is not measured again
-            long shapeKey = cell * 31L + DiscoveryPolicy.Heading(i);
+            long shapeKey = cell;   // RC175b: the cell is already one per world way and obstacle (was: cell * 31L + the player-relative heading)
             if (ShapeRefused.Contains(shapeKey)) { Note("shapeSeen"); return; }
             ShapeChecks++;
             ObstacleProbe.Shape shape = ObstacleProbe.MeasureShape(in m, plan.Strategy);
@@ -123,7 +127,7 @@ namespace BotTraversal.CoreV2.TestTools
             if (saves) Shortcuts++;
             var h = new DiscoveryHypothesis
             {
-                Id = Hypotheses.Count + 1, Strategy = plan.Strategy, Template = plan.TemplateKey, Entry = entry, Exit = exit, Face = face,
+                Id = Hypotheses.Count + 1, Strategy = plan.Strategy, Template = plan.TemplateKey, Entry = entry, Exit = exit, Face = face, Axis = axis, ColliderId = m.ColliderId,
                 Height = m.Height, Score = plan.Score, PlainComplete = complete, PlainLength = length, Straight = straight, SavesWay = saves
             };
             Hypotheses.Add(h);
@@ -131,26 +135,29 @@ namespace BotTraversal.CoreV2.TestTools
             {
                 id = h.Id, strategy = h.Strategy, template = h.Template, score = Math.Round(plan.Score, 3), estimate = Math.Round(plan.Estimate, 3),
                 similarity = Math.Round(plan.Similarity, 3), height = Math.Round(m.Height, 2), thickness = float.IsNaN(m.Thickness) ? (double?)null : Math.Round(m.Thickness, 2),
-                landingDy = float.IsNaN(m.LandingDy) ? (double?)null : Math.Round(m.LandingDy, 2), collider = m.Collider,
+                landingDy = float.IsNaN(m.LandingDy) ? (double?)null : Math.Round(m.LandingDy, 2), collider = m.Collider, sector = DiscoveryPolicy.Sector(axis.x, axis.z),   // RC175b
                 entry = P(entry), exit = P(exit), face = P(face), plain = new { complete, length = Math.Round(length, 1), straight = Math.Round(straight, 1) }, savesWay = saves,
                 shape = new { sides = shape.SidesHit, higher = shape.SidesHigher, topSpread = float.IsNaN(shape.TopSpread) ? (double?)null : Math.Round(shape.TopSpread, 2), bodyRays = shape.BodyRays },   // RC175a
                 player = P(player.Position)
             });
         }
 
-        /// <summary>Within 2 m of a known link's entry or exit (imported or published this raid).</summary>
-        private static bool NearKnown(Vector3 face)
+        /// <summary>
+        /// Within 2 m of a known link's entry or exit (imported or published this raid), or of another find - RC175b: only one
+        /// that crosses the same way, and a find on another obstacle only within 0.6 m (DiscoveryPolicy.HoldsBack).
+        /// </summary>
+        private static bool NearKnown(Vector3 face, Vector3 axis, int colliderId)
         {
             List<TraversalEdge> known = global::BotTraversal.CoreV2.Host.CoreV2Host.ImportedEdges;
-            if (known == null) return false;
-            float limit = DiscoveryPolicy.NearKnownMetres * DiscoveryPolicy.NearKnownMetres;
-            foreach (TraversalEdge k in known)
-            {
-                if (k == null) continue;
-                if (Sq(face, k.Entry) <= limit || Sq(face, k.Exit) <= limit) return true;
-            }
+            if (known != null)
+                foreach (TraversalEdge k in known)
+                {
+                    if (k == null) continue;
+                    float d = (float)Math.Sqrt(Math.Min(Sq(face, k.Entry), Sq(face, k.Exit)));
+                    if (DiscoveryPolicy.HoldsBack(d, DiscoveryPolicy.SameWay(k.Axis.X, k.Axis.Z, axis.x, axis.z), true)) return true;
+                }
             foreach (DiscoveryHypothesis h in Hypotheses)
-                if ((h.Face - face).sqrMagnitude <= limit) return true;
+                if (DiscoveryPolicy.HoldsBack((h.Face - face).magnitude, DiscoveryPolicy.SameWay(h.Axis.x, h.Axis.z, axis.x, axis.z), colliderId == 0 || h.ColliderId == colliderId)) return true;
             return false;
         }
 

@@ -268,7 +268,7 @@ namespace BotTraversal.CoreV2.Host
             LegChainsBuilt = LegChainsPublishable = 0;
             LegChainRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
             List<TraversalEdge> chains;
-            try { chains = LegChainPolicy.Build(edges, ExitOnNavMesh, out LegChainRefusals); }
+            try { chains = LegChainPolicy.Build(edges, EntryOnNavMesh, ExitOnNavMesh, out LegChainRefusals); }   // RC175b: legs by their ends
             catch (Exception ex) { Core.Logger.LogWarning("[BT] leg chains: " + ex.Message); return; }
             var list = new List<object>(chains.Count);
             foreach (TraversalEdge c in chains)
@@ -309,6 +309,13 @@ namespace BotTraversal.CoreV2.Host
         {
             Vector3 exit = PrivateLinkPublisher.U(e.Exit);
             return UnityEngine.AI.NavMesh.SamplePosition(exit, out UnityEngine.AI.NavMeshHit hit, 0.6f, UnityEngine.AI.NavMesh.AllAreas) && Mathf.Abs(hit.position.y - exit.y) <= 0.6f;
+        }
+
+        /// <summary>RC175b: the record's entry stands on the NavMesh (the same end test as its exit).</summary>
+        private static bool EntryOnNavMesh(TraversalEdge e)
+        {
+            Vector3 entry = PrivateLinkPublisher.U(e.Entry);
+            return UnityEngine.AI.NavMesh.SamplePosition(entry, out UnityEngine.AI.NavMeshHit hit, 0.6f, UnityEngine.AI.NavMesh.AllAreas) && Mathf.Abs(hit.position.y - entry.y) <= 0.6f;
         }
 
         internal static object HygieneSummary() => new { quarantined = hygieneQuarantined, duplicates = hygieneDuplicates, reasons = hygieneReasons, ledger = OutcomeLedgerStore.Summary(), candidates = CandidateStore.Summary() };

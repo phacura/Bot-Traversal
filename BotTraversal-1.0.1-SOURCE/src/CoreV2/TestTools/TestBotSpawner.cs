@@ -69,6 +69,60 @@ namespace BotTraversal.CoreV2.TestTools
             internal Task Load;
             internal float LoadStartedAt;
             internal double ProfileMs;   // RC174c
+            internal int Retries;        // RC175b: profiles asked for again (SpawnReadinessPolicy)
+        }
+
+        /// <summary>RC175b: a spawned test bot watched until it is Active (SpawnReadinessPolicy.Inactive).</summary>
+        private sealed class Watched
+        {
+            internal BotOwner Bot;
+            internal string Role;
+            internal float Since;
+        }
+
+        private static readonly List<Watched> ActiveWatch = new List<Watched>(2);
+        internal static int ProfilesAskedAgain, ProfilesRefused, BecameActive, StayedInactive;   // RC175b
+
+        internal static object ReadinessSummary() => new { askedAgain = ProfilesAskedAgain, refused = ProfilesRefused, becameActive = BecameActive, stayedInactive = StayedInactive };
+
+        /// <summary>RC175b: a firearm in one of the profile's weapon slots (what EFT's weapon manager is made ready with).</summary>
+        private static bool HasFirearm(Profile profile)
+        {
+            try
+            {
+                var equipment = profile?.Inventory?.Equipment;
+                if (equipment == null) return false;
+                foreach (EFT.InventoryLogic.EquipmentSlot slot in new[] { EFT.InventoryLogic.EquipmentSlot.FirstPrimaryWeapon, EFT.InventoryLogic.EquipmentSlot.SecondPrimaryWeapon, EFT.InventoryLogic.EquipmentSlot.Holster })
+                    if (equipment.GetSlot(slot)?.ContainedItem is EFT.InventoryLogic.Weapon) return true;
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>RC175b: the spawned test bots that are not Active yet; a bot still not Active is reported once.</summary>
+        private static void WatchActive(float now)
+        {
+            for (int i = ActiveWatch.Count - 1; i >= 0; i--)
+            {
+                Watched w = ActiveWatch[i];
+                BotOwner bot = w.Bot;
+                if (bot == null || bot.IsDead) { ActiveWatch.RemoveAt(i); continue; }
+                bool active;
+                try { active = bot.BotState == EBotState.Active; } catch { active = false; }
+                if (active) { ActiveWatch.RemoveAt(i); BecameActive++; continue; }
+                if (!global::BotTraversal.CoreV2.Knowledge.SpawnReadinessPolicy.Inactive(active, now - w.Since)) continue;
+                ActiveWatch.RemoveAt(i);
+                StayedInactive++;
+                string state = null; bool? weaponReady = null, firearm = null, spawnData = null;
+                try { state = bot.BotState.ToString(); weaponReady = bot.WeaponManager?.IsReady; firearm = HasFirearm(bot.Profile); spawnData = bot.SpawnProfileData != null; } catch { }
+                Core.Logger.Instance?.LogWarning("[BT][TestTools] test bot not active (" + w.Role + "): state=" + state + " weaponReady=" + weaponReady + " firearm=" + firearm);
+                Core.FollowerTraversalTestRuntime.WriteDiagnosticsV2Event("test.spawn.inactive", bot, new
+                {
+                    role = w.Role, botState = state, weaponReady, firearm, spawnProfileData = spawnData, seconds = Math.Round(now - w.Since, 1),
+                    position = new[] { Math.Round(bot.Position.x, 2), Math.Round(bot.Position.y, 2), Math.Round(bot.Position.z, 2) }
+                });
+                TestToolsHost.Notify("Test bot spawned but is not active: " + w.Role + " (" + state + (firearm == false ? ", no firearm" : weaponReady == false ? ", weapon not ready" : "") + ")", true);
+            }
         }
 
         /// <summary>A bot handed to BotSpawner whose spawn callback has not arrived yet.</summary>
@@ -124,7 +178,11 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static bool Busy => Queue.Count > 0 || WaitingForCallback.Count > 0;
 
-        internal static void Reset() { Queue.Clear(); WaitingForCallback.Clear(); Spawned = 0; Failed = 0; TimeoutStates.Clear(); SpawnDataSet = 0; }
+        internal static void Reset()
+        {
+            Queue.Clear(); WaitingForCallback.Clear(); Spawned = 0; Failed = 0; TimeoutStates.Clear(); SpawnDataSet = 0;
+            ActiveWatch.Clear(); ProfilesAskedAgain = ProfilesRefused = BecameActive = StayedInactive = 0;   // RC175b
+        }
 
         /// <summary>
         /// RC175a (raid 20261122-094808: blackDivLead, bossTagilla and two pmcUSEC stayed NonActive; Player.log: SPT's
@@ -151,7 +209,7 @@ namespace BotTraversal.CoreV2.TestTools
         }
 
         /// <summary>Ask the server for a profile; returns an error name or null when the request was sent.</summary>
-        internal static string Request(WildSpawnType role, BotDifficulty difficulty, Vector3 point, string source)
+        internal static string Request(WildSpawnType role, BotDifficulty difficulty, Vector3 point, string source, int retries = 0)
         {
             try
             {
@@ -169,7 +227,7 @@ namespace BotTraversal.CoreV2.TestTools
                 Queue.Add(new Pending
                 {
                     Task = backend.Send<ProfileDescriptor[]>(request),
-                    Role = role, Difficulty = difficulty, Point = point, RequestedAt = Time.unscaledTime, Source = source
+                    Role = role, Difficulty = difficulty, Point = point, RequestedAt = Time.unscaledTime, Source = source, Retries = retries
                 });
                 return null;
             }
@@ -191,6 +249,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static void Tick(float now)
         {
+            if (ActiveWatch.Count > 0) WatchActive(Time.unscaledTime);   // RC175b
             int spawnedThisFrame = 0;   // RC174c: SpawnStagePolicy
             for (int i = Queue.Count - 1; i >= 0; i--)
             {
@@ -211,6 +270,19 @@ namespace BotTraversal.CoreV2.TestTools
                     try
                     {
                         p.Profile = new Profile(descriptors[0]);
+                        // RC175b: no firearm, no Active bot (SpawnReadinessPolicy) - another profile, then the reason
+                        string unready = global::BotTraversal.CoreV2.Knowledge.SpawnReadinessPolicy.Refuse(HasFirearm(p.Profile));
+                        if (unready != null)
+                        {
+                            Queue.RemoveAt(i);
+                            if (global::BotTraversal.CoreV2.Knowledge.SpawnReadinessPolicy.AskAgain(unready, p.Retries) && Request(p.Role, p.Difficulty, p.Point, p.Source, p.Retries + 1) == null)
+                            {
+                                ProfilesAskedAgain++;
+                                Core.Logger.Instance?.LogWarning("[BT][TestTools] test bot profile without a firearm (" + p.Role + "), asking for another (" + (p.Retries + 1) + "/" + global::BotTraversal.CoreV2.Knowledge.SpawnReadinessPolicy.Retries + ")");
+                            }
+                            else { ProfilesRefused++; Fail(p, unready + ":retries=" + p.Retries); }
+                            continue;
+                        }
                         p.Load = StartLoad(p.Profile);
                         p.LoadStartedAt = now;
                         loadStartedThisFrame = true;
@@ -297,6 +369,7 @@ namespace BotTraversal.CoreV2.TestTools
                     WaitingForCallback.Remove(waiting);
                     TestBotRoster.Attach(bot);
                     Spawned++;
+                    ActiveWatch.Add(new Watched { Bot = bot, Role = role, Since = Time.unscaledTime });   // RC175b
                     // RC168: a test bot must keep running far from the player (ORBIT does the same for its bots).
                     bool standByOff = false;
                     try { bot.StandBy.CanDoStandBy = false; bot.StandBy.Activate(); standByOff = true; } catch { }
@@ -306,6 +379,7 @@ namespace BotTraversal.CoreV2.TestTools
                         abpsDespawnGuard = TestBotHostility.AbpsDespawnGuardInstalled, orbitExclusion = TestBotHostility.OrbitExclusionInstalled,   // RC170b
                         cullingExemption = global::BotTraversal.CoreV2.Host.CullingExemption.Summary(),                                             // RC170b
                         orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),                                                    // RC170c
+                        orbitControl = global::BotTraversal.CoreV2.Host.OrbitControlGuard.Summary(),                                                // RC175b
                         corePointId = waiting.CorePointId, standByOff, orbitAgent = OrbitBridge.HasAgent(bot),
                         zone = zone.name, zoneDistance = Math.Round(zoneDistance, 1),
                         point = new { x = Math.Round(point.x, 2), y = Math.Round(point.y, 2), z = Math.Round(point.z, 2) },

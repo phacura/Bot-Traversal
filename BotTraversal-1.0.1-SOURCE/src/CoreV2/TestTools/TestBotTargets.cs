@@ -162,6 +162,10 @@ namespace BotTraversal.CoreV2.TestTools
         internal static bool GuardsRun(string profileId)
             => profileId != null && Runs.Count > 0 && Runs.TryGetValue(profileId, out Run r) && r.Mode != TestTargetMode.Orbit;
 
+        /// <summary>RC175b: a run in the ORBIT mode drives this bot (ORBIT's control is not excluded for it).</summary>
+        internal static bool OrbitRun(string profileId)
+            => profileId != null && Runs.Count > 0 && Runs.TryGetValue(profileId, out Run r) && r.Mode == TestTargetMode.Orbit;
+
         private static string issuingId;
         private static readonly List<KeyValuePair<string, string>> PendingEnds = new List<KeyValuePair<string, string>>();
 

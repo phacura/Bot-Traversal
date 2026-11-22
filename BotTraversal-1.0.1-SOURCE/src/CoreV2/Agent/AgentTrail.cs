@@ -32,7 +32,10 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (e == null || State != AgentState.Idle || FinishOnly || SuspendNow() != SuspendReason.None) return false;
             // RC173w rule 2: no trail step while the follower's own AI drives the body (it would only be given back)
-            if (OwnAiReleasePolicy.RefusesAssign(OwnLogicPolicy.OwnAi(OwnLogic.Of(Bot)))) { AgentHost.OwnAiAssignRefused++; return false; }
+            // RC175b: not for a bot a BT test run drives (its own logic is what the run overrides)
+            bool ownAi = OwnLogicPolicy.OwnAi(OwnLogic.Of(Bot)), runDrives = TestBotTargets.GuardsRun(Bot.ProfileId);
+            if (OwnAiReleasePolicy.RefusesAssign(ownAi, runDrives)) { AgentHost.OwnAiAssignRefused++; return false; }
+            if (ownAi) AgentHost.OwnAiRunDriven++;
             plannedEdge = null;   // RC172a2: the last step was reported when it ended; ClearCrossing must not fail the new one ("cleared", 693.7 s)
             ClearCrossing();
             EdgeId = e.Id; edge = e; edgeClass = e.Class; plannedEdge = e;

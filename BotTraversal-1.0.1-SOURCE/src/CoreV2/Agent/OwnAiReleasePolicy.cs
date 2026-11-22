@@ -22,7 +22,14 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>The own AI drove the body long enough (ownFor seconds, continuously).</summary>
         internal static bool Releases(float ownFor) => !float.IsNaN(ownFor) && ownFor >= TakeSeconds;
 
-        /// <summary>A new trail step is not handed while the follower's own AI drives the body.</summary>
-        internal static bool RefusesAssign(bool ownAi) => ownAi;
+        /// <summary>
+        /// A new trail step is not handed while the follower's own AI drives the body - unless a BT test run drives the
+        /// bot (RC175b, raid 20261122-110641: a boss test bot's own logic always ran, 148 trail steps were refused and the
+        /// bot stood still at the link the player crossed; the run's own call is the mover the user asked for).
+        /// </summary>
+        internal static bool RefusesAssign(bool ownAi, bool runDrives) => ownAi && !runDrives;
+
+        /// <summary>RC175b: a step of a bot a BT test run drives is never given back to its own AI.</summary>
+        internal static bool Applies(bool runDrives) => !runDrives;
     }
 }

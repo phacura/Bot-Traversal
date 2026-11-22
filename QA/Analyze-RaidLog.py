@@ -290,6 +290,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc175b_section(events, w, out)  # RC175b: leg refusals, discovery ways, test-bot readiness, ORBIT control, run-driven own AI
     rc175a_section(events, w, out)  # RC175a: leg chains (Climb + Climb + Drop), the discovery's shape refusals, the spawn profile data
     rc175_section(events, w, out)  # RC175: automatic discovery (experimental), spawns that never called back, the arbiter's parts
     rc174c_section(events, w, out)  # RC174c: the warm-up's heading, the rescue start's parts, a test bot's stages
@@ -2834,6 +2835,55 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc175b_section(events, w, out):
+    """RC175b: leg-chain legs told by their ends, each through its own gate ('legRefused:<gate>'); discovery finds held back
+    only by the same way, one per way and obstacle (raid 20261122-110641: every barrier marked one way only); test bots
+    without a firearm asked for again and a bot that never turned Active reported (test.spawn.inactive); test bots excluded
+    from ORBIT through its API; trail steps of a run-driven bot not refused to its own AI."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    x = {}
+    for e in ev('v2.agent.summary'):
+        pl = e.get('payload') or {}
+        if pl.get('rc175b'):
+            x = pl['rc175b']
+    inactive = [e.get('payload') or {} for e in ev('test.spawn.inactive')]
+    noFirearm = [e.get('payload') or {} for e in ev('test.spawn') if str((e.get('payload') or {}).get('error') or '').startswith('noFirearm')]
+    hyps = [e.get('payload') or {} for e in ev('v2.discovery')]
+    legRefused = collections.Counter()
+    for e in ev('link.legChains'):
+        for k, v in ((e.get('payload') or {}).get('refused') or {}).items():
+            if str(k).startswith('legRefused:'):
+                legRefused[k] += v
+    if not (x or inactive or noFirearm or legRefused):
+        return
+    w('')
+    w('## RC175b Leg gates, discovery ways, test-bot readiness, ORBIT control')
+    if legRefused:
+        w('- Leg chains refused at a leg\'s own gate: ' + ', '.join('%s %d' % kv for kv in legRefused.most_common()))
+    if hyps:
+        ways = collections.Counter()
+        for h in hyps:
+            ways[(str(h.get('collider')), h.get('sector'))] += 1
+        obstacles = collections.Counter(str(h.get('collider')) for h in hyps)
+        sectors = sorted(set(h.get('sector') for h in hyps if h.get('sector') is not None))
+        w('- Discovery finds %d over %d obstacle names, world sectors %s' % (len(hyps), len(obstacles), sectors))
+    rd = x.get('spawnReadiness') or {}
+    if rd:
+        w('- Test-bot readiness: profiles asked again %s, refused %s, became Active %s, stayed inactive %s' % (rd.get('askedAgain'), rd.get('refused'), rd.get('becameActive'), rd.get('stayedInactive')))
+    for p in inactive[:10]:
+        w('  - inactive %s: state %s, weaponReady %s, firearm %s, after %s s' % (p.get('role'), p.get('botState'), p.get('weaponReady'), p.get('firearm'), p.get('seconds')))
+    for p in noFirearm[:10]:
+        w('  - refused %s: %s' % (p.get('role'), p.get('error')))
+    oc = x.get('orbitControl')
+    if oc:
+        w('- ORBIT control: excluded %s, enabled again %s, refused %s, errors %s, excluded now %s' % (oc.get('excludes'), oc.get('enables'), oc.get('refusals'), oc.get('errors'), oc.get('excludedNow')))
+    if x:
+        w('- Trail steps handed to a run-driven bot while its own AI ran: %s' % x.get('ownAiRunDriven'))
+    out['rc175b'] = {'legRefused': dict(legRefused), 'readiness': rd, 'inactive': len(inactive), 'noFirearm': len(noFirearm),
+                     'orbitControl': oc, 'ownAiRunDriven': x.get('ownAiRunDriven'), 'discoveryFinds': len(hyps)}
+    w('')
+
 
 def rc175a_section(events, w, out):
     """RC175a: records refused only for an end off the NavMesh joined into one leg-chain link (raid 20261122-094808: the

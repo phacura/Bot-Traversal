@@ -57,7 +57,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC175a-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC175b-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -236,6 +236,8 @@ namespace BotTraversal
                     PerfSampler.HostPart("culling", ref hostAt);
                     global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Tick(world); // RC170c: ORBIT Ghost Mode sleep
                     PerfSampler.HostPart("orbitSleep", ref hostAt);
+                    global::BotTraversal.CoreV2.Host.OrbitControlGuard.Tick(world); // RC175b: test bots excluded from ORBIT's control
+                    PerfSampler.HostPart("orbitControl", ref hostAt);
                     global::BotTraversal.CoreV2.Routing.MoverAdapters.EnsureInstalled();   // RC173: SAIN / ORBIT pause hooks (found by shape)
                     PerfSampler.HostPart("moverAdapters", ref hostAt);
                     global::BotTraversal.CoreV2.Host.GeneralBots.Tick(world);             // RC173: the general bots (07 = AllNonPit)
@@ -261,6 +263,7 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.Follow.PitTrailDriver.ResetRaid(); // RC172b
                     global::BotTraversal.CoreV2.Host.CullingExemption.ResetRaid(); // RC170b
                     global::BotTraversal.CoreV2.Host.OrbitSleepGuard.ResetRaid();  // RC170c
+                    global::BotTraversal.CoreV2.Host.OrbitControlGuard.ResetRaid(); // RC175b
                     ResetRc164RaidState();
                     // RC167: test bots belong to the raid, not to the follower session; only a gone world clears them.
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();
