@@ -83,6 +83,7 @@
 | RC177 | 已實作（2026-11-22；raid 20261122-224327 bigmap：101 條 link 全部發佈，卡住 0、傳送 0、跨越 126 次自然失敗 0；沒達標：靜止 4.8 %、排隊 p90 3.66 s）：舊核心退役第一步，Core v2 改用自己的輸出（`V2Log`）、隊友名單（`PitFollowers`）、入口牆判斷（`WalkPolicy.WallBlocks`）、總開關與 PIT 步態；舊核心保留自己的一份，QA 比對兩份相同。撤回只為 FumsCustoms 做的 link agent type（使用者已移除該 mod）。分析器把玩家自己傳送的樣本另外列出。行為不變。 | 完整 QA；實機一局的 log 照樣能分析 | Opus 5.5／high |
 | RC178 | 已實作（2026-11-23；raid 20261123-102406 bigmap，RC177：113 次跨越自然失敗 0、卡住 0、自動傳送 0，101 條 link 全部發佈；沒達標：靜止 4.0 %、排隊 p90 3.62 s）：舊核心退役第二步，傳送位置（`SafeSpots`／`SafeSpotPolicy`）、PIT 環境與隊友紀錄（`PitEnvironment`、`PitFollowerRecord`、`PitCommand`、`PitMedical`）、Fika Vault 橋接的檔案（公開介面不變）、每幀的隊友掃描與逐 Bot 分派（`BotUpdateHub`）改由 Core v2 擁有，舊核心的舊名稱改成轉接。JSONL session、黑盒快照、舊核心生命週期留到移除舊核心；足跡序號屬於 RC180、測試工具讀的防拉回判斷屬於 RC179。預設維持 `All`（使用者 2026-11-23 決定）。行為不變。 | 實機：F4 集合、治療中、PIT 指令各一次；有 Fika 時兩人同局一局 | Opus 5.5／high |
 | RC179 | 已實作（2026-11-23；raid 20261123-113711 bigmap，RC178：94 次跨越全部成功、卡住 0、自動傳送 0，100 條 link 全部發佈；排隊 p90 2.59 s 達標；沒達標：靜止 Leon 4.3 %）：治療、API 暫停這類不讓 Bot 自己的路走 link 的暫停，結束 agent 手上所有沒在進行中的工作與 5 秒寬限（`PitFollowerPolicy.HoldEndsAgentWork`／`KeepsOwnLinkGrace`；PIT 指令照舊只結束足跡那一步）。舊核心退役第三步：移動寫入權限（`MovementWriters`／`MovementWriterPolicy`）與五個防拉回 patch（`MoverPullBackGuard`）改由 Core v2 擁有，舊核心寫實作登記進來；第 13 項盤點（39 處，A 讓路與 C PIT 相容層 RC181、B 足跡 RC180、D session 與 E 舊核心分支到移除）。Knight 掉出地圖是 PIT 生成登記逾時，不是 BT。 | 實機：治療時不再走 link；每種動作各跨一次，不被拉回 | Opus 5.5／high |
+| RC180 | 已實作（2026-11-23；raid 20261123-214610 bigmap，RC179：28 次跨越全部成功、卡住 0、自動傳送 0，102 條 link 全部發佈，排隊 p90 1.85 s 達標；沒達標：靜止 Chris 4.5 %，幾乎都是治療卡住那段）：PIT Fireteam 改成非必要。這一局改由玩家決定（`RaidLifecyclePolicy`：玩家活著、Traversal 開著、Fika 主機或沒裝 Fika；隊友出現或消失不再開始或結束這一局），Fika 用戶端不學習不發佈；不再參照 BigBrain（`FollowAction` 照基底型別名稱判斷、Bot 照成員找），QA 檢查 DLL 不參照任何其他 mod；F12 文字不再說需要 PIT。實機兩個問題：足跡長度取「從游標量」與「走到這一步的起點再加上之後的足跡」較短的（`TrailPolicy.TrailWay`），落後的隊友不再繞 44 m 平地去追一步 Climb；手上的醫療控制器 12 秒以上、身體被移動 3 m 以上就不再當作治療中（`PitFollowerPolicy.MedicalStale`），治療 mod 卡住時不再整局不 Traversal。PIT 1.1.3 只改生成與手勢選單，BT 不用改。 | 實機：有 PIT 時落後的隊友直接走那一步、治療卡住會恢復；沒有 PIT 時這一局照樣開始、link 發佈、一般 Bot 與 F12 測試 Bot 照常跨越 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -763,6 +764,20 @@
 | 盤點 | 第 13 項 39 處：A 讓路與 C PIT 相容層 Core v2 的隊友也要用（RC181）；B 足跡與學習把關跟第 12 項一起（RC180）；D 輸出 session 與 E 只給舊核心隊友的分支到移除舊核心。 |
 | 驗證 | QA 第 90 節：治療規則與這局的重播；Core v2 不再提到舊的寫入權限、控制點與防拉回規則；寫入者數字、慣性規則 32 種組合與原本相同；兩個實作逐一轉給原本的呼叫；五個目標與錯誤訊息不變。 |
 | 進度 | 12 項完成 10 項；剩 RC180（第 12 項 + 13B）、RC181（13A、13C）。RC181 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC184）。 |
+
+## RC180：PIT Fireteam 改成非必要；落後的隊友不再繞遠路追一步 Climb；治療卡住後不再整局不 Traversal
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者 2026-11-23 的新目標：PIT Fireteam 不是必要條件，沒裝 PIT 時其他 Bot 一樣要能學習、發佈與使用 link。新示範沒有隊友時怎麼證明，選了「試用 link」（RC181）。原本 RC180 的第 12 項與 13 B 移到 RC182，13 A、13 C 移到 RC183。同時根據 RC179 的 bigmap 實機（raid 20261123-214610，5.2 分鐘，3 個 PIT 隊友用 Core v2，Fika 主機）：28 次跨越全部成功、卡住 0、自動傳送 0，102 條 link 全部發佈，排隊 p90 1.85 s。使用者回報：一開始的 Climb 有 Bot 繞遠路；受傷的 Bot 補血時動畫卡住，之後所有 Traversal 都不執行；PIT 1.1.3 的影響。 |
+| 沒有 PIT 時卡在哪裡 | `BotTraversalPlugin.Update` 在 `followers.Count==0` 時 return，3 秒沒有隊友就結束這一局，所以舊錄製器、JSONL、Core v2 的發佈與所有代理都不跑；`FollowerCapabilityFollowGaitHost` 直接用 BigBrain 的 `CustomLogic`，專案參照 `DrakiaXYZ-BigBrain.dll`；新示範的證明只來自隊友（RC181）；F12 文字說需要 PIT 隊友。已經沒問題的：PIT 是軟相依、成員照名稱找、Core v2 在 0 隊友時可以 tick。 |
+| 這一局（修正） | `CoreV2/Host/RaidLifecycle.cs`：純規則 `RaidLifecyclePolicy.Runs`／`Starts`／`EndReason`／`HostOrSingle`。玩家活著、Traversal 開著、Fika 主機或沒裝 Fika 就開始；`worldGone`、`traversalDisabled`、`fikaClient` 結束；換地圖開始新的一局。`noFollowersSustained` 拿掉。Fika 的 `IsServer` 照名稱讀，每 5 秒一次。 |
+| BigBrain（修正） | `FollowerCapabilityFollowGaitHost` 照基底型別名稱判斷是不是 BigBrain 的 logic，Bot 照 `BotOwner` 屬性或欄位找；四個 patch 方法收 `object __instance`。專案拿掉 BigBrain 參照，QA 讀建好的 DLL，確認不參照 BigBrain、PIT、SAIN、ORBIT、Fika、QuestingBots、LootingBots、ABPS。 |
+| 繞遠路（修正） | Chris 的足跡游標落後 50 個點（之前抄近路切過玩家繞的一段），從游標量 54.6 m，平地 44.2 m 比較短，就交回 PIT 一般跟隨，繞了 44 m；實際離這一步起點 8.6 m。通用規則 `TrailPolicy.TrailWay`：取「從游標量」與「身體用 NavMesh 走到這一步的起點再加上之後的足跡」（`TrailHost.ViaStep`，路不完整算無限長）較短的。重播：17.5 m，不再交回；真的比較短的平地路（13.7 對 19.3 m）照樣走平地。summary 多 `viaStepChecks`／`viaStepShorter`。 |
+| 治療卡住（修正） | Chris 雙腿中彈，治療 mod 的急救每次失敗（LogOutput 24 次 `Failed to set in hands med item`），手上一直是醫療控制器；BT 從 189 s 到結束都當它治療中，PIT 帶著它跑了 100 m 以上。動畫卡住不是 BT 造成的。通用規則 `PitFollowerPolicy.MedicalStale`：醫療控制器在手上 12 s 以上、而且身體離開始的位置 3 m 以上，就不再當作治療中（`PitTrailDriver.MedicalHolds`，記一次 `v2.pit.medicalStale`）。站著治療多久都算；手上不是醫療控制器就重新計算。 |
+| PIT 1.1.3 | 比對 1.1.2／1.1.3 原始碼：只改隊友生成（不再 8 秒逾時，RC179 那局 Knight 的登記逾時就是這個）與手勢選單的位置。BT 用到的成員都沒變，不用改。 |
+| 驗證 | QA 第 91 節：這一局的 32 種組合與模擬幾幀、plugin 的接線；DLL 不參照其他 mod；gait 的四個 patch 方法；F12 文字；`MedicalStale` 的邊界與 1 Hz 重播；`TrailWay`／`ShouldSkip` 用這局的數字；規則程式沒有地圖或地點名稱；舊 runtime 沒有新的功能。 |
+| 進度 | 退役 12 項完成 10 項；PIT 非必要完成基礎。剩 RC181 試用 link、RC182（第 12 項 + 13 B）、RC183（13 A、13 C）。RC183 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC186）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

@@ -67,6 +67,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int Decisions, Crosses, CrossesPublished, CrossesTemporary, Skips, Chases, Stops, Follows;
         internal static int PlainChecks, PlainPartialChases;   // RC172b2
+        internal static int ViaStepChecks, ViaStepShorter;     // RC180: trail ways measured over the owed step, and how often that was shorter
         internal static int StagingRefusals;   // RC172b3: owed steps chased because their staging point was unreachable
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
         internal static int LanePointsDropped;   // RC172c3
@@ -89,6 +90,7 @@ namespace BotTraversal.CoreV2.Follow
             snapshotFrame = -1; laneIds = 0; nextSummaryAt = 0f;
             Decisions = Crosses = CrossesPublished = CrossesTemporary = Skips = Chases = Stops = Follows = 0;
             PlainChecks = PlainPartialChases = 0;
+            ViaStepChecks = ViaStepShorter = 0;   // RC180
             StagingRefusals = 0;   // RC172b3
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             LanePointsDropped = 0;   // RC172c3
@@ -176,6 +178,10 @@ namespace BotTraversal.CoreV2.Follow
                 Plain(body, lp, out plainComplete, out plainLength);
                 plainKnown = true;
                 trailLength = TrailFrom(body, f.Cursor, leaderSeq, lp);
+                // RC180: or over the owed step from where the body stands (a cursor left behind a cut corner overstates it)
+                float fromCursor = trailLength;
+                trailLength = TrailPolicy.TrailWay(fromCursor, ViaStep(body, owed.StartSeq, leaderSeq, lp));
+                if (trailLength < fromCursor) ViaStepShorter++;
                 // RC173h: a teammate crosses this demonstration - the plain way only where it is no longer than the trail + 1 m
                 teammate = TeammateCrosses(f, owed, out teammateId, out bool teammateChased);   // RC173y rule 2: or chased it over the links
                 if (!TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength, teammate))
@@ -933,6 +939,25 @@ namespace BotTraversal.CoreV2.Follow
             return length;
         }
 
+        /// <summary>
+        /// RC180 (TrailPolicy.TrailWay): the NavMesh walk from the body to the trail point where the step begins plus the trail
+        /// from there to the leader; infinite when that walk is not complete (the step's own entry rules still apply).
+        /// </summary>
+        private static float ViaStep(Vector3 body, int stepSeq, int leaderSeq, Vector3 leader)
+        {
+            foreach (TrailPoint p in Points)
+            {
+                if (p.Seq < stepSeq) continue;
+                Plain(body, PrivateLinkPublisher.U(p.Pos), out bool complete, out float walk);
+                if (!complete || !TrailPolicy.Finite(walk)) return float.PositiveInfinity;
+                float rest = TrailPolicy.TrailLength(Points, p.Seq, leaderSeq);
+                if (Points.Count > 0) rest += Vector3.Distance(PrivateLinkPublisher.U(Points[Points.Count - 1].Pos), leader);
+                ViaStepChecks++;
+                return walk + rest;
+            }
+            return float.PositiveInfinity;
+        }
+
         private static int CountOwed(int cursor, int leaderSeq)
         {
             int n = 0;
@@ -955,7 +980,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 followers = Followers.Count, decisions = Decisions,
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
-                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, stagingRefusals = StagingRefusals,
+                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, viaStepChecks = ViaStepChecks, viaStepShorter = ViaStepShorter, stagingRefusals = StagingRefusals,
                 results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, lanePointsDropped = LanePointsDropped, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },

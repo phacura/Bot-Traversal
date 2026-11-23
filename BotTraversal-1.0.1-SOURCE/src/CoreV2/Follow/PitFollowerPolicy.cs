@@ -67,6 +67,21 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool OwnPathLinks(in PitFollowerState s)
             => s.Alive && !s.Medical && (CombatReason(s) != null || s.Command != 0);
 
+        /// <summary>
+        /// RC180 (raid 20261123-214610, 189 - 419 s): a follower hit in both legs drew its medical item; the healing mod's
+        /// first aid then failed every try (the item was already in its hands), the hands kept the medical controller to the
+        /// raid end and PIT walked the bot after the player for minutes - over 100 m and through teleports - while BT held it
+        /// as "healing": none of its trail steps ran again. A heal stops the body (PIT stops the mover for its heal decision);
+        /// a medical hands controller still held after <see cref="MedicalStaleSeconds"/> on a body that has been walked
+        /// <see cref="MedicalStaleMetres"/> or more from where it began no longer holds the follower. Only a new medical hands
+        /// controller (the hands changed in between) holds it again.
+        /// </summary>
+        internal const float MedicalStaleSeconds = 12f, MedicalStaleMetres = 3f;
+
+        /// <summary>RC180: the medical hands no longer hold the follower (held that long, walked that far).</summary>
+        internal static bool MedicalStale(float heldSeconds, float movedMetres)
+            => !float.IsNaN(heldSeconds) && !float.IsNaN(movedMetres) && heldSeconds >= MedicalStaleSeconds && movedMetres >= MedicalStaleMetres;
+
         /// <summary>A hold ends the BT route (the agent finishes a corridor it is in, then hands the bot back to PIT).</summary>
         internal static bool EndsRoute(string holdReason) => holdReason != null;
 

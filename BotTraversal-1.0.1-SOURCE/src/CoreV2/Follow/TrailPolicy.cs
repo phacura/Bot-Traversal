@@ -160,6 +160,17 @@ namespace BotTraversal.CoreV2.Follow
             return length;
         }
 
+        /// <summary>
+        /// RC180 (raid 20261123-214610, 129.6 s): the player went up a box (a walk, a Climb, a drop). Chris, last in line, had
+        /// cut a corner of the player's earlier wandering, so its trail cursor still sat 50 breadcrumbs back and the trail
+        /// measured from it was 54.6 m; the plain NavMesh round to the player (44.2 m) fell inside that and Chris was handed back
+        /// to PIT's plain follow: 44 m round the yard while the two others climbed (8.6 m from its body to the step). The trail
+        /// way is the shorter of the trail from the cursor and the way over the owed step from where the body stands: the
+        /// NavMesh walk to the step's start plus the trail from there to the player.
+        /// </summary>
+        internal static float TrailWay(float fromCursor, float viaStep)
+            => Finite(viaStep) && viaStep >= 0f && (!Finite(fromCursor) || viaStep < fromCursor) ? viaStep : fromCursor;
+
         /// <summary>The plain NavMesh to the leader walks the owed stretch without a long detour.</summary>
         internal static bool ShouldSkip(bool plainComplete, float plainLength, float trailLength)
             => plainComplete && Finite(plainLength) && Finite(trailLength) && plainLength <= Math.Max(0f, trailLength) * SkipRatio + SkipExtraMetres;

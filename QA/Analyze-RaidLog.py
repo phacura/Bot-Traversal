@@ -298,6 +298,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc180_section(events, w, out)  # RC180: PIT optional (the raid runs without followers), stale medical holds, the way via the step
     rc176a_section(events, w, out)  # RC176a: link agent types from the loaded NavMesh, round trips by direction, detours past an on-mesh trail
     rc176_section(events, w, out)  # RC176: Core v2 the default for PIT followers, same-way links, the settings type found ahead
     rc175f_section(events, w, out)  # RC175f: strong template of the action, Climb without the top length, the game's climb height
@@ -2849,6 +2850,48 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc180_section(events, w, out):
+    """RC180: PIT Fireteam optional - the raid is the player's (session header pit / fika, followers seen, links
+    published, general bots' crossings, candidates), stale medical holds (v2.pit.medicalStale: stuck hands walked by
+    PIT no longer hold the trail) and the way to a step through its start (v2.trail.summary viaStepChecks /
+    viaStepShorter) - raid 20261123-214610: a 44.2 m plain round against a 54.6 m trail from a lagging cursor."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    header = out.get('header') or {}
+    pit = header.get('pit') or {}
+    fika = header.get('fika') or {}
+    trail = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.trail.summary'), {})
+    pit_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.pit.summary'), {})
+    gen = next((((e.get('payload') or {}).get('general') or {}) for e in reversed(events) if e.get('eventType') == 'v2.general.summary'), {})
+    pub = [e.get('payload') or {} for e in ev('link.publish')]
+    cands = [e.get('payload') or {} for e in ev('v2.candidates')]
+    stale = ev('v2.pit.medicalStale')
+    if not (header or trail or pit_sum or stale):
+        return
+    followers = sorted({(e.get('bot') or {}).get('nickname') for e in ev('followerSnapshot') if (e.get('bot') or {}).get('nickname')})
+    w('')
+    w('## RC180 PIT optional, stale medical holds, the way via the step')
+    pit_on = bool(pit.get('version'))
+    w('- PIT Fireteam: %s; Fika: %s' % ('installed %s' % pit.get('version') if pit_on else '**not installed** (the raid runs without it)',
+        ('host' if fika.get('isServer') in (True, None) else 'client') if fika.get('installed') else 'not installed'))
+    w('- Followers seen: %d %s; links published %s; general bots crossed %s, failed %s, leaks %s' % (
+        len(followers), followers, pub[-1].get('published') if pub else None, gen.get('crossed'), gen.get('failed'), gen.get('leaks')))
+    if cands:
+        c = cands[-1]
+        w('- Candidates: %s (%s), imported %s, refused %s' % (c.get('candidates'), c.get('action'), c.get('imported'), c.get('refused')))
+    if not pit_on and not pub:
+        w('  - **no link published without PIT: the raid did not run (RC180 expects it to)**')
+    w('- Stale medical holds (hands stuck on a medical controller, walked by PIT): %d (summary %s)' % (len(stale), pit_sum.get('medicalStale')))
+    for e in stale[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s: held %s s, moved %s m, hands %s' % (e.get('raidTime', 0), (e.get('bot') or {}).get('nickname'),
+            pl.get('seconds'), pl.get('moved'), pl.get('hands')))
+    w('- Trail length via the step start: checks %s, shorter than from the cursor %s' % (trail.get('viaStepChecks'), trail.get('viaStepShorter')))
+    out['rc180'] = {'pitInstalled': pit_on, 'followers': len(followers), 'published': pub[-1].get('published') if pub else None,
+                    'generalCrossed': gen.get('crossed'), 'medicalStale': len(stale), 'viaStepChecks': trail.get('viaStepChecks'),
+                    'viaStepShorter': trail.get('viaStepShorter')}
+    w('')
+
 
 def rc176a_section(events, w, out):
     """RC176a: private links tried per agent type of the loaded NavMesh (link.publish agentTypes, navlink.probe

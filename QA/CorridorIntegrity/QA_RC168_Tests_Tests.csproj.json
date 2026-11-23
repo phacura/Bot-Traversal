@@ -238,7 +238,7 @@
     "a finishing agent\u0027s re-issued route never sees links",
     "a finishing agent never walks the link a second time",
     "switching the scope off does not drop a bot mid-corridor",
-    "with no followers or traversal off, a held crossing is still walked to its end",
+    "with traversal off (or on a Fika client), a held crossing is still walked to its end; with no followers the raid runs",
     "release and result events record the body\u0027s offset from the NavMesh",
     "Rejoin re-anchors BotMover at the body before the anti-snap patches stop skipping it",
     "Relink writes m._prevSuccessLinkedFrom = hit.position; (what BotMover writes after a good SetPlayerToNavMesh)",

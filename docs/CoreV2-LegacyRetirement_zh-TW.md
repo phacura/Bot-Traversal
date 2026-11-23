@@ -1,4 +1,4 @@
-# 舊核心退役計畫（RC176；RC177、RC178、RC179 完成第一～三步）
+# 舊核心退役計畫（RC176；RC177、RC178、RC179 完成第一～三步；RC180 起 PIT Fireteam 不再是必要條件）
 
 這份文件是路線圖 RC176 的第二項：「列出舊核心中仍被 v2 使用的部分，規劃搬移」。RC176 已經讓 PIT 隊友預設改用 Core v2；舊核心還在，隨時可以切回。
 
@@ -45,7 +45,10 @@
 | RC177（已完成） | 1、2、8、9、11：輸出、隊友名單、純規則、資料型別。複製到 `CoreV2`，Core v2 改用自己的那一份；舊核心在退役前繼續用它自己的。 | 完整 QA；實機一局的 log 跟之前一樣能被分析器讀 |
 | RC178（已完成） | 3、6、7、10：傳送、PIT 環境、Fika 同步、更新順序。改成 Core v2 的 host，舊核心改呼叫 Core v2 的那一份。 | 實機：F4 集合、治療中、PIT 指令、Fika 兩人同局各一局 |
 | RC179（已完成） | 4、5：移動寫入權限與防拉回 patch。這兩項兩個核心都要用，搬到 Core v2 後，舊核心反過來依賴 Core v2。 | 實機：每種動作（Walk、Drop、Vault、Climb、Jump、蹲姿）各跨過一次以上，`Movement writer rejected` 不增加 |
-| RC180 | 12：玩家示範的學習由 Core v2 自己記錄，寫同樣的 `nativeproven.json` 格式（`Data/Learning` 仍然只讀，新的寫在 `Data/CoreV2`），匯入時兩邊都讀。 | 實機：新示範一條 Vault 與一條 WalkThrough，下一局 Core v2 會發佈 |
+| RC180（已完成） | PIT 非必要的基礎（RC180 起的新目標，見 3.6）：這一局從玩家活著進入 raid 開始，不再等第一隻 PIT 隊友；Fika 只有主機學習與發佈；不再參照 BigBrain。 | 實機：拿掉 PIT 的一局，有 JSONL、有發佈 link、一般 Bot 跨過 link、F12 測試 Bot 的 FollowPlayer 跨過新示範後記進 candidates |
+| RC181 | 試用 link：玩家示範並通過驗證器的邊先以「試用」發佈給一般 Bot；任何 Bot 自然跨成功一次就算一次證明，次數到了（Walk 1、Drop／Vault／Climb 2、Jump 3）轉成正式。試用中失敗一次這局就不再走；跨局累積失敗就隔離。也決定沒有 PIT 時 F12「07」的預設。 | 實機：沒有 PIT 的一局示範一條新的 Vault，一般 Bot 自然跨過並計入證明 |
+| RC182 | 12 與 13 B：玩家示範的學習由 Core v2 自己記錄（寫在 `Data/CoreV2`，`Data/Learning` 仍然只讀，匯入時兩邊都讀），加上足跡與學習把關。 | 實機：新示範一條 Vault 與一條 WalkThrough，下一局 Core v2 會發佈 |
+| RC183 | 13 A、13 C：讓路的判斷與 PIT 相容層改成 Core v2 自己的版本。 | 實機：讓路、PIT 指令、F4 集合各一次 |
 
 ## 3.1 RC177 做了什麼（2026-11-22）
 
@@ -148,9 +151,45 @@
   - 第 13 項 D、E 群與第 10 項剩下的部分（session、黑盒快照、舊核心的生命週期）：在移除舊核心的那個 RC 一起處理。
 - **之後**：RC181 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC184，比 RC178 時估的 RC183 晚一個，因為第 13 項 A、C 群要先有 Core v2 的版本）。
 
+## 3.6 RC180 做了什麼（2026-11-23）
+
+**新目標（使用者 2026-11-23）**：PIT Fireteam 不是必要條件。沒有安裝 PIT 時，其他 Bot 一樣要能學習、發佈與使用 link。新示範在沒有隊友時怎麼證明：選了「試用 link」（RC181）。
+
+**分析：沒有 PIT 時卡在哪裡**
+
+| 地方 | RC179 的行為 | 影響 |
+|---|---|---|
+| `BotTraversalPlugin.Update` | `followers.Count==0` 就 return，3 秒沒有隊友就結束這一局 | 沒有 PIT：舊錄製器、JSONL、Core v2 的發佈、所有代理都不會跑 |
+| BigBrain | `FollowerCapabilityFollowGaitHost` 直接用 `CustomLogic` 型別，專案參照 `DrakiaXYZ-BigBrain.dll` | 沒有 BigBrain 時這個類別載入會失敗 |
+| 學習的證明 | 舊核心的 nativeproven 要隊友原生成功；Core v2 的 candidates 只從隊友的足跡來 | 沒有隊友就沒有新的證明（RC181 的試用 link 處理） |
+| F12 文字 | 測試工具說 link 與 FollowPlayer「需要 PIT 隊友」 | 已改 |
+
+已經沒問題的：PIT 是軟相依（`BepInDependency` SoftDependency）、PIT 的成員都照名稱找、Core v2 在 0 隊友時可以 tick、救援邊本來就會寫進 candidates。
+
+**RC180 改了什麼**
+
+1. **這一局怎麼開始和結束**（`CoreV2/Host/RaidLifecycle.cs`，純規則 `RaidLifecyclePolicy`）：玩家活著、Traversal 開著、這台是 Fika 主機或沒裝 Fika，這一局就開始。玩家死掉或離開（`worldGone`）、關掉 Traversal、變成 Fika 用戶端時結束；換地圖就開始新的一局。隊友出現或消失都不會結束這一局（`noFollowersSustained` 拿掉了）。
+2. **Fika 只有主機學習與發佈**：用戶端不跑這一局（以前因為用戶端看不到 BotOwner 隊友，所以也沒跑，現在改成明確的規則）。`IsServer` 照名稱讀，每 5 秒讀一次。
+3. **不再參照 BigBrain**：PIT 的 `FollowAction` 是不是 BigBrain 的 logic，改成照基底型別的名稱判斷；它的 Bot 照成員名稱與型別找（`BotOwner` 屬性或欄位）。專案拿掉 `DrakiaXYZ-BigBrain` 參照；QA 檢查建好的 DLL 沒有參照任何其他 mod。
+4. **F12 文字**：測試工具不再說需要 PIT 隊友。
+
+**這一局實測的兩個問題也一起修了**（raid 20261123-214610）
+
+- **一開始的 Climb 有 Bot 繞遠路**：玩家走上箱子（走、Climb、跳下）。Chris 在後面，之前抄近路切過玩家繞的一段，所以它的足跡游標還停在 50 個點之前，從游標量的足跡有 54.6 m，平地繞過去（44.2 m）比較短，就把它交回 PIT 一般跟隨，繞了 44 m。實際上它離這一步只有 8.6 m。現在足跡長度取兩者較短的：從游標量的、或從身體用 NavMesh 走到這一步的起點再加上這一步之後的足跡（`TrailPolicy.TrailWay`）。真的比較短的平地路（13.7／19.3 m）還是會走。
+- **受傷的 Bot 補血時動畫卡住，之後所有 Traversal 都不執行**：Chris 雙腿中彈，拿出醫療品後，治療 mod 的急救每次都失敗（物品已經在手上），手上一直是醫療控制器到這一局結束；PIT 照樣帶著它跑了好幾分鐘（100 m 以上，還被傳送），但 BT 一直當它「治療中」，從 189 s 到結束沒有再跑任何足跡步驟。動畫卡住是治療 mod 那邊的問題（LogOutput 有 24 次 `Failed to set in hands med item`），不是 BT。BT 這邊的修正：手上的醫療控制器維持 12 秒以上、而且身體從開始的地方被移動 3 m 以上，就不再當作治療中（`PitFollowerPolicy.MedicalStale`，記一次 `v2.pit.medicalStale`）。站著治療多久都還是治療中；手上換過新的醫療品就重新計算。
+
+**PIT Fireteam 1.1.3**：只改了隊友生成（不再 8 秒逾時，會一直等到隊友真的生成；上一局 Knight 的 `Follower registration timed out` 就是這個）和手勢選單的位置。BT 用到的成員都沒有變，不用改。隊友可能比較晚才註冊，BT 本來就每 0.12 秒重找一次隊友，RC180 之後這一局也不用等隊友才開始。
+
+## 3.7 目前進度（RC180 完成時）
+
+- **第 2 節的 12 項**：完成 10 項（1～9、11；第 10 項能搬的都搬了）。
+- **PIT 非必要**：RC180 完成基礎（這一局、Fika 主機、BigBrain）。新示範沒有隊友時的證明在 RC181（試用 link）。
+- **還剩**：RC181 試用 link；RC182 第 12 項與 13 B；RC183 第 13 A、13 C；第 13 項 D、E 群與第 10 項剩下的部分在移除舊核心的 RC 一起處理。
+- **之後**：RC183 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC186）。
+
 ## 4. 移除舊核心
 
-- **條件**：RC181 完成後（RC179 盤點後改；原本是 RC180），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。
+- **條件**：RC183 完成後（RC180 把 PIT 改成非必要後再改；RC179 時是 RC181，原本是 RC180），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC186。
 - **做法**：移除本身是獨立的 RC。
   - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
   - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。

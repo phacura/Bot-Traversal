@@ -84,6 +84,7 @@ namespace BotTraversal.CoreV2.Follow
             LivenessKicks = LivenessTeleports = 0;
             HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
             Rescues = LivenessNearestNavMesh = 0;   // RC172b3
+            Medicals.Clear(); MedicalStaleHolds = 0;   // RC180
         }
 
         /// <summary>This Core v2 follower is driven here (its trail and BT route).</summary>
@@ -533,7 +534,7 @@ namespace BotTraversal.CoreV2.Follow
                 var g = bot.WeaponManager?.Grenades;
                 s.Grenade = g != null && (g.ThrowindNow || g.ReadyToThrow);
                 s.SurvivalThreat = PitEnvironment.TryGetImmediateSurvivalThreat(bot, out _);
-                s.Medical = PitMedical.IsUsingMedical(bot);
+                s.Medical = MedicalHolds(bot, PitMedical.IsUsingMedical(bot), Time.time);   // RC180: a stale medical hands controller holds no longer
                 var mc = p?.MovementContext;
                 s.Overridden = mc != null && (mc.OverridenState != null || mc.OverridenControlsState != null);
                 s.Teleporting = PitFollowers.TeleportStabilizing(bot);
@@ -542,6 +543,33 @@ namespace BotTraversal.CoreV2.Follow
             }
             catch { }
             return s;
+        }
+
+        // ---------------- RC180: medical hands that no longer hold the follower ----------------
+        private sealed class MedicalSeen { public float Since; public Vector3 At; public float Moved; public bool Stale; }
+        private static readonly Dictionary<string, MedicalSeen> Medicals = new Dictionary<string, MedicalSeen>(StringComparer.Ordinal);
+        internal static int MedicalStaleHolds;
+
+        /// <summary>RC180 (PitFollowerPolicy.MedicalStale): the medical hands hold the follower until they are stale.</summary>
+        private static bool MedicalHolds(BotOwner bot, bool medicalHands, float now)
+        {
+            string id = bot?.ProfileId;
+            if (id == null) return medicalHands;
+            if (!medicalHands) { Medicals.Remove(id); return false; }
+            Vector3 at = bot.Position;
+            if (!Medicals.TryGetValue(id, out MedicalSeen m)) { Medicals[id] = new MedicalSeen { Since = now, At = at }; return true; }
+            m.Moved = Mathf.Max(m.Moved, Vector3.Distance(m.At, at));
+            if (!m.Stale && PitFollowerPolicy.MedicalStale(now - m.Since, m.Moved))
+            {
+                m.Stale = true;
+                MedicalStaleHolds++;
+                V2Log.Event("v2.pit.medicalStale", bot, new
+                {
+                    seconds = Math.Round(now - m.Since, 1), moved = Math.Round(m.Moved, 1),
+                    hands = bot.GetPlayer?.HandsController?.GetType().Name, note = "RC180: the medical hands stay, the body is walked: no longer a healing hold"
+                });
+            }
+            return !m.Stale;
         }
 
         private static string Head(string reason)
@@ -691,7 +719,8 @@ namespace BotTraversal.CoreV2.Follow
                 combatSpells = CombatSpells, combatReasons = CombatReasons, followerLeaks = FollowerLeaks, assignRefusals = AssignRefusals,
                 ownPathScopes = OwnPathScopes,
                 rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3
-                patrolStops = PatrolStopGuard.Summary()   // RC173d
+                patrolStops = PatrolStopGuard.Summary(),   // RC173d
+                medicalStale = MedicalStaleHolds   // RC180
             });
         }
 

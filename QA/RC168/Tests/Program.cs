@@ -306,8 +306,11 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     Check(host.Contains("if (a.FinishOnly) return 0;") && host.Contains("a.UsableClassMask(Time.time)"), "a finishing agent's re-issued route never sees links");
     Check(File.ReadAllText(Path.Combine(agentDir, "AgentRecovery.cs")).Contains("pre.EntryStillValid = !FinishOnly &&"), "a finishing agent never walks the link a second time");
     Check(host.Contains("(!a.FinishOnly && !CoreSelector.IsV2(a.Bot))"), "switching the scope off does not drop a bot mid-corridor");
-    Check(Regex.Matches(plugin, @"AgentHost\.TickDetached\(Time\.time\)").Count == 2,
-        "with no followers or traversal off, a held crossing is still walked to its end");
+    // RC180 migration: no follower gate any more - with no followers the raid itself runs (Core v2 ticks the agents); the one
+    // detached tick is in the branch where the raid does not run (traversal off, Fika client) (was: two TickDetached calls)
+    Check(Regex.Matches(plugin, @"AgentHost\.TickDetached\(Time\.time\)").Count == 1 &&
+          Regex.IsMatch(plugin, @"if\(!global::BotTraversal\.CoreV2\.Host\.RaidLifecyclePolicy\.Runs\([^)]*\)\)\s*\{\s*global::BotTraversal\.CoreV2\.Agent\.AgentHost\.TickDetached\(Time\.time\);"),
+        "with traversal off (or on a Fika client), a held crossing is still walked to its end; with no followers the raid runs");
     // Pin migrated in RC168d: the same offset, read through the guarded Gap() (never a destroyed body).
     Check(Regex.Matches(host, @"body = Body\(\), navMesh = Gap\(\)").Count >= 3 && host.Contains("private object Gap() => BotMoverAdapter.TryPosition(Bot, out Vector3 p) ? NavGap(p) : null;"),
         "release and result events record the body's offset from the NavMesh");

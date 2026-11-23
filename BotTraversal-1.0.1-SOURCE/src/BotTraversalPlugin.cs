@@ -37,8 +37,6 @@ namespace BotTraversal
         private string map;
         private bool active;
         private float nextScan;
-        private float missingFollowersSince = -1f;
-        private const float MissingFollowerGraceSeconds = 3f;
         private List<BotOwner> followers = new List<BotOwner>();
         private static ConfigDescription F12(string description, string label, int order) =>
             new ConfigDescription(description, null, new ConfigurationManagerAttributes { DispName = label, Order = order });
@@ -58,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC179-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC180-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -159,7 +157,7 @@ namespace BotTraversal
             t.SpawnKey = Config.Bind(section, "05 產生快捷鍵", new KeyboardShortcut(KeyCode.Keypad7),
                 F12("Spawns one test bot at the NavMesh point under the crosshair.", "05 Spawn Hotkey", -5));
             t.TargetMode = Config.Bind(section, "06 目標模式", global::BotTraversal.CoreV2.TestTools.TestTargetMode.Native,
-                F12("How the test bot is sent to the target. Native: BotOwner.GoToPoint. QuestingBotsSim: CalculatePath + Mover.GoToByWay (QuestingBots' call, simulated - QuestingBots is not installed). LootingBotsSim: GoToPoint(dest, true, -1, false, false) (LootingBots' call, simulated). Orbit: ORBIT's MoveToByPath (only when ORBIT controls the bot). RC172a FollowPlayer: the 08 hotkey makes the selected test bots follow you along your trail (Core v2: your demonstrations of this raid are crossed in order, a stretch the plain NavMesh walks is skipped, they stop within 5 m of you); needs PIT followers in the raid (the legacy recorder and the links).", "06 Target Mode", -6));
+                F12("How the test bot is sent to the target. Native: BotOwner.GoToPoint. QuestingBotsSim: CalculatePath + Mover.GoToByWay (QuestingBots' call, simulated - QuestingBots is not installed). LootingBotsSim: GoToPoint(dest, true, -1, false, false) (LootingBots' call, simulated). Orbit: ORBIT's MoveToByPath (only when ORBIT controls the bot). RC172a FollowPlayer: the 08 hotkey makes the selected test bots follow you along your trail (Core v2: your demonstrations of this raid are crossed in order, a stretch the plain NavMesh walks is skipped, they stop within 5 m of you); RC180: works with or without PIT Fireteam (the raid, the recorder and the links no longer wait for a PIT follower).", "06 Target Mode", -6));
             t.ApplyTo = Config.Bind(section, "07 套用對象", global::BotTraversal.CoreV2.TestTools.TestApplyTo.NearestToCrosshair,
                 F12("Which test bots the target hotkey sends: the one nearest to the crosshair, the last spawned one, or all test bots.", "07 Apply To", -7));
             t.TargetKey = Config.Bind(section, "08 目標快捷鍵", new KeyboardShortcut(KeyCode.Keypad8),
@@ -248,7 +246,7 @@ namespace BotTraversal
                 if(world?.MainPlayer?.HealthController?.IsAlive!=true)
                 {
                     if(active) FollowerTraversalTestRuntime.EndRaid("worldGone");
-                    active=false;map=null;followers.Clear();missingFollowersSince=-1f;
+                    active=false;map=null;followers.Clear();
                     collisions.SetParticipants(null,null);
                     global::BotTraversal.CoreV2.Host.PitEnvironment.Clear();
                     LegacyOriginalPITFollowBridge.Reset();
@@ -280,25 +278,17 @@ namespace BotTraversal
                         PassThroughEnabled.Value?followers:null);
                     DebugOverlay.SetFollowers(followers);
                 }
-                if(!TraversalEnabled.Value)
+                // RC180 (PIT optional): the raid is the local player's, not the first PIT follower's - it runs while the player is
+                // alive, traversal is on and this game is the Fika host or single player; followers come and go inside it
+                bool hostOrSingle=global::BotTraversal.CoreV2.Host.RaidLifecycle.HostOrSingle();
+                if(!global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.Runs(true,TraversalEnabled.Value,hostOrSingle))
                 {
                     global::BotTraversal.CoreV2.Agent.AgentHost.TickDetached(Time.time); // RC168b: finish a held crossing
-                    if(active){FollowerTraversalTestRuntime.EndRaid("traversalDisabled");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("traversalDisabled");active=false;}
-                    missingFollowersSince=-1f;
+                    string ends=global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.EndReason(active,true,TraversalEnabled.Value,hostOrSingle);
+                    if(ends!=null){FollowerTraversalTestRuntime.EndRaid(ends);global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown(ends);active=false;}
                     return;
                 }
-                if(followers.Count==0)
-                {
-                    // A short Fika spawn/despawn or registration gap is not a raid boundary.
-                    // Pause processing and keep the current raid's diagnostics generation.
-                    if(missingFollowersSince<0f) missingFollowersSince=Time.unscaledTime;
-                    global::BotTraversal.CoreV2.Agent.AgentHost.TickDetached(Time.time); // RC168b: finish a held crossing
-                    if(active && Time.unscaledTime-missingFollowersSince>=MissingFollowerGraceSeconds)
-                    { FollowerTraversalTestRuntime.EndRaid("noFollowersSustained");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("noFollowersSustained");active=false; }
-                    return;
-                }
-                missingFollowersSince=-1f;
-                if(!active || map!=world.LocationId)
+                if(global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.Starts(true,active,map,world.LocationId))
                 using(PerfSampler.Measure(PerfSampler.RaidStart)) // RC173x rule 3
                 {
                     map=world.LocationId;

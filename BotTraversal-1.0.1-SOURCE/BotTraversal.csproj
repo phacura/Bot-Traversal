@@ -57,9 +57,6 @@
         <Reference Include="DissonanceVoip, Version=0.0.0.0, Culture=neutral, processorArchitecture=MSIL">
             <HintPath>$(SptManagedDir)\DissonanceVoip.dll</HintPath>
         </Reference>
-        <Reference Include="DrakiaXYZ-BigBrain">
-            <HintPath>$(SptBepInExPluginsDir)\DrakiaXYZ-BigBrain.dll</HintPath>
-        </Reference>
         <Reference Include="ItemComponent.Types">
             <HintPath>$(SptManagedDir)\ItemComponent.Types.dll</HintPath>
         </Reference>

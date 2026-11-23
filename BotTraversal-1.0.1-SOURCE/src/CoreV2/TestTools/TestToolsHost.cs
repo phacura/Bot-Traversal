@@ -243,7 +243,7 @@ namespace BotTraversal.CoreV2.TestTools
             if (global::BotTraversal.CoreV2.Agent.AgentHost.LinksLive) return null;
             return global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.Disabled
                 ? "disabled: " + global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.DisabledReason
-                : "Core v2 links need PIT followers in the raid";
+                : "Core v2 links are not live yet (RC180: they come with the raid itself - PIT followers are not needed)";
         }
 
         /// <summary>RC169h: start or stop the per-link sweep with the test bot the 07 Apply To option picks.</summary>
