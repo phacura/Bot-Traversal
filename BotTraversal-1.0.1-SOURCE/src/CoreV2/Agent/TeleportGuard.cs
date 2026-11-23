@@ -222,7 +222,7 @@ namespace BotTraversal.CoreV2.Agent
             bool found = false;
             for (int k = 0; k < 4 && !found; k++)
             {
-                if (!Core.FollowerSafeTeleport.TryFindManualRegroupSpot(bot, lp, Reserved, k, out spot)) continue;
+                if (!SafeSpots.TryFindRegroupSpot(bot, lp, Reserved, k, out spot)) continue;
                 found = SpotProblem(spot, lp) == null;
             }
             bool moved = found && Put(bot, spot);

@@ -530,13 +530,13 @@ namespace BotTraversal.CoreV2.Follow
                 s.UnderFire = bot.Memory != null && bot.Memory.IsUnderFire;
                 var g = bot.WeaponManager?.Grenades;
                 s.Grenade = g != null && (g.ThrowindNow || g.ReadyToThrow);
-                s.SurvivalThreat = Core.FollowerEnvironment.TryGetImmediateSurvivalThreat(bot, out _);
-                s.Medical = Core.FollowerMedical.IsUsingMedical(bot);
+                s.SurvivalThreat = PitEnvironment.TryGetImmediateSurvivalThreat(bot, out _);
+                s.Medical = PitMedical.IsUsingMedical(bot);
                 var mc = p?.MovementContext;
                 s.Overridden = mc != null && (mc.OverridenState != null || mc.OverridenControlsState != null);
                 s.Teleporting = PitFollowers.TeleportStabilizing(bot);
-                s.Command = Core.FollowerEnvironment.GetExternalCommand(bot.ProfileId);
-                if (s.Command > 0 && s.Command <= (int)Core.FollowerCommandType.TakeContainerLoot) s.CommandName = ((Core.FollowerCommandType)s.Command).ToString();
+                s.Command = PitEnvironment.GetExternalCommand(bot.ProfileId);
+                if (PitCommandPolicy.IsKnown(s.Command)) s.CommandName = ((PitCommand)s.Command).ToString();
             }
             catch { }
             return s;
@@ -647,7 +647,7 @@ namespace BotTraversal.CoreV2.Follow
                 if (NavMesh.SamplePosition(from, out NavMeshHit hit, PitFollowerPolicy.RescueSearchMetres, PlainAreas) &&
                     PitFollowerPolicy.Rescue(true, Planar(from, hit.position), Mathf.Abs(from.y - hit.position.y)) == PitFollowerPolicy.RescueTeleport)
                 { spot = hit.position; nearest = true; }   // RC172b3
-                else if (!Core.FollowerSafeTeleport.TryFindSafeSpotNearDestination(bot, leader.Position, out spot)) return "noSafeSpot";
+                else if (!SafeSpots.TryFindNearDestination(bot, leader.Position, out spot)) return "noSafeSpot";
                 AgentHost.EndFor(bot, "livenessTeleport");
                 if (Runs.TryGetValue(bot.ProfileId, out Run r)) Release(r, "livenessTeleport", Time.time);
                 using (TestBotMotionGuard.Issue())

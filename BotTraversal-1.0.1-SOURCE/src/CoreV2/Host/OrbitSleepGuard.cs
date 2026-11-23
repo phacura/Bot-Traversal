@@ -80,7 +80,7 @@ namespace BotTraversal.CoreV2.Host
                     if (bot == null || bot.IsDead || string.IsNullOrEmpty(bot.ProfileId)) continue;
                     string why = SleepPolicy.Keep(
                         TestTools.TestBotRoster.IsTest(bot),
-                        Core.FollowerEnvironment.Owns(bot),
+                        PitEnvironment.Owns(bot),
                         Agent.AgentHost.HoldsBody(bot));
                     if (why == null) continue;
                     Wanted.Add(bot.ProfileId);

@@ -58,7 +58,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC177-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC178-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -251,7 +251,7 @@ namespace BotTraversal
                     if(active) FollowerTraversalTestRuntime.EndRaid("worldGone");
                     active=false;map=null;followers.Clear();missingFollowersSince=-1f;
                     collisions.SetParticipants(null,null);
-                    FollowerEnvironment.Clear();
+                    global::BotTraversal.CoreV2.Host.PitEnvironment.Clear();
                     LegacyOriginalPITFollowBridge.Reset();
                     MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);
                     global::BotTraversal.CoreV2.Diagnostics.MotionQuality.ResetRaid();   // RC173i
@@ -276,7 +276,7 @@ namespace BotTraversal
                     nextScan=Time.unscaledTime+0.12f;
                     LegacyPITCompatibility.EnforceCollisionSingleOwner();
                     LegacyPITF12English.Refresh();
-                    followers=FollowerEnvironment.FindFollowers();
+                    followers=global::BotTraversal.CoreV2.Host.PitEnvironment.FindFollowers();
                     collisions.SetParticipants(PassThroughEnabled.Value?world.MainPlayer:null,
                         PassThroughEnabled.Value?followers:null);
                     DebugOverlay.SetFollowers(followers);
@@ -322,7 +322,7 @@ namespace BotTraversal
                     foreach(BotOwner bot in followers)
                         if(global::BotTraversal.CoreV2.Host.PitFollowers.LegacyManages(bot))   // RC177: Core v2's follower list
                         {
-                            BotOwnerUpdateHub.Invoke(bot);
+                            global::BotTraversal.CoreV2.Host.BotUpdateHub.Invoke(bot);
                             if (LegacyPITCompatibilityEnabled)
                                 LegacyOriginalPITFollowBridge.Tick(bot);
                             FollowerTraversalTestRuntime.TickCapabilityReleasedFollowStuckGuard(bot); // RC163
@@ -393,7 +393,7 @@ namespace BotTraversal
         {
             try { if(active)FollowerTraversalTestRuntime.EndRaid("pluginDestroyed");
                 global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("pluginDestroyed");
-                FollowerTraversalTestRuntime.Shutdown();BotOwnerUpdateHub.Clear();
+                FollowerTraversalTestRuntime.Shutdown();global::BotTraversal.CoreV2.Host.BotUpdateHub.Clear();
                 collisions?.SetParticipants(null,null); }
             catch(Exception e) { Logger.LogError(e); }
         }

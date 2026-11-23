@@ -81,6 +81,7 @@
 | RC176 | 已實作（2026-11-22；raid 20261122-203015 Interchange：RC175f 沒有問題、驗收矩陣全部達標）：F12「11 PIT 隊友核心」預設改為 `All`（`PitFollowerCoreDefaults`），`None` 保留可切回；驗收矩陣加上 `core` 欄與切換條件（`QA/Build-AcceptanceMatrix.py` 的 RC176 gate，目前只差一局 bigmap）；舊核心退役計畫（`docs/CoreV2-LegacyRetirement_zh-TW.md`，搬移 RC177～RC180）；遊戲設定型別改在背景預熱時找；與已發佈 link 同路的 link 記成 `sameWayPublished` | 4 個隊友的 bigmap 一局 3 分鐘以上，切換條件變成 met | Opus 5.5／high |
 | RC176a | 實機修正（2026-11-22 已實作，raid 20261122-213046 bigmap：切換條件沒過，0 條 link 發佈）：私有 link 的 agent type 改從實際載入的 NavMesh 找（另一個 mod 開局換掉了地圖的 NavMesh，agent type 0 的 link 接不上；`LinkAgentTypePolicy`），依序試到自我檢查有走 link 為止；「來回」要第二筆方向相反（`TrailPolicy.PointsBack`），同一次短穿越被記兩次不再被當成白走；玩家走在 NavMesh 上但一般 NavMesh 繞遠路時記下第一個接不起來的位置（`v2.trail.onMeshDetour`，只記錄） | bigmap 一局 link 發佈數大於 0、切換條件 met；火車雙木板的斷點資料 | Opus 5.5／high |
 | RC177 | 已實作（2026-11-22；raid 20261122-224327 bigmap：101 條 link 全部發佈，卡住 0、傳送 0、跨越 126 次自然失敗 0；沒達標：靜止 4.8 %、排隊 p90 3.66 s）：舊核心退役第一步，Core v2 改用自己的輸出（`V2Log`）、隊友名單（`PitFollowers`）、入口牆判斷（`WalkPolicy.WallBlocks`）、總開關與 PIT 步態；舊核心保留自己的一份，QA 比對兩份相同。撤回只為 FumsCustoms 做的 link agent type（使用者已移除該 mod）。分析器把玩家自己傳送的樣本另外列出。行為不變。 | 完整 QA；實機一局的 log 照樣能分析 | Opus 5.5／high |
+| RC178 | 已實作（2026-11-23；raid 20261123-102406 bigmap，RC177：113 次跨越自然失敗 0、卡住 0、自動傳送 0，101 條 link 全部發佈；沒達標：靜止 4.0 %、排隊 p90 3.62 s）：舊核心退役第二步，傳送位置（`SafeSpots`／`SafeSpotPolicy`）、PIT 環境與隊友紀錄（`PitEnvironment`、`PitFollowerRecord`、`PitCommand`、`PitMedical`）、Fika Vault 橋接的檔案（公開介面不變）、每幀的隊友掃描與逐 Bot 分派（`BotUpdateHub`）改由 Core v2 擁有，舊核心的舊名稱改成轉接。JSONL session、黑盒快照、舊核心生命週期留到移除舊核心；足跡序號屬於 RC180、測試工具讀的防拉回判斷屬於 RC179。預設維持 `All`（使用者 2026-11-23 決定）。行為不變。 | 實機：F4 集合、治療中、PIT 指令各一次；有 Fika 時兩人同局一局 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -732,6 +733,20 @@
 | 驗證 | QA 第 88 節：除了 `V2Log`／`PitFollowers`，Core v2 不再直接用舊核心的 Logger、事件寫入、BossPlayers、設定與純規則；牆判斷 864 組輸入、步態契約 32 種組合與舊核心相同；隊友判斷逐行相同。指向舊位置的結構檢查照規則加註「RC177 migration」。 |
 | 沒達標 | 靜止（玩家在動、隊友沒動）最差 4.8 %，扣掉玩家自己傳送的樣本 4.1 %；排隊 p90 3.66 s（WalkThrough #197 出口在 Jump 助跑區，一次放一個）。都是排隊效率。分析器多兩欄（玩家傳送的樣本、扣掉後的 %），驗收矩陣仍用原本的 %。 |
 | 切換條件 | RC176a 寫「bigmap 再沒過就改回 `None`」。這局沒過，但沒過的是排隊效率、可靠度是最好的一局，而且沒有舊核心的局可比，所以這版沒改預設，交給使用者決定。 |
+
+---
+
+## RC178：舊核心退役第二步（傳送位置、PIT 環境、Fika 同步、更新順序）
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC177 的 bigmap 實機（raid 20261123-102406，5.5 分鐘，4 個 PIT 隊友全用 Core v2）沒有 BT 錯誤：113 次跨越自然失敗 0，卡住 0、自動傳送 0，101 條 link 全部發佈。RC177 搬過的輸出與步態事實在 log 裡跟 JSONL 一致。照計畫做 RC178。 |
+| 決定 | RC177 後切換條件仍是 not met，使用者決定預設維持 `All`（Keep All）。 |
+| 搬移 | 退役計畫第 3、6、7、10 項：`SafeSpots`／`SafeSpotPolicy`（找點與檢查，環的幾何是純規則）、`PitEnvironment`（提供者與隊友登記表）、`PitFollowerRecord`／`PitCommand`／`PitMedical`、Fika 橋接檔案搬到 `CoreV2/Api`（類別名稱與命名空間不變）、`BotUpdateHub` 與每幀的隊友掃描。舊核心的 `FollowerEnvironment`／`BossPlayers`／`FollowerMedical`／`BotOwnerUpdateHub`／`FollowerSafeTeleport` 的找點方法改成轉接，舊的紀錄與指令型別改成別名，舊核心的呼叫點都沒改。 |
+| 沒搬（有理由） | JSONL session 與黑盒快照（舊核心從幾百處寫同一個檔）、舊核心的生命週期：到移除舊核心。足跡序號：RC180。測試工具讀的防拉回判斷與緩衝期結束時解除 BotMover 暫停（經過舊的寫入權限）：RC179。RC177 文件說 session 在 RC178 搬，已更正。 |
+| 驗證 | QA 第 89 節：Core v2 不再直接用這幾項的舊名稱；舊名稱的每個方法都轉給 Core v2；指令 24 個數字、治療判斷 63 組、環的 144 個角度與原本規則相同；Fika 公開介面不變；沒有地圖名稱；`FollowerTraversalTestRuntime.cs` 沒有新增東西。 |
+| 沒達標 | 靜止最差 4.0 %（Chris，扣掉玩家傳送也是 4.0 %）；排隊 p90 3.62 s。跟 RC177 一樣是排隊效率。 |
+| 進度 | 12 項完成 8 項；剩 RC179（第 4、5 項）、RC180（第 12 項），新增第 13 項（混合模式下詢問舊核心的約 20 處，RC179 先盤點）。之後連續 2 個 RC 沒有切回的回報，再做移除舊核心。 |
 
 ---
 

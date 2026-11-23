@@ -17,13 +17,11 @@ namespace BotTraversal.Core
     /// </summary>
     internal static class FollowerSafeTeleport
     {
-        private const float CapsuleRadius = 0.30f;
-        private const float CapsuleBottom = 0.38f;
-        private const float CapsuleTop = 1.55f;
-        private const float MaxVerticalSampleOffset = 1.10f;
-        private const float DestinationTerminalTolerance = 1.25f;
-        private const float MinDistanceFromDestination = 2.75f;
-        private const float MinDistanceBetweenFollowers = 1.50f;
+        // RC178 (retirement plan, item 3): the spot search and checks are Core v2's (CoreV2.Agent.SafeSpots /
+        // SafeSpotPolicy); this class forwards them and keeps only the legacy teleport transaction.
+        private const float CapsuleRadius = global::BotTraversal.CoreV2.Agent.SafeSpotPolicy.CapsuleRadius;
+        private const float CapsuleBottom = global::BotTraversal.CoreV2.Agent.SafeSpotPolicy.CapsuleBottom;
+        private const float CapsuleTop = global::BotTraversal.CoreV2.Agent.SafeSpotPolicy.CapsuleTop;
 
         internal static bool TryTeleport(
             BotOwner bot,
@@ -355,277 +353,28 @@ namespace BotTraversal.Core
             return Vector3.Dot(delta, forward) + 0.10f >= requestedProjection;
         }
 
-        internal static bool TryFindSafeSpotNearDestination(
-            BotOwner bot,
-            Vector3 destination,
-            out Vector3 result)
-        {
-            result = default;
-            if (bot == null || !IsFinite(destination))
-            {
-                return false;
-            }
+        internal static bool TryFindSafeSpotNearDestination(BotOwner bot, Vector3 destination, out Vector3 result) =>
+            global::BotTraversal.CoreV2.Agent.SafeSpots.TryFindNearDestination(bot, destination, out result);
 
-            // Prefer an outer ring so Death-Evac still walks the final few metres into the actual
-            // extraction volume instead of teleporting directly into success.
-            float[] radii = { 6.5f, 5.0f, 8.0f, 4.5f };
-            float seed = Mathf.Abs((bot.ProfileId ?? string.Empty).GetHashCode() % 360);
-            for (int r = 0; r < radii.Length; r++)
-            {
-                float radius = radii[r];
-                for (int i = 0; i < 12; i++)
-                {
-                    float radians = (seed + i * 30f) * Mathf.Deg2Rad;
-                    Vector3 requested = destination + new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians)) * radius;
-                    if (TryValidateCandidate(bot, requested, destination, 1.6f, out result))
-                    {
-                        return true;
-                    }
-                }
-            }
+        internal static bool TryFindManualRegroupSpot(BotOwner bot, Vector3 playerPosition, IReadOnlyList<Vector3> reserved, int index, out Vector3 result) =>
+            global::BotTraversal.CoreV2.Agent.SafeSpots.TryFindRegroupSpot(bot, playerPosition, reserved, index, out result);
 
-            return false;
-        }
+        internal static bool TryValidateRecoveryAnchor(BotOwner bot, Vector3 requested, Vector3 destination, out Vector3 result) =>
+            global::BotTraversal.CoreV2.Agent.SafeSpots.TryValidateRecoveryAnchor(bot, requested, destination, out result);
 
-        internal static bool TryFindManualRegroupSpot(
-            BotOwner bot,
-            Vector3 playerPosition,
-            IReadOnlyList<Vector3> reserved,
-            int index,
-            out Vector3 result)
-        {
-            result = default;
-            if (bot == null || !IsFinite(playerPosition))
-            {
-                return false;
-            }
+        internal static bool TryValidateLocalTraversalEntryAnchor(BotOwner bot, Vector3 requested, out Vector3 result) =>
+            global::BotTraversal.CoreV2.Agent.SafeSpots.TryValidateLocalEntryAnchor(bot, requested, out result);
 
-            float seed = UnityEngine.Random.Range(0f, 360f) + index * 67f;
-            for (int attempt = 0; attempt < 24; attempt++)
-            {
-                int ring = attempt / 8;
-                float radius = 2.25f + ring * 1.40f;
-                float radians = (seed + attempt * 45f) * Mathf.Deg2Rad;
-                Vector3 requested = playerPosition + new Vector3(Mathf.Cos(radians), 0f, Mathf.Sin(radians)) * radius;
+        internal static bool TryValidateEmergencyAnchor(BotOwner bot, Vector3 requested, out Vector3 result) =>
+            global::BotTraversal.CoreV2.Agent.SafeSpots.TryValidateEmergencyAnchor(bot, requested, out result);
 
-                if (!TrySampleAndValidateStandingSpot(bot, requested, playerPosition.y, 1.4f, out Vector3 candidate))
-                {
-                    continue;
-                }
+        private static bool TrySampleAndValidateStandingSpot(BotOwner bot, Vector3 requested, float referenceY, float sampleRadius, out Vector3 candidate) =>
+            global::BotTraversal.CoreV2.Agent.SafeSpots.TrySampleStandingSpot(bot, requested, referenceY, sampleRadius, out candidate);
 
-                if (Vector3.Distance(candidate, playerPosition) < 2f)
-                {
-                    continue;
-                }
+        private static bool IsAiOnlyHelperCollider(Collider collider) => global::BotTraversal.CoreV2.Agent.SafeSpots.IsAiOnlyHelperCollider(collider);
 
-                bool overlaps = false;
-                if (reserved != null)
-                {
-                    for (int i = 0; i < reserved.Count; i++)
-                    {
-                        if (Vector3.Distance(candidate, reserved[i]) < MinDistanceBetweenFollowers)
-                        {
-                            overlaps = true;
-                            break;
-                        }
-                    }
-                }
+        private static bool IsFireteamCollider(BotOwner bot, Collider collider) => global::BotTraversal.CoreV2.Agent.SafeSpots.IsFireteamCollider(bot, collider);
 
-                if (!overlaps)
-                {
-                    result = candidate;
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        internal static bool TryValidateRecoveryAnchor(
-            BotOwner bot,
-            Vector3 requested,
-            Vector3 destination,
-            out Vector3 result)
-        {
-            return TryValidateCandidate(bot, requested, destination, 1.15f, out result);
-        }
-
-        internal static bool TryValidateLocalTraversalEntryAnchor(
-            BotOwner bot,
-            Vector3 requested,
-            out Vector3 result)
-        {
-            // CompileFix42 chain bridge recovery targets the demonstrated near-side entry of the
-            // NEXT traversal. Requiring a complete onward NavMesh path would reject the exact
-            // DropDown/Jump seam we are trying to bridge, so validate only local standing safety.
-            result = default;
-            return bot != null && IsFinite(requested) &&
-                   TrySampleAndValidateStandingSpot(bot, requested, requested.y, 0.80f, out result);
-        }
-
-        internal static bool TryValidateEmergencyAnchor(
-            BotOwner bot,
-            Vector3 requested,
-            out Vector3 result)
-        {
-            // R8.2 World-Safety uses a recently observed grounded NavMesh anchor. Once the follower
-            // is already falling out of the world its current position cannot satisfy ordinary path
-            // or distance gates, so validate only the properties that matter for immediate survival:
-            // nearby NavMesh projection and clear standing capsule.
-            result = default;
-            return bot != null && IsFinite(requested) &&
-                   TrySampleAndValidateStandingSpot(bot, requested, requested.y, 0.90f, out result);
-        }
-
-        private static bool TryValidateCandidate(
-            BotOwner bot,
-            Vector3 requested,
-            Vector3 destination,
-            float sampleRadius,
-            out Vector3 result)
-        {
-            result = default;
-            if (!TrySampleAndValidateStandingSpot(bot, requested, requested.y, sampleRadius, out Vector3 candidate))
-            {
-                return false;
-            }
-
-            if (Vector3.Distance(candidate, destination) < MinDistanceFromDestination)
-            {
-                return false;
-            }
-
-            if (Vector3.Distance(candidate, bot.Position) < 1.25f)
-            {
-                return false;
-            }
-
-            if (!HasCompletePath(candidate, destination))
-            {
-                return false;
-            }
-
-            result = candidate;
-            return true;
-        }
-
-        private static bool TrySampleAndValidateStandingSpot(
-            BotOwner bot,
-            Vector3 requested,
-            float referenceY,
-            float sampleRadius,
-            out Vector3 candidate)
-        {
-            candidate = default;
-            if (!NavMesh.SamplePosition(requested, out NavMeshHit hit, sampleRadius, NavMesh.AllAreas))
-            {
-                return false;
-            }
-
-            if (Mathf.Abs(hit.position.y - referenceY) > MaxVerticalSampleOffset)
-            {
-                return false;
-            }
-
-            Vector3 bottom = hit.position + Vector3.up * CapsuleBottom;
-            Vector3 top = hit.position + Vector3.up * CapsuleTop;
-            Collider[] overlaps = Physics.OverlapCapsule(
-                bottom,
-                top,
-                CapsuleRadius,
-                ~0,
-                QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < overlaps.Length; i++)
-            {
-                Collider collider = overlaps[i];
-                if (collider == null || IsFireteamCollider(bot, collider) || IsAiOnlyHelperCollider(collider))
-                {
-                    continue;
-                }
-
-                Logger.LogInfo(
-                    $"[NavRecovery][TeleportCandidateRejected] follower='{bot?.Profile?.Nickname ?? bot?.ProfileId}' " +
-                    $"blocker='{collider.name}' layer={collider.gameObject.layer} " +
-                    $"candidate=({hit.position.x:0.00},{hit.position.y:0.00},{hit.position.z:0.00}).");
-                return false;
-            }
-
-            candidate = hit.position;
-            return true;
-        }
-
-        private static bool IsAiOnlyHelperCollider(Collider collider)
-        {
-            if (collider?.gameObject == null)
-            {
-                return false;
-            }
-
-            // Customs and several other EFT maps expose AITerrain_* helper colliders on the AI
-            // navigation layer. They participate in bot/navigation bookkeeping but are not solid
-            // player geometry; treating them as capsule blockers rejected otherwise valid exits.
-            string objectName = collider.name ?? string.Empty;
-            string gameObjectName = collider.gameObject.name ?? string.Empty;
-            return objectName.StartsWith("AITerrain", StringComparison.OrdinalIgnoreCase) ||
-                   gameObjectName.StartsWith("AITerrain", StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool IsFireteamCollider(BotOwner bot, Collider collider)
-        {
-            if (collider == null)
-            {
-                return false;
-            }
-
-            // EFT.Player.Transform is BifacialTransform in SPT 4.0.13, not UnityEngine.Transform.
-            // Do not use Transform hierarchy APIs here. The collider hierarchy already gives us
-            // the owning EFT.Player for the bot itself, the main player, followers, body parts,
-            // armor, weapons and attached equipment.
-            Player botPlayer = bot?.GetPlayer;
-            Player otherPlayer = collider.GetComponentInParent<Player>();
-            if (otherPlayer == null)
-            {
-                return false;
-            }
-
-            if (botPlayer != null && ReferenceEquals(otherPlayer, botPlayer))
-            {
-                return true;
-            }
-
-            Player mainPlayer = Singleton<GameWorld>.Instance?.MainPlayer;
-            if (mainPlayer != null && ReferenceEquals(otherPlayer, mainPlayer))
-            {
-                return true;
-            }
-
-            return !string.IsNullOrEmpty(otherPlayer.ProfileId) &&
-                   BossPlayers.GetFollowerByProfileId(otherPlayer.ProfileId) != null;
-        }
-
-        private static bool HasCompletePath(Vector3 start, Vector3 target)
-        {
-            if (!NavMesh.SamplePosition(start, out NavMeshHit startHit, 0.75f, NavMesh.AllAreas) ||
-                !NavMesh.SamplePosition(target, out NavMeshHit targetHit, 1.5f, NavMesh.AllAreas))
-            {
-                return false;
-            }
-
-            NavMeshPath path = new NavMeshPath();
-            if (!NavMesh.CalculatePath(startHit.position, targetHit.position, NavMesh.AllAreas, path) ||
-                path.status != NavMeshPathStatus.PathComplete || path.corners == null || path.corners.Length < 1)
-            {
-                return false;
-            }
-
-            return Vector3.Distance(path.corners[path.corners.Length - 1], targetHit.position) <= DestinationTerminalTolerance;
-        }
-
-        private static bool IsFinite(Vector3 value)
-        {
-            return !float.IsNaN(value.x) && !float.IsInfinity(value.x) &&
-                   !float.IsNaN(value.y) && !float.IsInfinity(value.y) &&
-                   !float.IsNaN(value.z) && !float.IsInfinity(value.z);
-        }
+        private static bool IsFinite(Vector3 value) => global::BotTraversal.CoreV2.Agent.SafeSpots.IsFinite(value);
     }
 }

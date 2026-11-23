@@ -1,4 +1,4 @@
-# 舊核心退役計畫（RC176；RC177 完成第一步）
+# 舊核心退役計畫（RC176；RC177、RC178 完成第一、二步）
 
 這份文件是路線圖 RC176 的第二項：「列出舊核心中仍被 v2 使用的部分，規劃搬移」。RC176 已經讓 PIT 隊友預設改用 Core v2；舊核心還在，隨時可以切回。
 
@@ -13,6 +13,7 @@
   - 這 3 局涵蓋 2 張以上的地圖。
   - 沒有任何一項指標比舊核心差。比較方式：舊核心局的平均值，加 10 % 再加 0.01，超過就算比較差。
   - 2026-11-22 的結果：Interchange 連續 3 局達標；bigmap 最近一局夠長的（RC175）沒有達標。所以這一節目前是「not met」，還差一局 3 分鐘以上的 bigmap。紀錄裡也沒有全用舊核心的局，目前只看指標本身。
+- **2026-11-23 的決定（Keep All）**：RC177 之後切換條件仍是「not met」（bigmap 沒過的只有兩項排隊效率：靜止比例與排隊 p90）。使用者決定預設**維持 `All`**，不改回 `None`。切換條件照常在驗收矩陣裡計算，只是不再用它決定預設。
 
 ## 2. 舊核心中 Core v2 還在用的部分
 
@@ -42,7 +43,7 @@
 | RC | 搬什麼（第 2 節的編號） | 怎麼確認沒壞 |
 |---|---|---|
 | RC177（已完成） | 1、2、8、9、11：輸出、隊友名單、純規則、資料型別。複製到 `CoreV2`，Core v2 改用自己的那一份；舊核心在退役前繼續用它自己的。 | 完整 QA；實機一局的 log 跟之前一樣能被分析器讀 |
-| RC178 | 3、6、7、10：傳送、PIT 環境、Fika 同步、更新順序。改成 Core v2 的 host，舊核心改呼叫 Core v2 的那一份。 | 實機：F4 集合、治療中、PIT 指令、Fika 兩人同局各一局 |
+| RC178（已完成） | 3、6、7、10：傳送、PIT 環境、Fika 同步、更新順序。改成 Core v2 的 host，舊核心改呼叫 Core v2 的那一份。 | 實機：F4 集合、治療中、PIT 指令、Fika 兩人同局各一局 |
 | RC179 | 4、5：移動寫入權限與防拉回 patch。這兩項兩個核心都要用，搬到 Core v2 後，舊核心反過來依賴 Core v2。 | 實機：每種動作（Walk、Drop、Vault、Climb、Jump、蹲姿）各跨過一次以上，`Movement writer rejected` 不增加 |
 | RC180 | 12：玩家示範的學習由 Core v2 自己記錄，寫同樣的 `nativeproven.json` 格式（`Data/Learning` 仍然只讀，新的寫在 `Data/CoreV2`），匯入時兩邊都讀。 | 實機：新示範一條 Vault 與一條 WalkThrough，下一局 Core v2 會發佈 |
 
@@ -50,7 +51,7 @@
 
 - **第 1 項 輸出**：`CoreV2/Diagnostics/V2Log.cs`。Core v2 的 BepInEx log（81 處）與 JSONL 事件（179 處）都走這裡。log 來源由 plugin 給，跟舊核心的 `Logger` 是同一個。
   - 一局只有一個 JSONL 檔，兩個核心都寫進去，所以事件仍交給同一個 session 寫。`V2Log` 是 Core v2 唯一碰到它的地方。
-  - session 的開檔與關檔屬於第 10 項（開局與結束），RC178 搬過來時只要改 `V2Log` 的兩行。
+  - session 的開檔與關檔屬於第 10 項（開局與結束），RC178 搬過來時只要改 `V2Log` 的兩行。（RC178 更正：session 沒有搬，原因見 3.2。）
 - **第 2 項 隊友名單**：`CoreV2/Host/PitFollowers.cs`。`IsPit` 對應 `IsPitFollower`，`LegacyManages` 對應 `IsFollower`，判斷逐行照抄 `FollowerEnvironment.Owns`。plugin 的每幀分派也改用它。
   - `GetFollowerByProfileId` 拿到的是舊核心的隊友紀錄，用途只有傳送緩衝期與 PIT 指令（第 3、6 項）。現在只在 `PitFollowers` 裡用，RC178 換掉這三個方法即可。
 - **第 8 項 純規則**：`WallBlocks` 複製到 `WalkPolicy.WallBlocks`。`WalkingLanePrecision` 與姿勢的 `Normalize`／`Crouched`／`QueryCapsule`／`Capture` 從 RC170 起就已經是 Core v2 自己的常數與規則，Core v2 只在註解裡提到舊的名稱。
@@ -60,6 +61,51 @@
   - 除了 `V2Log` 與 `PitFollowers`，Core v2 不能再直接用舊核心的 Logger、事件寫入、`BossPlayers`、`BotTraversalSharedSettings`、入口與姿勢的純規則、步態 patch。
   - 兩份的牆判斷（864 組輸入）與步態契約（32 種組合）答案要相同，隊友判斷要逐行相同。
 - **第 2 節的次數**：本文件原本寫第 1 項約 23 + 73 處，實際是 179 + 81 處（第一個數字原本算成了檔案數）。
+
+## 3.2 RC178 做了什麼（2026-11-23）
+
+這一步改成「Core v2 擁有，舊核心改呼叫 Core v2」：程式本體搬到 `CoreV2`，舊核心原本的類別名稱留下來當轉接（一行一個方法），所以舊核心約 250 個呼叫點一個都沒改。行為不變。
+
+- **第 6 項 PIT 環境**：`CoreV2/Host/PitEnvironment.cs`。
+  - `PitEnvironment`：外掛登記的提供者（PIT 指令、F12 穿越許可、傳送通知、手榴彈、生存威脅）、每局的隊友登記表（`FindFollowers`／`Lookup`／`GetAll`／`Clear`）。警告訊息與原本一字不差。
+  - `PitFollowerRecord`（原 `BotFollowerPlayer`）：傳送緩衝期 1.25 秒、PIT 指令 0.20 秒的有效期。
+  - `PitCommand`（原 `FollowerCommandType`，14 個指令，名稱與數字不變）；`PitCommandPolicy.IsKnown`（1～13 才算指令）。
+  - `PitMedical`（原 `FollowerMedical`）；名稱規則在 `PitMedicalPolicy`，先看手上的東西、再看身體狀態，跟原本的順序一樣。
+  - 舊核心：`FollowerEnvironment`、`BossPlayers`、`FollowerMedical` 改成轉接；`BotFollowerPlayer`、`FollowerCommandType` 改成兩個別名（`Core/LegacyAliases.cs`），移除舊核心時一起刪。
+  - 留在舊核心的一行：傳送緩衝期結束時解除 BotMover 暫停，仍經過舊核心的移動寫入權限（已審核的呼叫點 `R1-5C974F062F72`，全專案只用一次）。寫入權限是第 4 項，RC179 搬，到時只改這一行。
+- **第 3 項 傳送位置**：`CoreV2/Agent/SafeSpots.cs`。
+  - `SafeSpots`：目的地附近的安全點、F4 集合點、自救錨點與緊急錨點、站立膠囊檢查、隊友與 AI 輔助碰撞體的排除、完整路徑檢查。拒絕時的 log 行跟原本一樣。
+  - `SafeSpotPolicy`（純規則）：環的半徑與角度、膠囊尺寸、各種距離與取樣半徑。AI 輔助碰撞體只看名稱前綴，所有地圖通用（原本的註解寫了地圖名稱，已改成通用說法）。
+  - 舊核心的 `FollowerSafeTeleport` 把 9 個找點與檢查的方法轉給 Core v2；它自己的傳送流程（`TryTeleportAtOrigin` 等）是舊核心專用的，留著。
+- **第 7 項 Fika 同步**：`FollowerNativeVaultNetworkBridge.cs` 搬到 `CoreV2/Api`。公開的類別名稱、命名空間（`BotTraversal.Core`）、`VaultInjected` 事件與 `VaultEvent` 的 11 個欄位都不變，所以已經寫好的 Fika 轉接外掛不必改。錯誤訊息改走 `V2Log`。
+- **第 10 項 更新順序**：`CoreV2/Host/BotUpdateHub.cs`。
+  - plugin 每幀的隊友掃描改用 `PitEnvironment.FindFollowers`，逐個 Bot 的更新分派改用 `BotUpdateHub`；舊核心用原本的名稱 `BotOwnerUpdateHub` 訂閱（轉接）。
+  - **沒有搬、而且到移除舊核心前都不搬的部分**（RC177 的文件說 RC178 會搬 session，這是錯的，在此更正）：
+    - **JSONL session**（開檔、關檔、寫入執行緒）：一局一個檔，舊核心從幾百個地方寫進同一個 session。Core v2 只透過 `V2Log` 的兩行碰到它。舊核心移除時才搬，到時只改那兩行。
+    - **黑盒快照** `RecordCoreV2FollowerSnapshot`：寫進同一個 session 的隊友快照序列，跟 session 一起留著。
+    - **舊核心的生命週期** `Initialize`／`StartRaid`／`EndRaid`／`TickMainThread`／`Shutdown`：只要舊核心還在，plugin 就要呼叫它。
+    - **`LeaderTrailNewestSequence`**：玩家足跡的序號由舊核心的學習器記錄，屬於第 12 項，RC180 搬。
+    - **`ShouldSkipManualFixedUpdate`**：只在 F12 測試工具的診斷裡讀；它是防拉回 patch 的一部分，屬於第 5 項，RC179 搬。
+- **QA 第 89 節**：
+  - Core v2 不能再有任何檔案直接用 `FollowerEnvironment`、`FollowerMedical`、`FollowerSafeTeleport`、`BossPlayers`、`BotOwnerUpdateHub`，或提到舊的紀錄與指令型別。
+  - 舊名稱的每個方法都要轉給 Core v2；搬過去的程式要保有原本的警告、時間與數字。
+  - 指令 24 個數字、治療判斷 63 組輸入、集合點與目的地環 144 個角度、5 個種子，答案都要跟原本的規則相同。
+  - Fika 橋接的公開介面不變；搬過去的程式裡沒有地圖名稱；`FollowerTraversalTestRuntime.cs` 沒有新增任何東西。
+  - 指向舊位置的結構檢查照規則加註「RC178 migration」，沒有刪除。
+
+## 3.3 目前進度（RC178 完成時）
+
+- **第 2 節的 12 項**：完成 8 項（1、2、3、6、7、8、9、11）。第 10 項能搬的都搬了，剩下的部分跟第 5、12 項與移除舊核心綁在一起（見 3.2）。
+- **還剩的搬移**：2 個 RC。
+  - RC179：第 4、5 項，移動寫入權限與防拉回 patch。難度高，所有控制呼叫點都經過這裡，而且時序敏感。
+  - RC180：第 12 項，玩家示範的學習。難度最高，沒有它就學不到新的路。
+- **新發現、清單原本沒列的（第 13 項）**：Core v2 還有約 20 處在混合模式下詢問舊核心的狀態。例如：
+  - 讓路資格與優先順序（`YieldEligibility`、`YieldPriorityOf`、`YieldLatchIgnored`、`IsInsideTraversalLane`）。
+  - 看門狗與移動跟隨對舊核心隊友的處理（`Liveness*`、`IsCapability*`）。
+  - 舊核心的探針與任務（`HasActiveTraversalProbe`、`ReadDiagnosticsV2Probe`／`Mission`、`CoreV2FollowerHasLegacyWork`、`LegacyTraversalOccupies`、`FollowerCrouchPose`）。
+
+  大部分是「`v2 ? Core v2 自己的 : 問舊核心`」這種只在舊核心管隊友時才用的分支，移除舊核心時一起刪。RC179 會先逐一核對，哪些連 Core v2 自己的隊友也會用到，那些要先有 Core v2 的版本。
+- **之後**：RC180 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC183）。
 
 ## 4. 移除舊核心
 

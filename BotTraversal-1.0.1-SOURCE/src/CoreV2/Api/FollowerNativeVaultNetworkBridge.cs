@@ -2,6 +2,7 @@
 using EFT.Vaulting;
 using System;
 using UnityEngine;
+using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.Core
 {
@@ -9,6 +10,8 @@ namespace BotTraversal.Core
     /// Optional integration point for multiplayer transports. Bot Traversal owns traversal intent
     /// but does not reference Fika. A transport addon can subscribe and replay the same native EFT
     /// vault parameters for remote observers.
+    /// RC178 (retirement plan, item 7): the file is Core v2's (CoreV2/Api); the public type keeps its
+    /// name and namespace, so an addon built against it needs no change. Its error lines go to Core v2's output.
     /// </summary>
     public static class FollowerNativeVaultNetworkBridge
     {
@@ -50,8 +53,8 @@ namespace BotTraversal.Core
                 }
                 catch (Exception ex)
                 {
-                    Logger.LogError("[TraversalTest][FikaBridge] Native vault subscriber failed.");
-                    Logger.LogError(ex);
+                    V2Log.Error("[TraversalTest][FikaBridge] Native vault subscriber failed.");
+                    V2Log.Error(ex);
                 }
             }
         }

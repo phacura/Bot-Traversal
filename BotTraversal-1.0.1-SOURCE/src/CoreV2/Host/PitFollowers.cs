@@ -12,8 +12,8 @@ namespace BotTraversal.CoreV2.Host
     /// follower check (FollowerEnvironment.Owns behind BossPlayers.IsPitFollower / IsFollower), the traversal master
     /// switch, and the fact whether the installed PIT keeps its own follow gait hysteresis. The legacy core keeps its
     /// own copy until it is retired; the QA checks that the two stay the same.
-    /// The teleport grace and the PIT command still live in the legacy follower record (items 3 and 6, RC178). Core v2
-    /// reaches them only here, so RC178 changes these bodies and no call site.
+    /// RC178 (items 3 and 6): the teleport grace and the PIT command are read from Core v2's own follower record
+    /// (PitEnvironment / PitFollowerRecord); the call sites did not change.
     /// </summary>
     internal static class PitFollowers
     {
@@ -50,20 +50,20 @@ namespace BotTraversal.CoreV2.Host
         /// <summary>F12 "01" traversal master switch.</summary>
         internal static bool TraversalEnabled => BotTraversalPlugin.TraversalEnabled?.Value == true;
 
-        // ---- RC178 (items 3 and 6): the legacy follower record's teleport grace and PIT command -------------------------
-        // A follower the legacy roster has not registered has no record: no grace, no command (as before).
+        // ---- RC178 (items 3 and 6): the follower record's teleport grace and PIT command ---------------------------------
+        // A follower the registry has not registered has no record: no grace, no command (as before).
 
         /// <summary>The follower is inside its teleport grace.</summary>
-        internal static bool TeleportStabilizing(BotOwner bot) => Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId)?.IsTeleportStabilizing == true;
+        internal static bool TeleportStabilizing(BotOwner bot) => PitEnvironment.Lookup(bot.ProfileId)?.IsTeleportStabilizing == true;
 
         /// <summary>Starts the follower's teleport grace (PIT hears of the teleport).</summary>
-        internal static void BeginTeleportGrace(BotOwner bot, Vector3 spot) => Core.BossPlayers.GetFollowerByProfileId(bot.ProfileId)?.BeginTeleportGrace(spot);
+        internal static void BeginTeleportGrace(BotOwner bot, Vector3 spot) => PitEnvironment.Lookup(bot.ProfileId)?.BeginTeleportGrace(spot);
 
         /// <summary>The follower has a PIT command right now.</summary>
         internal static bool HasCommand(string profileId)
         {
-            var follower = Core.BossPlayers.GetFollowerByProfileId(profileId);
-            return follower != null && follower.TryPeekActiveCommand(out var command, out _, out _) && command != Core.FollowerCommandType.None;
+            var follower = PitEnvironment.Lookup(profileId);
+            return follower != null && follower.TryPeekActiveCommand(out var command, out _, out _) && command != PitCommand.None;
         }
 
         // ---- the installed PIT's own follow gait (diagnostics) ----------------------------------------------------------
