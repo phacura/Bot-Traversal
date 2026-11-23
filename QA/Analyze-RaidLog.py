@@ -298,6 +298,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
     rc180_section(events, w, out)  # RC180: PIT optional (the raid runs without followers), stale medical holds, the way via the step
     rc176a_section(events, w, out)  # RC176a: link agent types from the loaded NavMesh, round trips by direction, detours past an on-mesh trail
     rc176_section(events, w, out)  # RC176: Core v2 the default for PIT followers, same-way links, the settings type found ahead
@@ -2850,6 +2851,79 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc181_section(events, w, out):
+    """RC181: the raid starts once the game has started and Core v2 validates on a settled NavMesh (v2.navmesh phase
+    settle: fingerprint read again every 3 s), an own-AI refusal keeps the owed step for up to 20 s (v2.pit.ownAiWait
+    start / end, v2.pit.summary ownAiWaits) and trial links (link.publish trial, v2.trial, link.revoke scope one) -
+    raid 20261123-225612: 0 of 82 links published on a NavMesh not whole yet (241735 vertices against 280753), Chris
+    given up on the owed step after two own-AI refusals in 0.03 s (233 m plain way against 46 m)."""
+    ev = lambda t: [e for e in events if e.get('eventType') == t]
+    nav = [e.get('payload') or {} for e in ev('v2.navmesh')]
+    settle = [p for p in nav if p.get('phase') == 'settle']
+    pub = [e.get('payload') or {} for e in ev('link.publish')]
+    trials = ev('v2.trial')
+    waits = ev('v2.pit.ownAiWait')
+    revokes = [e.get('payload') or {} for e in ev('link.revoke') if (e.get('payload') or {}).get('scope') == 'one']
+    pit_sum = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.pit.summary'), {})
+    if not (settle or trials or waits or any('trial' in p for p in pub) or 'ownAiWaits' in pit_sum):
+        return
+    w('')
+    w('## RC181 Game-started raid, settled NavMesh, own-AI waits, trial links')
+    if settle:
+        last = settle[-1]
+        w('- NavMesh settle: %d reads, last verdict %s at %s s (fingerprint %s, before %s), changed against the stored one %s' % (
+            len(settle), last.get('verdict'), last.get('sinceRaidStart'), last.get('fingerprint'), last.get('before'), last.get('changed')))
+        for p in settle[:4]:
+            w('  - %s s: %s -> %s same %s verdict %s%s' % (p.get('sinceRaidStart'), p.get('before'), p.get('fingerprint'), p.get('same'),
+                p.get('verdict'), (' error ' + str(p.get('error'))) if p.get('error') else ''))
+        if last.get('verdict') == 'timeout':
+            w('  - **the NavMesh still changed after 30 s: validated as it was**')
+    else:
+        w('- NavMesh settle: none logged (RC180 or older build, or Core v2 did not reach validation)')
+    if pub:
+        p = pub[-1]
+        fails = p.get('failures') or {}
+        tr = p.get('trial') or {}
+        w('- Links published %s; self-check failures %s; trial links published %s (ledger keys %s)' % (
+            p.get('published'), fails.get('selfCheckFailed', 0), tr.get('published'), tr.get('ledgerKeys')))
+        if p.get('published') == 0 and fails.get('selfCheckFailed', 0) > 0:
+            w('  - **no link published: every link failed the self-check (NavMesh not whole at validation?)**')
+    outcomes = {}
+    for e in trials:
+        o = (e.get('payload') or {}).get('outcome')
+        outcomes[o] = outcomes.get(o, 0) + 1
+    withdrawn = sum(1 for e in trials if (e.get('payload') or {}).get('withdrawn'))
+    by_general = sum(1 for e in trials if (e.get('payload') or {}).get('general'))
+    w('- Trial crossings: %d %s (general bots %d, followers %d); withdrawn %d (link.revoke one %d)' % (
+        len(trials), outcomes, by_general, len(trials) - by_general, withdrawn, len(revokes)))
+    for e in trials[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s: #%s %s %s, proofs before %s of %s, failures before %s%s' % (
+            e.get('raidTime', 0), (e.get('bot') or {}).get('nickname'), pl.get('edgeId'), pl.get('kind'), pl.get('outcome'),
+            pl.get('proofsBefore'), pl.get('minimum'), pl.get('failuresBefore'), ' (withdrawn)' if pl.get('withdrawn') else ''))
+    starts = [e for e in waits if (e.get('payload') or {}).get('phase') == 'start']
+    ends = [e for e in waits if (e.get('payload') or {}).get('phase') == 'end']
+    how = {}
+    for e in ends:
+        h = str((e.get('payload') or {}).get('how') or '').split(':')[0]
+        how[h] = how.get(h, 0) + 1
+    logics = {}
+    for e in starts:
+        l = (e.get('payload') or {}).get('logic')
+        logics[l] = logics.get(l, 0) + 1
+    w('- Own-AI waits on an owed step: %d started (summary %s), ended %s; own logics %s' % (len(starts), pit_sum.get('ownAiWaits'), how, logics))
+    for e in ends[:6]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s %s: #%s %s after %s s' % (e.get('raidTime', 0), (e.get('bot') or {}).get('nickname'), pl.get('edgeId'), pl.get('how'), pl.get('seconds')))
+    out['rc181'] = {'settleReads': len(settle), 'settleVerdict': settle[-1].get('verdict') if settle else None,
+                    'published': pub[-1].get('published') if pub else None,
+                    'selfCheckFailed': ((pub[-1].get('failures') or {}).get('selfCheckFailed', 0)) if pub else None,
+                    'trialPublished': ((pub[-1].get('trial') or {}).get('published')) if pub else None,
+                    'trialCrossings': len(trials), 'trialOutcomes': outcomes, 'trialWithdrawn': withdrawn,
+                    'ownAiWaits': len(starts), 'ownAiWaitEnds': how}
+    w('')
+
 
 def rc180_section(events, w, out):
     """RC180: PIT Fireteam optional - the raid is the player's (session header pit / fika, followers seen, links

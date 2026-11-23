@@ -29,13 +29,18 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>The current crossing came from the trail (and is still the same edge).</summary>
         internal bool Planned => plannedEdge != null && edge != null && ReferenceEquals(edge, plannedEdge);
 
+        /// <summary>RC181: why the last AssignTrail refused (null: it took the step).</summary>
+        internal string LastAssignRefusal;
+
         internal bool AssignTrail(TraversalEdge e, float now)
         {
-            if (e == null || State != AgentState.Idle || FinishOnly || SuspendNow() != SuspendReason.None) return false;
+            // RC181: why a step was refused (PitFollowerPolicy.RefusalWaits: the bot's own AI is waited for, the step stays owed)
+            LastAssignRefusal = e == null ? "noStep" : State != AgentState.Idle ? "notIdle" : FinishOnly ? "finishing" : SuspendNow() != SuspendReason.None ? "suspended" : null;
+            if (LastAssignRefusal != null) return false;
             // RC173w rule 2: no trail step while the follower's own AI drives the body (it would only be given back)
             // RC175b: not for a bot a BT test run drives (its own logic is what the run overrides)
             bool ownAi = OwnLogicPolicy.OwnAi(OwnLogic.Of(Bot)), runDrives = TestBotTargets.GuardsRun(Bot.ProfileId);
-            if (OwnAiReleasePolicy.RefusesAssign(ownAi, runDrives)) { AgentHost.OwnAiAssignRefused++; return false; }
+            if (OwnAiReleasePolicy.RefusesAssign(ownAi, runDrives)) { AgentHost.OwnAiAssignRefused++; LastAssignRefusal = PitFollowerPolicy.OwnAiRefusal; return false; }
             if (ownAi) AgentHost.OwnAiRunDriven++;
             plannedEdge = null;   // RC172a2: the last step was reported when it ended; ClearCrossing must not fail the new one ("cleared", 693.7 s)
             ClearCrossing();

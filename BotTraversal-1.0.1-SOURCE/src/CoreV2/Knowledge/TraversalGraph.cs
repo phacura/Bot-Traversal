@@ -72,6 +72,10 @@ namespace BotTraversal.CoreV2.Knowledge
         // downgraded) and where the validator found its ends on the NavMesh this raid (NaN: not found)
         public bool FromRescue;
         public int ReproofBaseline = -1;
+        // RC181 trial links (TrialLinkPolicy): published below the class minimum of proofs; the crossings of older releases
+        // (the outcome ledger's prior counts) and every attempt there that did not cross
+        public bool Trial;
+        public int PriorCrossed, LedgerFailures;
         public V3 EntrySnap = new V3(float.NaN, float.NaN, float.NaN), ExitSnap = new V3(float.NaN, float.NaN, float.NaN);
 
         // Filled by the validator (main thread).
@@ -529,14 +533,23 @@ namespace BotTraversal.CoreV2.Knowledge
         /// <summary>Learning-quality gate (before any geometry): reason or null.</summary>
         internal static string Eligibility(TraversalEdge e)
         {
+            e.Trial = false;   // RC181: decided below
             if (e.Disabled) return "disabled";
             if (e.Quarantine != null) return e.Quarantine;   // RC170e: LearningHygiene at import
             string confidence = EdgeConfidencePolicy.PublishGate(e);   // RC174: a rescue candidate, a NavMesh re-proof
             if (confidence != null) return confidence;
             // RC172c: the proofs are the legacy native successes + Core v2's own crossings (its learning store and, in this
             // release, its outcome ledger), against the same minimum as before
-            int proofs = Proofs(e);
-            if (proofs < MinNativeSuccesses(e.Class)) return "tooFewNativeSuccesses";
+            // RC181 trial links: the crossings of older releases count, and below the minimum the edge is a trial link
+            // unless it failed twice (TrialLinkPolicy; "tooFewNativeSuccesses" up to RC180)
+            int proofs = TrialLinkPolicy.Proofs(Proofs(e), e.PriorCrossed);
+            if (TrialLinkPolicy.IsTrial(proofs, MinNativeSuccesses(e.Class)))
+            {
+                if (e.FromRescue) return "tooFewNativeSuccesses";   // a zero-shot rescue is the agent's own try, never a trial for every bot
+                string trialGate = TrialLinkPolicy.Gate(e.Failures + e.LedgerFailures);
+                if (trialGate != null) return trialGate;
+                e.Trial = true;
+            }
             int attempts = proofs + e.Failures;
             if (e.Class != EdgeClass.Walk && attempts >= 5 && (float)e.Failures / attempts > 0.2f) return "failureRateTooHigh";
             V3 span = e.Exit - e.Entry;

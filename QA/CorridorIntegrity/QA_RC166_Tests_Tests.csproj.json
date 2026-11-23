@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 75,
+  "checks": 76,
   "cases": [
     "MiniJson numbers and arrays",
     "MiniJson strings, escapes, bool, null",
@@ -15,6 +15,7 @@
     "WalkThrough: one native success is enough",
     "DropDown needs 2 native successes",
     "Jump needs 3 native successes",
+    "RC181: a trial link that failed twice is not published",
     "Vault with 2 of 6 failed (33%) is not published",
     "a 350 m WalkThrough record is rejected",
     "a DropDown that goes up is rejected",
@@ -93,8 +94,7 @@
       "WalkThrough": 57
     },
     "eligibility": {
-      "ok": 123,
-      "tooFewNativeSuccesses": 68,
+      "ok": 191,
       "spanImplausible": 2
     }
   }

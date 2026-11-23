@@ -84,6 +84,7 @@
 | RC178 | 已實作（2026-11-23；raid 20261123-102406 bigmap，RC177：113 次跨越自然失敗 0、卡住 0、自動傳送 0，101 條 link 全部發佈；沒達標：靜止 4.0 %、排隊 p90 3.62 s）：舊核心退役第二步，傳送位置（`SafeSpots`／`SafeSpotPolicy`）、PIT 環境與隊友紀錄（`PitEnvironment`、`PitFollowerRecord`、`PitCommand`、`PitMedical`）、Fika Vault 橋接的檔案（公開介面不變）、每幀的隊友掃描與逐 Bot 分派（`BotUpdateHub`）改由 Core v2 擁有，舊核心的舊名稱改成轉接。JSONL session、黑盒快照、舊核心生命週期留到移除舊核心；足跡序號屬於 RC180、測試工具讀的防拉回判斷屬於 RC179。預設維持 `All`（使用者 2026-11-23 決定）。行為不變。 | 實機：F4 集合、治療中、PIT 指令各一次；有 Fika 時兩人同局一局 | Opus 5.5／high |
 | RC179 | 已實作（2026-11-23；raid 20261123-113711 bigmap，RC178：94 次跨越全部成功、卡住 0、自動傳送 0，100 條 link 全部發佈；排隊 p90 2.59 s 達標；沒達標：靜止 Leon 4.3 %）：治療、API 暫停這類不讓 Bot 自己的路走 link 的暫停，結束 agent 手上所有沒在進行中的工作與 5 秒寬限（`PitFollowerPolicy.HoldEndsAgentWork`／`KeepsOwnLinkGrace`；PIT 指令照舊只結束足跡那一步）。舊核心退役第三步：移動寫入權限（`MovementWriters`／`MovementWriterPolicy`）與五個防拉回 patch（`MoverPullBackGuard`）改由 Core v2 擁有，舊核心寫實作登記進來；第 13 項盤點（39 處，A 讓路與 C PIT 相容層 RC181、B 足跡 RC180、D session 與 E 舊核心分支到移除）。Knight 掉出地圖是 PIT 生成登記逾時，不是 BT。 | 實機：治療時不再走 link；每種動作各跨一次，不被拉回 | Opus 5.5／high |
 | RC180 | 已實作（2026-11-23；raid 20261123-214610 bigmap，RC179：28 次跨越全部成功、卡住 0、自動傳送 0，102 條 link 全部發佈，排隊 p90 1.85 s 達標；沒達標：靜止 Chris 4.5 %，幾乎都是治療卡住那段）：PIT Fireteam 改成非必要。這一局改由玩家決定（`RaidLifecyclePolicy`：玩家活著、Traversal 開著、Fika 主機或沒裝 Fika；隊友出現或消失不再開始或結束這一局），Fika 用戶端不學習不發佈；不再參照 BigBrain（`FollowAction` 照基底型別名稱判斷、Bot 照成員找），QA 檢查 DLL 不參照任何其他 mod；F12 文字不再說需要 PIT。實機兩個問題：足跡長度取「從游標量」與「走到這一步的起點再加上之後的足跡」較短的（`TrailPolicy.TrailWay`），落後的隊友不再繞 44 m 平地去追一步 Climb；手上的醫療控制器 12 秒以上、身體被移動 3 m 以上就不再當作治療中（`PitFollowerPolicy.MedicalStale`），治療 mod 卡住時不再整局不 Traversal。PIT 1.1.3 只改生成與手勢選單，BT 不用改。 | 實機：有 PIT 時落後的隊友直接走那一步、治療卡住會恢復；沒有 PIT 時這一局照樣開始、link 發佈、一般 Bot 與 F12 測試 Bot 照常跨越 | Opus 5.5／high |
+| RC181 | 已實作（2026-11-23；raid 20261123-225612 bigmap，RC180：51 次跨越全部成功（都走臨時 link）、卡住 0、自動傳送 0、靜止全部達標；0 條 link 發佈（RC180 開局太早，NavMesh 還沒載完）；排隊 p90 2.83 s 沒達標）：這一局等遊戲本身開始才開始（`RaidLifecyclePolicy.Starts` 的 `gameStarted`），NavMesh 指紋兩次一樣才驗證（`NavMeshSettle`，最多 30 s）；補血後自己的 AI 拒絕足跡步驟時保留最多 20 s（`PitFollowerPolicy.RefusalWaits`，Chris 233 m 對 46 m）；試用 link：證明不夠但其他把關通過的邊以試用發佈，舊版本的成功跨越也算證明，試用失敗這局拿掉、累積 2 次不再試（`trialFailedTwice`），PIT 隊友也會走。QA 第 92 節。 | 實機：有 PIT 時 link 正常發佈（有 `v2.navmesh` settle）、有試用 link 與 `v2.trial`、治療後 `v2.pit.ownAiWait` 多數 taken；沒有 PIT 的一局照常開始與發佈，新示範的 Vault 下一局以試用 link 發佈、一般 Bot 跨過記 crossed | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -778,6 +779,19 @@
 | PIT 1.1.3 | 比對 1.1.2／1.1.3 原始碼：只改隊友生成（不再 8 秒逾時，RC179 那局 Knight 的登記逾時就是這個）與手勢選單的位置。BT 用到的成員都沒變，不用改。 |
 | 驗證 | QA 第 91 節：這一局的 32 種組合與模擬幾幀、plugin 的接線；DLL 不參照其他 mod；gait 的四個 patch 方法；F12 文字；`MedicalStale` 的邊界與 1 Hz 重播；`TrailWay`／`ShouldSkip` 用這局的數字；規則程式沒有地圖或地點名稱；舊 runtime 沒有新的功能。 |
 | 進度 | 退役 12 項完成 10 項；PIT 非必要完成基礎。剩 RC181 試用 link、RC182（第 12 項 + 13 B）、RC183（13 A、13 C）。RC183 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC186）。 |
+
+## RC181：開局等遊戲開始、NavMesh 穩定才驗證；補血後自己的 AI 拒絕時保留這一步；試用 link
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | raid 20261123-225612 bigmap（RC180，PIT 1.1.3，4 隻隊友，Fika 主機）：使用者回報補血後 Bot 沒有繼續用 link 跟過來而是繞遠路；分析時另外發現 82 條 link 全部 `selfCheckFailed`，0 條發佈。然後接著做原本的 RC181（試用 link）。 |
+| 0 條 link（修正） | RC180 讓這一局在玩家一活著就開始，遊戲本身還沒開始、NavMesh 還沒載完（指紋 241735 頂點；上一局 280753），驗證器對著不完整的 NavMesh 檢查（37 條端點不在 NavMesh 上、3 條重新對齊、7 條降級），發佈的自我檢查全部失敗。`RaidLifecyclePolicy.Starts` 多一個 `gameStarted`（`RaidLifecycle.GameStarted` 每 0.5 s 讀 `Singleton<AbstractGame>.Instance.Status`，讀不到當作已開始）；`CoreV2Host` 第一次掃描代理後進 `Settling`，每 3 s `NavMeshWatch.Retake` 重讀指紋，兩次一樣（`NavMeshSettle` = settled）才驗證，30 s 還在變就照當下驗證。log `v2.navmesh` phase `settle`。 |
+| 補血後繞遠路（修正） | Chris 347.6 s 治療、359.6 s `medicalStale` 結束（12 s、4.9 m）；該走的足跡步驟在 359.6 s 與 361.1 s 被代理拒絕，原因都是自己的 AI 還在控制（`ownAiAssignRefused` 0 → 6），兩次機會用完、放棄，PIT 一般跟隨走 233 m（足跡 46 m）。Knight 472.4 s 一樣。代理拒絕時記原因（`TraversalAgent.LastAssignRefusal`、`AgentHost.AssignRefusalOf`）；`PitFollowerPolicy.RefusalWaits`：只有 `ownAi` 這個原因，這一步保留最多 20 s，不算嘗試次數。log `v2.pit.ownAiWait`（start 記 logic 名稱；end 記 taken／givenUp／hold／released），`v2.trail.summary` 多 `ownAiWaits`。 |
+| 試用 link | `Knowledge/TrialLinkPolicy.cs`（純規則）、`Host/TrialLinks.cs`。`PublishPolicy.Eligibility`：證明 = 這個版本的證明 + 舊版本的成功跨越（`PriorCrossed`）；低於該類最低次數時，救援邊仍是 `tooFewNativeSuccesses`，累積失敗（舊核心 + ledger 所有沒成功的嘗試）2 次是 `trialFailedTwice`，其他標成 `Trial` 照常發佈。`TraversalAgent.NoteOutcome` 後 `TrialLinks.NoteOutcome`：試用 link 跨失敗或只跨一半 → `PrivateLinkPublisher.Withdraw` 只拿掉這一條（`link.revoke` scope `one`），記 `v2.trial`。`link.publish` 多 `trial`，每條邊的報告多 `trial`、`prior`。 |
+| 跟計畫不一樣的地方 | 試用 link 跟正式 link 用同一個 NavMesh 區域，所以 PIT 隊友也會走（計畫是只給一般 Bot）；失敗一樣會拿掉。F12「07」沒有 PIT 時的預設維持 `AllNonPit`。 |
+| 留下的影響 | 這一局把不完整的指紋寫進 `bigmap.navmesh.json`，3 條邊被重新對齊或降級；下一局完整的 NavMesh 會被當成改變、重新驗證，被降級的要重新證明。資料檔不用改。 |
+| 驗證 | QA 第 92 節：`Starts` 16 種組合、`GameStarted`、`NavMeshSettle` 與這局的重播（241735 → 280753 在 6 s 穩定、一直變在 30 s 用當下）；plugin、`Settling` 與 `Retake` 的接線；`RefusalWaits` 的邊界與 Chris 的重播；`TrialLinkPolicy`、`FromLedger`；合成邊的把關（試用、一次失敗、兩次失敗、救援、舊版本的證明轉正式、停用的邊）；`TrialLinks.Attach`；ledger、host、outcome、`Withdraw` 的接線；規則程式沒有地圖名稱；舊 runtime 沒有新東西。RC172a、RC172c、RC173w、RC175b、RC180 的舊檢查照規則加 RC181 migration。 |
+| 進度 | 退役 12 項完成 10 項；PIT 非必要：RC180 基礎與 RC181 試用 link 完成（還沒實測沒有 PIT 的一局）。剩 RC182（第 12 項 + 13 B）、RC183（13 A、13 C）。RC183 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC186）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

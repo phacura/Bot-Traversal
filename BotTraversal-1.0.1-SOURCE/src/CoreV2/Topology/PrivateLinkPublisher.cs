@@ -110,6 +110,19 @@ namespace BotTraversal.CoreV2.Topology
             return true;
         }
 
+        /// <summary>RC181: one link off the NavMesh for the rest of the raid (a trial link a bot failed). False: not published.</summary>
+        internal static bool Withdraw(int id, string reason)
+        {
+            if (!Links.TryGetValue(id, out Published p)) return false;
+            if (!p.Held) { try { NavMesh.RemoveLink(p.Instance); } catch { } }
+            HeldIds.Remove(id);
+            Links.Remove(id);
+            RemoveCell(StartCells, p.Start, id);
+            RemoveCell(EndCells, p.End, id);
+            V2Log.Event("link.revoke", null, new { scope = "one", id, reason, left = Links.Count });
+            return true;
+        }
+
         internal static void RevokeAll(string reason, bool log = true)
         {
             int n = Links.Count;

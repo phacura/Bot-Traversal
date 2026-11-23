@@ -168,6 +168,10 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool AssignTrail(BotOwner bot, TraversalEdge e, float now)
             => bot != null && e != null && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.AssignTrail(e, now);
 
+        /// <summary>RC181: why this bot's agent refused its last trail step ("noAgent" without an agent).</summary>
+        internal static string AssignRefusalOf(BotOwner bot)
+            => bot != null && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.LastAssignRefusal : "noAgent";
+
         /// <summary>RC172a: the link classes this bot's agent may use now (all executor classes without an agent).</summary>
         internal static int UsableClassMaskOf(BotOwner bot)
             => bot != null && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) ? a.UsableClassMask(Time.time)
@@ -1629,6 +1633,7 @@ namespace BotTraversal.CoreV2.Agent
             // RC172a: a temporary trail edge has no link key across raids; RC172c: Core v2's learning store keeps it instead
             if (TrailEdges.IsTrail(edge.Id)) { TrailHost.NoteCandidate(Bot, edge, outcome); return; }
             global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome, seconds);
+            global::BotTraversal.CoreV2.Host.TrialLinks.NoteOutcome(edge, Bot, outcome, General);   // RC181: a trial link's proof, or off for the raid
         }
 
         private void Crossed(string reason, float now)

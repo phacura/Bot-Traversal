@@ -101,19 +101,10 @@ namespace BotTraversal.CoreV2.Host
 
         internal static void Begin(string mapId, List<TraversalEdge> edges)
         {
-            map = mapId; error = null; finished = false;
+            map = mapId; error = null; finished = false; SettleReads = 0;
             Checked = Kept = Realigned = Quarantined = InvalidEnds = NewEdges = Reproven = StillDowngraded = PublishedWithoutEnds = 0;
-            long t0 = Stopwatch.GetTimestamp();
-            try
-            {
-                NavMeshTriangulation tri = NavMesh.CalculateTriangulation();
-                var b = new NavMeshFingerprint.Builder();
-                Vector3[] v = tri.vertices;
-                if (v != null) for (int i = 0; i < v.Length; i++) b.Add(v[i].x, v[i].y, v[i].z);
-                current = b.Finish(tri.indices?.Length ?? 0);
-            }
-            catch (Exception ex) { error = "fingerprint: " + ex.GetType().Name; current = default(NavMeshFingerprint); }
-            fingerprintMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            current = Take(out fingerprintMs, out string takeError);
+            if (takeError != null) error = takeError;
             try
             {
                 string path = PathFor(mapId);
@@ -137,6 +128,52 @@ namespace BotTraversal.CoreV2.Host
                 changed, forced, baseline, downgraded = book.Downgraded.Count, reproven = Reproven, stillDowngraded = StillDowngraded,
                 ms = Math.Round(fingerprintMs, 2), error
             });
+        }
+
+        /// <summary>The NavMesh fingerprint now (default and an error when it cannot be read).</summary>
+        private static NavMeshFingerprint Take(out double ms, out string takeError)
+        {
+            takeError = null;
+            NavMeshFingerprint f;
+            long t0 = Stopwatch.GetTimestamp();
+            try
+            {
+                NavMeshTriangulation tri = NavMesh.CalculateTriangulation();
+                var b = new NavMeshFingerprint.Builder();
+                Vector3[] v = tri.vertices;
+                if (v != null) for (int i = 0; i < v.Length; i++) b.Add(v[i].x, v[i].y, v[i].z);
+                f = b.Finish(tri.indices?.Length ?? 0);
+            }
+            catch (Exception ex) { takeError = "fingerprint: " + ex.GetType().Name; f = default(NavMeshFingerprint); }
+            ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            return f;
+        }
+
+        internal static int SettleReads;
+
+        /// <summary>
+        /// RC181 (raid 20261123-225612: the links were validated on a NavMesh that was not whole yet): the fingerprint read
+        /// again before validation; true when it is the same as the last read. A changed one replaces it (and "changed"
+        /// against the map's last raid is decided again), so validation always runs on the NavMesh last read.
+        /// </summary>
+        internal static bool Retake(float sinceRaidStart, out string verdict)
+        {
+            NavMeshFingerprint before = current;
+            NavMeshFingerprint now = Take(out double ms, out string takeError);
+            SettleReads++;
+            bool same = takeError == null && now.Known && before.Known && now.SameAs(in before);
+            if (!same && now.Known)
+            {
+                current = now;
+                changed = forced || (baseline && current.Known && !current.SameAs(in book.Fingerprint));
+            }
+            verdict = RaidLifecyclePolicy.NavMeshSettle(same || (takeError != null), sinceRaidStart);
+            V2Log.Event("v2.navmesh", null, new
+            {
+                map, phase = "settle", fingerprint = now.ToString(), before = before.ToString(), same, verdict, changed,
+                sinceRaidStart = Math.Round(sinceRaidStart, 1), reads = SettleReads, ms = Math.Round(ms, 2), error = takeError
+            });
+            return same;
         }
 
         /// <summary>One edge right after EdgeValidator.Validate.</summary>

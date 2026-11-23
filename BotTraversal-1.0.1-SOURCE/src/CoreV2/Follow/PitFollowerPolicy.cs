@@ -76,6 +76,19 @@ namespace BotTraversal.CoreV2.Follow
         /// <see cref="MedicalStaleMetres"/> or more from where it began no longer holds the follower. Only a new medical hands
         /// controller (the hands changed in between) holds it again.
         /// </summary>
+        /// <summary>
+        /// RC181 (raid 20261123-225612: Chris at 359.6 s and Knight at 472.4 s, a heal just over): the agent refuses a trail
+        /// step while the follower's own AI still drives the body (RC173w rule 2). Two refusals 0.03 s apart gave the step up
+        /// as failed twice, and Chris was handed to the plain NavMesh: 233 m round against 46 m along the trail. A refusal for
+        /// the own AI is waited out instead: the step stays owed and is offered again, up to 20 s (the liveness soft wait);
+        /// then it is given up as before. Any other refusal is counted as before.
+        /// </summary>
+        internal const string OwnAiRefusal = "ownAi";
+        internal const float OwnAiWaitSeconds = 20f;
+
+        internal static bool RefusalWaits(string refusal, float waitedSeconds)
+            => string.Equals(refusal, OwnAiRefusal, StringComparison.Ordinal) && !float.IsNaN(waitedSeconds) && waitedSeconds >= 0f && waitedSeconds < OwnAiWaitSeconds;
+
         internal const float MedicalStaleSeconds = 12f, MedicalStaleMetres = 3f;
 
         /// <summary>RC180: the medical hands no longer hold the follower (held that long, walked that far).</summary>

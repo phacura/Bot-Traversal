@@ -53,6 +53,8 @@ namespace BotTraversal.CoreV2.Follow
             internal string HandBackPending;   // BT's route ended while the agent held the bot: given back once it is idle
             internal float LastHandBackAt = -1f;
             internal int PendingTries;
+            internal float PendingSince;       // RC181: when the step became owed to the agent
+            internal bool OwnAiWaiting;        // RC181: the agent refuses it while the own AI drives; it stays owed
         }
 
         internal const float StagingIdleSeconds = 1f;    // a staging walk the agent is not on (it took the step at once, or refused it)
@@ -85,6 +87,7 @@ namespace BotTraversal.CoreV2.Follow
             HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
             Rescues = LivenessNearestNavMesh = 0;   // RC172b3
             Medicals.Clear(); MedicalStaleHolds = 0;   // RC180
+            OwnAiWaits = 0;   // RC181
         }
 
         /// <summary>This Core v2 follower is driven here (its trail and BT route).</summary>
@@ -190,6 +193,16 @@ namespace BotTraversal.CoreV2.Follow
             TrailHost.End(id);
         }
 
+        internal static int OwnAiWaits;   // RC181
+
+        /// <summary>RC181: an own-AI wait ends (the step taken, given up, held or released).</summary>
+        private static void EndOwnAiWait(Run r, string how, float now)
+        {
+            if (!r.OwnAiWaiting) return;
+            r.OwnAiWaiting = false;
+            V2Log.Event("v2.pit.ownAiWait", r.Bot, new { phase = "end", how, seconds = Math.Round(now - r.PendingSince, 2), edgeId = r.Pending?.Id });
+        }
+
         private static void TickRun(Run r, Player leader, float now)
         {
             BotOwner bot = r.Bot;
@@ -244,16 +257,28 @@ namespace BotTraversal.CoreV2.Follow
                 // RC179: a hold that lets no own moves cross links (healing) ends the agent's other work too (a committed crossing finishes).
                 if (r.Hold != null) { RoutesEndedByHold++; Release(r, "hold:" + hold, now); }
                 if (busy && PitFollowerPolicy.HoldEndsAgentWork(hold, r.OwnLinks, AgentHost.OnTrailStep(bot))) AgentHost.EndFor(bot, "pitHold:" + hold);
+                EndOwnAiWait(r, "hold:" + hold, now);
                 r.Pending = null; r.PendingTries = 0;
                 return;
             }
             if (r.Pending != null && !busy)
             {
-                if (AgentHost.AssignTrail(bot, r.Pending, now)) { r.Pending = null; r.PendingTries = 0; }
+                if (AgentHost.AssignTrail(bot, r.Pending, now)) { EndOwnAiWait(r, "taken", now); r.Pending = null; r.PendingTries = 0; }
+                else if (PitFollowerPolicy.RefusalWaits(AgentHost.AssignRefusalOf(bot), now - r.PendingSince))
+                {
+                    // RC181: the own AI still drives (a heal just over): the step stays owed, nothing is decided meanwhile
+                    if (!r.OwnAiWaiting)
+                    {
+                        r.OwnAiWaiting = true; OwnAiWaits++;
+                        V2Log.Event("v2.pit.ownAiWait", bot, new { phase = "start", edgeId = r.Pending.Id, kind = r.Pending.Kind.ToString(), logic = OwnLogic.Of(bot), owedFor = Math.Round(now - r.PendingSince, 2) });
+                    }
+                    return;
+                }
                 else if (++r.PendingTries >= PendingAssignTries)
                 {
                     // RC172b2: an agent that will not take the step (finishing, cooling) - the step is given up, not left owed
                     AssignRefusals++;
+                    EndOwnAiWait(r, "givenUp", now);
                     TrailHost.NoteFailed(bot, r.Pending.Id, "agentRefused", false, now);
                     r.Pending = null; r.PendingTries = 0;
                     Release(r, "agentRefused", now);
@@ -296,7 +321,7 @@ namespace BotTraversal.CoreV2.Follow
                     Hold(r, "staging", order.Target, now);
                     StagingIssues++;
                     r.PendingTries = 0;
-                    if (fromAgent || !AgentHost.AssignTrail(bot, order.Edge, now)) r.Pending = order.Edge;
+                    if (fromAgent || !AgentHost.AssignTrail(bot, order.Edge, now)) { r.Pending = order.Edge; r.PendingSince = now; }   // RC181: since when it is owed
                     return true;
                 }
                 case TrailOrderKind.Leader:
@@ -351,6 +376,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (r == null || r.Hold == null) return;
             string kind = r.Hold;
+            EndOwnAiWait(r, "released:" + why, now);
             r.Hold = null; r.Pending = null; r.PendingTries = 0;
             r.Releases++; Releases++;
             bool later = defer || !immediate && AgentHost.IsBusy(r.Bot);
@@ -720,7 +746,8 @@ namespace BotTraversal.CoreV2.Follow
                 ownPathScopes = OwnPathScopes,
                 rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3
                 patrolStops = PatrolStopGuard.Summary(),   // RC173d
-                medicalStale = MedicalStaleHolds   // RC180
+                medicalStale = MedicalStaleHolds,   // RC180
+                ownAiWaits = OwnAiWaits   // RC181
             });
         }
 

@@ -46,7 +46,7 @@
 | RC178（已完成） | 3、6、7、10：傳送、PIT 環境、Fika 同步、更新順序。改成 Core v2 的 host，舊核心改呼叫 Core v2 的那一份。 | 實機：F4 集合、治療中、PIT 指令、Fika 兩人同局各一局 |
 | RC179（已完成） | 4、5：移動寫入權限與防拉回 patch。這兩項兩個核心都要用，搬到 Core v2 後，舊核心反過來依賴 Core v2。 | 實機：每種動作（Walk、Drop、Vault、Climb、Jump、蹲姿）各跨過一次以上，`Movement writer rejected` 不增加 |
 | RC180（已完成） | PIT 非必要的基礎（RC180 起的新目標，見 3.6）：這一局從玩家活著進入 raid 開始，不再等第一隻 PIT 隊友；Fika 只有主機學習與發佈；不再參照 BigBrain。 | 實機：拿掉 PIT 的一局，有 JSONL、有發佈 link、一般 Bot 跨過 link、F12 測試 Bot 的 FollowPlayer 跨過新示範後記進 candidates |
-| RC181 | 試用 link：玩家示範並通過驗證器的邊先以「試用」發佈給一般 Bot；任何 Bot 自然跨成功一次就算一次證明，次數到了（Walk 1、Drop／Vault／Climb 2、Jump 3）轉成正式。試用中失敗一次這局就不再走；跨局累積失敗就隔離。也決定沒有 PIT 時 F12「07」的預設。 | 實機：沒有 PIT 的一局示範一條新的 Vault，一般 Bot 自然跨過並計入證明 |
+| RC181（已完成，見 3.8） | 試用 link：玩家示範並通過驗證器的邊先以「試用」發佈給一般 Bot；任何 Bot 自然跨成功一次就算一次證明，次數到了（Walk 1、Drop／Vault／Climb 2、Jump 3）轉成正式。試用中失敗一次這局就不再走；跨局累積失敗就隔離。也決定沒有 PIT 時 F12「07」的預設。 | 實機：沒有 PIT 的一局示範一條新的 Vault，一般 Bot 自然跨過並計入證明 |
 | RC182 | 12 與 13 B：玩家示範的學習由 Core v2 自己記錄（寫在 `Data/CoreV2`，`Data/Learning` 仍然只讀，匯入時兩邊都讀），加上足跡與學習把關。 | 實機：新示範一條 Vault 與一條 WalkThrough，下一局 Core v2 會發佈 |
 | RC183 | 13 A、13 C：讓路的判斷與 PIT 相容層改成 Core v2 自己的版本。 | 實機：讓路、PIT 指令、F4 集合各一次 |
 
@@ -185,6 +185,37 @@
 - **第 2 節的 12 項**：完成 10 項（1～9、11；第 10 項能搬的都搬了）。
 - **PIT 非必要**：RC180 完成基礎（這一局、Fika 主機、BigBrain）。新示範沒有隊友時的證明在 RC181（試用 link）。
 - **還剩**：RC181 試用 link；RC182 第 12 項與 13 B；RC183 第 13 A、13 C；第 13 項 D、E 群與第 10 項剩下的部分在移除舊核心的 RC 一起處理。
+- **之後**：RC183 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC186）。
+
+## 3.8 RC181 做了什麼（2026-11-23）
+
+**這一局實測的兩個問題**（raid 20261123-225612，RC180、PIT 1.1.3、4 隻隊友、Fika 主機）
+
+- **0 條 link 發佈（RC180 造成的）**：82 條全部 `selfCheckFailed`。RC180 讓這一局在玩家一活著就開始，那時候遊戲本身還沒開始，NavMesh 也還沒載完：指紋 241735 個頂點，上一局（從第一隻 PIT 隊友出現才開始，那時遊戲已經開始）是 280753。驗證器對著不完整的 NavMesh 檢查，37 條端點不在 NavMesh 上、3 條重新對齊、7 條降級，發佈時的自我檢查全部失敗。這一局 Bot 還是有跨過去，靠的是足跡的臨時 link（Walk 34、Drop 10、Vault／Climb 7）。
+  - 修正 1：遊戲本身開始（EFT 的 `AbstractGame.Status == Started`）才開始這一局（`RaidLifecyclePolicy.Starts` 多一個 `gameStarted`；狀態讀不到時當作已開始，保持 RC180 的行為）。照型別名稱讀，不寫死版本。
+  - 修正 2：第一次掃描代理之後先進 `Settling`，每 3 秒重讀一次 NavMesh 指紋，跟上一次一樣才開始驗證；30 秒還在變就照現在的狀態驗證（`RaidLifecyclePolicy.NavMeshSettle`、`NavMeshWatch.Retake`，log `v2.navmesh` phase `settle`）。
+  - 留下的影響：這一局已經把不完整的指紋寫進 `bigmap.navmesh.json`，有 3 條被重新對齊或降級。下一局完整的 NavMesh 會被當成「改變了」，重新驗證這些邊；被降級的邊要重新證明（試用 link 會讓這件事變快）。資料檔不用手動改。
+- **Bot 補血後沒有繼續走 link，繞遠路**：Chris 在 347.6 s 開始治療，359.6 s 治療中的判斷因為 `medicalStale` 結束（握著醫療控制器 12 秒、身體移動 4.9 m；LogOutput 有 2 次 `Failed to set in hands med item`）。接著它該走的足跡步驟在 359.6 s 和 361.1 s 各被代理拒絕一次，拒絕的原因都是它自己的 AI 還在控制（`ownAiAssignRefused` 增加），兩次之間只隔幾十毫秒的判斷就用完了「兩次」，BT 放棄這一步，PIT 一般跟隨走了 233 m 的平地路（足跡只要 46 m）。472.4 s 的 Knight 也一樣（正常治療 10.6 s 之後馬上被拒絕）。
+  - 修正：代理拒絕時記下原因（`LastAssignRefusal`：`ownAi`、`notIdle`、`finishing`、`suspended`、`noStep`）。只有「自己的 AI 還在控制」這個原因，這一步會繼續保留最多 20 秒，等 AI 放手再交給代理（`PitFollowerPolicy.RefusalWaits`），不算失敗次數；log `v2.pit.ownAiWait`（start 時記 AI logic 的名稱，end 記 taken／givenUp／hold／released）。其他原因照舊。
+
+**RC181 試用 link（PIT 非必要的第二步）**
+
+- 低於該類最低證明次數（Walk 1、Drop／Vault／Climb 2、Jump 3）、但其他把關都通過的邊，以「試用 link」發佈（`TrialLinkPolicy`、`TrialLinks`）。任何 Bot 自然跨成功就是一次證明（outcome ledger）。
+- 舊版本記下的成功跨越也算證明（以前換版本就重新算）。證明次數到了就是正式 link。
+- 試用 link 被 Bot 跨失敗或只跨一半：這一局馬上從 NavMesh 拿掉（只拿掉這一條，`PrivateLinkPublisher.Withdraw`，log `link.revoke` scope `one`），記 `v2.trial`。
+- 跨局累積失敗 2 次（舊核心的失敗 + ledger 裡所有沒成功的嘗試）就不再試用（`trialFailedTwice`），等玩家示範或 Bot 成功讓它變成正式 link。
+- 救援邊（代理自己的零次嘗試）不會變成試用 link，仍然是 `tooFewNativeSuccesses`。
+- 試用 link 跟正式 link 用同一個 NavMesh 區域，所以 PIT 隊友也可以走（原本計畫只給一般 Bot）。隊友失敗一樣會把它拿掉，所以風險跟一般 Bot 一樣。
+- F12「07」沒有 PIT 時的預設：維持 `AllNonPit`。
+- log：`link.publish` 多 `trial`（published、crossed、failed、withdrawn、ledgerKeys），每條邊的報告多 `trial`、`prior`。
+
+**驗收（下一局）**：`v2.navmesh` phase `settle` 出現且 verdict `settled`；`link.publish` 的 published 回到正常（不是 0）；有 `trial.published`；有 `v2.trial` 的 crossed；治療後如果有 `v2.pit.ownAiWait`，多數是 `taken`。另外請測一局**沒有 PIT** 的 raid（RC180 起的目標，還沒實測）。
+
+## 3.9 目前進度（RC181 完成時）
+
+- **第 2 節的 12 項**：完成 10 項（1～9、11；第 10 項能搬的都搬了）。
+- **PIT 非必要**：RC180 基礎、RC181 試用 link 完成。還沒有實測沒有 PIT 的一局。
+- **還剩**：RC182 第 12 項與 13 B（Core v2 自己記錄玩家示範）；RC183 第 13 A、13 C；第 13 項 D、E 群與第 10 項剩下的部分在移除舊核心的 RC 一起處理。
 - **之後**：RC183 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC186）。
 
 ## 4. 移除舊核心

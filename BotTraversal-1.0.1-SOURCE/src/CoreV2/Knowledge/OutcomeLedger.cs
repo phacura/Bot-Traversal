@@ -66,6 +66,18 @@ namespace BotTraversal.CoreV2.Knowledge
             return d;
         }
 
+        /// <summary>RC181 trial links: per key, the crossings of older releases and every attempt of any release that did not cross.</summary>
+        internal Dictionary<string, int[]> TrialCounts()
+        {
+            var d = new Dictionary<string, int[]>(StringComparer.Ordinal);
+            foreach (var kv in Entries)
+            {
+                TrialLinkPolicy.FromLedger(kv.Value.Attempts, kv.Value.Crossed, kv.Value.PriorAttempts, kv.Value.PriorCrossed, out int prior, out int failures);
+                if (prior > 0 || failures > 0) d[kv.Key] = new[] { prior, failures };
+            }
+            return d;
+        }
+
         /// <summary>RC175c: the bots' pace per key (every release).</summary>
         internal Dictionary<string, BotPace> Paces()
         {

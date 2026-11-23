@@ -23,7 +23,7 @@ namespace BotTraversal.CoreV2.Host
     /// </summary>
     internal static class CoreV2Host
     {
-        private enum Phase { Idle, AgentsFirstScan, Validating, Publishing, Running, Off }
+        private enum Phase { Idle, AgentsFirstScan, Settling, Validating, Publishing, Running, Off }   // RC181: Settling (the NavMesh read again before validation)
 
         private const int ValidatePerFrame = 6;
         private const int PublishPerFrame = 20;
@@ -38,6 +38,7 @@ namespace BotTraversal.CoreV2.Host
         private static List<TraversalEdge> edges = new List<TraversalEdge>();
         private static int cursor;
         private static float nextAgentScanAt, nextShadowAt, nextShadowSummaryAt, nextPhysicalAt;
+        private static float settleStartedAt, settleCheckAt;   // RC181
         private static bool agentsReported;
         private static int shadowIndex;
         private static readonly NavMeshPath ShadowBase = new NavMeshPath();
@@ -60,6 +61,7 @@ namespace BotTraversal.CoreV2.Host
             StoreWriter.ResetRaid();   // RC173z1 rule 1: after the last raid's raid-end writes
             map = mapId;
             PrivateLinkPublisher.ResetRaid();
+            TrialLinks.ResetRaid();   // RC181
             PhysicalTracks.Clear();
             ResetShadowStats();
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.unpublish");
@@ -168,7 +170,15 @@ namespace BotTraversal.CoreV2.Host
                     case Phase.AgentsFirstScan:
                         ScanAgents();
                         nextAgentScanAt = now + AgentScanInterval;
-                        phase = Phase.Validating;
+                        // RC181: validation waits until the NavMesh reads the same twice (raid 20261123-225612: 0 links on a NavMesh not whole yet)
+                        settleStartedAt = now; settleCheckAt = now + RaidLifecyclePolicy.NavMeshSettleSeconds;
+                        phase = Phase.Settling;
+                        break;
+                    case Phase.Settling:
+                        if (now < settleCheckAt) break;
+                        NavMeshWatch.Retake(now - settleStartedAt, out string settle);
+                        if (settle == RaidLifecyclePolicy.SettleWait) settleCheckAt = now + RaidLifecyclePolicy.NavMeshSettleSeconds;
+                        else phase = Phase.Validating;
                         break;
                     case Phase.Validating:
                         for (int n = 0; n < ValidatePerFrame && cursor < edges.Count; n++) { EdgeValidator.Validate(edges[cursor]); NavMeshWatch.Check(edges[cursor]); cursor++; }   // RC174
@@ -219,6 +229,7 @@ namespace BotTraversal.CoreV2.Host
             Dictionary<string, V2Outcomes> v2 = ledger.Current(OutcomeLedgerStore.Release);
             hygieneQuarantined = LearningHygiene.Apply(edges, evidence, v2);
             PacedEdges = BotPacePolicy.Attach(edges, ledger.Paces());   // RC175c: the bots' own crossing times into the cost
+            TrialLinks.Attach(edges, ledger.TrialCounts());   // RC181: older releases' crossings and every failure, for the trial links
             var list = new List<object>();
             foreach (TraversalEdge e in edges)
             {
@@ -355,6 +366,7 @@ namespace BotTraversal.CoreV2.Host
                     v2 = e.HasV2 ? new[] { e.V2.Attempts, e.V2.Crossed } : null,
                     proofs = e.CoreV2Proofs > 0 ? (int?)e.CoreV2Proofs : null, candidate = e.FromCandidate ? (bool?)true : null,   // RC172c
                     lane = e.Lane != null ? e.Lane.Count : 0,                                              // RC169f
+                    trial = e.Trial ? (bool?)true : null, prior = e.PriorCrossed > 0 ? (int?)e.PriorCrossed : null,   // RC181
                     entry = new[] { Math.Round(e.Entry.X, 1), Math.Round(e.Entry.Y, 2), Math.Round(e.Entry.Z, 1) },
                     exit = new[] { Math.Round(e.Exit.X, 1), Math.Round(e.Exit.Y, 2), Math.Round(e.Exit.Z, 1) },
                     baseline = float.IsInfinity(e.BaselinePathLength) ? (double?)null : Math.Round(e.BaselinePathLength, 1)
@@ -390,6 +402,7 @@ namespace BotTraversal.CoreV2.Host
             {
                 if (PrivateLinkPublisher.TryGetEdge(e.Id, out _))
                 {
+                    if (e.Trial) TrialLinks.Published++;   // RC181
                     string cls = e.Crouch ? "CrouchWalk" : e.Class.ToString();   // RC171h: crouch Walk links counted apart
                     byClass.TryGetValue(cls, out int c);
                     byClass[cls] = c + 1;
@@ -405,6 +418,7 @@ namespace BotTraversal.CoreV2.Host
             {
                 map, published = PrivateLinkPublisher.Count, byClass, failures,
                 sameWay = PrivateLinkPublisher.SameWaySkipped,   // RC176: left out, another published link is the same way
+                trial = TrialLinks.Summary(),   // RC181: published below the class minimum of proofs
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump, crouch = LinkRules.AreaCrouch },
                 crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone },   // RC171h
                 gateMask = NavQueryObserver.BtAreaMask,

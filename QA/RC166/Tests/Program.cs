@@ -36,8 +36,14 @@ TraversalEdge E(EdgeKind k, float dx, float dy, float dz, int ok, int fail) => n
     NativeSuccesses = ok, Failures = fail, LearnedDuration = 1f
 };
 Check(PublishPolicy.Eligibility(E(EdgeKind.WalkThrough, 0, 0, 4, 1, 0)) == null, "WalkThrough: one native success is enough");
-Check(PublishPolicy.Eligibility(E(EdgeKind.DropDown, 0, -3, 2, 1, 0)) == "tooFewNativeSuccesses", "DropDown needs 2 native successes");
-Check(PublishPolicy.Eligibility(E(EdgeKind.Jump, 0, 0, 3, 2, 0)) == "tooFewNativeSuccesses", "Jump needs 3 native successes");
+// RC181 migration: below the class minimum a link is published as a trial link, not refused; it is a full link only at the
+// minimum (was: Eligibility(...) == "tooFewNativeSuccesses" for both); two failures stop the trial
+var drop1 = E(EdgeKind.DropDown, 0, -3, 2, 1, 0); var jump2 = E(EdgeKind.Jump, 0, 0, 3, 2, 0); var drop2 = E(EdgeKind.DropDown, 0, -3, 2, 2, 0);
+Check(PublishPolicy.Eligibility(drop1) == null && drop1.Trial && PublishPolicy.Eligibility(drop2) == null && !drop2.Trial, "DropDown needs 2 native successes");
+// a Jump below its minimum passes on to the later gates (this synthetic one has no learned JumpData) and is never a full link
+Check(PublishPolicy.Eligibility(jump2) == "jumpDataMissing" && jump2.Trial && PublishPolicy.MinNativeSuccesses(EdgeClass.Jump) == 3, "Jump needs 3 native successes");
+var drop1f = E(EdgeKind.DropDown, 0, -3, 2, 1, 0); drop1f.LedgerFailures = 2;
+Check(PublishPolicy.Eligibility(drop1f) == "trialFailedTwice", "RC181: a trial link that failed twice is not published");
 Check(PublishPolicy.Eligibility(E(EdgeKind.Vault, 0, 0, 1.5f, 4, 2)) == "failureRateTooHigh", "Vault with 2 of 6 failed (33%) is not published");
 Check(PublishPolicy.Eligibility(E(EdgeKind.WalkThrough, 0, 0, 350, 5, 0)) == "spanImplausible", "a 350 m WalkThrough record is rejected");
 Check(PublishPolicy.Eligibility(E(EdgeKind.DropDown, 0, 1.5f, 2, 5, 0)) == "spanImplausible", "a DropDown that goes up is rejected");
