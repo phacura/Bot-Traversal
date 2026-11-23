@@ -469,7 +469,9 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     // new target PathComplete, the mover "moving", no resend. The test runs now detect this and unstick.
     string targets = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "TestTools", "TestBotTargets.cs"));
     string tools = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "TestTools", "TestToolsHost.cs"));
-    string patch = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "Core", "FollowerTraversalTestPatch.cs"));
+    // RC179 migration (retirement item 5): the five BotMover patches are Core v2's MoverPullBackGuard
+    // (was: Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "Core", "FollowerTraversalTestPatch.cs"))
+    string patch = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Agent", "MoverPullBackGuard.cs"));
     string host = File.ReadAllText(Path.Combine(agentDir, "AgentHost.cs"));
     string levels = File.ReadAllText(Path.Combine(root!, "BotTraversal-1.0.1-SOURCE", "src", "CoreV2", "Diagnostics", "DiagnosticLevels.cs"));
 
@@ -508,7 +510,8 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
         Check(probe.Contains(f), "test.stuck probe records " + f);
 
     // SetPlayerToNavMesh results
-    Check(Regex.IsMatch(patch, @"PatchPostfix\(BotMover __instance, Vector3 __state, EBotLinkResult __result\)[\s\S]{0,400}TestBotTargets\.NoteNavLink\(__instance, __result\); \} catch \{ \}"),
+    // RC179 migration: the postfix is MoverPullBackGuard.NavMeshPostfix (was: PatchPostfix(BotMover __instance, Vector3 __state, EBotLinkResult __result))
+    Check(Regex.IsMatch(patch, @"NavMeshPostfix\(BotMover __instance, Vector3 __state, EBotLinkResult __result\)[\s\S]{0,400}TestBotTargets\.NoteNavLink\(__instance, __result\); \} catch \{ \}"),
         "the SetPlayerToNavMesh postfix counts the result for test runs (never throws)");
     string note = Body(targets, "internal static void NoteNavLink(BotMover mover, EBotLinkResult result)");
     Check(note.Contains("if (Runs.Count == 0 || mover == null) return;") && note.Contains("EBotLinkResult.superFail"), "no cost without test runs; superFail counted apart");

@@ -1,5 +1,5 @@
 {
-  "dllSha256": "28568331C64C2DC1374C3034385BF438D8E8001CB816A54B7A4E7541A227E1E9",
+  "dllSha256": "8B09B133CAF4A2EA5C4DA68BF5E551FCC51459952084FF8A154DFC6B21F0B468",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[edgeId,kind,completionMode,nativeVerified,successes,nativeSuccesses,assistedSuccesses,teleportFallbacks,disabled,a,b]\u006011::get_a()": {
       "hash": "5F782680B7B2D3F5CDF2453B47110921C435ADF9535ADA3622B2FA66048DCF7E",
@@ -112982,6 +112982,12 @@
       "strings": [],
       "il": null
     },
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MovementWriterPolicy::FromLegacy(System.Int32)": {
+      "hash": "6D6F059D3414911F2827B63FF2213FF0246A241389E498788B8ECC83AC48AF29",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "BotTraversal.CoreV2.Host.PitFollowerCore BotTraversal.CoreV2.Host.FollowerOwnership::get_RaidMode()": {
       "hash": "74B4E9BB0C43602EEABB3D940EFF5AFCF0AD8F89BBAEBF62E7537F6A218B83B4",
       "calls": null,
@@ -113458,6 +113464,12 @@
     },
     "EFT.BotOwner BotTraversal.Core.FollowerTraversalTestRuntime::FindNearestEligibleFollower(EFT.Player,System.String\u0026)": {
       "hash": "BB7B679929A8BBA0DE3814929A0DD6785877CFB4C94990637C846C0478D888CC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "EFT.BotOwner BotTraversal.CoreV2.Host.MovementWriters::ResolveBotOwner(BotMover)": {
+      "hash": "939E2F07B66A3891C9DA8D3DF1E521F174489E6837C63BBA8C2ED49A6378D023",
       "calls": null,
       "strings": [],
       "il": null
@@ -130309,30 +130321,6 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean BotTraversal.Core.FollowerTraversalTestBotMoverBodyRelinkPatch::PatchPrefix(BotMover,UnityEngine.Vector3,System.Boolean,EBotLinkResult\u0026,UnityEngine.Vector3\u0026)": {
-      "hash": "6A0EB5910FAC6D67569ADE20749F241F81EA86818F50E01589C53B62F55F4FCE",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Boolean BotTraversal.Core.FollowerTraversalTestBotMoverPatch::PatchPrefix(BotMover,UnityEngine.Vector3\u0026)": {
-      "hash": "61290C8A97B96222236EBC5F0A5F3D2237D44D71182FFA28F37516396947FC09",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Boolean BotTraversal.Core.FollowerTraversalTestBotMoverRelinkPatch::PatchPrefix(BotMover)": {
-      "hash": "4B3FF845589A5DCDBDA05DA7BB77F690E8DA37D68727A92CBE07A68B6A3B4857",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Boolean BotTraversal.Core.FollowerTraversalTestMotionRelinkPatch::PatchPrefix(BotMoverImpostor,UnityEngine.Vector3\u0026)": {
-      "hash": "597DCCF5AED8C898B1AD0A5E4FD6DE63D8B2399483050129ED333B1FA0701D81",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
     "System.Boolean BotTraversal.Core.FollowerTraversalTestRuntime::AddLifecycleMissionStep(BotTraversal.Core.FollowerTraversalTestRuntime/FollowerRouteMission,BotTraversal.Core.FollowerTraversalTestRuntime/FollowerRouteMissionStep)": {
       "hash": "8539104722B34048A8053EC044A9B4AF3A08E70513644D58BEBD8AA9E7C0E385",
       "calls": null,
@@ -135917,12 +135905,6 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean BotTraversal.Core.FollowerTraversalTestSetPlayerToNavMeshPatch::PatchPrefix(BotMover,EBotLinkResult\u0026,UnityEngine.Vector3\u0026)": {
-      "hash": "C7A72AD3D60ACA19704E4A99688EB3FAEAEF1EB0827367A0B66E6DA6AE16A551",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
     "System.Boolean BotTraversal.Core.FollowerWalkThroughArrivalPolicy::Finite(System.Single)": {
       "hash": "D8FEC9C65119599C90A1D584EAF7FB2C46B906FAEA7ADA48C1854F0EC90DEEB5",
       "calls": null,
@@ -135995,6 +135977,54 @@
       "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
       "calls": [],
       "strings": []
+    },
+    "System.Boolean BotTraversal.Core.LegacyMovementWriterSource::TryCommitMove(EFT.BotOwner,EFT.Player,UnityEngine.Vector2)": {
+      "hash": "17FC73512B21ECFA9120BFD753BF8D8AB6D8F0161666D87425A2AF2283810B57",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.Core.LegacyMovementWriterSource::TryEnterBound(EFT.BotOwner,BotTraversal.CoreV2.Host.MoverWriter,System.Int64,System.IDisposable\u0026,System.String\u0026)": {
+      "hash": "0141E1A7DB4308DCD03017F84771ED1FAF2FE99AA70DE4701DA6A4FE90B1E1DF",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.Core.LegacyMovementWriterSource::TryEnterFollow(EFT.BotOwner,System.String,System.IDisposable\u0026,System.String\u0026)": {
+      "hash": "A3A4255BB189587B2EC7B62C2390FD09D0BCB38284CCD6B63DD5969259F0A2B8",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.Core.LegacyPullBackSource::SkipFixedUpdate(BotMover)": {
+      "hash": "52A9A71484F9B799813FD3096C37670ECB59BDF887DC16640EE094C3134DE8BA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.Core.LegacyPullBackSource::SkipMotionApplied(BotMover)": {
+      "hash": "9AC2375D9895898829550E9AE728B5E938998A0A5E25ECC2BE5CE609C3371A2B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.Core.LegacyPullBackSource::SkipRelink(BotMover)": {
+      "hash": "D9E314E12745ECA2E2B894645D51A9665312D9918E1E35566A224DAA4523949A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.Core.LegacyPullBackSource::SuppressBodyRelink(BotMover,UnityEngine.Vector3,System.Boolean)": {
+      "hash": "612672E61C9FA7D4B0C3C7D725D337119CC699A0D73314115F60F183FCF13C4B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.Core.LegacyPullBackSource::SuppressNavMeshProjection(BotMover)": {
+      "hash": "9D35D78CBB1A87D906342EE9685D401C3CC30A827EEEC8BA326A126869E34EEE",
+      "calls": null,
+      "strings": [],
+      "il": null
     },
     "System.Boolean BotTraversal.Core.PITCompatibilityPolicy::FollowDistanceSane(System.Single)": {
       "hash": "DAAF546B175B647E9293766BC1EF1DBE410449DFFD58287FB271F48382AC608C",
@@ -136416,6 +136446,31 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Agent.IPullBackSource::SkipFixedUpdate(BotMover)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.IPullBackSource::SkipMotionApplied(BotMover)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.IPullBackSource::SkipRelink(BotMover)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.IPullBackSource::SuppressBodyRelink(BotMover,UnityEngine.Vector3,System.Boolean)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.IPullBackSource::SuppressNavMeshProjection(BotMover)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
     "System.Boolean BotTraversal.CoreV2.Agent.JumpExecutor::Begin(BotTraversal.CoreV2.Knowledge.TraversalEdge,UnityEngine.Vector3,UnityEngine.Vector3,EFT.Player,System.Single,System.Boolean)": {
       "hash": "5CFECF7E163D5E52A6C48237E5EBE80E395AEF64CEE42A78B404F452C17D79BF",
       "calls": null,
@@ -136742,6 +136797,54 @@
     },
     "System.Boolean BotTraversal.CoreV2.Agent.MotionDriver::TryJump(BotTraversal.CoreV2.Agent.MotionLease\u0026,System.String\u0026)": {
       "hash": "780044242B699605C32B365BD05E66DF6416BE137FB158E04023DB13AA0D92E4",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MoverPullBackGuard::BodyRelinkPrefix(BotMover,UnityEngine.Vector3,System.Boolean,EBotLinkResult\u0026,UnityEngine.Vector3\u0026)": {
+      "hash": "AB6D24F3BF57CCF2446C8C5A0143F4BD01B24D86FE52C94AFA58FDBF4DA79412",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MoverPullBackGuard::FailOpen(System.String,System.Exception)": {
+      "hash": "DA6185C18BD044016EF04FEB82C17DE68E1DF194F1232687DE0C0D807D60CC9C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MoverPullBackGuard::FixedUpdatePrefix(BotMover,UnityEngine.Vector3\u0026)": {
+      "hash": "361C43ABDF16EACD2A2180F6A8E200C76C7D8D62476C5472A61885B460BFC152",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MoverPullBackGuard::MotionAppliedPrefix(BotMoverImpostor,UnityEngine.Vector3\u0026)": {
+      "hash": "E199D7F24EF721AC44F6EDCC8D484E4E2D879D8B42461F6FE08C911CAC8E2353",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MoverPullBackGuard::NavMeshPrefix(BotMover,EBotLinkResult\u0026,UnityEngine.Vector3\u0026)": {
+      "hash": "CA4A6FD8B457AFBC9DAF67ED0EF4D9E1E52ED10846B5F7A6001E597A4D7843CE",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MoverPullBackGuard::RelinkPrefix(BotMover)": {
+      "hash": "CCC3ED504FEB86551F986C04929EFCEF2EEA40BB296B9395CC851059F265DF36",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MoverPullBackGuard::ShouldSkipManualFixedUpdate(BotMover)": {
+      "hash": "242EAE038CD43045A3D78E90FF99DC9787DA0ABB5B744F9C5E4884AE74073D6D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.MoverPullBackPolicy::Runs(System.Boolean,System.Boolean)": {
+      "hash": "7D1EF89FD3D1F776081AD0F452E36641C4E993304520C73EDEB7A5BA49341FC1",
       "calls": null,
       "strings": [],
       "il": null
@@ -138522,6 +138625,18 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Follow.PitFollowerPolicy::HoldEndsAgentWork(System.String,System.Boolean,System.Boolean)": {
+      "hash": "39607E0A87FF85D7A1C0CEBF04B7C85B9CC4E682976D169F46B7715D77E75537",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Follow.PitFollowerPolicy::KeepsOwnLinkGrace(System.String,System.Boolean)": {
+      "hash": "DFFC61AF9E5803E88592D03F53589BE9B2B27119F591D2DA36B0717885EFED42",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Follow.PitFollowerPolicy::MovingFollowEligible(System.String,System.String,System.Boolean,System.Boolean,System.Boolean)": {
       "hash": "8F3D3179376B44BAB36C5E0DE626A8C6850FAA87785B51CF22729479EF53617C",
       "calls": null,
@@ -139062,6 +139177,21 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Host.IMovementWriterSource::TryCommitMove(EFT.BotOwner,EFT.Player,UnityEngine.Vector2)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.IMovementWriterSource::TryEnterBound(EFT.BotOwner,BotTraversal.CoreV2.Host.MoverWriter,System.Int64,System.IDisposable\u0026,System.String\u0026)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.IMovementWriterSource::TryEnterFollow(EFT.BotOwner,System.String,System.IDisposable\u0026,System.String\u0026)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
     "System.Boolean BotTraversal.CoreV2.Host.JitWarmupPolicy::Compiles(System.Boolean,System.Boolean,System.Boolean)": {
       "hash": "E88C7BD509590E93DE8147B2A281ED93B1B935CFF042FE54E9A84B34B11E84DB",
       "calls": null,
@@ -139070,6 +139200,36 @@
     },
     "System.Boolean BotTraversal.CoreV2.Host.JitWarmupPolicy::Selects(System.String)": {
       "hash": "BE31000D5BCCFFC4043A25D9C58260581C1CA1DD6BE5C780C56FD87EF5D586F8",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.MovementWriterPolicy::CarryMayWrite(BotTraversal.CoreV2.Host.MoverWriter,System.Int64)": {
+      "hash": "596729CA27F069E69BBCB5C57A6D2066128F218CFE9E6AA225D832BC777955F7",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.MovementWriters::get_Registered()": {
+      "hash": "7083FCB98525B29E9312B2E1EC58AA45ABAD1A81311F1E7D9B212DC0A601574D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.MovementWriters::TryCommitMove(EFT.BotOwner,EFT.Player,UnityEngine.Vector2)": {
+      "hash": "CD8FB24EC7B310F9EF4B0EADFEE60D765EA0F25BE9B10A8AD540688BF41D2411",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.MovementWriters::TryEnterBound(EFT.BotOwner,BotTraversal.CoreV2.Host.MoverWriter,System.Int64,System.IDisposable\u0026,System.String\u0026)": {
+      "hash": "DC13D7B911D1AFA1A1DCAED7D30B1989628DC86F575B32910224DD5D26A7583D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.MovementWriters::TryEnterFollow(EFT.BotOwner,System.String,System.IDisposable\u0026,System.String\u0026)": {
+      "hash": "756B44D69C86DB22C8C971AB997CA7D954E71840FA2DE53A95E50F283E0BE4FD",
       "calls": null,
       "strings": [],
       "il": null
@@ -139171,11 +139331,9 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Host.PitFollowerRecord::get_IsTeleportStabilizing()": {
-      "hash": "D962F99EE8676F81A896A96B54BEE9C21A9D3D131745D319FDC9E3F0167BBBA2",
+      "hash": "939B80EE285CE0C1590F45A2F52B46F39EA16BF7B56354DFEE58479564C90D00",
       "calls": null,
-      "strings": [
-        "R1-5C974F062F72"
-      ],
+      "strings": [],
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Host.PitFollowerRecord::get_LastTeleportTransactionSucceeded()": {
@@ -140145,7 +140303,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotMotionGuard::MoverPrefix(BotMover)": {
-      "hash": "EF7967E45D04C60233BF8E300D78962CF3C3E12522AEABC477A610C41B900A52",
+      "hash": "6E53696694FD8802E4BBA7940769465E0020A6AE21AE0DFDD2D2CD591382ADCF",
       "calls": null,
       "strings": [],
       "il": null
@@ -156468,6 +156626,18 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 BotTraversal.Core.LegacyMovementWriterSource::get_PitFollowWays()": {
+      "hash": "EAB45F940CFAA771AEB2916012D0C29B2760B7B7CCE7ADD4060A26FED93C3973",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 BotTraversal.Core.LegacyMovementWriterSource::get_PitFollowWaysRefused()": {
+      "hash": "B977A6E91A04515886188EA0495521415325D2C6681ABB89ECD7E0368C22F270",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 BotTraversal.Core.PITCompatibilityPolicy::CommandClaim(System.Boolean,System.Boolean)": {
       "hash": "4C93F666E3FBB883CB66F64046D27AD563435D873ECEFB357E0AE15243963BD4",
       "calls": null,
@@ -156566,6 +156736,12 @@
     },
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver::PoseRefusals(BotTraversal.CoreV2.Agent.MotionLease\u0026)": {
       "hash": "EFB7211FEECC7E35675756DE4052167F32CAB4E02CE716719DCF1C87B874BC75",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 BotTraversal.CoreV2.Agent.MoverPullBackGuard::get_Installed()": {
+      "hash": "24E0589C23AC67F31CADBA7A22BE5C7BDCDE3094204BE41649AD49B89EA63685",
       "calls": null,
       "strings": [],
       "il": null
@@ -156950,6 +157126,28 @@
     },
     "System.Int32 BotTraversal.CoreV2.Host.GeneralBots/\u003C\u003Ec::\u003CRefresh\u003Eb__owner_0(System.Collections.Generic.KeyValuePair\u00602\u003CSystem.Single,EFT.BotOwner\u003E,System.Collections.Generic.KeyValuePair\u00602\u003CSystem.Single,EFT.BotOwner\u003E)": {
       "hash": "70188708653596AFC18584238BC966C3C35CC49F6278345A66DC24F9846CC39A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 BotTraversal.CoreV2.Host.IMovementWriterSource::get_PitFollowWays()": {
+      "hash": "50E742C7B14A2F9882F70BE994C213AAA4BD62C4C8077DDBEDB65C8AFE9A7F05",
+      "calls": [],
+      "strings": []
+    },
+    "System.Int32 BotTraversal.CoreV2.Host.IMovementWriterSource::get_PitFollowWaysRefused()": {
+      "hash": "50E742C7B14A2F9882F70BE994C213AAA4BD62C4C8077DDBEDB65C8AFE9A7F05",
+      "calls": [],
+      "strings": []
+    },
+    "System.Int32 BotTraversal.CoreV2.Host.MovementWriters::get_PitFollowWays()": {
+      "hash": "03F7F5E1785133E535D05637316C20106CDB25D5D63655AE029BA44641D6CB00",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 BotTraversal.CoreV2.Host.MovementWriters::get_PitFollowWaysRefused()": {
+      "hash": "42D040BD3FCDAD41B22EE4DC5AA6D42DD5DFB2810C6F24E2ADE8D3AE010626B5",
       "calls": null,
       "strings": [],
       "il": null
@@ -157510,8 +157708,25 @@
       ],
       "il": null
     },
+    "System.Int64 BotTraversal.Core.LegacyMovementWriterSource::PeekGeneration(EFT.BotOwner,BotTraversal.CoreV2.Host.MoverWriter\u0026)": {
+      "hash": "7BEC25634271D9BB785317384981488DBE5EBA1624A68C511273C1F6F31B5D9F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int64 BotTraversal.CoreV2.Host.AgentScheduler::Start()": {
       "hash": "BE0481AAF62BC220E5C66BB642E879EFCDA39FC18B3956C759207A71BE72057B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int64 BotTraversal.CoreV2.Host.IMovementWriterSource::PeekGeneration(EFT.BotOwner,BotTraversal.CoreV2.Host.MoverWriter\u0026)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Int64 BotTraversal.CoreV2.Host.MovementWriters::PeekGeneration(EFT.BotOwner,BotTraversal.CoreV2.Host.MoverWriter\u0026)": {
+      "hash": "9AD6CD7A8CC0950C8C63FD9C93A4236B69DA1C4A8FCA3CAEB27491BFB6263630",
       "calls": null,
       "strings": [],
       "il": null
@@ -159101,7 +159316,7 @@
       "il": null
     },
     "System.Object BotTraversal.CoreV2.TestTools.TestBotTargets::Probe(BotTraversal.CoreV2.TestTools.TestBotTargets/Run,UnityEngine.Vector3)": {
-      "hash": "ACC1146D7E9DBE2B1EA552E915D05D3B57D6AB93D682BC1E375FF930D193A575",
+      "hash": "FE35F921A28244515723587D903302DD1A9AF77D04A7BECC81DA899E494C7129",
       "calls": null,
       "strings": [],
       "il": null
@@ -159138,36 +159353,6 @@
     },
     "System.Reflection.Assembly BotTraversal.CoreV2.Routing.MoverAdapters::FindAssembly(System.String,System.String,System.String\u0026)": {
       "hash": "0E7A84969D844CF97002A41347162729A6FF4DE8E409BC07F72FCE9BA073F745",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Reflection.MethodBase BotTraversal.Core.FollowerTraversalTestBotMoverBodyRelinkPatch::GetTargetMethod()": {
-      "hash": "BF3E90C521EC528F17BBDAECF19F2C510F79AC8479AC7847715FC1407E511174",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Reflection.MethodBase BotTraversal.Core.FollowerTraversalTestBotMoverPatch::GetTargetMethod()": {
-      "hash": "82A2F7536D84C708DB24178999AD4F5245DA9306413EFEF5C02370474BE37F31",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Reflection.MethodBase BotTraversal.Core.FollowerTraversalTestBotMoverRelinkPatch::GetTargetMethod()": {
-      "hash": "E8751AF6C72D382EBA57B46CB51EB092070A38CD757F9FAD856B8A836508127B",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Reflection.MethodBase BotTraversal.Core.FollowerTraversalTestMotionRelinkPatch::GetTargetMethod()": {
-      "hash": "5CBB537F83859E75EB8872D90249AFB8DC4DA544FA2AA41D68A7579F8EAF825F",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Reflection.MethodBase BotTraversal.Core.FollowerTraversalTestSetPlayerToNavMeshPatch::GetTargetMethod()": {
-      "hash": "5C1C784C45D797C00586BB26B5AE5330EB1E97974485D2DC38EE9F0165EE3162",
       "calls": null,
       "strings": [],
       "il": null
@@ -173896,11 +174081,9 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Crowd.YieldController::Drive(BotTraversal.CoreV2.Crowd.YieldController/Active,System.Single)": {
-      "hash": "A568E2E9A06545E9280A8A03B6979D7F5E637A7FBD346C1479B0BB2E000EA19A",
+      "hash": "4689A0C236F5244437DD75D3D1947FEF4D18F2F8F4E5938A99CAC511D1C34D9D",
       "calls": null,
-      "strings": [
-        "R165-165A00000001"
-      ],
+      "strings": [],
       "il": null
     },
     "System.String BotTraversal.CoreV2.Crowd.YieldController::TopReject()": {
@@ -173958,7 +174141,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Follow.LocomotionCarry::Evaluate(BotTraversal.CoreV2.Follow.LocomotionCarry/Carry)": {
-      "hash": "DA1269EC494B8EAAE27CAB5EF6A7741EEF0F50A03EB4DD1F9736544C0722B536",
+      "hash": "E0683925D88F4E8C4FE344067E8B4D2BE4BFB76226BE7788D685F57839B7A623",
       "calls": null,
       "strings": [],
       "il": null
@@ -174048,7 +174231,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "C522B8B30CB070E3CD279587F7B659FA916D4B50B0A4526E8E1DAB92F945CAC7",
+      "hash": "1FF131BAFBD5AD5A69E0AF26BE91E8AB3DF5A63CD72F0CBF497414A40D694A36",
       "calls": null,
       "strings": [],
       "il": null
@@ -174114,7 +174297,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "C522B8B30CB070E3CD279587F7B659FA916D4B50B0A4526E8E1DAB92F945CAC7",
+      "hash": "1FF131BAFBD5AD5A69E0AF26BE91E8AB3DF5A63CD72F0CBF497414A40D694A36",
       "calls": null,
       "strings": [],
       "il": null
@@ -187159,7 +187342,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
-      "hash": "5B72D5C94BC3ED68097EEDFE38733D357551426EFF2A480B678B055912DB26D5",
+      "hash": "E8BFE7B55C549B635C3ACB91DFF2E332AEFF85DA998A0E08CA5BD7BF7B39BA3E",
       "calls": null,
       "strings": [],
       "il": null
@@ -188242,48 +188425,6 @@
     },
     "System.Void BotTraversal.Core.FollowerTraversalLifecycle/StepState::set_Status(BotTraversal.Core.FollowerTraversalLifecycle/Phase)": {
       "hash": "258141BF52BDA8780D437CE0B792916DA106CAD72D5EA0C1233C03651D8E4196",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.Core.FollowerTraversalTestBotMoverBodyRelinkPatch::.ctor()": {
-      "hash": "1BEB29A3950DAA2607C3DEE51D8E3DE7C09B360416D71D8CDA7DD9AE386486E6",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.Core.FollowerTraversalTestBotMoverBodyRelinkPatch::PatchPostfix(BotMover,UnityEngine.Vector3)": {
-      "hash": "460D374BE8718CB3B293845BF9A322650635D1F923FFB272FA6A85F298E0CC5C",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.Core.FollowerTraversalTestBotMoverPatch::.ctor()": {
-      "hash": "1BEB29A3950DAA2607C3DEE51D8E3DE7C09B360416D71D8CDA7DD9AE386486E6",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.Core.FollowerTraversalTestBotMoverPatch::PatchPostfix(BotMover,UnityEngine.Vector3)": {
-      "hash": "590A73839FAB2462281080992D160884E4EABF18440FD349B36E586F4D627214",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.Core.FollowerTraversalTestBotMoverRelinkPatch::.ctor()": {
-      "hash": "1BEB29A3950DAA2607C3DEE51D8E3DE7C09B360416D71D8CDA7DD9AE386486E6",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.Core.FollowerTraversalTestMotionRelinkPatch::.ctor()": {
-      "hash": "1BEB29A3950DAA2607C3DEE51D8E3DE7C09B360416D71D8CDA7DD9AE386486E6",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.Core.FollowerTraversalTestMotionRelinkPatch::PatchPostfix(BotMoverImpostor,UnityEngine.Vector3)": {
-      "hash": "01210002FC1CDDC7B9EBDBB57649F4005EC4CA490D066783CC7808B0AAEF867B",
       "calls": null,
       "strings": [],
       "il": null
@@ -191299,18 +191440,6 @@
       "strings": [],
       "il": null
     },
-    "System.Void BotTraversal.Core.FollowerTraversalTestSetPlayerToNavMeshPatch::.ctor()": {
-      "hash": "1BEB29A3950DAA2607C3DEE51D8E3DE7C09B360416D71D8CDA7DD9AE386486E6",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.Core.FollowerTraversalTestSetPlayerToNavMeshPatch::PatchPostfix(BotMover,UnityEngine.Vector3,EBotLinkResult)": {
-      "hash": "DC8DE8CABB0661E2A3B9278F08F0531BD6869440A9539F7DC6AC737178C227B6",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
     "System.Void BotTraversal.Core.FollowerWalkThroughArrivalPolicy/Plan::.ctor(BotTraversal.Core.FollowerWalkThroughArrivalPolicy/Action,System.Single)": {
       "hash": "1BD68C4BB38000789560FF3744E83D5E6970A475F9E837880B1BA02593775938",
       "calls": null,
@@ -191392,6 +191521,48 @@
       "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
       "calls": [],
       "strings": []
+    },
+    "System.Void BotTraversal.Core.LegacyMovementWriterSource::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.Core.LegacyMovementWriterSource::ReleaseMoverPause(BotMover)": {
+      "hash": "EAF7BF7B35A35DFA7C9416DB3A7D0B9A31EA8070D2D369BEA300553F97D71AF7",
+      "calls": null,
+      "strings": [
+        "R1-5C974F062F72"
+      ],
+      "il": null
+    },
+    "System.Void BotTraversal.Core.LegacyMovementWriterSource::SetTargetMoveSpeed(EFT.BotOwner,System.Single)": {
+      "hash": "DF3B4269D2150426C829B4DEC5D4366BB66D135DFC6FA97FC704244DC9DEB163",
+      "calls": null,
+      "strings": [
+        "R165-165A00000001"
+      ],
+      "il": null
+    },
+    "System.Void BotTraversal.Core.LegacyMovementWriterSource::StopMover(EFT.BotOwner)": {
+      "hash": "31769370EEB4A74F5BCEC1B855018D5FDEA163FF36271CC0D410BA006AEEB394",
+      "calls": null,
+      "strings": [
+        "R165-165A00000002"
+      ],
+      "il": null
+    },
+    "System.Void BotTraversal.Core.LegacyPullBackSource::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.Core.LegacyPullBackSource::ReportBody(BotMover,UnityEngine.Vector3,System.String)": {
+      "hash": "5E98751C986837449D5C8F379C7269B1083D1D8E29757C80A104A93A0886CD53",
+      "calls": null,
+      "strings": [],
+      "il": null
     },
     "System.Void BotTraversal.Core.Logger::LogError(System.Object)": {
       "hash": "395CBBC5AB099C3AC947EB8BA0685CC9CACB8EB866EC19747ED5AC8F77F6B941",
@@ -191566,6 +191737,11 @@
       "calls": null,
       "strings": [],
       "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.IPullBackSource::ReportBody(BotMover,UnityEngine.Vector3,System.String)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
     },
     "System.Void BotTraversal.CoreV2.Agent.JumpExecutor::.ctor()": {
       "hash": "C52B15BA403FE266120879E2A812C4AB9FE2626CA501BADAFBABE0DA5A5083D8",
@@ -191803,6 +191979,54 @@
     },
     "System.Void BotTraversal.CoreV2.Agent.MotionDriver/SprintScope::Dispose()": {
       "hash": "E120892D0E6ABBBC7AE12518304ED2BF2B87C5A44CCD31187650FA66A3F1E4B6",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MoverPullBackGuard::BodyRelinkPostfix(BotMover,UnityEngine.Vector3)": {
+      "hash": "FA6950D1FABCF7A08F9C694E8DF93DC3FCF0E53C26224AEAB0E9617C1EC98FC9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MoverPullBackGuard::FixedUpdatePostfix(BotMover,UnityEngine.Vector3)": {
+      "hash": "FD8BD8D18E36FDA6081C9A426C20E2C7D763D74DB2089B291020B874D1C77D9B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MoverPullBackGuard::Install(HarmonyLib.Harmony,BotTraversal.CoreV2.Agent.IPullBackSource)": {
+      "hash": "3652A054006AF35998FCFB13A63A219507F5C41B12D8A0594B65F1500C58FBE8",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MoverPullBackGuard::MotionAppliedPostfix(BotMoverImpostor,UnityEngine.Vector3)": {
+      "hash": "7B543C5E2A453A1F30E981A334B8170720B1F6CCF6EC2D3840AC5274AB6E554B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MoverPullBackGuard::NavMeshPostfix(BotMover,UnityEngine.Vector3,EBotLinkResult)": {
+      "hash": "0B1F475975B6FDD5D7B96EE378BD18A45D6CB838F53D65B0AB14C5727FBEDDAE",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MoverPullBackGuard::Patch(HarmonyLib.Harmony,System.Reflection.MethodInfo,System.String,System.String,System.String)": {
+      "hash": "31BA3A4F994AECB835185D9C06A61F221803EE839D27AD26E7246DB61BB01969",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MoverPullBackGuard::Report(BotMover,UnityEngine.Vector3,System.String)": {
+      "hash": "B728E0E41A1CF7213F6C6CD2504061877BA12915AE315516929F2C3C962C3A4E",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Agent.MoverPullBackGuard::set_Installed(System.Int32)": {
+      "hash": "4E99CF61754284FAF7A9DA2B42D1EB96E53567C41A7DA76CEF5518E17D4D5929",
       "calls": null,
       "strings": [],
       "il": null
@@ -192810,11 +193034,9 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Crowd.YieldController::StartYield(BotTraversal.CoreV2.Crowd.YieldController/Participant,BotTraversal.CoreV2.Crowd.YieldController/Participant,BotTraversal.CoreV2.Crowd.YieldPolicy/Decision,BotTraversal.CoreV2.Crowd.YieldController/SpotOption,BotTraversal.CoreV2.Crowd.YieldController/Memory,System.Single,System.Boolean)": {
-      "hash": "6135465E87BE6B6930FA70265E6B04632DD600BCEA220F2C349176E92FA1732A",
+      "hash": "8DE2FD73F93BD6EF0DA719894AFFCA71A77C6B59D71EFB6689DC808C86098298",
       "calls": null,
-      "strings": [
-        "R165-165A00000002"
-      ],
+      "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Crowd.YieldController::Tick(System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E,EFT.Player,BotTraversal.CoreV2.Crowd.YieldMode,System.Single,System.Boolean)": {
@@ -192944,7 +193166,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "0296B7C196A8322394567B3C3B763918183581E9022B8B6A5C6A9BF68228E366",
+      "hash": "20CDE09CA1DB8F813BD78DF5E23DA23500F043048222D0461C7443A91D73B778",
       "calls": null,
       "strings": [],
       "il": null
@@ -193166,7 +193388,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.MotionTelemetry::Sample(BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Track,EFT.Player,System.Single)": {
-      "hash": "18B575AD1017A198D97EF985C0AB5C79AF5D8587C2A0878D22E8B9A91A2F570C",
+      "hash": "132A58C0997360AB48E8D2DCB933892C9FED1EADE8A44DD32FDC02D397F1EA09",
       "calls": null,
       "strings": [],
       "il": null
@@ -193178,7 +193400,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.MotionTelemetry::Tick(System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E,EFT.Player,System.Boolean)": {
-      "hash": "05E72A9FA835E2D0ACF0395A09044A2D0FF55D7D9C9050C9B56619439E65891B",
+      "hash": "4D9BD78F2FB0B1E97B32C9949582B067612778B708A1979300B1BC5CD757B4B2",
       "calls": null,
       "strings": [],
       "il": null
@@ -193292,7 +193514,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.PerfSampler::FlushGate(System.Single)": {
-      "hash": "0CA2D85F7F4982E8124ED08DBF4E57F37DB57161CF98DC611884E41828AA6129",
+      "hash": "6BEC72417E62E05AE890DC353AF4AEFE98066688F1F4E9FA7DCE884B2582118D",
       "calls": null,
       "strings": [],
       "il": null
@@ -193592,7 +193814,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Follow.PitTrailDriver::TickRun(BotTraversal.CoreV2.Follow.PitTrailDriver/Run,EFT.Player,System.Single)": {
-      "hash": "36EFDFD71DD5CC60389444C75D92022421B6F68A3D4A3B85F131CEB0743C215D",
+      "hash": "29F5FB58A026C2A1477411BC83DBF0AFE830B310F5D7FD1CF6E31349B1F4C7B5",
       "calls": null,
       "strings": [],
       "il": null
@@ -194083,6 +194305,21 @@
       "strings": [],
       "il": null
     },
+    "System.Void BotTraversal.CoreV2.Host.IMovementWriterSource::ReleaseMoverPause(BotMover)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Void BotTraversal.CoreV2.Host.IMovementWriterSource::SetTargetMoveSpeed(EFT.BotOwner,System.Single)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
+    "System.Void BotTraversal.CoreV2.Host.IMovementWriterSource::StopMover(EFT.BotOwner)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
     "System.Void BotTraversal.CoreV2.Host.JitWarmup::Prepare(System.Reflection.MethodBase[])": {
       "hash": "0F8E37A9AD7F2395F7E951E74E0E6C74E4B8F4271B85F2FC7217401B09A03EC2",
       "calls": null,
@@ -194109,6 +194346,36 @@
     },
     "System.Void BotTraversal.CoreV2.Host.LinkIdStore::Apply(System.String,System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E)": {
       "hash": "704B0366339F66050122371EED5875609D78F4563EA6B248A0AADCFE6F70EE07",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.MovementWriters::.cctor()": {
+      "hash": "AB3820479EB51102F6C411D2F4692654CCC40385990CD5A3B8F2E17F172FD4D2",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.MovementWriters::Register(BotTraversal.CoreV2.Host.IMovementWriterSource)": {
+      "hash": "32C2EFE1869BCD6994BF2A5776005F7528ED5EB4F074EB227D0277C9B0E63BFF",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.MovementWriters::ReleaseMoverPause(BotMover)": {
+      "hash": "6A9BE801B5917C5CA54CFCC93FB6294B3B71E3597DF6AB3477C7CB950A821DF1",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.MovementWriters::SetTargetMoveSpeed(EFT.BotOwner,System.Single)": {
+      "hash": "E44B69EAC19C3A88A051C6C82B18F2DD378AF0DDD9F57EE85A4E61D620B97EA9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.MovementWriters::StopMover(EFT.BotOwner)": {
+      "hash": "BEDF7D947D100CF3CFD174A551B403E27A2CAE6F1C8EBDFFA8FF72172B1E86F2",
       "calls": null,
       "strings": [],
       "il": null
@@ -194531,7 +194798,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "A8F57B4391999B68E7DEA1446299CABFFFB1DE4415E1674C1409748F7F9AEEFC",
+      "hash": "99635B9BB3370DB6A8D05D218EA12CCFCFD2B3D3791FB8EF380A75EC4B286909",
       "calls": null,
       "strings": [],
       "il": null
@@ -197990,6 +198257,17 @@
       "strings": [],
       "il": null
     },
+    "UnityEngine.Vector3 BotTraversal.Core.LegacyPullBackSource::CaptureBody(BotMover)": {
+      "hash": "402C6D7E729958FE3C9EA7B92C516A1C5942C7243C2B0DECB63058D3393013FC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "UnityEngine.Vector3 BotTraversal.CoreV2.Agent.IPullBackSource::CaptureBody(BotMover)": {
+      "hash": "15F5E77124AE1E03BF174EB1A2423170A7A513AEF1269DFDD1A11AA6656A7844",
+      "calls": [],
+      "strings": []
+    },
     "UnityEngine.Vector3 BotTraversal.CoreV2.Agent.JumpExecutor::get_Direction()": {
       "hash": "CD46E7A5CD50CA6D379B0B2E5AD41D76FBE3712421F9156E1DB1FD97104E82D8",
       "calls": null,
@@ -198004,6 +198282,12 @@
     },
     "UnityEngine.Vector3 BotTraversal.CoreV2.Agent.JumpExecutor::U(BotTraversal.CoreV2.Knowledge.V3)": {
       "hash": "D3A310DF8A0BEA5DDC9A1E6A2ED0FF024C4F93B1DC5A5A302ED88B3389A97525",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "UnityEngine.Vector3 BotTraversal.CoreV2.Agent.MoverPullBackGuard::Capture(BotMover)": {
+      "hash": "01EC3E37DB62566EE3FEDB8E0F7FF4D695C6F12AE8CAC68F9EECEB35589E0D48",
       "calls": null,
       "strings": [],
       "il": null
@@ -217442,6 +217726,7 @@
     "BotTraversal.CoreV2.Agent.HandoffGaitPolicy/Gait BotTraversal.CoreV2.Agent.HandoffGaitPolicy/Gait::Brake": "Public, Static, Literal, HasDefault|2",
     "BotTraversal.CoreV2.Agent.HandoffGaitPolicy/Gait BotTraversal.CoreV2.Agent.HandoffGaitPolicy/Gait::None": "Public, Static, Literal, HasDefault|0",
     "BotTraversal.CoreV2.Agent.HandoffGaitPolicy/Gait BotTraversal.CoreV2.Agent.HandoffGaitPolicy/Gait::Sprint": "Public, Static, Literal, HasDefault|1",
+    "BotTraversal.CoreV2.Agent.IPullBackSource BotTraversal.CoreV2.Agent.MoverPullBackGuard::source": "Private, Static|",
     "BotTraversal.CoreV2.Agent.JumpExecutor BotTraversal.CoreV2.Agent.TraversalAgent::jump": "Private, InitOnly|",
     "BotTraversal.CoreV2.Agent.JumpPhase BotTraversal.CoreV2.Agent.JumpExecutor::Phase": "Assembly|",
     "BotTraversal.CoreV2.Agent.JumpPhase BotTraversal.CoreV2.Agent.JumpPhase::Airborne": "Public, Static, Literal, HasDefault|3",
@@ -217633,6 +217918,15 @@
     "BotTraversal.CoreV2.Host.CoreV2Host/Phase BotTraversal.CoreV2.Host.CoreV2Host/Phase::Running": "Public, Static, Literal, HasDefault|4",
     "BotTraversal.CoreV2.Host.CoreV2Host/Phase BotTraversal.CoreV2.Host.CoreV2Host/Phase::Validating": "Public, Static, Literal, HasDefault|2",
     "BotTraversal.CoreV2.Host.GeneralBots/\u003C\u003Ec BotTraversal.CoreV2.Host.GeneralBots/\u003C\u003Ec::\u003C\u003E9": "Public, Static, InitOnly|",
+    "BotTraversal.CoreV2.Host.IMovementWriterSource BotTraversal.CoreV2.Host.MovementWriters::source": "Private, Static|",
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MoverWriter::Combat": "Public, Static, Literal, HasDefault|50",
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MoverWriter::Follow": "Public, Static, Literal, HasDefault|10",
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MoverWriter::Medical": "Public, Static, Literal, HasDefault|70",
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MoverWriter::PostTraversal": "Public, Static, Literal, HasDefault|30",
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MoverWriter::Recovery": "Public, Static, Literal, HasDefault|20",
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MoverWriter::Teleport": "Public, Static, Literal, HasDefault|60",
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MoverWriter::Traversal": "Public, Static, Literal, HasDefault|40",
+    "BotTraversal.CoreV2.Host.MoverWriter BotTraversal.CoreV2.Host.MoverWriter::Unknown": "Public, Static, Literal, HasDefault|0",
     "BotTraversal.CoreV2.Host.PitCommand BotTraversal.CoreV2.Host.PitCommand::CombatComeToBossCover": "Public, Static, Literal, HasDefault|11",
     "BotTraversal.CoreV2.Host.PitCommand BotTraversal.CoreV2.Host.PitCommand::CombatMoveToPointTactical": "Public, Static, Literal, HasDefault|12",
     "BotTraversal.CoreV2.Host.PitCommand BotTraversal.CoreV2.Host.PitCommand::ComeCloser": "Public, Static, Literal, HasDefault|3",
@@ -220361,6 +220655,7 @@
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver/PoseHold::Refusals": "Assembly|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionDriver/VaultInjection::EdgeId": "Public|",
     "System.Int32 BotTraversal.CoreV2.Agent.MotionLease::BotInstanceId": "Public|",
+    "System.Int32 BotTraversal.CoreV2.Agent.MoverPullBackGuard::\u003CInstalled\u003Ek__BackingField": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.NavRoute::index": "Private|",
     "System.Int32 BotTraversal.CoreV2.Agent.ObstacleProbe::LandingsFurther": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Agent.ObstacleProbe::LandingTries": "Private, Static, InitOnly|",
@@ -220766,6 +221061,7 @@
     "System.Int32 BotTraversal.CoreV2.Host.JitWarmup::Failed": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.JitWarmup::Prepared": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.JitWarmup::Types": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Host.MoverWriter::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.CoreV2.Host.NativeMoveLimitsReader::reads": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.NativeMoveLimitsReader::ScansAtRaidStart": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.NavMeshWatch::Checked": "Assembly, Static|",
@@ -221333,6 +221629,7 @@
     "System.Reflection.FieldInfo BotTraversal.Core.FollowerMovementWriterAuthorityPatch::BotMoverOwnerField": "Private, Static, InitOnly|",
     "System.Reflection.FieldInfo BotTraversal.CoreV2.Follow.MovingLeaderFollow::nextFollowUpdateAtField": "Private, Static|",
     "System.Reflection.FieldInfo BotTraversal.CoreV2.Host.CoreV2Host::PathCorners": "Private, Static, InitOnly|",
+    "System.Reflection.FieldInfo BotTraversal.CoreV2.Host.MovementWriters::OwnerField": "Private, Static, InitOnly|",
     "System.Reflection.FieldInfo BotTraversal.CoreV2.Routing.MoverAdapters/Hook::Dormant": "Assembly|",
     "System.Reflection.FieldInfo BotTraversal.CoreV2.Routing.OrbitRoutes/RouteAccess::Corner": "Assembly|",
     "System.Reflection.FieldInfo BotTraversal.CoreV2.Routing.OrbitRoutes/RouteAccess::Move": "Assembly|",
@@ -221361,6 +221658,7 @@
     "System.Reflection.MethodInfo closure[InstallOriginalPITCommandReader|lookup:System.Reflection.MethodInfo,peek:System.Reflection.MethodInfo]::peek": "Public|",
     "System.Reflection.MethodInfo closure[ResolverFor|get:System.Reflection.MethodInfo]::get": "Public|",
     "System.Reflection.PropertyInfo BotTraversal.Core.FollowerMovementWriterAuthorityPatch::BotMoverOwnerProperty": "Private, Static, InitOnly|",
+    "System.Reflection.PropertyInfo BotTraversal.CoreV2.Host.MovementWriters::OwnerProperty": "Private, Static, InitOnly|",
     "System.Reflection.PropertyInfo BotTraversal.CoreV2.TestTools.OrbitBridge::instanceProperty": "Private, Static|",
     "System.Single BotTraversal.Api.ExternalMovers/BotState::PlannedAt": "Assembly|",
     "System.Single BotTraversal.Api.ExternalMovers/GuardEntry::Since": "Assembly|",
@@ -221435,10 +221733,6 @@
     "System.Single BotTraversal.Core.FollowerSafeTeleport::CapsuleBottom": "Private, Static, Literal, HasDefault|0.38",
     "System.Single BotTraversal.Core.FollowerSafeTeleport::CapsuleRadius": "Private, Static, Literal, HasDefault|0.3",
     "System.Single BotTraversal.Core.FollowerSafeTeleport::CapsuleTop": "Private, Static, Literal, HasDefault|1.55",
-    "System.Single BotTraversal.Core.FollowerTraversalTestBotMoverBodyRelinkPatch::nextFailureLogAt": "Private, Static|",
-    "System.Single BotTraversal.Core.FollowerTraversalTestBotMoverPatch::nextFailureLogAt": "Private, Static|",
-    "System.Single BotTraversal.Core.FollowerTraversalTestBotMoverRelinkPatch::nextFailureLogAt": "Private, Static|",
-    "System.Single BotTraversal.Core.FollowerTraversalTestMotionRelinkPatch::nextFailureLogAt": "Private, Static|",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::AssistedAlreadyCrossedExitTolerance": "Private, Static, Literal, HasDefault|0.35",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::AssistedAlreadyCrossedPlaneSlack": "Private, Static, Literal, HasDefault|0.2",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime::AssistedAnimationLeadGraceSeconds": "Private, Static, Literal, HasDefault|0.08",
@@ -222576,7 +222870,6 @@
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime/WalkThroughEpisodeBuilder::LastUpdatedAt": "Public|",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime/WalkThroughEpisodeBuilder::RequiredPose": "Public|",
     "System.Single BotTraversal.Core.FollowerTraversalTestRuntime/WalkThroughEpisodeBuilder::StartedAt": "Public|",
-    "System.Single BotTraversal.Core.FollowerTraversalTestSetPlayerToNavMeshPatch::nextFailureLogAt": "Private, Static|",
     "System.Single BotTraversal.Core.FollowerWalkThroughArrivalPolicy/Plan::ReachDistance": "Assembly, InitOnly|",
     "System.Single BotTraversal.Core.FollowerWalkThroughTerminalPolicy/Plan::ForwardDistance": "Assembly, InitOnly|",
     "System.Single BotTraversal.CoreV2.Agent.AgentHost::DroveGraceSeconds": "Assembly, Static, Literal, HasDefault|2",
@@ -222839,6 +223132,7 @@
     "System.Single BotTraversal.CoreV2.Agent.MotionDriver/VaultInjection::ForwardVelocity": "Public|",
     "System.Single BotTraversal.CoreV2.Agent.MotionDriver/VaultInjection::Height": "Public|",
     "System.Single BotTraversal.CoreV2.Agent.MotionDriver/VaultInjection::Length": "Public|",
+    "System.Single BotTraversal.CoreV2.Agent.MoverPullBackGuard::nextFailureLogAt": "Private, Static|",
     "System.Single BotTraversal.CoreV2.Agent.NavRoute::\u003CLength\u003Ek__BackingField": "Private|",
     "System.Single BotTraversal.CoreV2.Agent.NavRoute::CornerReachedMetres": "Assembly, Static, Literal, HasDefault|0.35",
     "System.Single BotTraversal.CoreV2.Agent.NavRoute::DetourFactor": "Assembly, Static, Literal, HasDefault|1.5",
@@ -224233,9 +224527,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Participant::Why": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC178.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC179.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC178-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC179-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",

@@ -7,6 +7,7 @@ using UnityEngine.AI;
 using BotTraversal.Core;
 using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
+using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Crowd
 {
@@ -767,9 +768,9 @@ namespace BotTraversal.CoreV2.Crowd
             };
             // RC165e: a follower that was walking its own (PIT) path stops it first so the two do not fight.
             if (self.Body.Priority == YieldPriority.Moving && self.Bot.Mover != null && self.Bot.Mover.HasPathAndNoComplete &&
-                FollowerMovementWriterAuthority.TryEnterFollowPhysicalMotion(self.Bot, "collisionYieldStop", out var stopScope, out _))
+                MovementWriters.TryEnterFollow(self.Bot, "collisionYieldStop", out var stopScope, out _))   // RC179 (item 4)
             {
-                using (stopScope) self.Bot.Mover.BotMoverStop("R165-165A00000002", self.Bot);
+                using (stopScope) MovementWriters.StopMover(self.Bot);
                 active.StoppedMover = true;
             }
             Yielding[self.Bot.ProfileId] = active;
@@ -1043,20 +1044,20 @@ namespace BotTraversal.CoreV2.Crowd
                 {
                     return "noProgress";
                 }
-                if (!FollowerMovementWriterAuthority.TryEnterFollowPhysicalMotion(bot, "collisionYield", out var scope, out string block))
+                if (!MovementWriters.TryEnterFollow(bot, "collisionYield", out var scope, out string block))   // RC179 (item 4)
                     return "scopeRejected:" + block;
                 using (scope)
                 {
                     if (bot.Mover != null && bot.Mover.DestMoveSpeed < YieldMoveSpeed)
                     {
-                        bot.BotOwnerSetTargetMoveSpeed("R165-165A00000001", bot, YieldMoveSpeed);
+                        MovementWriters.SetTargetMoveSpeed(bot, YieldMoveSpeed);
                         a.SpeedRaised = true;
                     }
                     Vector3 dir = to.normalized;
                     Vector3 local = Quaternion.Euler(0f, 0f, player.Rotation.x) * new Vector3(dir.x, dir.z, 0f);
                     Vector2 input = new Vector2(local.x, local.y);
                     if (input.sqrMagnitude < 1e-4f) return "degenerateInput";
-                    if (!FollowerMovementWriterAuthority.TryCommitNativePlayerMove(bot, player, blocked ? Vector2.zero : input.normalized))
+                    if (!MovementWriters.TryCommitMove(bot, player, blocked ? Vector2.zero : input.normalized))
                         return "commitRejected";
                     if (blocked) a.WaitFrames++;
                 }

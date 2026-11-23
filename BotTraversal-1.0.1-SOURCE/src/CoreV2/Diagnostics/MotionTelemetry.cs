@@ -383,7 +383,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                         if (!Tracks.TryGetValue(bot.ProfileId, out Track track))
                         {
                             track = new Track { ProfileId = bot.ProfileId, Bot = bot, OwnerSince = now, NextZeroSummaryAt = now + ZeroSummaryInterval };
-                            long gen = FollowerMovementWriterAuthority.PeekExactGeneration(bot, out var owner);
+                            long gen = MovementWriters.PeekGeneration(bot, out var owner);   // RC179 (item 4)
                             track.Owner = owner.ToString();
                             track.Generation = gen;
                             Tracks[bot.ProfileId] = track;
@@ -517,7 +517,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             track.MoverPause = mover != null && mover.Pause;
             if (mover != null) track.MoverDestination = mover.RealDestPoint;
 
-            long generation = FollowerMovementWriterAuthority.PeekExactGeneration(bot, out var ownerDomain);
+            long generation = MovementWriters.PeekGeneration(bot, out var ownerDomain);   // RC179 (item 4)
             string owner = ownerDomain.ToString();
             if (!string.Equals(owner, track.Owner, StringComparison.Ordinal) || generation != track.Generation)
             {

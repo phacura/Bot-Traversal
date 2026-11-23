@@ -103,7 +103,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         private static bool MoverPrefix(BotMover __instance)
         {
-            BotOwner bot = Core.FollowerMovementWriterAuthorityPatch.ResolveBotOwner(__instance);
+            BotOwner bot = global::BotTraversal.CoreV2.Host.MovementWriters.ResolveBotOwner(__instance);   // RC179 (item 4)
             if (!Refuses(bot)) return true;
             Refused++;
             return false;

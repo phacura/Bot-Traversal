@@ -58,7 +58,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC178-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC179-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -104,12 +104,11 @@ namespace BotTraversal
             // Patches belong to this assembly; PIT must not also apply them.
             try
             {
-                new FollowerTraversalTestBotMoverPatch().Enable();
-                new FollowerTraversalTestBotMoverRelinkPatch().Enable();
-                new FollowerTraversalTestMotionRelinkPatch().Enable();
-                new FollowerTraversalTestSetPlayerToNavMeshPatch().Enable();
-                new FollowerTraversalTestBotMoverBodyRelinkPatch().Enable();
+                // RC179 (retirement items 4 and 5): Core v2 owns the five anti-pull-back BotMover patches and the writer door;
+                // the legacy core registers its own answers into them (the same order as the former FollowerTraversalTest*Patch)
+                global::BotTraversal.CoreV2.Agent.MoverPullBackGuard.Install(new HarmonyLib.Harmony("bottraversal.pullback"), new LegacyPullBackSource());
                 FollowerMovementWriterAuthorityPatch.Apply(new HarmonyLib.Harmony("bottraversal.authority"));
+                global::BotTraversal.CoreV2.Host.MovementWriters.Register(new LegacyMovementWriterSource());
                 FollowerFriendlyAvoidancePatch.Apply(new HarmonyLib.Harmony("bottraversal.friendlyAvoidance"));
                 // RC164: observation-only CalculatePath prefix (counts calls; rewrites nothing outside the probe).
                 global::BotTraversal.CoreV2.Topology.NavQueryObserver.Install(new HarmonyLib.Harmony("bottraversal.navquery"));

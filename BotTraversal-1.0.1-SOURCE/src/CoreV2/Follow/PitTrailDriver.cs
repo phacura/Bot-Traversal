@@ -199,6 +199,7 @@ namespace BotTraversal.CoreV2.Follow
             string combat = PitFollowerPolicy.CombatReason(st);
             r.OwnLinks = PitFollowerPolicy.OwnPathLinks(st);   // RC172b2
             if (r.OwnLinks) r.OwnLinksUntil = now + OwnLinksGraceSeconds;
+            else if (!PitFollowerPolicy.KeepsOwnLinkGrace(hold, r.OwnLinks)) r.OwnLinksUntil = 0f;   // RC179
             if (combat != r.Combat)
             {
                 // RC172b2: a fight is not a hold; it is logged (the trail and the crossings go on)
@@ -239,8 +240,9 @@ namespace BotTraversal.CoreV2.Follow
             {
                 // no new BT route; a corridor in progress is finished by the agent (FinishOnly), the rest is PIT's.
                 // RC172b2: only a trail step is ended - a crossing on the bot's own route (a PIT command's walk) goes on.
+                // RC179: a hold that lets no own moves cross links (healing) ends the agent's other work too (a committed crossing finishes).
                 if (r.Hold != null) { RoutesEndedByHold++; Release(r, "hold:" + hold, now); }
-                if (busy && AgentHost.OnTrailStep(bot)) AgentHost.EndFor(bot, "pitHold:" + hold);
+                if (busy && PitFollowerPolicy.HoldEndsAgentWork(hold, r.OwnLinks, AgentHost.OnTrailStep(bot))) AgentHost.EndFor(bot, "pitHold:" + hold);
                 r.Pending = null; r.PendingTries = 0;
                 return;
             }

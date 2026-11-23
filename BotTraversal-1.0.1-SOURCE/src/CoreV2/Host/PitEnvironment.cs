@@ -129,8 +129,8 @@ namespace BotTraversal.CoreV2.Host
 
     /// <summary>
     /// RC178 (item 6): one registered PIT follower: its teleport grace and its PIT command (the legacy name
-    /// BotFollowerPlayer is an alias). The grace's one BotMover pause release still goes through the legacy writer
-    /// authority's reviewed site; that authority is retirement item 4 (RC179), and only this line changes then.
+    /// BotFollowerPlayer is an alias). RC179 (item 4): the grace's BotMover pause release goes through Core v2's
+    /// MovementWriters (the legacy authority's reviewed site while the legacy core runs).
     /// </summary>
     internal sealed class PitFollowerRecord
     {
@@ -146,7 +146,7 @@ namespace BotTraversal.CoreV2.Host
                 if (stabilizationUntil > 0 && Time.time >= stabilizationUntil)
                 {
                     stabilizationUntil = 0;
-                    if (pausedByUs && bot?.Mover != null) { Core.FollowerControlBackend.SetBotMoverPause(bot.Mover, "R1-5C974F062F72", null, false); pausedByUs = false; }
+                    if (pausedByUs && bot?.Mover != null) { MovementWriters.ReleaseMoverPause(bot.Mover); pausedByUs = false; }
                 }
                 return stabilizationUntil > Time.time;
             }

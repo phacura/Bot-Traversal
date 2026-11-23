@@ -1,4 +1,4 @@
-# 舊核心退役計畫（RC176；RC177、RC178 完成第一、二步）
+# 舊核心退役計畫（RC176；RC177、RC178、RC179 完成第一～三步）
 
 這份文件是路線圖 RC176 的第二項：「列出舊核心中仍被 v2 使用的部分，規劃搬移」。RC176 已經讓 PIT 隊友預設改用 Core v2；舊核心還在，隨時可以切回。
 
@@ -44,7 +44,7 @@
 |---|---|---|
 | RC177（已完成） | 1、2、8、9、11：輸出、隊友名單、純規則、資料型別。複製到 `CoreV2`，Core v2 改用自己的那一份；舊核心在退役前繼續用它自己的。 | 完整 QA；實機一局的 log 跟之前一樣能被分析器讀 |
 | RC178（已完成） | 3、6、7、10：傳送、PIT 環境、Fika 同步、更新順序。改成 Core v2 的 host，舊核心改呼叫 Core v2 的那一份。 | 實機：F4 集合、治療中、PIT 指令、Fika 兩人同局各一局 |
-| RC179 | 4、5：移動寫入權限與防拉回 patch。這兩項兩個核心都要用，搬到 Core v2 後，舊核心反過來依賴 Core v2。 | 實機：每種動作（Walk、Drop、Vault、Climb、Jump、蹲姿）各跨過一次以上，`Movement writer rejected` 不增加 |
+| RC179（已完成） | 4、5：移動寫入權限與防拉回 patch。這兩項兩個核心都要用，搬到 Core v2 後，舊核心反過來依賴 Core v2。 | 實機：每種動作（Walk、Drop、Vault、Climb、Jump、蹲姿）各跨過一次以上，`Movement writer rejected` 不增加 |
 | RC180 | 12：玩家示範的學習由 Core v2 自己記錄，寫同樣的 `nativeproven.json` 格式（`Data/Learning` 仍然只讀，新的寫在 `Data/CoreV2`），匯入時兩邊都讀。 | 實機：新示範一條 Vault 與一條 WalkThrough，下一局 Core v2 會發佈 |
 
 ## 3.1 RC177 做了什麼（2026-11-22）
@@ -107,9 +107,50 @@
   大部分是「`v2 ? Core v2 自己的 : 問舊核心`」這種只在舊核心管隊友時才用的分支，移除舊核心時一起刪。RC179 會先逐一核對，哪些連 Core v2 自己的隊友也會用到，那些要先有 Core v2 的版本。
 - **之後**：RC180 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC183）。
 
+## 3.4 RC179 做了什麼（2026-11-23）
+
+這一步跟 RC178 一樣是「Core v2 擁有，舊核心登記進來」，但方向更徹底：Core v2 定義介面，舊核心寫一個實作登記進去。Core v2 的程式裡不再出現舊的寫入權限、控制後端、控制點編號或防拉回規則的名稱。行為不變。
+
+- **第 4 項 移動寫入權限**：`CoreV2/Host/MovementWriters.cs`。
+  - `MovementWriters` 是 Core v2 唯一的一道門：讓路時的跟隨寫入（`TryEnterFollow`）、慣性延續的綁定寫入（`TryEnterBound`）、`Player.Move`（`TryCommitMove`）、目前的寫入者與世代（`PeekGeneration`）、停下 BotMover、設定移動速度、傳送緩衝期結束時解除 BotMover 暫停、PIT Follow 路徑的計數、由 BotMover 找到 Bot（照欄位與屬性名稱找，跟原本一樣）。
+  - `MoverWriter`：8 種寫入者，數字跟舊的 `WriterDomain` 一樣，所以 log 讀起來不變。
+  - `MovementWriterPolicy`（純規則）：慣性延續只在跟隨這一側寫（傳送、治療、戰鬥、不明時都不寫），原本寫在 `LocomotionCarry` 裡的條件，32 種組合答案相同。
+  - 舊核心：`Core/LegacyMovementWriterSource.cs` 實作 Core v2 的介面，每個方法就是 Core v2 原本自己呼叫的那一行（同樣的世代、範圍與已審核的控制點 `R165-165A00000001`、`R165-165A00000002`、`R1-5C974F062F72`，每個仍只用一次）。plugin 在舊的寫入權限裝好之後把它登記進去。
+  - 舊的寫入權限本體（`FollowerMovementWriterAuthority`，約 1150 行，與它的 patch）只服務舊核心自己的隊友，留在舊核心，移除時一起刪。到時 `MovementWriters` 沒有登記者，Core v2 就直接寫（跟 Core v2 自己的 agent 現在一樣）。
+- **第 5 項 防拉回 patch**：`CoreV2/Agent/MoverPullBackGuard.cs`。
+  - 五個 BotMover 的寫入點（每幀更新、定期重新貼回 NavMesh、移動回呼裡的貼回、NavMesh 投影、連結修正時直接寫身體）改由 Core v2 patch。目標照名稱找；找不到的那一個記一行警告、不攔，不看版本。
+  - 規則（`MoverPullBackPolicy.Runs`）：Core v2 的 agent 擁有這個 mover 時不讓 BotMover 寫；否則才問舊核心（它自己的探針、交接期與傳送緩衝期）。舊核心的判斷會寫診斷事件，所以 Core v2 擁有時根本不問它，跟原本的順序一樣。
+  - 出錯時照常放行，錯誤訊息與 10 秒一次的節流都跟原本一字不差；兩個連結寫入點回 `complete`；身體寫入的診斷與測試 Bot 的 NavMesh 連結計數都保留。
+  - 舊核心：`Core/LegacyPullBackSource.cs` 把七個判斷與診斷轉給舊的 runtime；舊的五個 `FollowerTraversalTest*Patch` 類別刪除。F12 測試工具讀的 `ShouldSkipManualFixedUpdate` 改經過 `MoverPullBackGuard`。
+- **第 13 項 盤點**（Core v2 程式裡還直接問舊核心 runtime 或 PIT 相容層的地方，RC179 時共 39 處）：
+
+| 群組 | 呼叫 | Core v2 自己的隊友會用到嗎 | 處理 |
+|---|---|---|---|
+| A 讓路 | `YieldEligibility`（3）、`YieldPriorityOf`、`YieldLatchIgnored`、`IsInsideTraversalLane`（2） | **會**。每個隊友讓路前都問；裡面一半是 Core v2 的判斷（路線、PIT 指令、治療、戰鬥），一半是舊核心的探針、任務與恢復 | RC181：Core v2 自己的版本（純規則，只留 Core v2 會用到的條件） |
+| B 玩家足跡與學習把關 | `LeaderTrailNewestSequence`（3）、`SnapshotLeaderTrail`、`SnapshotLeaderEpisodes`、`LeaderEpisodeHeld`、`LeaderEpisodeRecord`、`ClearLearningAuditHolds`、`SnapshotLearningAuditRecords`、`SetAsideLearnedWalkThroughs`、`HoldLearnedDropDowns` | **會**。Core v2 的跟隨就是沿這條足跡走 | RC180，跟第 12 項一起 |
+| C PIT 相容層 | `LegacyPITCompatibility.Attached`／`SupportsOriginalFollowBridge`／`ContractStatus`／`StandaloneVersion`／`IsOriginalManualRegroupInProgress`、`LegacyOriginalPITFollowBridge.IsOriginalPITFollowCall` | **會**。判斷 PIT 有沒有掛上、F4 集合是否正在進行、是不是 PIT 自己的跟隨路徑 | RC181：照成員名稱找，不看版本（跟 PIT 指令的讀法一樣） |
+| D 輸出 session | `WriteDiagnosticsV2Event`、`DiagnosticsV2WriterActive`、`DiagnosticsV2LocationId`、`DiagnosticsV2RaidGeneration` | **會** | 移除舊核心時（見 3.2，一局一個檔） |
+| E 只給舊核心的隊友 | `TryGetLivenessMissionTarget`、`LivenessExemption`、`LivenessKick`、`LivenessTeleport`、`LivenessDescribe`、`IsCapabilityOrdinaryFollowEligible`、`IsCapabilityTraversalWorkAhead`（都是 `v2 ? Core v2 的 : 舊核心的`）、`LegacyTraversalOccupies`（只在混合模式）、`CoreV2FollowerHasLegacyWork`（2，切換時舊核心手上還有事）、`FollowerCrouchPose`（舊核心隊友的蹲姿保持）、`HasActiveTraversalProbe`（2）、`ReadDiagnosticsV2Probe`／`ReadDiagnosticsV2Mission`（3）與它們的兩個型別 | **不會**。Core v2 的隊友走另一個分支，或答案永遠是空的 | 移除舊核心時連同分支一起刪 |
+
+- **QA 第 90 節**：
+  - Core v2 的程式不能再出現舊的寫入權限、它的 patch、控制後端、`WriterDomain`、控制點編號或舊的防拉回規則。
+  - 8 種寫入者的數字跟舊的相同；慣性延續的規則 32 種組合跟原本的條件相同。
+  - 舊核心的兩個實作逐一轉給原本的呼叫；三個控制點各只用一次；plugin 裝 patch 與登記的順序。
+  - 五個目標、找不到時不攔、出錯時的五句訊息、兩個 `complete`、診斷與測試計數都保留；`FollowerTraversalTest*Patch` 已刪除。
+  - 這份盤點在文件裡；新程式沒有地圖名稱；`FollowerTraversalTestRuntime.cs` 沒有新增東西。
+
+## 3.5 目前進度（RC179 完成時）
+
+- **第 2 節的 12 項**：完成 10 項（1～9、11；第 10 項能搬的都搬了）。
+- **還剩**：
+  - **RC180**：第 12 項玩家示範的學習，加上第 13 項 B 群（足跡與學習把關）。難度最高，沒有它就學不到新的路。
+  - **RC181**：第 13 項 A 群（讓路）與 C 群（PIT 相容層）改成 Core v2 自己的版本。
+  - 第 13 項 D、E 群與第 10 項剩下的部分（session、黑盒快照、舊核心的生命週期）：在移除舊核心的那個 RC 一起處理。
+- **之後**：RC181 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC184，比 RC178 時估的 RC183 晚一個，因為第 13 項 A、C 群要先有 Core v2 的版本）。
+
 ## 4. 移除舊核心
 
-- **條件**：RC180 完成後，再連續 2 個 RC 都沒有「需要切回舊核心」的回報。
+- **條件**：RC181 完成後（RC179 盤點後改；原本是 RC180），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。
 - **做法**：移除本身是獨立的 RC。
   - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
   - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。

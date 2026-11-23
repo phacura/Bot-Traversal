@@ -71,6 +71,22 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool EndsRoute(string holdReason) => holdReason != null;
 
         /// <summary>
+        /// RC179 (raid 20261123-113711: healing began while the agent watched a link of BT's chase; the agent kept it, the
+        /// hand-back waited for it and the healing bot walked BT's old destination over two links): which agent work a hold
+        /// ends. A crossing whose body is committed is finished in every case (the agent's FinishOnly). Under a PIT command the
+        /// bot's own walk may cross links (<see cref="OwnPathLinks"/>): only BT's trail step ends. Any other hold (healing,
+        /// death, an API suppress) ends all agent work: the link watched or waited at lay on a route BT no longer gives.
+        /// </summary>
+        internal static bool HoldEndsAgentWork(string holdReason, bool ownPathLinks, bool onTrailStep)
+            => holdReason != null && (onTrailStep || !ownPathLinks);
+
+        /// <summary>
+        /// RC179: the own-path grace (BotMover may re-set a fight's path just after it) is kept only while the bot's own moves
+        /// may cross links: a hold that does not let them (healing) ends it at once.
+        /// </summary>
+        internal static bool KeepsOwnLinkGrace(string holdReason, bool ownPathLinks) => holdReason == null || ownPathLinks;
+
+        /// <summary>
         /// RC173k: a TraversalApi.Suppress handle holds a Core v2 follower as "api:reason" - except while the agent holds the
         /// body (the crossing under way is finished first; the hold applies right after it).
         /// </summary>

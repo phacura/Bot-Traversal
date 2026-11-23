@@ -116,20 +116,18 @@ namespace BotTraversal.CoreV2.Follow
                 if (bot.Mover != null && bot.Mover.IsMoving) return "moverResumed";
                 if (!player.MovementContext.IsGrounded) return "airborne";
                 if (Runtime.HasActiveTraversalProbe(bot)) return "probeStarted";
-                long generation = FollowerMovementWriterAuthority.PeekExactGeneration(bot, out var owner);
-                if (owner == FollowerMovementWriterAuthority.WriterDomain.Teleport ||
-                    owner == FollowerMovementWriterAuthority.WriterDomain.Medical ||
-                    owner == FollowerMovementWriterAuthority.WriterDomain.Combat ||
-                    owner == FollowerMovementWriterAuthority.WriterDomain.Unknown || generation <= 0)
+                // RC179 (item 4): the writer door and the rule are Core v2's (MovementWriters, MovementWriterPolicy.CarryMayWrite)
+                long generation = MovementWriters.PeekGeneration(bot, out var owner);
+                if (!MovementWriterPolicy.CarryMayWrite(owner, generation))
                     return "exclusiveOwner";
-                if (!FollowerMovementWriterAuthority.TryEnterBoundPhysicalMotion(bot, owner, generation, out var scope, out _))
+                if (!MovementWriters.TryEnterBound(bot, owner, generation, out var scope, out _))
                     return "scopeRejected";
                 using (scope)
                 {
                     writing = true;
                     try
                     {
-                        FollowerMovementWriterAuthority.TryCommitNativePlayerMove(bot, player, carry.Input);
+                        MovementWriters.TryCommitMove(bot, player, carry.Input);
                     }
                     finally
                     {

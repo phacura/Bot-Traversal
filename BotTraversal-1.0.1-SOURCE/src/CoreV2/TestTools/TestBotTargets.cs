@@ -501,7 +501,7 @@ namespace BotTraversal.CoreV2.TestTools
                 BotMover m = b.Mover;
                 moving = m?.IsMoving;
                 owns = global::BotTraversal.CoreV2.Agent.AgentHost.OwnsMover(m);
-                legacySkip = Core.FollowerTraversalTestRuntime.ShouldSkipManualFixedUpdate(m);
+                legacySkip = global::BotTraversal.CoreV2.Agent.MoverPullBackGuard.ShouldSkipManualFixedUpdate(m);   // RC179 (item 5)
             }
             catch { }
             try

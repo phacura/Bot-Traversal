@@ -82,6 +82,7 @@
 | RC176a | 實機修正（2026-11-22 已實作，raid 20261122-213046 bigmap：切換條件沒過，0 條 link 發佈）：私有 link 的 agent type 改從實際載入的 NavMesh 找（另一個 mod 開局換掉了地圖的 NavMesh，agent type 0 的 link 接不上；`LinkAgentTypePolicy`），依序試到自我檢查有走 link 為止；「來回」要第二筆方向相反（`TrailPolicy.PointsBack`），同一次短穿越被記兩次不再被當成白走；玩家走在 NavMesh 上但一般 NavMesh 繞遠路時記下第一個接不起來的位置（`v2.trail.onMeshDetour`，只記錄） | bigmap 一局 link 發佈數大於 0、切換條件 met；火車雙木板的斷點資料 | Opus 5.5／high |
 | RC177 | 已實作（2026-11-22；raid 20261122-224327 bigmap：101 條 link 全部發佈，卡住 0、傳送 0、跨越 126 次自然失敗 0；沒達標：靜止 4.8 %、排隊 p90 3.66 s）：舊核心退役第一步，Core v2 改用自己的輸出（`V2Log`）、隊友名單（`PitFollowers`）、入口牆判斷（`WalkPolicy.WallBlocks`）、總開關與 PIT 步態；舊核心保留自己的一份，QA 比對兩份相同。撤回只為 FumsCustoms 做的 link agent type（使用者已移除該 mod）。分析器把玩家自己傳送的樣本另外列出。行為不變。 | 完整 QA；實機一局的 log 照樣能分析 | Opus 5.5／high |
 | RC178 | 已實作（2026-11-23；raid 20261123-102406 bigmap，RC177：113 次跨越自然失敗 0、卡住 0、自動傳送 0，101 條 link 全部發佈；沒達標：靜止 4.0 %、排隊 p90 3.62 s）：舊核心退役第二步，傳送位置（`SafeSpots`／`SafeSpotPolicy`）、PIT 環境與隊友紀錄（`PitEnvironment`、`PitFollowerRecord`、`PitCommand`、`PitMedical`）、Fika Vault 橋接的檔案（公開介面不變）、每幀的隊友掃描與逐 Bot 分派（`BotUpdateHub`）改由 Core v2 擁有，舊核心的舊名稱改成轉接。JSONL session、黑盒快照、舊核心生命週期留到移除舊核心；足跡序號屬於 RC180、測試工具讀的防拉回判斷屬於 RC179。預設維持 `All`（使用者 2026-11-23 決定）。行為不變。 | 實機：F4 集合、治療中、PIT 指令各一次；有 Fika 時兩人同局一局 | Opus 5.5／high |
+| RC179 | 已實作（2026-11-23；raid 20261123-113711 bigmap，RC178：94 次跨越全部成功、卡住 0、自動傳送 0，100 條 link 全部發佈；排隊 p90 2.59 s 達標；沒達標：靜止 Leon 4.3 %）：治療、API 暫停這類不讓 Bot 自己的路走 link 的暫停，結束 agent 手上所有沒在進行中的工作與 5 秒寬限（`PitFollowerPolicy.HoldEndsAgentWork`／`KeepsOwnLinkGrace`；PIT 指令照舊只結束足跡那一步）。舊核心退役第三步：移動寫入權限（`MovementWriters`／`MovementWriterPolicy`）與五個防拉回 patch（`MoverPullBackGuard`）改由 Core v2 擁有，舊核心寫實作登記進來；第 13 項盤點（39 處，A 讓路與 C PIT 相容層 RC181、B 足跡 RC180、D session 與 E 舊核心分支到移除）。Knight 掉出地圖是 PIT 生成登記逾時，不是 BT。 | 實機：治療時不再走 link；每種動作各跨一次，不被拉回 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -749,6 +750,19 @@
 | 進度 | 12 項完成 8 項；剩 RC179（第 4、5 項）、RC180（第 12 項），新增第 13 項（混合模式下詢問舊核心的約 20 處，RC179 先盤點）。之後連續 2 個 RC 沒有切回的回報，再做移除舊核心。 |
 
 ---
+
+## RC179：治療中不再被 BT 帶過 link；舊核心退役第三步（移動寫入權限、防拉回 patch）
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC178 的 bigmap 實機（raid 20261123-113711，5.8 分鐘，3 個 PIT 隊友用 Core v2）：94 次跨越全部成功，卡住 0、自動傳送 0，100 條 link 全部發佈，排隊 p90 2.59 s 達標。使用者回報兩件事：一隻 Bot 好像掉出地圖外、PIT 下指令與補血時看起來還在執行 BT。 |
+| 掉出地圖 | Knight：PIT 開局前的 `Setup failed for Knight: System.TimeoutException: Follower registration timed out`，沒有成為隊友，BT 沒看到它。不是 BT 的問題。 |
+| PIT 指令 | 正在跨越的做完才交還（故意）；排隊的被放掉後，PIT 指令讓它走的路經過同一條 link 又跨一次，這是 RC172b2 的設計（指令走到點時不卡在障礙物前）。不改。 |
+| 補血（修正） | Chris 治療時 agent 正看著 BT chase 路線上的 link（Tracking），暫停只結束足跡那一步，交還又等 agent 空下來，所以它邊治療邊走過 #195、排隊 #89。通用規則 `PitFollowerPolicy.HoldEndsAgentWork`：PIT 指令只結束足跡那一步；其他暫停（治療、API 暫停、死亡）結束所有沒在進行中的工作，已在跨越中的照樣做完。`KeepsOwnLinkGrace`：治療一開始就結束自己路線走 link 的 5 秒寬限。 |
+| 搬移 | 第 4 項：`MovementWriters`（Core v2 唯一的寫入門）、`MoverWriter`（數字同舊的 `WriterDomain`）、`MovementWriterPolicy.CarryMayWrite`；舊核心的 `LegacyMovementWriterSource` 登記進來，三個已審核控制點各用一次。第 5 項：`MoverPullBackGuard` 的五個 BotMover patch（照名稱找，找不到不攔），`MoverPullBackPolicy.Runs`；舊核心的 `LegacyPullBackSource` 登記進來，`FollowerTraversalTest*Patch` 刪除。 |
+| 盤點 | 第 13 項 39 處：A 讓路與 C PIT 相容層 Core v2 的隊友也要用（RC181）；B 足跡與學習把關跟第 12 項一起（RC180）；D 輸出 session 與 E 只給舊核心隊友的分支到移除舊核心。 |
+| 驗證 | QA 第 90 節：治療規則與這局的重播；Core v2 不再提到舊的寫入權限、控制點與防拉回規則；寫入者數字、慣性規則 32 種組合與原本相同；兩個實作逐一轉給原本的呼叫；五個目標與錯誤訊息不變。 |
+| 進度 | 12 項完成 10 項；剩 RC180（第 12 項 + 13B）、RC181（13A、13C）。RC181 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC184）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
