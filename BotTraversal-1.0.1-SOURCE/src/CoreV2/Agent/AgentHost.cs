@@ -749,6 +749,7 @@ namespace BotTraversal.CoreV2.Agent
                 },
                 rc173y = new { waitsBehindHolder = WaitsBehindHolder, teammateChaseHolds = global::BotTraversal.CoreV2.Follow.TrailHost.TeammateChaseHolds },   // RC173y rules 1 / 2
                 rc173x = new { approachStraightProgress = ApproachStraightProgress, groupOverlapMoves = YieldController.GroupOverlapMoves },   // RC173x rules 1 / 2
+                rc184 = new { yieldOwn = YieldReadiness.OwnAnswered, yieldLegacyAsked = YieldReadiness.LegacyAsked, pitContract = global::BotTraversal.CoreV2.Host.PitContract.Status, pitF4 = global::BotTraversal.CoreV2.Host.PitContract.ManualRegroups },   // item 13 A / C
                 rc173w = new { ownAiReleases = OwnAiReleases, ownAiAssignRefused = OwnAiAssignRefused, crowdRefusals = YieldController.CoreV2CrowdRefusals, restThroughPlayer = YieldController.RestThroughPlayerRefusals, typeLookup = global::BotTraversal.CoreV2.Host.TypeLookup.Summary() },   // RC173w rules 1 / 2
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,

@@ -1,4 +1,4 @@
-# PIT Fireteam 相容契約（RC171b 起）
+# PIT Fireteam 相容契約（RC171b 起；RC184 起由 Core v2 的 `PitContract` 讀取）
 
 ## 為什麼改
 
@@ -20,8 +20,8 @@ RC171b 改成 **看契約，不看版本**：PIT 更新後只要 BT 讀取的成
 
 | 層 | 規則 | 不符合時 |
 |---|---|---|
-| 身分 | 外掛 GUID `xyz.pit.fireteam`；版本是三段純數字且 ≥ 0.9.1（`PITCompatibilityPolicy.SupportedStandalone`） | `contractMissing:pluginIdentity:<版本>` |
-| 內嵌版 | 四段版本（V475 內嵌 0.9.1.242）或含 `pitTeam.Modules.FollowerTraversalTestRuntime` | 走 V475 handoff，不走獨立版橋接 |
+| 身分 | 外掛 GUID `xyz.pit.fireteam`（`PitContractPolicy.IsPitGuid`）。RC184 起**不看版本**：版本只寫進 log。RC171b～RC183 要求三段純數字且 ≥ 0.9.1（`PITCompatibilityPolicy.SupportedStandalone`，保留給舊核心的測試） | `contractMissing:pluginIdentity:<版本>` |
+| 內嵌版 | 含 `pitTeam.Modules.FollowerTraversalTestRuntime`（V475 內嵌 0.9.1.242） | 狀態 `embeddedRuntime`；走舊的 V475 handoff（`LegacyPITCompatibility`，接上時通知 `PitContract`），不走獨立版橋接 |
 | 型別 | `pitTeam.Modules.BossPlayers`、`pitTeam.Components.BotFollowerPlayer` | `contractMissing:<型別>` |
 | 指令讀取 | `BotFollowerPlayer.TryPeekActiveCommand(out FollowerCommandType, out Vector3, out float) : bool` | `contractMissing:commandReader` |
 | 手動集合 | `pitFireTeam._BotTeleport()`、`teleportKey`（缺了只是不掛 F4 鉤子，橋接仍啟用） | log：manual regroup not hooked |
@@ -29,6 +29,13 @@ RC171b 改成 **看契約，不看版本**：PIT 更新後只要 BT 讀取的成
 | 跟隨距離 | 讀到的值必須是有限數且 1–100 m（PIT 本身夾在 8–30 m） | 這一幀不改 PIT 的參數 |
 
 審查過的 MVID（`ReviewedFollowBuild`）只寫進 log：`reviewed build` 或 `not a reviewed build: contract only`。
+
+**RC184（舊核心退役第 13 項 C 群）**
+- 上表的身分、型別、指令讀取、手動集合，改由 Core v2 的 `CoreV2/Host/PitContract.cs` 讀取。
+- 找 PIT 的方式：BepInEx 的 plugin id；找不到 instance 時，找有 `pitTeam.Modules.BossPlayers` 的 assembly。不看 assembly 名稱。
+- F4 的放開補送、按鍵診斷、「是不是 PIT 自己的跟隨路徑」的堆疊檢查也在 `PitContract`。
+- `adapter.status` 多了 `manualRegroup`（hooked／notHooked）。
+- Follow 步態與跟隨距離仍由 `FollowerCapabilityFollowGaitHost` 處理（舊核心的檔案，移除舊核心時再搬）。
 
 ## PIT 1.1.2 的兩個行為變更與 BT 的對應
 

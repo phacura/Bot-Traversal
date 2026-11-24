@@ -49,7 +49,7 @@
 | RC181（已完成，見 3.8） | 試用 link：玩家示範並通過驗證器的邊先以「試用」發佈給一般 Bot；任何 Bot 自然跨成功一次就算一次證明，次數到了（Walk 1、Drop／Vault／Climb 2、Jump 3）轉成正式。試用中失敗一次這局就不再走；跨局累積失敗就隔離。也決定沒有 PIT 時 F12「07」的預設。 | 實機：沒有 PIT 的一局示範一條新的 Vault，一般 Bot 自然跨過並計入證明 |
 | RC182（已完成，見 3.10） | 12：玩家的示範由 Core v2 自己記錄（`Data/CoreV2` 的 candidates，`Data/Learning` 仍然只讀），而且示範的當下就驗證、以試用 link 發佈給一般 Bot。13 B（擷取）改到 RC184。 | 實機：新示範一條 Vault，這一局就有 `v2.demo.live` published，一般 Bot 跨過記 `v2.trial` |
 | RC183（已完成，見 3.12） | 修正：示範的「爬上去、再跳下來」（頂端不在 NavMesh 上）當下就合成一條 link 發佈。 | 實機：示範一次爬上牆頂再跳下，同一局 F12 測試 Bot 走這條 link |
-| RC184 | 13 A、13 C：讓路的判斷與 PIT 相容層改成 Core v2 自己的版本。 | 實機：讓路、PIT 指令、F4 集合各一次 |
+| RC184（已完成，見 3.14） | 13 A、13 C：讓路的判斷與 PIT 相容層改成 Core v2 自己的版本（`YieldReadiness`、`PitContract`）。另外修正：學習器自己停用的跳下也能當下接成 leg chain；局末的示範總結寫進這一局的檔案。 | 實機：讓路、PIT 指令、F4 集合各一次 |
 | RC185 | 13 B 與第 12 項的擷取：玩家的足跡與示範的偵測（Vault／Climb／Jump／Drop／WalkThrough 的登記、原生參數、學習把關的保留）改由 Core v2 自己做，舊核心的學習器不再需要。 | 實機：關掉舊核心的學習器（或移除前的最後一版），新示範照樣當下發佈、下一局照樣匯入 |
 
 ## 3.1 RC177 做了什麼（2026-11-22）
@@ -314,9 +314,74 @@ RC181 以前是：玩家的示範由舊核心的學習器寫進 `Data/Learning`�
   - 第 13 項 D、E 群與第 10 項剩下的部分在移除舊核心的 RC 一起處理。
 - **之後**：RC185 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC188）。
 
+## 3.14 RC184 做了什麼（2026-11-24）
+
+**起因**：raid 20261124-130754（bigmap，6.8 分鐘，裝了 RC183，PIT 1.1.3 有裝但沒有帶隊友，1 隻 F12 測試 Bot）。使用者說「看起來都正常」，要求完整分析後接著做 RC184。
+
+**分析結果**
+- 正常的部分：
+  - 133 條 link 發佈（試用 29），NavMesh 3 秒就穩定。
+  - 每局只有一個 JSONL。
+  - 14 條示範全部在當下讀到；2 條 Vault 當下發佈成試用 link（#800006、#800008），測試 Bot 都跨過了（`v2.trial` crossed）。
+  - LogOutput.log 沒有 Bot Traversal 的錯誤。
+- **問題 1：當下的 leg chain 是 0 條。**
+  - 3 次「爬上箱頂再跳下」，Climb 都因為終點在箱頂被拒（`exitOffNavMesh`），這是預期的。
+  - 但接著的跳下全部是 `held`，所以沒有成為腿，也就合不成 chain。
+  - 原因：舊核心的學習器在跳下的頂端不在 NavMesh 上時，會把這筆 DropDown 設成 `Disabled`（`credibleTop` 為 false）。`LeaderEpisodeHeld` 把「學習把關擱置」「本局反證」「學習器自己 Disabled」三種都當成擱置。
+  - 但「頂端不在 NavMesh 上」正是它能當 chain 第二條腿的原因。
+- **問題 2：這一局自己的 `v2.demo.summary` 全是 0。**
+  - 檔案裡只有開局的兩筆（`raidReset`、`raidStart`）。
+  - 局末的那一筆寫在 `CoreV2Host.Shutdown`，但那時診斷檔已經關了，所以沒寫進去。分析器因此讀到開局的 0。
+- 其他：
+  - 1 條 Vault `selfCheckFailed`：發佈後的自我檢查路徑沒走這條 link。同一處反方向的示範是 `nativeAlreadyConnected`（原生路 5.9 m ≤ 5.9 m），所以這是剛好在原生路長度邊界上的情況，不是錯誤。
+  - 舊核心學習器仍然是滿的（7 次 `capabilityLearningCapacityDeferred`）。Core v2 的 candidates 照常記下（stored created）。
+
+**修正**
+- **當下的 leg chain**
+  - 新增 `LeaderEpisodeHoldReason`，回傳 `audit`、`disproof` 或 `disabled`；`LeaderEpisodeHeld` 改成它不是 null 時為真。TrailHost 的跟隨不受影響。
+  - `LiveDemonstrations` 改看擱置的原因：
+    - `disabled`（學習器自己停用的）不再擋下示範，而是當腿讀進來（`LiveDemoPolicy.LegOnly`）。就算它單獨能通過驗證，也不會單獨發佈，原因記成 `legOnly`。
+    - 學習把關（`audit`）和本局反證（`disproof`）照舊擋下（`held`）。
+  - log：`v2.demo.live` 多了 `hold`；`v2.demo.summary` 多了 `legOnly`。
+- **局末的示範總結**：`CoreV2Host.DemoSummary` 在診斷檔關閉前（`DiagnosticsSession.OnDiagnosticsStopping`）也寫一次 `v2.demo.summary`，原因是 `diagnosticsStopping:…`。分析器讀最後一筆。
+- **第 13 項 A 群：讓路的判斷**（`CoreV2/Crowd/YieldReadiness.cs`）
+  - `YieldController` 改問 `YieldReadiness`。
+  - 對 Core v2 自己的隊友，`YieldReadiness` 自己回答四個問題：可不可以讓路、路權多高、是不是越過了舊核心的恢復鎖、這個點在不在 link 的通道裡。
+  - 純規則 `YieldReadinessPolicy`：
+    - 順序照舊核心，只拿掉只屬於舊核心隊友的條件（探針、路線任務、入口排隊、舊的恢復）。
+    - 檢查依序是：活著、著地（0.6 秒寬限）、不在 Core v2 的路線或 agent 跨越中、不在傳送、不在戰鬥、沒在治療或用手、狀態沒被覆寫、已登記、沒有 Hold 以外的 PIT 指令（Hold 可以挪 0.5 m）。
+    - 路權依序是：跨越中、守著 link 或路線、移動中、靜止。
+    - 通道的範圍是 agent 手上那條 link 的入口前 2.5 m 到出口後 1 m，左右 0.9 m（跟舊的一樣）。
+  - 由舊核心管的隊友（F12「11」None／EveryOther）仍然問舊核心，直到舊核心移除。
+  - `v2.agent.summary` 的 `rc184` 記下兩邊各回答了幾次。
+- **第 13 項 C 群：PIT 相容層**（`CoreV2/Host/PitContract.cs`）
+  - 找 PIT 的方式：用 BepInEx 的 plugin id（`xyz.pit.fireteam`）。找不到 instance 時，改找有 PIT 隊友登錄型別的 assembly。**不看版本，也不看 assembly 名稱。**
+  - 版本只寫進 log。缺少的成員會寫在狀態裡（`contractMissing:…`）。
+  - 搬到 Core v2 的部分：
+    - PIT 指令讀取（`PitEnvironment` 的 command provider）
+    - F4 掛勾（PIT 自己的 manual regroup 方法的進入與 finalizer）
+    - F4 放開時的補送
+    - F4 的按鍵診斷
+    - 「這是不是 PIT 自己的跟隨路徑」的堆疊檢查
+  - `LegacyPITCompatibility` 只保留內建 traversal 的 PIT V475 交接。V475 接上時會通知 Core v2（`NoteEmbeddedHandoff`），其餘屬性轉給 `PitContract`，舊核心的呼叫點不變。
+  - `LegacyOriginalPITFollowBridge.IsOriginalPITFollowCall` 轉給 `PitContract.IsPitFollowCall(3)`。
+  - Core v2 的 `PitFollowers`、`TeleportGuard`、`TestBotMotionGuard`、`DiagnosticsSession` 改讀 `PitContract`。`adapter.status` 多了 `manualRegroup`。
+- QA 第 95 節。舊的 pin 以「RC184 migration」註記改寫，沒有刪除：
+  - RC169 的 7 處
+  - CorridorIntegrity 的 Test-Ingress 3 處、Test-FaultDetection 3 處
+
+## 3.15 目前進度（RC184 完成時）
+
+- **第 2 節的 12 項**：完成 10 項，第 12 項的「寫入」完成，「擷取」跟第 13 項 B 群一起在 RC185。
+- **第 13 項**：A、C 群完成。Core v2 只在舊核心自己的隊友身上才問舊核心，這部分跟 E 群一樣，移除舊核心時一起刪。
+- **還剩**：
+  - RC185：第 13 項 B 群與第 12 項的擷取。
+  - 第 13 項 D、E 群與第 10 項剩下的部分，在移除舊核心的 RC 一起處理。
+- **之後**：RC185 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC188）。
+
 ## 4. 移除舊核心
 
-- **條件**：RC185 完成後（RC183 先修示範的發佈，第 13 項 A、C 群移到 RC184、B 群移到 RC185；RC182 時是 RC184），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC188。
+- **條件**：RC185 完成後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC182 時是 RC184），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC188。
 - **做法**：移除本身是獨立的 RC。
   - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
   - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。

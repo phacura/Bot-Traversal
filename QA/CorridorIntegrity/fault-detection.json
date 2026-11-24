@@ -154,7 +154,7 @@
                    {
                        "method":  "TryAttach",
                        "detected":  true,
-                       "removedCall":  "HasStandalonePluginIdentity"
+                       "removedCall":  "HasPluginIdentity"
                    },
                    {
                        "method":  "Apply",
@@ -172,12 +172,12 @@
                        "removedCall":  "PatchPathControllerGoToByWay"
                    },
                    {
-                       "method":  "*HasStandalonePluginIdentity*",
+                       "method":  "*HasPluginIdentity*",
                        "detected":  true,
-                       "removedCall":  "SupportedStandalone"
+                       "removedCall":  "IsPitGuid"
                    },
                    {
-                       "method":  "*InstallOriginalPITCommandReader*",
+                       "method":  "*InstallCommandReader*",
                        "detected":  true,
                        "removedCall":  "CommandClaim"
                    },

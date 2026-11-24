@@ -99,12 +99,20 @@ namespace BotTraversal.Core
         /// RC172a: the learning audit holds this record for the raid (a flagged stair DropDown, or a WalkThrough set aside as
         /// teaching nothing), or the record is disabled: the trail does not cross it.
         /// </summary>
-        internal static bool LeaderEpisodeHeld(int edgeId)
+        internal static bool LeaderEpisodeHeld(int edgeId) => LeaderEpisodeHoldReason(edgeId) != null;
+
+        /// <summary>
+        /// RC184: why <see cref="LeaderEpisodeHeld"/> holds the record - "audit" (the learning audit's flagged stair DropDown),
+        /// "disproof" (a WalkThrough the raid showed the NavMesh walks) or "disabled" (the learner disabled the record itself,
+        /// e.g. a drop whose top is off the NavMesh) - null when it is not held.
+        /// </summary>
+        internal static string LeaderEpisodeHoldReason(int edgeId)
         {
-            if (edgeId <= 0) return false;
-            if (LearningAuditHeldDropDowns.Contains(edgeId) || LearningV349CurrentRaidSemanticDisproofEdges.Contains(edgeId)) return true;
-            foreach (LearnedTraversalEdge c in LearnedTraversalEdges) if (c != null && c.Id == edgeId) return c.Disabled;
-            return false;
+            if (edgeId <= 0) return null;
+            if (LearningAuditHeldDropDowns.Contains(edgeId)) return "audit";
+            if (LearningV349CurrentRaidSemanticDisproofEdges.Contains(edgeId)) return "disproof";
+            foreach (LearnedTraversalEdge c in LearnedTraversalEdges) if (c != null && c.Id == edgeId) return c.Disabled ? "disabled" : null;
+            return null;
         }
 
         private static V3 TrailV(Vector3 v) => new V3(v.x, v.y, v.z);

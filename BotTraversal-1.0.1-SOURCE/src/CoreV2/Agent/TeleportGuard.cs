@@ -138,7 +138,7 @@ namespace BotTraversal.CoreV2.Agent
             V2Log.Event("v2.teleport", bot, new
             {
                 source, own = isOwn, from = V(from), to = V(to), length = Math.Round(r.Length, 2), relinked, relinkGap = Math.Round(gap, 2),
-                agentEnded = ended, pitF4 = global::BotTraversal.LegacyPITCompatibility.IsOriginalManualRegroupInProgress
+                agentEnded = ended, pitF4 = global::BotTraversal.CoreV2.Host.PitContract.ManualRegroupInProgress   // RC184 (item 13 C)
             });
         }
 

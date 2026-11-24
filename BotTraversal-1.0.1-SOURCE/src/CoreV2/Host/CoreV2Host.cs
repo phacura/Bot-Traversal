@@ -133,9 +133,18 @@ namespace BotTraversal.CoreV2.Host
             return -1;
         }
 
+        /// <summary>
+        /// RC184 (raid 20261124-130754: the raid's file had v2.demo.summary only from its start, all 0 - the raid end writes it in
+        /// Shutdown, after the diagnostics file had closed): written also when the diagnostics file closes (DiagnosticsSession).
+        /// </summary>
+        internal static void DemoSummary(string reason)
+        {
+            V2Log.Event("v2.demo.summary", null, new { map, reason, live = LiveDemonstrations.Summary(), trial = TrialLinks.Summary(), candidates = CandidateStore.Summary() });
+        }
+
         internal static void Shutdown(string reason)
         {
-            V2Log.Event("v2.demo.summary", null, new { map, reason, live = LiveDemonstrations.Summary(), trial = TrialLinks.Summary(), candidates = CandidateStore.Summary() });   // RC182
+            DemoSummary(reason);   // RC182
             OutcomeLedgerStore.Flush("shutdown:" + reason);   // RC170e: the ledger of the raid that ends
             CandidateStore.Flush("shutdown:" + reason);       // RC172c: the learning store of the raid that ends
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links

@@ -40,6 +40,22 @@ namespace BotTraversal.CoreV2.Knowledge
 
         internal static bool LegRoom(int kept) => kept < MaxLegs;
 
+        /// <summary>RC184: why the legacy side holds a demonstration's record (FollowerLeaderTrailBridge.LeaderEpisodeHoldReason).</summary>
+        internal const string HoldAudit = "audit", HoldDisproof = "disproof", HoldDisabled = "disabled";
+
+        internal const string LegOnlyReason = "legOnly";
+
+        /// <summary>
+        /// RC184 (raid 20261124-130754: three Climb + drop demonstrations off a box top, 0 live chains - every drop was "held"):
+        /// the legacy learner disables a drop whose top is off the NavMesh, which is just what makes it the second leg of a
+        /// chain. A record the learner disabled is read as a leg only (never published on its own); the audit's and the raid's
+        /// disproof holds still stop the demonstration.
+        /// </summary>
+        internal static bool LegOnly(string hold) => hold == HoldDisabled;
+
+        /// <summary>RC184: the hold stops the demonstration ("held").</summary>
+        internal static bool Blocks(string hold) => !string.IsNullOrEmpty(hold) && !LegOnly(hold);
+
         /// <summary>Room for one more this raid.</summary>
         internal static bool Room(int handled) => handled < MaxPerRaid;
 

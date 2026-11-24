@@ -20,8 +20,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC183-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC183.SPT416";
+        internal const string ReleaseMarker = "V2-RC184-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC184.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -62,6 +62,7 @@ namespace BotTraversal.CoreV2.Diagnostics
         internal static void OnDiagnosticsStopping(string reason)
         {
             try { global::BotTraversal.CoreV2.Agent.AgentHost.FinalSummary(); } catch { }
+            try { global::BotTraversal.CoreV2.Host.CoreV2Host.DemoSummary("diagnosticsStopping:" + reason); } catch { }   // RC184
         }
 
         internal static void OnDiagnosticsStarted()
@@ -142,12 +143,14 @@ namespace BotTraversal.CoreV2.Diagnostics
                     version = VersionOf("xyz.pit.fireteam"),
                     // RC171b: the standalone PIT's bridge is the real state (RC171 read only the V475 handoff and wrote
                     // "notAttached" for every standalone build, also when its bridge was active)
-                    status = global::BotTraversal.LegacyPITCompatibility.Attached ? "active (V475 handoff)" :
-                        global::BotTraversal.LegacyPITCompatibility.SupportsOriginalFollowBridge ? "active" :
-                        global::BotTraversal.LegacyPITCompatibility.ContractStatus ?? (IsInstalled("xyz.pit.fireteam") ? "notAttached" : "notInstalled"),
-                    originalFollowBridge = global::BotTraversal.LegacyPITCompatibility.SupportsOriginalFollowBridge,
-                    standaloneVersion = global::BotTraversal.LegacyPITCompatibility.StandaloneVersion,
-                    contract = global::BotTraversal.LegacyPITCompatibility.ContractStatus,
+                    // RC184 (item 13 C): Core v2's own PIT contract (PitContract), read by members, never by a version
+                    status = global::BotTraversal.CoreV2.Host.PitContract.EmbeddedHandoffAttached ? "active (V475 handoff)" :
+                        global::BotTraversal.CoreV2.Host.PitContract.FollowBridgeSupported ? "active" :
+                        global::BotTraversal.CoreV2.Host.PitContract.Status ?? (IsInstalled("xyz.pit.fireteam") ? "notAttached" : "notInstalled"),
+                    originalFollowBridge = global::BotTraversal.CoreV2.Host.PitContract.FollowBridgeSupported,
+                    standaloneVersion = global::BotTraversal.CoreV2.Host.PitContract.Version,
+                    contract = global::BotTraversal.CoreV2.Host.PitContract.Status,
+                    manualRegroup = global::BotTraversal.CoreV2.Host.PitContract.ManualRegroupHooked ? "hooked" : "notHooked",
                     gait = PitFollowers.NativeGaitHysteresis ? "PIT's own hysteresis" : "BT hysteresis",
                     movingFollowDistance = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance,
                     movingFollow = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.MovingFollowDistance > 0f ? "active (RC160, yields to traversal work ahead since RC161)" : "disabled"

@@ -203,7 +203,7 @@ namespace BotTraversal.CoreV2.Crowd
                 string reason = null;
                 if (r.Bot == null || r.Bot.IsDead || restPlayer == null) reason = "botUnavailable";
                 else if (Yielding.ContainsKey(kv.Key)) continue; // a new yield is under way; rest resumes afterwards
-                else if (!Runtime.YieldEligibility(r.Bot, out _, out string why)) reason = "busy:" + why;
+                else if (!YieldReadiness.Eligibility(r.Bot, out _, out string why)) reason = "busy:" + why;   // RC184 (item 13 A)
                 else
                 {
                     Vector3 p = restPlayer.Position, b = r.Bot.Position;
@@ -270,10 +270,15 @@ namespace BotTraversal.CoreV2.Crowd
             nextEvaluateAt = 0f;
             playerBlockedSince = -1f;
             Starts = 0;
+            laneFollowers = null;
+            YieldReadiness.ResetRaid();   // RC184
         }
+
+        private static List<BotOwner> laneFollowers;   // RC184: whose crossings' lanes a yield spot must stay out of
 
         internal static void Tick(List<BotOwner> followers, Player player, YieldMode mode, float distance, bool passThrough)
         {
+            laneFollowers = followers;
             if (mode == YieldMode.Off || passThrough || player == null || player.HealthController?.IsAlive != true)
             {
                 EndAll(passThrough ? "passThroughOn" : "disabled");
@@ -323,7 +328,7 @@ namespace BotTraversal.CoreV2.Crowd
                 if (p == null || string.IsNullOrEmpty(bot.ProfileId)) continue;
                 Vector3 v = p.Velocity;
                 float speed = new Vector2(v.x, v.z).magnitude;
-                YieldPriority priority = Runtime.YieldPriorityOf(bot, speed);
+                YieldPriority priority = YieldReadiness.PriorityOf(bot, speed);   // RC184 (item 13 A)
                 // RC165d: a follower walking its yield path has right of way along it, and while a
                 // teammate blocks it its intended direction stands in for velocity, so the teammate in
                 // the way is asked to yield in turn (chain yield in a narrow lane).
@@ -339,7 +344,7 @@ namespace BotTraversal.CoreV2.Crowd
                         if (want.sqrMagnitude > 1e-4f) v = want.normalized * 1.2f;
                     }
                 }
-                bool eligible = Runtime.YieldEligibility(bot, out bool hold, out string why);
+                bool eligible = YieldReadiness.Eligibility(bot, out bool hold, out string why);   // RC184 (item 13 A)
                 Bodies.Add(new Participant
                 {
                     Bot = bot,
@@ -653,7 +658,7 @@ namespace BotTraversal.CoreV2.Crowd
                     if (!SampleSpot(center + dir * radius, center.y, 0.5f, out Vector3 point, out bool stair)) { Count("offNavMesh"); continue; }
                     if (Mathf.Abs(point.y - center.y) > (stair ? YieldPolicy.MaxStairSpotHeight : MaxSpotHeight)) { Count("heightChange"); continue; }
                     if (new Vector2(point.x - center.x, point.z - center.z).magnitude < 0.4f) { Count("tooNear"); continue; }
-                    if (Runtime.IsInsideTraversalLane(point)) { Count("traversalLane"); continue; }
+                    if (YieldReadiness.InsideTraversalLane(point, laneFollowers)) { Count("traversalLane"); continue; }   // RC184 (item 13 A)
                     float straight = Vector3.Distance(center, point);
                     var spot = Spot(from, threat, tdx, tdz, threatMoving, tSpeed, other.Body.IsPlayer, point, straight, NearestFixed(point, self.Bot), memory, hasLastDir);
                     if (!YieldPolicy.ScoreSpot(spot, out float preCost, out string reject)) { Count(reject); continue; }
@@ -718,7 +723,7 @@ namespace BotTraversal.CoreV2.Crowd
                     // RC171b: a single-file lane is often a stairwell: probe the stair heights too
                     if (!SampleSpot(center + dir * radius, center.y, 0.8f, out Vector3 point, out bool stair)) { Count("leadOffNavMesh"); continue; }
                     if (Mathf.Abs(point.y - center.y) > (stair ? YieldPolicy.MaxStairSpotHeight : MaxSpotHeight)) { Count("leadHeightChange"); continue; }
-                    if (Runtime.IsInsideTraversalLane(point)) { Count("leadTraversalLane"); continue; }
+                    if (YieldReadiness.InsideTraversalLane(point, laneFollowers)) { Count("leadTraversalLane"); continue; }
                     if (NearestFixed(point, self.Bot) < YieldPolicy.SpotOccupiedMetres) { Count("leadOccupied"); continue; }
                     bool duplicate = false;
                     foreach (var o in result) if (new Vector2(o.Point.x - point.x, o.Point.z - point.z).magnitude < 0.5f) duplicate = true;
@@ -780,7 +785,7 @@ namespace BotTraversal.CoreV2.Crowd
             memory.LastDirAt = now;
             Starts++;
             if (option.Stair) StairYields++;   // RC171b
-            bool latchIgnored = Runtime.YieldLatchIgnored(self.Bot);   // RC171c
+            bool latchIgnored = YieldReadiness.LatchIgnored(self.Bot);   // RC171c; RC184: Core v2's followers have no legacy latch
             if (latchIgnored) LatchIgnoredYields++;
             if (other.Body.IsPlayer && playerBlockedSince >= 0f) playerBlockerYielded = true;
             V2Log.Event("yield.start", self.Bot, new
@@ -1001,7 +1006,7 @@ namespace BotTraversal.CoreV2.Crowd
                 BotOwner bot = a.Bot;
                 Player player = bot?.GetPlayer;
                 if (player?.MovementContext == null || bot.IsDead) return "botUnavailable";
-                if (!Runtime.YieldEligibility(bot, out _, out string why)) return "busy:" + why;
+                if (!YieldReadiness.Eligibility(bot, out _, out string why)) return "busy:" + why;
                 if (bot.Mover != null && bot.Mover.IsMoving) return "moverResumed";
                 Vector3 pos = bot.Position;
                 Vector3 toTarget = a.Target - pos;

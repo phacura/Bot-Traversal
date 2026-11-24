@@ -65,24 +65,9 @@ namespace BotTraversal
         private const float ApproachMaxSeconds = 30.0f;
         private const float ApproachArrivalMeters = 1.35f;
 
-        internal static bool IsOriginalPITFollowCall()
-        {
-            // Check the source assembly as well as the precise original action.
-            // Other PIT combat/medical/command writers must remain untouched.
-            var frames = new StackTrace(2, false).GetFrames();
-            if (frames == null) return false;
-            for (int i = 0; i < frames.Length && i < 24; i++)
-            {
-                Type declaringType = frames[i].GetMethod()?.DeclaringType;
-                if (declaringType == null) continue;
-                string name = declaringType.FullName ?? string.Empty;
-                if (!name.StartsWith("pitTeam.BigBrain.Actions.FollowAction", StringComparison.Ordinal))
-                    continue;
-                if (string.Equals(declaringType.Assembly.GetName().Name, "pitFireTeam", StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-            return false;
-        }
+        // RC184 (retirement item 13 C): Core v2's PitContract walks the stack (PIT's follow action in PIT's own assembly,
+        // found by its plugin id, not by an assembly name); 3 frames skipped: PitContract, this forward and its caller.
+        internal static bool IsOriginalPITFollowCall() => global::BotTraversal.CoreV2.Host.PitContract.IsPitFollowCall(3);
 
         private static bool LeaseAvailable(BotOwner bot, DeliveryLease lease, float now)
         {

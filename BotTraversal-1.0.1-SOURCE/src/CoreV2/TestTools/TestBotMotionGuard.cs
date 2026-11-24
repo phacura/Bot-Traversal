@@ -95,7 +95,7 @@ namespace BotTraversal.CoreV2.TestTools
             BotOwner bot;
             try { bot = BotDataOwnerField.GetValue(__instance) as BotOwner; } catch { return true; }
             if (bot == null || !global::BotTraversal.CoreV2.Follow.PitTrailDriver.Guards(bot)) return true;
-            if (!global::BotTraversal.LegacyOriginalPITFollowBridge.IsOriginalPITFollowCall()) return true;   // only PIT's follow way (a stack walk: last)
+            if (!global::BotTraversal.CoreV2.Host.PitContract.IsPitFollowCall()) return true;   // only PIT's follow way (a stack walk: last); RC184: Core v2's own (item 13 C)
             global::BotTraversal.CoreV2.Follow.PitTrailDriver.NoteRefused(bot);
             Refused++;
             return false;

@@ -45,7 +45,8 @@ namespace BotTraversal.CoreV2.Host
         {
             Episodes.Clear(); Points.Clear(); PublishedScratch.Clear(); Done.Clear(); Reasons.Clear(); Legs.Clear(); ChainKeys.Clear();
             nextAt = 0f; ids = 0;
-            Read = Published = Trials = Known = Stored = NotPublished = Chains = 0;
+            Read = Published = Trials = Known = Stored = NotPublished = Chains = LegOnlyKept = 0;
+            currentHold = null;
         }
 
         /// <summary>Once a second while the private links run (CoreV2Host, phase Running).</summary>
@@ -60,19 +61,29 @@ namespace BotTraversal.CoreV2.Host
             {
                 if (ep == null || Done.Contains(ep.EpisodeId)) continue;
                 if (!LiveDemoPolicy.Room(Done.Count)) return;
-                bool held = Runtime.LeaderEpisodeHeld(ep.EdgeId);
+                string hold = Runtime.LeaderEpisodeHoldReason(ep.EdgeId);   // RC184: why held, not only whether
+                bool held = LiveDemoPolicy.Blocks(hold);
                 Dictionary<string, object> record = held ? null : Runtime.LeaderEpisodeRecord(ep.EdgeId, ep.RawStart, ep.RawEnd);
                 string ready = LiveDemoPolicy.Ready(Time.time - ep.At, held, record != null);
                 if (ready == LiveDemoPolicy.Wait) continue;
                 Done.Add(ep.EpisodeId);
                 Read++;
-                if (ready != null) { Finish(ep, null, ready, null); continue; }
-                if (!pointsTaken) { Runtime.SnapshotLeaderTrail(Points); pointsTaken = true; }
-                Handle(ep, record);
+                currentHold = hold;
+                try
+                {
+                    if (ready != null) { Finish(ep, null, ready, null); continue; }
+                    if (!pointsTaken) { Runtime.SnapshotLeaderTrail(Points); pointsTaken = true; }
+                    Handle(ep, record, LiveDemoPolicy.LegOnly(hold));
+                }
+                finally { currentHold = null; }
             }
         }
 
-        private static void Handle(TrailEpisode ep, Dictionary<string, object> record)
+        private static string currentHold;   // RC184: the hold of the demonstration being read (v2.demo.live "hold")
+
+        internal static int LegOnlyKept;
+
+        private static void Handle(TrailEpisode ep, Dictionary<string, object> record, bool legOnly)
         {
             var crossing = new List<V3>();
             foreach (TrailPoint p in Points) if (p.Seq >= ep.StartSeq && p.Seq <= ep.EndSeq) crossing.Add(p.Pos);
@@ -93,6 +104,9 @@ namespace BotTraversal.CoreV2.Host
             e.NativeSuccesses = 0;
             e.FromCandidate = true;
             EdgeValidator.Validate(e);
+            // RC184: a record the learner disabled is a leg only, never a link of its own
+            if (legOnly && e.Publishable) { e.Publishable = false; e.Reason = LiveDemoPolicy.LegOnlyReason; }
+            if (legOnly) LegOnlyKept++;
             if (!e.Publishable) { Finish(ep, e, e.Reason, stored); KeepLeg(e); PublishChains(ep); return; }
             if (!PrivateLinkPublisher.TryPublish(e, out string reason)) { e.Reason = reason; e.Publishable = false; Finish(ep, e, reason, stored); return; }
             Published++;
@@ -143,7 +157,7 @@ namespace BotTraversal.CoreV2.Host
             Reasons[outcome] = n + 1;
             V2Log.Event("v2.demo.live", null, new
             {
-                episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, outcome, edgeId = e?.Id, trial = e != null && e.Trial,
+                episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, outcome, hold = currentHold, edgeId = e?.Id, trial = e != null && e.Trial,
                 chain = e?.Legs != null ? e.Chain : null, legs = LegIds(e),   // RC183: a leg chain of the raid's demonstrations
                 detail = e?.ReasonDetail, stored, key = Short(e?.Key),
                 entry = e == null ? null : new[] { Math.Round(e.Entry.X, 2), Math.Round(e.Entry.Y, 2), Math.Round(e.Entry.Z, 2) },
@@ -166,6 +180,7 @@ namespace BotTraversal.CoreV2.Host
         {
             read = Read, published = Published, trials = Trials, alreadyPublished = Known, stored = Stored, notPublished = NotPublished,
             chains = Chains, legsKept = Legs.Count,   // RC183
+            legOnly = LegOnlyKept,                    // RC184: records the learner disabled, read as legs
             reasons = new Dictionary<string, int>(Reasons, StringComparer.Ordinal)
         };
     }

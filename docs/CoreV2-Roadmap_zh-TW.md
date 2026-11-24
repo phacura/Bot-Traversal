@@ -87,6 +87,7 @@
 | RC181 | 已實作（2026-11-23；raid 20261123-225612 bigmap，RC180：51 次跨越全部成功（都走臨時 link）、卡住 0、自動傳送 0、靜止全部達標；0 條 link 發佈（RC180 開局太早，NavMesh 還沒載完）；排隊 p90 2.83 s 沒達標）：這一局等遊戲本身開始才開始（`RaidLifecyclePolicy.Starts` 的 `gameStarted`），NavMesh 指紋兩次一樣才驗證（`NavMeshSettle`，最多 30 s）；補血後自己的 AI 拒絕足跡步驟時保留最多 20 s（`PitFollowerPolicy.RefusalWaits`，Chris 233 m 對 46 m）；試用 link：證明不夠但其他把關通過的邊以試用發佈，舊版本的成功跨越也算證明，試用失敗這局拿掉、累積 2 次不再試（`trialFailedTwice`），PIT 隊友也會走。QA 第 92 節。 | 實機：有 PIT 時 link 正常發佈（有 `v2.navmesh` settle）、有試用 link 與 `v2.trial`、治療後 `v2.pit.ownAiWait` 多數 taken；沒有 PIT 的一局照常開始與發佈，新示範的 Vault 下一局以試用 link 發佈、一般 Bot 跨過記 crossed | Opus 5.5／high |
 | RC182 | 已實作（2026-11-24；RC181 實測：有 PIT 一局 102 次跨越全部成功、132 條 link 發佈（試用 28）、卡住 0；沒有 PIT 一局照常開始、132 條發佈、F12 測試 Bot 7 次跨越全部成功）：示範的當下就驗證並以試用 link 發佈給一般 Bot（`LiveDemonstrations`／`LiveDemoPolicy`，800001 起，一局最多 60 條）；第 12 項：Core v2 自己記下玩家的示範（candidates 的 `demonstrated`，下一局不需要 `Data/Learning`）；舊核心 runtime 只在這一局裡跑（每局多出的 30 s `-g2` JSONL）。第 13 項 B 群另排 RC184。QA 第 93 節。 | 實機：示範一條新的 Vault 或 WalkThrough，幾秒後有 `v2.demo.live` published（trial），一般 Bot 跨過記 `v2.trial`；沒有 `-g2` 的 JSONL | Opus 5.5／high |
 | RC183 | 已實作（2026-11-24；raid 20261124-114345 的分析：遊戲裡還是 RC181 的 DLL；舊核心學習器已滿，示範從 11-22 起都沒寫進 `Data/Learning`）：示範的「爬上牆頂、再跳下」（頂端不在 NavMesh 上）當下就合成一條 leg chain link 發佈（試用）；開局與當下共用 `CoreV2Host.ReadyLegChain`；分析器 RC183 段落指出學習器已滿與 DLL 太舊。第 13 項 A、C 群移到 RC184，B 群移到 RC185，移除舊核心最快 RC188。QA 第 94 節。 | 實機：示範一次爬上牆頂再跳下，幾秒後 `v2.demo.live` 有 `chain` `legs:Climb+DropDown` published；F12 測試 Bot 的目標放在牆的另一邊，它走這條 link | Opus 5.5／high |
+| RC184 | 已實作（2026-11-24；raid 20261124-130754 bigmap，RC183：14 條示範全部當下讀到，2 條 Vault 當下發佈並被 F12 測試 Bot 跨過；當下的 leg chain 0 條，因為跳下都被當成擱置；這一局的 `v2.demo.summary` 全是 0）：學習器自己停用的跳下（頂端不在 NavMesh 上）改成當腿讀進來、不單獨發佈（`legOnly`）；局末的示範總結在診斷檔關閉前寫入。退役第 13 項 A 群（`YieldReadiness`：Core v2 自己的讓路判斷）與 C 群（`PitContract`：用 plugin id 與成員名稱找 PIT，不看版本；指令讀取、F4 掛勾與補送、跟隨路徑檢查都搬到 Core v2，舊的只留 V475 交接）。QA 第 95 節。 | 實機：讓路、PIT 指令（Hold）、F4 集合各一次；示範一次爬上箱頂再跳下，`v2.demo.live` 有 `legs:Climb+DropDown` published | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -822,6 +823,21 @@
 | 計畫調整 | 第 13 項 A、C 群 → RC184；B 群與第 12 項的擷取 → RC185；移除舊核心最快 RC188。 |
 | 驗證 | QA 第 94 節：這一局的 Climb + 跳下合成一條從地面到地面的試用 link；只有其中一條時不合成；腿的上限；`Handle`／`PublishChains`／`ReadyLegChain` 的接線與順序；每局清空；文件；舊 runtime 沒有新東西；新程式沒有地圖名稱。RC175a／RC175b／RC182 的 3 個 pin 以「RC183 migration」註記改寫。 |
 | 進度 | 剩 RC184（13 A、13 C）、RC185（13 B 與第 12 項的擷取）。RC185 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC188）。 |
+
+## RC184：學習器停用的跳下也能接成 chain；局末總結；Core v2 自己的讓路判斷與 PIT 相容層
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-24）：「看起來都正常」，要求完整分析後看看有沒有問題，然後接著做 RC184。 |
+| 實測 | raid 20261124-130754 bigmap，6.8 分鐘，RC183，PIT 1.1.3 有裝但沒帶隊友，1 隻 F12 測試 Bot：133 條 link 發佈（試用 29），NavMesh 3 秒穩定，只有一個 JSONL。14 條示範全部當下讀到；Vault #800006、#800008 當下發佈，測試 Bot 都跨過（`v2.trial` crossed）。LogOutput.log 沒有 BT 錯誤。 |
+| 問題 1：當下的 leg chain 0 條 | 3 次爬上箱頂再跳下：Climb 因終點在箱頂被拒（預期），但接著的跳下都是 `held`。舊核心的學習器在跳下的頂端不在 NavMesh 上時把它設成 `Disabled`，而 `LeaderEpisodeHeld` 把 Disabled 也當擱置；這正是它能當第二條腿的原因。 |
+| 問題 2：這一局的示範總結全是 0 | 局末的 `v2.demo.summary` 寫在 `CoreV2Host.Shutdown`，那時診斷檔已經關了；檔案裡只剩開局的兩筆 0。 |
+| 其他 | 1 條 Vault `selfCheckFailed`：同一處反方向是 `nativeAlreadyConnected`（5.9 m ≤ 5.9 m），剛好在原生路長度的邊界上，不是錯誤。舊核心學習器仍滿（7 次）。 |
+| 修正 | `LeaderEpisodeHoldReason`（`audit`／`disproof`／`disabled`）；`LiveDemonstrations` 把 `disabled` 當腿讀進來，不單獨發佈（`legOnly`），`audit`／`disproof` 照舊 `held`；`v2.demo.live` 的 `hold`、`v2.demo.summary` 的 `legOnly`。`CoreV2Host.DemoSummary` 在 `OnDiagnosticsStopping` 也寫一次。 |
+| 13 A | `YieldReadiness`／`YieldReadinessPolicy`：Core v2 的隊友由 Core v2 自己回答可不可以讓路、路權、恢復鎖、通道（照舊的順序，拿掉只屬於舊核心隊友的條件；通道是 agent 手上那條 link 的範圍）。舊核心管的隊友（F12「11」None／EveryOther）仍問舊核心。`v2.agent.summary` 的 `rc184` 記兩邊各回答幾次。 |
+| 13 C | `PitContract`／`PitContractPolicy`：用 BepInEx plugin id 找 PIT，成員用名稱找，版本只寫 log；PIT 指令讀取、F4 掛勾與放開補送、F4 診斷、跟隨路徑的堆疊檢查都在 Core v2。`LegacyPITCompatibility` 只留 V475 交接並通知 Core v2，其他轉給 `PitContract`。 |
+| 驗證 | QA 第 95 節：擱置原因與 `legOnly`、這一局的 Climb + 停用的跳下合成一條 chain、局末總結的接線、讓路規則（每個原因、Hold、空中寬限、路權、通道）、YieldController 只問 `YieldReadiness`、PIT 契約（狀態、指令、plugin id、跟隨型別、V475 才能接管、沒有版本字串與 assembly 名稱）、舊的轉接、Core v2 沒有任何地方再問舊 PIT 層或舊讓路橋、文件、沒有地圖名稱。舊 pin 以「RC184 migration」改寫：RC169 7 處、CorridorIntegrity 6 處。 |
+| 進度 | 第 13 項 A、C 群完成。剩 RC185（13 B 與第 12 項的擷取）。RC185 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC188）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

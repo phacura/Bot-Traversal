@@ -25,7 +25,7 @@ namespace BotTraversal.CoreV2.Host
             Player local = LocalPlayer;
             if (local == null || bot == null || bot.IsDead || bot.GetPlayer == null || bot.BotFollower == null ||
                 !bot.BotFollower.HaveBoss || bot.BotFollower.BossToFollow == null) return false;
-            try { return (!EmbedsOwnTraversal(bot) || LegacyPITCompatibility.Attached) && bot.BotFollower.BossToFollow.IsMe(local); }
+            try { return PitContractPolicy.MayClaim(EmbedsOwnTraversal(bot), PitContract.EmbeddedHandoffAttached) && bot.BotFollower.BossToFollow.IsMe(local); }   // RC184 (item 13 C)
             catch { return false; }
         }
 

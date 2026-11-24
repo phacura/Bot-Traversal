@@ -298,6 +298,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc184_section(events, w, out)  # RC184: why demonstrations were held, legOnly, the raid-end summary, Core v2 yield / PIT contract
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2853,6 +2854,45 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc184_section(events, w, out):
+    """RC184: why a demonstration was held (v2.demo.live hold: audit / disproof / disabled) - raid 20261124-130754: every drop
+    off a box top was "held" because the legacy learner disabled it (its top off the NavMesh), so no live leg chain; a disabled
+    record is now a leg only (legOnly). The raid's own v2.demo.summary written before the file closes (diagnosticsStopping).
+    Retirement item 13 A / C: Core v2's own yield readiness (v2.agent.summary rc184) and PIT contract (adapter.status)."""
+    live = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.demo.live']
+    summs = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.demo.summary']
+    agent = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.agent.summary' and (e.get('payload') or {}).get('rc184')), None)
+    adapters = [e.get('payload') or {} for e in events if e.get('eventType') == 'adapter.status']
+    pit = None
+    for a in adapters:
+        for row in (a.get('adapters') or a.get('rows') or []):
+            if isinstance(row, dict) and str(row.get('name', '')).startswith('PIT'):
+                pit = row
+    if not (live or summs or agent or pit):
+        return
+    w('')
+    w('## RC184 Held demonstrations, the raid-end summary, Core v2 yield and PIT contract')
+    holds = collections.Counter(str(pl.get('hold')) for pl in live if pl.get('hold'))
+    leg_only = [pl for pl in live if pl.get('outcome') == 'legOnly' or pl.get('hold') == 'disabled']
+    w('- Holds on read demonstrations: %s; read as legs only (the learner disabled them): %d' % (dict(holds) or 'none', len(leg_only)))
+    old_held = [pl for pl in live if pl.get('outcome') == 'held' and 'hold' not in pl]
+    if old_held:
+        w('  - %d "held" without a reason: a build before RC184 (a disabled drop never became a leg)' % len(old_held))
+    reasons = [str(sm.get('reason')) for sm in summs]
+    final = [r for r in reasons if r.startswith('diagnosticsStopping')]
+    w('- v2.demo.summary: %d (%s)%s' % (len(summs), ', '.join(reasons) or 'none',
+        '' if final or not live else ' - **no raid-end summary in this file (build before RC184): the analyzer reads the raid start\'s zeros**'))
+    if agent:
+        r = agent.get('rc184') or {}
+        w('- Yield readiness: Core v2 answered %s, the legacy core asked %s (only its own followers); PIT contract `%s`, F4 regroups %s' % (
+            r.get('yieldOwn'), r.get('yieldLegacyAsked'), r.get('pitContract'), r.get('pitF4')))
+    if pit:
+        w('- PIT adapter: status `%s`, version %s, contract `%s`, manual regroup %s' % (pit.get('status'), pit.get('standaloneVersion'), pit.get('contract'), pit.get('manualRegroup')))
+    out['rc184'] = {'holds': dict(holds), 'legOnly': len(leg_only), 'summaries': reasons, 'finalSummary': bool(final),
+                    'yield': (agent or {}).get('rc184'), 'pitManualRegroup': (pit or {}).get('manualRegroup')}
+    w('')
+
 
 def rc183_section(events, w, out):
     """RC183: demonstrations of a climb onto a top off the NavMesh and the drop down from it published at once as one

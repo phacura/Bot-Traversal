@@ -34,12 +34,12 @@ $cases=@(
  @('*RememberLearnedTraversalEdge*','Same','*'),
  @('IsLearningV349CurrentRaidOrdinaryWalkThroughDisproof','Crouched'),
 
- @('TryAttach','HasStandalonePluginIdentity','LegacyPITCompatibility'),
+ @('TryAttach','HasPluginIdentity','PitContract'),   # RC184 migration: the standalone PIT is Core v2's PitContract (was: TryAttach / HasStandalonePluginIdentity / LegacyPITCompatibility)
  @('Apply','FollowGaitContractHolds','FollowerCapabilityFollowGaitPatch'),   # RC171b migration: was ReviewedFollowBuild (now log only)
  @('PatchBotPathControllerGoToByWay','Allow','FollowerMovementWriterAuthorityPatch'),   # RC171b
  @('Apply','PatchPathControllerGoToByWay','FollowerMovementWriterAuthorityPatch'),   # RC171b
- @('*HasStandalonePluginIdentity*','SupportedStandalone','*'),
- @('*InstallOriginalPITCommandReader*','CommandClaim','*'),
+ @('*HasPluginIdentity*','IsPitGuid','*'),   # RC184 migration: admitted by PIT's plugin id, no version (was: *HasStandalonePluginIdentity* / SupportedStandalone)
+ @('*InstallCommandReader*','CommandClaim','*'),   # RC184 migration: Core v2's command reader (was: *InstallOriginalPITCommandReader*)
 
  @('PruneLearnedTraversalEdges','CanDiscardCapabilityTraversalEdge'),
  @('CanDiscardCapabilityTraversalEdge','CanDiscard'),
