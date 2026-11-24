@@ -19,7 +19,8 @@ namespace BotTraversal.CoreV2.Follow
     ///  - the demonstrations, read from EFT's player states (polled, no event hook): Vault / Climb (ClimbOver / ClimbUp, with
     ///    EFT's own vaulting parameters and the obstacle's bounds), Jump (Jump state to landing; cancelled by a vault), DropDown
     ///    (off the ground without a jump or a vault, landing lower) and WalkThrough (breadcrumb steps the plain NavMesh cannot
-    ///    walk, or crouch passages), and (RC186) each crossing of one of Core v2's own published WalkThrough links, either
+    ///    walk, or crouch passages), (RC187) each landing just short of a drop at one of its published DropDown links, and
+    ///    (RC186) each crossing of one of Core v2's own published WalkThrough links, either
     ///    way, as the legacy learner's known WalkThrough route facts did (a door both sides of which are on the NavMesh);
     ///  - Jump / DropDown / WalkThrough pass the same intake gate as the legacy learner's (LearningAudit.Judge) and a Jump or
     ///    DropDown only where the plain NavMesh does not walk it;
@@ -281,6 +282,50 @@ namespace BotTraversal.CoreV2.Follow
             }
         }
 
+        /// <summary>
+        /// RC187 (raid 20261124-181020): the player stepped off the bridge onto the ledge beside it, 0.549 m lower - a known
+        /// drop link, but short of the drop minimum, so nothing was owed there. A landing 0.08 - 0.55 m lower whose ends match
+        /// one of Core v2's imported DropDown links (its ends or its raw demonstrated ends, the same way round) is registered
+        /// as a crossing of that link, as the legacy learner's native-proven DropDown portal was: at the link's own ends when
+        /// it is published (the trail finds the published link), at the player's own ends when it is not (the trail makes a
+        /// temporary link of the demonstration). Only where the plain NavMesh does not walk it.
+        /// </summary>
+        private static bool KnownDrop(Vector3 end, float seconds, float now)
+        {
+            if (now - knownAt >= CapturePolicy.KnownRefreshSeconds) { PrivateLinkPublisher.All(Known); knownAt = now; }
+            List<TraversalEdge> imported = global::BotTraversal.CoreV2.Host.CoreV2Host.ImportedEdges;
+            if (imported == null) return false;
+            V3 s = V(dropStart), e = V(end);
+            TraversalEdge best = null;
+            float bestScore = float.MaxValue;
+            foreach (TraversalEdge link in imported)
+            {
+                if (link == null) continue;
+                bool raw = Finite(link.RawStart) && Finite(link.RawEnd);
+                for (int way = 0; way < 2; way++)
+                {
+                    if (way == 1 && !raw) break;
+                    V3 a = way == 0 ? link.Entry : link.RawStart, b = way == 0 ? link.Exit : link.RawEnd;
+                    if (!CapturePolicy.KnownDropLink(link.Kind.ToString(), link.Disabled, link.Legs != null, a.Y - b.Y)) continue;
+                    if (!CapturePolicy.SameDropPortal(s, e, a, b, out float score) || score >= bestScore) continue;
+                    best = link; bestScore = score;
+                }
+            }
+            if (best == null) return false;
+            StrictPath(dropStart, end, out bool complete, out float length);
+            if (!CapturePolicy.Shortcut(complete, length, Vector3.Distance(dropStart, end))) return false;
+            bool published = false;
+            foreach (TraversalEdge k in Known) if (k != null && k.Id == best.Id) { published = true; break; }
+            Vector3 start = published ? U(best.Entry) : dropStart, stop = published ? U(best.Exit) : end;
+            if (Intake("DropDown", start, stop, 1f, dropMode, dropSpeed, null, seconds)) return true;
+            walkSuppressUntil = Math.Max(walkSuppressUntil, now + CapturePolicy.SuppressAfterDropSeconds);
+            Dictionary<string, object> record = NewRecord("DropDown", start, stop, seconds, 1f, dropSpeed, dropMode, dropDir);
+            bool hasStart = Anchor(start, CapturePolicy.SettleNavRadius, out Vector3 entry);
+            KnownCrossings++;
+            Register("DropDown", start, stop, dropSeq, seq, hasStart, entry, false, stop, true, record, now, best.Id, true);
+            return true;
+        }
+
         /// <summary>The newest breadcrumb at most 0.7 s before the node that starts a crossing a -> b ending at the node; null when none.</summary>
         private static Crumb KnownEntry(Crumb node, V3 a, V3 b, bool forward)
         {
@@ -426,6 +471,8 @@ namespace BotTraversal.CoreV2.Follow
             float dy = end.y - dropStart.y, planar = Planar(dropStart, end);
             if (!CapturePolicy.DropPlausible(seconds, seconds, planar, dy))
             {
+                // RC187: a landing just short of a drop of its own, at a known drop link, is a crossing of that link
+                if (CapturePolicy.KnownDropCandidate(seconds, planar, dy) && KnownDrop(end, seconds, now)) return;
                 // rough ground leaves the ground for a frame or two: only a real fall is worth a line
                 if (seconds >= CapturePolicy.DropMinAirborneSeconds && dy <= -CapturePolicy.DropMinDrop) Reject("DropDown", "implausible", dropStart, end, seconds);
                 else Count(Rejected, "DropDown:notADrop");

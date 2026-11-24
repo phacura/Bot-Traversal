@@ -301,6 +301,7 @@ def analyze(parts, source):
     rc184_section(events, w, out)  # RC184: why demonstrations were held, legOnly, the raid-end summary, Core v2 yield / PIT contract
     rc185_section(events, w, out)  # RC185: Core v2's own recording of the player (source, demonstrations, holds, parity)
     rc186_section(events, w, out)  # RC186: crossings of known Walk links, chain heads the player walked away from
+    rc187_section(events, w, out)  # RC187: known drop links, drops of 3 - 3.5 m
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2864,6 +2865,38 @@ def rc173f_section(events, w, out):
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
 
+def rc187_section(events, w, out):
+    """RC187 (raid 20261124-181020, the ledge beside the bridge): a landing just short of a drop (0.08 - 0.55 m) at one of
+    Core v2's DropDown links is a crossing of it (v2.capture.episode kind DropDown with "known"), and a drop of up to 3.5 m is
+    a drop (it was refused above 3 m as "implausible", so the followers had nothing owed there and walked round)."""
+    drops = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.capture.episode' and (e.get('payload') or {}).get('kind') == 'DropDown']
+    known = [p for p in drops if p.get('known')]
+
+    def height(p):
+        s, t = p.get('start'), p.get('end')
+        return s[1] - t[1] if isinstance(s, list) and isinstance(t, list) and len(s) == 3 and len(t) == 3 else None
+    high = [p for p in drops if (height(p) or 0) > 3.0]
+    refused = []
+    for e in events:
+        p = e.get('payload') or {}
+        if e.get('eventType') == 'v2.capture.rejected' and p.get('kind') == 'DropDown' and p.get('reason') == 'implausible':
+            h = height(p)
+            if h is not None and h > 3.0:
+                refused.append(round(h, 2))
+    if not (drops or refused):
+        return
+    w('')
+    w('## RC187 Known drop links, drops of 3 - 3.5 m')
+    w('- DropDowns registered %d; crossings of a known drop link (a landing 0.08 - 0.55 m lower) %d; drops over 3 m kept %d' % (len(drops), len(known), len(high)))
+    for p in known[:6]:
+        w('  - episode %s: link #%s, start %s end %s' % (p.get('episode'), p.get('known'), p.get('start'), p.get('end')))
+    for p in high[:6]:
+        w('  - episode %s: %.2f m, start %s end %s' % (p.get('episode'), height(p), p.get('start'), p.get('end')))
+    w('- Drops refused over 3 m: %d%s' % (len(refused), (' (' + ', '.join('%.2f m' % h for h in refused[:8]) + ')') if refused else ''))
+    out['rc187'] = {'drops': len(drops), 'knownDrops': len(known), 'highDrops': len(high), 'refusedHigh': len(refused)}
+    w('')
+
+
 def rc186_section(events, w, out):
     """RC186 (raid 20261124-163528): the small door - Core v2's recorder registers each crossing of one of its own published
     WalkThrough links, either way (v2.capture.episode "known" / "knownWay"), as the legacy learner's known WalkThrough route
@@ -2890,7 +2923,7 @@ def rc186_section(events, w, out):
     w('- Crossings of Core v2\'s published Walk links registered: %d (forward %d, reverse %d); raid end %s' % (
         len(known), ways.get('forward', 0), ways.get('reverse', 0), summ.get('known') if summ else None))
     for p in known[:6]:
-        w('  - episode %s: link #%s %s, start %s end %s' % (p.get('episode'), p.get('known'), p.get('knownWay'), p.get('start'), p.get('end')))
+        w('  - episode %s: %s link #%s %s, start %s end %s' % (p.get('episode'), p.get('kind'), p.get('known'), p.get('knownWay'), p.get('start'), p.get('end')))
     w('- Followers detouring past a trail step on the NavMesh (v2.trail.onMeshDetour): %d' % len(det))
     gaps = []
     for p in heads:

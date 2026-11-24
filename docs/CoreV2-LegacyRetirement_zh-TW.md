@@ -517,9 +517,51 @@ RC181 以前是：玩家的示範由舊核心的學習器寫進 `Data/Learning`�
   - RC186 修好之後重新計：RC187、RC188 是觀察期，連續 2 個 RC 沒有這種回報，才做移除舊核心的 RC（最快 RC189）。
 - RC187 要確認：小門兩個方向隊友都會跟、木板不再繞路，以及 parity 的 legacy only 只剩少數真的漏掉的示範。
 
+## 3.20 RC187 做了什麼（2026-11-24）
+
+**起因**：raid 20261124-181020（bigmap，6.9 分鐘，裝了 RC186，PIT 帶 4 隻隊友，Fika 主機）。使用者回報：
+- 小門和雙木板看起來正常。
+- 橋旁的 WalkThrough + DropDown 變成不執行。
+
+**分析結果**
+- 正常的部分：
+  - 小門兩個方向都記到（`known` #162 forward 與 reverse、#164 reverse），木板沒有再把走下來當成 chain 頭（chain 頭 0 次）。
+  - Follow KPI 1.9～2.9%。parity 是 matched 16、legacy only 19、covered 5、backfill 2，legacy only 比 RC185 的 41 少很多。
+- **問題：橋旁的地方 Core v2 什麼都沒記到。**
+  - 玩家從橋上踩到旁邊低 0.549 m 的平台，沿平台走到底，再跳下 3.02～3.2 m 到地面（這一局 3 次）。
+  - 踩到平台那一步：比示範的最低高度 0.55 m 少一點點，所以不算一次 DropDown（`notADrop`）。
+  - 跳到地面那一步：超過舊學習器的 3.0 m，被拒（`implausible`）。
+  - 隊友的足跡上什麼都沒有，只能繞一般 NavMesh 約 60 m（`v2.trail.onMeshDetour` 4 隻都有）。
+  - 以前會走是因為舊學習器的兩個規則：
+    - 不到 0.55 m、但兩端跟一條已證明的 DropDown 一樣的落地，記成那條 link 的一次跨越（V417）。
+    - 超過 3.0 m 的跳下合併進前面那段 WalkThrough（隊友照著走下去）。
+  - 這是 RC185 改由 Core v2 記錄造成的退步：F12「13」選 `Legacy` 就不會發生。
+  - 那幾條 link（#231 WalkThrough、#251 DropDown、#252 walk+drop）一直都沒有發佈，因為端點不在 NavMesh 上；隊友一直都是靠玩家的示範（足跡上的臨時 link）過去的。
+
+**修正（都是一般規則，不寫地圖或物件名稱）**
+- **已知 drop link 的跨越**（`LeaderRecorder.KnownDrop`，規則在 `CapturePolicy.KnownDropCandidate`／`KnownDropLink`／`SameDropPortal`）：
+  - 落地只低 0.08～0.55 m（不夠算一次 DropDown）時，看兩端是不是跟 Core v2 匯入的某一條 DropDown 一樣：同方向，兩端都在 0.85 m、高差 1.25 m 內（舊學習器 V417 的數字）。
+  - 比對所有匯入的 DropDown，不只已發佈的：這裡 Core v2 自己的 #251 沒有發佈，本身只低 0.38 m，但 Bot 跨過 84 次。條件是啟用、不是腿 chain、本身低 0.08～3.5 m。
+  - 一般 NavMesh 走得到的不算。通過同一個學習把關。
+  - 已發佈的 link 登記在 link 自己的兩端（足跡找得到已發佈的 link），沒發佈的登記在玩家自己的兩端（足跡做成臨時 link）。
+  - 事件 `v2.capture.episode` 帶 `known`，跟 RC186 的已知 WalkThrough 一起算在 `known`。
+- **跳下的高度上限 3.0 → 3.5 m**（`CapturePolicy.DropMaxDrop`）：
+  - 舊學習器的 3.0 m 擋不住這種地方，因為更高的會合併進 walk，隊友照樣走。
+  - Bot 跨過 store 裡 3.2 m 的 DropDown 與往下 3.6 m 的 Walk，沒有失敗；Core v2 的 Drop 執行器本身沒有高度上限。
+- **分析器**：新增「RC187 Known drop links, drops of 3 - 3.5 m」一節；RC186 一節的 known 也列出種類。
+- **測試**：RC169 第 98 節。
+
+## 3.21 目前進度（RC187 完成時）
+
+- 第 2 節的 12 項與第 13 項的狀態跟 3.17 一樣。
+- **觀察期再重新計**：
+  - 橋旁的問題用 F12「13」切回 `Legacy` 就不會發生，跟 RC186 的小門一樣算是「需要切回舊核心」的回報。
+  - RC187 修好之後重新計：RC188、RC189 是觀察期，最快 RC190 移除舊核心。
+- RC188 要確認：橋旁那段隊友會跟著跳下去（`v2.capture.episode` 有 `known` 的 DropDown 與一條 3 m 以上的 DropDown），以及其他 RC185 以前會走的地方。
+
 ## 4. 移除舊核心
 
-- **條件**：RC186（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC186 修了 RC185 擷取的退步，觀察期重新計），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC189。
+- **條件**：RC187（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC186、RC187 修了 RC185 擷取的退步，觀察期各重新計一次），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC190。
 - **做法**：移除本身是獨立的 RC。
   - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
   - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。

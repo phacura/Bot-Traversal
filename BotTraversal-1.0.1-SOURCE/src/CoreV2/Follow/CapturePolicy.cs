@@ -75,9 +75,14 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         // ---------------- DropDown ----------------
-        internal const float DropMinDrop = 0.55f, DropMaxDrop = 3f, DropMinPlanar = 0.1f, DropMaxPlanar = 3.25f, DropMaxSeconds = 2.75f, DropMinAirborneSeconds = 0.16f;
+        // RC187 (raid 20261124-181020, the ledge beside the bridge): DropMaxDrop 3 -> 3.5 m. The player's drop off the ledge
+        // measured 3.02 - 3.2 m from the last breadcrumb and was refused every time, so the followers had nothing owed there
+        // and walked 60 m round. The legacy learner's 3 m was no limit on the passage: it merged a higher drop into the walk
+        // before it (MergeRejectedNaturalDropIntoWalkThrough), so the followers still crossed it. The bots cross the store's
+        // drops of 3.2 m and walks down 3.6 m without a failure; Core v2's Drop executor has no height limit of its own.
+        internal const float DropMinDrop = 0.55f, DropMaxDrop = 3.5f, DropMinPlanar = 0.1f, DropMaxPlanar = 3.25f, DropMaxSeconds = 2.75f, DropMinAirborneSeconds = 0.16f;
 
-        /// <summary>The body left the ground without a jump or a vault and landed 0.55 - 3 m lower, 0.1 - 3.25 m on, within 2.75 s.</summary>
+        /// <summary>The body left the ground without a jump or a vault and landed 0.55 - 3.5 m lower, 0.1 - 3.25 m on, within 2.75 s.</summary>
         internal static bool DropPlausible(float airborneSeconds, float totalSeconds, float planar, float dy)
             => airborneSeconds >= DropMinAirborneSeconds && totalSeconds <= DropMaxSeconds && planar >= DropMinPlanar && planar <= DropMaxPlanar &&
                dy <= -DropMinDrop && dy >= -DropMaxDrop;
@@ -229,6 +234,30 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         internal static float PlanarDist(V3 a, V3 b) { float dx = a.X - b.X, dz = a.Z - b.Z; return (float)Math.Sqrt(dx * dx + dz * dz); }
+
+        // ---------------- RC187: crossings of a known drop link (the legacy "native-proven DropDown portal") ----------------
+        // Raid 20261124-181020: the step from the bridge onto the ledge is 0.549 m - just short of the drop minimum - so Core
+        // v2 registered nothing; the legacy learner registered it as a crossing of the DropDown it already knew (V417: a drop of
+        // 0.08 - 0.55 m whose ends are both within 0.85 m and 1.25 m height of a proven DropDown's, the same way round). Core
+        // v2's own link there (#251) is not published (its exit is off the NavMesh) and drops 0.38 m by its own ends, but the
+        // bots crossed it 84 times: every imported DropDown counts, by its own drop of 0.08 m or more.
+        internal const float KnownDropMinDrop = 0.08f, KnownDropPlanar = 0.85f, KnownDropVertical = 1.25f;
+
+        /// <summary>A landing too short for a drop of its own (0.08 - 0.55 m lower, 0.1 - 3.25 m on, within 2.75 s).</summary>
+        internal static bool KnownDropCandidate(float seconds, float planar, float dy)
+            => dy <= -KnownDropMinDrop && dy > -DropMinDrop && planar >= DropMinPlanar && planar <= DropMaxPlanar && seconds <= DropMaxSeconds;
+
+        /// <summary>The links matched: Drop class (DropDown), enabled, not a leg chain, a drop of its own (0.08 - 3.5 m).</summary>
+        internal static bool KnownDropLink(string kind, bool disabled, bool legChain, float linkDrop)
+            => kind == "DropDown" && !disabled && !legChain && linkDrop >= KnownDropMinDrop && linkDrop <= DropMaxDrop;
+
+        /// <summary>Both ends within 0.85 m and 1.25 m height of the link's, the same way round; the score ranks the closest.</summary>
+        internal static bool SameDropPortal(V3 start, V3 end, V3 a, V3 b, out float score)
+        {
+            float sp = PlanarDist(start, a), ep = PlanarDist(end, b), sv = Math.Abs(start.Y - a.Y), ev = Math.Abs(end.Y - b.Y);
+            score = sp + ep + 0.25f * (sv + ev);
+            return sp <= KnownDropPlanar && ep <= KnownDropPlanar && sv <= KnownDropVertical && ev <= KnownDropVertical;
+        }
 
         // ---------------- bookkeeping ----------------
         internal const float EpisodeKeepSeconds = 120f;

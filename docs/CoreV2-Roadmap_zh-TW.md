@@ -90,6 +90,7 @@
 | RC184 | 已實作（2026-11-24；raid 20261124-130754 bigmap，RC183：14 條示範全部當下讀到，2 條 Vault 當下發佈並被 F12 測試 Bot 跨過；當下的 leg chain 0 條，因為跳下都被當成擱置；這一局的 `v2.demo.summary` 全是 0）：學習器自己停用的跳下（頂端不在 NavMesh 上）改成當腿讀進來、不單獨發佈（`legOnly`）；局末的示範總結在診斷檔關閉前寫入。退役第 13 項 A 群（`YieldReadiness`：Core v2 自己的讓路判斷）與 C 群（`PitContract`：用 plugin id 與成員名稱找 PIT，不看版本；指令讀取、F4 掛勾與補送、跟隨路徑檢查都搬到 Core v2，舊的只留 V475 交接）。QA 第 95 節。 | 實機：讓路、PIT 指令（Hold）、F4 集合各一次；示範一次爬上箱頂再跳下，`v2.demo.live` 有 `legs:Climb+DropDown` published | Opus 5.5／high |
 | RC185 | 已實作（2026-11-24；raid 20261124-144058 bigmap，RC184，4 隻 PIT 隊友：21 次跨越全部成功、卡住 0、135 條 link 發佈，3 條示範當下發佈（含一條 `legOnly` 合成的 chain）；舊核心被問了 1 次讓路（死掉的 PIT 隊友），0.54 m 的「回退」其實是 Vault 照設計走回助跑起點）：讓路改成舊核心沒在管的 Bot 一律由 Core v2 回答；分析器另外計 Vault／Climb 的 LeadIn。退役第 13 項 B 群與第 12 項的擷取：`LeaderRecorder` 自己記玩家的足跡與每次 Vault／Climb／Jump／DropDown／WalkThrough（讀遊戲的玩家狀態與 vault API，不掛勾、不看版本），記錄格式跟舊學習器一樣；`LeaderCapture` 是 Core v2 讀示範的唯一入口；F12「13 示範擷取」（`CoreV2` 預設／`Legacy`）；`v2.capture.parity` 跟舊學習器對照；學習把關與匯入共用一次讀檔，擱置用位置記；舊核心的部分經過轉接器（`LegacyLeaderSource`、`LegacyLearningHoldSource`）。QA 第 96 節。 | 實機：各示範一次 Vault／Climb／Jump／跳下／WalkThrough，`v2.capture.episode` 都有、`v2.capture.parity` 大多 matched；新示範照樣當下發佈、下一局照樣匯入 | Opus 5.5／high |
 | RC186 | 已實作（2026-11-24；raid 20261124-163528 bigmap，RC185，4 隻 PIT 隊友：Follow KPI 1.2～2.3%、卡住 0，3 條示範當下發佈；使用者回報小門 WalkThrough 兩個方向隊友都不走、雙木板某個方向繞遠路）：修正 RC185 擷取的退步。記錄器偵測玩家穿過 Core v2 自己已發佈的 WalkThrough link（兩個方向、link 兩端與原始兩端，數字沿用舊學習器的已知 WalkThrough），登記成示範（`known`／`knownWay`）；chain 頭只在玩家兩步之間一直留在那裡時成立（`TrailPolicy.LeftBetween`）；parity 不算舊隊友補的 PhysicalCorridor（`legacyBackfill`），重疊的舊紀錄算 `covered`。觀察期重新計，移除舊核心最快 RC189。QA 第 97 節。 | 實機：小門兩個方向各走一次，隊友跟著走（`v2.capture.episode` 有 `known`、門口沒有 `v2.trail.onMeshDetour`）；木板走下來、繞一圈再走上去，隊友直接走上去 | Opus 5.5／high |
+| RC187 | 已實作（2026-11-24；raid 20261124-181020 bigmap，RC186，4 隻 PIT 隊友：小門兩個方向與木板都正常，Follow KPI 1.9～2.9%，parity legacy only 從 41 降到 19；使用者回報橋旁的 WalkThrough + DropDown 變成不執行）：又一個 RC185 擷取的退步。從橋上踩到旁邊低 0.549 m 的平台不夠算 DropDown，再跳下 3.02～3.2 m 超過 3.0 m 被拒，隊友沒有欠著的步驟而繞 60 m。修正：落地低 0.08～0.55 m、兩端跟 Core v2 匯入的某條 DropDown 一樣時記成那條 link 的跨越（`KnownDrop`，舊學習器 V417 的規則），跳下的上限改成 3.5 m（舊學習器把更高的合併進 walk）。觀察期再重新計，最快 RC190 移除舊核心。QA 第 98 節。 | 實機：從橋上踩到旁邊的平台、走到底跳下，隊友跟著跳下去（`v2.capture.episode` 有 `known` 的 DropDown 與 3 m 以上的 DropDown，沒有 `v2.trail.onMeshDetour`） | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -869,6 +870,18 @@
 | 修正 3 | `LeaderCapture` 的 parity：舊的 PhysicalCorridor（舊核心的隊友自己補的）另外計 `legacyBackfill`；同一類、5 s 內、有一端 1.5 m 內的舊紀錄算 `covered`。分析器新增 RC186 一節。 |
 | 驗證 | QA 第 97 節：用這一局小門 #162 的兩端測兩個方向的穿越與各個門檻、只配 WalkThrough；用木板 episode 7／8 測離開過就沒有 chain 頭、留著或沒有足跡就照舊；箱子照舊；parity 的 backfill 與 covered；記錄器、parity、TrailHost 的程式碼；分析器、文件、沒有地圖名稱。舊 pin 以「RC186 migration」改寫：TrailHost 的 chain 頭 1 處、Test-Ingress 版本 2 處。 |
 | 進度 | 小門的問題用 F12「13」切回 `Legacy` 就不會發生，算是需要切回的回報，所以觀察期重新計：RC187、RC188 觀察，最快 RC189 移除舊核心。 |
+
+## RC187：落地不到 0.55 m 的已知 drop link 也算跨越；跳下的上限 3.5 m
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-24）附上 raid 20261124-181020 的 log 與資料檔：小門跟雙木板看起來正常，橋旁 WT + Dropdown 變成不執行。要求完整分析後決定先修或修完再繼續做 RC187。修正就是 RC187。 |
+| 實測 | raid 20261124-181020 bigmap，6.9 分鐘，RC186，PIT 帶 4 隻隊友，Fika 主機：RC186 的已知 WalkThrough 記到 5 次（小門 #162 兩個方向、#164、#157、#307），chain 頭 0 次；parity matched 16、Core v2 only 1、legacy only 19、covered 5、backfill 2。Follow KPI 1.9～2.9%。 |
+| 問題 | 橋旁：玩家從橋上踩到低 0.549 m 的平台（不到 0.55 m，`notADrop`），走到底再跳下 3.02～3.2 m（超過 3.0 m，`implausible`），3 次都沒記到；三次都有隊友繞一般 NavMesh（約 60 m）。舊學習器把那一步記成已知 DropDown 的跨越（V417），超過 3.0 m 的跳下合併進 walk，所以以前會走。那裡的 link（#231、#251、#252）一直沒有發佈（端點不在 NavMesh 上），隊友一直是靠示範做成的臨時 link。 |
+| 修正 1 | `LeaderRecorder.KnownDrop`：落地低 0.08～0.55 m、兩端跟 Core v2 匯入的某條 DropDown（啟用、不是腿 chain、本身低 0.08～3.5 m，包括沒發佈的）同方向、都在 0.85 m／高差 1.25 m 內，而且一般 NavMesh 走不到，就記成那條 link 的跨越。已發佈的登記在 link 的兩端，沒發佈的登記在玩家自己的兩端。規則在 `CapturePolicy.KnownDropCandidate`／`KnownDropLink`／`SameDropPortal`。 |
+| 修正 2 | `CapturePolicy.DropMaxDrop` 3.0 → 3.5 m。Bot 跨過 store 裡 3.2 m 的 DropDown 與往下 3.6 m 的 Walk 都沒有失敗；Drop 執行器本身沒有高度上限。 |
+| 驗證 | QA 第 98 節：這一局的三次跳下（3.03／3.20／3.02 m）都算、3.6 m 與原地掉落不算；踩到平台那一步（0.549 m）是候選；#251 的原始兩端比對成立，反方向、端點差 1 m、高差 1.3 m 都不成立；`UpdateDrop`／`KnownDrop` 的程式碼；分析器、文件、沒有地圖名稱。舊 pin 以「RC187 migration」改寫：跳下高度 1 處、Test-Ingress 版本 2 處。 |
+| 進度 | 這個問題用 F12「13」切回 `Legacy` 就不會發生，觀察期再重新計：RC188、RC189 觀察，最快 RC190 移除舊核心。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
