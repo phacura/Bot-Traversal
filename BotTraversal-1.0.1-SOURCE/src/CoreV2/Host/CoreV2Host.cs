@@ -62,6 +62,7 @@ namespace BotTraversal.CoreV2.Host
             map = mapId;
             PrivateLinkPublisher.ResetRaid();
             TrialLinks.ResetRaid();   // RC181
+            LiveDemonstrations.ResetRaid();   // RC182
             PhysicalTracks.Clear();
             ResetShadowStats();
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.unpublish");
@@ -134,6 +135,7 @@ namespace BotTraversal.CoreV2.Host
 
         internal static void Shutdown(string reason)
         {
+            V2Log.Event("v2.demo.summary", null, new { map, reason, live = LiveDemonstrations.Summary(), trial = TrialLinks.Summary(), candidates = CandidateStore.Summary() });   // RC182
             OutcomeLedgerStore.Flush("shutdown:" + reason);   // RC170e: the ledger of the raid that ends
             CandidateStore.Flush("shutdown:" + reason);       // RC172c: the learning store of the raid that ends
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links
@@ -193,6 +195,7 @@ namespace BotTraversal.CoreV2.Host
                         if (now >= nextPhysicalAt) { nextPhysicalAt = now + PhysicalScanInterval; PhysicalLeakScan(leader, now); }
                         if (now >= nextShadowAt) { nextShadowAt = now + ShadowInterval; Shadow(followers, leader, now); }
                         if (now >= nextShadowSummaryAt) { nextShadowSummaryAt = now + ShadowSummaryInterval; ShadowSummary(); }
+                        LiveDemonstrations.Tick(now);   // RC182: the player's demonstrations published in the raid they are made in
                         break;
                 }
             }

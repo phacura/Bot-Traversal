@@ -38,6 +38,7 @@ namespace BotTraversal.CoreV2.Knowledge
             public EdgeClass Class;
             public V3 Entry, Exit;
             public int Crossed, Partial, Failed, Seq;
+            public int Demonstrated;   // RC182: the player's demonstrations of it (Core v2's own record of what the player taught)
             public Dictionary<string, object> Link;   // the nativeproven.json link (without "CoreV2")
         }
 
@@ -64,21 +65,25 @@ namespace BotTraversal.CoreV2.Knowledge
                (aEntry - bEntry).PlanarLength <= SameMetres && Math.Abs(aEntry.Y - bEntry.Y) <= SameVertical &&
                (aExit - bExit).PlanarLength <= SameMetres && Math.Abs(aExit.Y - bExit.Y) <= SameVertical;
 
+        /// <summary>RC182: the player demonstrated the crossing (Core v2's own record of it; no proof).</summary>
+        internal const string Demonstration = "demonstrated";
+
         /// <summary>
         /// One finished crossing of a temporary trail edge. "crossed" makes a candidate (the link must have a key and a
         /// kind) or counts on the one of the same key or place; "partial" / "failed" count only on an existing candidate.
+        /// RC182: "demonstrated" (the player's own crossing) makes a candidate as "crossed" does, but counts no proof.
         /// Returns "created", "counted" or "ignored:&lt;why&gt;".
         /// </summary>
         internal string Note(Dictionary<string, object> link, EdgeClass cls, V3 entry, V3 exit, string outcome, string release)
         {
-            if (outcome != "crossed" && outcome != "partial" && outcome != "failed") return "ignored:outcome";
+            if (outcome != "crossed" && outcome != "partial" && outcome != "failed" && outcome != Demonstration) return "ignored:outcome";
             string key = link != null ? MiniJson.Str(link, "ExperienceKey") : null;
             string kind = link != null ? MiniJson.Str(link, "Kind") : null;
             if (!Finite(entry) || !Finite(exit)) return "ignored:noEnds";
             Candidate c = Find(key) ?? FindPlace(cls, entry, exit);
             if (c == null)
             {
-                if (outcome != "crossed") return "ignored:notCrossedYet";
+                if (outcome != "crossed" && outcome != Demonstration) return "ignored:notCrossedYet";
                 if (link == null) return "ignored:noRecord";
                 if (string.IsNullOrEmpty(kind)) return "ignored:noKind";
                 bool placeKey = string.IsNullOrEmpty(key);
@@ -113,6 +118,7 @@ namespace BotTraversal.CoreV2.Knowledge
         private void Count(Candidate c, string outcome, string release)
         {
             if (outcome == "crossed") c.Crossed++;
+            else if (outcome == Demonstration) c.Demonstrated++;   // RC182
             else if (outcome == "partial") c.Partial++;
             else c.Failed++;
             c.Release = release;
@@ -203,7 +209,8 @@ namespace BotTraversal.CoreV2.Knowledge
                     ["CoreV2"] = new Dictionary<string, object>(StringComparer.Ordinal)
                     {
                         ["Crossed"] = (double)c.Crossed, ["Partial"] = (double)c.Partial, ["Failed"] = (double)c.Failed,
-                        ["Release"] = c.Release, ["FirstRelease"] = c.FirstRelease, ["Seq"] = (double)c.Seq
+                        ["Release"] = c.Release, ["FirstRelease"] = c.FirstRelease, ["Seq"] = (double)c.Seq,
+                        ["Demonstrated"] = (double)c.Demonstrated   // RC182
                     }
                 };
                 Write(sb, link);
@@ -235,6 +242,7 @@ namespace BotTraversal.CoreV2.Knowledge
                 {
                     Key = key, Kind = kind, Class = PublishPolicy.ClassOf(k), Entry = entry, Exit = exit, Link = link,
                     Crossed = I(v2, "Crossed"), Partial = I(v2, "Partial"), Failed = I(v2, "Failed"), Seq = I(v2, "Seq"),
+                    Demonstrated = I(v2, "Demonstrated"),   // RC182 (0 in older files)
                     Release = MiniJson.Str(v2, "Release"), FirstRelease = MiniJson.Str(v2, "FirstRelease")
                 });
             }

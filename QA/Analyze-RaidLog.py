@@ -298,6 +298,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
     rc180_section(events, w, out)  # RC180: PIT optional (the raid runs without followers), stale medical holds, the way via the step
     rc176a_section(events, w, out)  # RC176a: link agent types from the loaded NavMesh, round trips by direction, detours past an on-mesh trail
@@ -2851,6 +2852,55 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc182_section(events, w, out):
+    """RC182: the player's demonstrations published in the raid they were made in (v2.demo.live per demonstration:
+    published / alreadyPublished / why not; v2.demo.summary at the end) and kept in Core v2's own candidate store
+    (outcome demonstrated) - the user, 2026-11-24: a Vault shown in raid 20261124-101708 reached the general bots only
+    at the next raid's import. Live demonstration links are numbered 800001 and up; their crossings are v2.trial."""
+    live = [e for e in events if e.get('eventType') == 'v2.demo.live']
+    summ = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.demo.summary'), None)
+    if not live and summ is None:
+        return
+    w('')
+    w('## RC182 Demonstrations published in the same raid')
+    outcomes = {}
+    for e in live:
+        o = (e.get('payload') or {}).get('outcome')
+        outcomes[o] = outcomes.get(o, 0) + 1
+    ids = set()
+    for e in live:
+        pl = e.get('payload') or {}
+        if pl.get('outcome') == 'published' and pl.get('edgeId') is not None:
+            ids.add(pl.get('edgeId'))
+    w('- Demonstrations read %d: %s' % (len(live), outcomes))
+    for e in live[:12]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s episode %s %s: %s%s%s, stored %s, key %s' % (
+            e.get('raidTime', 0), pl.get('episode'), pl.get('kind'), pl.get('outcome'),
+            (' #%s' % pl.get('edgeId')) if pl.get('edgeId') is not None else '', ' (trial)' if pl.get('trial') else '',
+            pl.get('stored'), pl.get('key')))
+    crossed = [e for e in events if e.get('eventType') == 'v2.trial' and (e.get('payload') or {}).get('edgeId') in ids]
+    co = {}
+    for e in crossed:
+        o = (e.get('payload') or {}).get('outcome')
+        co[o] = co.get(o, 0) + 1
+    gen = sum(1 for e in crossed if (e.get('payload') or {}).get('general'))
+    w('- Crossings of this raid\'s demonstration links: %d %s (general bots %d)' % (len(crossed), co, gen))
+    if summ is not None:
+        lv = summ.get('live') or {}
+        cand = summ.get('candidates') or {}
+        w('- Summary: read %s, published %s (trial %s), already published %s, stored %s, not published %s; reasons %s' % (
+            lv.get('read'), lv.get('published'), lv.get('trials'), lv.get('alreadyPublished'), lv.get('stored'),
+            lv.get('notPublished'), lv.get('reasons')))
+        w('- Candidate store: demonstrations %s (%s)' % (cand.get('demonstrations'), cand))
+    else:
+        w('- Summary: none (the raid did not end through Core v2 shutdown)')
+    out['rc182'] = {'read': len(live), 'outcomes': outcomes, 'publishedIds': sorted(ids), 'crossings': len(crossed),
+                    'crossingOutcomes': co, 'generalCrossings': gen,
+                    'summary': (summ or {}).get('live'), 'demonstrations': ((summ or {}).get('candidates') or {}).get('demonstrations')}
+    w('')
+
 
 def rc181_section(events, w, out):
     """RC181: the raid starts once the game has started and Core v2 validates on a settled NavMesh (v2.navmesh phase

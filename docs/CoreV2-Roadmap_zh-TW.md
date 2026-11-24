@@ -85,6 +85,7 @@
 | RC179 | 已實作（2026-11-23；raid 20261123-113711 bigmap，RC178：94 次跨越全部成功、卡住 0、自動傳送 0，100 條 link 全部發佈；排隊 p90 2.59 s 達標；沒達標：靜止 Leon 4.3 %）：治療、API 暫停這類不讓 Bot 自己的路走 link 的暫停，結束 agent 手上所有沒在進行中的工作與 5 秒寬限（`PitFollowerPolicy.HoldEndsAgentWork`／`KeepsOwnLinkGrace`；PIT 指令照舊只結束足跡那一步）。舊核心退役第三步：移動寫入權限（`MovementWriters`／`MovementWriterPolicy`）與五個防拉回 patch（`MoverPullBackGuard`）改由 Core v2 擁有，舊核心寫實作登記進來；第 13 項盤點（39 處，A 讓路與 C PIT 相容層 RC181、B 足跡 RC180、D session 與 E 舊核心分支到移除）。Knight 掉出地圖是 PIT 生成登記逾時，不是 BT。 | 實機：治療時不再走 link；每種動作各跨一次，不被拉回 | Opus 5.5／high |
 | RC180 | 已實作（2026-11-23；raid 20261123-214610 bigmap，RC179：28 次跨越全部成功、卡住 0、自動傳送 0，102 條 link 全部發佈，排隊 p90 1.85 s 達標；沒達標：靜止 Chris 4.5 %，幾乎都是治療卡住那段）：PIT Fireteam 改成非必要。這一局改由玩家決定（`RaidLifecyclePolicy`：玩家活著、Traversal 開著、Fika 主機或沒裝 Fika；隊友出現或消失不再開始或結束這一局），Fika 用戶端不學習不發佈；不再參照 BigBrain（`FollowAction` 照基底型別名稱判斷、Bot 照成員找），QA 檢查 DLL 不參照任何其他 mod；F12 文字不再說需要 PIT。實機兩個問題：足跡長度取「從游標量」與「走到這一步的起點再加上之後的足跡」較短的（`TrailPolicy.TrailWay`），落後的隊友不再繞 44 m 平地去追一步 Climb；手上的醫療控制器 12 秒以上、身體被移動 3 m 以上就不再當作治療中（`PitFollowerPolicy.MedicalStale`），治療 mod 卡住時不再整局不 Traversal。PIT 1.1.3 只改生成與手勢選單，BT 不用改。 | 實機：有 PIT 時落後的隊友直接走那一步、治療卡住會恢復；沒有 PIT 時這一局照樣開始、link 發佈、一般 Bot 與 F12 測試 Bot 照常跨越 | Opus 5.5／high |
 | RC181 | 已實作（2026-11-23；raid 20261123-225612 bigmap，RC180：51 次跨越全部成功（都走臨時 link）、卡住 0、自動傳送 0、靜止全部達標；0 條 link 發佈（RC180 開局太早，NavMesh 還沒載完）；排隊 p90 2.83 s 沒達標）：這一局等遊戲本身開始才開始（`RaidLifecyclePolicy.Starts` 的 `gameStarted`），NavMesh 指紋兩次一樣才驗證（`NavMeshSettle`，最多 30 s）；補血後自己的 AI 拒絕足跡步驟時保留最多 20 s（`PitFollowerPolicy.RefusalWaits`，Chris 233 m 對 46 m）；試用 link：證明不夠但其他把關通過的邊以試用發佈，舊版本的成功跨越也算證明，試用失敗這局拿掉、累積 2 次不再試（`trialFailedTwice`），PIT 隊友也會走。QA 第 92 節。 | 實機：有 PIT 時 link 正常發佈（有 `v2.navmesh` settle）、有試用 link 與 `v2.trial`、治療後 `v2.pit.ownAiWait` 多數 taken；沒有 PIT 的一局照常開始與發佈，新示範的 Vault 下一局以試用 link 發佈、一般 Bot 跨過記 crossed | Opus 5.5／high |
+| RC182 | 已實作（2026-11-24；RC181 實測：有 PIT 一局 102 次跨越全部成功、132 條 link 發佈（試用 28）、卡住 0；沒有 PIT 一局照常開始、132 條發佈、F12 測試 Bot 7 次跨越全部成功）：示範的當下就驗證並以試用 link 發佈給一般 Bot（`LiveDemonstrations`／`LiveDemoPolicy`，800001 起，一局最多 60 條）；第 12 項：Core v2 自己記下玩家的示範（candidates 的 `demonstrated`，下一局不需要 `Data/Learning`）；舊核心 runtime 只在這一局裡跑（每局多出的 30 s `-g2` JSONL）。第 13 項 B 群另排 RC184。QA 第 93 節。 | 實機：示範一條新的 Vault 或 WalkThrough，幾秒後有 `v2.demo.live` published（trial），一般 Bot 跨過記 `v2.trial`；沒有 `-g2` 的 JSONL | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -792,6 +793,20 @@
 | 留下的影響 | 這一局把不完整的指紋寫進 `bigmap.navmesh.json`，3 條邊被重新對齊或降級；下一局完整的 NavMesh 會被當成改變、重新驗證，被降級的要重新證明。資料檔不用改。 |
 | 驗證 | QA 第 92 節：`Starts` 16 種組合、`GameStarted`、`NavMeshSettle` 與這局的重播（241735 → 280753 在 6 s 穩定、一直變在 30 s 用當下）；plugin、`Settling` 與 `Retake` 的接線；`RefusalWaits` 的邊界與 Chris 的重播；`TrialLinkPolicy`、`FromLedger`；合成邊的把關（試用、一次失敗、兩次失敗、救援、舊版本的證明轉正式、停用的邊）；`TrialLinks.Attach`；ledger、host、outcome、`Withdraw` 的接線；規則程式沒有地圖名稱；舊 runtime 沒有新東西。RC172a、RC172c、RC173w、RC175b、RC180 的舊檢查照規則加 RC181 migration。 |
 | 進度 | 退役 12 項完成 10 項；PIT 非必要：RC180 基礎與 RC181 試用 link 完成（還沒實測沒有 PIT 的一局）。剩 RC182（第 12 項 + 13 B）、RC183（13 A、13 C）。RC183 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC186）。 |
+
+## RC182：示範的當下就發佈；Core v2 自己記下玩家的示範（第 12 項）；舊核心 runtime 只在這一局裡跑
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-24）：RC181 有 PIT 與沒有 PIT 各一局都正常；問示範的 link 是不是要到下一局才發佈給一般 Bot、能不能示範的當下就發佈。然後接著做 RC182。 |
+| 實測（有 PIT） | raid 20261124-101708 bigmap，7.4 分鐘，4 隻隊友：132 條 link 發佈（自我檢查失敗 0，試用 28），NavMesh 3 s 穩定；102 次跨越全部成功（試用 link 5 次）；卡住 0、看門狗 0；Chris 466 s 被自己的 AI（`CombatRunToCoverAction`）拒絕，RC181 的等待 7.9 s 後交給代理並跨過；排隊 p90 4.61 s 沒達標；靜止 Chris 5.7 %（大多是 450～459 s 治療中）。 |
+| 實測（沒有 PIT） | raid 20261124-103519，2.5 分鐘：這一局照常開始，132 條發佈（試用 26）；F12 測試 Bot 跟隨跨越 7 次全部成功，candidates 89 → 92；一般 Bot 沒有走到 link 附近。 |
+| 兩局都多一個 30 s 的 JSONL（修正） | `-g2`：舊核心 runtime 每幀都 tick，它的自我修復在玩家活著、遊戲還沒開始時開了一局自己的，RC181 的遊戲開始規則再開真正的一局時用 `newRaid` 結束它。plugin 改成 `if(active)FollowerTraversalTestRuntime.TickMainThread();`。 |
+| 示範當下發佈 | `Host/LiveDemonstrations.cs` 與純規則 `Knowledge/LiveDemoPolicy.cs`：`CoreV2Host` 在 Running 時每秒讀一次玩家的示範（足跡的 episode），登記 3 s 後讀（`held` 不發佈，15 s 沒紀錄 `noRecord`）；`TrailEdges.FromEpisode` 取兩端，已有同一處發佈的 link 就跳過（`alreadyPublished`）；`CandidateBook.LinkOf` → `CandidateStore.NoteDemonstration` → `LegacyLearningImporter.ImportRoot` → `EdgeValidator.Validate` → `PrivateLinkPublisher.TryPublish`。編號 800001 起，一局最多 60 條；證明不夠所以是試用 link，失敗就拿掉。log `v2.demo.live`、`v2.demo.summary`。 |
+| 第 12 項 | `CandidateBook` 多一個結果 `demonstrated`：建立 candidate 或再記一次，不算證明（檔案多 `Demonstrated`，舊檔讀成 0）。下一局不需要 `Data/Learning` 也從這裡匯入成試用 link。 |
+| 計畫調整 | 第 13 項 B 群（玩家足跡與示範的偵測、原生參數、學習把關的保留）在舊核心 runtime 有 4 個登記點，要整組換，另排 RC184；移除舊核心最快 RC187。 |
+| 驗證 | QA 第 93 節：`LiveDemoPolicy`（讀取時機、上限、編號範圍不跟 leg chain／足跡／救援／lane 重疊、key）與 1 Hz 重播；`demonstrated` 的建立、再記、存檔來回、舊檔、下一局匯入成試用 link、之後的跨越算證明；host、store、plugin 的接線；舊 runtime 沒有新東西；新程式沒有地圖名稱。 |
+| 進度 | 第 12 項的寫入完成；剩 RC183（13 A、13 C）、RC184（13 B 與第 12 項的擷取）。RC184 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC187）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

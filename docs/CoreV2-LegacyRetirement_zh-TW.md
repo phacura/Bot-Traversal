@@ -47,8 +47,9 @@
 | RC179（已完成） | 4、5：移動寫入權限與防拉回 patch。這兩項兩個核心都要用，搬到 Core v2 後，舊核心反過來依賴 Core v2。 | 實機：每種動作（Walk、Drop、Vault、Climb、Jump、蹲姿）各跨過一次以上，`Movement writer rejected` 不增加 |
 | RC180（已完成） | PIT 非必要的基礎（RC180 起的新目標，見 3.6）：這一局從玩家活著進入 raid 開始，不再等第一隻 PIT 隊友；Fika 只有主機學習與發佈；不再參照 BigBrain。 | 實機：拿掉 PIT 的一局，有 JSONL、有發佈 link、一般 Bot 跨過 link、F12 測試 Bot 的 FollowPlayer 跨過新示範後記進 candidates |
 | RC181（已完成，見 3.8） | 試用 link：玩家示範並通過驗證器的邊先以「試用」發佈給一般 Bot；任何 Bot 自然跨成功一次就算一次證明，次數到了（Walk 1、Drop／Vault／Climb 2、Jump 3）轉成正式。試用中失敗一次這局就不再走；跨局累積失敗就隔離。也決定沒有 PIT 時 F12「07」的預設。 | 實機：沒有 PIT 的一局示範一條新的 Vault，一般 Bot 自然跨過並計入證明 |
-| RC182 | 12 與 13 B：玩家示範的學習由 Core v2 自己記錄（寫在 `Data/CoreV2`，`Data/Learning` 仍然只讀，匯入時兩邊都讀），加上足跡與學習把關。 | 實機：新示範一條 Vault 與一條 WalkThrough，下一局 Core v2 會發佈 |
+| RC182（已完成，見 3.10） | 12：玩家的示範由 Core v2 自己記錄（`Data/CoreV2` 的 candidates，`Data/Learning` 仍然只讀），而且示範的當下就驗證、以試用 link 發佈給一般 Bot。13 B（擷取）改到 RC184。 | 實機：新示範一條 Vault，這一局就有 `v2.demo.live` published，一般 Bot 跨過記 `v2.trial` |
 | RC183 | 13 A、13 C：讓路的判斷與 PIT 相容層改成 Core v2 自己的版本。 | 實機：讓路、PIT 指令、F4 集合各一次 |
+| RC184 | 13 B 與第 12 項的擷取：玩家的足跡與示範的偵測（Vault／Climb／Jump／Drop／WalkThrough 的登記、原生參數、學習把關的保留）改由 Core v2 自己做，舊核心的學習器不再需要。 | 實機：關掉舊核心的學習器（或移除前的最後一版），新示範照樣當下發佈、下一局照樣匯入 |
 
 ## 3.1 RC177 做了什麼（2026-11-22）
 
@@ -218,9 +219,68 @@
 - **還剩**：RC182 第 12 項與 13 B（Core v2 自己記錄玩家示範）；RC183 第 13 A、13 C；第 13 項 D、E 群與第 10 項剩下的部分在移除舊核心的 RC 一起處理。
 - **之後**：RC183 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC186）。
 
+## 3.10 RC182 做了什麼（2026-11-24）
+
+**這一版之前的實測**（RC181，bigmap，各一局）
+
+- **有 PIT**（raid 20261124-101708，7.4 分鐘，4 隻隊友）：
+  - 132 條 link 發佈，自我檢查失敗 0；其中 28 條是試用 link。NavMesh 3 秒就穩定（`settled`）。
+  - 102 次跨越全部成功，其中試用 link 5 次。卡住 0 次，看門狗 0 次。
+  - Chris 在 466 s 被自己的 AI（找掩體）拒絕，RC181 的等待保留這一步，7.9 秒後交給代理並跨過。
+  - Chris 靜止 5.7 %，大多是 450～459 s 治療中站著。
+- **沒有 PIT**（raid 20261124-103519，2.5 分鐘）：
+  - 這一局照常開始，132 條 link 發佈，其中 26 條試用。
+  - F12 測試 Bot 跟隨玩家跨越 7 次全部成功，Core v2 的 candidates 從 89 增加到 92。
+  - 一般 Bot 這局沒有走到 link 附近，所以沒有跨越。
+- **兩局都多一個 30 秒的 JSONL（`-g2`）**：
+  - 原因：舊核心 runtime 每幀都在跑，它的自我修復在玩家一活著（遊戲還沒開始）時就開了一局自己的。RC181 的「遊戲開始」規則再開真正的一局時，用 `newRaid` 把它結束。
+  - 修正：舊核心 runtime 只在 BT 的這一局裡才跑（`if(active)`）。
+
+**使用者的問題：示範的 link 要到下一局才發佈嗎？**
+
+RC181 以前是：玩家的示範由舊核心的學習器寫進 `Data/Learning`，Core v2 在下一局開始時匯入、驗證、發佈。這一局裡只有跟著玩家足跡的隊友（PIT 隊友、F12 測試 Bot）會用臨時 edge 跟過去，一般 Bot 要等下一局。
+
+**RC182 改了什麼**
+
+1. **示範的當下就發佈**（`CoreV2/Host/LiveDemonstrations.cs`，純規則 `LiveDemoPolicy`）：
+   - 每秒讀一次玩家的新示範。
+   - 登記 3 秒後讀取，等學習器的紀錄和學習把關。被把關擋下的不發佈（`held`）；15 秒還沒有紀錄就放棄（`noRecord`）。
+   - 建 edge 的步驟跟開局匯入時一樣：紀錄、兩端、這次跨越的足跡與姿勢，經過同一個匯入器、`EdgeValidator`（學習把關、兩端在 NavMesh 上、起跑點與落地點、NavMesh 本來就走得過去）與發佈把關。
+   - 通過就馬上發佈成私有 link。還沒有 Bot 跨過，所以是試用 link（RC181）：一般 Bot 跨失敗就拿掉。
+   - 同一個地方已經有發佈的 link 就不重複發佈（`alreadyPublished`）。
+   - 編號從 800001 開始，一局最多 60 條。log `v2.demo.live`，結束時 `v2.demo.summary`。
+2. **第 12 項：Core v2 自己記下玩家的示範**：
+   - 同一個示範寫進 Core v2 自己的 candidates（`Data/CoreV2/{map}.candidates.json`，`Demonstrated` 次數，不算證明）。
+   - 下一局就算沒有舊核心寫的 `Data/Learning`，也會從這裡匯入，以試用 link 發佈。Bot 跨成功才算證明。
+   - `Data/Learning` 仍然只讀。
+3. **舊核心 runtime 只在這一局裡跑**（上面的 `-g2` 問題）。
+
+**還沒搬的：第 13 項 B 群（擷取）改到 RC184**
+
+- 示範本身的偵測（玩家的足跡、每次 Vault／Climb／Jump／Drop／WalkThrough 的登記與原生參數、學習把關的保留）還是舊核心的學習器在做，Core v2 透過唯讀的橋讀取（`SnapshotLeaderTrail`、`SnapshotLeaderEpisodes`、`LeaderEpisodeRecord`、`LeaderEpisodeHeld`）。
+- 這部分在舊核心 7.5 萬行的 runtime 裡有 4 個登記點，要搬就要整組一起換，所以另外做一個 RC（RC184）。
+- 移除舊核心最快 RC187。
+
+**驗收（下一局，有沒有 PIT 都可以）**：
+- 示範一條以前沒走過的 Vault 或 WalkThrough：幾秒後有 `v2.demo.live` outcome `published`、`trial` true。
+- 附近的一般 Bot 走它時有 `v2.trial` crossed。
+- 結束時 `v2.demo.summary` 的 stored > 0。
+- 下一局開始時它從 candidates 匯入。
+- 沒有 `-g2` 的 30 秒 JSONL。
+
+## 3.11 目前進度（RC182 完成時）
+
+- **第 2 節的 12 項**：完成 10 項，第 12 項的「寫入」完成（Core v2 自己記錄、當下發佈），「擷取」跟第 13 項 B 群一起在 RC184。
+- **PIT 非必要**：RC180 基礎、RC181 試用 link、RC182 示範當下發佈完成；沒有 PIT 的一局已實測（RC181）。
+- **還剩**：
+  - RC183：第 13 項 A、C 群。
+  - RC184：第 13 項 B 群與第 12 項的擷取（Core v2 自己的足跡與示範偵測）。
+  - 第 13 項 D、E 群與第 10 項剩下的部分，在移除舊核心的 RC 一起處理。
+- **之後**：RC184 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC187）。
+
 ## 4. 移除舊核心
 
-- **條件**：RC183 完成後（RC180 把 PIT 改成非必要後再改；RC179 時是 RC181，原本是 RC180），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC186。
+- **條件**：RC184 完成後（RC182 把第 13 項 B 群另外排成 RC184；RC180 時是 RC183），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC187。
 - **做法**：移除本身是獨立的 RC。
   - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
   - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。

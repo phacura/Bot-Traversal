@@ -27,6 +27,7 @@ namespace BotTraversal.CoreV2.Host
         private static bool readFailed;
         private static float nextFlushAt;
         internal static int Writes, WriteErrors, Created, Counted, Ignored, NoteEvents;
+        internal static int Demonstrations;   // RC182: the player's demonstrations noted (LiveDemonstrations)
         internal static int PlaceKeys;   // RC172c2
         internal static CandidateBook.MergeResult LastMerge;
 
@@ -40,6 +41,7 @@ namespace BotTraversal.CoreV2.Host
         internal static CandidateBook Load(string map)
         {
             Writes = WriteErrors = Created = Counted = Ignored = NoteEvents = 0;
+            Demonstrations = 0;   // RC182
             PlaceKeys = 0;   // RC172c2
             LastMerge = default(CandidateBook.MergeResult);
             nextFlushAt = 0f;
@@ -91,6 +93,20 @@ namespace BotTraversal.CoreV2.Host
                 });
         }
 
+        /// <summary>
+        /// RC182 (item 12): one of the player's demonstrations, kept in Core v2's own store (Data/CoreV2) as a candidate
+        /// with no proof; the next raid imports it from here without the legacy learning file. The result of CandidateBook.Note.
+        /// </summary>
+        internal static string NoteDemonstration(Dictionary<string, object> link, TraversalEdge edge)
+        {
+            if (book == null || readFailed || edge == null) { Ignored++; return "ignored:noStore"; }
+            string result = book.Note(link, edge.Class, edge.Entry, edge.Exit, CandidateBook.Demonstration, Release);
+            if (result == "created" || result == "created:placeKey") { Created++; Demonstrations++; }
+            else if (result == "counted") { Counted++; Demonstrations++; }
+            else Ignored++;
+            return result;
+        }
+
         internal static void Tick(float now)
         {
             if (book == null || !book.Dirty || now < nextFlushAt) return;
@@ -136,6 +152,7 @@ namespace BotTraversal.CoreV2.Host
         {
             candidates = Count, created = Created, counted = Counted, ignored = Ignored, writes = Writes, writeErrors = WriteErrors,
             placeKeys = PlaceKeys,   // RC172c2
+            demonstrations = Demonstrations,   // RC182
             merged = new { read = LastMerge.Read, matchedKey = LastMerge.MatchedKey, matchedPlace = LastMerge.MatchedPlace, imported = LastMerge.Imported, refused = LastMerge.Refused }
         };
     }
