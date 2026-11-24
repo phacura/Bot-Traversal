@@ -35,6 +35,11 @@ namespace BotTraversal.CoreV2.Knowledge
             return null;
         }
 
+        /// <summary>RC183: refused demonstrations kept as legs of a leg chain (LegChainPolicy), at most this many a raid.</summary>
+        internal const int MaxLegs = MaxPerRaid;
+
+        internal static bool LegRoom(int kept) => kept < MaxLegs;
+
         /// <summary>Room for one more this raid.</summary>
         internal static bool Room(int handled) => handled < MaxPerRaid;
 

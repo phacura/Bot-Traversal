@@ -18,6 +18,12 @@ namespace BotTraversal.CoreV2.Host
     /// (EdgeValidator: the learning audit, the NavMesh ends, staging / settle, a NavMesh that already walks it) and published
     /// as a private link. Below its class minimum of proofs it is a trial link (RC181): a failed crossing takes it off.
     /// A demonstration of a crossing already published is left to that link.
+    ///
+    /// RC183 (raid 20261124-114345: three Climb + drop demonstrations over a wall whose top is off the NavMesh): a Climb that
+    /// ends on such a top ("exitOffNavMesh") and the drop down from it ("entryOffNavMesh") are each refused, and the raid start
+    /// joins them into one leg-chain link (LegChainPolicy) only in the next raid. The raid's own refused demonstrations are now
+    /// kept as legs, and after each one the chains among them are built, readied (CoreV2Host.ReadyLegChain, as at the raid
+    /// start) and published at once.
     /// </summary>
     internal static class LiveDemonstrations
     {
@@ -28,16 +34,18 @@ namespace BotTraversal.CoreV2.Host
         private static readonly List<TraversalEdge> PublishedScratch = new List<TraversalEdge>();
         private static readonly HashSet<int> Done = new HashSet<int>();
         private static readonly Dictionary<string, int> Reasons = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly List<TraversalEdge> Legs = new List<TraversalEdge>();   // RC183: refused demonstrations, legs of a chain
+        private static readonly HashSet<string> ChainKeys = new HashSet<string>(StringComparer.Ordinal);
         private static float nextAt;
         private static int ids;
 
-        internal static int Read, Published, Trials, Known, Stored, NotPublished;
+        internal static int Read, Published, Trials, Known, Stored, NotPublished, Chains;
 
         internal static void ResetRaid()
         {
-            Episodes.Clear(); Points.Clear(); PublishedScratch.Clear(); Done.Clear(); Reasons.Clear();
+            Episodes.Clear(); Points.Clear(); PublishedScratch.Clear(); Done.Clear(); Reasons.Clear(); Legs.Clear(); ChainKeys.Clear();
             nextAt = 0f; ids = 0;
-            Read = Published = Trials = Known = Stored = NotPublished = 0;
+            Read = Published = Trials = Known = Stored = NotPublished = Chains = 0;
         }
 
         /// <summary>Once a second while the private links run (CoreV2Host, phase Running).</summary>
@@ -85,11 +93,47 @@ namespace BotTraversal.CoreV2.Host
             e.NativeSuccesses = 0;
             e.FromCandidate = true;
             EdgeValidator.Validate(e);
-            if (!e.Publishable) { Finish(ep, e, e.Reason, stored); return; }
+            if (!e.Publishable) { Finish(ep, e, e.Reason, stored); KeepLeg(e); PublishChains(ep); return; }
             if (!PrivateLinkPublisher.TryPublish(e, out string reason)) { e.Reason = reason; e.Publishable = false; Finish(ep, e, reason, stored); return; }
             Published++;
             if (e.Trial) { Trials++; TrialLinks.Published++; }
             Finish(ep, e, "published", stored);
+        }
+
+        /// <summary>RC183: a refused demonstration may be a leg of a chain (LegChainPolicy decides by its ends and its gate).</summary>
+        private static void KeepLeg(TraversalEdge e)
+        {
+            if (e != null && e.Legs == null && LiveDemoPolicy.LegRoom(Legs.Count)) Legs.Add(e);
+        }
+
+        /// <summary>
+        /// RC183: the leg chains among the raid's refused demonstrations, each new one readied and published as at the raid
+        /// start (a trial link: no bot has crossed it yet). Its legs leave the pool once it is published.
+        /// </summary>
+        private static void PublishChains(TrailEpisode ep)
+        {
+            if (Legs.Count < 2) return;
+            List<TraversalEdge> chains;
+            try { chains = LegChainPolicy.Build(Legs, CoreV2Host.EntryOnNavMesh, CoreV2Host.ExitOnNavMesh, out _); }
+            catch (Exception ex) { V2Log.Warning("[BT] live leg chains: " + ex.Message); return; }
+            foreach (TraversalEdge c in chains)
+            {
+                if (!ChainKeys.Add(c.Key)) continue;
+                PrivateLinkPublisher.All(PublishedScratch);
+                bool known = false;
+                foreach (TraversalEdge p in PublishedScratch)
+                    if (TrailEdges.SameCrossing(p.Class, p.Entry, p.Exit, c.Class, c.Entry, c.Exit)) { known = true; break; }
+                if (known) { Known++; Finish(ep, c, "alreadyPublished", null); continue; }
+                c.Id = LiveDemoPolicy.Id(++ids);
+                c.FromCandidate = true;
+                CoreV2Host.ReadyLegChain(c);
+                if (!c.Publishable) { Finish(ep, c, c.Reason, null); continue; }
+                if (!PrivateLinkPublisher.TryPublish(c, out string reason)) { c.Reason = reason; c.Publishable = false; Finish(ep, c, reason, null); continue; }
+                Published++; Chains++;
+                if (c.Trial) { Trials++; TrialLinks.Published++; }
+                foreach (TraversalEdge leg in c.Legs) Legs.Remove(leg);
+                Finish(ep, c, "published", null);
+            }
         }
 
         private static void Finish(TrailEpisode ep, TraversalEdge e, string outcome, string stored)
@@ -100,6 +144,7 @@ namespace BotTraversal.CoreV2.Host
             V2Log.Event("v2.demo.live", null, new
             {
                 episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, outcome, edgeId = e?.Id, trial = e != null && e.Trial,
+                chain = e?.Legs != null ? e.Chain : null, legs = LegIds(e),   // RC183: a leg chain of the raid's demonstrations
                 detail = e?.ReasonDetail, stored, key = Short(e?.Key),
                 entry = e == null ? null : new[] { Math.Round(e.Entry.X, 2), Math.Round(e.Entry.Y, 2), Math.Round(e.Entry.Z, 2) },
                 exit = e == null ? null : new[] { Math.Round(e.Exit.X, 2), Math.Round(e.Exit.Y, 2), Math.Round(e.Exit.Z, 2) },
@@ -107,11 +152,20 @@ namespace BotTraversal.CoreV2.Host
             });
         }
 
+        private static List<int> LegIds(TraversalEdge e)
+        {
+            if (e?.Legs == null) return null;
+            var ids = new List<int>(e.Legs.Count);
+            foreach (TraversalEdge leg in e.Legs) ids.Add(leg.Id);
+            return ids;
+        }
+
         private static string Short(string key) => key == null ? null : key.Length <= 8 || key.StartsWith("v2place:", StringComparison.Ordinal) ? key : key.Substring(0, 8);
 
         internal static object Summary() => new
         {
             read = Read, published = Published, trials = Trials, alreadyPublished = Known, stored = Stored, notPublished = NotPublished,
+            chains = Chains, legsKept = Legs.Count,   // RC183
             reasons = new Dictionary<string, int>(Reasons, StringComparer.Ordinal)
         };
     }

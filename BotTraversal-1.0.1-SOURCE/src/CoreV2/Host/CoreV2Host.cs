@@ -290,28 +290,8 @@ namespace BotTraversal.CoreV2.Host
             foreach (TraversalEdge c in chains)
             {
                 LegChainsBuilt++;
-                EdgeValidator.Validate(c);
-                string legsWhy = null;
-                var reasons = new List<KeyValuePair<string, string>>(c.Legs.Count);   // a chain that is not published leaves its legs' reasons
-                foreach (TraversalEdge leg in c.Legs) reasons.Add(new KeyValuePair<string, string>(leg.Reason, leg.ReasonDetail));
-                if (c.Publishable)
-                {
-                    Vector3? approach = null;
-                    for (int i = 0; i < c.Legs.Count && legsWhy == null; i++)
-                    {
-                        TraversalEdge leg = c.Legs[i];
-                        legsWhy = EdgeValidator.PrepareTrail(leg, approach, out _, out _);
-                        approach = PrivateLinkPublisher.U(leg.Exit);
-                    }
-                    if (legsWhy != null) { c.Publishable = false; c.Reason = "legNotReady"; c.ReasonDetail = legsWhy; }
-                }
-                if (c.Publishable)
-                {
-                    LegChainsPublishable++;
-                    for (int i = 0; i < c.Legs.Count; i++) { c.Legs[i].Reason = "chainLeg"; c.Legs[i].ReasonDetail = "leg " + (i + 1) + "/" + c.Legs.Count + " of #" + c.Id; }
-                }
-                else
-                    for (int i = 0; i < c.Legs.Count; i++) { c.Legs[i].Reason = reasons[i].Key; c.Legs[i].ReasonDetail = reasons[i].Value; }
+                ReadyLegChain(c);
+                if (c.Publishable) LegChainsPublishable++;
                 edges.Add(c);
                 var ids = new List<int>(c.Legs.Count);
                 foreach (TraversalEdge leg in c.Legs) ids.Add(leg.Id);
@@ -320,15 +300,43 @@ namespace BotTraversal.CoreV2.Host
             V2Log.Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list });
         }
 
-        /// <summary>The record's exit stands on the NavMesh (the validator's own end test).</summary>
-        private static bool ExitOnNavMesh(TraversalEdge e)
+        /// <summary>
+        /// RC175a: a leg chain validated as one link, its legs given their own staging and settle points (each from the
+        /// previous leg's exit); a published chain's legs keep the reason "chainLeg", a refused one leaves its legs' reasons.
+        /// RC183: shared by the raid start (BuildLegChains) and the raid's live demonstrations (LiveDemonstrations).
+        /// </summary>
+        internal static void ReadyLegChain(TraversalEdge c)
+        {
+            EdgeValidator.Validate(c);
+            string legsWhy = null;
+            var reasons = new List<KeyValuePair<string, string>>(c.Legs.Count);   // a chain that is not published leaves its legs' reasons
+            foreach (TraversalEdge leg in c.Legs) reasons.Add(new KeyValuePair<string, string>(leg.Reason, leg.ReasonDetail));
+            if (c.Publishable)
+            {
+                Vector3? approach = null;
+                for (int i = 0; i < c.Legs.Count && legsWhy == null; i++)
+                {
+                    TraversalEdge leg = c.Legs[i];
+                    legsWhy = EdgeValidator.PrepareTrail(leg, approach, out _, out _);
+                    approach = PrivateLinkPublisher.U(leg.Exit);
+                }
+                if (legsWhy != null) { c.Publishable = false; c.Reason = "legNotReady"; c.ReasonDetail = legsWhy; }
+            }
+            if (c.Publishable)
+                for (int i = 0; i < c.Legs.Count; i++) { c.Legs[i].Reason = "chainLeg"; c.Legs[i].ReasonDetail = "leg " + (i + 1) + "/" + c.Legs.Count + " of #" + c.Id; }
+            else
+                for (int i = 0; i < c.Legs.Count; i++) { c.Legs[i].Reason = reasons[i].Key; c.Legs[i].ReasonDetail = reasons[i].Value; }
+        }
+
+        /// <summary>The record's exit stands on the NavMesh (the validator's own end test). RC183: internal (LiveDemonstrations).</summary>
+        internal static bool ExitOnNavMesh(TraversalEdge e)
         {
             Vector3 exit = PrivateLinkPublisher.U(e.Exit);
             return UnityEngine.AI.NavMesh.SamplePosition(exit, out UnityEngine.AI.NavMeshHit hit, 0.6f, UnityEngine.AI.NavMesh.AllAreas) && Mathf.Abs(hit.position.y - exit.y) <= 0.6f;
         }
 
-        /// <summary>RC175b: the record's entry stands on the NavMesh (the same end test as its exit).</summary>
-        private static bool EntryOnNavMesh(TraversalEdge e)
+        /// <summary>RC175b: the record's entry stands on the NavMesh (the same end test as its exit). RC183: internal.</summary>
+        internal static bool EntryOnNavMesh(TraversalEdge e)
         {
             Vector3 entry = PrivateLinkPublisher.U(e.Entry);
             return UnityEngine.AI.NavMesh.SamplePosition(entry, out UnityEngine.AI.NavMeshHit hit, 0.6f, UnityEngine.AI.NavMesh.AllAreas) && Mathf.Abs(hit.position.y - entry.y) <= 0.6f;

@@ -298,6 +298,7 @@ def analyze(parts, source):
     rc173t_section(events, w, out)  # RC173t: no step back inside a Walk lane, route hand-over chains into its run-up link
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
+    rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
     rc180_section(events, w, out)  # RC180: PIT optional (the raid runs without followers), stale medical holds, the way via the step
@@ -2852,6 +2853,45 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc183_section(events, w, out):
+    """RC183: demonstrations of a climb onto a top off the NavMesh and the drop down from it published at once as one
+    leg-chain link (v2.demo.live with chain / legs, v2.demo.summary chains / legsKept) - raid 20261124-114345: the build in
+    the game was RC181 (no live demonstrations), and the legacy learning store was full (capabilityLearningCapacityDeferred,
+    294 records over the soft limit 256), so the demonstrations never reached Data/Learning."""
+    episodes = [e for e in events if e.get('eventType') == 'playerTraversalEpisodeRegistered']
+    deferred = [e.get('payload') or {} for e in events if e.get('eventType') == 'capabilityLearningCapacityDeferred']
+    live = [e for e in events if e.get('eventType') == 'v2.demo.live']
+    chains = [e for e in live if (e.get('payload') or {}).get('chain')]
+    summ = next(((e.get('payload') or {}) for e in reversed(events) if e.get('eventType') == 'v2.demo.summary'), None)
+    header = next(((e.get('payload') or {}) for e in events if e.get('eventType') == 'session.header'), {})
+    release = str((header.get('botTraversal') or {}).get('marker') or '')
+    if not (episodes or deferred or chains):
+        return
+    w('')
+    w('## RC183 Demonstrations: live leg chains, the legacy store')
+    m = re.search(r'RC(\d+)', release)
+    old_build = bool(m) and int(m.group(1)) < 182
+    w('- Demonstrations registered %d; read by Core v2 live %d%s' % (
+        len(episodes), len(live), ' - **this build (%s) has no live demonstrations (RC182+): install the newer DLL**' % release if old_build and episodes else ''))
+    full = [p for p in deferred if p.get('persistentLearningChanged') is False]
+    if full:
+        last = full[-1]
+        w('- **Legacy learning store full**: %d capacity refusals (records %s, soft limit %s, %s) - new demonstrations are not saved to Data/Learning; Core v2 keeps them in its candidates (RC182+)' % (
+            len(full), last.get('edges'), last.get('softLimit'), last.get('reason')))
+    else:
+        w('- Legacy learning store: no capacity refusal')
+    for e in chains[:8]:
+        pl = e.get('payload') or {}
+        w('  - %.1f s chain %s legs %s: %s%s%s' % (e.get('raidTime', 0), pl.get('chain'), pl.get('legs'), pl.get('outcome'),
+            (' #%s' % pl.get('edgeId')) if pl.get('edgeId') is not None else '', ' (trial)' if pl.get('trial') else ''))
+    lv = (summ or {}).get('live') or {}
+    w('- Live leg chains: %d logged; summary chains %s, legs kept %s' % (len(chains), lv.get('chains'), lv.get('legsKept')))
+    out['rc183'] = {'episodes': len(episodes), 'liveRead': len(live), 'oldBuild': old_build, 'legacyStoreFull': len(full),
+                    'chains': len(chains), 'chainsPublished': sum(1 for e in chains if (e.get('payload') or {}).get('outcome') == 'published'),
+                    'summaryChains': lv.get('chains')}
+    w('')
+
 
 def rc182_section(events, w, out):
     """RC182: the player's demonstrations published in the raid they were made in (v2.demo.live per demonstration:

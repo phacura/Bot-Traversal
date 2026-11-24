@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC182-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC183-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -157,7 +157,7 @@ namespace BotTraversal
             t.SpawnKey = Config.Bind(section, "05 產生快捷鍵", new KeyboardShortcut(KeyCode.Keypad7),
                 F12("Spawns one test bot at the NavMesh point under the crosshair.", "05 Spawn Hotkey", -5));
             t.TargetMode = Config.Bind(section, "06 目標模式", global::BotTraversal.CoreV2.TestTools.TestTargetMode.Native,
-                F12("How the test bot is sent to the target. Native: BotOwner.GoToPoint. QuestingBotsSim: CalculatePath + Mover.GoToByWay (QuestingBots' call, simulated - QuestingBots is not installed). LootingBotsSim: GoToPoint(dest, true, -1, false, false) (LootingBots' call, simulated). Orbit: ORBIT's MoveToByPath (only when ORBIT controls the bot). RC172a FollowPlayer: the 08 hotkey makes the selected test bots follow you along your trail (Core v2: your demonstrations of this raid are crossed in order, a stretch the plain NavMesh walks is skipped, they stop within 5 m of you); RC180: works with or without PIT Fireteam (the raid, the recorder and the links no longer wait for a PIT follower); RC181: a link with too few proofs is published as a trial link and taken off for the raid if a bot fails it; RC182: your demonstration is published in the same raid (a trial link) once it passes the validator.", "06 Target Mode", -6));
+                F12("How the test bot is sent to the target. Native: BotOwner.GoToPoint. QuestingBotsSim: CalculatePath + Mover.GoToByWay (QuestingBots' call, simulated - QuestingBots is not installed). LootingBotsSim: GoToPoint(dest, true, -1, false, false) (LootingBots' call, simulated). Orbit: ORBIT's MoveToByPath (only when ORBIT controls the bot). RC172a FollowPlayer: the 08 hotkey makes the selected test bots follow you along your trail (Core v2: your demonstrations of this raid are crossed in order, a stretch the plain NavMesh walks is skipped, they stop within 5 m of you); RC180: works with or without PIT Fireteam (the raid, the recorder and the links no longer wait for a PIT follower); RC181: a link with too few proofs is published as a trial link and taken off for the raid if a bot fails it; RC182: your demonstration is published in the same raid (a trial link) once it passes the validator. RC183: a climb onto a top you cannot walk on and the drop down from it are published together as one link.", "06 Target Mode", -6));
             t.ApplyTo = Config.Bind(section, "07 套用對象", global::BotTraversal.CoreV2.TestTools.TestApplyTo.NearestToCrosshair,
                 F12("Which test bots the target hotkey sends: the one nearest to the crosshair, the last spawned one, or all test bots.", "07 Apply To", -7));
             t.TargetKey = Config.Bind(section, "08 目標快捷鍵", new KeyboardShortcut(KeyCode.Keypad8),

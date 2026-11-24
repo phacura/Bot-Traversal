@@ -1,5 +1,5 @@
 {
-  "dllSha256": "945E809137D1BEFBF5670E7BBDE4D14DF457C8F5D3DC889105172319DB9C20EC",
+  "dllSha256": "8DB823C8C84497F1AC9786D5E446426D124C7CCA4ADF2207301F509E15D88298",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[edgeId,kind,completionMode,nativeVerified,successes,nativeSuccesses,assistedSuccesses,teleportFallbacks,disabled,a,b]\u006011::get_a()": {
       "hash": "5F782680B7B2D3F5CDF2453B47110921C435ADF9535ADA3622B2FA66048DCF7E",
@@ -6961,8 +6961,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CalreadyPublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::get_alreadyPublished()": {
-      "hash": "C8D101B07CDD3CC77CE6EF6674313C42B03F0DD679A6B2DACD2E60D34F7E9751",
+    "\u003CalreadyPublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_alreadyPublished()": {
+      "hash": "D94643C960F04BBBEAC7FB7C1AB970B353FAC0D459597093775C86EFB0879E44",
       "calls": null,
       "strings": [],
       "il": null
@@ -14995,6 +14995,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cchain\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_chain()": {
+      "hash": "A05B3D6664E499B55F33C1C69FCACB66110CB18ACAB1F89917142A7E41D7D1B1",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cchain\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_chain()": {
       "hash": "CC1F2D2B65836D6AA1D52AC8DED0F8493A27D2CC6DD853298D2F29743257CD14",
       "calls": null,
@@ -16287,6 +16293,12 @@
     },
     "\u003Cchains\u003Ej__TPar anon[map,built,publishable,refused,chains]\u00605::get_chains()": {
       "hash": "4C97D106DEA8E8F2F7AF5C79CE3BAFBB4BF9FA324A1416948309DC4E5B9CF4F8",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cchains\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_chains()": {
+      "hash": "F05EEEC2987134FFD81CBF736FBCD32775814E02C483F5331AE5DBBC8C0E83A1",
       "calls": null,
       "strings": [],
       "il": null
@@ -21595,8 +21607,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cdetail\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_detail()": {
-      "hash": "80938CAC533CBD6040E56DD6AEC292AD1F7190CE8D95341F96C96F24A80159D4",
+    "\u003Cdetail\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_detail()": {
+      "hash": "EFDED33FB69538D21EE4CA479BC2F1E359273F69871FD7C08695DE01421EC109",
       "calls": null,
       "strings": [],
       "il": null
@@ -28585,8 +28597,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CedgeId\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_edgeId()": {
-      "hash": "C34264EF6892D572360161D123322C132353F3AECC101D5202B00B426E9A85FC",
+    "\u003CedgeId\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_edgeId()": {
+      "hash": "D087A7951F325449D68082A8E5C769A979D7C3A2DD26E8BF2FEDF15CD3C482E7",
       "calls": null,
       "strings": [],
       "il": null
@@ -32173,8 +32185,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Centry\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_entry()": {
-      "hash": "371E04F7BEB4C5429261E7ADE7F0852C2F47623BAF903DC4A6F637A393E07A80",
+    "\u003Centry\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_entry()": {
+      "hash": "3ED671EC6D42E0641A890FFC080C7350228B38FD62E8A1647011643BC4C6BB65",
       "calls": null,
       "strings": [],
       "il": null
@@ -33397,8 +33409,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_episode()": {
-      "hash": "94BD79FF9DE65755DAAC00D2A07506E5C6CD0541AFAFC2F10C546506643779FC",
+    "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_episode()": {
+      "hash": "18414154AD229C43A9DEDCB6D9906CF7786D7D287DFC919818D1D8A7BF561ABB",
       "calls": null,
       "strings": [],
       "il": null
@@ -36547,8 +36559,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cexit\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_exit()": {
-      "hash": "0506E6C393FAD3106E61068B6661105AA68AC14EB4FB66FD043268F831B2AF5F",
+    "\u003Cexit\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_exit()": {
+      "hash": "57CF1C2CB208ACE97605BF36E38672A432657CE295C5B108008FD4EE1BE7E91D",
       "calls": null,
       "strings": [],
       "il": null
@@ -45805,8 +45817,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ckey\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_key()": {
-      "hash": "19250A0AAE7F0946052FAEBA76FA176AF57823549D649250AC515A8EC4AD81D5",
+    "\u003Ckey\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_key()": {
+      "hash": "BE3908625343F4C4D93FEB0D3819E17E01A96CFB684E626F7C5E12861BE8F40D",
       "calls": null,
       "strings": [],
       "il": null
@@ -47785,8 +47797,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_kind()": {
-      "hash": "CFA3A5C3748364DA2ABBAD69A3A9B89F2D0493B993AB58D2D6E0546C9D1B936A",
+    "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_kind()": {
+      "hash": "D08B0B499EB7DB7BF529A1CFBCB947FC1F27742E5DA489218867DED99DC7D1E9",
       "calls": null,
       "strings": [],
       "il": null
@@ -53101,8 +53113,8 @@
       "strings": [],
       "il": null
     },
-    "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_legacyEdge()": {
-      "hash": "3A09635F281455A20F77CC5378AE7C38909D44F64BA7B332CF661C0A699FAC31",
+    "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_legacyEdge()": {
+      "hash": "A32BD3E54B9A79EAE98C78CD93017E543F33195351A5538A52ACCFAAE21501DC",
       "calls": null,
       "strings": [],
       "il": null
@@ -53275,6 +53287,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Clegs\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_legs()": {
+      "hash": "5CA2632D3E05D13661A93FD33202131D3E6626E0552CA7238CCCE557440A7C3C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Clegs\u003Ej__TPar anon[id,chain,legs,proofs,reason,detail]\u00606::get_legs()": {
       "hash": "180A9ABB5C8FB1CEA67E43700D2316F558F5040048B579DF5512C8602D82AB1C",
       "calls": null,
@@ -53283,6 +53301,12 @@
     },
     "\u003ClegsChained\u003Ej__TPar anon[legChainsStarted,legsChained,legChains,spawn]\u00604::get_legsChained()": {
       "hash": "0FD13346731AB165865F84CD135D71CEF9580CF75606690828316CA1EE56005C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003ClegsKept\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_legsKept()": {
+      "hash": "42C344F528E45F58CDEEEEBB068F916EA418EBD4BAE21A4408705041CC49817F",
       "calls": null,
       "strings": [],
       "il": null
@@ -53563,8 +53587,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Clinks\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_links()": {
-      "hash": "27E731E29160A08810F59F4FB7131F077BFF3D3E44EC9980E14EA403B68D9432",
+    "\u003Clinks\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_links()": {
+      "hash": "CEAAD6464610743C8D33A77DEEB28D755EE971030B03C27BB2214BC5321E1B62",
       "calls": null,
       "strings": [],
       "il": null
@@ -65683,8 +65707,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CnotPublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::get_notPublished()": {
-      "hash": "177815CE493D9BFDECD744C93C16770A4879255A9C7641C9E54BD28A4C170880",
+    "\u003CnotPublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_notPublished()": {
+      "hash": "D67CF290C84B933A930D59117B7CCFEA83CA5001B9F0EC50F902C1A51C40244A",
       "calls": null,
       "strings": [],
       "il": null
@@ -67213,8 +67237,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Coutcome\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_outcome()": {
-      "hash": "10C44547CFF36BF7E0B0FE00E8665499889FD9B19972AAEC44C3DB67E6EAE4C7",
+    "\u003Coutcome\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_outcome()": {
+      "hash": "39AC73397531AC42179F08D4DA4AA2B228B2F96B1CBDE4D10105371D458AB7CB",
       "calls": null,
       "strings": [],
       "il": null
@@ -79831,8 +79855,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cpublished\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_published()": {
-      "hash": "0C527C76C1689CE5382FEB42147AB45556BACABFD8C693C316086D5943637BB7",
+    "\u003Cpublished\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_published()": {
+      "hash": "9F725276235532984DDC7B286BD0B680C4D5CB60F2767111AB87C2E0384EB420",
       "calls": null,
       "strings": [],
       "il": null
@@ -79861,8 +79885,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cpublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::get_published()": {
-      "hash": "0B8DA0E2DFB46628E0277B1192D16CB82FC30D0209F5DA6DCD0B6545AA33993A",
+    "\u003Cpublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_published()": {
+      "hash": "E134523D62D7650AA9E3C22BE5E765D9838FE7C9594367B9F66A790C265B5257",
       "calls": null,
       "strings": [],
       "il": null
@@ -81697,8 +81721,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cread\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_read()": {
-      "hash": "0972F78A256CF32A6A608E5217464E7493F0CE2C34D7A43DF1734C08E2356159",
+    "\u003Cread\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_read()": {
+      "hash": "FBD55C86FF815177BE54B3DF1D61B5ED0C96E5CAB96F9D7801E496F851F26E08",
       "calls": null,
       "strings": [],
       "il": null
@@ -81721,8 +81745,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cread\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::get_read()": {
-      "hash": "CA5E0497F7D18E313490F00E345AC99594C7175B8863E5C55CDFC49AB522F17E",
+    "\u003Cread\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_read()": {
+      "hash": "7022FC48028FCCB6CBE0BE48F38BE028D01FB5884506212E8247A5E360F4306F",
       "calls": null,
       "strings": [],
       "il": null
@@ -84133,8 +84157,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Creasons\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::get_reasons()": {
-      "hash": "A94E2186A53D6F64DBF6F077429906E8AAFEB773CFEC2E1296555B0DF83A51A1",
+    "\u003Creasons\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_reasons()": {
+      "hash": "2D9289543624691F2F9157F7CA293FC4937E6BD080A58BA86FEDA7B630EA8F5F",
       "calls": null,
       "strings": [],
       "il": null
@@ -100153,14 +100177,14 @@
       "strings": [],
       "il": null
     },
-    "\u003Cstored\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_stored()": {
-      "hash": "2975FE318E6D820989E98A1E3681BDA2C2A98493CC2D5CAF3B313168365C8924",
+    "\u003Cstored\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_stored()": {
+      "hash": "EB8BBBDB8EEEE1A664ADFED85974DCD60D562ABABC4473ED33728FAD33506873",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003Cstored\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::get_stored()": {
-      "hash": "924412ADF1AF4ACB5B057C8268584BC23F3E57CAEF66C656CA9454B5058F58D5",
+    "\u003Cstored\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_stored()": {
+      "hash": "03B147D4EA6876EDAC28A78F9AA5B0174B139061456C15063B51D13B98AD3260",
       "calls": null,
       "strings": [],
       "il": null
@@ -100195,8 +100219,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cstores\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_stores()": {
-      "hash": "847DB2991B68E1785718691DCE7ADFD56905E12F98CF4293FCBF2E3D067333A2",
+    "\u003Cstores\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_stores()": {
+      "hash": "D4AC9BB79FB1148011058E0782D781CDFD265BE62D9EDAF57D99327B0A6ECBA6",
       "calls": null,
       "strings": [],
       "il": null
@@ -109483,8 +109507,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ctrial\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_trial()": {
-      "hash": "39D83DF07DB6441C190150F863C502B5E86BB1994204F118668C72D30E96F6A4",
+    "\u003Ctrial\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_trial()": {
+      "hash": "D71B1A1D2E46498455B8CD9076D330D4CC8C1AB5F3BD7E18EAD7836219919616",
       "calls": null,
       "strings": [],
       "il": null
@@ -109531,14 +109555,14 @@
       "strings": [],
       "il": null
     },
-    "\u003Ctrials\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::get_trials()": {
-      "hash": "2C883006F2F0BD00BD3A67853415FD8C8213E658DB2FF9EA3FDCB65349A789E1",
+    "\u003Ctrials\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::get_trials()": {
+      "hash": "EC6A3F32446CED8277C925EFA0F3AD98902CE5610310DA8724E2317406333539",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003Ctrials\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::get_trials()": {
-      "hash": "D602FE6BBB87E11580C6B68AAEF3697A8CAE90DFA0EBB2C1C083B16C16BF1A6F",
+    "\u003Ctrials\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::get_trials()": {
+      "hash": "5647BA8C0413A1F71F5A209A97BD7A45DF7DA49AB559828E20E8C66542AD19A0",
       "calls": null,
       "strings": [],
       "il": null
@@ -119318,8 +119342,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::Equals(System.Object)": {
-      "hash": "D037C2E654C3A8A1189EAB2AE60CC97A34015DBB2930FEF3874B6E438FBDAF74",
+    "System.Boolean anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::Equals(System.Object)": {
+      "hash": "58B0416BE8CB0CCCE13A449B10ADBEAE45AC306223EE0440A09B6811AD508CD0",
       "calls": null,
       "strings": [],
       "il": null
@@ -124436,8 +124460,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::Equals(System.Object)": {
-      "hash": "D3802B366A1BC0799332BF9E42B0B9B35373DD307F602883819CA87911C9B563",
+    "System.Boolean anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::Equals(System.Object)": {
+      "hash": "691E16EA3B94D795A75D88AC7A24AD4FC9B02AE0BC4C2CC860AAC6EBAB770F17",
       "calls": null,
       "strings": [],
       "il": null
@@ -139598,13 +139622,13 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Host.CoreV2Host::EntryOnNavMesh(BotTraversal.CoreV2.Knowledge.TraversalEdge)": {
-      "hash": "C681455741B9D9C08FB33E09D69DB8CBF02E7912E970ADFB4E788CB3921C010D",
+      "hash": "3AF85A4120EA7636FEAC0F6B585AC332066AECB90A8BF44ACE4CAFEB9E1E291B",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Host.CoreV2Host::ExitOnNavMesh(BotTraversal.CoreV2.Knowledge.TraversalEdge)": {
-      "hash": "C00D997924A7B1993D5E5BEDBB82BDF50D4AF66C324E8D4FE64CAB1FC527FEDE",
+      "hash": "B2D3D9435A1558BC537EE6A7BA08471E94DAB5726B9575BFE509410C0BB9CFE5",
       "calls": null,
       "strings": [],
       "il": null
@@ -140400,6 +140424,12 @@
     },
     "System.Boolean BotTraversal.CoreV2.Knowledge.LiveDemoPolicy::IsLive(System.Int32)": {
       "hash": "D0AAFA1A97ECADD36D02A36CB22C9BBB743622EB40F67E82FD89768A43D584DA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Knowledge.LiveDemoPolicy::LegRoom(System.Int32)": {
+      "hash": "D4079F469C978D90F7718A188304A9CC252737E5AEE7D65E04F18AFDA5F5B838",
       "calls": null,
       "strings": [],
       "il": null
@@ -143676,6 +143706,12 @@
     },
     "System.Collections.Generic.List\u00601\u003CNavMeshDoorLink\u003E BotTraversal.CoreV2.Agent.DoorLinkIndex::All()": {
       "hash": "E655C0F12FDD1714C4CD0277B6499ABE59587D1CAFF07EFD85C614DBA50E0DB0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Host.LiveDemonstrations::LegIds(BotTraversal.CoreV2.Knowledge.TraversalEdge)": {
+      "hash": "39F85737DE2B4F1259F9BCE0619BD748B5F3BB5F06DA27F00AB6C5C1E1BEED4C",
       "calls": null,
       "strings": [],
       "il": null
@@ -149240,8 +149276,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::GetHashCode()": {
-      "hash": "CC35A47F3F4A9F61B0308A565344DE7F92597562866C2A0DD5FACF6CBF2D80C5",
+    "System.Int32 anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::GetHashCode()": {
+      "hash": "4AB6CD97BB1B275ECCF60793CAF35220A3CA36C2F54896420DE88728A2094C53",
       "calls": null,
       "strings": [],
       "il": null
@@ -154358,8 +154394,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::GetHashCode()": {
-      "hash": "F6267A30677B16F3DE745BF460EAAA491431AECFF4220D572EDF40262A748A65",
+    "System.Int32 anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::GetHashCode()": {
+      "hash": "40AFF14A19EFDEA05F62F77384257FCDA086127839B51587AF1246E12B0E2770",
       "calls": null,
       "strings": [],
       "il": null
@@ -159904,7 +159940,7 @@
       "il": null
     },
     "System.Object BotTraversal.CoreV2.Host.LiveDemonstrations::Summary()": {
-      "hash": "88B785BD2ADE37156F7697EA024DD76A7466A2CDFB0F8E446BE19C48A9CBB658",
+      "hash": "E4B11F21F9ACEB6E22848EAB0E377C1AA939625A74E4BC61CDA7213ACFDF465D",
       "calls": null,
       "strings": [],
       "il": null
@@ -167283,8 +167319,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::ToString()": {
-      "hash": "5E2A9F7483B488B14EC55CFF22C2ECDB8F8D35200CF06772299334E2E0C2FD1F",
+    "System.String anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::ToString()": {
+      "hash": "86A4CB8163CE7C1E17E40AC88F7C617C0D50BF9B8D5E95B8B55D15BFE8FE7713",
       "calls": null,
       "strings": [],
       "il": null
@@ -172401,8 +172437,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::ToString()": {
-      "hash": "5C547ADDCF51707152BCCF62ECBB11D002BA924168433B2315A731C7D338C256",
+    "System.String anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::ToString()": {
+      "hash": "C39CB43C7C6FF898AF49B545394390B669C4D40072715E266CC6FFAF397C7ADC",
       "calls": null,
       "strings": [],
       "il": null
@@ -175053,7 +175089,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "FE1735BFE802B1B62283C89450CDB56704320AAE9384D86A8925D93A9FE28BFD",
+      "hash": "661A5EDBE6493FCCC1AB83AD64D824722387F10E54DCEA22566A9F1EE09F57A6",
       "calls": null,
       "strings": [],
       "il": null
@@ -175131,7 +175167,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "FE1735BFE802B1B62283C89450CDB56704320AAE9384D86A8925D93A9FE28BFD",
+      "hash": "661A5EDBE6493FCCC1AB83AD64D824722387F10E54DCEA22566A9F1EE09F57A6",
       "calls": null,
       "strings": [],
       "il": null
@@ -180962,8 +180998,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::.ctor(\u003Cepisode\u003Ej__TPar,\u003ClegacyEdge\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Coutcome\u003Ej__TPar,\u003CedgeId\u003Ej__TPar,\u003Ctrial\u003Ej__TPar,\u003Cdetail\u003Ej__TPar,\u003Cstored\u003Ej__TPar,\u003Ckey\u003Ej__TPar,\u003Centry\u003Ej__TPar,\u003Cexit\u003Ej__TPar,\u003Clinks\u003Ej__TPar,\u003Cread\u003Ej__TPar,\u003Cpublished\u003Ej__TPar,\u003Ctrials\u003Ej__TPar,\u003Cstores\u003Ej__TPar)": {
-      "hash": "8FACC14A6E77F0D44F18C67AA0EFD60322508994E7EF14614086147C6C8010A7",
+    "System.Void anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::.ctor(\u003Cepisode\u003Ej__TPar,\u003ClegacyEdge\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Coutcome\u003Ej__TPar,\u003CedgeId\u003Ej__TPar,\u003Ctrial\u003Ej__TPar,\u003Cchain\u003Ej__TPar,\u003Clegs\u003Ej__TPar,\u003Cdetail\u003Ej__TPar,\u003Cstored\u003Ej__TPar,\u003Ckey\u003Ej__TPar,\u003Centry\u003Ej__TPar,\u003Cexit\u003Ej__TPar,\u003Clinks\u003Ej__TPar,\u003Cread\u003Ej__TPar,\u003Cpublished\u003Ej__TPar,\u003Ctrials\u003Ej__TPar,\u003Cstores\u003Ej__TPar)": {
+      "hash": "DC068F3DD81E3FA1765910D5990BAA08F5DA4E4F229178A41099C2FC82A337A7",
       "calls": null,
       "strings": [],
       "il": null
@@ -186080,8 +186116,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::.ctor(\u003Cread\u003Ej__TPar,\u003Cpublished\u003Ej__TPar,\u003Ctrials\u003Ej__TPar,\u003CalreadyPublished\u003Ej__TPar,\u003Cstored\u003Ej__TPar,\u003CnotPublished\u003Ej__TPar,\u003Creasons\u003Ej__TPar)": {
-      "hash": "41C7D5CF98048C80A981BD7DD8EC1759A5993EC3309D1E2718B481644DE6106C",
+    "System.Void anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::.ctor(\u003Cread\u003Ej__TPar,\u003Cpublished\u003Ej__TPar,\u003Ctrials\u003Ej__TPar,\u003CalreadyPublished\u003Ej__TPar,\u003Cstored\u003Ej__TPar,\u003CnotPublished\u003Ej__TPar,\u003Cchains\u003Ej__TPar,\u003ClegsKept\u003Ej__TPar,\u003Creasons\u003Ej__TPar)": {
+      "hash": "51FB9A810C286D71AF753B236CFB7FE27C4871284A60025C48FBF3CC24F5D392",
       "calls": null,
       "strings": [],
       "il": null
@@ -188236,7 +188272,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::BindTestTools()": {
-      "hash": "8378313711928144F9F536AF0156275C8A20222FD596D21799CA3AA2AA2D12FF",
+      "hash": "AF03AE756B38EB8544EB0B199DD4EEAE2C1F0A33BAF0A3C2C491B9E466C6ED07",
       "calls": null,
       "strings": [],
       "il": null
@@ -188266,7 +188302,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
-      "hash": "B6892A8F01A9738BF9B2433CEB8AD68F1B6D69E024D746D7AFA5772727F99711",
+      "hash": "EA191D24C17CCB2D38EE758731E472B923DF1F53A9DF7FE36CA688EA05C9E869",
       "calls": null,
       "strings": [],
       "il": null
@@ -194090,7 +194126,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "1339304AC18F440AFCAB3104C829F25CBC57A76726021977017F1627E6435001",
+      "hash": "680C1A182F3EBD4CA0CA87B2B9FB6D7CA87643F1A34AB0F9C21D4A0B5D45A760",
       "calls": null,
       "strings": [],
       "il": null
@@ -194990,7 +195026,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.CoreV2Host::BuildLegChains()": {
-      "hash": "9974BF697834E83B9CCE44655910EFAB14590E2DC93C5C6D6526D2F02519F730",
+      "hash": "81BD8A6FBFDFA65D1E9B5A2CCD598E6ABEF4FE80655174927DBC1B9BA8C52620",
       "calls": null,
       "strings": [],
       "il": null
@@ -195027,6 +195063,12 @@
     },
     "System.Void BotTraversal.CoreV2.Host.CoreV2Host::RaidStarted(System.String)": {
       "hash": "C890083EA54E3187C41EA8A5680C0B98034A5B3A3AAEF9A30DFE174573EAE22C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.CoreV2Host::ReadyLegChain(BotTraversal.CoreV2.Knowledge.TraversalEdge)": {
+      "hash": "721F7E535D89CE2E1CF0371AB71D71283214C653611760751D3EFB44B4D76908",
       "calls": null,
       "strings": [],
       "il": null
@@ -195287,25 +195329,37 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.LiveDemonstrations::.cctor()": {
-      "hash": "4A5CC2A6A08F6104A1F0DA5D26DDA3BEC2CC664D4A053E5E96F2B0BEB9C87CEE",
+      "hash": "8EC48D079A2FB190B8BACA08811001CA60FE652878BB54A634641AFCAB2CC79C",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.LiveDemonstrations::Finish(BotTraversal.CoreV2.Follow.TrailEpisode,BotTraversal.CoreV2.Knowledge.TraversalEdge,System.String,System.String)": {
-      "hash": "1DC39EE89BB8BDF40EA02262790AAC78A1B6DC6880BDE71FCA4DB6E7D3E73D0F",
+      "hash": "A0823552E4F8A4E830000B3627455D0A255C6E3B505F56A7DB976ADE86CF4BB6",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.LiveDemonstrations::Handle(BotTraversal.CoreV2.Follow.TrailEpisode,System.Collections.Generic.Dictionary\u00602\u003CSystem.String,System.Object\u003E)": {
-      "hash": "556A7780F939CA9D0108E694C10FE3783AF79CE23234E242C696AA63D0A0F375",
+      "hash": "2A103DDABE46CAC23A9F41BBEDD527D7F1D46912E19D15E4EA58FD7B5585A706",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.LiveDemonstrations::KeepLeg(BotTraversal.CoreV2.Knowledge.TraversalEdge)": {
+      "hash": "0E749DDB3D08F29DD07EA68010567086AD85E99F91FE830F9668EC6B99905DA3",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.LiveDemonstrations::PublishChains(BotTraversal.CoreV2.Follow.TrailEpisode)": {
+      "hash": "93088421AC7EC6DD3A960563559A1FE6184B481CC0F32DB30734A59CFCB15B37",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.LiveDemonstrations::ResetRaid()": {
-      "hash": "874626A29E48F5A7EE164B467F9F99912D7826125D3C8EDB567EA72C50A6308D",
+      "hash": "94EA5D44EAACBF772DD43C26F5DE1D66DA46335908016681B7214EA39FC91A15",
       "calls": null,
       "strings": [],
       "il": null
@@ -195788,7 +195842,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "A6E8E80D7B7DB1793EAC4D810C79CAE306AE663866A4C069CA3A2C1BF5B78720",
+      "hash": "029AC7894F6D2A4C0E6FB63D8E13FCD960BEC16BA6CEDA31777A0A8AF12B261D",
       "calls": null,
       "strings": [],
       "il": null
@@ -200588,7 +200642,7 @@
     "\u003CalreadyAtTargetRecovery\u003Ej__TPar anon[edgeId,kind,targetDistance,exitDistance,supported,navStable,exitSide,downstreamConnected,bridgeAttempts,maxBridgeAttempts,teleportCommitted,alreadyAtTargetRecovery,completion]\u006013::\u003CalreadyAtTargetRecovery\u003Ei__Field": "Private, InitOnly|",
     "\u003CalreadyBelowDropDown\u003Ej__TPar anon[missionId,stepIndex,edgeId,kind,entryDistance,exitDistance,alreadyBelowDropDown,physicallyPastTraversal,action]\u00609::\u003CalreadyBelowDropDown\u003Ei__Field": "Private, InitOnly|",
     "\u003CalreadyBelowDropDown\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,kind,entryDistance,exitDistance,alreadyBelowDropDown,physicallyPastTraversal,completionProofRequired,projection,requiredProjection]\u006012::\u003CalreadyBelowDropDown\u003Ei__Field": "Private, InitOnly|",
-    "\u003CalreadyPublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::\u003CalreadyPublished\u003Ei__Field": "Private, InitOnly|",
+    "\u003CalreadyPublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003CalreadyPublished\u003Ei__Field": "Private, InitOnly|",
     "\u003CalternateFrontier\u003Ej__TPar anon[missionId,stepIndex,edgeId,episodeId,kind,capabilityFamily,leader,alternateFrontierFound,alternateFrontier,alternateFrontierVariant,source,originalRouteDebtPreserved,persistentLearningChanged,action]\u006014::\u003CalternateFrontier\u003Ei__Field": "Private, InitOnly|",
     "\u003CalternateFrontier\u003Ej__TPar anon[missionId,stepIndex,edgeId,episodeId,kind,capabilityFamily,transferSource,originalEntry,originalExit,localRecoveryDestination,alternateFrontier,alternateFrontierVariant,leader,originalRouteSuccessCredit,persistentLearningChanged,action]\u006016::\u003CalternateFrontier\u003Ei__Field": "Private, InitOnly|",
     "\u003CalternateFrontierFound\u003Ej__TPar anon[missionId,stepIndex,edgeId,episodeId,kind,capabilityFamily,leader,alternateFrontierFound,alternateFrontier,alternateFrontierVariant,source,originalRouteDebtPreserved,persistentLearningChanged,action]\u006014::\u003CalternateFrontierFound\u003Ei__Field": "Private, InitOnly|",
@@ -201927,6 +201981,7 @@
     "\u003Cchain\u003Ej__TPar anon[edge,episode,episodeEdge,previousEpisode,via,chain,kind,age,entryGap,exitGap,nativeSuccessRecorded]\u006011::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[episode,legacyEdge,kind,chain,plain]\u00605::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cchain\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[id,chain,legs,proofs,reason,detail]\u00606::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[id,kind,distance,reason,detail,native,raw,chain,filtered]\u00609::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
@@ -202143,6 +202198,7 @@
     "\u003CchainLocalExecutable\u003Ej__TPar anon[missionId,stepIndex,episodeId,edgeId,chainId,kind,startBreadcrumbSequence,endBreadcrumbSequence,approachBreadcrumbSequence,chainLocalExecutable,currentRaidRouteAuthority,body,entry,exit,entryDistance,exitDistance,lastValidStage,rejectionReason,missingEvent]\u006019::\u003CchainLocalExecutable\u003Ei__Field": "Private, InitOnly|",
     "\u003CchainQueued\u003Ej__TPar anon[assigned,chained,chainQueued,stoppedShort]\u00604::\u003CchainQueued\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchains\u003Ej__TPar anon[map,built,publishable,refused,chains]\u00605::\u003Cchains\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cchains\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003Cchains\u003Ei__Field": "Private, InitOnly|",
     "\u003CchainStep\u003Ej__TPar anon[episode,edgeId,source,outcome,reason,seconds,failures,givesUp,chainStep]\u00609::\u003CchainStep\u003Ei__Field": "Private, InitOnly|",
     "\u003CchainStep\u003Ej__TPar anon[episode,edgeId,source,outcome,seconds,sinceDemo,chainStep,cursor]\u00608::\u003CchainStep\u003Ei__Field": "Private, InitOnly|",
     "\u003CchainSteps\u003Ej__TPar anon[step,after,next,kind,edgeId,source,refused,gap,bodyOnNavMesh,nextDistance,nextDy,lane,laneDropped,chainSteps,cursor]\u006015::\u003CchainSteps\u003Ei__Field": "Private, InitOnly|",
@@ -203027,7 +203083,7 @@
     "\u003Cdetail\u003Ej__TPar anon[edgeId,primed,detail,releasePosition,action]\u00605::\u003Cdetail\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdetail\u003Ej__TPar anon[edgeId,source,elapsed,attempt,state,repaired,detail]\u00607::\u003Cdetail\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdetail\u003Ej__TPar anon[edgeId,source,elapsed,softAttempts,state,repaired,detail]\u00607::\u003Cdetail\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cdetail\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Cdetail\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cdetail\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Cdetail\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdetail\u003Ej__TPar anon[followGeneration,terminalSince,leaderDistance,oldCorner,previousTraversalAnchor,body,pathAccepted,pathLength,detourRatio,pathStatus,detail,oneShotPerFollowGeneration,traversalSuccessRecorded,persistentLearningChanged,movementGenerationChanged,bodyRelocated,forwardInputInjected,action]\u006018::\u003Cdetail\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdetail\u003Ej__TPar anon[hit,face,height,thickness,landingDy,headroom,behind,landingOnNavMesh,topOnNavMesh,collider,detail,signature]\u006012::\u003Cdetail\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdetail\u003Ej__TPar anon[id,chain,legs,proofs,reason,detail]\u00606::\u003Cdetail\u003Ei__Field": "Private, InitOnly|",
@@ -204192,7 +204248,7 @@
     "\u003CedgeId\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,native,entryGap,exitGap]\u00608::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cursorFrom,cursorTo,sinceDemo]\u00607::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
-    "\u003CedgeId\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
+    "\u003CedgeId\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[episodeId,chainId,edgeId,authoredEdgeId,executionEdgeId,substitutedExecutionEdge,consumedBreadcrumbSequence]\u00607::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[episodeId,chainId,edgeId,kind,startBreadcrumbSequence,endBreadcrumbSequence,rawStart,rawEnd]\u00608::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[episodeId,edgeId,chainId,contributingEpisodes,consolidatedStartBreadcrumbSequence,consolidatedEndBreadcrumbSequence,currentExecutionStart,currentExecutionEnd,persistentLearningChanged,traversalSuccessRecorded,action]\u006011::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
@@ -204790,7 +204846,7 @@
     "\u003Centry\u003Ej__TPar anon[edgeId,source,body,entry,exit,teleportUsed,nativeSuccessRecorded,bodyRelocated,action]\u00609::\u003Centry\u003Ei__Field": "Private, InitOnly|",
     "\u003Centry\u003Ej__TPar anon[edgeId,source,position,entry,rawExit]\u00605::\u003Centry\u003Ei__Field": "Private, InitOnly|",
     "\u003Centry\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003Centry\u003Ei__Field": "Private, InitOnly|",
-    "\u003Centry\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Centry\u003Ei__Field": "Private, InitOnly|",
+    "\u003Centry\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Centry\u003Ei__Field": "Private, InitOnly|",
     "\u003Centry\u003Ej__TPar anon[episodeId,edgeId,chainId,entry,entryDistance,source,reservationReleased,routeMissionArmed,traversalSuccessRecorded,persistentLearningChanged,action]\u006011::\u003Centry\u003Ei__Field": "Private, InitOnly|",
     "\u003Centry\u003Ej__TPar anon[episodeId,edgeId,entry,entryDistance,hard,reason,reservationExtended,action]\u00608::\u003Centry\u003Ei__Field": "Private, InitOnly|",
     "\u003Centry\u003Ej__TPar anon[episodeId,edgeId,entry,exit,rawEntry,settledEntryUsed,currentDistance]\u00607::\u003Centry\u003Ei__Field": "Private, InitOnly|",
@@ -204994,7 +205050,7 @@
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,native,entryGap,exitGap]\u00608::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cursorFrom,cursorTo,sinceDemo]\u00607::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,plain,owedAfter]\u00609::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,reason,record]\u00605::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
@@ -205519,7 +205575,7 @@
     "\u003Cexit\u003Ej__TPar anon[edgeId,source,body,entry,exit,teleportUsed,nativeSuccessRecorded,bodyRelocated,action]\u00609::\u003Cexit\u003Ei__Field": "Private, InitOnly|",
     "\u003Cexit\u003Ej__TPar anon[edgeId,source,position,exit,lateralDeviation,exitDistance]\u00606::\u003Cexit\u003Ei__Field": "Private, InitOnly|",
     "\u003Cexit\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003Cexit\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cexit\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Cexit\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cexit\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Cexit\u003Ei__Field": "Private, InitOnly|",
     "\u003Cexit\u003Ej__TPar anon[episodeId,edgeId,entry,exit,rawEntry,settledEntryUsed,currentDistance]\u00607::\u003Cexit\u003Ei__Field": "Private, InitOnly|",
     "\u003Cexit\u003Ej__TPar anon[id,kind,height,entry,exit,face,collider]\u00607::\u003Cexit\u003Ei__Field": "Private, InitOnly|",
     "\u003Cexit\u003Ej__TPar anon[id,kind,published,reason,native,raw,chain,detail,key,dupOf,evidence,v2,proofs,candidate,lane,trial,prior,entry,exit,baseline]\u006020::\u003Cexit\u003Ei__Field": "Private, InitOnly|",
@@ -207062,7 +207118,7 @@
     "\u003CkeptOpen\u003Ej__TPar anon[opens,locked,timeouts,keptOpen,closingWaits,faced,faceTimeouts,interactStates,linkFallbacks,stillWaits,moverPauses,handsWaits,handRearms,sprintKeptOff,handForces,handForceFaults]\u006016::\u003CkeptOpen\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckey\u003Ej__TPar anon[activateTask,playerFound,botOwner,botState,key,spawnProfileData,position]\u00607::\u003Ckey\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckey\u003Ej__TPar anon[edgeId,kind,outcome,result,key,crossed,failed,publishAt]\u00608::\u003Ckey\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ckey\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Ckey\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ckey\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Ckey\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckey\u003Ej__TPar anon[id,kind,published,reason,native,raw,chain,detail,key,dupOf,evidence,v2,proofs,candidate,lane,trial,prior,entry,exit,baseline]\u006020::\u003Ckey\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckey\u003Ej__TPar anon[id,kind,reason,key,pv,obstacle,evidence,v2]\u00608::\u003Ckey\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckicks\u003Ej__TPar anon[episodeSeconds,stageReached,kicks,finals,clearedBy,leaderDistance]\u00606::\u003Ckicks\u003Ei__Field": "Private, InitOnly|",
@@ -207392,7 +207448,7 @@
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,native,entryGap,exitGap]\u00608::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cursorFrom,cursorTo,sinceDemo]\u00607::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,plain,owedAfter]\u00609::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,reason,record]\u00605::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
@@ -208278,7 +208334,7 @@
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,native,entryGap,exitGap]\u00608::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cursorFrom,cursorTo,sinceDemo]\u00607::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
-    "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,plain,owedAfter]\u00609::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,reason,record]\u00605::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
@@ -208307,8 +208363,10 @@
     "\u003ClegacyVerticalDeviation\u003Ej__TPar anon[edgeId,episodeId,entryDistance,legacyProjection,legacyLateral,legacyVerticalDeviation,episodeCorridorWitness,episodeProjectedS,episodeTotalLength,episodeLateral,episodeVerticalDeviation,allowedLateral,allowedVertical,traversalSuccessRecorded,persistentLearningChanged,action]\u006016::\u003ClegacyVerticalDeviation\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegChains\u003Ej__TPar anon[legChainsStarted,legsChained,legChains,spawn]\u00604::\u003ClegChains\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegChainsStarted\u003Ej__TPar anon[legChainsStarted,legsChained,legChains,spawn]\u00604::\u003ClegChainsStarted\u003Ei__Field": "Private, InitOnly|",
+    "\u003Clegs\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Clegs\u003Ei__Field": "Private, InitOnly|",
     "\u003Clegs\u003Ej__TPar anon[id,chain,legs,proofs,reason,detail]\u00606::\u003Clegs\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegsChained\u003Ej__TPar anon[legChainsStarted,legsChained,legChains,spawn]\u00604::\u003ClegsChained\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClegsKept\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003ClegsKept\u003Ei__Field": "Private, InitOnly|",
     "\u003Clength\u003Ej__TPar anon[available,strategy,height,length,behindObstacleRatio,absoluteForwardVelocity,maxWeightPoint]\u00607::\u003Clength\u003Ei__Field": "Private, InitOnly|",
     "\u003Clength\u003Ej__TPar anon[complete,length,straight]\u00603::\u003Clength\u003Ei__Field": "Private, InitOnly|",
     "\u003Clength\u003Ej__TPar anon[complete,length,trail]\u00603::\u003Clength\u003Ei__Field": "Private, InitOnly|",
@@ -208355,7 +208413,7 @@
     "\u003ClinkId\u003Ej__TPar anon[interacting,haveDoorToOpen,linkId,state]\u00604::\u003ClinkId\u003Ei__Field": "Private, InitOnly|",
     "\u003ClinkKind\u003Ej__TPar anon[reason,edgeId,experienceKey,linkKind,experienceKind]\u00605::\u003ClinkKind\u003Ei__Field": "Private, InitOnly|",
     "\u003Clinks\u003Ej__TPar anon[builtAtStart,builds,lazyScans,pruned,links,ms]\u00606::\u003Clinks\u003Ei__Field": "Private, InitOnly|",
-    "\u003Clinks\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Clinks\u003Ei__Field": "Private, InitOnly|",
+    "\u003Clinks\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Clinks\u003Ei__Field": "Private, InitOnly|",
     "\u003Clinks\u003Ej__TPar anon[from,at,links,unused]\u00604::\u003Clinks\u003Ei__Field": "Private, InitOnly|",
     "\u003Clinks\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003Clinks\u003Ei__Field": "Private, InitOnly|",
     "\u003Clinks\u003Ej__TPar anon[revision,changed,links,experiences,informationalReasonCount]\u00605::\u003Clinks\u003Ei__Field": "Private, InitOnly|",
@@ -210375,7 +210433,7 @@
     "\u003Cnoted\u003Ej__TPar anon[noted,ignored,writes,writeErrors,entries]\u00605::\u003Cnoted\u003Ei__Field": "Private, InitOnly|",
     "\u003Cnotes\u003Ej__TPar anon[map,action,why,candidates,notes,release,background,ms]\u00608::\u003Cnotes\u003Ei__Field": "Private, InitOnly|",
     "\u003Cnotes\u003Ej__TPar anon[map,action,why,entries,notes,release,background,ms]\u00608::\u003Cnotes\u003Ei__Field": "Private, InitOnly|",
-    "\u003CnotPublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::\u003CnotPublished\u003Ei__Field": "Private, InitOnly|",
+    "\u003CnotPublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003CnotPublished\u003Ei__Field": "Private, InitOnly|",
     "\u003CnotReached\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003CnotReached\u003Ei__Field": "Private, InitOnly|",
     "\u003CnotTestable\u003Ej__TPar anon[attempts,filter,planned,perAttempt,notTestable,ids,estimateMinutes]\u00607::\u003CnotTestable\u003Ei__Field": "Private, InitOnly|",
     "\u003CnotUsed\u003Ej__TPar anon[id,cls,verdict,crossed,partial,failed,notUsed,unrouted,counted,rate,giveUp,seconds,reasons]\u006013::\u003CnotUsed\u003Ei__Field": "Private, InitOnly|",
@@ -210630,7 +210688,7 @@
     "\u003Coutcome\u003Ej__TPar anon[edgeId,outcome,step,seconds,withinGuarantee,failure,ladder,body]\u00608::\u003Coutcome\u003Ei__Field": "Private, InitOnly|",
     "\u003Coutcome\u003Ej__TPar anon[episode,edgeId,source,outcome,reason,seconds,failures,givesUp,chainStep]\u00609::\u003Coutcome\u003Ei__Field": "Private, InitOnly|",
     "\u003Coutcome\u003Ej__TPar anon[episode,edgeId,source,outcome,seconds,sinceDemo,chainStep,cursor]\u00608::\u003Coutcome\u003Ei__Field": "Private, InitOnly|",
-    "\u003Coutcome\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Coutcome\u003Ei__Field": "Private, InitOnly|",
+    "\u003Coutcome\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Coutcome\u003Ei__Field": "Private, InitOnly|",
     "\u003Coutcome\u003Ej__TPar anon[mode,outcome,seconds,straight,walked,stalls,longestStall,resends,endDistance,timeoutSeconds,pathStatus,linkAreas,edges,follow,jumps,unsticks,navLinkFails,culling]\u006018::\u003Coutcome\u003Ei__Field": "Private, InitOnly|",
     "\u003Coutcome\u003Ej__TPar anon[phase,edgeId,kind,outcome,seconds,body,from,strategy,refusesNext]\u00609::\u003Coutcome\u003Ei__Field": "Private, InitOnly|",
     "\u003Coutcome\u003Ej__TPar anon[reason,action,outcome,from,to,gap,dy,agent,btRoute]\u00609::\u003Coutcome\u003Ei__Field": "Private, InitOnly|",
@@ -212759,12 +212817,12 @@
     "\u003Cpublishable\u003Ej__TPar anon[map,built,publishable,refused,chains]\u00605::\u003Cpublishable\u003Ei__Field": "Private, InitOnly|",
     "\u003CpublishAt\u003Ej__TPar anon[edgeId,kind,outcome,result,key,crossed,failed,publishAt]\u00608::\u003CpublishAt\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpublished\u003Ej__TPar anon[edgeId,episodeId,healthy,safeHeight,published,distance,physicalEntry,body,entry,retiredCorner,physicalEntryGranted,nativeSuccessRecorded]\u006012::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cpublished\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpublished\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpublished\u003Ej__TPar anon[id,kind,published,reason,native,raw,chain,detail,key,dupOf,evidence,v2,proofs,candidate,lane,trial,prior,entry,exit,baseline]\u006020::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpublished\u003Ej__TPar anon[map,phase,changed,published,publishedWithoutEnds,confidence]\u00606::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpublished\u003Ej__TPar anon[map,published,byClass,failures,sameWay,trial,areas,crouch,gateMask,mode,visibleToBots]\u006011::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpublished\u003Ej__TPar anon[published,crossed,failed,withdrawn,ledgerKeys]\u00605::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cpublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpublished\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpublished\u003Ej__TPar anon[samples,baselineIncomplete,rescuedByLinks,shorterByLinks,linksMadeItWorse,metresSaved,published,gateStripped,gateScoped]\u00609::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpublished\u003Ej__TPar anon[snapshotEpisode,currentEpisode,published,snapshotPose,currentPose,nativeSuccessRecorded]\u00606::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpublished\u003Ej__TPar anon[total,published,temporary]\u00603::\u003Cpublished\u003Ei__Field": "Private, InitOnly|",
@@ -213070,11 +213128,11 @@
     "\u003CreacquireAttempts\u003Ej__TPar anon[edgeId,kind,source,directHandoff,position,rawEntry,rawExit,distance,alignmentAngle,lateralEntryOffset,forwardEntryProjection,reacquireAttempts,nativeExecutorConsumed]\u006013::\u003CreacquireAttempts\u003Ei__Field": "Private, InitOnly|",
     "\u003CreacquireDistance\u003Ej__TPar anon[edgeId,leaderDistance,bestLeaderDistance,reacquireDistance,ackElapsed,targetAligned,haveFollowTarget,targetLeaderDistance,targetForwardDot,moverActive,bodyStep,leaderSpeed,followerSpeed,leaderMoving,windowRegression,gapRegression]\u006016::\u003CreacquireDistance\u003Ei__Field": "Private, InitOnly|",
     "\u003CreacquireDistance\u003Ej__TPar anon[edgeId,leaderDistance,bestLeaderDistance,settleDistance,stableFor,ackMaxSeconds,ackStableSeconds,releaseDistance,reacquireDistance,elapsed]\u006010::\u003CreacquireDistance\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cread\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Cread\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cread\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Cread\u003Ei__Field": "Private, InitOnly|",
     "\u003Cread\u003Ej__TPar anon[map,action,candidates,read,matchedKey,matchedPlace,imported,refused,file,learningFilesWritten]\u006010::\u003Cread\u003Ei__Field": "Private, InitOnly|",
     "\u003Cread\u003Ej__TPar anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly]\u006013::\u003Cread\u003Ei__Field": "Private, InitOnly|",
     "\u003Cread\u003Ej__TPar anon[read,matchedKey,matchedPlace,imported,refused]\u00605::\u003Cread\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cread\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::\u003Cread\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cread\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003Cread\u003Ei__Field": "Private, InitOnly|",
     "\u003CreadinessLatchedBeforeDeadline\u003Ej__TPar anon[edgeId,state,forwardProgress,facingDot,canJump,grounded,takeoffPlanarSpeed,requiredTakeoffSpeed,takeoffMomentumReady,movementHeadingDot,physicalHeadingReady,runupProducerActive,readinessLatchedBeforeDeadline,moverHasPath,elapsed,timeoutClock]\u006016::\u003CreadinessLatchedBeforeDeadline\u003Ei__Field": "Private, InitOnly|",
     "\u003CreadinessSource\u003Ej__TPar anon[cf60ForecastEligible,cf60BoundaryFrameDistance,cf60BoundaryNativeLead,playerState,isGrounded,canJump,missionId,predecessorStepIndex,successorStepIndex,successorEdgeId,readinessSource,forwardProjection,planarSpeed,velocityHeadingDot,stagingHeadingDot,stagingTargetValid,nativeSuccessRecorded,persistentLearningChanged,bodyRelocated,action]\u006020::\u003CreadinessSource\u003Ei__Field": "Private, InitOnly|",
     "\u003CreadinessSource\u003Ej__TPar anon[missionId,physicalStepIndex,physicalEpisodeId,physicalEdgeId,successorStepIndex,successorEpisodeId,successorEdgeId,successorKind,physicalChainId,successorChainId,sameAuthoredChain,canonicalMissionAdjacentSuccessor,entryDistance,readinessSource,previousExecutionFloor,newExecutionFloor,commitmentBound,dispatched,dispatchResult,traversalSuccessRecorded,persistentLearningChanged,action]\u006022::\u003CreadinessSource\u003Ei__Field": "Private, InitOnly|",
@@ -213476,7 +213534,7 @@
     "\u003Creasons\u003Ej__TPar anon[map,audited,flagged,reasons,walkThroughsSetAside,dropDownsFlagged,dropDownsHeld,legacyFilesTouched,report,records,keptCrouchPassages]\u006011::\u003Creasons\u003Ei__Field": "Private, InitOnly|",
     "\u003Creasons\u003Ej__TPar anon[map,phase,edges,evidenceFound,evidenceRecords,ledgerEntries,ledgerCurrent,release,quarantined,reasons,records,learningFilesWritten]\u006012::\u003Creasons\u003Ei__Field": "Private, InitOnly|",
     "\u003Creasons\u003Ej__TPar anon[quarantined,duplicates,reasons,ledger,candidates]\u00605::\u003Creasons\u003Ei__Field": "Private, InitOnly|",
-    "\u003Creasons\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::\u003Creasons\u003Ei__Field": "Private, InitOnly|",
+    "\u003Creasons\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003Creasons\u003Ei__Field": "Private, InitOnly|",
     "\u003Creasons\u003Ej__TPar anon[revision,changed,removedLinkCount,removedExperienceCount,remainingLinks,remainingExperiences,resetExecutionStatLinkCount,reasons]\u00608::\u003Creasons\u003Ei__Field": "Private, InitOnly|",
     "\u003CrebaseAttempts\u003Ej__TPar anon[edgeId,kind,anchor,rebaseAttempts]\u00604::\u003CrebaseAttempts\u003Ei__Field": "Private, InitOnly|",
     "\u003CrebaseAttempts\u003Ej__TPar anon[edgeId,kind,reason,completionMode,anchor,position,rebaseAttempts,stableSamples]\u00608::\u003CrebaseAttempts\u003Ei__Field": "Private, InitOnly|",
@@ -216146,14 +216204,14 @@
     "\u003Cstops\u003Ej__TPar anon[issues,stops,moverStops]\u00603::\u003Cstops\u003Ei__Field": "Private, InitOnly|",
     "\u003CstopWriters\u003Ej__TPar anon[attemptId,edgeId,kind,attemptSuccess,outcome,latencySeconds,minSpeed,leaderDistanceStart,leaderDistanceEnd,leaderSpeedAvg,ownerAtEnd,zeroInputWriters,stopWriters]\u006013::\u003CstopWriters\u003Ei__Field": "Private, InitOnly|",
     "\u003CstopWriters\u003Ej__TPar anon[episodeId,durationSeconds,endReason,zeroInputWriters,stopWriters,ownerAtEnd]\u00606::\u003CstopWriters\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cstored\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Cstored\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cstored\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::\u003Cstored\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cstored\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Cstored\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cstored\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003Cstored\u003Ei__Field": "Private, InitOnly|",
     "\u003CstoredEnd\u003Ej__TPar anon[edgeId,demonstrationRevision,candidateStart,candidateEnd,storedStart,storedEnd,reason]\u00607::\u003CstoredEnd\u003Ei__Field": "Private, InitOnly|",
     "\u003CstoredEnd\u003Ej__TPar anon[edgeId,experienceKey,candidateStart,candidateEnd,storedStart,storedEnd,successes,historicalPhysicalSuccesses,candidateRejectedAsRefresh]\u00609::\u003CstoredEnd\u003Ei__Field": "Private, InitOnly|",
     "\u003CstoredPointCount\u003Ej__TPar anon[episodeId,edgeId,reason,candidatePointCount,storedPointCount]\u00605::\u003CstoredPointCount\u003Ei__Field": "Private, InitOnly|",
     "\u003CstoredStart\u003Ej__TPar anon[edgeId,demonstrationRevision,candidateStart,candidateEnd,storedStart,storedEnd,reason]\u00607::\u003CstoredStart\u003Ei__Field": "Private, InitOnly|",
     "\u003CstoredStart\u003Ej__TPar anon[edgeId,experienceKey,candidateStart,candidateEnd,storedStart,storedEnd,successes,historicalPhysicalSuccesses,candidateRejectedAsRefresh]\u00609::\u003CstoredStart\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cstores\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Cstores\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cstores\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Cstores\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstores\u003Ej__TPar anon[stores,jit]\u00602::\u003Cstores\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstraight\u003Ej__TPar anon[complete,length,straight]\u00603::\u003Cstraight\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstraight\u003Ej__TPar anon[elapsed,straight,baseline]\u00603::\u003Cstraight\u003Ei__Field": "Private, InitOnly|",
@@ -217701,7 +217759,7 @@
     "\u003CtraversalSuccessRecordedForSuccessor\u003Ej__TPar anon[missionId,sourceEdgeId,sourceEpisodeId,successorEdgeId,successorEpisodeId,successorKind,chainId,body,movementOwner,movementGeneration,walkThroughFollowPreflight,scrubDetail,traversalSuccessRecordedForSuccessor,persistentLearningChangedForSuccessor,bodyRelocated,action]\u006016::\u003CtraversalSuccessRecordedForSuccessor\u003Ei__Field": "Private, InitOnly|",
     "\u003CtraversalSuccessRecordedForSuccessor\u003Ej__TPar anon[missionId,successorStepIndex,completedEpisodeId,completedEdgeId,successorEpisodeId,successorEdgeId,successorKind,chainId,generation,consumedSequence,successorEndSequence,traversalSuccessRecordedForSuccessor,persistentLearningChanged,bodyRelocated,action]\u006015::\u003CtraversalSuccessRecordedForSuccessor\u003Ei__Field": "Private, InitOnly|",
     "\u003CtraversalTeleportAttempted\u003Ej__TPar anon[episodeId,edgeId,kind,completionMode,traversalTeleportAttempted,teleportFallbackUsed,traversalSuccessRecorded,routeCursorAdvanced,executionFrontierRetired,executionFrontierDisposition,action]\u006011::\u003CtraversalTeleportAttempted\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ctrial\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Ctrial\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ctrial\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Ctrial\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctrial\u003Ej__TPar anon[id,kind,published,reason,native,raw,chain,detail,key,dupOf,evidence,v2,proofs,candidate,lane,trial,prior,entry,exit,baseline]\u006020::\u003Ctrial\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctrial\u003Ej__TPar anon[map,published,byClass,failures,sameWay,trial,areas,crouch,gateMask,mode,visibleToBots]\u006011::\u003Ctrial\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctrial\u003Ej__TPar anon[map,reason,live,trial,candidates]\u00605::\u003Ctrial\u003Ei__Field": "Private, InitOnly|",
@@ -217709,8 +217767,8 @@
     "\u003CtrialAttempt\u003Ej__TPar anon[edgeId,experienceKey,trialAttempt,demonstrationCount,trialFailures,reason,failureStage,followerRunCapabilityPromoted,action]\u00609::\u003CtrialAttempt\u003Ei__Field": "Private, InitOnly|",
     "\u003CtrialConsumed\u003Ej__TPar anon[missionId,edgeId,admitted,state,grounded,canJump,forward,lateral,facing,heading,speed,trialConsumed,nativeSuccessRecorded]\u006013::\u003CtrialConsumed\u003Ei__Field": "Private, InitOnly|",
     "\u003CtrialFailures\u003Ej__TPar anon[edgeId,experienceKey,trialAttempt,demonstrationCount,trialFailures,reason,failureStage,followerRunCapabilityPromoted,action]\u00609::\u003CtrialFailures\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ctrials\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006016::\u003Ctrials\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ctrials\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,reasons]\u00607::\u003Ctrials\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ctrials\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006018::\u003Ctrials\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ctrials\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,reasons]\u00609::\u003Ctrials\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctrigger\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,lane]\u006023::\u003Ctrigger\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctrigger\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,chained,chainGap,temporary,chainLink,completion,vault,jump,posture,landing,handoff,ladder,body,navMesh,turned]\u006021::\u003Ctrigger\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctrigger\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,rejoin,walls,completion,handoff,gait,vault,jump,posture,drop,landing,ladder,finishOnly,body,navMesh,turned,relink]\u006023::\u003Ctrigger\u003Ei__Field": "Private, InitOnly|",
@@ -220291,6 +220349,7 @@
     "System.Collections.Generic.HashSet\u00601\u003CSystem.String\u003E BotTraversal.CoreV2.Host.FollowerOwnership::HandedBack": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.String\u003E BotTraversal.CoreV2.Host.GeneralBots::Eligible": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.String\u003E BotTraversal.CoreV2.Host.GeneralBots::Seen": "Private, Static, InitOnly|",
+    "System.Collections.Generic.HashSet\u00601\u003CSystem.String\u003E BotTraversal.CoreV2.Host.LiveDemonstrations::ChainKeys": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.String\u003E BotTraversal.CoreV2.Host.OrbitControlGuard::Wanted": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.String\u003E BotTraversal.CoreV2.Host.OrbitSleepGuard::Wanted": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.String\u003E BotTraversal.CoreV2.TestTools.TestBotRoster::Ids": "Private, Static, InitOnly|",
@@ -220346,6 +220405,7 @@
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Agent.TraversalAgent::HandoffLinks": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Follow.TrailHost::Published": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Host.CoreV2Host::edges": "Private, Static|",
+    "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Host.LiveDemonstrations::Legs": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Host.LiveDemonstrations::PublishedScratch": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Knowledge.ImportResult::Edges": "Public|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge\u003E BotTraversal.CoreV2.Knowledge.TraversalEdge::Legs": "Public|",
@@ -220861,6 +220921,8 @@
     "System.Func\u00602\u003CBotTraversal.CoreV2.Host.PitFollowerRecord,EFT.BotOwner\u003E BotTraversal.CoreV2.Host.PitEnvironment/\u003C\u003Ec::\u003C\u003E9__get_RegisteredFollowers_0": "Public, Static|",
     "System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E BotTraversal.CoreV2.Host.CoreV2Host/\u003C\u003EO::\u003Ccache\u003E__EntryOnNavMesh": "Public, Static|",
     "System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E BotTraversal.CoreV2.Host.CoreV2Host/\u003C\u003EO::\u003Ccache\u003E__ExitOnNavMesh": "Public, Static|",
+    "System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E BotTraversal.CoreV2.Host.LiveDemonstrations/\u003C\u003EO::\u003Ccache\u003E__EntryOnNavMesh": "Public, Static|",
+    "System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E BotTraversal.CoreV2.Host.LiveDemonstrations/\u003C\u003EO::\u003Ccache\u003E__ExitOnNavMesh": "Public, Static|",
     "System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E closure[|entryOn:System.Collections.Generic.Dictionary\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E,entryOnNavMesh:System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E,exitOn:System.Collections.Generic.Dictionary\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E,exitOnNavMesh:System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E]::entryOnNavMesh": "Public|",
     "System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E closure[|entryOn:System.Collections.Generic.Dictionary\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E,entryOnNavMesh:System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E,exitOn:System.Collections.Generic.Dictionary\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E,exitOnNavMesh:System.Func\u00602\u003CBotTraversal.CoreV2.Knowledge.TraversalEdge,System.Boolean\u003E]::exitOnNavMesh": "Public|",
     "System.Func\u00602\u003CEFT.BotOwner,System.Boolean\u003E BotTraversal.Api.ExternalMovers/Registration::DrivesFn": "Assembly|",
@@ -222159,6 +222221,7 @@
     "System.Int32 BotTraversal.CoreV2.Host.JitWarmup::Failed": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.JitWarmup::Prepared": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.JitWarmup::Types": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Host.LiveDemonstrations::Chains": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.LiveDemonstrations::ids": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.LiveDemonstrations::Known": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.LiveDemonstrations::NotPublished": "Assembly, Static|",
@@ -222285,6 +222348,7 @@
     "System.Int32 BotTraversal.CoreV2.Knowledge.LinkIdRegistry/AssignResult::Repeated": "Public|",
     "System.Int32 BotTraversal.CoreV2.Knowledge.LinkIdRegistry/AssignResult::Unkeyed": "Public|",
     "System.Int32 BotTraversal.CoreV2.Knowledge.LiveDemoPolicy::IdBase": "Assembly, Static, Literal, HasDefault|800000",
+    "System.Int32 BotTraversal.CoreV2.Knowledge.LiveDemoPolicy::MaxLegs": "Assembly, Static, Literal, HasDefault|60",
     "System.Int32 BotTraversal.CoreV2.Knowledge.LiveDemoPolicy::MaxPerRaid": "Assembly, Static, Literal, HasDefault|60",
     "System.Int32 BotTraversal.CoreV2.Knowledge.NavMeshEdgeDecision::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.CoreV2.Knowledge.NavMeshFingerprint::Indices": "Public|",
@@ -225662,9 +225726,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Participant::Why": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC182.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC183.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC182-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC183-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",

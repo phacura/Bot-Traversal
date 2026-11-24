@@ -86,6 +86,7 @@
 | RC180 | 已實作（2026-11-23；raid 20261123-214610 bigmap，RC179：28 次跨越全部成功、卡住 0、自動傳送 0，102 條 link 全部發佈，排隊 p90 1.85 s 達標；沒達標：靜止 Chris 4.5 %，幾乎都是治療卡住那段）：PIT Fireteam 改成非必要。這一局改由玩家決定（`RaidLifecyclePolicy`：玩家活著、Traversal 開著、Fika 主機或沒裝 Fika；隊友出現或消失不再開始或結束這一局），Fika 用戶端不學習不發佈；不再參照 BigBrain（`FollowAction` 照基底型別名稱判斷、Bot 照成員找），QA 檢查 DLL 不參照任何其他 mod；F12 文字不再說需要 PIT。實機兩個問題：足跡長度取「從游標量」與「走到這一步的起點再加上之後的足跡」較短的（`TrailPolicy.TrailWay`），落後的隊友不再繞 44 m 平地去追一步 Climb；手上的醫療控制器 12 秒以上、身體被移動 3 m 以上就不再當作治療中（`PitFollowerPolicy.MedicalStale`），治療 mod 卡住時不再整局不 Traversal。PIT 1.1.3 只改生成與手勢選單，BT 不用改。 | 實機：有 PIT 時落後的隊友直接走那一步、治療卡住會恢復；沒有 PIT 時這一局照樣開始、link 發佈、一般 Bot 與 F12 測試 Bot 照常跨越 | Opus 5.5／high |
 | RC181 | 已實作（2026-11-23；raid 20261123-225612 bigmap，RC180：51 次跨越全部成功（都走臨時 link）、卡住 0、自動傳送 0、靜止全部達標；0 條 link 發佈（RC180 開局太早，NavMesh 還沒載完）；排隊 p90 2.83 s 沒達標）：這一局等遊戲本身開始才開始（`RaidLifecyclePolicy.Starts` 的 `gameStarted`），NavMesh 指紋兩次一樣才驗證（`NavMeshSettle`，最多 30 s）；補血後自己的 AI 拒絕足跡步驟時保留最多 20 s（`PitFollowerPolicy.RefusalWaits`，Chris 233 m 對 46 m）；試用 link：證明不夠但其他把關通過的邊以試用發佈，舊版本的成功跨越也算證明，試用失敗這局拿掉、累積 2 次不再試（`trialFailedTwice`），PIT 隊友也會走。QA 第 92 節。 | 實機：有 PIT 時 link 正常發佈（有 `v2.navmesh` settle）、有試用 link 與 `v2.trial`、治療後 `v2.pit.ownAiWait` 多數 taken；沒有 PIT 的一局照常開始與發佈，新示範的 Vault 下一局以試用 link 發佈、一般 Bot 跨過記 crossed | Opus 5.5／high |
 | RC182 | 已實作（2026-11-24；RC181 實測：有 PIT 一局 102 次跨越全部成功、132 條 link 發佈（試用 28）、卡住 0；沒有 PIT 一局照常開始、132 條發佈、F12 測試 Bot 7 次跨越全部成功）：示範的當下就驗證並以試用 link 發佈給一般 Bot（`LiveDemonstrations`／`LiveDemoPolicy`，800001 起，一局最多 60 條）；第 12 項：Core v2 自己記下玩家的示範（candidates 的 `demonstrated`，下一局不需要 `Data/Learning`）；舊核心 runtime 只在這一局裡跑（每局多出的 30 s `-g2` JSONL）。第 13 項 B 群另排 RC184。QA 第 93 節。 | 實機：示範一條新的 Vault 或 WalkThrough，幾秒後有 `v2.demo.live` published（trial），一般 Bot 跨過記 `v2.trial`；沒有 `-g2` 的 JSONL | Opus 5.5／high |
+| RC183 | 已實作（2026-11-24；raid 20261124-114345 的分析：遊戲裡還是 RC181 的 DLL；舊核心學習器已滿，示範從 11-22 起都沒寫進 `Data/Learning`）：示範的「爬上牆頂、再跳下」（頂端不在 NavMesh 上）當下就合成一條 leg chain link 發佈（試用）；開局與當下共用 `CoreV2Host.ReadyLegChain`；分析器 RC183 段落指出學習器已滿與 DLL 太舊。第 13 項 A、C 群移到 RC184，B 群移到 RC185，移除舊核心最快 RC188。QA 第 94 節。 | 實機：示範一次爬上牆頂再跳下，幾秒後 `v2.demo.live` 有 `chain` `legs:Climb+DropDown` published；F12 測試 Bot 的目標放在牆的另一邊，它走這條 link | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -807,6 +808,20 @@
 | 計畫調整 | 第 13 項 B 群（玩家足跡與示範的偵測、原生參數、學習把關的保留）在舊核心 runtime 有 4 個登記點，要整組換，另排 RC184；移除舊核心最快 RC187。 |
 | 驗證 | QA 第 93 節：`LiveDemoPolicy`（讀取時機、上限、編號範圍不跟 leg chain／足跡／救援／lane 重疊、key）與 1 Hz 重播；`demonstrated` 的建立、再記、存檔來回、舊檔、下一局匯入成試用 link、之後的跨越算證明；host、store、plugin 的接線；舊 runtime 沒有新東西；新程式沒有地圖名稱。 |
 | 進度 | 第 12 項的寫入完成；剩 RC183（13 A、13 C）、RC184（13 B 與第 12 項的擷取）。RC184 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC187）。 |
+
+## RC183：示範的「爬上去再跳下」當下合成一條 link；舊核心學習器已滿
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-24）：「Tagilla（F12 測試 Bot）還是只走舊的 link，沒有走我剛示範的。」要求完整分析後決定修復，或修復後接著做 RC183。 |
+| 實測 | raid 20261124-114345 bigmap，3.8 分鐘，沒有隊友，1 隻 F12 測試 Bot（bossTagilla）：133 條 link 發佈（試用 27）；測試 Bot 5 個目標全部到達，跨 Climb #35 兩次、#26 一次，全部成功。 |
+| 原因 1：DLL 還是 RC181 | session.header 是 1.0.1+RC181.SPT416（SHA `3C02B52E…`，11-23 23:21），RC182 的當下發佈沒有執行；也還有 30 s 的 `-g2` JSONL。 |
+| 原因 2：舊核心學習器已滿 | 每次示範都記 `capabilityLearningCapacityDeferred`（294 筆 > 上限 256，剩下的都受保護，`persistentLearningChanged:false`），結束時存檔仍是 294 筆：示範沒有寫進 `Data/Learning`，下一局也不會發佈。從 11-22 起每一局 bigmap 都是這樣。RC182 起 Core v2 自己記錄示範（candidates `demonstrated`），不受這個上限影響。 |
+| 原因 3：「爬上去再跳下」要合成 | 3 次示範都是爬上約 1.2 m 的牆再跳下，牆頂不在 NavMesh 上。第 2 次的 Climb 終點在牆頂（`exitOffNavMesh`），跳下起點也在牆頂（`entryOffNavMesh`），單獨都不能發佈；開局的 leg chain（RC175a）才會合成一條，所以 RC182 也要等下一局。 |
+| 修正 | `LiveDemonstrations`：沒通過驗證的示範留著當腿（一局最多 60 條）；每來一條就 `LegChainPolicy.Build`，新的 chain 用 `CoreV2Host.ReadyLegChain`（從 `BuildLegChains` 抽出，開局與當下共用：驗證、每條腿的起跑與落地點、`chainLeg`）準備好，馬上 `TryPublish`（試用）。同一處已發佈的不重複。log：`v2.demo.live` 的 `chain`／`legs`，`v2.demo.summary` 的 `chains`／`legsKept`。分析器 RC183 段落：學習器已滿、DLL 比 RC182 舊、當下的 chain。 |
+| 計畫調整 | 第 13 項 A、C 群 → RC184；B 群與第 12 項的擷取 → RC185；移除舊核心最快 RC188。 |
+| 驗證 | QA 第 94 節：這一局的 Climb + 跳下合成一條從地面到地面的試用 link；只有其中一條時不合成；腿的上限；`Handle`／`PublishChains`／`ReadyLegChain` 的接線與順序；每局清空；文件；舊 runtime 沒有新東西；新程式沒有地圖名稱。RC175a／RC175b／RC182 的 3 個 pin 以「RC183 migration」註記改寫。 |
+| 進度 | 剩 RC184（13 A、13 C）、RC185（13 B 與第 12 項的擷取）。RC185 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC188）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
