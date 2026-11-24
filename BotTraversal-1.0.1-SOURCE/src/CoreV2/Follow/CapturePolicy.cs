@@ -13,6 +13,10 @@ namespace BotTraversal.CoreV2.Follow
     /// legacy learner's (FollowerTraversalTestRuntime: BreadcrumbMinDistance, PlayerNaturalDropDown*, PlayerJumpCandidate*,
     /// WalkThroughCandidate*, WalkThroughEpisode*, TraversalSettledCapture*), so a demonstration is the same crossing in either
     /// core. Pure, offline-tested; no map, place or object names.
+    /// RC188: what the player finished is learned. The legacy size windows (a Drop of 0.55 - 3.5 m and 0.1 - 3.25 m on, a
+    /// Jump of 0.65 - 5.5 m / 8.5 m on) are gone; a demonstration is refused only when it failed (it never landed, timed out,
+    /// a teleport, the time in the air cannot explain the landing), when it was not needed (the plain NavMesh walks it, the
+    /// learning audit's verdicts) or when nothing moved (a landing in place, a walk of a few centimetres).
     /// </summary>
     internal static class CapturePolicy
     {
@@ -62,30 +66,80 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool VaultPlausible(float seconds, float planar, float dy)
             => seconds > 0f && seconds <= VaultMaxSeconds && (planar >= VaultMinMetres || Math.Abs(dy) >= VaultMinMetres);
 
-        // ---------------- Jump ----------------
-        internal const float JumpMinSeconds = 0.08f, JumpMaxSeconds = 2.25f, JumpMinPlanar = 0.65f, JumpMaxPlanar = 5.5f, JumpMaxDy = 1.35f;
-        internal const float JumpExtendedMaxPlanar = 8.5f, JumpExtendedMaxDy = 3.25f, JumpDropDy = -0.65f;
+        // ---------------- RC188: the time in the air explains the landing ----------------
+        // Raid 20261124-211634 asked: "learn what the player demonstrated, avoid only failed or needless demonstrations". The
+        // size windows refused real crossings (RC187: the 3.02 - 3.2 m drop beside the bridge; a sprint off a ledge carries a
+        // body more than 3.25 m), and any new window would refuse the next one. What is left is physics: in t seconds in the
+        // air a body travels at most 8 m/s across (a sprint, with 1 m to spare) and falls at most 1.25 x g t^2 / 2 (+ 1 m); a
+        // landing further than that is a teleport or a glitch, never a crossing.
+        internal const float AirMaxSpeed = 8f, AirSlackMetres = 1f, Gravity = 9.81f, FallSlack = 1.25f;
 
-        /// <summary>The legacy Jump plausibility: normal, or the extended reach of a jump that lands lower.</summary>
-        internal static bool JumpPlausible(float seconds, float planar, float dy)
+        /// <summary>The furthest a body falls in this many seconds in the air (with the slack).</summary>
+        internal static float MaxFall(float seconds) => FallSlack * 0.5f * Gravity * seconds * seconds + AirSlackMetres;
+
+        /// <summary>The furthest a body travels across in this many seconds in the air (with the slack).</summary>
+        internal static float MaxAirPlanar(float seconds) => AirMaxSpeed * seconds + AirSlackMetres;
+
+        /// <summary>A landing this far across and this far down is reachable in this many seconds in the air.</summary>
+        internal static bool AirReach(float seconds, float planar, float dy)
+            => Finite(seconds) && Finite(planar) && Finite(dy) && seconds >= 0f && planar <= MaxAirPlanar(seconds) && -dy <= MaxFall(seconds);
+
+        private static bool Finite(float f) => !float.IsNaN(f) && !float.IsInfinity(f);
+
+        // ---------------- Jump ----------------
+        // RC188: JumpMaxPlanar 5.5 m and the extended 8.5 m / 3.25 m are gone (AirReach). A jump still rises at most 1.35 m (a
+        // body cannot jump higher; a higher landing is a climb the animator took over) and must go 0.65 m across (a jump in
+        // place teaches nothing).
+        internal const float JumpMinSeconds = 0.08f, JumpMaxSeconds = 2.25f, JumpMinPlanar = 0.65f, JumpMaxDy = 1.35f;
+
+        /// <summary>A Jump that landed: 0.08 - 2.25 s, 0.65 m across or more, at most 1.35 m up, reachable in that time.</summary>
+        internal static bool JumpPlausible(float seconds, float planar, float dy) => JumpRefusal(seconds, planar, dy) == null;
+
+        /// <summary>RC188: why a landed Jump is not a demonstration, or null.</summary>
+        internal static string JumpRefusal(float seconds, float planar, float dy)
         {
-            if (seconds < JumpMinSeconds || seconds > JumpMaxSeconds || planar < JumpMinPlanar) return false;
-            if (planar <= JumpMaxPlanar && Math.Abs(dy) <= JumpMaxDy) return true;
-            return dy <= JumpDropDy && planar <= JumpExtendedMaxPlanar && Math.Abs(dy) <= JumpExtendedMaxDy;
+            if (!Finite(seconds) || seconds < JumpMinSeconds) return "notAJump";
+            if (seconds > JumpMaxSeconds) return "timeout";
+            if (!Finite(planar) || planar < JumpMinPlanar) return "inPlace";
+            if (!Finite(dy) || dy > JumpMaxDy) return "aboveReach";
+            return AirReach(seconds, planar, dy) ? null : "unreachable";
         }
 
         // ---------------- DropDown ----------------
-        // RC187 (raid 20261124-181020, the ledge beside the bridge): DropMaxDrop 3 -> 3.5 m. The player's drop off the ledge
-        // measured 3.02 - 3.2 m from the last breadcrumb and was refused every time, so the followers had nothing owed there
-        // and walked 60 m round. The legacy learner's 3 m was no limit on the passage: it merged a higher drop into the walk
-        // before it (MergeRejectedNaturalDropIntoWalkThrough), so the followers still crossed it. The bots cross the store's
-        // drops of 3.2 m and walks down 3.6 m without a failure; Core v2's Drop executor has no height limit of its own.
-        internal const float DropMinDrop = 0.55f, DropMaxDrop = 3.5f, DropMinPlanar = 0.1f, DropMaxPlanar = 3.25f, DropMaxSeconds = 2.75f, DropMinAirborneSeconds = 0.16f;
+        // RC187 (raid 20261124-181020, the ledge beside the bridge): the 3 m maximum refused the player's 3.02 - 3.2 m drop
+        // every time. RC188: no maximum of height or distance (AirReach); Core v2's Drop executor has no height limit of its own.
+        internal const float DropMinDrop = 0.55f, DropMinPlanar = 0.1f, DropMaxSeconds = 2.75f, DropMinAirborneSeconds = 0.16f;
 
-        /// <summary>The body left the ground without a jump or a vault and landed 0.55 - 3.5 m lower, 0.1 - 3.25 m on, within 2.75 s.</summary>
+        /// <summary>The body left the ground without a jump or a vault and landed 0.55 m lower or more, 0.1 m on or more, reachable in that time.</summary>
         internal static bool DropPlausible(float airborneSeconds, float totalSeconds, float planar, float dy)
-            => airborneSeconds >= DropMinAirborneSeconds && totalSeconds <= DropMaxSeconds && planar >= DropMinPlanar && planar <= DropMaxPlanar &&
-               dy <= -DropMinDrop && dy >= -DropMaxDrop;
+            => DropRefusal(airborneSeconds, totalSeconds, planar, dy) == null;
+
+        /// <summary>
+        /// RC188: why a landing is not a drop of its own, or null. "notADrop": rough ground (under 0.16 s in the air, or under
+        /// 0.55 m lower - see SmallDrop); "inPlace": a landing where it took off (a teleport's landing); "timeout": over 2.75 s;
+        /// "unreachable": further than the time in the air explains.
+        /// </summary>
+        internal static string DropRefusal(float airborneSeconds, float totalSeconds, float planar, float dy)
+        {
+            if (!Finite(airborneSeconds) || !Finite(planar) || !Finite(dy)) return "notADrop";
+            if (totalSeconds > DropMaxSeconds) return "timeout";
+            if (airborneSeconds < DropMinAirborneSeconds || dy > -DropMinDrop) return "notADrop";
+            if (planar < DropMinPlanar) return "inPlace";
+            return AirReach(airborneSeconds, planar, dy) ? null : "unreachable";
+        }
+
+        // RC188: a drop under 0.55 m that is not a crossing of a known drop link (KnownDropCandidate) is a drop of its own
+        // where the plain NavMesh does not walk it (Shortcut): the body was in the air 0.16 s or more and came down 0.15 m or
+        // more (the Drop executor's own least descent, DropPolicy.MinDescentMetres 0.14).
+        internal const float SmallDropMinDrop = 0.15f;
+
+        /// <summary>RC188: the legacy learner's highest drop (3 m) - a drop above it is counted as one the legacy windows refused.</summary>
+        internal const float LegacyDropMaxDrop = 3f;
+
+        /// <summary>RC188: a short drop of its own (0.15 - 0.55 m lower, 0.16 s in the air, 0.1 m on, reachable in that time).</summary>
+        internal static bool SmallDrop(float airborneSeconds, float totalSeconds, float planar, float dy)
+            => Finite(airborneSeconds) && Finite(planar) && Finite(dy) && totalSeconds <= DropMaxSeconds && airborneSeconds >= DropMinAirborneSeconds &&
+               dy <= -SmallDropMinDrop && dy > -DropMinDrop && planar >= DropMinPlanar && AirReach(airborneSeconds, planar, dy);
 
         // ---------------- the NavMesh cannot do it ----------------
         internal const float ShortcutRatio = 1.6f, ShortcutExtra = 3f;
@@ -122,6 +176,12 @@ namespace BotTraversal.CoreV2.Follow
 
         /// <summary>A WalkThrough worth a demonstration: a crouch passage, or at least 0.85 m from its start.</summary>
         internal static bool WalkKept(bool crouch, float direct) => crouch || direct >= WalkMinDirect;
+
+        /// <summary>
+        /// RC188: a shorter walk (0.35 m or more, one breadcrumb step) is kept when the plain NavMesh does not walk its own ends
+        /// (WalkCandidate on the run's start and end, no cheap way round) - a needed step is learned however short it is.
+        /// </summary>
+        internal static bool WalkKept(bool crouch, float direct, bool needed) => WalkKept(crouch, direct) || needed && direct >= WalkMinStep;
 
         // ---------------- crouch passages (FollowerCapabilityPosturePolicy) ----------------
         internal static bool CrouchStep(float fromPose, float toPose, string fromState, string toState, float metres, float dy, float seconds)
@@ -243,13 +303,27 @@ namespace BotTraversal.CoreV2.Follow
         // bots crossed it 84 times: every imported DropDown counts, by its own drop of 0.08 m or more.
         internal const float KnownDropMinDrop = 0.08f, KnownDropPlanar = 0.85f, KnownDropVertical = 1.25f;
 
-        /// <summary>A landing too short for a drop of its own (0.08 - 0.55 m lower, 0.1 - 3.25 m on, within 2.75 s).</summary>
+        /// <summary>A landing too short for a drop of its own (0.08 - 0.55 m lower, 0.1 m on, within 2.75 s, reachable in that time).</summary>
         internal static bool KnownDropCandidate(float seconds, float planar, float dy)
-            => dy <= -KnownDropMinDrop && dy > -DropMinDrop && planar >= DropMinPlanar && planar <= DropMaxPlanar && seconds <= DropMaxSeconds;
+            => dy <= -KnownDropMinDrop && dy > -DropMinDrop && planar >= DropMinPlanar && seconds <= DropMaxSeconds && AirReach(seconds, planar, dy);
 
-        /// <summary>The links matched: Drop class (DropDown), enabled, not a leg chain, a drop of its own (0.08 - 3.5 m).</summary>
+        /// <summary>The links matched: Drop class (DropDown), enabled, not a leg chain, a drop of its own of 0.08 m or more (RC188: no maximum).</summary>
         internal static bool KnownDropLink(string kind, bool disabled, bool legChain, float linkDrop)
-            => kind == "DropDown" && !disabled && !legChain && linkDrop >= KnownDropMinDrop && linkDrop <= DropMaxDrop;
+            => kind == "DropDown" && !disabled && !legChain && linkDrop >= KnownDropMinDrop;
+
+        // ---------------- RC188: the largest span a demonstration of Core v2's own can have ----------------
+        // PublishPolicy.SpanPlausible keeps corrupt legacy records (chained, hundreds of metres) out; Core v2's own records
+        // (the learning store, this raid's demonstrations) are held to what this recorder can keep, so nothing it kept is
+        // refused later for its size.
+        /// <summary>The furthest a captured Walk passage reaches (a run is split at WalkMaxDirect), with 1 m to spare.</summary>
+        internal static float WalkSpanMax => WalkMaxDirect + AirSlackMetres;
+
+        /// <summary>A captured Drop / Jump span: reachable in the longest time in the air the recorder keeps.</summary>
+        internal static bool AirSpan(bool jump, float planar, float dy)
+        {
+            float t = jump ? JumpMaxSeconds : DropMaxSeconds;
+            return Finite(planar) && Finite(dy) && planar <= MaxAirPlanar(t) && -dy <= MaxFall(t) && dy <= (jump ? JumpMaxDy + AirSlackMetres : 0.5f);
+        }
 
         /// <summary>Both ends within 0.85 m and 1.25 m height of the link's, the same way round; the score ranks the closest.</summary>
         internal static bool SameDropPortal(V3 start, V3 end, V3 a, V3 b, out float score)

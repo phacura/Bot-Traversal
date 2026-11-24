@@ -22,6 +22,7 @@ namespace BotTraversal.CoreV2.Follow
         public V3 RawStart, RawEnd, Entry, Exit;
         public bool HasSettledStart, HasSettledEnd;
         public float At;
+        public bool Captured;   // RC188: Core v2's own recorder registered it (its span is the recorder's, CapturePolicy)
     }
 
     internal enum TrailAction { None, StopNearLeader, FollowLeader, Skip, Cross, Chase }
@@ -708,6 +709,29 @@ namespace BotTraversal.CoreV2.Follow
             => publishedClass != cls && publishedClass != EdgeClass.Walk && cls != EdgeClass.Walk &&
                SameCrossing(publishedClass, publishedEntry, publishedExit, publishedClass, entry, exit);
 
+        /// <summary>
+        /// RC188: a same-way link stands in for one demonstration only when it is a single link (not a leg chain, which starts
+        /// at its first leg) and does not start behind the demonstration's entry (0.5 m back along its way). Raid
+        /// 20261124-211634, 139 - 162 s: the player climbed onto the pipe (episode 4) and dropped off its far side (episode 5);
+        /// the leg chain Climb + DropDown #700001 (38 native successes) stood in for the drop, so Knight, Leon and Ghost, on
+        /// top of the pipe after the climb, went back to its entry 0.9 m behind on the ground, dropped back off the near side
+        /// and climbed again (Ghost stalled there and was teleported).
+        /// </summary>
+        internal const float StandInBehindMetres = 0.5f;
+
+        internal static bool StandIn(EdgeClass publishedClass, V3 publishedEntry, V3 publishedExit, bool legChain, EdgeClass cls, V3 entry, V3 exit)
+            => !legChain && SameWay(publishedClass, publishedEntry, publishedExit, cls, entry, exit) && !StartsBehind(publishedEntry, entry, exit);
+
+        /// <summary>RC188: the link's entry lies more than 0.5 m back from the demonstration's entry, along its way.</summary>
+        internal static bool StartsBehind(V3 linkEntry, V3 entry, V3 exit)
+        {
+            V3 way = exit - entry;
+            float len = way.PlanarLength;
+            if (float.IsNaN(len) || len < 0.3f) return false;
+            float along = ((linkEntry.X - entry.X) * way.X + (linkEntry.Z - entry.Z) * way.Z) / len;
+            return along < -StandInBehindMetres;
+        }
+
         /// <summary>RC173h: the better of two same-way published links: more native successes, then the nearer entry.</summary>
         internal static bool BetterSameWay(int successes, float entryGap, int bestSuccesses, float bestEntryGap)
             => successes > bestSuccesses || successes == bestSuccesses && entryGap < bestEntryGap;
@@ -752,7 +776,7 @@ namespace BotTraversal.CoreV2.Follow
                 float pose = Agent.PosturePolicy.Normalize(Math.Min(lowestPose, e.Pose));
                 if (Agent.PosturePolicy.Crouched(pose)) { e.Crouch = true; e.RequiredPose = pose; e.CrouchDetail = "trail: lowest pose " + pose.ToString("0.00"); }
             }
-            reason = Eligibility(e);
+            reason = Eligibility(e, ep.Captured);
             return reason == null ? e : null;
         }
 
@@ -773,12 +797,15 @@ namespace BotTraversal.CoreV2.Follow
             };
         }
 
-        /// <summary>The temporary edge's gate: the publish gate without the proof counts (this raid's demonstration is the proof).</summary>
-        internal static string Eligibility(TraversalEdge e)
+        /// <summary>
+        /// The temporary edge's gate: the publish gate without the proof counts (this raid's demonstration is the proof).
+        /// RC188: a demonstration of Core v2's own recorder (<paramref name="captured"/>) has the recorder's span.
+        /// </summary>
+        internal static string Eligibility(TraversalEdge e, bool captured = false)
         {
             if (e == null) return "noEdge";
             V3 span = e.Exit - e.Entry;
-            if (!PublishPolicy.SpanPlausible(e.Class, span.PlanarLength, span.Y)) return "spanImplausible";
+            if (!PublishPolicy.SpanPlausible(e.Class, span.PlanarLength, span.Y, captured)) return "spanImplausible";
             if (e.Axis.PlanarLength < 0.5f) return "noAxis";
             if (e.Class == EdgeClass.VaultClimb && (e.Vault == null || !Agent.VaultClimbPolicy.ParametersValid(e.Vault.Height, e.Vault.Length))) return "vaultParametersInvalid";
             if (e.Class == EdgeClass.Jump && e.Jump == null) return "jumpDataMissing";

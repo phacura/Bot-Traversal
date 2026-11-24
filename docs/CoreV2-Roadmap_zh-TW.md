@@ -91,6 +91,7 @@
 | RC185 | 已實作（2026-11-24；raid 20261124-144058 bigmap，RC184，4 隻 PIT 隊友：21 次跨越全部成功、卡住 0、135 條 link 發佈，3 條示範當下發佈（含一條 `legOnly` 合成的 chain）；舊核心被問了 1 次讓路（死掉的 PIT 隊友），0.54 m 的「回退」其實是 Vault 照設計走回助跑起點）：讓路改成舊核心沒在管的 Bot 一律由 Core v2 回答；分析器另外計 Vault／Climb 的 LeadIn。退役第 13 項 B 群與第 12 項的擷取：`LeaderRecorder` 自己記玩家的足跡與每次 Vault／Climb／Jump／DropDown／WalkThrough（讀遊戲的玩家狀態與 vault API，不掛勾、不看版本），記錄格式跟舊學習器一樣；`LeaderCapture` 是 Core v2 讀示範的唯一入口；F12「13 示範擷取」（`CoreV2` 預設／`Legacy`）；`v2.capture.parity` 跟舊學習器對照；學習把關與匯入共用一次讀檔，擱置用位置記；舊核心的部分經過轉接器（`LegacyLeaderSource`、`LegacyLearningHoldSource`）。QA 第 96 節。 | 實機：各示範一次 Vault／Climb／Jump／跳下／WalkThrough，`v2.capture.episode` 都有、`v2.capture.parity` 大多 matched；新示範照樣當下發佈、下一局照樣匯入 | Opus 5.5／high |
 | RC186 | 已實作（2026-11-24；raid 20261124-163528 bigmap，RC185，4 隻 PIT 隊友：Follow KPI 1.2～2.3%、卡住 0，3 條示範當下發佈；使用者回報小門 WalkThrough 兩個方向隊友都不走、雙木板某個方向繞遠路）：修正 RC185 擷取的退步。記錄器偵測玩家穿過 Core v2 自己已發佈的 WalkThrough link（兩個方向、link 兩端與原始兩端，數字沿用舊學習器的已知 WalkThrough），登記成示範（`known`／`knownWay`）；chain 頭只在玩家兩步之間一直留在那裡時成立（`TrailPolicy.LeftBetween`）；parity 不算舊隊友補的 PhysicalCorridor（`legacyBackfill`），重疊的舊紀錄算 `covered`。觀察期重新計，移除舊核心最快 RC189。QA 第 97 節。 | 實機：小門兩個方向各走一次，隊友跟著走（`v2.capture.episode` 有 `known`、門口沒有 `v2.trail.onMeshDetour`）；木板走下來、繞一圈再走上去，隊友直接走上去 | Opus 5.5／high |
 | RC187 | 已實作（2026-11-24；raid 20261124-181020 bigmap，RC186，4 隻 PIT 隊友：小門兩個方向與木板都正常，Follow KPI 1.9～2.9%，parity legacy only 從 41 降到 19；使用者回報橋旁的 WalkThrough + DropDown 變成不執行）：又一個 RC185 擷取的退步。從橋上踩到旁邊低 0.549 m 的平台不夠算 DropDown，再跳下 3.02～3.2 m 超過 3.0 m 被拒，隊友沒有欠著的步驟而繞 60 m。修正：落地低 0.08～0.55 m、兩端跟 Core v2 匯入的某條 DropDown 一樣時記成那條 link 的跨越（`KnownDrop`，舊學習器 V417 的規則），跳下的上限改成 3.5 m（舊學習器把更高的合併進 walk）。觀察期再重新計，最快 RC190 移除舊核心。QA 第 98 節。 | 實機：從橋上踩到旁邊的平台、走到底跳下，隊友跟著跳下去（`v2.capture.episode` 有 `known` 的 DropDown 與 3 m 以上的 DropDown，沒有 `v2.trail.onMeshDetour`） | Opus 5.5／high |
+| RC188 | 已實作（2026-11-24；raid 20261124-211634 bigmap，RC187：小門 WT、雙木板 WT、橋旁 WT + DropDown 都正常；使用者回報水管的 Climb + DropDown 隊友有時往後跳下，並希望玩家示範成功的都盡量學）：示範不再用大小的窗，只拒絕失敗、不需要、沒有移動的；距離與高度用在空中的時間判斷（`CapturePolicy.AirReach`）；0.15～0.55 m 的小落差與不到 0.85 m 的 WalkThrough 在一般 NavMesh 走不到時也學；Core v2 自己的示範在發佈與足跡用同樣的範圍；同方向的代替不能是腿 chain、入口不能在示範後面（`TrailEdges.StandIn`）。觀察期第一個 RC | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -882,6 +883,23 @@
 | 修正 2 | `CapturePolicy.DropMaxDrop` 3.0 → 3.5 m。Bot 跨過 store 裡 3.2 m 的 DropDown 與往下 3.6 m 的 Walk 都沒有失敗；Drop 執行器本身沒有高度上限。 |
 | 驗證 | QA 第 98 節：這一局的三次跳下（3.03／3.20／3.02 m）都算、3.6 m 與原地掉落不算；踩到平台那一步（0.549 m）是候選；#251 的原始兩端比對成立，反方向、端點差 1 m、高差 1.3 m 都不成立；`UpdateDrop`／`KnownDrop` 的程式碼；分析器、文件、沒有地圖名稱。舊 pin 以「RC187 migration」改寫：跳下高度 1 處、Test-Ingress 版本 2 處。 |
 | 進度 | 這個問題用 F12「13」切回 `Legacy` 就不會發生，觀察期再重新計：RC188、RC189 觀察，最快 RC190 移除舊核心。 |
+
+## RC188：示範用「在空中的時間」判斷，不用大小的窗；腿 chain 不代替其中一步
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-24）附上 raid 20261124-211634 的 log 與資料檔：小門 WT、雙木板 WT、橋旁 WT + DropDown 都正常；水管的 Climb + DropDown 隊友有時往後跳下。問所有動作是不是都像 DropDown 一樣有限制，希望玩家示範成功的都盡量學、盡量執行，只避免示範失敗與不必要的；只放寬條件以後是不是還會遇到。要求完整分析後繼續做 RC188。 |
+| 實測 | raid 20261124-211634 bigmap，7 分鐘，RC187。水管：episode 4 Climb (573.61, 1.33, -34.71) → (573.46, 2.05, -35.44)，episode 5 DropDown (573.37, 1.95, -35.92) → (573.17, 1.08, -36.97)。139.5 s 起 `v2.trail.sameWay` 用腿 chain #700001（Climb + DropDown，native 38）代替 episode 5，入口差 0.9 m、出口差 0.6 m。這一局 5 次 `implausible` 的 DropDown 都是傳送的落地（水平 0 m）。 |
+| 問題 1：水管 | 腿 chain 的入口是第一條腿的起點，在水管前面的地上。已經爬上水管的隊友（Knight、Leon、Ghost）回到 0.9 m 後面的入口：往回跳下、再爬一次；Ghost 卡住被傳送。 |
+| 問題 2：大小的窗 | RC185 起的記錄器照抄舊學習器的數字：Jump 最遠 5.5 m（往下 8.5 m）、DropDown 最高 3.5 m、最遠 3.25 m、至少低 0.55 m、WalkThrough 至少 0.85 m。這些不是「成功與否」，只放寬就一定還有下一個剛好超過的地方。 |
+| 修正 1 | `CapturePolicy`：Jump／DropDown 只拒絕失敗（逾時、走不到、傳送、取消、跳得比 1.35 m 高）、不需要（一般 NavMesh 走得到、學習把關）、沒有移動（`notADrop`／`inPlace`／`tooShort`／`notAJump`）。走不到用物理判斷：在空中 t 秒，水平最多 8·t + 1 m，往下最多 1.25 ×（½·9.81·t²）+ 1 m（`AirReach`／`MaxAirPlanar`／`MaxFall`）。原因用名稱記（`JumpRefusal`／`DropRefusal`）。 |
+| 修正 2 | 太小的也看需要：0.15～0.55 m 的落差在空中 0.16 s 以上、一般 NavMesh 走不到就記（`SmallDrop`，rule `smallDrop`）；不到 0.85 m 的 WalkThrough 一般 NavMesh 走不到它的兩端就記（`WalkKept(crouch, direct, needed)`，rule `shortWalk`）；超過舊的 3 m 的跳下記 `longDrop`。`KnownDropCandidate`／`KnownDropLink` 也不再有上限。 |
+| 修正 3 | 範圍一致：`PublishPolicy.SpanPlausible(class, planar, dy, captured)`，Core v2 自己記錄的示範（`TrailEpisode.Captured`）的 Drop／Jump 用同一個物理範圍（`AirSpan`），Walk 最長 25 m；TraversalGraph 的發佈與 `TrailEdges.Eligibility` 都用它。舊核心的紀錄照舊。 |
+| 修正 4 | `TrailEdges.StandIn`：同方向的 link 只有在不是腿 chain、入口不在示範入口後面超過 0.5 m（`StartsBehind`）時才代替；`TrailHost` 的代替改用它。`NoteRouteCrossed` 照舊用 `SameWay`。 |
+| 修正 5 | 記錄器的 `v2.capture.episode` 帶 `rule`，局末總結多 `kept`（smallDrops／shortWalks／longDrops）。分析器新增 RC188 一節：拒絕依意義分組、大小的窗被拒的次數、rule、腿 chain 的代替。 |
+| 還留著的限制 | 示範失敗、不需要、沒有移動；執行的安全檢查（Vault 參數、單獨一條腿的出口不在 NavMesh 上、`stagingBlocked`／`settleBlocked`、學習把關）。高的跳下現在也會學，隊友可能跟玩家一樣受摔傷。 |
+| 驗證 | QA 第 99 節：水管 episode 5 不被 #700001 代替、#126 照舊可以；DropRefusal／JumpRefusal 的各個原因、SmallDrop、WalkKept 的需要、SpanPlausible 的 captured 與舊紀錄、20 m 的 Walk；記錄器、TrailPolicy、TraversalGraph、TrailHost、LeaderCapture 的程式碼；分析器、文件、沒有地圖名稱。舊 pin 以「RC188 migration」改寫：足跡的範圍 1 處、同方向代替 1 處、Jump／DropDown 的範圍、常數與 navMeshWalks 共 8 處、Test-Ingress 版本 2 處。 |
+| 進度 | 水管的問題是 RC173 起足跡的規則，不是 RC185 擷取的退步，觀察的計數不變：RC188、RC189 觀察，最快 RC190 移除舊核心。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

@@ -169,6 +169,7 @@ namespace BotTraversal.CoreV2.Follow
             settled = LeaderRecorder.SettledEnds, unsettled = LeaderRecorder.UnsettledEnds, chained = LeaderRecorder.Chained, teleports = LeaderRecorder.Teleports,
             parity = new { matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly, covered = Covered, legacyBackfill = LegacyBackfill },
             known = LeaderRecorder.KnownCrossings,   // RC186: crossings of Core v2's own published Walk links
+            kept = new { smallDrops = LeaderRecorder.SmallDrops, shortWalks = LeaderRecorder.ShortWalks, longDrops = LeaderRecorder.LongDrops },   // RC188
             errors = LeaderRecorder.Errors
         };
     }

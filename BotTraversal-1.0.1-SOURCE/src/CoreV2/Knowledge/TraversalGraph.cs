@@ -517,6 +517,23 @@ namespace BotTraversal.CoreV2.Knowledge
         }
 
         /// <summary>
+        /// RC188: the span gate of a record Core v2 recorded itself (<paramref name="captured"/>: the learning store, this raid's
+        /// demonstrations): what the recorder can keep (CapturePolicy.WalkSpanMax / AirSpan), so a demonstration it kept is
+        /// never refused later for its size. Legacy records keep the plain gate above.
+        /// </summary>
+        internal static bool SpanPlausible(EdgeClass c, float planar, float dy, bool captured)
+        {
+            if (!captured || float.IsNaN(planar) || float.IsNaN(dy)) return SpanPlausible(c, planar, dy);
+            switch (c)
+            {
+                case EdgeClass.Walk: return planar <= Follow.CapturePolicy.WalkSpanMax && (Math.Abs(dy) <= 3f || WalkRampPlausible(planar, dy));
+                case EdgeClass.Drop: return Follow.CapturePolicy.AirSpan(false, planar, dy);
+                case EdgeClass.Jump: return Follow.CapturePolicy.AirSpan(true, planar, dy);
+                default: return SpanPlausible(c, planar, dy);
+            }
+        }
+
+        /// <summary>
         /// RC173d: a walked ramp may climb more than 3 m when its slope is one a body walks up. Raid 20261118-230254
         /// (Customs): the double-plank WalkThrough (#198 up, #199 down, 181 and 128 native successes) climbs 3.5 m over
         /// 6.8 m and was never published ("spanImplausible"); the followers' trail refused the player's crossings the same
@@ -559,10 +576,10 @@ namespace BotTraversal.CoreV2.Knowledge
                 foreach (TraversalEdge leg in e.Legs)
                 {
                     V3 ls = leg.Exit - leg.Entry;
-                    if (!SpanPlausible(leg.Class, ls.PlanarLength, ls.Y)) return "spanImplausible";
+                    if (!SpanPlausible(leg.Class, ls.PlanarLength, ls.Y, leg.FromCandidate)) return "spanImplausible";   // RC188
                 }
             }
-            else if (!SpanPlausible(e.Class, span.PlanarLength, span.Y)) return "spanImplausible";
+            else if (!SpanPlausible(e.Class, span.PlanarLength, span.Y, e.FromCandidate)) return "spanImplausible";   // RC188: Core v2's own records by its recorder's reach
             // RC170: a Vault / Climb link needs the learned animator parameters the native action is started with
             if (e.Class == EdgeClass.VaultClimb && (e.Vault == null || !Agent.VaultClimbPolicy.ParametersValid(e.Vault.Height, e.Vault.Length))) return "vaultParametersInvalid";
             // RC171: a Jump link needs the takeoff and landing points the executor runs to

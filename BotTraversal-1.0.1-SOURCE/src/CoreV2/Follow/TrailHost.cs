@@ -646,7 +646,7 @@ namespace BotTraversal.CoreV2.Follow
             float wayGap = float.PositiveInfinity;
             foreach (TraversalEdge p in Published)
             {
-                if (!TrailEdges.SameWay(p.Class, p.Entry, p.Exit, cls, entry, exit) || p.NativeSuccesses <= 0) continue;
+                if (!TrailEdges.StandIn(p.Class, p.Entry, p.Exit, p.Legs != null, cls, entry, exit) || p.NativeSuccesses <= 0) continue;   // RC188: no leg chain, not behind
                 if (p.Crouch && AgentHost.CrouchOffAreas != 0) continue;
                 if (!LinkRules.Selectable(AgentHost.UsableClassMaskOf(bot), p.Class, p.Crouch)) continue;
                 float gap = (p.Entry - entry).PlanarLength;

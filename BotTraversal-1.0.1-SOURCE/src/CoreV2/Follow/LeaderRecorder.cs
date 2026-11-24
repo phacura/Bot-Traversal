@@ -98,6 +98,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int PointsRecorded, SettledEnds, UnsettledEnds, Chained, Teleports, Errors;
         internal static int KnownCrossings;   // RC186
+        internal static int SmallDrops, ShortWalks, LongDrops;   // RC188: a drop under 0.55 m of its own, a needed walk under 0.85 m, a drop over the legacy 3 m
 
         private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
 
@@ -108,6 +109,7 @@ namespace BotTraversal.CoreV2.Follow
             ByKind.Clear(); Rejected.Clear(); Holds.Clear();
             PointsRecorded = SettledEnds = UnsettledEnds = Chained = Teleports = Errors = 0;
             KnownCrossings = 0;
+            SmallDrops = ShortWalks = LongDrops = 0;   // RC188
             events = 0;
         }
 
@@ -439,7 +441,8 @@ namespace BotTraversal.CoreV2.Follow
             jumpActive = false; jumpLanding = false;
             Vector3 end = player.Position;
             float seconds = now - jumpAt, dy = end.y - jumpStart.y;
-            if (!CapturePolicy.JumpPlausible(seconds, Planar(jumpStart, end), dy)) { Reject("Jump", "implausible", jumpStart, end, seconds); return; }
+            string refusal = CapturePolicy.JumpRefusal(seconds, Planar(jumpStart, end), dy);   // RC188: no size window, the reason by name
+            if (refusal != null) { Reject("Jump", refusal, jumpStart, end, seconds); return; }
             StrictPath(jumpStart, end, out bool complete, out float length);
             if (!CapturePolicy.Shortcut(complete, length, Vector3.Distance(jumpStart, end))) { Reject("Jump", "navMeshWalks", jumpStart, end, seconds); return; }
             Dictionary<string, object> record = NewRecord("Jump", jumpStart, end, seconds, 1f, jumpSpeed, jumpMode, jumpDir);
@@ -469,22 +472,35 @@ namespace BotTraversal.CoreV2.Follow
             dropActive = false;
             Vector3 end = player.Position;
             float dy = end.y - dropStart.y, planar = Planar(dropStart, end);
-            if (!CapturePolicy.DropPlausible(seconds, seconds, planar, dy))
+            string refusal = CapturePolicy.DropRefusal(seconds, seconds, planar, dy);
+            bool small = false;
+            if (refusal != null)
             {
                 // RC187: a landing just short of a drop of its own, at a known drop link, is a crossing of that link
                 if (CapturePolicy.KnownDropCandidate(seconds, planar, dy) && KnownDrop(end, seconds, now)) return;
-                // rough ground leaves the ground for a frame or two: only a real fall is worth a line
-                if (seconds >= CapturePolicy.DropMinAirborneSeconds && dy <= -CapturePolicy.DropMinDrop) Reject("DropDown", "implausible", dropStart, end, seconds);
-                else Count(Rejected, "DropDown:notADrop");
-                return;
+                // RC188: else a short drop (0.15 - 0.55 m) is a drop of its own where the plain NavMesh does not walk it
+                small = CapturePolicy.SmallDrop(seconds, seconds, planar, dy);
+                if (!small)
+                {
+                    // rough ground leaves the ground for a frame or two: only a real fall is worth a line
+                    if (refusal == "notADrop") Count(Rejected, "DropDown:notADrop");
+                    else Reject("DropDown", refusal, dropStart, end, seconds);
+                    return;
+                }
             }
             StrictPath(dropStart, end, out bool complete, out float length);
-            if (!CapturePolicy.Shortcut(complete, length, Vector3.Distance(dropStart, end))) { Reject("DropDown", "navMeshWalks", dropStart, end, seconds); return; }
+            if (!CapturePolicy.Shortcut(complete, length, Vector3.Distance(dropStart, end)))
+            {
+                if (small) Count(Rejected, "DropDown:notADrop");   // RC188: a short drop the NavMesh walks is rough ground, not a line
+                else Reject("DropDown", "navMeshWalks", dropStart, end, seconds);
+                return;
+            }
             if (Intake("DropDown", dropStart, end, 1f, dropMode, dropSpeed, null, seconds)) return;
             walkSuppressUntil = Math.Max(walkSuppressUntil, now + CapturePolicy.SuppressAfterDropSeconds);
             Dictionary<string, object> record = NewRecord("DropDown", dropStart, end, seconds, 1f, dropSpeed, dropMode, dropDir);
             bool hasStart = Anchor(dropStart, CapturePolicy.SettleNavRadius, out Vector3 entry);   // the top: within 0.5 m up or down
-            Register("DropDown", dropStart, end, dropSeq, seq, hasStart, entry, false, end, true, record, now);
+            if (small) SmallDrops++; else if (dy < -CapturePolicy.LegacyDropMaxDrop) LongDrops++;   // RC188
+            Register("DropDown", dropStart, end, dropSeq, seq, hasStart, entry, false, end, true, record, now, rule: small ? "smallDrop" : dy < -CapturePolicy.LegacyDropMaxDrop ? "longDrop" : null);
         }
 
         // ---------------- WalkThrough ----------------
@@ -532,7 +548,20 @@ namespace BotTraversal.CoreV2.Follow
             walk = null;
             if (w == null) return;
             float direct = Vector3.Distance(w.StartPos, w.EndPos);
-            if (!CapturePolicy.WalkKept(w.Crouch, direct)) { Count(Rejected, "WalkThrough:tooShort"); return; }
+            bool shortKept = false;
+            if (!CapturePolicy.WalkKept(w.Crouch, direct))
+            {
+                // RC188: a short walk is learned when the plain NavMesh does not walk its own ends (the run is needed)
+                bool needed = false;
+                if (direct >= CapturePolicy.WalkMinStep)
+                {
+                    StrictPath(w.StartPos, w.EndPos, out bool complete, out float length);
+                    bool cheap = CapturePolicy.WalkCandidate(false, complete, length, direct, false) && CheapBypass(w.StartPos, w.EndPos, direct);
+                    needed = CapturePolicy.WalkCandidate(false, complete, length, direct, cheap);
+                }
+                if (!CapturePolicy.WalkKept(w.Crouch, direct, needed)) { Count(Rejected, "WalkThrough:tooShort"); return; }
+                shortKept = true;
+            }
             float seconds = Math.Max(0.05f, w.LastAt - w.StartAt), walked = 0f;
             for (int i = 1; i < w.Samples.Count; i++) walked += Vector3.Distance(w.Samples[i - 1], w.Samples[i]);
             float speed = walked / seconds;
@@ -545,13 +574,14 @@ namespace BotTraversal.CoreV2.Follow
             record["CorridorSamples"] = samples;
             bool hasStart = Anchor(w.StartPos, CapturePolicy.WalkAnchorRadius, out Vector3 entry);
             bool hasEnd = Anchor(w.EndPos, CapturePolicy.WalkAnchorRadius, out Vector3 exit);
-            Register("WalkThrough", w.StartPos, w.EndPos, w.StartSeq, w.EndSeq, hasStart, entry, hasEnd, exit, false, record, now);
+            if (shortKept) ShortWalks++;   // RC188
+            Register("WalkThrough", w.StartPos, w.EndPos, w.StartSeq, w.EndSeq, hasStart, entry, hasEnd, exit, false, record, now, rule: shortKept ? "shortWalk" : null);
         }
 
         // ---------------- registration ----------------
         private static void Register(string kind, Vector3 rawStart, Vector3 rawEnd, int startSeq, int endSeq, bool hasStart, Vector3 entry,
                                      bool hasEnd, Vector3 exit, bool settleOpen, Dictionary<string, object> record, float now,
-                                     int knownLink = 0, bool knownForward = true)
+                                     int knownLink = 0, bool knownForward = true, string rule = null)
         {
             int chain = ++chainIds;
             if (lastDemo != null && CapturePolicy.SameChain(now - lastDemo.Ep.At, Vector3.Distance(U(lastDemo.Ep.RawEnd), rawStart))) { chain = lastDemo.Ep.ChainId; chainIds--; Chained++; }
@@ -561,7 +591,8 @@ namespace BotTraversal.CoreV2.Follow
                 {
                     EpisodeId = ++episodeIds, EdgeId = 0, ChainId = chain, StartSeq = startSeq, EndSeq = Math.Max(startSeq, endSeq), Kind = kind,
                     RawStart = V(rawStart), RawEnd = V(rawEnd), Entry = V(hasStart ? entry : rawStart), Exit = V(hasEnd ? exit : rawEnd),
-                    HasSettledStart = hasStart, HasSettledEnd = hasEnd, At = now
+                    HasSettledStart = hasStart, HasSettledEnd = hasEnd, At = now,
+                    Captured = true   // RC188: the recorder's own span (TrailPolicy.Eligibility)
                 },
                 Record = record, SettleOpen = settleOpen && !hasEnd,
                 SettleUntil = now + CapturePolicy.SettleSecondsFor(kind, rawEnd.y - rawStart.y)
@@ -580,6 +611,7 @@ namespace BotTraversal.CoreV2.Follow
                     speed = Math.Round(MiniJson.Num(record, "ApproachSpeed", 0.0), 2), pose = Math.Round(MiniJson.Num(record, "RequiredPose", 1.0), 2),
                     native = record.ContainsKey("NativeVaultParameters"), obstacle = record.ContainsKey("ObstacleFingerprint"),
                     known = knownLink != 0 ? (int?)knownLink : null, knownWay = knownLink != 0 ? (knownForward ? "forward" : "reverse") : null,   // RC186
+                    rule,   // RC188: "smallDrop" / "shortWalk" / "longDrop" - kept where the legacy windows refused it
                     read = LeaderCapture.Source.ToString()
                 });
         }

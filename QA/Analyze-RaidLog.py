@@ -302,6 +302,7 @@ def analyze(parts, source):
     rc185_section(events, w, out)  # RC185: Core v2's own recording of the player (source, demonstrations, holds, parity)
     rc186_section(events, w, out)  # RC186: crossings of known Walk links, chain heads the player walked away from
     rc187_section(events, w, out)  # RC187: known drop links, drops of 3 - 3.5 m
+    rc188_section(events, w, out)  # RC188: what the player finished is learned; same-way stand-ins
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2864,6 +2865,74 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+# RC188: the recorder's refusals by what they mean. A size window (the legacy "implausible") is gone; what is left is a
+# failed demonstration, one the plain NavMesh walks, or one where nothing moved.
+RC188_FAILED = ('timeout', 'airborneTimeout', 'unreachable', 'cancelledForVaultClimb', 'teleport', 'aboveReach')
+RC188_NOT_NEEDED = ('navMeshWalks',)
+RC188_NOTHING = ('notADrop', 'notAJump', 'inPlace', 'tooShort')
+
+
+def rc188_group(r):
+    r = r or ''
+    if r.startswith('intake') or r in RC188_NOT_NEEDED:
+        return 'notNeeded'
+    if r in RC188_FAILED:
+        return 'failed'
+    if r in RC188_NOTHING:
+        return 'nothingMoved'
+    return 'sizeWindow' if r == 'implausible' else 'other'
+
+
+def rc188_section(events, w, out):
+    """RC188 (raid 20261124-211634): "learn what the player demonstrated; avoid only failed or needless demonstrations".
+    The recorder's refusals grouped by meaning (a "sizeWindow" refusal - the legacy "implausible" - must not appear any
+    more); the demonstrations kept that the old windows refused (v2.capture.episode "rule": smallDrop / shortWalk /
+    longDrop, a drop over 3.25 m on, a jump over 5.5 m on); and the same-way stand-ins (v2.trail.sameWay) - a leg chain
+    (#700001+) standing in for one leg sent the followers back to its first leg (the pipe)."""
+    summary = None
+    for e in events:
+        if e.get('eventType') == 'v2.demo.summary':
+            cap = (e.get('payload') or {}).get('capture') or {}
+            if cap.get('points'):
+                summary = cap
+    eps = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.capture.episode']
+    stand = [(e.get('raidTime'), (e.get('bot') or {}).get('nickname'), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.trail.sameWay']
+    if not (summary or eps or stand):
+        return
+
+    def planar(p):
+        s, t = p.get('start'), p.get('end')
+        if not (isinstance(s, list) and isinstance(t, list) and len(s) == 3 and len(t) == 3):
+            return None
+        return ((s[0] - t[0]) ** 2 + (s[2] - t[2]) ** 2) ** 0.5
+
+    groups = {}
+    for k, n in ((summary or {}).get('rejected') or {}).items():
+        g = rc188_group(k.split(':', 1)[1] if ':' in k else k)
+        groups.setdefault(g, {})[k] = n
+    rules = {}
+    for p in eps:
+        if p.get('rule'):
+            rules[p['rule']] = rules.get(p['rule'], 0) + 1
+    far_drops = [p for p in eps if p.get('kind') == 'DropDown' and (planar(p) or 0) > 3.25]
+    far_jumps = [p for p in eps if p.get('kind') == 'Jump' and (planar(p) or 0) > 5.5]
+    chains = [s for s in stand if 700000 <= (s[2].get('edgeId') or 0) < 900000]
+    size = sum(((groups.get('sizeWindow') or {}).values()))
+    w('')
+    w('## RC188 What the player finished is learned')
+    w('- Refusals by meaning: ' + ('; '.join('%s %d %s' % (g, sum(d.values()), d) for g, d in sorted(groups.items())) if groups else 'none'))
+    w('- Size-window refusals (the legacy "implausible", gone in RC188): %d' % size)
+    w('- Kept past the old windows: %s; drops over 3.25 m on %d; jumps over 5.5 m on %d' % (rules or 'none', len(far_drops), len(far_jumps)))
+    for p in [p for p in eps if p.get('rule')][:8]:
+        w('  - episode %s %s (%s): start %s end %s' % (p.get('episode'), p.get('kind'), p.get('rule'), p.get('start'), p.get('end')))
+    w('- Same-way stand-ins %d; by a leg chain (sends a follower back to its first leg, expected 0 from RC188) %d' % (len(stand), len(chains)))
+    for t, bot, p in chains[:6]:
+        w('  - %.1f s %s: episode %s %s stood in by #%s (%s), entry %s m away' % (t or 0, bot, p.get('episode'), p.get('kind'), p.get('edgeId'), p.get('cls'), p.get('entryGap')))
+    out['rc188'] = {'refusals': {g: sum(d.values()) for g, d in groups.items()}, 'sizeRefusals': size, 'kept': rules,
+                    'farDrops': len(far_drops), 'farJumps': len(far_jumps), 'standIns': len(stand), 'standInsBehind': len(chains)}
+    w('')
+
 
 def rc187_section(events, w, out):
     """RC187 (raid 20261124-181020, the ledge beside the bridge): a landing just short of a drop (0.08 - 0.55 m) at one of
