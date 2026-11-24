@@ -610,9 +610,66 @@ RC181 以前是：玩家的示範由舊核心的學習器寫進 `Data/Learning`�
 - 水管的問題不是 RC185 改由 Core v2 擷取造成的（同方向代替是 RC173 起足跡的規則），不算「需要切回舊核心」，觀察的計數不變：RC188 是第一個觀察 RC，RC189 是第二個，最快 RC190 移除舊核心。
 - RC189 要確認：分析器 RC188 一節的大小的窗 0、腿 chain 的代替 0，水管不再往後跳下；其他以前因為「太大／太小」沒學到的地方。
 
+## 3.24 RC189 做了什麼（2026-11-24）
+
+**起因**：raid 20261124-222449（bigmap，7.4 分鐘，裝了 RC188，PIT 帶 4 隻隊友，Fika 主機）。使用者回報：目前測試沒有看到問題。要求完整分析後繼續做 RC189。
+
+**分析結果：沒有需要切回舊核心的問題**
+- Core v2 的跨越 98 次全部成功，卡住 0，自動傳送 0。
+- 2 次沒有開始的失敗（`approachStalled`、`jumpTakeoffMissed`）：同一個時間、同一個地方（跳上去再爬的那一段，4 隻隊友同時到），裁決器 1 秒內排回隊伍，之後都跨過。
+- RC188 要確認的都正常：
+  - 大小的窗造成的拒絕 0。
+  - 腿 chain 的代替 0；水管 4 隻都往前爬上再跳下。
+  - 學到的：`shortWalk` 5、`smallDrop` 1、`longDrop` 1（橋旁 3 m 的跳下）。
+- Follow KPI 2.7～3.7%。
+- parity：matched 23、Core v2 only 2、legacy only 12、covered 2。
+
+**legacy only 的 12 筆逐一對照**（舊學習器記到、Core v2 沒記到的）
+- 都不是隊友漏掉的地方：
+  - 4 筆是 Core v2 不需要的：學習把關判定一般 NavMesh 走得到（1 筆）、NavMesh 本來就連通（1 筆）、重新驗證時 NavMesh 走得到（2 筆）。
+  - 2 筆是重複：同一個通道已經有發佈的 link。
+  - 6 筆是 Core v2 在同一個時間、同一個地方記了自己的示範（通道裡的一小段、橋旁的跳下、樓梯的一小段、小門 3 筆）。
+- **小門**：玩家穿過小門時低了 0.23 m。RC188 把它記成一次自己的小落差（`smallDrop`）：
+  - 隊友 4 隻用臨時的 drop link 都過了。
+  - 但同時多建了一個候選。小門本來就有發佈的 WalkThrough（#162、#171），舊學習器把這一步記成那兩條的跨越。
+  - 這是「不必要的學習」。
+
+**修正 1：短的示範是已發佈的 WalkThrough，就記成那條的跨越**（`LeaderRecorder.KnownShort`，規則 `CapturePolicy.KnownShortCrossing`）
+- 對象是 RC188 新學的兩種：0.15～0.55 m 的小落差、不到 0.85 m 的 WalkThrough（一般 NavMesh 走不到的）。
+- 比對 Core v2 已發佈、啟用、不是腿 chain 的 WalkThrough：
+  - 起點在 link 入口的半徑內，終點在出口的半徑內（舊學習器的 1.55 m／1.85 m，反方向對調），高差各 0.85 m 內。
+  - 兩點都在 link 的線 1.25 m 內，而且沿著 link 的方向往前。
+  - 先用 link 兩端，再用原始兩端，兩個方向都看，取最近的。
+- RC186 的已知 WalkThrough 要求最後一個足跡點超過出口 0.45 m；短的示範停在落地或停下的地方，所以另外用這個規則。
+- 符合就記在 link 自己的兩端，跟 RC186 一樣通過學習把關；足跡找得到已發佈的 link，不會建新的候選。
+- 事件 `v2.capture.episode` 的 `rule` 是 `knownShort`，`known` 是 link 編號；局末總結多 `knownShort`。
+- 一段長通道中間的一小段（例如 5 m 通道裡的 0.8 m）不算，照舊是自己的示範。
+
+**修正 2：legacy only 說明原因——移除舊核心的關卡**（`LeaderCapture.NoteLegacyOnly`，規則 `CapturePolicy.LegacyOnlyVerdict`）
+- 每一筆 legacy only 用舊紀錄的 ExperienceKey 找 Core v2 的同一條 link，再看 Core v2 有沒有在 5 s、2.5 m 內記了自己的示範。
+- 判定：
+  - `notNeeded`：學習把關排除、NavMesh 已連通、或重新驗證時 NavMesh 走得到。
+  - `duplicate`：重複，或同方向已發佈的 link 代替。
+  - `nearOwn`：Core v2 在那裡記了自己的示範。
+  - `gap`：以上都不是（Core v2 沒有那條 link 也算）。
+- `v2.capture.parity` 多 `verdict`、`link`、`linkReason`、`nearOwn`、`gaps`；局末總結多 `legacyOnlyBy`、`legacyGaps`。
+- 這一局用這個規則判定：12 筆全部不是 `gap`。
+
+- **分析器**：新增「RC189 Short known crossings, legacy-only verdicts」一節。RC188 以前的 log 沒有判定，列為 `unjudged`。
+- **測試**：RC169 第 100 節。
+
+## 3.25 目前進度（RC189 完成時）
+
+- 第 2 節的 12 項與第 13 項的狀態跟 3.17 一樣。
+- RC188、RC189 兩個觀察 RC 都沒有「需要切回舊核心」的回報（RC189 這一局使用者沒有看到問題）。
+- **RC190 開始移除舊核心的條件**：
+  - RC189 的實測也沒有需要切回的回報。
+  - 分析器 RC189 一節的 gap 是 0。
+- 不符合時，先修，再觀察一個 RC。
+
 ## 4. 移除舊核心
 
-- **條件**：RC187（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC186、RC187 修了 RC185 擷取的退步，觀察期各重新計一次），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。RC188 是第一個（水管的問題是 RC173 起足跡的規則，不是擷取的退步，不算），RC189 是第二個。最快 RC190。
+- **條件**：RC187（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC186、RC187 修了 RC185 擷取的退步，觀察期各重新計一次），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。RC188 是第一個（水管的問題是 RC173 起足跡的規則，不是擷取的退步，不算），RC189 是第二個。RC189 起還要分析器 RC189 一節的 gap 是 0（3.25）。最快 RC190。
 - **做法**：移除本身是獨立的 RC。
   - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
   - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。

@@ -41,6 +41,8 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int Matched, CoreOnly, LegacyOnly;
         internal static int Covered, LegacyBackfill;   // RC186
+        internal static readonly Dictionary<string, int> LegacyOnlyBy = new Dictionary<string, int>(StringComparer.Ordinal);   // RC189: by verdict
+        internal static int LegacyGaps => LegacyOnlyBy.TryGetValue("gap", out int n) ? n : 0;
 
         internal static CaptureSource Source => source;
         internal static bool LegacyLearner => legacy != null;
@@ -58,6 +60,7 @@ namespace BotTraversal.CoreV2.Follow
             OwnScratch.Clear(); LegacyScratch.Clear(); OwnJudged.Clear(); LegacyJudged.Clear(); LegacyMatched.Clear();
             Matched = CoreOnly = LegacyOnly = 0;
             Covered = LegacyBackfill = 0;
+            LegacyOnlyBy.Clear();   // RC189
             nextParityAt = 0f; parityEvents = 0;
             V2Log.Event("v2.capture.source", null, new { source = source.ToString(), setting = setting.ToString(), legacyLearner = legacy != null });
         }
@@ -135,7 +138,7 @@ namespace BotTraversal.CoreV2.Follow
                     // RC186: one of several overlapping legacy records of the same passage (the plank: five at once)
                     if (cover != null) { Covered++; Note("covered", cover, l); continue; }
                     LegacyOnly++;
-                    Note("legacyOnly", null, l);
+                    NoteLegacyOnly(l);   // RC189: with why Core v2 has none
                 }
             }
             catch (Exception ex)
@@ -159,6 +162,36 @@ namespace BotTraversal.CoreV2.Follow
             });
         }
 
+        /// <summary>
+        /// RC189: a legacy-only record with Core v2's verdict (CapturePolicy.LegacyOnlyVerdict): Core v2's link of the record
+        /// (by its experience key: published, or why not) and whether Core v2 registered a demonstration of its own there.
+        /// </summary>
+        private static void NoteLegacyOnly(TrailEpisode l)
+        {
+            TraversalEdge link = null;
+            Dictionary<string, object> record = legacy.Record(l.EdgeId, l.RawStart, l.RawEnd);
+            string key = record != null && record.TryGetValue("ExperienceKey", out object k) ? k as string : null;
+            List<TraversalEdge> imported = global::BotTraversal.CoreV2.Host.CoreV2Host.ImportedEdges;
+            if (key != null && imported != null)
+                foreach (TraversalEdge e in imported) if (e != null && e.Key == key) { link = e; break; }
+            bool published = link != null && global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.TryGetEdge(link.Id, out _);
+            string reason = link == null ? null : published ? "published" : link.Reason;
+            bool near = false;
+            foreach (TrailEpisode own in OwnScratch)
+                if (own != null && CapturePolicy.NearOwn(own.RawStart, own.RawEnd, own.At, l.RawStart, l.RawEnd, l.At)) { near = true; break; }
+            string verdict = CapturePolicy.LegacyOnlyVerdict(link != null, reason, near);
+            LegacyOnlyBy.TryGetValue(verdict, out int n);
+            LegacyOnlyBy[verdict] = n + 1;
+            if (++parityEvents > CapturePolicy.EventsPerRaid) return;
+            V2Log.Event("v2.capture.parity", null, new
+            {
+                outcome = "legacyOnly", episode = (int?)null, kind = (string)null, legacyEpisode = l.EpisodeId, legacyKind = l.Kind, legacyEdge = l.EdgeId,
+                start = R(l.RawStart), end = R(l.RawEnd), startGap = (double?)null, endGap = (double?)null,
+                matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly, covered = Covered, legacyBackfill = LegacyBackfill,
+                verdict, link = link?.Id, linkReason = reason, nearOwn = near, gaps = LegacyGaps   // RC189
+            });
+        }
+
         internal static double[] R(V3 v) => new[] { Math.Round(v.X, 2), Math.Round(v.Y, 2), Math.Round(v.Z, 2) };
 
         /// <summary>v2.demo.summary "capture".</summary>
@@ -170,6 +203,7 @@ namespace BotTraversal.CoreV2.Follow
             parity = new { matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly, covered = Covered, legacyBackfill = LegacyBackfill },
             known = LeaderRecorder.KnownCrossings,   // RC186: crossings of Core v2's own published Walk links
             kept = new { smallDrops = LeaderRecorder.SmallDrops, shortWalks = LeaderRecorder.ShortWalks, longDrops = LeaderRecorder.LongDrops },   // RC188
+            knownShort = LeaderRecorder.KnownShorts, legacyOnlyBy = new Dictionary<string, int>(LegacyOnlyBy), legacyGaps = LegacyGaps,   // RC189
             errors = LeaderRecorder.Errors
         };
     }

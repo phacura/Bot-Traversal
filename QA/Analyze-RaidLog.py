@@ -303,6 +303,7 @@ def analyze(parts, source):
     rc186_section(events, w, out)  # RC186: crossings of known Walk links, chain heads the player walked away from
     rc187_section(events, w, out)  # RC187: known drop links, drops of 3 - 3.5 m
     rc188_section(events, w, out)  # RC188: what the player finished is learned; same-way stand-ins
+    rc189_section(events, w, out)  # RC189: short known crossings; legacy-only verdicts (the gate for removing the legacy core)
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2882,6 +2883,36 @@ def rc188_group(r):
     if r in RC188_NOTHING:
         return 'nothingMoved'
     return 'sizeWindow' if r == 'implausible' else 'other'
+
+
+def rc189_section(events, w, out):
+    """RC189 (raid 20261124-222449): a short demonstration at a published WalkThrough is that link's crossing
+    (v2.capture.episode rule "knownShort"), and each legacy-only parity record says why Core v2 has none (verdict
+    notNeeded / duplicate / nearOwn / gap). The legacy core is removed (RC190) only after raids with no gap and no
+    fallback report. A log before RC189 has no verdict: those records are listed as "unjudged"."""
+    eps = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.capture.episode']
+    par = [(e.get('raidTime'), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.capture.parity']
+    if not (eps or par):
+        return
+    short = [p for p in eps if p.get('rule') == 'knownShort']
+    only = [(t, p) for t, p in par if p.get('outcome') == 'legacyOnly']
+    verdicts = {}
+    for _, p in only:
+        v = p.get('verdict') or 'unjudged'
+        verdicts[v] = verdicts.get(v, 0) + 1
+    gaps = [(t, p) for t, p in only if p.get('verdict') == 'gap']
+    w('')
+    w('## RC189 Short known crossings, legacy-only verdicts (the legacy removal gate)')
+    w('- Short demonstrations registered as a published WalkThrough\'s crossing: %d' % len(short))
+    for p in short[:6]:
+        w('  - episode %s: link #%s %s, start %s end %s' % (p.get('episode'), p.get('known'), p.get('knownWay'), p.get('start'), p.get('end')))
+    w('- Legacy-only records %d by verdict: %s' % (len(only), verdicts or 'none'))
+    for t, p in only[:14]:
+        w('  - %.1f s legacy #%s %s: %s (Core v2 link #%s %s, near own %s)' % (t or 0, p.get('legacyEdge'), p.get('legacyKind'), p.get('verdict') or 'unjudged',
+                                                                          p.get('link'), p.get('linkReason'), p.get('nearOwn')))
+    w('- **Gaps (legacy-only records with no reason Core v2 can do without them; the RC190 removal wants 0): %d**' % len(gaps))
+    out['rc189'] = {'knownShort': len(short), 'legacyOnly': len(only), 'verdicts': verdicts, 'legacyGaps': len(gaps)}
+    w('')
 
 
 def rc188_section(events, w, out):

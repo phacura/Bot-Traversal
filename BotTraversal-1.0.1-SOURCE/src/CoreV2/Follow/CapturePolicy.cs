@@ -285,6 +285,35 @@ namespace BotTraversal.CoreV2.Follow
         internal static float KnownEntryRadiusFor(bool forward) => forward ? KnownEntryRadius : KnownExitRadius;
         internal static float KnownExitRadiusFor(bool forward) => forward ? KnownExitRadius : KnownEntryRadius;
 
+        // ---------------- RC189: a short demonstration at a known Walk link ----------------
+        // Raid 20261124-222449: the player stepped through the small door 0.23 m lower. RC188 kept that as a drop of its own
+        // (smallDrop) - the followers crossed it on a temporary drop link and a new candidate was created at the door - where
+        // the published WalkThrough links of the door (#162, #171) already are that crossing (the legacy learner registered
+        // them, legacy #212 / #222). A short demonstration RC188 keeps (a drop of 0.15 - 0.55 m, a walk under 0.85 m) whose
+        // ends are those of a published WalkThrough, the same way round, is a crossing of that link; nothing new is learned.
+
+        /// <summary>
+        /// The demonstration start -> end is the link a -> b: the start within the entry radius and 0.85 m height of a, the end
+        /// within the exit radius and 0.85 m height of b, both within 1.25 m of the link's line and the end further along it
+        /// than the start (the link's way). Unlike <see cref="KnownCrossing"/> the end need not be past b: a short
+        /// demonstration ends where the player landed or stopped walking.
+        /// </summary>
+        internal static bool KnownShortCrossing(V3 a, V3 b, V3 start, V3 end, float entryRadius, float exitRadius, out float score)
+        {
+            score = float.MaxValue;
+            float ax = b.X - a.X, az = b.Z - a.Z;
+            float span = (float)Math.Sqrt(ax * ax + az * az);
+            if (!(span >= KnownMinSpan)) return false;
+            float ux = ax / span, uz = az / span;
+            float sp = PlanarDist(start, a), ep = PlanarDist(end, b);
+            if (!(sp <= entryRadius) || !(ep <= exitRadius) || !(Math.Abs(start.Y - a.Y) <= KnownMaxDy) || !(Math.Abs(end.Y - b.Y) <= KnownMaxDy)) return false;
+            Along(a, ux, uz, start, out float s, out float sl);
+            Along(a, ux, uz, end, out float e, out float el);
+            if (!(sl <= KnownMaxLateral) || !(el <= KnownMaxLateral) || !(e > s)) return false;
+            score = sp + ep;
+            return true;
+        }
+
         private static void Along(V3 a, float ux, float uz, V3 p, out float along, out float lateral)
         {
             float dx = p.X - a.X, dz = p.Z - a.Z;
@@ -362,5 +391,30 @@ namespace BotTraversal.CoreV2.Follow
         /// </summary>
         internal static bool Covers(string kindA, V3 startA, V3 endA, float atA, string kindB, V3 startB, V3 endB, float atB)
             => Family(kindA) == Family(kindB) && Math.Abs(atA - atB) <= ParitySeconds && (Dist(startA, startB) <= ParityMetres || Dist(endA, endB) <= ParityMetres);
+
+        // ---------------- RC189: why the legacy learner has one Core v2 has not (the gate for removing it) ----------------
+        // Raid 20261124-222449: 12 legacy-only records, none of them a place the followers missed: the legacy record's own
+        // link is one Core v2 does not need (the learning audit set it aside, the plain NavMesh walks it, it never proved
+        // itself again), one a published link of the same crossing stands for (a duplicate), or Core v2 registered a
+        // demonstration of its own there at the same time (a short walk inside the passage, the drops off the ledge). Only
+        // one with none of these is a gap - the removal of the legacy core waits for raids with none.
+        internal const float ParityNearMetres = 2.5f;
+
+        /// <summary>One of Core v2's own demonstrations within 5 s with an end within 2.5 m of one of the legacy record's ends.</summary>
+        internal static bool NearOwn(V3 startA, V3 endA, float atA, V3 startB, V3 endB, float atB)
+            => Math.Abs(atA - atB) <= ParitySeconds &&
+               (Dist(startA, startB) <= ParityNearMetres || Dist(startA, endB) <= ParityNearMetres || Dist(endA, startB) <= ParityNearMetres || Dist(endA, endB) <= ParityNearMetres);
+
+        /// <summary>
+        /// The legacy-only verdict: "notNeeded" (Core v2's link of the record is set aside by the learning audit, already
+        /// connected by the NavMesh, or walked by it again), "duplicate" (a published link of the same crossing stands for it),
+        /// "nearOwn" (Core v2 registered a demonstration there), else "gap" (also when Core v2 has no link of the record).
+        /// </summary>
+        internal static string LegacyOnlyVerdict(bool found, string reason, bool nearOwn)
+        {
+            if (found && (reason == "learningAudit" || reason == "nativeAlreadyConnected" || reason == "navMeshReproof")) return "notNeeded";
+            if (found && (reason == "duplicate" || reason == "sameWayPublished")) return "duplicate";
+            return nearOwn ? "nearOwn" : "gap";
+        }
     }
 }

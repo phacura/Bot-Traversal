@@ -99,6 +99,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int PointsRecorded, SettledEnds, UnsettledEnds, Chained, Teleports, Errors;
         internal static int KnownCrossings;   // RC186
         internal static int SmallDrops, ShortWalks, LongDrops;   // RC188: a drop under 0.55 m of its own, a needed walk under 0.85 m, a drop over the legacy 3 m
+        internal static int KnownShorts;   // RC189: short demonstrations registered as a crossing of a published WalkThrough
 
         private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
 
@@ -110,6 +111,7 @@ namespace BotTraversal.CoreV2.Follow
             PointsRecorded = SettledEnds = UnsettledEnds = Chained = Teleports = Errors = 0;
             KnownCrossings = 0;
             SmallDrops = ShortWalks = LongDrops = 0;   // RC188
+            KnownShorts = 0;   // RC189
             events = 0;
         }
 
@@ -328,6 +330,52 @@ namespace BotTraversal.CoreV2.Follow
             return true;
         }
 
+        /// <summary>
+        /// RC189 (raid 20261124-222449, the small door 0.23 m lower): a short demonstration RC188 keeps (smallDrop, shortWalk)
+        /// whose ends are those of a published WalkThrough link, the same way round (<see cref="CapturePolicy.KnownShortCrossing"/>;
+        /// the link's ends, then its raw demonstrated ends; either direction, the closest), is registered as a crossing of
+        /// that link at its own ends - the trail finds the published link and nothing new is learned. True when consumed.
+        /// </summary>
+        private static bool KnownShort(Vector3 start, Vector3 end, int startSeq, int endSeq, float seconds, float speed, string mode, List<Vector3> samples, float now)
+        {
+            if (now - knownAt >= CapturePolicy.KnownRefreshSeconds) { PrivateLinkPublisher.All(Known); knownAt = now; }
+            if (Known.Count == 0) return false;
+            V3 s = V(start), e = V(end);
+            TraversalEdge best = null;
+            bool bestForward = true;
+            float bestScore = float.MaxValue;
+            foreach (TraversalEdge link in Known)
+            {
+                if (link == null || !CapturePolicy.KnownLink(link.Kind.ToString(), link.Disabled, link.Legs != null)) continue;
+                bool raw = Finite(link.RawStart) && Finite(link.RawEnd);
+                for (int way = 0; way < 4; way++)
+                {
+                    if (way >= 2 && !raw) break;
+                    bool forward = way % 2 == 0;
+                    V3 a = way < 2 ? link.Entry : link.RawStart, b = way < 2 ? link.Exit : link.RawEnd;
+                    if (!CapturePolicy.KnownShortCrossing(forward ? a : b, forward ? b : a, s, e, CapturePolicy.KnownEntryRadiusFor(forward),
+                                                          CapturePolicy.KnownExitRadiusFor(forward), out float score) || score >= bestScore) continue;
+                    best = link; bestForward = forward; bestScore = score;
+                }
+            }
+            if (best == null) return false;
+            // registered at the link's own ends either way, so the trail finds the published link
+            Vector3 from = U(bestForward ? best.Entry : best.Exit), to = U(bestForward ? best.Exit : best.Entry);
+            float pose = best.Crouch ? Agent.PosturePolicy.Normalize(best.RequiredPose) : 1f;
+            string kind = best.Kind.ToString();
+            if (Intake(kind, from, to, pose, mode, speed, samples, seconds)) return true;
+            Dictionary<string, object> record = NewRecord(kind, from, to, seconds, pose, speed, mode, Flat(to - from));
+            if (samples != null)
+            {
+                var lane = new List<object>(samples.Count);
+                foreach (Vector3 p in samples) lane.Add(CandidateBook.J(V(p)));
+                record["CorridorSamples"] = lane;
+            }
+            KnownCrossings++; KnownShorts++;
+            Register(kind, from, to, startSeq, endSeq, true, from, true, to, false, record, now, best.Id, bestForward, rule: "knownShort");
+            return true;
+        }
+
         /// <summary>The newest breadcrumb at most 0.7 s before the node that starts a crossing a -> b ending at the node; null when none.</summary>
         private static Crumb KnownEntry(Crumb node, V3 a, V3 b, bool forward)
         {
@@ -495,6 +543,12 @@ namespace BotTraversal.CoreV2.Follow
                 else Reject("DropDown", "navMeshWalks", dropStart, end, seconds);
                 return;
             }
+            // RC189: a short drop through a published WalkThrough (the small door) is a crossing of that link
+            if (small && KnownShort(dropStart, end, dropSeq, seq, seconds, dropSpeed, dropMode, null, now))
+            {
+                walkSuppressUntil = Math.Max(walkSuppressUntil, now + CapturePolicy.SuppressAfterDropSeconds);
+                return;
+            }
             if (Intake("DropDown", dropStart, end, 1f, dropMode, dropSpeed, null, seconds)) return;
             walkSuppressUntil = Math.Max(walkSuppressUntil, now + CapturePolicy.SuppressAfterDropSeconds);
             Dictionary<string, object> record = NewRecord("DropDown", dropStart, end, seconds, 1f, dropSpeed, dropMode, dropDir);
@@ -566,6 +620,8 @@ namespace BotTraversal.CoreV2.Follow
             for (int i = 1; i < w.Samples.Count; i++) walked += Vector3.Distance(w.Samples[i - 1], w.Samples[i]);
             float speed = walked / seconds;
             string mode = CapturePolicy.ModeOf(speed, w.Sprint);
+            // RC189: a short walk that is a published WalkThrough is a crossing of that link
+            if (shortKept && KnownShort(w.StartPos, w.EndPos, w.StartSeq, w.EndSeq, seconds, speed, mode, w.Samples, now)) return;
             float pose = w.Crouch ? Agent.PosturePolicy.Normalize(w.Pose) : 1f;
             if (Intake("WalkThrough", w.StartPos, w.EndPos, pose, mode, speed, w.Samples, seconds)) return;
             Dictionary<string, object> record = NewRecord("WalkThrough", w.StartPos, w.EndPos, seconds, pose, speed, mode, Flat(w.EndPos - w.StartPos));
