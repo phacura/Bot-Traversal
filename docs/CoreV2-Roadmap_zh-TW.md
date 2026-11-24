@@ -88,6 +88,7 @@
 | RC182 | 已實作（2026-11-24；RC181 實測：有 PIT 一局 102 次跨越全部成功、132 條 link 發佈（試用 28）、卡住 0；沒有 PIT 一局照常開始、132 條發佈、F12 測試 Bot 7 次跨越全部成功）：示範的當下就驗證並以試用 link 發佈給一般 Bot（`LiveDemonstrations`／`LiveDemoPolicy`，800001 起，一局最多 60 條）；第 12 項：Core v2 自己記下玩家的示範（candidates 的 `demonstrated`，下一局不需要 `Data/Learning`）；舊核心 runtime 只在這一局裡跑（每局多出的 30 s `-g2` JSONL）。第 13 項 B 群另排 RC184。QA 第 93 節。 | 實機：示範一條新的 Vault 或 WalkThrough，幾秒後有 `v2.demo.live` published（trial），一般 Bot 跨過記 `v2.trial`；沒有 `-g2` 的 JSONL | Opus 5.5／high |
 | RC183 | 已實作（2026-11-24；raid 20261124-114345 的分析：遊戲裡還是 RC181 的 DLL；舊核心學習器已滿，示範從 11-22 起都沒寫進 `Data/Learning`）：示範的「爬上牆頂、再跳下」（頂端不在 NavMesh 上）當下就合成一條 leg chain link 發佈（試用）；開局與當下共用 `CoreV2Host.ReadyLegChain`；分析器 RC183 段落指出學習器已滿與 DLL 太舊。第 13 項 A、C 群移到 RC184，B 群移到 RC185，移除舊核心最快 RC188。QA 第 94 節。 | 實機：示範一次爬上牆頂再跳下，幾秒後 `v2.demo.live` 有 `chain` `legs:Climb+DropDown` published；F12 測試 Bot 的目標放在牆的另一邊，它走這條 link | Opus 5.5／high |
 | RC184 | 已實作（2026-11-24；raid 20261124-130754 bigmap，RC183：14 條示範全部當下讀到，2 條 Vault 當下發佈並被 F12 測試 Bot 跨過；當下的 leg chain 0 條，因為跳下都被當成擱置；這一局的 `v2.demo.summary` 全是 0）：學習器自己停用的跳下（頂端不在 NavMesh 上）改成當腿讀進來、不單獨發佈（`legOnly`）；局末的示範總結在診斷檔關閉前寫入。退役第 13 項 A 群（`YieldReadiness`：Core v2 自己的讓路判斷）與 C 群（`PitContract`：用 plugin id 與成員名稱找 PIT，不看版本；指令讀取、F4 掛勾與補送、跟隨路徑檢查都搬到 Core v2，舊的只留 V475 交接）。QA 第 95 節。 | 實機：讓路、PIT 指令（Hold）、F4 集合各一次；示範一次爬上箱頂再跳下，`v2.demo.live` 有 `legs:Climb+DropDown` published | Opus 5.5／high |
+| RC185 | 已實作（2026-11-24；raid 20261124-144058 bigmap，RC184，4 隻 PIT 隊友：21 次跨越全部成功、卡住 0、135 條 link 發佈，3 條示範當下發佈（含一條 `legOnly` 合成的 chain）；舊核心被問了 1 次讓路（死掉的 PIT 隊友），0.54 m 的「回退」其實是 Vault 照設計走回助跑起點）：讓路改成舊核心沒在管的 Bot 一律由 Core v2 回答；分析器另外計 Vault／Climb 的 LeadIn。退役第 13 項 B 群與第 12 項的擷取：`LeaderRecorder` 自己記玩家的足跡與每次 Vault／Climb／Jump／DropDown／WalkThrough（讀遊戲的玩家狀態與 vault API，不掛勾、不看版本），記錄格式跟舊學習器一樣；`LeaderCapture` 是 Core v2 讀示範的唯一入口；F12「13 示範擷取」（`CoreV2` 預設／`Legacy`）；`v2.capture.parity` 跟舊學習器對照；學習把關與匯入共用一次讀檔，擱置用位置記；舊核心的部分經過轉接器（`LegacyLeaderSource`、`LegacyLearningHoldSource`）。QA 第 96 節。 | 實機：各示範一次 Vault／Climb／Jump／跳下／WalkThrough，`v2.capture.episode` 都有、`v2.capture.parity` 大多 matched；新示範照樣當下發佈、下一局照樣匯入 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -838,6 +839,21 @@
 | 13 C | `PitContract`／`PitContractPolicy`：用 BepInEx plugin id 找 PIT，成員用名稱找，版本只寫 log；PIT 指令讀取、F4 掛勾與放開補送、F4 診斷、跟隨路徑的堆疊檢查都在 Core v2。`LegacyPITCompatibility` 只留 V475 交接並通知 Core v2，其他轉給 `PitContract`。 |
 | 驗證 | QA 第 95 節：擱置原因與 `legOnly`、這一局的 Climb + 停用的跳下合成一條 chain、局末總結的接線、讓路規則（每個原因、Hold、空中寬限、路權、通道）、YieldController 只問 `YieldReadiness`、PIT 契約（狀態、指令、plugin id、跟隨型別、V475 才能接管、沒有版本字串與 assembly 名稱）、舊的轉接、Core v2 沒有任何地方再問舊 PIT 層或舊讓路橋、文件、沒有地圖名稱。舊 pin 以「RC184 migration」改寫：RC169 7 處、CorridorIntegrity 6 處。 |
 | 進度 | 第 13 項 A、C 群完成。剩 RC185（13 B 與第 12 項的擷取）。RC185 後連續 2 個 RC 沒有切回的回報，再移除舊核心（最快 RC188）。 |
+
+## RC185：Core v2 自己記錄玩家的足跡與示範；死掉的隊友不再問舊核心讓路
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-24）附上 raid 20261124-144058 的 log 與資料檔，要求完整分析後看看有沒有問題，然後接著做 RC185。 |
+| 實測 | raid 20261124-144058 bigmap，4.4 分鐘，RC184，PIT 1.1.3 帶 4 隻隊友，Fika 主機：135 條 link 發佈；隊友在 link 上 21 次跨越全部成功，卡住 0、看門狗傳送 0。7 條示範當下讀到，3 條當下發佈成試用 link（#800001 WalkThrough、#800002 Vault、#800005 Climb + 停用的跳下合成的 chain）。讓路由 Core v2 回答 16610 次；PIT 契約 `active`，F4 集合 4 次。局末的 `v2.demo.summary` 有寫進檔案。LogOutput.log 沒有 BT 錯誤。 |
+| 問題 1：舊核心被問了 1 次讓路 | `YieldReadiness.Own` 用 `CoreSelector.IsV2(bot)`；PIT 隊友死掉後不在 Core v2 的名單裡，就改問舊核心。答案沒錯，但舊核心移除後會斷。修正：`!PitFollowers.LegacyManages(bot)`，舊核心沒在管的 Bot 一律由 Core v2 回答。 |
+| 問題 2：0.54 m 的回退 | 一次從 LeadIn 階段開始的 Vault 照設計走回助跑起點。分析器跟 Jump 的助跑一樣另外計（`leadInWalkBacks`），不算回退。 |
+| 其他 | Follow KPI 最高 9.7%、開局約 500 ms 的一幀：長期已知、已接受。舊核心學習器仍滿（3 次），Core v2 的 candidates 照常記下。 |
+| 13 B：記錄器 | `LeaderRecorder` 每幀讀玩家的 `CurrentStateName`（不掛勾、不看版本），照舊學習器的規則記足跡點；一幀超過 6 m 當成傳送。偵測 Vault／Climb（ClimbOver／ClimbUp）、Jump、DropDown、WalkThrough（含蹲姿段），依序看合不合理、NavMesh 走不走得到、學習把關。Vault 的原生參數讀遊戲自己的 vault API（try/catch），障礙物用 raycast 量。登記 chain（2.25 s、5.5 m）、錨點、站穩（1.5 s；Climb 與上跳 0.55 m 以上 2.25 s）、`Disabled`。記錄欄位跟舊學習器一樣。純規則在 `CapturePolicy`，數值跟舊學習器相同。 |
+| 13 B：入口與切換 | `LeaderCapture` 是 Core v2 讀示範的唯一入口；TrailHost、LiveDemonstrations、PitTrailDriver、測試 Bot 都改讀它。F12「13 示範擷取」：`CoreV2`（預設）或 `Legacy`（舊學習器，跟 RC184 一樣），每局開始時讀。`v2.capture.parity`：舊學習器還在時每條示範 4 秒後比對（matched／coreOnly／legacyOnly）。 |
+| 13 B：學習把關 | 開局同一份 `nativeproven.json` 只讀一次，匯入與把關共用（`recordsFrom`）。擱置由 Core v2 用位置記（`HoldAt`：DropDown `audit`、WalkThrough `disproof`）。舊核心自己的隊友要的擱置經過 `LearningHolds`。轉接器 `LegacyLeaderSource`、`LegacyLearningHoldSource` 在 `src/Core`，plugin 註冊。 |
+| 驗證 | QA 第 96 節：規則與舊學習器的常數一致、Core v2 沒有檔案再叫第 13 項 B 群的方法、各讀取點與轉接器、plugin 的註冊與每幀呼叫、F12（英文說明）、匯入與把關、記錄欄位、讓路的修正、分析器、文件、沒有地圖名稱。舊 pin 以「RC185 migration」改寫：RC169 6 處與舊核心呼叫點的普查、Test-Ingress 版本 2 處。 |
+| 進度 | 第 13 項 A、B、C 群完成，第 2 節 12 項完成 11 項（第 10 項剩下的部分在移除時處理）。RC186、RC187 是觀察期；連續 2 個 RC 沒有切回（F12「11」或「13」）的回報，再移除舊核心（最快 RC188）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

@@ -171,7 +171,7 @@ namespace BotTraversal.CoreV2.Follow
             Runs[bot.ProfileId] = r;
             TrailHost.Begin(bot);
             Begun++;
-            V2Log.Event("v2.pit.begin", bot, new { trailNewest = Runtime.LeaderTrailNewestSequence, mode = FollowerOwnership.RaidMode.ToString() });
+            V2Log.Event("v2.pit.begin", bot, new { trailNewest = LeaderCapture.NewestSequence, mode = FollowerOwnership.RaidMode.ToString() });
             return r;
         }
 

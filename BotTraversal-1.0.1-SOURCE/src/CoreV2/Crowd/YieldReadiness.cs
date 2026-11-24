@@ -35,8 +35,12 @@ namespace BotTraversal.CoreV2.Crowd
             LegacyAsked = OwnAnswered = 0;
         }
 
-        /// <summary>The follower is Core v2's (FollowerOwnership): Core v2 answers. Otherwise the legacy core answers for its own.</summary>
-        private static bool Own(BotOwner bot) => bot != null && CoreSelector.IsV2(bot);
+        /// <summary>
+        /// Core v2 answers for every follower except the legacy core's own (PitFollowers.LegacyManages). RC185 (raid
+        /// 20261124-144058: the one legacy question of the raid was a PIT follower that had just died - IsPit is false for a
+        /// dead bot, so CoreSelector.IsV2 was too): a bot that is not the legacy core's is Core v2's, dead or alive.
+        /// </summary>
+        private static bool Own(BotOwner bot) => bot != null && !PitFollowers.LegacyManages(bot);
 
         /// <summary>May the follower step aside now (hold: under a PIT Hold command, a 0.5 m shuffle only).</summary>
         internal static bool Eligibility(BotOwner bot, out bool hold, out string why)

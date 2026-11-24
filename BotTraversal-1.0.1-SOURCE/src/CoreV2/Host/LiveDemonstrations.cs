@@ -6,7 +6,6 @@ using BotTraversal.CoreV2.Diagnostics;
 using BotTraversal.CoreV2.Follow;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 
 namespace BotTraversal.CoreV2.Host
 {
@@ -55,15 +54,15 @@ namespace BotTraversal.CoreV2.Host
             if (now < nextAt) return;
             nextAt = now + TickSeconds;
             if (PrivateLinkPublisher.Disabled || CoreSelector.Scope == CoreScope.Off) return;
-            Runtime.SnapshotLeaderEpisodes(Episodes, LiveDemoPolicy.KeepSeconds);
+            LeaderCapture.SnapshotEpisodes(Episodes, LiveDemoPolicy.KeepSeconds);   // RC185: Core v2's own recorder (F12 "13")
             bool pointsTaken = false;
             foreach (TrailEpisode ep in Episodes)
             {
                 if (ep == null || Done.Contains(ep.EpisodeId)) continue;
                 if (!LiveDemoPolicy.Room(Done.Count)) return;
-                string hold = Runtime.LeaderEpisodeHoldReason(ep.EdgeId);   // RC184: why held, not only whether
+                string hold = LeaderCapture.HoldReason(ep);   // RC184: why held, not only whether
                 bool held = LiveDemoPolicy.Blocks(hold);
-                Dictionary<string, object> record = held ? null : Runtime.LeaderEpisodeRecord(ep.EdgeId, ep.RawStart, ep.RawEnd);
+                Dictionary<string, object> record = held ? null : LeaderCapture.Record(ep);
                 string ready = LiveDemoPolicy.Ready(Time.time - ep.At, held, record != null);
                 if (ready == LiveDemoPolicy.Wait) continue;
                 Done.Add(ep.EpisodeId);
@@ -72,7 +71,7 @@ namespace BotTraversal.CoreV2.Host
                 try
                 {
                     if (ready != null) { Finish(ep, null, ready, null); continue; }
-                    if (!pointsTaken) { Runtime.SnapshotLeaderTrail(Points); pointsTaken = true; }
+                    if (!pointsTaken) { LeaderCapture.SnapshotTrail(Points); pointsTaken = true; }
                     Handle(ep, record, LiveDemoPolicy.LegOnly(hold));
                 }
                 finally { currentHold = null; }

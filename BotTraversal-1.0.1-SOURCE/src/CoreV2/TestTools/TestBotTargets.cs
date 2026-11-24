@@ -594,7 +594,7 @@ namespace BotTraversal.CoreV2.TestTools
             V2Log.Event("test.target", bot, new
             {
                 mode = TestTargetMode.FollowPlayer.ToString(), ok = true, from = V(p), to = V(t), straight = Math.Round(Vector3.Distance(p, t), 1),
-                coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), trailNewest = Core.FollowerTraversalTestRuntime.LeaderTrailNewestSequence,
+                coreV2 = global::BotTraversal.CoreV2.Host.CoreSelector.IsV2(bot), trailNewest = global::BotTraversal.CoreV2.Follow.LeaderCapture.NewestSequence,
                 orbitAgent = OrbitBridge.HasAgent(bot), orbitExcludedNow = orbitLetGo   // RC175c
             });
             return null;

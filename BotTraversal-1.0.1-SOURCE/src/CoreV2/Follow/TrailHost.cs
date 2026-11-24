@@ -7,7 +7,6 @@ using UnityEngine.AI;
 using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Follow
@@ -108,7 +107,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static void Begin(BotOwner bot)
         {
             if (bot?.ProfileId == null) return;
-            Followers[bot.ProfileId] = new Follower { Id = bot.ProfileId, Cursor = Runtime.LeaderTrailNewestSequence };
+            Followers[bot.ProfileId] = new Follower { Id = bot.ProfileId, Cursor = LeaderCapture.NewestSequence };
         }
 
         internal static void End(string profileId)
@@ -134,8 +133,8 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (Time.frameCount == snapshotFrame) return;
             snapshotFrame = Time.frameCount;
-            Runtime.SnapshotLeaderTrail(Points);
-            Runtime.SnapshotLeaderEpisodes(Episodes, TrailPolicy.EpisodeKeepSeconds);
+            LeaderCapture.SnapshotTrail(Points);
+            LeaderCapture.SnapshotEpisodes(Episodes, TrailPolicy.EpisodeKeepSeconds);
         }
 
         private static int NewestSeq => Points.Count > 0 ? Points[Points.Count - 1].Seq : 0;
@@ -624,7 +623,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             source = null; refused = null;
             if (f.Failures.TryGetValue(ep.EpisodeId, out int failures) && failures >= TrailPolicy.MaxFailuresPerEpisode) { refused = "failedTwice"; return null; }
-            if (Runtime.LeaderEpisodeHeld(ep.EdgeId) && !HeldCrossable(bot, f, ep, chainFrom, plainComplete, plainLength, trailLength)) { refused = "learningAuditHeld"; return null; }
+            if (LeaderCapture.Held(ep) && !HeldCrossable(bot, f, ep, chainFrom, plainComplete, plainLength, trailLength)) { refused = "learningAuditHeld"; return null; }
             EdgeKind kind = LegacyLearningImporter.ParseKind(ep.Kind);
             if (kind == EdgeKind.Unknown) { refused = "unknownKind"; return null; }
             EdgeClass cls = PublishPolicy.ClassOf(kind);
@@ -669,7 +668,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 Scratch.Clear();
                 foreach (TrailPoint p in Points) if (p.Seq >= ep.StartSeq && p.Seq <= ep.EndSeq) Scratch.Add(p.Pos);
-                object record = Runtime.LeaderEpisodeRecord(ep.EdgeId, ep.RawStart, ep.RawEnd);
+                object record = LeaderCapture.Record(ep);
                 e = TrailEdges.FromEpisode(ep, record, new List<V3>(Scratch), TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq), out refused);
                 if (e == null) { Refuse(bot, ep, refused, record != null); return null; }
                 Temporary[ep.EpisodeId] = e;

@@ -50,7 +50,7 @@
 | RC182（已完成，見 3.10） | 12：玩家的示範由 Core v2 自己記錄（`Data/CoreV2` 的 candidates，`Data/Learning` 仍然只讀），而且示範的當下就驗證、以試用 link 發佈給一般 Bot。13 B（擷取）改到 RC184。 | 實機：新示範一條 Vault，這一局就有 `v2.demo.live` published，一般 Bot 跨過記 `v2.trial` |
 | RC183（已完成，見 3.12） | 修正：示範的「爬上去、再跳下來」（頂端不在 NavMesh 上）當下就合成一條 link 發佈。 | 實機：示範一次爬上牆頂再跳下，同一局 F12 測試 Bot 走這條 link |
 | RC184（已完成，見 3.14） | 13 A、13 C：讓路的判斷與 PIT 相容層改成 Core v2 自己的版本（`YieldReadiness`、`PitContract`）。另外修正：學習器自己停用的跳下也能當下接成 leg chain；局末的示範總結寫進這一局的檔案。 | 實機：讓路、PIT 指令、F4 集合各一次 |
-| RC185 | 13 B 與第 12 項的擷取：玩家的足跡與示範的偵測（Vault／Climb／Jump／Drop／WalkThrough 的登記、原生參數、學習把關的保留）改由 Core v2 自己做，舊核心的學習器不再需要。 | 實機：關掉舊核心的學習器（或移除前的最後一版），新示範照樣當下發佈、下一局照樣匯入 |
+| RC185（已完成，見 3.16） | 13 B 與第 12 項的擷取：玩家的足跡與示範的偵測（Vault／Climb／Jump／Drop／WalkThrough 的登記、原生參數、學習把關的保留）改由 Core v2 自己做，舊核心的學習器不再需要。 | 實機：關掉舊核心的學習器（或移除前的最後一版），新示範照樣當下發佈、下一局照樣匯入 |
 
 ## 3.1 RC177 做了什麼（2026-11-22）
 
@@ -379,9 +379,100 @@ RC181 以前是：玩家的示範由舊核心的學習器寫進 `Data/Learning`�
   - 第 13 項 D、E 群與第 10 項剩下的部分，在移除舊核心的 RC 一起處理。
 - **之後**：RC185 完成後，連續 2 個 RC 沒有「需要切回舊核心」的回報，再做移除舊核心的 RC（最快 RC188）。
 
+## 3.16 RC185 做了什麼（2026-11-24）
+
+**起因**：raid 20261124-144058（bigmap，4.4 分鐘，裝了 RC184，PIT 1.1.3 帶 4 隻隊友，Fika 主機）。使用者要求完整分析後看看有沒有問題，然後接著做 RC185。
+
+**分析結果**
+- 正常的部分：
+  - 135 條 link 發佈。隊友在 link 上 21 次跨越全部成功，卡住 0、看門狗傳送 0。
+  - 7 條示範都在當下讀到：3 條當下發佈成試用 link（#800001 WalkThrough、#800002 Vault、#800005 爬上去再跳下的 chain），2 條本來就發佈了。
+  - RC184 的 `legOnly` 有作用：學習器停用的跳下當成腿讀進來，合成 #800005。
+  - 讓路由 Core v2 回答 16610 次；PIT 契約是 `active`，4 次 F4 集合都接到。
+  - 局末的 `v2.demo.summary` 有寫進這一局的檔案（`diagnosticsStopping`）。
+  - LogOutput.log 沒有 Bot Traversal 的錯誤。
+- **問題 1：舊核心被問了 1 次讓路。**
+  - RC184 的 `YieldReadiness` 用「是不是 Core v2 的隊友」決定由誰回答。PIT 隊友死掉後就不在 Core v2 的隊友名單裡，於是改問舊核心。
+  - 這次答案沒有錯，但舊核心移除後這條路就斷了。
+  - 修正：舊核心沒有在管的 Bot 一律由 Core v2 回答（`!PitFollowers.LegacyManages(bot)`）。
+- **問題 2：分析器報了 1 次 0.54 m 的回退。**
+  - 那是一次從 LeadIn 階段開始的 Vault，照設計先走回助跑起點。
+  - 分析器改成跟 Jump 的助跑一樣另外計（「Vault / Climb lead-ins walked back (by design)」），不算回退。
+- 其他：
+  - Follow KPI 最高 9.7%，開局約 500 ms 的一幀：都是長期已知、已接受的。
+  - 舊核心的學習器仍然是滿的（3 次）。Core v2 的 candidates 照常記下。
+
+**Core v2 自己記錄玩家（第 13 項 B 群與第 12 項的擷取）**
+- **`LeaderRecorder`**（`src/CoreV2/Follow`）是 Core v2 自己的記錄器：
+  - **足跡**：
+    - 每幀讀玩家的狀態名稱（`CurrentStateName`），不掛勾，也不看版本。
+    - 足跡點照舊學習器的規則記：距離、時間、轉向、姿勢改變。
+    - 一幀移動超過 6 m 當成傳送，正在記的示範取消。
+  - **示範的偵測**：
+    - 涵蓋 Vault、Climb（遊戲自己的 ClimbOver／ClimbUp 狀態）、Jump、從高處掉下（DropDown），以及走在 NavMesh 外的 WalkThrough（含蹲姿段）。
+    - 每一種依序檢查：
+      1. 動作合不合理。
+      2. NavMesh 自己走不走得到：走得到就是捷徑，不收。
+      3. 學習把關（`LearningAudit.Judge`）。
+  - **Vault 的原生參數**：
+    - 直接讀遊戲自己的 vault API（`IVaultingParameters`、`GetVaultingStrategy`、障礙物高度與長度等），全部包在 try/catch 裡。
+    - 障礙物用 raycast 量。
+  - **登記**：
+    - chain：2.25 s、5.5 m 內接著的動作算同一串。
+    - 入口與出口錨點。
+    - 等落地站穩：一般 1.5 s；Climb 與往上 0.55 m 以上的 Jump 是 2.25 s。
+    - `Disabled`：頂端不在 NavMesh 上的跳下，以及沒站穩的往上跳。
+  - **記錄的欄位**跟舊學習器一樣（Kind、RawStart、RawEnd、TraversalDuration、RequiredPose、ApproachSpeed／Mode、Disabled、PlayerValidated、ApproachDirection、CorridorSamples）。所以 TrailHost、LiveDemonstrations、CandidateBook 都不用改。
+  - **純規則**在 `CapturePolicy`，數值跟舊學習器相同，QA 逐一比對。
+- **`LeaderCapture`** 是 Core v2 讀玩家示範的唯一入口。
+  - TrailHost、LiveDemonstrations、PitTrailDriver 和測試 Bot 都改讀它。
+  - 它們不再直接呼叫舊核心的 `LeaderTrailNewestSequence`、`SnapshotLeaderTrail`、`SnapshotLeaderEpisodes`、`LeaderEpisodeRecord`、`LeaderEpisodeHoldReason`。
+- **F12「13 示範擷取」**（每局開始時讀一次）：
+  - `CoreV2`（預設）：用 Core v2 自己的記錄。
+  - `Legacy`：改讀舊核心的學習器，跟 RC184 一樣。
+  - 沒有舊核心時一律用 Core v2。
+- **`v2.capture.parity`**：舊學習器還在時，每條示範 4 秒後跟舊學習器的記錄比對（同一類動作、起點與終點相近），記成 matched、coreOnly 或 legacyOnly。這是移除前的對照，用來確認兩邊記到的一樣。
+- **log**：
+  - 新事件：`v2.capture.source`、`v2.capture.episode`、`v2.capture.settle`、`v2.capture.rejected`、`v2.capture.parity`。
+  - `v2.demo.summary` 多了 `capture`。
+  - 分析器多了「RC185 Demonstration capture」一節。
+- **學習把關（`LearningAudit`）**：
+  - 開局時同一份 `nativeproven.json` 只讀一次，匯入和把關共用（`learning.audit` 的 `recordsFrom: import`）。匯入沒讀到時，把關自己讀檔（`file`）。`Data/Learning` 仍然只讀。
+  - 擱置的地方由 Core v2 自己記下（`HoldAt`）：
+    - 同一處的 DropDown 回 `audit`。
+    - 同一處的 WalkThrough（任一方向）回 `disproof`。
+    - 用位置比對，不需要舊學習器的編號。
+  - 舊核心自己的隊友要的擱置經過 `LearningHolds`（介面 `ILegacyLearningHolds`）。
+- **轉接器**（跟 RC179 的移動寫入同一種做法）：
+  - `LegacyLeaderSource`、`LegacyLearningHoldSource` 放在 `src/Core`，由 plugin 註冊。
+  - Core v2 的程式不再直接叫舊核心的這幾個方法。
+- **驗證：QA 第 96 節**：
+  - 規則，以及數值跟舊學習器一致。
+  - Core v2 沒有任何檔案再叫第 13 項 B 群的方法。
+  - 各個讀取點、轉接器、plugin 的註冊與每幀呼叫、F12。
+  - 匯入與把關、記錄的欄位、讓路的修正。
+  - 分析器、文件、沒有地圖名稱。
+- 舊的 pin 以「RC185 migration」註記改寫，沒有刪除：
+  - RC169 的 6 處，加上舊核心呼叫點的普查。
+  - Test-Ingress 的版本字串 2 處。
+
+## 3.17 目前進度（RC185 完成時）
+
+- **第 2 節的 12 項**：完成 11 項，第 12 項的「擷取」也完成了。
+  - 第 10 項的足跡序號已經改讀 `LeaderCapture`。
+  - 第 10 項剩下的部分（session、黑盒快照、舊核心的生命週期）在移除舊核心時處理。
+- **第 13 項**：A、B、C 群完成。
+  - 舊學習器只在兩種情況被讀：F12「13」選 `Legacy`，以及 `v2.capture.parity` 的比對。
+  - 舊核心自己的隊友要的擱置經過 `LearningHolds`。
+  - 這些都跟 E 群一樣，移除舊核心時一起刪。
+- **還剩**：第 13 項 D、E 群與第 10 項剩下的部分，在移除舊核心的 RC 一起處理。
+- **之後**：
+  - RC186、RC187 是觀察期，看實機有沒有「需要切回舊核心」的回報。F12「11」切回舊核心、F12「13」切回 `Legacy` 都算。
+  - 連續 2 個 RC 沒有這種回報，就做移除舊核心的 RC（最快 RC188）。
+
 ## 4. 移除舊核心
 
-- **條件**：RC185 完成後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC182 時是 RC184），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC188。
+- **條件**：RC185（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC182 時是 RC184），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC188。
 - **做法**：移除本身是獨立的 RC。
   - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
   - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。

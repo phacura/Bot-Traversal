@@ -54,6 +54,9 @@ namespace BotTraversal.CoreV2.Host
 
         // ---------------- lifecycle ----------------
 
+        /// <summary>RC185: the legacy learner's {map}.nativeproven.json (read only), for the import and the learning audit.</summary>
+        internal static string LearnedFile(string mapId) => Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "Learning", mapId + ".nativeproven.json");
+
         internal static void RaidStarted(string mapId)
         {
             Shutdown("raidStart");
@@ -63,6 +66,7 @@ namespace BotTraversal.CoreV2.Host
             PrivateLinkPublisher.ResetRaid();
             TrialLinks.ResetRaid();   // RC181
             LiveDemonstrations.ResetRaid();   // RC182
+            global::BotTraversal.CoreV2.Follow.LeaderCapture.ResetRaid();   // RC185: Core v2's own recording of the player (F12 "13" latched for the raid)
             PhysicalTracks.Clear();
             ResetShadowStats();
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.unpublish");
@@ -84,7 +88,7 @@ namespace BotTraversal.CoreV2.Host
             if (!Enabled) { phase = Phase.Off; return; }
             try
             {
-                string path = Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "Learning", mapId + ".nativeproven.json");
+                string path = LearnedFile(mapId);
                 bool found = File.Exists(path);
                 CandidateBook candidates = CandidateStore.Load(mapId);   // RC172c: Core v2's own learning store (Data/CoreV2)
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.candidates");
@@ -94,7 +98,13 @@ namespace BotTraversal.CoreV2.Host
                     phase = Phase.Off;
                     return;
                 }
-                ImportResult r = found ? LegacyLearningImporter.Import(File.ReadAllText(path)) : new ImportResult { Edges = new List<TraversalEdge>() };
+                ImportResult r = new ImportResult { Edges = new List<TraversalEdge>() };
+                if (found)
+                {
+                    object root = MiniJson.Parse(File.ReadAllText(path));
+                    r = LegacyLearningImporter.ImportRoot(root);
+                    LearningAudit.TakeRecords(root);   // RC185 (item 13 B): the audit's records from this one parse, not the legacy learner
+                }
                 edges = r.Edges;
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.import");
                 CandidateStore.Merge(mapId, edges);   // RC172c: before the link numbers and the hygiene, like any record
@@ -139,7 +149,8 @@ namespace BotTraversal.CoreV2.Host
         /// </summary>
         internal static void DemoSummary(string reason)
         {
-            V2Log.Event("v2.demo.summary", null, new { map, reason, live = LiveDemonstrations.Summary(), trial = TrialLinks.Summary(), candidates = CandidateStore.Summary() });
+            V2Log.Event("v2.demo.summary", null, new { map, reason, live = LiveDemonstrations.Summary(), trial = TrialLinks.Summary(), candidates = CandidateStore.Summary(),
+                capture = global::BotTraversal.CoreV2.Follow.LeaderCapture.Summary() });   // RC185: Core v2's own recording (source, episodes, holds, parity)
         }
 
         internal static void Shutdown(string reason)

@@ -8,7 +8,6 @@ using UnityEngine;
 using UnityEngine.AI;
 using BotTraversal.CoreV2.Diagnostics;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 
 namespace BotTraversal.CoreV2.Knowledge
 {
@@ -73,6 +72,12 @@ namespace BotTraversal.CoreV2.Knowledge
         private static readonly List<AuditRecord> Records = new List<AuditRecord>();
         private static readonly List<int> SetAside = new List<int>();
         private static readonly List<int> Hold = new List<int>();   // RC171e: flagged DropDowns held from the legacy follower
+        // RC185 (item 13 B): the records come from Core v2's own read of {map}.nativeproven.json (CoreV2Host's import, else the
+        // file read here), not from the legacy learner; Core v2 holds the flagged places itself (HoldAt)
+        private static List<AuditRecord> taken;
+        private static string recordsFrom;
+        private static readonly List<AuditRecord> HeldWalks = new List<AuditRecord>();
+        private static readonly List<AuditRecord> HeldDrops = new List<AuditRecord>();
         private static string map;
         private static float startAfter;
         private static int cursor;
@@ -242,7 +247,9 @@ namespace BotTraversal.CoreV2.Knowledge
             Records.Clear();
             SetAside.Clear();
             Hold.Clear();
-            Runtime.ClearLearningAuditHolds();   // RC171e: a new raid holds nothing until its own audit finishes
+            taken = null; recordsFrom = null;
+            HeldWalks.Clear(); HeldDrops.Clear();
+            LearningHolds.Clear();   // RC171e: a new raid holds nothing until its own audit finishes (RC185: through the adapter)
             IntakeChecked = IntakeRefused = IntakeKeptLogged = 0;
             IntakeReasons.Clear();
             Audited = Flagged = WalkThroughsSetAside = DropDownsFlagged = DropDownsHeld = KeptCrouchPassages = 0;
@@ -257,7 +264,10 @@ namespace BotTraversal.CoreV2.Knowledge
             {
                 if (!started)
                 {
-                    Runtime.SnapshotLearningAuditRecords(Records);
+                    Records.Clear();
+                    recordsFrom = taken != null ? "import" : "file";
+                    Records.AddRange(taken ?? ReadFile());
+                    taken = null;
                     started = true;
                 }
                 for (int n = 0; n < PerFrame && cursor < Records.Count; n++)
@@ -286,15 +296,15 @@ namespace BotTraversal.CoreV2.Knowledge
                 Flagged++;
                 AuditReasons.TryGetValue(v, out int n);
                 AuditReasons[v] = n + 1;
-                if (LearningIntakePolicy.IsWalk(r.Kind)) SetAside.Add(r.LegacyId);
+                if (LearningIntakePolicy.IsWalk(r.Kind)) { SetAside.Add(r.LegacyId); HeldWalks.Add(r); }
                 else
                 {
                     DropDownsFlagged++;
-                    if (LearningIntakePolicy.HoldDropDown(r.Kind, v)) Hold.Add(r.LegacyId);   // RC171e
+                    if (LearningIntakePolicy.HoldDropDown(r.Kind, v)) { Hold.Add(r.LegacyId); HeldDrops.Add(r); }   // RC171e
                 }
             }
-            WalkThroughsSetAside = Runtime.SetAsideLearnedWalkThroughs(SetAside);
-            DropDownsHeld = Runtime.HoldLearnedDropDowns(Hold);   // RC171e
+            WalkThroughsSetAside = LearningHolds.SetAside(SetAside);   // RC185: the legacy follower's holds through the adapter
+            DropDownsHeld = LearningHolds.Hold(Hold);   // RC171e
             var list = new List<object>();
             foreach (AuditRecord r in Records)
             {
@@ -319,11 +329,88 @@ namespace BotTraversal.CoreV2.Knowledge
             V2Log.Event("learning.audit", null, new
             {
                 map, audited = Audited, flagged = Flagged, reasons = AuditReasons, walkThroughsSetAside = WalkThroughsSetAside,
+                recordsFrom, legacyFollowerHolds = LearningHolds.LegacyRegistered,   // RC185
                 dropDownsFlagged = DropDownsFlagged, dropDownsHeld = DropDownsHeld, legacyFilesTouched = false, report = Folder + "/" + map + Suffix, records = list,
                 keptCrouchPassages = crouch
             });
             WriteReport();
         }
+
+        // ---------------- RC185: Core v2's own records and holds ----------------
+        /// <summary>CoreV2Host's raid-start import hands over the parsed {map}.nativeproven.json (one parse for both).</summary>
+        internal static void TakeRecords(object root) => taken = RecordsOf(root);
+
+        /// <summary>
+        /// The audited records of a parsed {map}.nativeproven.json, as the legacy learner held them: WalkThrough / DropDown,
+        /// not disabled, both raw ends finite; the id is the record's position in the file (the legacy learner's id).
+        /// </summary>
+        internal static List<AuditRecord> RecordsOf(object root)
+        {
+            var list = new List<AuditRecord>();
+            List<object> links = MiniJson.Arr(root, "Links");
+            if (links == null) return list;
+            for (int i = 0; i < links.Count; i++)
+            {
+                object link = links[i];
+                string kind = MiniJson.Str(link, "Kind");
+                if (MiniJson.Bool(link, "Disabled") || MiniJson.Bool(link, "RuntimeOnlyTraversal") || MiniJson.Bool(link, "SyntheticPhysicalCorridor")) continue;
+                if (!LearningIntakePolicy.Audited(kind)) continue;
+                if (!Point(MiniJson.Obj(link, "RawStart"), out Vector3 start) || !Point(MiniJson.Obj(link, "RawEnd"), out Vector3 end)) continue;
+                bool walk = LearningIntakePolicy.IsWalk(kind);
+                List<Vector3> lane = null;
+                List<object> samples = walk ? MiniJson.Arr(link, "CorridorSamples") : null;
+                if (samples != null && samples.Count > 0)
+                {
+                    lane = new List<Vector3>(samples.Count);
+                    foreach (object s in samples) if (Point(s as Dictionary<string, object>, out Vector3 p)) lane.Add(p);
+                }
+                list.Add(new AuditRecord
+                {
+                    LegacyId = i + 1,
+                    Key = MiniJson.Str(link, "ExperienceKey"),
+                    Kind = walk ? "WalkThrough" : "DropDown",
+                    Mode = MiniJson.Str(link, "ApproachMode"),
+                    Speed = (float)MiniJson.Num(link, "ApproachSpeed", 0.0),
+                    Pose = walk ? Agent.PosturePolicy.Normalize((float)MiniJson.Num(link, "RequiredPose", 1.0)) : 1f,
+                    Start = start, End = end,
+                    Lane = lane != null && lane.Count > 0 ? lane : null,   // RC171f
+                    NativeSuccesses = (int)MiniJson.Num(link, "NativeSuccessCount", 0.0)
+                });
+            }
+            return list;
+        }
+
+        /// <summary>Core v2 off (no import): the audit reads the file itself, 3 s into the raid as before.</summary>
+        private static List<AuditRecord> ReadFile()
+        {
+            string path = Host.CoreV2Host.LearnedFile(map);   // read only
+            return File.Exists(path) ? RecordsOf(MiniJson.Parse(File.ReadAllText(path))) : new List<AuditRecord>();
+        }
+
+        private static bool Point(Dictionary<string, object> o, out Vector3 v)
+        {
+            v = new Vector3((float)MiniJson.Num(o, "x"), (float)MiniJson.Num(o, "y"), (float)MiniJson.Num(o, "z"));
+            return o != null && !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z) && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
+        }
+
+        /// <summary>
+        /// The hold of a new demonstration of Core v2's recorder at a flagged record's place (the legacy learner merged such a
+        /// demonstration into the flagged record, so its hold reached it): a held stair DropDown ("audit"), or a WalkThrough set
+        /// aside ("disproof", either way round). Null before the audit finished, or elsewhere.
+        /// </summary>
+        internal static string HoldAt(string kind, V3 start, V3 end)
+        {
+            if (!finished) return null;
+            if (LearningIntakePolicy.IsDrop(kind))
+                foreach (AuditRecord r in HeldDrops)
+                    if (Follow.CapturePolicy.SamePlace(false, start, end, V(r.Start), V(r.End))) return LiveDemoPolicy.HoldAudit;
+            if (Follow.CapturePolicy.Family(kind) == "Walk")
+                foreach (AuditRecord r in HeldWalks)
+                    if (Follow.CapturePolicy.SamePlace(true, start, end, V(r.Start), V(r.End))) return LiveDemoPolicy.HoldDisproof;
+            return null;
+        }
+
+        private static V3 V(Vector3 v) => new V3(v.x, v.y, v.z);
 
         /// <summary>The Core v2 link number of a record (the number the F12 tool and the reports use), or -1.</summary>
         private static int LinkOf(string key) => Host.CoreV2Host.LinkIdOfKey(key);

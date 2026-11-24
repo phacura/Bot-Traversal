@@ -299,6 +299,7 @@ def analyze(parts, source):
     rc173u_section(events, w, out)  # RC173u: agent scheduler, API mover write guard, circling split by cause
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
     rc184_section(events, w, out)  # RC184: why demonstrations were held, legOnly, the raid-end summary, Core v2 yield / PIT contract
+    rc185_section(events, w, out)  # RC185: Core v2's own recording of the player (source, demonstrations, holds, parity)
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2189,6 +2190,7 @@ def rc172b3_section(events, w, out):
     open_x = {}
     backs = []
     run_ups = []   # RC172c4
+    lead_ins = []   # RC185: a Vault / Climb started in its lead-in walks back to it by design
     crossings = 0
     for e in events:
         t = e.get('eventType')
@@ -2197,9 +2199,10 @@ def rc172b3_section(events, w, out):
             continue
         p = e.get('payload') or {}
         if t == 'v2.agent.crossing' and isinstance(p.get('staging'), dict) and isinstance(p.get('settle'), dict):
-            open_x[bid] = (e['raidTime'], p.get('edgeId'), p.get('kind'), p.get('trigger'), p['staging'], p['settle'])
+            vx = p.get('vault') if isinstance(p.get('vault'), dict) else {}
+            open_x[bid] = (e['raidTime'], p.get('edgeId'), p.get('kind'), p.get('trigger'), p['staging'], p['settle'], vx.get('phase'))
         elif t == 'v2.agent.result' and bid in open_x:
-            t0, eid, kind, trig, st, se = open_x.pop(bid)
+            t0, eid, kind, trig, st, se, vphase = open_x.pop(bid)
             crossings += 1
             dx, dz = se['x'] - st['x'], se['z'] - st['z']
             n = (dx * dx + dz * dz) ** 0.5
@@ -2217,13 +2220,18 @@ def rc172b3_section(events, w, out):
             # RC172c4: a Jump's standing run-up walks back by design (RC171b); counted apart, not a back-step
             jr = (e.get('payload') or {}).get('jump')
             run_up = float(jr.get('runUp') or 0) if isinstance(jr, dict) else 0.0
+            # RC185 (raid 20261124-144058: a 0.54 m "back-step" was a Vault started in its LeadIn phase): the lead-in walk back
+            vr = (e.get('payload') or {}).get('vault')
+            lead_in = float(((vr.get('start') or {}).get('leadIn') or 0)) if isinstance(vr, dict) and isinstance(vr.get('start'), dict) else 0.0
             if worst > 0.5:
                 if run_up > 0 and worst <= run_up + 0.5:
                     run_ups.append((round(t0, 1), eid, kind, trig, round(worst, 2)))
+                elif vphase == 'LeadIn' and lead_in > 0 and worst <= lead_in + 0.5:
+                    lead_ins.append((round(t0, 1), eid, kind, trig, round(worst, 2)))
                 else:
                     backs.append((round(t0, 1), eid, kind, trig, round(worst, 2)))
-    w('- Crossings checked %d; back-steps over 0.5 m inside a crossing %d%s; Jump run-ups walked back (by design) %d' % (
-        crossings, len(backs), ' **(acceptance: 0)**' if backs else '', len(run_ups)))
+    w('- Crossings checked %d; back-steps over 0.5 m inside a crossing %d%s; Jump run-ups walked back (by design) %d; Vault / Climb lead-ins walked back (by design) %d' % (
+        crossings, len(backs), ' **(acceptance: 0)**' if backs else '', len(run_ups), len(lead_ins)))
     for b in backs[:8]:
         w('  - %.1f s #%s %s (%s): back %.2f m' % b)
     adm = collections.Counter((e.get('payload') or {}).get('reason') for e in events if e.get('eventType') == 'v2.agent.admitted' and _bot_id(e) in v2ids)
@@ -2242,7 +2250,7 @@ def rc172b3_section(events, w, out):
     far = [p for p in ws if not p.get('inPlace') and (p.get('distance') or 0) > 2.0]
     w('- Line: waits in place %d, wait spots %d (over 2 m away %d)' % (inplace, len(ws) - inplace, len(far)))
     res.update({'leaks': len(leaks), 'cooldowns': cooled, 'rescues': len(rescues), 'classCooling': cooling,
-                'backSteps': len(backs), 'crossingsChecked': crossings, 'plannedNear': adm.get('plannedNear', 0),
+                'backSteps': len(backs), 'leadInWalkBacks': len(lead_ins), 'crossingsChecked': crossings, 'plannedNear': adm.get('plannedNear', 0),
                 'stoppedShort': adm.get('moverStoppedShort', 0), 'resumes': resumes, 'regates': regates,
                 'waitsInPlace': inplace, 'farWaitSpots': len(far)})
     out['rc172b3'] = res
@@ -2854,6 +2862,54 @@ def rc173f_section(events, w, out):
     out['rc173f'] = {'starts': len(starts), 'rolling': len(rolling), 'rollingCrossed': results.get('crossed', 0), 'walkBacks': len(walkback),
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
+
+def rc185_section(events, w, out):
+    """RC185 (retirement items 12 "capture" and 13 B): Core v2 records the player itself (LeaderRecorder through LeaderCapture).
+    v2.capture.source says who the raid read (F12 "13"); v2.capture.episode each demonstration Core v2 registered,
+    v2.capture.settle its settled exit, v2.capture.rejected what it refused (implausible, the NavMesh walks it, the intake
+    gate); v2.capture.parity compares it with the legacy learner while that is there (matched / coreOnly / legacyOnly).
+    v2.demo.summary "capture" counts them at the raid end."""
+    src = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.capture.source']
+    eps = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.capture.episode']
+    settles = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.capture.settle']
+    rej = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.capture.rejected']
+    par = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.capture.parity']
+    summ = next(((e.get('payload') or {}).get('capture') for e in reversed(events)
+                 if e.get('eventType') == 'v2.demo.summary' and isinstance((e.get('payload') or {}).get('capture'), dict)), None)
+    legacy_eps = [e for e in events if e.get('eventType') == 'playerTraversalEpisodeRegistered']
+    if not (src or eps or par or summ):
+        if legacy_eps:
+            w('')
+            w('## RC185 Demonstration capture')
+            w('- No v2.capture events: a build before RC185 (the legacy learner recorded %d demonstrations)' % len(legacy_eps))
+        return
+    w('')
+    w('## RC185 Demonstration capture (Core v2\'s own recorder)')
+    s = src[-1] if src else {}
+    w('- Source: `%s` (F12 "13" `%s`), legacy learner present: %s' % (s.get('source'), s.get('setting'), s.get('legacyLearner')))
+    kinds = collections.Counter(str(p.get('kind')) for p in eps)
+    w('- Demonstrations registered by Core v2: %d (%s); legacy learner: %d' % (
+        len(eps), ', '.join('%s %d' % kv for kv in kinds.most_common()) or 'none', len(legacy_eps)))
+    settled = sum(1 for p in eps if p.get('settledEnd')) + sum(1 for p in settles if p.get('settled'))
+    disabled = sum(1 for p in settles if p.get('disabled')) + sum(1 for p in eps if p.get('disabled') and not p.get('settling'))
+    w('- Settled exits %d; unsettled %d; disabled (a drop off a top off the NavMesh, a Jump up that never settled) %d; with EFT vault parameters %d' % (
+        settled, sum(1 for p in settles if not p.get('settled')), disabled, sum(1 for p in eps if p.get('native'))))
+    rc = collections.Counter('%s:%s' % (p.get('kind'), p.get('reason')) for p in rej)
+    w('- Refused: %s' % (', '.join('%s %d' % kv for kv in rc.most_common(8)) or 'none'))
+    po = collections.Counter(str(p.get('outcome')) for p in par)
+    w('- Parity with the legacy learner: matched %d, Core v2 only %d, legacy only %d%s' % (
+        po.get('matched', 0), po.get('coreOnly', 0), po.get('legacyOnly', 0),
+        '' if par or not s.get('legacyLearner') else ' (no parity lines yet)'))
+    for p in [p for p in par if p.get('outcome') != 'matched'][:8]:
+        w('  - %s: %s%s start %s end %s' % (p.get('outcome'), p.get('kind') or p.get('legacyKind'),
+                                          ' (legacy #%s)' % p.get('legacyEdge') if p.get('legacyEdge') else '', p.get('start'), p.get('end')))
+    if summ:
+        w('- Raid-end capture: points %s, episodes %s, holds %s, rejected %s, chained %s, teleports %s, errors %s' % (
+            summ.get('points'), summ.get('episodes'), summ.get('holds'), summ.get('rejected'), summ.get('chained'), summ.get('teleports'), summ.get('errors')))
+    out['rc185'] = {'source': s.get('source'), 'episodes': dict(kinds), 'legacyEpisodes': len(legacy_eps), 'settled': settled,
+                    'refused': dict(rc), 'parity': dict(po), 'summary': summ}
+    w('')
+
 
 def rc184_section(events, w, out):
     """RC184: why a demonstration was held (v2.demo.live hold: audit / disproof / disabled) - raid 20261124-130754: every drop
