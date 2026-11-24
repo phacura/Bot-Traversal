@@ -89,6 +89,7 @@
 | RC183 | 已實作（2026-11-24；raid 20261124-114345 的分析：遊戲裡還是 RC181 的 DLL；舊核心學習器已滿，示範從 11-22 起都沒寫進 `Data/Learning`）：示範的「爬上牆頂、再跳下」（頂端不在 NavMesh 上）當下就合成一條 leg chain link 發佈（試用）；開局與當下共用 `CoreV2Host.ReadyLegChain`；分析器 RC183 段落指出學習器已滿與 DLL 太舊。第 13 項 A、C 群移到 RC184，B 群移到 RC185，移除舊核心最快 RC188。QA 第 94 節。 | 實機：示範一次爬上牆頂再跳下，幾秒後 `v2.demo.live` 有 `chain` `legs:Climb+DropDown` published；F12 測試 Bot 的目標放在牆的另一邊，它走這條 link | Opus 5.5／high |
 | RC184 | 已實作（2026-11-24；raid 20261124-130754 bigmap，RC183：14 條示範全部當下讀到，2 條 Vault 當下發佈並被 F12 測試 Bot 跨過；當下的 leg chain 0 條，因為跳下都被當成擱置；這一局的 `v2.demo.summary` 全是 0）：學習器自己停用的跳下（頂端不在 NavMesh 上）改成當腿讀進來、不單獨發佈（`legOnly`）；局末的示範總結在診斷檔關閉前寫入。退役第 13 項 A 群（`YieldReadiness`：Core v2 自己的讓路判斷）與 C 群（`PitContract`：用 plugin id 與成員名稱找 PIT，不看版本；指令讀取、F4 掛勾與補送、跟隨路徑檢查都搬到 Core v2，舊的只留 V475 交接）。QA 第 95 節。 | 實機：讓路、PIT 指令（Hold）、F4 集合各一次；示範一次爬上箱頂再跳下，`v2.demo.live` 有 `legs:Climb+DropDown` published | Opus 5.5／high |
 | RC185 | 已實作（2026-11-24；raid 20261124-144058 bigmap，RC184，4 隻 PIT 隊友：21 次跨越全部成功、卡住 0、135 條 link 發佈，3 條示範當下發佈（含一條 `legOnly` 合成的 chain）；舊核心被問了 1 次讓路（死掉的 PIT 隊友），0.54 m 的「回退」其實是 Vault 照設計走回助跑起點）：讓路改成舊核心沒在管的 Bot 一律由 Core v2 回答；分析器另外計 Vault／Climb 的 LeadIn。退役第 13 項 B 群與第 12 項的擷取：`LeaderRecorder` 自己記玩家的足跡與每次 Vault／Climb／Jump／DropDown／WalkThrough（讀遊戲的玩家狀態與 vault API，不掛勾、不看版本），記錄格式跟舊學習器一樣；`LeaderCapture` 是 Core v2 讀示範的唯一入口；F12「13 示範擷取」（`CoreV2` 預設／`Legacy`）；`v2.capture.parity` 跟舊學習器對照；學習把關與匯入共用一次讀檔，擱置用位置記；舊核心的部分經過轉接器（`LegacyLeaderSource`、`LegacyLearningHoldSource`）。QA 第 96 節。 | 實機：各示範一次 Vault／Climb／Jump／跳下／WalkThrough，`v2.capture.episode` 都有、`v2.capture.parity` 大多 matched；新示範照樣當下發佈、下一局照樣匯入 | Opus 5.5／high |
+| RC186 | 已實作（2026-11-24；raid 20261124-163528 bigmap，RC185，4 隻 PIT 隊友：Follow KPI 1.2～2.3%、卡住 0，3 條示範當下發佈；使用者回報小門 WalkThrough 兩個方向隊友都不走、雙木板某個方向繞遠路）：修正 RC185 擷取的退步。記錄器偵測玩家穿過 Core v2 自己已發佈的 WalkThrough link（兩個方向、link 兩端與原始兩端，數字沿用舊學習器的已知 WalkThrough），登記成示範（`known`／`knownWay`）；chain 頭只在玩家兩步之間一直留在那裡時成立（`TrailPolicy.LeftBetween`）；parity 不算舊隊友補的 PhysicalCorridor（`legacyBackfill`），重疊的舊紀錄算 `covered`。觀察期重新計，移除舊核心最快 RC189。QA 第 97 節。 | 實機：小門兩個方向各走一次，隊友跟著走（`v2.capture.episode` 有 `known`、門口沒有 `v2.trail.onMeshDetour`）；木板走下來、繞一圈再走上去，隊友直接走上去 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -854,6 +855,20 @@
 | 13 B：學習把關 | 開局同一份 `nativeproven.json` 只讀一次，匯入與把關共用（`recordsFrom`）。擱置由 Core v2 用位置記（`HoldAt`：DropDown `audit`、WalkThrough `disproof`）。舊核心自己的隊友要的擱置經過 `LearningHolds`。轉接器 `LegacyLeaderSource`、`LegacyLearningHoldSource` 在 `src/Core`，plugin 註冊。 |
 | 驗證 | QA 第 96 節：規則與舊學習器的常數一致、Core v2 沒有檔案再叫第 13 項 B 群的方法、各讀取點與轉接器、plugin 的註冊與每幀呼叫、F12（英文說明）、匯入與把關、記錄欄位、讓路的修正、分析器、文件、沒有地圖名稱。舊 pin 以「RC185 migration」改寫：RC169 6 處與舊核心呼叫點的普查、Test-Ingress 版本 2 處。 |
 | 進度 | 第 13 項 A、B、C 群完成，第 2 節 12 項完成 11 項（第 10 項剩下的部分在移除時處理）。RC186、RC187 是觀察期；連續 2 個 RC 沒有切回（F12「11」或「13」）的回報，再移除舊核心（最快 RC188）。 |
+
+## RC186：玩家穿過已知的 Walk link 也算示範；chain 頭只在玩家留著時成立
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-24）附上 raid 20261124-163528 的 log 與資料檔：雙木板的 WalkThrough 某一個方向隊友會繞遠路到入口才走；小門的 WalkThrough 兩個方向隊友都不走，但 Tagilla 會正常走。要求完整分析後決定先修或修完再繼續。RC185 已完成，所以修正就是 RC186。 |
+| 實測 | raid 20261124-163528 bigmap，10.9 分鐘，RC185，PIT 帶 4 隻隊友，Fika 主機：Follow KPI 1.2～2.3%，卡住 0。Core v2 記了 20 條示範、舊學習器 74 條；parity matched 19、Core v2 only 1、legacy only 41（WalkThrough 37、PhysicalCorridor 3、DropDown 1）。3 條示範當下發佈成試用 link。讓路由 Core v2 回答 31446 次，舊核心 0 次。 |
+| 問題 1：小門 | 小門兩邊都在 NavMesh 上，穿過只有 0.4 m，不會開始新的 walk 示範。舊學習器把每次穿過登記成已知 WalkThrough 的路線事實（約 8 次），RC185 的記錄器沒有這部分，所以隊友的足跡上沒有欠著的步驟，只能繞一般 NavMesh（`v2.trail.onMeshDetour`：97 m 對 0.4 m）。Tagilla 是一般 Bot，直接用已發佈的 link，不受影響。 |
+| 問題 2：雙木板 | 354 s 玩家走上木板（episode 8）；90 個足跡點前玩家才走下來（episode 7），終點剛好在 episode 8 的起點。`ChainHead` 只看位置相接，把 episode 7 當成 chain 頭，隊友繞約 60 m 到上面再走下來（#199）。 |
+| 修正 1 | `LeaderRecorder.KnownWalk`：沒有其他示範進行時，檢查玩家是不是剛穿過 Core v2 已發佈、啟用、不是腿 chain 的 WalkThrough。兩個方向；先用 link 兩端再用原始兩端。規則 `CapturePolicy.KnownCrossing`，數字沿用舊學習器（入口 1.55 m、出口 1.85 m、反方向對調、超過出口 0.45 m、離線 1.25 m、高差 0.85 m、0.7 s）。通過 `Intake`，登記在 link 自己的兩端；事件多 `known`、`knownWay`，局末總結多 `known`。 |
+| 修正 2 | `TrailPolicy.LeftBetween`：兩步之間有足跡點在一般 NavMesh 上、著地、離兩步都超過 2 m，或者那段足跡已經不在，前一步就不是 chain 頭。`TrailHost` 把足跡傳給 `ChainHead`。箱子上的兩次 Climb 照舊相連。 |
+| 修正 3 | `LeaderCapture` 的 parity：舊的 PhysicalCorridor（舊核心的隊友自己補的）另外計 `legacyBackfill`；同一類、5 s 內、有一端 1.5 m 內的舊紀錄算 `covered`。分析器新增 RC186 一節。 |
+| 驗證 | QA 第 97 節：用這一局小門 #162 的兩端測兩個方向的穿越與各個門檻、只配 WalkThrough；用木板 episode 7／8 測離開過就沒有 chain 頭、留著或沒有足跡就照舊；箱子照舊；parity 的 backfill 與 covered；記錄器、parity、TrailHost 的程式碼；分析器、文件、沒有地圖名稱。舊 pin 以「RC186 migration」改寫：TrailHost 的 chain 頭 1 處、Test-Ingress 版本 2 處。 |
+| 進度 | 小門的問題用 F12「13」切回 `Legacy` 就不會發生，算是需要切回的回報，所以觀察期重新計：RC187、RC188 觀察，最快 RC189 移除舊核心。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

@@ -40,6 +40,7 @@ namespace BotTraversal.CoreV2.Follow
         private static readonly HashSet<int> LegacyMatched = new HashSet<int>();
 
         internal static int Matched, CoreOnly, LegacyOnly;
+        internal static int Covered, LegacyBackfill;   // RC186
 
         internal static CaptureSource Source => source;
         internal static bool LegacyLearner => legacy != null;
@@ -56,6 +57,7 @@ namespace BotTraversal.CoreV2.Follow
             LeaderRecorder.ResetRaid();
             OwnScratch.Clear(); LegacyScratch.Clear(); OwnJudged.Clear(); LegacyJudged.Clear(); LegacyMatched.Clear();
             Matched = CoreOnly = LegacyOnly = 0;
+            Covered = LegacyBackfill = 0;
             nextParityAt = 0f; parityEvents = 0;
             V2Log.Event("v2.capture.source", null, new { source = source.ToString(), setting = setting.ToString(), legacyLearner = legacy != null });
         }
@@ -120,10 +122,18 @@ namespace BotTraversal.CoreV2.Follow
                 {
                     // a second later than Core v2's own, so a demonstration both registered is matched from Core v2's side first
                     if (l == null || now - l.At < CapturePolicy.ParityAfterSeconds + 1f || LegacyMatched.Contains(l.EpisodeId) || !LegacyJudged.Add(l.EpisodeId)) continue;
-                    TrailEpisode match = null;
+                    // RC186: the legacy follower's own gap backfill is not the player's demonstration
+                    if (!CapturePolicy.ParityCounts(l.Kind)) { LegacyBackfill++; continue; }
+                    TrailEpisode match = null, cover = null;
                     foreach (TrailEpisode own in OwnScratch)
-                        if (own != null && CapturePolicy.SameDemonstration(own.Kind, own.RawStart, own.RawEnd, own.At, l.Kind, l.RawStart, l.RawEnd, l.At)) { match = own; break; }
+                    {
+                        if (own == null) continue;
+                        if (CapturePolicy.SameDemonstration(own.Kind, own.RawStart, own.RawEnd, own.At, l.Kind, l.RawStart, l.RawEnd, l.At)) { match = own; break; }
+                        if (cover == null && CapturePolicy.Covers(own.Kind, own.RawStart, own.RawEnd, own.At, l.Kind, l.RawStart, l.RawEnd, l.At)) cover = own;
+                    }
                     if (match != null) continue;   // matched when Core v2's was judged
+                    // RC186: one of several overlapping legacy records of the same passage (the plank: five at once)
+                    if (cover != null) { Covered++; Note("covered", cover, l); continue; }
                     LegacyOnly++;
                     Note("legacyOnly", null, l);
                 }
@@ -145,7 +155,7 @@ namespace BotTraversal.CoreV2.Follow
                 start = R(e.RawStart), end = R(e.RawEnd),
                 startGap = own != null && legacyEp != null ? Math.Round(CapturePolicy.Dist(own.RawStart, legacyEp.RawStart), 2) : (double?)null,
                 endGap = own != null && legacyEp != null ? Math.Round(CapturePolicy.Dist(own.RawEnd, legacyEp.RawEnd), 2) : (double?)null,
-                matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly
+                matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly, covered = Covered, legacyBackfill = LegacyBackfill
             });
         }
 
@@ -157,7 +167,8 @@ namespace BotTraversal.CoreV2.Follow
             source = source.ToString(), legacyLearner = legacy != null,
             points = LeaderRecorder.PointsRecorded, episodes = LeaderRecorder.Episodes(), rejected = LeaderRecorder.Rejections(), holds = LeaderRecorder.HoldCounts(),
             settled = LeaderRecorder.SettledEnds, unsettled = LeaderRecorder.UnsettledEnds, chained = LeaderRecorder.Chained, teleports = LeaderRecorder.Teleports,
-            parity = new { matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly },
+            parity = new { matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly, covered = Covered, legacyBackfill = LegacyBackfill },
+            known = LeaderRecorder.KnownCrossings,   // RC186: crossings of Core v2's own published Walk links
             errors = LeaderRecorder.Errors
         };
     }

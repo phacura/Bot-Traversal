@@ -394,6 +394,15 @@ namespace BotTraversal.CoreV2.Follow
         /// starts) - at most 4 steps back. The box's second Climb was staged on the ground below its entry (795 s).
         /// </summary>
         internal static int ChainHead(IList<TrailEpisode> episodes, int index, Func<TrailEpisode, bool> entryOffNavMesh)
+            => ChainHead(episodes, index, entryOffNavMesh, null);
+
+        /// <summary>
+        /// RC186 (raid 20261124-163528, the double plank): the same, but an earlier step leads into this one only while the
+        /// player stayed there in between (<see cref="LeftBetween"/>). The player walked down the plank, around on the ground
+        /// and up again 90 breadcrumbs later: the walk down ended where the walk up began, so it was taken for the chain head
+        /// and the followers walked 60 m round to the top to come down the plank (354 s). With the footprint (null: as before).
+        /// </summary>
+        internal static int ChainHead(IList<TrailEpisode> episodes, int index, Func<TrailEpisode, bool> entryOffNavMesh, IList<TrailPoint> points)
         {
             if (episodes == null || index < 0 || index >= episodes.Count || entryOffNavMesh == null) return index;
             int head = index;
@@ -407,12 +416,32 @@ namespace BotTraversal.CoreV2.Follow
                     TrailEpisode p = episodes[j];
                     if (j == head || p.StartSeq >= e.StartSeq || p.EndSeq > e.StartSeq + ChainOverlapBreadcrumbs) continue;
                     if (Planar(p.Exit, e.Entry) > ChainNextMetres || Math.Abs(p.Exit.Y - e.Entry.Y) > ChainNextVertical) continue;
+                    if (LeftBetween(points, p, e)) continue;   // RC186
                     if (best < 0 || p.EndSeq > episodes[best].EndSeq) best = j;
                 }
                 if (best < 0) break;
                 head = best;
             }
             return head;
+        }
+
+        /// <summary>
+        /// RC186: the player left between an earlier step and this one - a breadcrumb between them (more than 2 apart) is on
+        /// the plain NavMesh, grounded, and over 2 m from both the earlier step's exit and this one's entry; or the stretch
+        /// between them is no longer kept (older than the footprint). On a box top between two Climbs the player stays off
+        /// the NavMesh, so the box keeps its chain head. False without the footprint.
+        /// </summary>
+        internal static bool LeftBetween(IList<TrailPoint> points, TrailEpisode before, TrailEpisode next)
+        {
+            if (points == null || before == null || next == null) return false;
+            if (next.StartSeq - before.EndSeq <= ChainOverlapBreadcrumbs) return false;
+            if (points.Count == 0 || points[0].Seq > before.EndSeq + 1) return true;
+            foreach (TrailPoint q in points)
+            {
+                if (q.Seq <= before.EndSeq || q.Seq >= next.StartSeq) continue;
+                if (q.OnNavMesh && q.Grounded && Planar(q.Pos, before.Exit) > ChainNextMetres && Planar(q.Pos, next.Entry) > ChainNextMetres) return true;
+            }
+            return false;
         }
 
         // ---------------- RC173k: Walk steps the body already stands past ----------------

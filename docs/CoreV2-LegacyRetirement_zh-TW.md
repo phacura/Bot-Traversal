@@ -470,9 +470,56 @@ RC181 以前是：玩家的示範由舊核心的學習器寫進 `Data/Learning`�
   - RC186、RC187 是觀察期，看實機有沒有「需要切回舊核心」的回報。F12「11」切回舊核心、F12「13」切回 `Legacy` 都算。
   - 連續 2 個 RC 沒有這種回報，就做移除舊核心的 RC（最快 RC188）。
 
+## 3.18 RC186 做了什麼（2026-11-24）
+
+**起因**：raid 20261124-163528（bigmap，10.9 分鐘，裝了 RC185，PIT 帶 4 隻隊友，Fika 主機）。使用者回報兩件事：
+- 雙木板的 WalkThrough：某一個方向，隊友會繞遠路到它的入口才走。
+- 小門的 WalkThrough：兩個方向隊友都不走，但 Tagilla 會正常走。
+
+**分析結果**
+- 正常的部分：Follow KPI 1.2～2.3%，卡住 0；3 條示範當下發佈成試用 link；讓路由 Core v2 回答 31446 次，舊核心 0 次。
+- **問題 1（小門）：RC185 的記錄器沒有「走過已知 WalkThrough」的偵測。**
+  - 小門兩邊都在 NavMesh 上，穿過去只有 0.4 m，所以不會開始新的 walk 示範。
+  - 舊學習器會把每次穿過登記成「已知 WalkThrough 的路線事實」（這局約 8 次）；RC185 改由 Core v2 自己記錄後，這部分沒有搬過來。
+  - 隊友的足跡上因此沒有欠著的步驟，只能走一般 NavMesh 繞路（`v2.trail.onMeshDetour`：一般路徑 97 m，對上 0.4 m 的一步）。
+  - Tagilla 是一般 Bot，直接用已發佈的 link 規劃路徑，不靠玩家的示範，所以不受影響。
+  - 這是 RC185 造成的退步：F12「13」選 `Legacy` 就不會發生。
+- **問題 2（雙木板）：chain 頭沒有檢查玩家有沒有離開。**
+  - 玩家在 354 s 走木板上去（episode 8）。90 個足跡點之前，玩家才從木板走下來（episode 7），終點剛好是 episode 8 的起點。
+  - `ChainHead` 只看位置相接，就把 episode 7 當成 episode 8 的 chain 頭。
+  - 隊友於是先繞約 60 m 到木板上面，再從上面走下來（#199），而不是直接從下面走上去（#198）。
+- **比對的雜訊**：parity 是 matched 19、Core v2 only 1、legacy only 41。
+  - legacy only 裡 37 條是 WalkThrough：小門的已知穿越，加上舊學習器對同一段木板同時登記的好幾條重疊紀錄。
+  - 另外 3 條 PhysicalCorridor 是舊核心的隊友自己補足跡缺口產生的，不是玩家的示範。
+
+**修正（都是一般規則，不寫地圖或物件名稱）**
+- **已知 Walk link 的穿越**（`LeaderRecorder.KnownWalk`／`KnownEntry`／`RegisterKnown`，規則在 `CapturePolicy.KnownCrossing`）：
+  - 沒有 walk、vault、jump、drop 正在進行時，每個足跡點都檢查玩家是不是剛穿過 Core v2 自己已發佈的 WalkThrough link（啟用中、不是腿 chain）。
+  - 兩個方向都檢查。先用 link 的兩端，再用原始示範的兩端（舊學習器用的是這個；小門 8 次裡只看 link 兩端只抓到 6 次）。
+  - 數字沿用舊學習器：入口 1.55 m、出口 1.85 m（反方向對調）、超過出口 0.45 m、離線 1.25 m、高差 0.85 m、0.7 s 內。
+  - 通過同一個學習把關（`Intake`），保留走過的路線，登記在 link 自己的兩端，所以足跡找得到已發佈的 link。
+  - 同一段已經登記過就不再登記。事件 `v2.capture.episode` 多了 `known`（link 編號）與 `knownWay`（forward／reverse）。
+- **chain 頭**（`TrailPolicy.LeftBetween`，`TrailHost` 傳入足跡）：
+  - 前一步只有在玩家一直留在那裡時才是 chain 頭。
+  - 兩步之間有任何一個足跡點落在一般 NavMesh 上、著地、離兩步都超過 2 m，或者那一段足跡已經不在了，就不是。
+  - 箱子上兩次 Climb 之間玩家站在 NavMesh 外，所以箱子照舊保留 chain 頭（RC172a2 的測試不變）。
+- **比對**（`LeaderCapture`）：
+  - 舊的 PhysicalCorridor 另外計成 `legacyBackfill`，不算進比對。
+  - 同一類、5 s 內、有一端相距 1.5 m 內的舊紀錄算 `covered`，不算 legacy only。
+- **分析器**：新增「RC186 Known Walk links crossed by the player, chain heads」一節；parity 一行加上 covered 與 backfill。
+- **測試**：RC169 第 97 節。
+
+## 3.19 目前進度（RC186 完成時）
+
+- 第 2 節的 12 項與第 13 項的狀態跟 3.17 一樣，沒有新增項目。
+- **觀察期重新開始**：
+  - 這一局的小門問題，F12「13」切回 `Legacy` 就不會發生，照 3.17 的規則算是「需要切回舊核心」的回報。
+  - RC186 修好之後重新計：RC187、RC188 是觀察期，連續 2 個 RC 沒有這種回報，才做移除舊核心的 RC（最快 RC189）。
+- RC187 要確認：小門兩個方向隊友都會跟、木板不再繞路，以及 parity 的 legacy only 只剩少數真的漏掉的示範。
+
 ## 4. 移除舊核心
 
-- **條件**：RC185（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC182 時是 RC184），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC188。
+- **條件**：RC186（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC186 修了 RC185 擷取的退步，觀察期重新計），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。最快 RC189。
 - **做法**：移除本身是獨立的 RC。
   - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
   - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。

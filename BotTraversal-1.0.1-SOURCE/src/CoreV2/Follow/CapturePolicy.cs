@@ -185,6 +185,51 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool SamePlace(bool eitherWay, V3 start, V3 end, V3 heldStart, V3 heldEnd)
             => Near(start, heldStart) && Near(end, heldEnd) || eitherWay && Near(start, heldEnd) && Near(end, heldStart);
 
+        // ---------------- RC186: crossings of a known Walk link (the legacy "known WalkThrough route facts") ----------------
+        // Raid 20261124-163528: the small door was walked 20 times and Core v2 registered none of it - both sides are on the
+        // NavMesh and the step through is 0.4 m, so no new walk starts. The legacy learner registered each one as a crossing
+        // of the WalkThrough it already knew (forward V3.39 / reverse V3.14); without it the followers had nothing owed there
+        // (v2.trail.onMeshDetour: plain path 97 m for a 0.4 m step). Core v2 matches its own published Walk links instead.
+        internal const float KnownEntryRadius = 1.55f, KnownExitRadius = 1.85f, KnownFarSlack = 0.45f, KnownMaxLateral = 1.25f;
+        internal const float KnownMaxDy = 0.85f, KnownMinSpan = 0.35f, KnownMaxGapSeconds = 0.7f, KnownRefreshSeconds = 1f;
+
+        /// <summary>
+        /// The player crossed the link a -> b: the newest breadcrumb is past b (0.45 m beyond it along the link, within the exit
+        /// radius and 0.85 m height of b), and a breadcrumb at most 0.7 s older is at a (within the entry radius and 0.85 m
+        /// height, still before b along the link); both within 1.25 m of the link's line. The legacy radii: forward 1.55 m at
+        /// the entry and 1.85 m at the exit, the other way round for a reverse crossing.
+        /// </summary>
+        internal static bool KnownCrossing(V3 a, V3 b, V3 entry, V3 current, float entryRadius, float exitRadius)
+        {
+            float ax = b.X - a.X, az = b.Z - a.Z;
+            float span = (float)Math.Sqrt(ax * ax + az * az);
+            if (!(span >= KnownMinSpan)) return false;
+            float ux = ax / span, uz = az / span;
+            if (!(PlanarDist(current, b) <= exitRadius) || !(Math.Abs(current.Y - b.Y) <= KnownMaxDy)) return false;
+            Along(a, ux, uz, current, out float cp, out float cl);
+            if (!(cp >= span + KnownFarSlack) || !(cl <= KnownMaxLateral)) return false;
+            if (!(PlanarDist(entry, a) <= entryRadius) || !(Math.Abs(entry.Y - a.Y) <= KnownMaxDy)) return false;
+            Along(a, ux, uz, entry, out float ep, out float el);
+            return ep < span && el <= KnownMaxLateral;
+        }
+
+        /// <summary>The links matched: Walk class (WalkThrough), enabled, not a leg chain.</summary>
+        internal static bool KnownLink(string kind, bool disabled, bool legChain) => kind == "WalkThrough" && !disabled && !legChain;
+
+        /// <summary>Entry and exit radii by direction (forward: the link's own entry to its exit).</summary>
+        internal static float KnownEntryRadiusFor(bool forward) => forward ? KnownEntryRadius : KnownExitRadius;
+        internal static float KnownExitRadiusFor(bool forward) => forward ? KnownExitRadius : KnownEntryRadius;
+
+        private static void Along(V3 a, float ux, float uz, V3 p, out float along, out float lateral)
+        {
+            float dx = p.X - a.X, dz = p.Z - a.Z;
+            along = dx * ux + dz * uz;
+            float lx = dx - ux * along, lz = dz - uz * along;
+            lateral = (float)Math.Sqrt(lx * lx + lz * lz);
+        }
+
+        internal static float PlanarDist(V3 a, V3 b) { float dx = a.X - b.X, dz = a.Z - b.Z; return (float)Math.Sqrt(dx * dx + dz * dz); }
+
         // ---------------- bookkeeping ----------------
         internal const float EpisodeKeepSeconds = 120f;
         internal const int EpisodeCapacity = 128, EventsPerRaid = 300;
@@ -201,5 +246,18 @@ namespace BotTraversal.CoreV2.Follow
             => Family(kindA) == Family(kindB) && Dist(startA, startB) <= ParityMetres && Dist(endA, endB) <= ParityMetres && Math.Abs(atA - atB) <= ParitySeconds;
 
         internal static float Dist(V3 a, V3 b) { V3 d = a - b; return (float)Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z); }
+
+        /// <summary>
+        /// RC186: a legacy PhysicalCorridor is the legacy follower's own backfill of a gap in the footprint (it is registered
+        /// for a bot, never for the player), so it is not a demonstration either recorder should have.
+        /// </summary>
+        internal static bool ParityCounts(string legacyKind) => legacyKind != "PhysicalCorridor";
+
+        /// <summary>
+        /// RC186: the legacy learner registers every known WalkThrough the player's steps fit (the plank: five overlapping
+        /// records at once); one of Core v2's of the same family within 5 s sharing one end (1.5 m) covers them.
+        /// </summary>
+        internal static bool Covers(string kindA, V3 startA, V3 endA, float atA, string kindB, V3 startB, V3 endB, float atB)
+            => Family(kindA) == Family(kindB) && Math.Abs(atA - atB) <= ParitySeconds && (Dist(startA, startB) <= ParityMetres || Dist(endA, endB) <= ParityMetres);
     }
 }

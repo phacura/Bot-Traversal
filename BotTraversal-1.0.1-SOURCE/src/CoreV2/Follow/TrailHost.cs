@@ -158,7 +158,8 @@ namespace BotTraversal.CoreV2.Follow
             while (oi >= 0 && RetireFutile(bot, f, oi)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
             if (oi >= 0 && PassDoneWalks(bot, f, oi, body, leaderSeq, now)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);   // RC173k
             // RC172a2: an owed step whose entry is off the NavMesh starts from the head of its chain (the box's first Climb)
-            int head = oi >= 0 ? TrailPolicy.ChainHead(Episodes, oi, EntryOffNavMesh) : -1;
+            // RC186: only while the player stayed there between the two steps (the double plank: down, round, up again)
+            int head = oi >= 0 ? TrailPolicy.ChainHead(Episodes, oi, EntryOffNavMesh, Points) : -1;
             TrailEpisode owed = oi >= 0 ? Episodes[oi] : null;
             int headOf = -1;
             if (head >= 0 && head != oi) { headOf = owed.EpisodeId; owed = Episodes[head]; }

@@ -300,6 +300,7 @@ def analyze(parts, source):
     rc173v_section(events, w, out)  # RC173v: own-AI watchdog wait, scans near a link, compiled ahead, leak context
     rc184_section(events, w, out)  # RC184: why demonstrations were held, legOnly, the raid-end summary, Core v2 yield / PIT contract
     rc185_section(events, w, out)  # RC185: Core v2's own recording of the player (source, demonstrations, holds, parity)
+    rc186_section(events, w, out)  # RC186: crossings of known Walk links, chain heads the player walked away from
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2863,6 +2864,46 @@ def rc173f_section(events, w, out):
                      'heldCrossed': len(held_x), 'heldChases': len(held_chase), 'wrongDirection': len(wd), 'wrongDirectionTeleports': len(wd_tp)}
     w('')
 
+def rc186_section(events, w, out):
+    """RC186 (raid 20261124-163528): the small door - Core v2's recorder registers each crossing of one of its own published
+    WalkThrough links, either way (v2.capture.episode "known" / "knownWay"), as the legacy learner's known WalkThrough route
+    facts did; without them the followers detoured (v2.trail.onMeshDetour). The double plank - a chain head (v2.trail.cross
+    "headOf") is only a step the player stayed at until the owed one began; the breadcrumbs between them are listed."""
+    eps = {}
+    known = []
+    for e in events:
+        if e.get('eventType') != 'v2.capture.episode':
+            continue
+        p = e.get('payload') or {}
+        eps[p.get('episode')] = p
+        if p.get('known'):
+            known.append(p)
+    heads = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.trail.cross' and (e.get('payload') or {}).get('headOf')]
+    det = [e for e in events if e.get('eventType') == 'v2.trail.onMeshDetour']
+    summ = next(((e.get('payload') or {}).get('capture') for e in reversed(events)
+                 if e.get('eventType') == 'v2.demo.summary' and isinstance((e.get('payload') or {}).get('capture'), dict)), None)
+    if not (known or heads or det or (summ and 'known' in summ)):
+        return
+    w('')
+    w('## RC186 Known Walk links crossed by the player, chain heads')
+    ways = collections.Counter(str(p.get('knownWay')) for p in known)
+    w('- Crossings of Core v2\'s published Walk links registered: %d (forward %d, reverse %d); raid end %s' % (
+        len(known), ways.get('forward', 0), ways.get('reverse', 0), summ.get('known') if summ else None))
+    for p in known[:6]:
+        w('  - episode %s: link #%s %s, start %s end %s' % (p.get('episode'), p.get('known'), p.get('knownWay'), p.get('start'), p.get('end')))
+    w('- Followers detouring past a trail step on the NavMesh (v2.trail.onMeshDetour): %d' % len(det))
+    gaps = []
+    for p in heads:
+        own, head = eps.get(p.get('headOf')), eps.get(p.get('episode'))
+        gap = own.get('startSeq') - head.get('endSeq') if own and head and own.get('startSeq') is not None and head.get('endSeq') is not None else None
+        gaps.append((p.get('episode'), p.get('headOf'), gap))
+    w('- Crossings started from a chain head: %d%s' % (len(heads), (' - ' + ', '.join(
+        'ep%s for ep%s (%s breadcrumbs between)' % g for g in gaps[:6])) if gaps else ''))
+    out['rc186'] = {'knownCrossings': len(known), 'knownWays': dict(ways), 'onMeshDetours': len(det),
+                    'chainHeads': [{'episode': a, 'headOf': b, 'between': c} for a, b, c in gaps]}
+    w('')
+
+
 def rc185_section(events, w, out):
     """RC185 (retirement items 12 "capture" and 13 B): Core v2 records the player itself (LeaderRecorder through LeaderCapture).
     v2.capture.source says who the raid read (F12 "13"); v2.capture.episode each demonstration Core v2 registered,
@@ -2897,10 +2938,11 @@ def rc185_section(events, w, out):
     rc = collections.Counter('%s:%s' % (p.get('kind'), p.get('reason')) for p in rej)
     w('- Refused: %s' % (', '.join('%s %d' % kv for kv in rc.most_common(8)) or 'none'))
     po = collections.Counter(str(p.get('outcome')) for p in par)
-    w('- Parity with the legacy learner: matched %d, Core v2 only %d, legacy only %d%s' % (
-        po.get('matched', 0), po.get('coreOnly', 0), po.get('legacyOnly', 0),
+    backfill = max([int(p.get('legacyBackfill') or 0) for p in par] or [0])   # RC186: not counted, no line of its own
+    w('- Parity with the legacy learner: matched %d, Core v2 only %d, legacy only %d, covered %d (RC186), legacy follower backfill %d (RC186, not a demonstration)%s' % (
+        po.get('matched', 0), po.get('coreOnly', 0), po.get('legacyOnly', 0), po.get('covered', 0), backfill,
         '' if par or not s.get('legacyLearner') else ' (no parity lines yet)'))
-    for p in [p for p in par if p.get('outcome') != 'matched'][:8]:
+    for p in [p for p in par if p.get('outcome') not in ('matched', 'covered')][:8]:
         w('  - %s: %s%s start %s end %s' % (p.get('outcome'), p.get('kind') or p.get('legacyKind'),
                                           ' (legacy #%s)' % p.get('legacyEdge') if p.get('legacyEdge') else '', p.get('start'), p.get('end')))
     if summ:

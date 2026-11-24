@@ -19,7 +19,8 @@ namespace BotTraversal.CoreV2.Follow
     ///  - the demonstrations, read from EFT's player states (polled, no event hook): Vault / Climb (ClimbOver / ClimbUp, with
     ///    EFT's own vaulting parameters and the obstacle's bounds), Jump (Jump state to landing; cancelled by a vault), DropDown
     ///    (off the ground without a jump or a vault, landing lower) and WalkThrough (breadcrumb steps the plain NavMesh cannot
-    ///    walk, or crouch passages);
+    ///    walk, or crouch passages), and (RC186) each crossing of one of Core v2's own published WalkThrough links, either
+    ///    way, as the legacy learner's known WalkThrough route facts did (a door both sides of which are on the NavMesh);
     ///  - Jump / DropDown / WalkThrough pass the same intake gate as the legacy learner's (LearningAudit.Judge) and a Jump or
     ///    DropDown only where the plain NavMesh does not walk it;
     ///  - each demonstration's settled ends (a NavMesh point under the start, and under the first grounded breadcrumb after
@@ -91,7 +92,11 @@ namespace BotTraversal.CoreV2.Follow
 
         private static WalkRun walk;
 
+        private static readonly List<TraversalEdge> Known = new List<TraversalEdge>();   // RC186: Core v2's published links
+        private static float knownAt = float.NegativeInfinity;
+
         internal static int PointsRecorded, SettledEnds, UnsettledEnds, Chained, Teleports, Errors;
+        internal static int KnownCrossings;   // RC186
 
         private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
 
@@ -101,6 +106,7 @@ namespace BotTraversal.CoreV2.Follow
             Clear();
             ByKind.Clear(); Rejected.Clear(); Holds.Clear();
             PointsRecorded = SettledEnds = UnsettledEnds = Chained = Teleports = Errors = 0;
+            KnownCrossings = 0;
             events = 0;
         }
 
@@ -115,6 +121,7 @@ namespace BotTraversal.CoreV2.Follow
             vaultActive = vaultLanding = jumpActive = jumpLanding = dropActive = false;
             vaultNative = vaultObstacle = null;
             walk = null;
+            Known.Clear(); knownAt = float.NegativeInfinity;
         }
 
         // ---------------- what LeaderCapture reads ----------------
@@ -234,6 +241,87 @@ namespace BotTraversal.CoreV2.Follow
             while (Crumbs.Count > 1 && CapturePolicy.Prune(Crumbs.Count, now - Crumbs[0].P.At)) Crumbs.RemoveAt(0);
             Settle(c, now);
             WalkStep(contiguous ? prev : null, c, boundary, now);
+            // RC186: a crossing of a known Walk link (nothing else open, outside an explicit traversal and its suppression)
+            if (contiguous && walk == null && !vaultActive && !jumpActive && !dropActive && now >= walkSuppressUntil && !CapturePolicy.TraversalState(state))
+                KnownWalk(c, now);
+        }
+
+        // ---------------- RC186: crossings of Core v2's own published Walk links ----------------
+        /// <summary>
+        /// The legacy learner's known WalkThrough route facts (forward V3.39, reverse V3.14), against Core v2's own published
+        /// links: when the newest breadcrumb is just past one end of a WalkThrough link and a breadcrumb at most 0.7 s older is
+        /// at the other end (<see cref="CapturePolicy.KnownCrossing"/>), with no explicit traversal between and both grounded,
+        /// that crossing is a demonstration - registered at the link's own ends, so the trail finds the published link (the
+        /// reverse of a one-way link becomes a new demonstration, as the legacy learner's reverse sibling did). Nothing is
+        /// registered twice: a demonstration already ending after the entry breadcrumb (a walk the step test found) wins.
+        /// </summary>
+        private static void KnownWalk(Crumb node, float now)
+        {
+            if (!node.P.Grounded) return;
+            if (now - knownAt >= CapturePolicy.KnownRefreshSeconds) { PrivateLinkPublisher.All(Known); knownAt = now; }
+            if (Known.Count == 0 || Crumbs.Count < 2) return;
+            foreach (TraversalEdge link in Known)
+            {
+                if (link == null || !CapturePolicy.KnownLink(link.Kind.ToString(), link.Disabled, link.Legs != null)) continue;
+                // the link's ends, then the raw demonstrated ends (shorter: the legacy learner matched those; the small door's
+                // eight crossings of raid 20261124-163528 are six with the link's ends alone, eight with both)
+                bool raw = Finite(link.RawStart) && Finite(link.RawEnd);
+                for (int way = 0; way < 4; way++)
+                {
+                    if (way >= 2 && !raw) break;
+                    bool forward = way % 2 == 0;
+                    V3 s = way < 2 ? link.Entry : link.RawStart, e = way < 2 ? link.Exit : link.RawEnd;
+                    Crumb entry = KnownEntry(node, forward ? s : e, forward ? e : s, forward);
+                    if (entry == null) continue;
+                    foreach (Demo d in Demos) if (d.Ep.EndSeq > entry.P.Seq) return;   // already registered there
+                    // registered at the link's own ends either way, so the trail finds the published link
+                    RegisterKnown(link, forward, forward ? link.Entry : link.Exit, forward ? link.Exit : link.Entry, entry, node, now);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>The newest breadcrumb at most 0.7 s before the node that starts a crossing a -> b ending at the node; null when none.</summary>
+        private static Crumb KnownEntry(Crumb node, V3 a, V3 b, bool forward)
+        {
+            float entryRadius = CapturePolicy.KnownEntryRadiusFor(forward), exitRadius = CapturePolicy.KnownExitRadiusFor(forward);
+            if (CapturePolicy.PlanarDist(node.P.Pos, b) > exitRadius) return null;   // cheap reject first
+            for (int i = Crumbs.Count - 2; i >= 0; i--)
+            {
+                Crumb c = Crumbs[i];
+                if (node.P.At - c.P.At > CapturePolicy.KnownMaxGapSeconds) break;
+                if (CapturePolicy.TraversalState(c.State)) return null;   // an explicit traversal between: not a walk
+                if (!c.P.Grounded) continue;
+                if (CapturePolicy.KnownCrossing(a, b, c.P.Pos, node.P.Pos, entryRadius, exitRadius)) return c;
+            }
+            return null;
+        }
+
+        private static void RegisterKnown(TraversalEdge link, bool forward, V3 a, V3 b, Crumb entry, Crumb node, float now)
+        {
+            var samples = new List<Vector3>();
+            float walked = 0f;
+            bool sprint = false;
+            foreach (Crumb c in Crumbs)
+            {
+                if (c.P.Seq < entry.P.Seq || c.P.Seq > node.P.Seq) continue;
+                if (samples.Count > 0) walked += Vector3.Distance(samples[samples.Count - 1], c.Pos);
+                samples.Add(c.Pos);
+                sprint |= c.Sprint;
+            }
+            float seconds = Math.Max(0.05f, node.P.At - entry.P.At);
+            float speed = walked / seconds;
+            string mode = CapturePolicy.ModeOf(speed, sprint);
+            float pose = link.Crouch ? Agent.PosturePolicy.Normalize(link.RequiredPose) : 1f;
+            Vector3 start = U(a), end = U(b);
+            string kind = link.Kind.ToString();
+            if (Intake(kind, start, end, pose, mode, speed, samples, seconds)) return;
+            Dictionary<string, object> record = NewRecord(kind, start, end, seconds, pose, speed, mode, Flat(end - start));
+            var lane = new List<object>(samples.Count);
+            foreach (Vector3 s in samples) lane.Add(CandidateBook.J(V(s)));
+            record["CorridorSamples"] = lane;
+            KnownCrossings++;
+            Register(kind, start, end, entry.P.Seq, node.P.Seq, true, start, true, end, false, record, now, link.Id, forward);
         }
 
         // ---------------- state changes (the legacy OnLocalPlayerStateChanged order) ----------------
@@ -415,7 +503,8 @@ namespace BotTraversal.CoreV2.Follow
 
         // ---------------- registration ----------------
         private static void Register(string kind, Vector3 rawStart, Vector3 rawEnd, int startSeq, int endSeq, bool hasStart, Vector3 entry,
-                                     bool hasEnd, Vector3 exit, bool settleOpen, Dictionary<string, object> record, float now)
+                                     bool hasEnd, Vector3 exit, bool settleOpen, Dictionary<string, object> record, float now,
+                                     int knownLink = 0, bool knownForward = true)
         {
             int chain = ++chainIds;
             if (lastDemo != null && CapturePolicy.SameChain(now - lastDemo.Ep.At, Vector3.Distance(U(lastDemo.Ep.RawEnd), rawStart))) { chain = lastDemo.Ep.ChainId; chainIds--; Chained++; }
@@ -443,6 +532,7 @@ namespace BotTraversal.CoreV2.Follow
                     seconds = Math.Round(MiniJson.Num(record, "TraversalDuration", 0.0), 2), mode = MiniJson.Str(record, "ApproachMode"),
                     speed = Math.Round(MiniJson.Num(record, "ApproachSpeed", 0.0), 2), pose = Math.Round(MiniJson.Num(record, "RequiredPose", 1.0), 2),
                     native = record.ContainsKey("NativeVaultParameters"), obstacle = record.ContainsKey("ObstacleFingerprint"),
+                    known = knownLink != 0 ? (int?)knownLink : null, knownWay = knownLink != 0 ? (knownForward ? "forward" : "reverse") : null,   // RC186
                     read = LeaderCapture.Source.ToString()
                 });
         }
@@ -727,5 +817,6 @@ namespace BotTraversal.CoreV2.Follow
         private static Vector3 U(V3 v) => new Vector3(v.X, v.Y, v.Z);
         private static bool Finite(float f) => !float.IsNaN(f) && !float.IsInfinity(f);
         private static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
+        private static bool Finite(V3 v) => Finite(v.X) && Finite(v.Y) && Finite(v.Z);
     }
 }
