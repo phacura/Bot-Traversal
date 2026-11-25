@@ -448,7 +448,11 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (movedUp || inOtherLane || leavingRunUp) return;
             float mine = Planar(p, staging);
-            if (!WaitSpotPolicy.MoveUp(queueIndex, holderSameLink, holderClassNow, holderAlongNow, WaitSpotPolicy.Along(K(p), K(staging), K(settle)), mine)) return;
+            // RC198: every teammate holding the crossing (WaitSpotPolicy.AheadAlong), a short corridor's end enough
+            float corridor = Planar(staging, settle);
+            bool sameLink = AheadOnThisLink(corridor, out EdgeClass aheadClass, out float aheadAlong);
+            holderAlongNow = aheadAlong; holderClassNow = aheadClass;
+            if (!WaitSpotPolicy.MoveUp(queueIndex, sameLink, aheadClass, aheadAlong, corridor, WaitSpotPolicy.Along(K(p), K(staging), K(settle)), mine)) return;
             movedUp = true;
             if (WaitSpotPlanner.TryMoveUp(staging, settle, out Vector3 up, out string refused) && Planar(up, staging) < mine - WaitSpotPolicy.MoveUpGainMetres)
             {
@@ -467,6 +471,35 @@ namespace BotTraversal.CoreV2.Agent
                 AgentHost.MoveUpsRefused++;
                 V2Log.Event("v2.agent.moveUp", Bot, new { edgeId = EdgeId, cls = edgeClass.ToString(), from = Math.Round(mine, 2), refused = refused ?? "noGain" });
             }
+        }
+
+        private static readonly List<string> AheadIds = new List<string>(4);
+        private static readonly List<bool> AheadExit = new List<bool>(4), AheadPending = new List<bool>(4);
+        private static readonly List<float> AheadAlongs = new List<float>(4);
+
+        /// <summary>
+        /// RC198: the teammates holding this line's crossing are all on this link (an exit holder counts as on it), with the
+        /// class of the one crossing and the least progress of them (WaitSpotPolicy.AheadAlong; NaN = not now).
+        /// </summary>
+        private bool AheadOnThisLink(float corridor, out EdgeClass cls, out float along)
+        {
+            cls = edgeClass; along = float.NaN;
+            PortalAdmission.OtherHolders(Line, Id, AheadIds, AheadExit, AheadPending);
+            if (AheadIds.Count == 0) return false;
+            AheadAlongs.Clear();
+            for (int i = 0; i < AheadIds.Count; i++)
+            {
+                float a = float.NaN;
+                if (!AheadExit[i] && AgentHost.CrossingLane(AheadIds[i], out Vector3 s, out Vector3 e, out EdgeClass c, out Vector3 body))
+                {
+                    if (Planar(s, staging) >= 0.05f || Planar(e, settle) >= 0.05f) return false;   // another link of a shared line
+                    if (!WaitSpotPolicy.HolderOnlyForward(c)) cls = c;
+                    a = WaitSpotPolicy.Along(K(body), K(s), K(e));
+                }
+                AheadAlongs.Add(a);
+            }
+            along = WaitSpotPolicy.AheadAlong(AheadExit, AheadPending, AheadAlongs, corridor);
+            return true;
         }
 
         /// <summary>Walk to this bot's wait spot (forward only - never back and forth) and stop there.</summary>

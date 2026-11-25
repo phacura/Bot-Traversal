@@ -456,7 +456,8 @@ Check(zeroWriters == 1 && zeroFile == "MotionDriver.cs", "exactly one zero-input
     string tick = Body(targets, "internal static void Tick(float now)");
     Check(tick.IndexOf("PendingEnds") >= 0 && tick.IndexOf("PendingEnds") < tick.IndexOf("foreach (var kv in Runs)"),
         "ended runs are finished at the start of the next tick, never inside the run loop");
-    Check(targets.Contains("Runs.Clear(); PendingEnds.Clear(); issuingId = null;"), "a raid reset forgets ended runs");
+    // RC198 migration: the deferred targets are forgotten in the same reset (was: "Runs.Clear(); PendingEnds.Clear(); issuingId = null;")
+    Check(targets.Contains("Runs.Clear(); PendingEnds.Clear(); Deferred.Clear(); TargetsDeferred = 0; DeferredSent = 0; issuingId = null;"), "a raid reset forgets ended runs");
 
     // one agent ends alone
     string endFor = Body(host, "internal static void EndFor(BotOwner bot, string reason)");

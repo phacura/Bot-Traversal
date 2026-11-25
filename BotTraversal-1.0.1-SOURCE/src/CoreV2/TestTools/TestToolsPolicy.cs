@@ -64,6 +64,17 @@ namespace BotTraversal.CoreV2.TestTools
         // Raid 20261113-095714: bots spawned within 0.1 m of each other, four were sent to one point and the stuck
         // teleport moved several to the same spot; overlapping bodies make BotMover re-link every frame and freeze.
         internal const float SpawnClearanceMetres = 0.9f, TeleportClearanceMetres = 0.8f;
+
+        /// <summary>
+        /// RC198 (raid 20261125-225756, Climb #3, 679.2 s): a new target sent while a test bot's agent held its body (on the
+        /// Climb's top, off the NavMesh) - EFT's GoToPoint moved the body 74 m away and the Climb ended as a failed landing,
+        /// counted as an attempt failure. A target for a bot whose agent is on the link (Align / Execute / Exit) waits until it is off it, at most
+        /// <see cref="DeferTargetMaxSeconds"/> (then it is sent anyway).
+        /// </summary>
+        internal const float DeferTargetMaxSeconds = 15f;
+
+        internal static bool DeferTarget(bool agentOnLink, float waitedSeconds)
+            => agentOnLink && !(waitedSeconds >= DeferTargetMaxSeconds);
         internal const float SpreadRingMetres = 1.2f, SpreadMinSpacingMetres = 1.0f;
         internal const int CandidateCount = 25;
 

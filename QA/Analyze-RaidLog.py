@@ -338,6 +338,7 @@ def analyze(parts, source):
     rc195_section(events, w, out)  # RC195: a temporary Drop walks the player's run-in, crouches where the player did; level Drops refused
     rc196_section(events, w, out)  # RC196: lane back from the walked point; one failure counts once; a stall walked again from the start; followers teleported across
     rc197_section(events, w, out)  # RC197: the first in line moves up behind a Walk / Drop holder; grant -> crossing start by class
+    rc198_section(events, w, out)  # RC198: move-ups sent back out of a lead-in; test-tool targets held while on a link; failures after a test-tool move
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2925,6 +2926,53 @@ LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalk
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
 
 
+def rc198_section(events, w, out):
+    """RC198 (Interchange raids 20261125-225250 with PIT, 20261125-225756 test bots without PIT): (1) RC197's move-up looked at
+    the first teammate crossing only; a teammate granted and still walking in had its lead-in taken and the waiter was sent
+    back out (v2.agent.waitSpot ownLeadIn within 3 s of the same bot's v2.agent.moveUp) - the move-up now waits for every
+    holder and takes a short corridor's end; (2) an F12 target sent while a test bot's agent was on a Climb moved the body
+    74 m (EFT's GoToPoint off the NavMesh) and the Climb ended as an attempt failure - such a target now waits (test.target
+    deferred). Lists both for any build, and failures that follow a teleport of the same bot within 2 s."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    def who(e):
+        b = e.get('bot')
+        return b.get('profileId') if isinstance(b, dict) else b
+    last_up, bounced = {}, []
+    tele, after_tele = {}, []
+    deferred = 0
+    for e in events:
+        et, b, t, p = e.get('eventType'), who(e), e.get('raidTime') or 0, e.get('payload') or {}
+        if et == 'v2.agent.moveUp' and not p.get('refused'):
+            last_up[b] = (t, p.get('edgeId'))
+        elif et == 'v2.agent.waitSpot' and p.get('ownLeadIn') and b in last_up and t - last_up[b][0] <= 3.0 and last_up[b][1] == p.get('edgeId'):
+            bounced.append((t, p.get('edgeId')))
+            last_up.pop(b, None)
+        elif et == 'v2.teleport':
+            tele[b] = t
+        elif et == 'v2.agent.failure' and b in tele and 0 <= t - tele[b] <= 2.0:
+            after_tele.append((t, p.get('edgeId'), p.get('kind'), p.get('reason')))
+        elif et == 'test.target' and p.get('deferred'):
+            deferred += 1
+    summ = None
+    for e in events:
+        if e.get('eventType') == 'v2.agent.summary':
+            summ = (e.get('payload') or {}).get('rc198') or summ
+    if rc < 198 and not (bounced or after_tele):
+        return
+    w('')
+    w('## RC198 Move-ups out of a lead-in, test-tool targets on a link')
+    w('- Move-ups sent back out of the lead-in of a teammate still walking in: %d%s (target 0)' % (
+        len(bounced), (' (' + ', '.join('%.1f s #%s' % x for x in bounced[:8]) + ')') if bounced else ''))
+    w('- Failures within 2 s of a teleport of the same bot: %d%s' % (
+        len(after_tele), (' (' + ', '.join('%.1f s #%s %s %s' % x for x in after_tele[:8]) + ')') if after_tele else ''))
+    if rc >= 198:
+        w('- Test-tool targets held while the agent was on a link: %d (summary %s)' % (deferred, summ or '-'))
+    out['rc198'] = {'moveUpBounces': len(bounced), 'failuresAfterTeleport': len(after_tele), 'targetsDeferred': deferred}
+    w('')
+
+
 def rc197_section(events, w, out):
     """RC197 (raid 20261125-220446): the line's overhead is the walk from the wait spot into the link after the grant (median
     0.5 s a hand-over, about 29 s in the raid); the first in line of a Walk / Drop now moves up to just behind the staging
@@ -3016,7 +3064,8 @@ def rc196_section(events, w, out):
     if rc >= 196:
         w('- Lanes back from the walked point (past a retired step): %d%s' % (len(walked), (' (laneFrom/cursor ' + ', '.join(
             '%s/%s' % (p.get('laneFrom'), p.get('cursor')) for p in walked[:8]) + ')') if walked else ''))
-        w('- Trail failures: %d, the same failure again (not counted) %d, steps given up %d' % (len(results), len(repeats), len(gaveUp)))
+        failed = [p for p in results if p.get('outcome') != 'crossed']   # RC198: v2.trail.result carries the crossings too
+        w('- Trail results: %d (failed %d), the same failure again (not counted) %d, steps given up %d' % (len(results), len(failed), len(repeats), len(gaveUp)))
         w('- Restarts from the staging point: %d (arbiter decisions %d; next result %s)' % (
             len(restarts), len(restartDecisions), ', '.join('%s %d' % kv for kv in sorted(outcomes.items())) or '-'))
         for t, b, p in restarts[:8]:

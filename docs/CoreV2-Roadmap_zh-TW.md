@@ -1032,6 +1032,24 @@
 | 進度 | 下一步：RC198 驗收（另一張地圖，PIT 與沒有 PIT 各一局），依結果修正。 |
 
 
+## RC198：前進要等前面每一隻都過去、短的 link 到出口就算、測試 Bot 在 link 上時目標先等
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上兩局 Interchange 的 log 與資料檔（RC197）：raid 20261125-225250（4 隻 PIT 隊友，2.4 分鐘）與 raid 20261125-225756（沒有 PIT 隊友，F12 生成 8 隻測試 Bot，5.0 分鐘）。要求完整分析後繼續做 RC198。 |
+| 分析（PIT 局） | 跨越 36 次全部成功（Drop 12、Climb 12、Walk 12）；自動傳送 0、卡住 0、外洩 0；交接間隔 p90 2.91 s（目標 3 s，比 bigmap 的 0.52 s 高很多）；排除排隊後的不動比例最差 2.1 %。驗收矩陣全部達標，但這局不到 3 分鐘，不算進 RC176 的切換條件。 |
+| 原因 1（WalkThrough #1000001，224–232 s） | RC197 的前進只看第一隻正在跨越的隊友（`CrossingHolder`）。Knight 已經過起點 1.51 m，Leon 剛被放行、還在 1.85 m 外往起點走；Ghost 看到 Knight 就前進到起點前 0.5 m，正好擋在 Leon 的進場路線上，被「不能待在自己 link 的進場路線」規則送回原來的等待點；下一次放行時 Ghost 比 Chris 遠，把順序讓給 Chris，又前進、又被送回。整局 4 次（`waitsOutOfOwnLeadIn` 4），Ghost 分別等了 6.1 s 和 3.8 s。 |
+| 原因 2（蹲姿 WalkThrough #1000004，1.42 m） | 走道比 1.2 m 長一點而已：持有者過了 1.2 m 之後幾乎馬上進入出口區，而 RC197 只看「跨越中」的持有者，所以從來沒有前進；排第一的隊友從 2.2～3.1 m 外蹲著走進來，每次約 2 s，Ghost 等了 11 s。 |
+| 原因 3（沒有 PIT 的局，Climb #3，679.2 s） | F12 重新下目標時，有一隻測試 Bot 正站在貨車頂上（Climb 的落地，NavMesh 外）。EFT 的 GoToPoint 把身體移到 74 m 外，Climb 判成落地失敗、算進嘗試失敗率（2.13 %，目標 2 %）。這是測試工具造成的，不是跨越本身。 |
+| 修正 RC198 | (1) `WaitSpotPolicy.AheadAlong`：前進看這條線上每一隻持有跨越的隊友（`PortalAdmission.OtherHolders`），取最少的進度；被放行還沒開始（pending）或位置不在這條 link 上，就不前進；已經過了 settle 的（出口區）算在走道盡頭。共用一條線的另一條 link 的持有者也擋住前進。(2) `WaitSpotPolicy.MoveUpHolderAlong`：持有者要到的進度是 1.2 m，走道比較短時是走道的盡頭（不低於 0.3 m）。(3) `TestToolsPolicy.DeferTarget`：測試 Bot 的代理在 link 上（`AgentHost.OnLink`：Align、Execute、Exit）時，新的目標先保留，等它離開 link 再送出，最多 15 秒。都是通用規則，不看地圖、位置、物件或 Bot。 |
+| 記錄 | `test.target` 加 `deferred`（agentOnLink）；`v2.agent.summary` 加 `rc198`（targetsDeferred、deferredSent）；`v2.agent.moveUp` 的 holderAlong 改為所有持有者裡最少的進度。 |
+| 分析器 | RC198 一節（任何版本）：前進之後 3 秒內被送出進場路線的次數（目標 0）、同一隻 Bot 傳送後 2 秒內的失敗、保留的測試目標。RC196 一節的「Trail failures」改為「Trail results（failed n）」：`v2.trail.result` 也包含成功。 |
+| 驗證 | QA 第 109 節（持有者進度的門檻：1.2 m 或較短走道的盡頭；#1000001：一隻 pending 就不前進、只剩 Knight 時前進；#1000004：出口區的持有者算在 1.42 m 的盡頭；空的或不一致的清單不前進；`OtherHolders` 的 pending／crossing／exit；測試目標在 link 上保留、15 秒上限；接線、計數、分析器、沒有名稱）。 |
+| 其他觀察（不改） | 沒有 PIT 的局裡測試 Bot 卡住 20 次（測試工具自己的解卡，2 次傳送）：兩隻 Bot 從幾乎同一點出發、身體互相卡住，是測試工具的 Native 移動，不是 link。Interchange 的新示範 6 次都是貨箱頂上（入口或出口不在 NavMesh），按規則不發佈為 link，隊友照足跡走過去。沒有一般 Bot（只有測試 Bot，殭屍模式下地圖上沒有其他 AI）。 |
+| 釋出評估 | 驗收矩陣：bigmap（RC196）與 Interchange 的 PIT 局全部達標；沒有 PIT 的局只差測試工具造成的那一次失敗（修正後不會再發生）。還沒涵蓋：Sandbox、1 隻隊友、PassThrough 開、殭屍模式關、戰鬥、一般 Bot 與各來源（ORBIT、QB、LB、BlackDiv 等）；RC176 的切換條件要連續 3 局、每局 3 分鐘以上、2 張地圖。 |
+| 進度 | 下一步：RC199 驗收（Interchange 或 Sandbox 3 分鐘以上的 PIT 局；殭屍模式關、有一般 Bot 的一局）。 |
+
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

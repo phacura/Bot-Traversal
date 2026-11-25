@@ -171,6 +171,12 @@ namespace BotTraversal.CoreV2.TestTools
         private static string issuingId;
         private static readonly List<KeyValuePair<string, string>> PendingEnds = new List<KeyValuePair<string, string>>();
 
+        // RC198: targets waiting for the agent to leave the link (TestToolsPolicy.DeferTarget)
+        private sealed class DeferredTarget { internal BotOwner Bot; internal Vector3 Target; internal TestTargetMode Mode; internal bool Force; internal float At; }
+        private static readonly Dictionary<string, DeferredTarget> Deferred = new Dictionary<string, DeferredTarget>();
+        private static readonly List<string> DeferredDue = new List<string>(4);
+        internal static int TargetsDeferred, DeferredSent;
+
         /// <summary>
         /// RC168e: a test bot sees the links only for its own F12 target run (while the run is issued, and until it
         /// arrives, times out, is replaced or ends). Outside a run it sees none, so a leak can only belong to a run.
@@ -241,7 +247,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static int Active => Runs.Count;
 
-        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; FollowMoverStops = 0; OrbitReissues = 0; }
+        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); Deferred.Clear(); TargetsDeferred = 0; DeferredSent = 0; issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; FollowMoverStops = 0; OrbitReissues = 0; }
 
         internal static void Cancel(string profileId, string reason)
         {
@@ -259,6 +265,16 @@ namespace BotTraversal.CoreV2.TestTools
             if (mode == TestTargetMode.FollowPlayer) return StartFollow(bot, now);   // RC172a: the target is the player, not the point
             if (NavMesh.SamplePosition(target, out NavMeshHit hit, 2.5f, NavMesh.AllAreas)) target = hit.position;
             else return "targetNotOnNavMesh";
+            // RC198: never while the agent is on the link (its body may be off the NavMesh): the target waits for it
+            if (TestToolsPolicy.DeferTarget(global::BotTraversal.CoreV2.Agent.AgentHost.OnLink(bot), 0f))
+            {
+                bool again = Deferred.ContainsKey(bot.ProfileId);
+                Deferred[bot.ProfileId] = new DeferredTarget { Bot = bot, Target = target, Mode = mode, Force = force, At = again ? Deferred[bot.ProfileId].At : now };
+                if (!again) TargetsDeferred++;
+                V2Log.Event("test.target", bot, new { mode = mode.ToString(), ok = true, deferred = "agentOnLink", from = V(bot.Position), to = V(target), force });
+                return null;
+            }
+            Deferred.Remove(bot.ProfileId);
             // RC175c: a BT run takes the bot from ORBIT now (a bot spawned with "04 ORBIT Takeover" too)
             bool orbitLetGo = mode != TestTargetMode.Orbit && global::BotTraversal.CoreV2.Host.OrbitControlGuard.ExcludeNow(bot);
             string status = Issue(bot, target, mode, out string pathStatus, out int areas, force);
@@ -350,6 +366,23 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static void Tick(float now)
         {
+            if (Deferred.Count > 0)   // RC198: targets sent once the agent is off the link
+            {
+                DeferredDue.Clear();
+                foreach (var kv in Deferred)
+                {
+                    DeferredTarget d = kv.Value;
+                    if (d.Bot == null || d.Bot.IsDead || !TestToolsPolicy.DeferTarget(global::BotTraversal.CoreV2.Agent.AgentHost.OnLink(d.Bot), now - d.At)) DeferredDue.Add(kv.Key);
+                }
+                foreach (string id in DeferredDue)
+                {
+                    DeferredTarget d = Deferred[id];
+                    Deferred.Remove(id);
+                    if (d.Bot == null || d.Bot.IsDead) continue;
+                    DeferredSent++;
+                    SetTarget(d.Bot, d.Target, d.Mode, now, d.Force);
+                }
+            }
             if (PendingEnds.Count > 0) // RC168e: runs ended by a leak of their own bot
             {
                 foreach (var kv in PendingEnds)

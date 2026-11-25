@@ -296,6 +296,11 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool HoldsBody(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody;
 
+        /// <summary>RC198: this bot's agent is on the link itself (Align, Execute or Exit): its body may be off the NavMesh.</summary>
+        internal static bool OnLink(BotOwner bot)
+            => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody &&
+               (a.State == AgentState.Align || a.State == AgentState.Execute || a.State == AgentState.Exit);
+
         /// <summary>RC173c: the agent holds a general bot's body (the look guard refuses other look writers for it).</summary>
         internal static bool HoldsGeneralBody(BotOwner bot)
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.HoldsBody && a.General;
@@ -770,6 +775,7 @@ namespace BotTraversal.CoreV2.Agent
                     moveUps = MoveUps, moveUpsRefused = MoveUpsRefused, moveUpSpots = WaitSpotPlanner.MoveUpsPlanned, moveUpSpotsRefused = WaitSpotPlanner.MoveUpsRefused,
                     startGapP90 = Math.Round(PortalAdmission.StartGapP90(), 2), startGapSamples = PortalAdmission.StartGapSeconds.Count   // link free -> the waiting bot's start
                 },   // RC197
+                rc198 = new { targetsDeferred = TestBotTargets.TargetsDeferred, deferredSent = TestBotTargets.DeferredSent },   // RC198: test-tool targets held while the agent was on the link
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
                                dropAheadStarts = DropAheadStarts, standInRoutesKept = StandInRoutesKept, standInHoldsSkipped = StandInHoldsSkipped },   // RC173s

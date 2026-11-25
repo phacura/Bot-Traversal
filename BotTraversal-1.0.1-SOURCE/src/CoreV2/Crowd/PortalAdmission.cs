@@ -508,6 +508,18 @@ namespace BotTraversal.CoreV2.Crowd
         internal static float SinceHeld(int edgeId, float now) => HeldAt.TryGetValue(edgeId, out float at) ? now - at : float.NaN;
 
         /// <summary>RC173: a bot of this line other than <paramref name="exceptBotId"/> that holds the crossing (null: none).</summary>
+        /// <summary>RC198: every other holder of the crossing (Crossing or Exit zone) with whether it is past its settle point and granted not begun.</summary>
+        internal static void OtherHolders(int edgeId, string exceptBotId, List<string> ids, List<bool> exit, List<bool> pending)
+        {
+            ids.Clear(); exit.Clear(); pending.Clear();
+            if (!Lines.TryGetValue(edgeId, out var line)) return;
+            foreach (Holder h in line)
+            {
+                if (h.BotId == exceptBotId || (h.Zone != PortalZone.Crossing && h.Zone != PortalZone.Exit)) continue;
+                ids.Add(h.BotId); exit.Add(h.Zone == PortalZone.Exit); pending.Add(h.Pending);
+            }
+        }
+
         internal static string CrossingHolder(int edgeId, string exceptBotId)
         {
             if (!Lines.TryGetValue(edgeId, out var line)) return null;
@@ -644,10 +656,47 @@ namespace BotTraversal.CoreV2.Crowd
         /// link's own run-in.
         /// </summary>
         internal static bool MoveUp(int queueIndex, bool sameLink, EdgeClass holderClass, float holderAlong, float waiterAlong, float waiterDistance)
+            => MoveUp(queueIndex, sameLink, holderClass, holderAlong, float.NaN, waiterAlong, waiterDistance);
+
+        /// <summary>
+        /// RC198 (raid 20261125-225250, crouched WalkThrough 1.42 m): on a link shorter than the blocked length the holder is
+        /// past MoveUpHolderAlongMetres only for an instant before it reaches its exit, so the far end of the corridor is
+        /// enough (<see cref="MoveUpHolderAlong"/>). <paramref name="holderAlong"/> is the least progress of every teammate
+        /// holding the crossing (<see cref="AheadAlong"/>), not only the first one crossing.
+        /// </summary>
+        internal static bool MoveUp(int queueIndex, bool sameLink, EdgeClass holderClass, float holderAlong, float corridorMetres, float waiterAlong, float waiterDistance)
             => queueIndex == 0 && sameLink && HolderOnlyForward(holderClass) &&
-               !float.IsNaN(holderAlong) && !float.IsInfinity(holderAlong) && holderAlong >= MoveUpHolderAlongMetres &&
+               !float.IsNaN(holderAlong) && !float.IsInfinity(holderAlong) && holderAlong >= MoveUpHolderAlong(corridorMetres) &&
                !float.IsNaN(waiterDistance) && !float.IsInfinity(waiterDistance) && waiterDistance > MoveUpBackMetres + MoveUpGainMetres &&
                !float.IsNaN(waiterAlong) && waiterAlong <= RunInPastStagingMetres;
+
+        /// <summary>RC198: the holder's progress for the move-up - the blocked length, or the corridor's end when it is shorter (never under the run-in allowance).</summary>
+        internal static float MoveUpHolderAlong(float corridorMetres)
+            => float.IsNaN(corridorMetres) || float.IsInfinity(corridorMetres) || corridorMetres <= 0f
+                ? MoveUpHolderAlongMetres
+                : Math.Max(RunInPastStagingMetres, Math.Min(MoveUpHolderAlongMetres, corridorMetres));
+
+        /// <summary>
+        /// RC198 (raid 20261125-225250, WalkThrough #1000001, 224 - 232 s): RC197 looked at the first teammate crossing only.
+        /// Leon was granted 1.85 m before the staging point and still walked in while Knight, ahead, was 1.51 m along; Ghost
+        /// moved up into Leon's lead-in, was sent back out of it, came to the grant farther than Chris and gave its turn up -
+        /// four times in the raid. The least progress of every teammate holding the crossing: a holder past its settle point
+        /// (exit) is at the corridor's end; one granted and not begun (pending) or with no known place on this link gives NaN
+        /// (no move-up). NaN when nobody holds the crossing.
+        /// </summary>
+        internal static float AheadAlong(IList<bool> exit, IList<bool> pending, IList<float> along, float corridorMetres)
+        {
+            if (exit == null || pending == null || along == null || exit.Count == 0 || exit.Count != pending.Count || exit.Count != along.Count) return float.NaN;
+            float least = float.PositiveInfinity;
+            for (int i = 0; i < exit.Count; i++)
+            {
+                if (exit[i]) continue;
+                if (pending[i] || float.IsNaN(along[i]) || float.IsInfinity(along[i])) return float.NaN;
+                least = Math.Min(least, along[i]);
+            }
+            if (float.IsPositiveInfinity(least)) return float.IsNaN(corridorMetres) || float.IsInfinity(corridorMetres) ? MoveUpHolderAlongMetres : Math.Max(0f, corridorMetres);
+            return least;
+        }
 
         /// <summary>RC197: the move-up spot, <see cref="MoveUpBackMetres"/> before the staging point on the link's axis (the staging point for a degenerate link).</summary>
         internal static V3 MoveUpSpot(V3 staging, V3 settle)
