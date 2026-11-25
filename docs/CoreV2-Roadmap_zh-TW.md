@@ -93,6 +93,7 @@
 | RC187 | 已實作（2026-11-24；raid 20261124-181020 bigmap，RC186，4 隻 PIT 隊友：小門兩個方向與木板都正常，Follow KPI 1.9～2.9%，parity legacy only 從 41 降到 19；使用者回報橋旁的 WalkThrough + DropDown 變成不執行）：又一個 RC185 擷取的退步。從橋上踩到旁邊低 0.549 m 的平台不夠算 DropDown，再跳下 3.02～3.2 m 超過 3.0 m 被拒，隊友沒有欠著的步驟而繞 60 m。修正：落地低 0.08～0.55 m、兩端跟 Core v2 匯入的某條 DropDown 一樣時記成那條 link 的跨越（`KnownDrop`，舊學習器 V417 的規則），跳下的上限改成 3.5 m（舊學習器把更高的合併進 walk）。觀察期再重新計，最快 RC190 移除舊核心。QA 第 98 節。 | 實機：從橋上踩到旁邊的平台、走到底跳下，隊友跟著跳下去（`v2.capture.episode` 有 `known` 的 DropDown 與 3 m 以上的 DropDown，沒有 `v2.trail.onMeshDetour`） | Opus 5.5／high |
 | RC188 | 已實作（2026-11-24；raid 20261124-211634 bigmap，RC187：小門 WT、雙木板 WT、橋旁 WT + DropDown 都正常；使用者回報水管的 Climb + DropDown 隊友有時往後跳下，並希望玩家示範成功的都盡量學）：示範不再用大小的窗，只拒絕失敗、不需要、沒有移動的；距離與高度用在空中的時間判斷（`CapturePolicy.AirReach`）；0.15～0.55 m 的小落差與不到 0.85 m 的 WalkThrough 在一般 NavMesh 走不到時也學；Core v2 自己的示範在發佈與足跡用同樣的範圍；同方向的代替不能是腿 chain、入口不能在示範後面（`TrailEdges.StandIn`）。觀察期第一個 RC | Opus 5.5／high |
 | RC189 | 已實作（2026-11-24；raid 20261124-222449 bigmap，RC188，4 隻 PIT 隊友：使用者沒有看到問題；Core v2 跨越 98 次全部成功、卡住 0、自動傳送 0；大小的窗 0、腿 chain 的代替 0；legacy only 12 筆都不是隊友漏掉的地方）：短的示範（小落差、短 WalkThrough）是已發佈的 WalkThrough 時記成那條的跨越，不再多建候選（小門，`CapturePolicy.KnownShortCrossing`）；parity 的 legacy only 每一筆判定原因（`notNeeded`／`duplicate`／`nearOwn`／`gap`，`CapturePolicy.LegacyOnlyVerdict`），gap 0 是 RC190 移除舊核心的關卡。觀察期第二個 RC | Opus 5.5／high |
+| RC190 | 已實作（2026-11-25；raid 20261125-103438 bigmap，RC189，4 隻 PIT 隊友：使用者回報崎嶇 WalkThrough 第一次回頭轉圈；Core v2 跨越 131 次（失敗 0、partial 1）、卡住 0、自動傳送 0；gap 0）：RC189 的 knownShort 把坡中間 0.31 m 的小落差記成 3.3 m 的 #159 反向跨越（舊學習器「走過出口」的半徑 1.55／1.85 m），隊友被送過頭、下一段又往回 1.85 m，Chris 轉 438°、Ghost 381°；短的示範兩端都要在 link 兩端 0.85 m 內才算它的跨越（`CapturePolicy.KnownShortEndRadius`，同 RC187 已知 DropDown）；分析器 RC190 一節計算往回的起點。擷取退步，舊核心移除順延到 RC191 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -914,6 +915,18 @@
 | 修正 2 | `LeaderCapture.NoteLegacyOnly`：每一筆 legacy only 用 ExperienceKey 找 Core v2 的同一條 link，看是否發佈或為什麼沒有，再看 Core v2 是否在 5 s、2.5 m 內記了自己的示範。`CapturePolicy.LegacyOnlyVerdict`：`notNeeded`、`duplicate`、`nearOwn`、`gap`。事件與局末總結帶判定與 `legacyGaps`。分析器新增 RC189 一節。 |
 | 驗證 | QA 第 100 節：小門的落地是 #162、#171 的跨越（RC186 的規則不算），反方向、超過出口 2 m、高 1.1 m、沒有長度的 link 都不算，長通道裡 0.8 m 的一段不算；這一局 legacy only 的判定與 `NearOwn`；記錄器、parity 的程式碼；分析器、文件、沒有地圖名稱。舊 pin 以「RC189 migration」改寫：版本（Program.cs 與 Test-Ingress 2 處）。 |
 | 進度 | RC188、RC189 都沒有需要切回舊核心的回報。RC189 的實測也沒有、而且分析器 RC189 一節的 gap 是 0，RC190 就開始移除舊核心。 |
+
+## RC190：短的示範兩端都要是 link 的兩端；崎嶇 WalkThrough 不再回頭轉圈
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上 raid 20261125-103438 的 log 與資料檔：崎嶇 WalkThrough 那邊第一次有回頭轉圈；要求完整分析修復後繼續做 RC190。 |
+| 實測 | raid 20261125-103438 bigmap，7.9 分鐘，RC189，PIT 帶 4 隻隊友，Fika 主機：Core v2 跨越 131 次（130 成功、1 partial、失敗 0），卡住 0，自動傳送 0；5 次沒有開始或逾時的失敗（崎嶇 1、Climb 排隊 3、DropDown 1）裁決器 2 秒內處理完。轉 300° 以上 2 次，都在崎嶇：Chris 438°（#1000021）、Ghost 381°（#1000020）。RC189：knownShort 4、legacy only 20 筆、gap 0。 |
+| 問題 | 玩家沿坡的西側往下衝，一個小跳切出 0.31 m 的小落差（坡頂下 1.5 m 到坡底前 1.3 m）。RC189 用舊學習器「走過出口」的半徑（1.55／1.85 m），把它當成東側 #159（3.3 m）的反向跨越，記在 #159 的兩端：隊友被送往東 1.1 m、比玩家更前面，下一段示範又往回 1.85 m。 |
+| 修正 | `CapturePolicy.KnownShortCrossing`：兩端各在 link 兩端 0.85 m 內（`KnownShortEndRadius`，同 RC187 的 `KnownDropPlanar`、舊學習器 V417）才算那條 link 的跨越；長 link 中間的一段照 RC188 是自己的示範。小門照舊（兩端 0.5 m 內）。 |
+| 分析器 | RC190 一節：同一串示範下一段的起點比上一段終點往回超過 0.5 m 的次數（目標 0；這局 1、RC188 那局 0）；同一個跨越連續記兩次另外列出。 |
+| 驗證 | QA 第 101 節：崎嶇的那段小落差不是 #159／#222 的跨越；不管要求的半徑多大都只到 0.85 m；小門兩個方向照舊；程式碼、分析器、文件、沒有地圖名稱。舊 pin 以「RC190 migration」改寫：版本（Program.cs 與 Test-Ingress 2 處）。 |
+| 進度 | 擷取的退步，照 LegacyRetirement 3.25 先修再觀察一個 RC：舊核心移除最快 RC191（RC190 實測沒有回報、gap 0、往回的起點 0）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

@@ -304,6 +304,7 @@ def analyze(parts, source):
     rc187_section(events, w, out)  # RC187: known drop links, drops of 3 - 3.5 m
     rc188_section(events, w, out)  # RC188: what the player finished is learned; same-way stand-ins
     rc189_section(events, w, out)  # RC189: short known crossings; legacy-only verdicts (the gate for removing the legacy core)
+    rc190_section(events, w, out)  # RC190: chain steps that start behind the step before (a follower sent back)
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2883,6 +2884,50 @@ def rc188_group(r):
     if r in RC188_NOTHING:
         return 'nothingMoved'
     return 'sizeWindow' if r == 'implausible' else 'other'
+
+
+def rc190_section(events, w, out):
+    """RC190 (raid 20261125-103438): a short demonstration in the middle of the rugged slope was registered at a longer
+    published WalkThrough's ends (RC189 knownShort, by the radii of a walk past the exit); the player's next step began
+    1.85 m back up the slope and the followers turned 381 - 438 degrees. Any step registered past where the player was shows
+    here: the next step of the same chain starts behind the step's end, along the step's own way (target 0). The same
+    crossing registered twice (both ends within 1 m: an own walk and the known link right after it) is left out - the
+    followers skip the second one where they landed (v2.trail.landedAhead)."""
+    eps = [(e.get('raidTime'), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.capture.episode']
+    if not eps:
+        return
+    by_chain = {}
+    for t, p in eps:
+        if p.get('chain') is None or not p.get('start') or not p.get('end'):
+            continue
+        by_chain.setdefault(p.get('chain'), []).append((t, p))
+    back = []
+    dup = 0
+    for chain, steps in by_chain.items():
+        steps.sort(key=lambda x: (x[1].get('startSeq') or 0, x[0]))
+        for (t0, a), (t1, b) in zip(steps, steps[1:]):
+            sx, sz, ex, ez = a['start'][0], a['start'][2], a['end'][0], a['end'][2]
+            span = ((ex - sx) ** 2 + (ez - sz) ** 2) ** 0.5
+            if span < 0.35:
+                continue
+            ux, uz = (ex - sx) / span, (ez - sz) / span
+            behind = -((b['start'][0] - ex) * ux + (b['start'][2] - ez) * uz)
+            same = (((a['start'][0] - b['start'][0]) ** 2 + (a['start'][2] - b['start'][2]) ** 2) ** 0.5 <= 1.0 and
+                    ((a['end'][0] - b['end'][0]) ** 2 + (a['end'][2] - b['end'][2]) ** 2) ** 0.5 <= 1.0)
+            if same:
+                dup += 1
+            elif behind > 0.5:
+                back.append((t1, a, b, behind))
+    w('')
+    w('## RC190 Chain steps that start behind the step before')
+    w('- Steps whose next step (same chain) starts over 0.5 m behind their end, along their way (target 0): %d' % len(back))
+    for t, a, b, behind in back[:8]:
+        w('  - %.1f s episode %s %s (%s%s) end %s -> episode %s %s start %s: %.2f m behind' % (
+            t or 0, a.get('episode'), a.get('kind'), a.get('rule') or 'own', ' #%s %s' % (a.get('known'), a.get('knownWay')) if a.get('known') else '',
+            a.get('end'), b.get('episode'), b.get('kind'), b.get('start'), behind))
+    w('- The same crossing registered twice in a row (left out above): %d' % dup)
+    out['rc190'] = {'backStarts': len(back), 'sameTwice': dup, 'knownShort': sum(1 for _, p in eps if p.get('rule') == 'knownShort')}
+    w('')
 
 
 def rc189_section(events, w, out):

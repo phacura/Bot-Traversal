@@ -291,16 +291,27 @@ namespace BotTraversal.CoreV2.Follow
         // the published WalkThrough links of the door (#162, #171) already are that crossing (the legacy learner registered
         // them, legacy #212 / #222). A short demonstration RC188 keeps (a drop of 0.15 - 0.55 m, a walk under 0.85 m) whose
         // ends are those of a published WalkThrough, the same way round, is a crossing of that link; nothing new is learned.
+        //
+        // RC190 (raid 20261125-103438): on the rugged slope the player ran down the west lane; a hop cut the run and the
+        // 0.31 m drop in the middle of the slope (start 1.5 m below the top, end 1.3 m short of the bottom) matched the east
+        // lane's published WalkThrough (#159, 3.3 m) the other way round, by the radii of a walk past the exit (1.55 / 1.85 m).
+        // Registered at that link's ends, it sent the followers 1.1 m east and on past where the player was; the player's
+        // next step began back up the slope - Chris turned 438 degrees, Ghost 381. A short demonstration is a link's crossing
+        // only when both its ends are the link's ends: within 0.85 m of each (the legacy rule for a known drop, V417, as RC187's
+        // KnownDropPlanar). A piece of a longer link is a demonstration of its own, as before RC189.
+        internal const float KnownShortEndRadius = KnownDropPlanar;
 
         /// <summary>
-        /// The demonstration start -> end is the link a -> b: the start within the entry radius and 0.85 m height of a, the end
-        /// within the exit radius and 0.85 m height of b, both within 1.25 m of the link's line and the end further along it
-        /// than the start (the link's way). Unlike <see cref="KnownCrossing"/> the end need not be past b: a short
-        /// demonstration ends where the player landed or stopped walking.
+        /// The demonstration start -> end is the link a -> b: the start within the entry radius (at most 0.85 m, RC190) and
+        /// 0.85 m height of a, the end within the exit radius (at most 0.85 m) and 0.85 m height of b, both within 1.25 m of the
+        /// link's line and the end further along it than the start (the link's way). Unlike <see cref="KnownCrossing"/> the
+        /// end need not be past b: a short demonstration ends where the player landed or stopped walking.
         /// </summary>
         internal static bool KnownShortCrossing(V3 a, V3 b, V3 start, V3 end, float entryRadius, float exitRadius, out float score)
         {
             score = float.MaxValue;
+            entryRadius = Math.Min(entryRadius, KnownShortEndRadius);   // RC190: the ends of a short demonstration are the link's
+            exitRadius = Math.Min(exitRadius, KnownShortEndRadius);
             float ax = b.X - a.X, az = b.Z - a.Z;
             float span = (float)Math.Sqrt(ax * ax + az * az);
             if (!(span >= KnownMinSpan)) return false;
