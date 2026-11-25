@@ -310,6 +310,7 @@ def analyze(parts, source):
     rc193_section(events, w, out)  # RC193: short steps the NavMesh does not join, crouched Drops and lanes, low-step rescues
     rc194_section(events, w, out)  # RC194: a chain head out of reach gives way to the owed step; lanes that failed before an owed step
     rc195_section(events, w, out)  # RC195: a temporary Drop walks the player's run-in, crouches where the player did; level Drops refused
+    rc196_section(events, w, out)  # RC196: lane back from the walked point; one failure counts once; a stall walked again from the start; followers teleported across
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2895,6 +2896,72 @@ def rc188_group(r):
 LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
                              r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc196_section(events, w, out):
+    """RC196 (raid 20261125-212139): (1) a chain step's lane back starts where the body walked to (the end of the step it
+    just crossed), not past a futile step retired after it (laneFrom < cursor); (2) a step taken again and given up without
+    an attempt within a second of its failure is the same failure (v2.trail.result repeat, not counted); (3) a Walk / Drop
+    that stalled before its far side is walked once more from its staging point (RestartFromStart, v2.agent.restart) before
+    the alternates and the last step; (4) the last step of a PIT follower's trail step teleports to its far end
+    (v2.agent.teleport end farEnd). Lists the teleports (any build) with the end they went to."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    def who(e):
+        b = e.get('bot')
+        return b.get('nickname') if isinstance(b, dict) else b
+    teleports = [(e.get('raidTime') or 0, who(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.teleport']
+    if rc < 196 and not teleports:
+        return
+    chains = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.chain']
+    walked = [p for p in chains if p.get('step') == 'laneBack' and isinstance(p.get('laneFrom'), int) and isinstance(p.get('cursor'), int)
+              and p.get('laneFrom') < p.get('cursor')]
+    results = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.result']
+    repeats = [p for p in results if p.get('repeat')]
+    gaveUp = [p for p in results if p.get('givesUp')]
+    restarts = [(e.get('raidTime') or 0, who(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.restart']
+    decisions = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.arbiter.decision']
+    restartDecisions = [p for p in decisions if p.get('step') == 'RestartFromStart']
+    # the outcome of each restart: the next result of the same bot on the same edge
+    outcomes = collections.Counter()
+    for t, b, p in restarts:
+        nxt = next((e for e in events if e.get('eventType') == 'v2.agent.result' and (e.get('raidTime') or 0) >= t and who(e) == b
+                    and (e.get('payload') or {}).get('edgeId') == p.get('edgeId')), None)
+        outcomes[((nxt or {}).get('payload') or {}).get('outcome') or 'none'] += 1
+    w('')
+    w('## RC196 Lane back from the walked point, one failure once, restart from the start, teleport across')
+    if rc >= 196:
+        w('- Lanes back from the walked point (past a retired step): %d%s' % (len(walked), (' (laneFrom/cursor ' + ', '.join(
+            '%s/%s' % (p.get('laneFrom'), p.get('cursor')) for p in walked[:8]) + ')') if walked else ''))
+        w('- Trail failures: %d, the same failure again (not counted) %d, steps given up %d' % (len(results), len(repeats), len(gaveUp)))
+        w('- Restarts from the staging point: %d (arbiter decisions %d; next result %s)' % (
+            len(restarts), len(restartDecisions), ', '.join('%s %d' % kv for kv in sorted(outcomes.items())) or '-'))
+        for t, b, p in restarts[:8]:
+            w('  - %.1f s %s #%s %s (%s, %s): along %s of %s m, %s m to staging%s' % (
+                t, b, p.get('edgeId'), p.get('kind'), p.get('cause'), p.get('side'), p.get('along'), p.get('corridor'), p.get('toStaging'),
+                ', trail step' if p.get('trail') else ''))
+    ends = collections.Counter((p.get('end') or 'unknown') for t, b, p in teleports)
+    w('- Last-step teleports: %d (%s)' % (len(teleports), ', '.join('%s %d' % kv for kv in sorted(ends.items())) or '-'))
+    for t, b, p in teleports[:8]:
+        w('  - %.1f s %s #%s moved %s to %s (%s)' % (t, b, p.get('edgeId'), p.get('moved'), p.get('to'), p.get('end') or '-'))
+    summ = None
+    for e in events:
+        if e.get('eventType') == 'v2.agent.summary':
+            summ = (e.get('payload') or {}).get('rc196') or summ
+    tsum = None
+    for e in events:
+        if e.get('eventType') == 'v2.trail.summary':
+            pl = e.get('payload') or {}
+            if 'lanesFromWalked' in pl:
+                tsum = pl
+    if summ or tsum:
+        w('- Counters: restarts %s, trail teleports across %s, lanes from walked %s, repeat failures %s' % (
+            (summ or {}).get('restarts', '-'), (summ or {}).get('trailTeleportsAcross', '-'),
+            (tsum or {}).get('lanesFromWalked', '-'), (tsum or {}).get('repeatFailures', '-')))
+    out['rc196'] = {'lanesFromWalked': len(walked), 'repeatFailures': len(repeats), 'givenUp': len(gaveUp), 'restarts': len(restarts),
+                    'restartOutcomes': dict(outcomes), 'teleports': len(teleports), 'teleportEnds': dict(ends)}
+    w('')
 
 
 def rc195_section(events, w, out):

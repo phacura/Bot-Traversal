@@ -26,7 +26,9 @@ namespace BotTraversal.CoreV2.Arbitration
         // Attempted
         TreatAsPartial, UnstickToNearestEnd, RetryTransient, AlternateTemplate, ZeroShotRescue, ReturnAndRouteAround,
         // last step
-        Teleport, ReleaseUnreachable
+        Teleport, ReleaseUnreachable,
+        // RC196: Attempted - a stall before the far side, walked again from the staging point (after RetryTransient)
+        RestartFromStart
     }
 
     internal struct FailureReport
@@ -77,6 +79,8 @@ namespace BotTraversal.CoreV2.Arbitration
             public bool BodyInLane;                 // RC172b3: a Walk body inside its lane past the entry (InLane)
             public bool RunUpFailed;                // RC173n: a Jump that could not run up (RunUpPolicy.RunUpFailure)
             public bool RescueFirst;                // RC174a: F12 test tools 18 - a test bot's test-forced failure (RescueProbePolicy.RescueFirst)
+            public bool StalledBeforeFar;           // RC196: StalledBeforeFar (a Walk / Drop stall that never reached the far side)
+            public bool AlreadyRestarted;           // RC196: RestartFromStart ran in this failure episode
         }
 
         internal struct Decision
@@ -89,7 +93,8 @@ namespace BotTraversal.CoreV2.Arbitration
         }
 
         private static readonly RecoveryStep[] NoAttemptOrder = { RecoveryStep.Restage, RecoveryStep.RetrySame, RecoveryStep.RouteAround, RecoveryStep.RescueSearch };
-        private static readonly RecoveryStep[] AttemptedOrder = { RecoveryStep.RetryTransient, RecoveryStep.AlternateTemplate, RecoveryStep.ZeroShotRescue, RecoveryStep.ReturnAndRouteAround };
+        // RC196: RestartFromStart right after RetryTransient (a stall before the far side is walked again from the start)
+        private static readonly RecoveryStep[] AttemptedOrder = { RecoveryStep.RetryTransient, RecoveryStep.RestartFromStart, RecoveryStep.AlternateTemplate, RecoveryStep.ZeroShotRescue, RecoveryStep.ReturnAndRouteAround };
 
         internal static Decision Next(in Input i)
         {
@@ -183,6 +188,12 @@ namespace BotTraversal.CoreV2.Arbitration
                     if (!i.EntryStillValid) return "entryInvalid";
                     if (s == RecoveryStep.RetryTransient && !i.CauseIsTransient) return "notTransient";
                     return null;
+                case RecoveryStep.RestartFromStart:
+                    // RC196: once per failure episode, only for a stall that never reached the far side
+                    if (i.AlreadyRestarted) return "alreadyRestarted";
+                    if (!i.StalledBeforeFar) return "notStalledBeforeFar";
+                    if (!i.EntryStillValid) return "entryInvalid";
+                    return null;
                 case RecoveryStep.RouteAround:
                     return i.PathExistsWithoutEdge ? null : "noPathWithoutEdge";
                 case RecoveryStep.ReturnAndRouteAround:
@@ -218,6 +229,7 @@ namespace BotTraversal.CoreV2.Arbitration
                 case RecoveryStep.TreatAsPartial: return 1.5f;
                 case RecoveryStep.UnstickToNearestEnd: return 2f;
                 case RecoveryStep.RetryTransient: return 3f;
+                case RecoveryStep.RestartFromStart: return 3f;   // RC196: the walk back to the staging point (as RetrySame)
                 case RecoveryStep.AlternateTemplate: return 3f;
                 case RecoveryStep.ZeroShotRescue: return 3f;
                 case RecoveryStep.ReturnAndRouteAround: return 2f;
@@ -250,7 +262,8 @@ namespace BotTraversal.CoreV2.Arbitration
         internal static bool EndsInLine(RecoveryStep step, bool waitingInLine, int requeuesThisCrossing)
             => waitingInLine && requeuesThisCrossing < MaxRequeuesPerCrossing &&
                (step == RecoveryStep.Restage || step == RecoveryStep.RetrySame || step == RecoveryStep.RetryTransient ||
-                step == RecoveryStep.AlternateTemplate);   // RC173n: the stand-in link's line is a result too
+                step == RecoveryStep.AlternateTemplate ||   // RC173n: the stand-in link's line is a result too
+                step == RecoveryStep.RestartFromStart);     // RC196
 
         /// <summary>Steps that are a definite result as soon as they are applied (no budget to wait for).</summary>
         internal static bool IsImmediate(RecoveryStep s) => StepBudget(s) <= 0f;
@@ -354,6 +367,24 @@ namespace BotTraversal.CoreV2.Arbitration
         /// <summary>RC172b3: the first step of an attempted failure is the in-lane resume (not on the exit side: that is done).</summary>
         internal static bool ResumeFirst(in Input i)
             => i.Failure.Side != BodySide.ExitSide && ResumesInLane(i.EdgeClass, i.Failure.Cause, i.BodyInLane) && Precondition(i, RecoveryStep.RetryTransient) == null;
+
+        // RC196 (raid 20261125-212139, the pipe and the window sill): a short dip in the pipe top before its lip. Chris's
+        // temporary DropDown #1000031 ran in at 2.7 m/s, sank into the dip (y 9.25, the lip 9.40) and stopped against the lip
+        // 1.3 m along its 2.6 m run-in, still on the pipe (fall 0.01 m); Ghost's lane #2000016 stopped in the same dip. A Drop
+        // stall is no transient cause, so Chris went straight to the last step; Ghost's in-lane resume pushed on from inside
+        // the dip and stopped again. Knight crossed the same run-in from the same staging point a few seconds before, and the
+        // same straight lane was crossed seven times of eight: the dip stops a bot now and then, not always. A Walk or Drop
+        // that stalled before its far side (never fell, never reached the exit side) is walked once more from its staging
+        // point - after the in-lane resume, before the alternates and the last step.
+
+        /// <summary>
+        /// RC196: an attempted Walk / Drop failure that stalled (ExecuteStalled) on the entry side or in the middle, and - for
+        /// a Drop - without going down. Such a body still stands on the floor it set out from: walking the step again from its
+        /// staging point is a fresh try.
+        /// </summary>
+        internal static bool StalledBeforeFar(EdgeClass c, FailureClass cls, FailureCause cause, BodySide side, bool wentDown)
+            => (c == EdgeClass.Walk || c == EdgeClass.Drop) && cls == FailureClass.Attempted && cause == FailureCause.ExecuteStalled &&
+               side != BodySide.ExitSide && !wentDown;
 
         /// <summary>Causes worth one more try with the same action (blocked, engine refused the input).</summary>
         internal static bool IsTransient(FailureCause c, bool blockedByBody)

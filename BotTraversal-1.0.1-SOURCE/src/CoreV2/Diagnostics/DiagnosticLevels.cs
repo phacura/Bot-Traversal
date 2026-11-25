@@ -58,7 +58,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             // RC173i: a chain step that waited for its line; a follower's movement quality every ~3 s while it moves
             "v2.trail.chainQueued", "v2.motion.quality",
             // RC174: zero-shot rescues (a few lines per failure), the template library and the NavMesh watch (a few per raid)
-            "v2.rescue", "v2.templates", "v2.navmesh"
+            "v2.rescue", "v2.templates", "v2.navmesh",
+            // RC196: a stall before the far side walked again from the staging point (one line per restart)
+            "v2.agent.restart"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

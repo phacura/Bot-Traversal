@@ -74,6 +74,29 @@ namespace BotTraversal.CoreV2.Follow
         internal const float StopNearLeaderMetres = 5f, StopNearLeaderVertical = 1.75f;
         internal const float DecisionMinSeconds = 1f, DecisionMaxSeconds = 2f;
         internal const int MaxFailuresPerEpisode = 2;
+
+        // RC196 (raid 20261125-212139, the pipe and the window sill): after the Climb onto the pipe (episode 24, cursor 1623) a
+        // 0.2 m DropDown on the pipe (episode 25, "inPlace") was retired as futile, which moves the cursor to its end (1633).
+        // The lane back that followed started from that cursor, so the player's walk across the pipe (breadcrumbs 1624 -
+        // 1632, the dip in it included) was gone: Ghost's lane ran straight from the body to breadcrumb 1634 and stopped in
+        // the dip. A futile step is retired, the way to it is not: the lane back starts where the body walked to (the end
+        // of the step it just crossed), not past a retired step it never walked.
+        /// <summary>
+        /// RC196: the trail point a chain step's lane back starts from: where the body walked to (the end of the step it just
+        /// crossed) when futile retirements moved the cursor past it; the cursor otherwise (no walk noted, or not behind it).
+        /// </summary>
+        internal static int WalkedFrom(int cursor, int walkedTo) => walkedTo > 0 && walkedTo < cursor ? walkedTo : cursor;
+
+        // RC196 (same raid, 516.1 s): Chris's DropDown #1000031 failed and was teleported (failure 1). In the same second the
+        // trail gave him the step again, and the teleport's PIT hold cleared it before he moved: a second failure (abandoned),
+        // the step was given up ("failedTwice") and Chris stood on the pipe for 21 s until the watchdog teleported him. One
+        // failure counts once: a step taken again and given up without an attempt within a second of its failure is the
+        // same failure.
+        internal const float RepeatFailureSeconds = 1f;
+
+        /// <summary>RC196: an abandoned re-take of the step that failed within <see cref="RepeatFailureSeconds"/> - not another failure.</summary>
+        internal static bool RepeatOfFailure(bool attempted, bool sameEpisode, float sinceLastFailure)
+            => !attempted && sameEpisode && !float.IsNaN(sinceLastFailure) && sinceLastFailure >= 0f && sinceLastFailure <= RepeatFailureSeconds;
         internal const float LaneBackMaxMetres = 15f;     // PublishPolicy.SpanPlausible(Walk)
         internal const int LaneBackMaxPoints = 24;        // WalkLane.MaxPoints
         internal const float LaneMinSpacingMetres = 0.3f;

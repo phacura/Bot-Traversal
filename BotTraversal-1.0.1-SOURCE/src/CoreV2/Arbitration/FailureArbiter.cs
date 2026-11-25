@@ -35,6 +35,7 @@ namespace BotTraversal.CoreV2.Arbitration
             internal float LastAt;
             internal RecoveryStep LastStep;
             internal bool Restaged, Retried;
+            internal bool Restarted;   // RC196: RestartFromStart
             internal string Steps = string.Empty;
         }
 
@@ -55,6 +56,7 @@ namespace BotTraversal.CoreV2.Arbitration
 
         internal static bool AlreadyRestaged(string botId, int edgeId, float now) => Same(botId, edgeId, now, out Episode e) && e.Restaged;
         internal static bool AlreadyRetried(string botId, int edgeId, float now) => Same(botId, edgeId, now, out Episode e) && e.Retried;
+        internal static bool AlreadyRestarted(string botId, int edgeId, float now) => Same(botId, edgeId, now, out Episode e) && e.Restarted;   // RC196
 
         /// <summary>A failure: the first ticket of a new episode, or the next step of the running one.</summary>
         internal static RecoveryTicket Report(string botId, in FailureReport report, FailureLadder.Input preconditions, V3 goal)
@@ -71,6 +73,7 @@ namespace BotTraversal.CoreV2.Arbitration
                 input.Previous = e.LastStep;
                 input.AlreadyRestaged |= e.Restaged;
                 input.AlreadyRetried |= e.Retried;
+                input.AlreadyRestarted |= e.Restarted;   // RC196
                 // A new failure after a retry that started executing: a final previous step does not end this one.
                 if (FailureLadder.IsFinal(input.Previous)) input.Previous = RecoveryStep.None;
                 // An attempted failure after a no-attempt ladder (or the other way) starts that class's ladder.
@@ -99,6 +102,7 @@ namespace BotTraversal.CoreV2.Arbitration
             input.FinalDeadline = current.FinalDeadline;
             input.AlreadyRestaged |= e.Restaged;
             input.AlreadyRetried |= e.Retried;
+            input.AlreadyRestarted |= e.Restarted;   // RC196
             if (!stepSucceeded && now >= current.FinalDeadline) DeadlineHits++;
             return Issue(botId, e, input, goal, current.Failure, now, current.FailedAt);
         }
@@ -150,6 +154,7 @@ namespace BotTraversal.CoreV2.Arbitration
             e.LastStep = d.Step;
             if (d.Step == RecoveryStep.Restage) e.Restaged = true;
             if (d.Step == RecoveryStep.RetrySame || d.Step == RecoveryStep.RetryTransient) e.Retried = true;
+            if (d.Step == RecoveryStep.RestartFromStart) e.Restarted = true;   // RC196
             e.Steps += (e.Steps.Length > 0 ? ">" : "") + d.Step;
             var t = new RecoveryTicket
             {

@@ -43,6 +43,9 @@ namespace BotTraversal.CoreV2.Follow
             internal int LastEpisode = -1;
             internal int ChainSteps;
             internal int LastCrossedEpisode = -1;
+            internal int WalkedTo = -1;   // RC196: the end of the step the body just crossed (NoteCrossed), for the lane back
+            internal int LastFailedEpisode = -1;   // RC196: one failure counts once (TrailPolicy.RepeatOfFailure)
+            internal float LastFailedAt = float.NegativeInfinity;
             internal bool LeaderOffMap;   // RC173l: logged once per stretch
             internal float NextOnMeshDetourAt;   // RC176a
             internal readonly HashSet<int> HeldCrossed = new HashSet<int>();   // RC173f: held episodes this follower crosses (logged once)
@@ -74,6 +77,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int FutileKept, CrouchDrops, CrouchLanes, StandingDropsPassed;   // RC193b / RC193a
         internal static int HeadsGaveWay;   // RC194: chain heads out of reach, the owed step itself crossed
         internal static int DropRunIns, DropCrouchesDeferred;   // RC195: temporary Drops on the player's run-in; crouched ones down where the player went down
+        internal static int LanesFromWalked, RepeatFailures;   // RC196: lanes back from the walked point (past a retired step); failures not counted twice
         private static readonly HashSet<long> HeadGaveWayLogged = new HashSet<long>();   // RC194: once per follower and step
         private static readonly Dictionary<int, int> PlainJoinOf = new Dictionary<int, int>();   // RC193b: episode -> TrailPolicy.PlainJoin*
         private static readonly HashSet<int> FutileKeptLogged = new HashSet<int>();   // RC193b
@@ -103,6 +107,7 @@ namespace BotTraversal.CoreV2.Follow
             FutileKept = CrouchDrops = CrouchLanes = StandingDropsPassed = 0; PlainJoinOf.Clear(); FutileKeptLogged.Clear();   // RC193
             HeadsGaveWay = 0; HeadGaveWayLogged.Clear();   // RC194
             DropRunIns = DropCrouchesDeferred = 0;   // RC195
+            LanesFromWalked = RepeatFailures = 0;   // RC196
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
             TeammateChaseHolds = 0;   // RC173y
@@ -369,6 +374,7 @@ namespace BotTraversal.CoreV2.Follow
             if (!TryActive(bot, edgeId, out Follower f)) return;
             Crossed++;
             f.Cursor = Math.Max(f.Cursor, f.ActiveEndSeq);
+            f.WalkedTo = f.ActiveEndSeq;   // RC196: the lane back of a chain starts here (TrailPolicy.WalkedFrom)
             if (f.ActiveEpisode >= 0) f.CrossedEpisodes.Add(f.ActiveEpisode);   // RC173h
             V2Log.Event("v2.trail.result", bot, new
             {
@@ -569,12 +575,24 @@ namespace BotTraversal.CoreV2.Follow
             if (!TryActive(bot, edgeId, out Follower f)) return;
             if (attempted) Failed++; else Abandoned++;
             int n = 0;
-            if (f.ActiveEpisode > 0) { f.Failures.TryGetValue(f.ActiveEpisode, out n); f.Failures[f.ActiveEpisode] = ++n; }
+            bool repeat = false;   // RC196
+            if (f.ActiveEpisode > 0)
+            {
+                f.Failures.TryGetValue(f.ActiveEpisode, out n);
+                repeat = TrailPolicy.RepeatOfFailure(attempted, f.ActiveEpisode == f.LastFailedEpisode, now - f.LastFailedAt);
+                if (repeat) RepeatFailures++;
+                else
+                {
+                    f.Failures[f.ActiveEpisode] = ++n;
+                    f.LastFailedEpisode = f.ActiveEpisode; f.LastFailedAt = now;
+                }
+            }
             else f.Cursor = Math.Max(f.Cursor, f.ActiveEndSeq);   // a lane back to the NavMesh is not retried
             V2Log.Event("v2.trail.result", bot, new
             {
                 episode = f.ActiveEpisode, edgeId, source = f.ActiveSource, outcome = attempted ? "failed" : "abandoned", reason,
-                seconds = Math.Round(now - f.ActiveSince, 2), failures = n, givesUp = n >= TrailPolicy.MaxFailuresPerEpisode, chainStep = f.ChainSteps
+                seconds = Math.Round(now - f.ActiveSince, 2), failures = n, givesUp = n >= TrailPolicy.MaxFailuresPerEpisode, chainStep = f.ChainSteps,
+                repeat   // RC196: the same failure again (not counted)
             });
             ClearActive(f);
         }
@@ -591,11 +609,15 @@ namespace BotTraversal.CoreV2.Follow
             if (bot?.ProfileId == null || !Followers.TryGetValue(bot.ProfileId, out Follower f)) return null;
             Refresh();
             int leaderSeq = NewestSeq;
+            int walked = TrailPolicy.WalkedFrom(f.Cursor, f.WalkedTo);   // RC196: where the body walked to
+            f.WalkedTo = -1;
+            int beforeSkip = f.Cursor;
             SkipLandedSteps(bot, f, body, now);   // RC173e: landed past steps of the chain - they are done
+            if (f.Cursor != beforeSkip) walked = f.Cursor;   // RC196: the body landed at that step's end
             int previousEpisode = f.LastCrossedEpisode;
             int ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);
             while (ni >= 0 && RetireFutile(bot, f, ni)) ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);   // RC172a3
-            if (ni >= 0 && PassDoneWalks(bot, f, ni, body, leaderSeq, now)) ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);   // RC173k
+            if (ni >= 0 && PassDoneWalks(bot, f, ni, body, leaderSeq, now)) { walked = f.Cursor; ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode); }   // RC173k; RC196: the body stands there
             TrailEpisode next = ni >= 0 ? Episodes[ni] : null;
             TraversalEdge edge = null;
             string source = null, refused = null;
@@ -618,10 +640,11 @@ namespace BotTraversal.CoreV2.Follow
             }
             else if (s == ChainStep.LaneBack)
             {
-                if (TrailPolicy.LaneBack(Points, V(body), f.Cursor, next != null ? next.StartSeq : 0, Scratch, out int endSeq, out laneDropped))   // RC172c3: points passed dropped
+                if (TrailPolicy.LaneBack(Points, V(body), walked, next != null ? next.StartSeq : 0, Scratch, out int endSeq, out laneDropped))   // RC172c3: points passed dropped; RC196: from the walked point
                 {
                     step = "laneBack";
-                    edge = TrailEdges.Lane(TrailEdges.LaneIdBase + ++laneIds, Scratch, TrailPolicy.LowestPose(Points, f.Cursor + 1, endSeq));   // RC193a: crouched where the player was
+                    if (walked < f.Cursor) LanesFromWalked++;   // RC196: past a retired step the body never walked
+                    edge = TrailEdges.Lane(TrailEdges.LaneIdBase + ++laneIds, Scratch, TrailPolicy.LowestPose(Points, walked + 1, endSeq));   // RC193a: crouched where the player was
                     if (edge != null && edge.Crouch) CrouchLanes++;
                     if (edge != null && EdgeValidator.PrepareTrail(edge, body, out _, out _) == null)
                     {
@@ -641,6 +664,7 @@ namespace BotTraversal.CoreV2.Follow
                 step, after = previousEpisode, next = next?.EpisodeId, kind = next?.Kind, edgeId = edge?.Id, source = edge == null ? null : f.ActiveSource,
                 refused, gap = Math.Round(gap, 3), bodyOnNavMesh, nextDistance = Round(nextPlanar), nextDy = Math.Round(nextDy, 2), lane = edge != null && TrailEdges.IsLane(edge.Id) ? edge.Lane.Count : 0,
                 laneDropped,   // RC172c3: breadcrumbs the body already stood past
+                laneFrom = walked,   // RC196: the lane back's first breadcrumb is after this one (the cursor may be past it: a retired step)
 
                 chainSteps = f.ChainSteps, cursor = f.Cursor
             });
@@ -1089,6 +1113,7 @@ namespace BotTraversal.CoreV2.Follow
                 futileKept = FutileKept, crouchDrops = CrouchDrops, crouchLanes = CrouchLanes, standingDropsPassed = StandingDropsPassed,   // RC193
                 headsGaveWay = HeadsGaveWay,   // RC194
                 dropRunIns = DropRunIns, dropCrouchesDeferred = DropCrouchesDeferred,   // RC195
+                lanesFromWalked = LanesFromWalked, repeatFailures = RepeatFailures,   // RC196
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 teammateChaseHolds = TeammateChaseHolds,   // RC173y rule 2
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f

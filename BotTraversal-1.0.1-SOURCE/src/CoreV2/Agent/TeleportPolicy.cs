@@ -26,6 +26,15 @@ namespace BotTraversal.CoreV2.Agent
     internal static class TeleportPolicy
     {
         internal const float TeleportMetres = 2f;          // Player.Teleport that far is a teleport (not a nudge)
+
+        // RC196 (raid 20261125-212139, 516.1 s): the last step of Chris's failed DropDown #1000031 put him back at the nearer
+        // end - the staging point on the pipe, as the drop had not gone down. The trail then gave the step up and no plain way
+        // led off the pipe: the watchdog teleported him again 21 s later. A PIT follower's trail step is the way the player
+        // went; its last step puts the follower at the far end (the settle point), once.
+        internal const string FarEnd = "farEnd";
+
+        /// <summary>RC196: the last step of a PIT follower's trail step teleports to the step's far end, not the nearer one.</summary>
+        internal static bool ToFarEnd(bool pitFollower, bool trailStep) => pitFollower && trailStep;
         internal const float BodyJumpMetres = 6f;          // one tick: no bot runs 6 m in a frame
         internal const float BodyJumpMaxSeconds = 0.5f;    // ... between two ticks at most this far apart
         internal const float SettleSeconds = 3f;           // the window in which BotMover's link is watched

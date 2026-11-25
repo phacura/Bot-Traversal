@@ -997,6 +997,23 @@
 | 進度 | 下一步：排隊效率（等待 p90 約 3.1 秒）。 |
 
 
+## RC196：從走到的地方接回路線、同一次失敗只算一次、卡在中途先從起點再走一次、隊友最後傳送到對面
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上 raid 20261125-212139 的 log 與資料檔（bigmap，8.8 分鐘，RC195）：只有少部分隊友被卡住需要傳送。要求完整分析後繼續做 RC196。 |
+| 分析（傳送） | 三次傳送都在同一個地方：水管頂上、窗台邊緣前一段短短的凹處（身體停在約 y 9.25，邊緣 9.40）。Ghost（466.4 s，lane #2000016）、Chris（516.1 s，DropDown #1000031）、Chris 又一次（537.1 s，看門狗）。 |
+| 原因 1（Ghost） | Climb 上水管（ep24，cursor 1623）之後，水管上一個 0.2 m 的小 DropDown（ep25，起點 1632、終點 1633，"inPlace"）被當成白做的步驟退掉（RetireFutile），cursor 跳到 1633。接著的 lane back 從 cursor 開始，玩家走過凹處的足跡（1624–1632，1629 蹲下）全被跳過，lane 變成從身體（261.88, 9.17）直線接到 1634（264.65），而且是蹲姿。Ghost 以 1.1 m/s 掉進凹處停住，lane 內續走又停，然後傳送。從 1623 開始的話，lane 走到 1626（262.55, 9.40, 站在 NavMesh 上），下一個 Drop 接著用玩家的助跑（1627–1633）。 |
+| 原因 2（Chris 的 DropDown） | 助跑 8 點、2.62 m，走到 1.32 m 時停在凹處（noProgress，fall 0.01，入口側）。Drop 停住不是暫時性原因，所以階梯跳過 RetryTransient，其他（AlternateTemplate、ZeroShot、ReturnAndRouteAround）也都不成立，直接傳送。Knight 幾秒前從同一個 staging 走同一段助跑過去了（2.74 m/s，在 263.25 有一次 vy 2.23 的跳起），同樣的直線 lane 8 次過了 7 次：凹處是偶爾卡人，不是每次都卡。 |
+| 原因 3（Chris 被留在水管上） | 傳送選了近的那一端：Drop 沒有往下，所以是 staging（262.56, 9.45, -21.71，還在水管上）。同一秒 trail 又把這一步給他（ep31），傳送的 PIT hold 立刻清掉（"cleared"，沒有嘗試），算成第二次失敗，`givesUp`。水管上沒有普通的路可以下去，Chris 站了 21 秒，看門狗把他傳送走。 |
+| 修正 RC196 | (1) `TrailPolicy.WalkedFrom`：鏈的 lane back 從身體走到的地方（剛過完那一步的終點，`NoteCrossed` 記下）開始，不從被退掉的白做步驟後面開始；身體落在更後面（SkipLandedSteps）或跳過已完成的 Walk（PassDoneWalks）時用新的 cursor。lane 的姿勢也從那裡量（`LowestPose(walked + 1, …)`）。(2) `TrailPolicy.RepeatOfFailure`：失敗後 1 秒內（`RepeatFailureSeconds`）同一步又被放棄、沒有嘗試，是同一次失敗，不再算第二次。(3) `FailureLadder.RecoveryStep.RestartFromStart`：Walk／Drop 嘗試後在到達對面之前停住（`StalledBeforeFar`：ExecuteStalled、不在出口側、Drop 沒有往下），先回 staging 從頭再走一次（每次失敗事件一次，`AlreadyRestarted`），排在 RetryTransient 之後、AlternateTemplate 之前；預算 3 秒，排到隊伍也算結束。(4) `TeleportPolicy.ToFarEnd`：PIT 隊友的 trail 步驟最後的傳送放到對面（settle），也就是玩家走的方向；傳回 staging 只會把隊友留在原地。已發佈的 link 和測試 Bot 照舊放到近的一端。都是通用規則，不看地圖、位置、物件或 Bot。 |
+| 記錄 | `v2.trail.chain` 加 `laneFrom`；`v2.trail.result` 加 `repeat`；新事件 `v2.agent.restart`（edgeId、kind、cause、side、along、corridor、toStaging、trail）；`v2.agent.teleport` 加 `end`（farEnd／settle／staging）；`v2.trail.summary` 加 `lanesFromWalked`、`repeatFailures`；`v2.agent.summary` 加 `rc196`（restarts、trailTeleportsAcross）。 |
+| 分析器 | RC196 一節：從走到的地方開始的 lane back、同一次失敗沒有重複算的次數、放棄的步驟、從起點重走的次數與下一個結果、最後傳送去了哪一端。RC195 的 log 也會列出傳送。 |
+| 驗證 | QA 第 107 節（raid 的足跡 1620–1636：從 1623 開始的 lane 走到 1626、站姿；從 1633 開始是直線到 1634、蹲姿；Chris 的 Drop 停住 → RestartFromStart、再失敗 → Teleport；Ghost 的 lane 在 lane 內續走之後 → RestartFromStart → Teleport；失敗後 1 秒內放棄算同一次；隊友的 trail 步驟傳送到對面）。舊的釘選照 RC196 migration 更新。 |
+| 沒有處理 | 凹處本身（從起點重走仍可能偶爾停住，之後還是傳送，但這次是傳到對面）；排隊效率（等待 p90 5.09 s，大部分是 4 隻排成一列本來就要等，交接空檔 p90 0.54 s）留到 RC197。 |
+| 進度 | 下一步：RC197 排隊效率。 |
+
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

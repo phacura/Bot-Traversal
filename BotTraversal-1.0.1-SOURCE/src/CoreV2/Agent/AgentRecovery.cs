@@ -191,6 +191,21 @@ namespace BotTraversal.CoreV2.Agent
                     AgentHost.Reapproaches++;
                     EnterApproach(now, null, 0f);
                     return;
+                case RecoveryStep.RestartFromStart:
+                {
+                    // RC196: back to the staging point, then the whole step again (a Drop's run-in, a Walk's lane from its start)
+                    if (!EnsureLease(now)) { StepOutcome(false, "leaseRefused", now); return; }
+                    AgentHost.Restarts++;
+                    AgentHost.Reapproaches++;
+                    V2Log.Event("v2.agent.restart", Bot, new
+                    {
+                        edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), cause = ticket.Failure.Detail, side = ticket.Failure.Side.ToString(),
+                        along = Math.Round(Along, 2), corridor = Math.Round(Length, 2), toStaging = Math.Round(Planar(Bot.Position, staging), 2), body = Body(),
+                        trail = Planned
+                    });
+                    EnterApproach(now, null, 0f);
+                    return;
+                }
                 case RecoveryStep.AlternateTemplate:
                 {
                     TraversalEdge alt = FindAlternate();
@@ -239,10 +254,11 @@ namespace BotTraversal.CoreV2.Agent
                 case RecoveryStep.Teleport:
                 {
                     RescueTeleportCheck();   // RC174
-                    bool moved = TeleportToNearerEnd(out Vector3 to);
+                    bool moved = TeleportToNearerEnd(out Vector3 to, out string end);
                     LastTeleportAt = now;   // RC172c5
                     AgentHost.Teleports++;
-                    V2Log.Event("v2.agent.teleport", Bot, new { edgeId = EdgeId, moved, to = moved ? V(to) : null });
+                    if (moved && end == TeleportPolicy.FarEnd) AgentHost.TrailTeleportsAcross++;   // RC196
+                    V2Log.Event("v2.agent.teleport", Bot, new { edgeId = EdgeId, moved, to = moved ? V(to) : null, end });   // RC196: end
                     Detour("teleport:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.Teleport));
                     FinishTicket(moved ? "teleported" : "teleportFailedReleased", now);
                     return;
@@ -338,6 +354,9 @@ namespace BotTraversal.CoreV2.Agent
             pre.BodyInLane = BodyInLaneNow();   // RC172b3
             pre.RunUpFailed = RunUpPolicy.RunUpFailure(edgeClass, report.Detail);   // RC173n
             pre.CauseIsTransient = FailureLadder.IsTransient(report.Cause, blockedNow) || FailureLadder.ResumesInLane(edgeClass, report.Cause, pre.BodyInLane);
+            // RC196: a Walk / Drop stall that never reached the far side is walked again from the staging point once
+            pre.StalledBeforeFar = FailureLadder.StalledBeforeFar(edgeClass, report.Class, report.Cause, report.Side, edgeClass == EdgeClass.Drop && DropWentDown());
+            pre.AlreadyRestarted = FailureArbiter.AlreadyRestarted(Id, report.EdgeId, now);
             pre.AlreadyRestaged = FailureArbiter.AlreadyRestaged(Id, report.EdgeId, now);
             pre.AlreadyRetried = FailureArbiter.AlreadyRetried(Id, report.EdgeId, now);
             pre.SettleReachableOnNavMesh = edge != null && OnPlainNavMesh(settle, 0.6f, 1.0f) && Planar(body, settle) <= 3f;
@@ -521,13 +540,20 @@ namespace BotTraversal.CoreV2.Agent
             return BotMoverAdapter.TryPosition(Bot, out Vector3 p) && Planar(p, settle) < Planar(p, staging);
         }
 
-        /// <summary>The last step for a stranded test bot: back onto the NavMesh at the nearer end (assisted, never native).</summary>
-        private bool TeleportToNearerEnd(out Vector3 to)
+        /// <summary>
+        /// The last step for a stranded test bot: back onto the NavMesh at the nearer end (assisted, never native). RC196: a
+        /// PIT follower's trail step goes to its far end (TeleportPolicy.ToFarEnd) - the way the player went.
+        /// </summary>
+        private bool TeleportToNearerEnd(out Vector3 to, out string endName)
         {
             to = default(Vector3);
+            endName = null;
             try
             {
-                Vector3 end = NearerEndIsSettle() ? settle : staging;
+                bool far = TeleportPolicy.ToFarEnd(PitFollowers.IsPit(Bot), Planned);   // RC196
+                bool toSettle = far || NearerEndIsSettle();
+                endName = far ? TeleportPolicy.FarEnd : toSettle ? "settle" : "staging";
+                Vector3 end = toSettle ? settle : staging;
                 if (!NavMesh.SamplePosition(end, out NavMeshHit hit, 1.5f, PlainAreas)) return false;
                 to = hit.position;
                 // RC173o (DropDown #1000031): a body that went down the drop is never put back up the floor it fell from
