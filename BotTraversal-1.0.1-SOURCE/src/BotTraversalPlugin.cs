@@ -28,9 +28,7 @@ namespace BotTraversal
         internal static ConfigEntry<bool> GeneralCombatLinks;   // RC173
         internal static ConfigEntry<float> GeneralRange;        // RC173e
         internal static ConfigEntry<int> GeneralMaxBots;        // RC173e
-        internal static ConfigEntry<global::BotTraversal.CoreV2.Host.PitFollowerCore> PitFollowersCore;   // RC172b
         internal static ConfigEntry<bool> DebugNavMeshChanged;   // RC174: NavMeshWatch treats the NavMesh as changed (testing)
-        internal static ConfigEntry<global::BotTraversal.CoreV2.Follow.CaptureSource> DemoCapture;   // RC185: who records the player's demonstrations
         internal static readonly global::BotTraversal.CoreV2.TestTools.TestToolsOptions TestTools = new global::BotTraversal.CoreV2.TestTools.TestToolsOptions();
         internal static bool LegacyPITCompatibilityEnabled => true;
         internal static string DataRoot;
@@ -57,7 +55,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC190-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC191-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -88,14 +86,14 @@ namespace BotTraversal
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
                 new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
                     new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
-            PitFollowersCore = Config.Bind("Bot Traversal", "11 PIT 隊友核心", global::BotTraversal.CoreV2.Host.PitFollowerCoreDefaults.Default,
-                F12("RC176: All by default (every PIT follower on Core v2); None puts them all back on the legacy core. Which PIT followers Core v2 drives (07 must not be Off). None: all stay with the legacy core. EveryOther: the 2nd, 4th ... follower BT registers; the legacy ones keep saving demonstrations, and one raid compares both. All: every follower (RC172c: a new demonstration Core v2 crosses is kept in Data/CoreV2/{map}.candidates.json and published next raid once crossed as often as the legacy core needs: Walk 1, Drop / Vault / Climb 2, Jump 3). Core v2 followers follow your trail (RC172a rules), in a fight too (RC172b2: their own fight moves may also cross the links); PIT follows its own way between steps; healing, a PIT command or busy hands stop new BT routes. RC172b2: a change applies during the raid, to each follower once nothing is in flight. RC172b3: no cooldown for a Core v2 follower - a leak or a failure is logged, the follower is put back on the nearest NavMesh if it left it and goes on over the links.", "11 PIT Followers Core", -11));
             DebugNavMeshChanged = Config.Bind("Bot Traversal", "12 除錯：視為 NavMesh 已改變", false,
                 F12("RC174 test option (default off): at the next raid start Core v2 treats the map's NavMesh as changed - every edge's ends are compared with where they stood last raid (moved up to 0.15 m kept, up to 0.5 m realigned and downgraded to a candidate until crossed again, further quarantined for the raid). With an unchanged NavMesh every edge is kept. Logged as v2.navmesh.", "12 Debug: NavMesh Changed", -12));
-            DemoCapture = Config.Bind("Bot Traversal", "13 示範擷取", global::BotTraversal.CoreV2.Follow.CaptureSource.CoreV2,
-                F12("RC185: who records your footprint and demonstrations (Vault, Climb, Jump, DropDown, WalkThrough) for the followers' trail and the links published live. CoreV2 (default): Core v2's own recorder. Legacy: the legacy core's learner, as before RC185 (kept until the legacy core is removed). Read at each raid start.", "13 Demonstration Capture", -13));
             BindTestTools();
             Config.Remove(new ConfigDefinition("Bot Traversal", "04 Legacy PIT Compatibility"));
+            // RC191 (retirement plan section 4): the legacy core no longer runs - F12 "11 PIT Followers Core" (every PIT follower
+            // is Core v2's) and "13 Demonstration Capture" (Core v2's own recorder) are gone with it
+            Config.Remove(new ConfigDefinition("Bot Traversal", "11 PIT 隊友核心"));
+            Config.Remove(new ConfigDefinition("Bot Traversal", "13 示範擷取"));
             DataRoot=Path.Combine(BepInEx.Paths.PluginPath,"BotTraversal","Data");
             Directory.CreateDirectory(Path.Combine(DataRoot,"Learning"));
             Directory.CreateDirectory(Path.Combine(DataRoot,"Logs"));
@@ -105,15 +103,13 @@ namespace BotTraversal
             // Patches belong to this assembly; PIT must not also apply them.
             try
             {
-                // RC179 (retirement items 4 and 5): Core v2 owns the five anti-pull-back BotMover patches and the writer door;
-                // the legacy core registers its own answers into them (the same order as the former FollowerTraversalTest*Patch)
-                global::BotTraversal.CoreV2.Agent.MoverPullBackGuard.Install(new HarmonyLib.Harmony("bottraversal.pullback"), new LegacyPullBackSource());
-                FollowerMovementWriterAuthorityPatch.Apply(new HarmonyLib.Harmony("bottraversal.authority"));
-                global::BotTraversal.CoreV2.Host.MovementWriters.Register(new LegacyMovementWriterSource());
-                // RC185 (retirement item 13 B): the legacy learner's recording and the legacy follower's learning holds, read by
-                // Core v2 only through its own doors (F12 "13" = Legacy, the parity check, the audit's holds of legacy followers)
-                global::BotTraversal.CoreV2.Follow.LeaderCapture.Register(new LegacyLeaderSource());
-                global::BotTraversal.CoreV2.Knowledge.LearningHolds.Register(new LegacyLearningHoldSource());
+                // RC179 (retirement items 4 and 5): Core v2 owns the five anti-pull-back BotMover patches and the writer door.
+                // RC191 (section 4): the legacy core no longer runs - nothing registers into them (Core v2 writes directly), the
+                // legacy writer authority, its learner's doors and its intake gate are not installed; the crowd rules on PIT's
+                // own writes (RC173w rule 3) and the PIT Follow hook of the moving-leader chase (RC160) are Core v2's own now
+                global::BotTraversal.CoreV2.Agent.MoverPullBackGuard.Install(new HarmonyLib.Harmony("bottraversal.pullback"), null);
+                global::BotTraversal.CoreV2.Crowd.CrowdWriteGuard.Install(new HarmonyLib.Harmony("bottraversal.crowdwrites"));
+                global::BotTraversal.CoreV2.Follow.PitFollowHook.Install(new HarmonyLib.Harmony("bottraversal.pitfollow"));
                 FollowerFriendlyAvoidancePatch.Apply(new HarmonyLib.Harmony("bottraversal.friendlyAvoidance"));
                 // RC164: observation-only CalculatePath prefix (counts calls; rewrites nothing outside the probe).
                 global::BotTraversal.CoreV2.Topology.NavQueryObserver.Install(new HarmonyLib.Harmony("bottraversal.navquery"));
@@ -132,8 +128,6 @@ namespace BotTraversal
                 // (DoorLinkIndex, now at the raid start), not the JIT. RC173z1 rule 2: started again - raid 20261121-174655's first
                 // crossing result took 17.2 ms in one tick (Crossed, compiled at its first call). In the background, before any raid.
                 global::BotTraversal.CoreV2.Host.JitWarmup.Start();
-                FollowerTraversalTestRuntime.InstallLearningIntakeGate(new HarmonyLib.Harmony("bottraversal.learningintake")); // RC171d
-                FollowerTraversalTestRuntime.Initialize();
             }
             catch(Exception e) { Logger.LogError("BotTraversal patches failed: "+e); }
             TraversalEnabled.SettingChanged+=SettingsChanged;
@@ -197,7 +191,7 @@ namespace BotTraversal
         private void SettingsChanged(object sender,EventArgs e)
         {
             WriteOptions();
-            if(!TraversalEnabled.Value && active) { FollowerTraversalTestRuntime.EndRaid("toggleOff");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("toggleOff");active=false; }
+            if(!TraversalEnabled.Value && active) { RaidLog.EndRaid("toggleOff");global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("toggleOff");active=false; }   // RC191: Core v2's raid log
             // Runtime diagnostic logging must be independently gated by the migrated diagnostics code.
         }
         private void WriteOptions()
@@ -255,7 +249,7 @@ namespace BotTraversal
                 }
                 if(world?.MainPlayer?.HealthController?.IsAlive!=true)
                 {
-                    if(active) FollowerTraversalTestRuntime.EndRaid("worldGone");
+                    if(active) RaidLog.EndRaid("worldGone");   // RC191
                     active=false;map=null;followers.Clear();
                     collisions.SetParticipants(null,null);
                     global::BotTraversal.CoreV2.Host.PitEnvironment.Clear();
@@ -275,7 +269,7 @@ namespace BotTraversal
                     ResetRc164RaidState();
                     // RC167: test bots belong to the raid, not to the follower session; only a gone world clears them.
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();
-                    FollowerTraversalTestRuntime.ResetCapabilityReleasedFollowGuards();return;
+                    FollowerSnapshots.ResetRaid();return;   // RC191
                 }
                 if(Time.unscaledTime>=nextScan)
                 using(PerfSampler.Measure(PerfSampler.Scan)) // RC173x rule 3
@@ -295,7 +289,7 @@ namespace BotTraversal
                 {
                     global::BotTraversal.CoreV2.Agent.AgentHost.TickDetached(Time.time); // RC168b: finish a held crossing
                     string ends=global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.EndReason(active,true,TraversalEnabled.Value,hostOrSingle);
-                    if(ends!=null){FollowerTraversalTestRuntime.EndRaid(ends);global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown(ends);active=false;}
+                    if(ends!=null){RaidLog.EndRaid(ends);global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown(ends);active=false;}
                     return;
                 }
                 if(global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.Starts(true,active,map,world.LocationId,global::BotTraversal.CoreV2.Host.RaidLifecycle.GameStarted()))   // RC181: once the game itself has started
@@ -303,7 +297,8 @@ namespace BotTraversal
                 {
                     map=world.LocationId;
                     RaidStartSplit.Begin(); // RC173y rule 4: which part of the raid start holds the frame
-                    FollowerTraversalTestRuntime.StartRaid(map);
+                    RaidLog.StartRaid(map);   // RC191 (retirement items 10 and 13 D): Core v2's own raid and JSONL file
+                    FollowerSnapshots.ResetRaid();
                     RaidStartSplit.Mark("startRaid");
                     ResetRc164RaidState();
                     RaidStartSplit.Mark("resetRc164");
@@ -314,22 +309,13 @@ namespace BotTraversal
                 }
                 using(PerfSampler.Measure(PerfSampler.Legacy))
                 {
-                    // RC182: the legacy runtime only inside Bot Traversal's raid - before the game had started its self-heal began a
-                    // raid of its own, ended by the real start ("newRaid"; raids 20261124-101609 / -103428: a JSONL of 30 s before each)
-                    if(active)FollowerTraversalTestRuntime.TickMainThread();
+                    // RC191 (retirement plan section 4): the legacy runtime no longer runs. The raid log follows F12 "03" every
+                    // frame and every PIT follower keeps its one-second black box snapshot (Core v2's own, as before for Core v2's).
+                    RaidLog.Tick();
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.TickLeader(world.MainPlayer);
-                    // Every registered follower receives one update per frame; no PIT bot list is consumed.
-                    // RC172b: the legacy update runs for the legacy core's followers only; Core v2's keep the black box.
                     foreach(BotOwner bot in followers)
-                        if(global::BotTraversal.CoreV2.Host.PitFollowers.LegacyManages(bot))   // RC177: Core v2's follower list
-                        {
-                            global::BotTraversal.CoreV2.Host.BotUpdateHub.Invoke(bot);
-                            if (LegacyPITCompatibilityEnabled)
-                                LegacyOriginalPITFollowBridge.Tick(bot);
-                            FollowerTraversalTestRuntime.TickCapabilityReleasedFollowStuckGuard(bot); // RC163
-                        }
-                        else if(global::BotTraversal.CoreV2.Host.PitFollowers.IsPit(bot))
-                            FollowerTraversalTestRuntime.RecordCoreV2FollowerSnapshot(bot);
+                        if(global::BotTraversal.CoreV2.Host.PitFollowers.IsPit(bot))
+                            FollowerSnapshots.Tick(bot);
                     global::BotTraversal.CoreV2.Follow.LocomotionCarry.Tick(); // RC162
                 }
                 // RC164: eight-second guarantee (stage 1 cancel legacy work, stage 2 recovery teleport).
@@ -394,9 +380,9 @@ namespace BotTraversal
 
         private void OnDestroy()
         {
-            try { if(active)FollowerTraversalTestRuntime.EndRaid("pluginDestroyed");
+            try { if(active)RaidLog.EndRaid("pluginDestroyed");
                 global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown("pluginDestroyed");
-                FollowerTraversalTestRuntime.Shutdown();global::BotTraversal.CoreV2.Host.BotUpdateHub.Clear();
+                RaidLog.Shutdown();global::BotTraversal.CoreV2.Host.BotUpdateHub.Clear();   // RC191
                 collisions?.SetParticipants(null,null); }
             catch(Exception e) { Logger.LogError(e); }
         }

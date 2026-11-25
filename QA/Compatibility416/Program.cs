@@ -35,7 +35,9 @@ Check(follow.BaseType!=null&&follow.BaseType.FullName=="DrakiaXYZ.BigBrain.Brain
 var followWrites=follow.Methods.Concat(follow.NestedTypes.SelectMany(n=>n.Methods)).Where(m=>m.HasBody).SelectMany(m=>m.Body.Instructions).Where(i=>i.Operand is IMethod).Select(i=>(IMethod)i.Operand).ToList();
 bool pitGoToByWay=followWrites.Any(m=>m.Name=="GoToByWay"&&m.DeclaringType.FullName=="BotPathController");
 M(T(g,"BotPathController"),"GoToByWay","UnityEngine.Vector3[]","System.Single");checks.Add("game BotPathController::GoToByWay(Vector3[], float)");
-Check(!pitGoToByWay||module.GetTypes().Any(t=>t.Name=="FollowerMovementWriterAuthorityPatch"&&t.Methods.Any(m=>m.Name=="PatchBotPathControllerGoToByWay")),"PIT FollowAction GoToByWay path writes are guarded by BT ("+(pitGoToByWay?"PIT uses GoToByWay":"PIT uses GoToPoint only")+")");
+// RC191 migration: Core v2's own CrowdWriteGuard.GoToByWay guards it (the legacy authority is no longer installed)
+// (was: t.Name=="FollowerMovementWriterAuthorityPatch"&&t.Methods.Any(m=>m.Name=="PatchBotPathControllerGoToByWay"))
+Check(!pitGoToByWay||module.GetTypes().Any(t=>t.Name=="CrowdWriteGuard"&&t.Methods.Any(m=>m.Name=="GoToByWay")),"PIT FollowAction GoToByWay path writes are guarded by BT ("+(pitGoToByWay?"PIT uses GoToByWay":"PIT uses GoToPoint only")+")");
 bool nativeHysteresis=follow.Fields.Any(f=>f.Name=="followSprintRequested"&&f.FieldType.FullName=="System.Boolean");
 checks.Add("PIT gait hysteresis: "+(nativeHysteresis?"PIT's own (followSprintRequested)":"none (BT keeps RC105 hysteresis)"));
 var follower=T(pit,"pitTeam.Components.BotFollowerPlayer");var peek=M(follower,"TryPeekActiveCommand","pitTeam.Components.FollowerCommandType&","UnityEngine.Vector3&","System.Single&");Check(peek.ReturnType.FullName=="System.Boolean","command reader signature and return type");

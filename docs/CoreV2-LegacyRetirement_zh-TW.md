@@ -707,10 +707,76 @@ RC181 以前是：玩家的示範由舊核心的學習器寫進 `Data/Learning`�
   - 分析器 RC189 一節的 gap 是 0、RC190 一節往回的起點是 0。
 - 不符合時，同樣先修，再觀察一個 RC。
 
+## 3.28 RC191 做了什麼（2026-11-25）
+
+**起因**：raid 20261125-113318（bigmap，10.7 分鐘，裝了 RC190，PIT 帶 4 隻隊友，Fika 主機）。使用者回報：測試沒有看到問題。要求完整分析後繼續做 RC191。
+
+**分析結果（移除條件，3.27）**
+- 卡住或走錯方向超過 8 秒：0。轉 300° 以上的跨越：0。
+- 跨越全部成功：Drop 27、Jump 4、Vault／Climb 17、Walk 67，沒有失敗。
+- 分析器 RC189 一節：legacy only 15 筆（notNeeded 6、duplicate 2、nearOwn 7），**gap 0**。RC190 一節：往回的起點 **0**。
+- 沒有需要切回舊核心的回報。條件符合，RC191 開始移除舊核心。
+- 品質門檻有兩項稍微超過，都跟舊核心無關，不影響移除：
+  - 排隊等待 p90 3.13 秒（目標 3 秒）。驗收用的是交接間隔（Roadmap RC169），總等待只作參考。
+  - 玩家移動時隊友沒動的比例，最差的一隻 3.1%（目標 3%）。卡住超過 8 秒是 0。
+
+**移除分成兩步**
+- RC191：舊核心**不再執行**。Core v2 還從舊核心拿的東西先搬過來，再停掉舊核心。
+- RC192：刪除 `src/Core` 裡只屬於舊核心的程式碼，以及只測舊核心的 QA 套件（第 4 節）。
+- 分兩步的原因：盤點時發現 Core v2 還有兩個沒列在第 2 節的依賴（下面的 3、4），而且停掉舊核心這一步可以先在實測裡單獨確認。
+
+**搬到 Core v2 的部分**
+1. **這一局的 JSONL 記錄**（`CoreV2/Diagnostics/RaidLog.cs`，第 13 項 D）：舊執行期的記錄 session 原樣搬過來。
+   - 同一個資料夾（Data/Logs）、同樣的檔名（`{時間}-{地圖}-g{第幾局}.jsonl`）、同樣的事件外框（schema 1）、同一條寫入執行緒、48 MB 分檔。
+   - 佇列滿時的規則不變：超過 3072 筆只丟週期性的事件，到 4096 筆時其他事件取代最舊的。
+   - 一樣跟著 F12「03」開關；只在 Bot Traversal 的 raid 裡開檔。
+2. **黑盒子**（`FollowerSnapshots`，第 10 項）：每隻 PIT 隊友每秒一筆 `followerSnapshot`，payload 的 key 跟舊的一樣（分析器的跟隨 KPI、卡住視窗、走錯方向都讀它）。玩家的 `playerBreadcrumb` 事件改由 Core v2 的足跡記錄器寫（`LeaderRecorder`）。
+3. **PIT 自己移動指令的人群規則**（`CoreV2/Crowd/CrowdWriteGuard.cs`）：之前在舊核心的移動寫入授權 patch 裡（RC173w 規則 3）。
+   - PIT 對 PIT 隊友下的 `BotOwner.GoToPoint` 和 Follow 路徑（`BotPathController.GoToByWay`）：讓路中、或讓路後休息時往玩家方向走，就拒絕；GoToPoint 回 PathInvalid，路徑保留原樣。
+   - Bot Traversal 自己的寫入一律不拒絕（`MovementWriters.OwnWrite`）。出錯時放行。
+   - 停止類的寫入（StopMove、Stop、Pause）只觀察，給黑盒子記是誰停的。
+4. **移動中玩家的追趕**（`CoreV2/Follow/PitFollowHook.cs`，RC160 的 F12「06」）：之前掛在舊核心的 gait patch 上。現在 Core v2 自己掛在 PIT 的 `FollowAction.Follow`。
+5. 黑盒子裡舊核心才有的欄位（probe、mission）在 `MotionTelemetry` 裡改成 Core v2 自己的空值。
+
+**掛勾點**：都照 PIT Fireteam 的方式，不寫死版本。
+- 用型別全名找（`TypeLookup.Find`），用成員確認合約（`PitFollowers.FollowGaitContractHolds`）。
+- 找不到或合約不符就不掛，PIT 照它自己的方式跑。SAIN、ORBIT、PIT 更新後還是能正常運作。
+
+**停掉的部分**
+- 外掛不再呼叫舊執行期的 Initialize、StartRaid、TickMainThread、EndRaid、Shutdown。
+- 不再安裝舊的移動寫入授權和學習寫入閘門；`LeaderCapture`、`LearningHolds`、`MovementWriters`、`MoverPullBackGuard` 都沒有舊核心註冊進來。
+- 舊學習器不再執行，**`Data/Learning` 不再被寫入**。Core v2 只在 raid 開始時讀它（匯入）。
+- F12「11 PIT 隊友核心」、「13 示範擷取」拿掉（設定檔裡的舊值也清掉）。每隻 PIT 隊友都由 Core v2 帶；F12「07」關掉時，PIT 隊友完全交給 PIT 自己。
+- 原本「舊核心管的隊友」的分支都拿掉了：讓路的問題、存活監看、追趕、姿勢、人群、交還。
+  - `PitFollowers.LegacyManages` 現在的意思是「Core v2 沒在帶的 PIT 隊友」（PIT 自己的），RC192 改名。
+- 版本資訊的 options 寫 `pitFollowersCoreIs: "only"`。
+
+**還留著的（RC192 處理）**
+- `src/Core` 的程式碼本身：還會編譯，但不再執行。
+- 外掛裡內嵌 PIT runtime 的交接（`LegacyPITCompatibility`、`LegacyOriginalPITFollowBridge`）：只給內嵌自己 traversal 的 PIT 版本用；RC192 決定留或刪。
+- 只測舊核心的 QA 行為套件（Round4C）。
+
+**分析器**：新增「RC191 The legacy core retired」一節（RC191 以後的版本才出現）。
+- 隊友核心要是 `only`。
+- 舊核心的事件（learningV*、capability*、playerTraversal* 等）目標 0。
+- 黑盒子的筆數。
+- `v2.agent.summary` 的 `rc191`：人群規則的掛勾數和拒絕數、Follow 掛勾是否啟用與次數、snapshot 錯誤數。
+
+**測試**：RC169 第 102 節，以及 RC191 migration 的 pin。
+
+## 3.29 目前進度（RC191 完成時）
+
+- 第 2 節的 12 項與第 13 項全部搬到 Core v2；舊核心不再執行。
+- **RC192 刪除舊核心程式碼的條件**：RC191 的實測裡，
+  - 跟隨、跨越、讓路沒有退步；
+  - 分析器 RC191 一節的舊事件是 0，Follow 掛勾 active、人群規則的掛勾數大於 0，snapshot 錯誤 0。
+- 不符合時，先修，再觀察一個 RC。
+
 ## 4. 移除舊核心
 
 - **條件**：RC187（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC186、RC187 修了 RC185 擷取的退步，觀察期各重新計一次），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。RC188 是第一個（水管的問題是 RC173 起足跡的規則，不是擷取的退步，不算），RC189 是第二個。RC189 起還要分析器 RC189 一節的 gap 是 0（3.25）。RC189 的實測有擷取的退步（崎嶇 WalkThrough，3.26），RC190 修好後再觀察一個 RC：最快 RC191（3.27）。
-- **做法**：移除本身是獨立的 RC。
-  - 刪除 `src/Core` 中只屬於舊核心的部分（第 2 節以外的部分），以及只測舊核心的 QA 套件。
-  - F12「11」只保留 `All`，或者整項拿掉。`EveryOther`／`None` 在這之前一直可用。
-- **之後**：`Data/Learning` 的舊檔案只在匯入時讀，不再寫入。
+- RC191 確認條件符合（3.28）。
+- **做法**：移除分兩個 RC。
+  - **RC191（已完成）**：舊核心不再執行。Core v2 還從它拿的部分先搬過來（記錄 session、黑盒子、人群規則、Follow 掛勾）。F12「11」、「13」拿掉。
+  - **RC192**：刪除 `src/Core` 中只屬於舊核心的部分，以及只測舊核心的 QA 套件。內嵌 PIT runtime 的交接決定留或刪。`LegacyManages` 改名。條件見 3.29。
+- **之後**：`Data/Learning` 的舊檔案只在匯入時讀，不再寫入（RC191 起）。

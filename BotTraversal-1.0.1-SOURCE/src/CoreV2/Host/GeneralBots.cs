@@ -7,7 +7,6 @@ using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host

@@ -5,7 +5,6 @@ using System.Diagnostics;
 using EFT;
 using UnityEngine;
 using UnityEngine.AI;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Topology

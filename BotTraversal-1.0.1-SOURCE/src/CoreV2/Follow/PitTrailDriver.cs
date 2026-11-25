@@ -10,7 +10,6 @@ using BotTraversal.CoreV2.Host;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Follow
@@ -155,8 +154,7 @@ namespace BotTraversal.CoreV2.Follow
                     BotOwner bot = followers[i];
                     if (bot == null || bot.IsDead || string.IsNullOrEmpty(bot.ProfileId) || !FollowerOwnership.IsV2(bot)) continue;
                     if (!Runs.TryGetValue(bot.ProfileId, out Run r)) r = Begin(bot, now);
-                    // design review 5 risk 4: legacy work on a Core v2 follower hands it back for the raid
-                    if (Runtime.CoreV2FollowerHasLegacyWork(bot, out string legacy)) { FollowerOwnership.HandBack(bot, "legacyWork", legacy); continue; }
+                    // design review 5 risk 4 (legacy work on a Core v2 follower handed it back): RC191, the legacy core no longer runs
                     TickRun(r, leader, now);
                 }
                 Summary(now);

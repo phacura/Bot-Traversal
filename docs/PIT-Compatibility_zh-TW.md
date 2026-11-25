@@ -37,6 +37,18 @@ RC171b 改成 **看契約，不看版本**：PIT 更新後只要 BT 讀取的成
 - `adapter.status` 多了 `manualRegroup`（hooked／notHooked）。
 - Follow 步態與跟隨距離仍由 `FollowerCapabilityFollowGaitHost` 處理（舊核心的檔案，移除舊核心時再搬）。
 
+**RC191（舊核心不再執行）**
+- 移動中玩家的追趕（RC160，F12「06」）改由 Core v2 的 `CoreV2/Follow/PitFollowHook.cs` 掛在 `FollowAction.Follow(bool, float)`。
+  - 用型別全名 `pitTeam.BigBrain.Actions.FollowAction` 找，用上表 Follow 步態那一列的合約確認（`FollowGaitContractHolds`）。
+  - 不看版本，也不看審查過的 MVID。跟隨距離一樣要 1–100 m。
+  - 合約不符時 log 寫 `[BT] PIT Follow hook: FollowAction contract incomplete…`，PIT 自己的 Follow 照舊。
+- PIT 的 Follow 路徑（`BotPathController.GoToByWay`）與 `BotOwner.GoToPoint` 的守門改由 Core v2 的 `CoreV2/Crowd/CrowdWriteGuard.cs` 處理。
+  - 只剩人群規則：讓路中、或讓路後休息時往玩家方向走，就拒絕。
+  - 統計在 `v2.agent.summary` 的 `rc191`，`perf` 的 `pitFollowWays` 照舊。
+- 舊核心的 Follow 交接（給舊核心的隊友）與步態 prefix 不再安裝。
+  - PIT 1.1.2 以後有自己的衝刺滯後（`followSprintRequested`），BT 本來就不覆寫，所以不受影響。
+  - 更舊、沒有這個欄位的 PIT，改用 PIT 自己的步態。
+
 ## PIT 1.1.2 的兩個行為變更與 BT 的對應
 
 1. **Follow 路徑直接寫 `BotPathController.GoToByWay`**（`FollowAction.Route.cs` 的 `CommitPreparedFollowPath`），
@@ -52,7 +64,7 @@ RC171b 改成 **看契約，不看版本**：PIT 更新後只要 BT 讀取的成
 ## 驗證
 
 - `QA/Compatibility416`：讀實際安裝的 `pitFireTeam.dll`，檢查上表的簽章、唯讀 getter、`CustomLogic` 基底；
-  PIT 用 GoToByWay 時，BT DLL 必須有 `PatchBotPathControllerGoToByWay`。版本與 MVID 只回報。
+  PIT 用 GoToByWay 時，BT DLL 必須有 `CrowdWriteGuard.GoToByWay`（RC191 起；之前是舊核心的 `PatchBotPathControllerGoToByWay`）。版本與 MVID 只回報。
 - `QA/CorridorIntegrity/Replay`：版本准入、契約與距離合理性的純函式。
 - `QA/CorridorIntegrity/Test-Ingress.ps1` ＋ `Test-FaultDetection.ps1`：IL 檢查契約在任何 Patch 之前、GoToByWay 守門順序，拿掉呼叫的突變體必須被抓到。
 - `QA/RC169/Tests` 第 27 節：靜態 pin 與純規則。
@@ -61,4 +73,4 @@ RC171b 改成 **看契約，不看版本**：PIT 更新後只要 BT 讀取的成
 
 1. 把新版 `pitFireTeam.dll` 放進遊戲，跑完整 `QA/Run-CorridorQA.ps1`。
 2. Compatibility416 通過 → 不需要改 BT。
-3. 失敗會寫出缺的成員 → 只在 BT 的轉接層（`LegacyPITCompatibility`、`FollowerCapabilityFollowGaitHost`、`FollowerMovementWriterAuthorityPatch`）對應，`FollowerTraversalTestRuntime` 不放功能邏輯。
+3. 失敗會寫出缺的成員 → 只在 BT 的轉接層（RC191 起：`PitContract`、`PitFollowHook`、`CrowdWriteGuard`；內嵌版的 `LegacyPITCompatibility`）對應，`FollowerTraversalTestRuntime` 不放功能邏輯。

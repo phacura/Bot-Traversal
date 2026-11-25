@@ -8,7 +8,6 @@ using UnityEngine.AI;
 using BotTraversal.CoreV2.Diagnostics;
 using BotTraversal.CoreV2.Knowledge;
 using Topology = BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 
 namespace BotTraversal.CoreV2.Host
 {

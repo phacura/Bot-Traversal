@@ -6,7 +6,6 @@ using System.Text;
 using BotTraversal.Core;
 using EFT;
 using UnityEngine;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Diagnostics
@@ -25,6 +24,32 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class MotionTelemetry
     {
+        // RC191 (retirement item 13 E): the legacy probe and route mission the black box showed (the legacy runtime's
+        // views, copied as they were). The legacy core no longer runs, so both stay inactive; the columns stay in the trace.
+        internal readonly struct ProbeView
+        {
+            internal readonly bool Active;
+            internal readonly int AttemptId;
+            internal readonly int EdgeId;
+            internal readonly string Kind;
+            internal readonly string Stage;
+            internal readonly float StageAge;
+            internal readonly float RequestedAt;
+        }
+
+        internal readonly struct MissionView
+        {
+            internal readonly bool Active;
+            internal readonly int MissionId;
+            internal readonly int StepIndex;
+            internal readonly int StepCount;
+            internal readonly int EdgeId;
+            internal readonly string Kind;
+            internal readonly Vector3 Entry;
+            internal readonly Vector3 Exit;
+            internal readonly bool PortalWaiting;
+        }
+
         private const float SampleInterval = 0.05f;
         private const int RingSize = 160;               // 8 s at 20 Hz
         private const float StallPreWindow = 4.0f;
@@ -157,8 +182,8 @@ namespace BotTraversal.CoreV2.Diagnostics
             internal float NextTraceAt;
 
             // Overlay view (latest).
-            internal Runtime.DiagnosticsV2ProbeView Probe;
-            internal Runtime.DiagnosticsV2MissionView Mission;
+            internal ProbeView Probe;
+            internal MissionView Mission;
             internal Vector3 MoverDestination;
             internal bool MoverHasPath, MoverMoving, MoverPause;
         }
@@ -525,8 +550,8 @@ namespace BotTraversal.CoreV2.Diagnostics
                 OnOwnerChanged(track.ProfileId, track.Owner, track.Generation, owner, generation, "observedBySampler");
             }
 
-            track.Probe = Runtime.ReadDiagnosticsV2Probe(bot);
-            track.Mission = Runtime.ReadDiagnosticsV2Mission(bot);
+            track.Probe = default;     // RC191: no legacy probe
+            track.Mission = default;   // RC191: no legacy route mission
             if (track.ZeroActive && now - track.ZeroLast > ZeroStreakGap) CloseZeroStreak(track, now);
 
             float leaderDistance = leader != null ? Vector3.Distance(pos, leader.Position) : -1f;
@@ -976,7 +1001,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                     while (type.DeclaringType != null && type.Name.IndexOf('<') >= 0) type = type.DeclaringType;
                     string ns = type.Namespace ?? string.Empty;
                     string name = type.Name;
-                    if (name == "MotionTelemetry" || name == "FollowerControlBackend" ||
+                    if (name == "MotionTelemetry" || name == "FollowerControlBackend" || name == "CrowdWriteGuard" ||   // RC191
                         name == "FollowerMovementWriterAuthorityPatch" ||
                         (name == "FollowerMovementWriterAuthority" && method.Name.StartsWith("TryCommit", StringComparison.Ordinal)))
                         continue;

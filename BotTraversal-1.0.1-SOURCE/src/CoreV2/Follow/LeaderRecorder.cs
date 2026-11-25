@@ -243,6 +243,21 @@ namespace BotTraversal.CoreV2.Follow
             };
             Crumbs.Add(c);
             PointsRecorded++;
+            // RC191 (retirement item 13 D): the legacy learner's playerBreadcrumb event, now Core v2's (the analyzer's player
+            // path for the follow KPI); the same keys, written for every footprint point Core v2 records
+            if (V2Log.EventsActive)
+                V2Log.Event("playerBreadcrumb", null, new
+                {
+                    breadcrumbSequence = c.P.Seq,
+                    profileId = player.ProfileId,
+                    position = new { x = pos.x, y = pos.y, z = pos.z },
+                    direction = new { x = dir.x, y = dir.y, z = dir.z },
+                    state,
+                    sprinting = c.Sprint,
+                    grounded,
+                    pose,
+                    navMesh = new { sampled = onNav, radius = CapturePolicy.NavMeshRadius }
+                });
             while (Crumbs.Count > 1 && CapturePolicy.Prune(Crumbs.Count, now - Crumbs[0].P.At)) Crumbs.RemoveAt(0);
             Settle(c, now);
             WalkStep(contiguous ? prev : null, c, boundary, now);

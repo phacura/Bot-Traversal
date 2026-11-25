@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT;
 using UnityEngine;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 using BotTraversal.CoreV2.Host;
 
@@ -105,7 +104,7 @@ namespace BotTraversal.CoreV2.Follow
                 float now = Time.time;
                 BotState state = Get(bot.ProfileId);
                 bool v2 = global::BotTraversal.CoreV2.Host.FollowerOwnership.IsV2(bot);   // RC172b: Core v2's PIT follower
-                bool eligible = v2 ? PitTrailDriver.MovingFollowEligible(bot) : Runtime.IsCapabilityOrdinaryFollowEligible(bot);
+                bool eligible = v2 && PitTrailDriver.MovingFollowEligible(bot);   // RC191: a follower Core v2 does not drive is PIT's own
                 float distance = Vector3.Distance(bot.Position, leaderPosition);
                 BotMover mover = bot.Mover;
                 bool moverHasPath = mover != null && mover.HasPathAndNoComplete;
@@ -115,7 +114,7 @@ namespace BotTraversal.CoreV2.Follow
                     leaderStoppedSince < 0f ? 0f : now - leaderStoppedSince,
                     now - state.LastAttemptAt <= PostTraversalWindowSeconds,
                     state.Active, IsDecisionDue(followAction, now), moverHasPath, staleness, now - state.LastForceAt,
-                    eligible && (v2 ? PitTrailDriver.WorkAhead(bot) : Runtime.IsCapabilityTraversalWorkAhead(bot)));
+                    eligible && PitTrailDriver.WorkAhead(bot));
                 MovingLeaderFollowPolicy.Output output = MovingLeaderFollowPolicy.Decide(input);
 
                 if (output.Active != state.Active)

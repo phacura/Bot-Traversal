@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using BotTraversal.CoreV2.Knowledge;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host

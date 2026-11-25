@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using EFT;
 using UnityEngine;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
@@ -79,8 +78,7 @@ namespace BotTraversal.CoreV2.Agent
                 bool dead = true;
                 try { dead = hold.Bot == null || hold.Bot.IsDead || hold.Mover == null; } catch { }
                 if (dead || HoldsPose(hold.Bot)) { FollowerEnded.Add(kv.Key); continue; }
-                float want = float.NaN;
-                try { want = Runtime.FollowerCrouchPose(hold.Bot); } catch { }
+                float want = float.NaN;   // RC191: no legacy follower asks for its crouch any more (the hold ends at its grace)
                 bool wants = PosturePolicy.Crouched(want);
                 if (!PosturePolicy.FollowerKeep(wants, now, hold.Until)) { FollowerEnded.Add(kv.Key); continue; }
                 if (wants) hold.Pose = Math.Min(hold.Pose, PosturePolicy.Normalize(want));

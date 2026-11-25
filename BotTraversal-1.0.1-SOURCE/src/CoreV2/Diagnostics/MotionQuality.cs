@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using EFT;
 using UnityEngine;
 using BotTraversal.Core;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Diagnostics

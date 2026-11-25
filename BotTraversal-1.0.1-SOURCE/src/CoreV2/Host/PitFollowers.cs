@@ -29,7 +29,10 @@ namespace BotTraversal.CoreV2.Host
             catch { return false; }
         }
 
-        /// <summary>A PIT follower the legacy core manages; Core v2's own PIT followers are not (FollowerOwnership).</summary>
+        /// <summary>
+        /// A PIT follower Core v2 does not drive (FollowerOwnership). Until RC190 the legacy core managed it; RC191: the legacy
+        /// core no longer runs, so it is PIT's own (F12 07 Off) - Core v2 leaves it alone (no lease, no leak scan). RC192 renames it.
+        /// </summary>
         internal static bool LegacyManages(BotOwner bot) => IsPit(bot) && !FollowerOwnership.IsV2(bot);
 
         // A PIT build that embeds its own full traversal runtime: its followers are never claimed (that would be a second
@@ -103,7 +106,7 @@ namespace BotTraversal.CoreV2.Host
         internal static bool FollowGaitContractHolds(bool pitAssembly, bool customLogic, bool distanceGetterFloat, bool gaitSignature, bool followSignature)
             => pitAssembly && customLogic && distanceGetterFloat && gaitSignature && followSignature;
 
-        private static bool DerivesFrom(Type type, string baseName)
+        internal static bool DerivesFrom(Type type, string baseName)   // RC191: also the Follow hook's contract
         {
             for (Type t = type; t != null; t = t.BaseType)
                 if (string.Equals(t.FullName, baseName, StringComparison.Ordinal)) return true;

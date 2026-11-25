@@ -9,7 +9,6 @@ using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
 using UnityEngine;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal.CoreV2.Diagnostics
@@ -20,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC190-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC190.SPT416";
+        internal const string ReleaseMarker = "V2-RC191-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC191.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -99,14 +98,14 @@ namespace BotTraversal.CoreV2.Diagnostics
                         collisionYield = BotTraversalPlugin.CollisionYield?.Value.ToString(),
                         collisionYieldDistance = BotTraversalPlugin.CollisionYieldDistance?.Value,
                         privateNavMeshLinks = BotTraversalPlugin.PrivateNavMeshLinks?.Value,
-                        pitFollowersCore = BotTraversalPlugin.PitFollowersCore?.Value.ToString(),   // RC172b2
-                        pitFollowersCoreIs = global::BotTraversal.CoreV2.Host.PitFollowerCoreDefaults.Describe(global::BotTraversal.CoreV2.Host.FollowerOwnership.Setting),   // RC176
+                        pitFollowersCore = global::BotTraversal.CoreV2.Host.FollowerOwnership.Setting.ToString(),   // RC172b2; RC191: always All (F12 "11" removed)
+                        pitFollowersCoreIs = global::BotTraversal.CoreV2.Host.PitFollowerCoreDefaults.Only,   // RC176; RC191: "only" - the legacy core no longer runs
                         blackBoxHz = 20,
                         stallWindowSeconds = new[] { -4, 2 }
                     },
                     game = new { unity = Application.unityVersion, version = Application.version },
-                    map = Runtime.DiagnosticsV2LocationId,
-                    raidGeneration = Runtime.DiagnosticsV2RaidGeneration,
+                    map = RaidLog.LocationId,   // RC191 (item 13 D): Core v2's own raid log
+                    raidGeneration = RaidLog.RaidGeneration,
                     pit = new
                     {
                         installed = IsInstalled("xyz.pit.fireteam"),

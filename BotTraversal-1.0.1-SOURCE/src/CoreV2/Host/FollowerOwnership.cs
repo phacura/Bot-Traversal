@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using EFT;
 using UnityEngine;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Host
@@ -23,7 +22,13 @@ namespace BotTraversal.CoreV2.Host
         internal const PitFollowerCore Default = PitFollowerCore.All;
         internal const PitFollowerCore Legacy = PitFollowerCore.None;   // the way back
 
-        /// <summary>"default", "legacy" (every follower on the legacy core) or "custom" - written with the raid's options.</summary>
+        /// <summary>
+        /// RC191 (retirement plan section 4): the legacy core no longer runs and F12 "11" is gone; the raid's options say "only"
+        /// (Core v2 is the only core). A PIT follower Core v2 does not drive (F12 07 = Off) is left to PIT itself.
+        /// </summary>
+        internal const string Only = "only";
+
+        /// <summary>"default", "legacy" (every follower on the legacy core) or "custom" - written with the raid's options until RC190.</summary>
         internal static string Describe(PitFollowerCore value)
             => value == Default ? "default" : value == Legacy ? "legacy" : "custom";
     }
@@ -74,8 +79,8 @@ namespace BotTraversal.CoreV2.Host
         private static int registered;
         internal static int V2Count, LegacyCount, Conflicts;
 
-        internal static PitFollowerCore Setting =>
-            BotTraversalPlugin.PitFollowersCore != null ? BotTraversalPlugin.PitFollowersCore.Value : PitFollowerCoreDefaults.Default;   // RC176: was None
+        // RC191: F12 "11" removed with the legacy core - every PIT follower is Core v2's while Core v2 is on (07 not Off)
+        internal static PitFollowerCore Setting => PitFollowerCoreDefaults.Default;   // RC176: was None
 
         /// <summary>This raid's mode (the setting at the first registration; RC172b2: or the last change applied in the raid).</summary>
         internal static PitFollowerCore RaidMode => armed ? raidMode : Setting;
@@ -149,8 +154,7 @@ namespace BotTraversal.CoreV2.Host
                 bool current = Owners[id];
                 bool want = FollowerOwnershipPolicy.V2(mode, coreOn, Ordinals.TryGetValue(id, out int ordinal) ? ordinal : -1);
                 if (want == current) continue;
-                string legacy = null;
-                bool legacyWork = want && Runtime.CoreV2FollowerHasLegacyWork(bot, out legacy);
+                bool legacyWork = false;   // RC191: the legacy core no longer runs, so it never has work on a follower
                 bool busy = !want && global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(bot);
                 bool route = !want && global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot);
                 if (!FollowerOwnershipPolicy.MaySwitch(want, legacyWork, busy, route)) { waiting++; continue; }

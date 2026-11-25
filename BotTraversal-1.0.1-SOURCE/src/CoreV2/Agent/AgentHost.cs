@@ -11,7 +11,6 @@ using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
@@ -746,6 +745,16 @@ namespace BotTraversal.CoreV2.Agent
                 {
                     turnsCarried = PortalAdmission.TurnsCarried, flipHolds = PortalAdmission.FlipHolds, maxTransfers = PortalAdmission.MaxTransfers,   // RC173z rules 1 / 2
                     doorIndex = new { builtAtStart = DoorLinkIndex.BuiltAtStart, builds = DoorLinkIndex.Builds, lazyScans = DoorLinkIndex.LazyScans, pruned = DoorLinkIndex.Pruned, links = DoorLinkIndex.Count, ms = Math.Round(DoorLinkIndex.BuildMs, 1) }   // RC173z rule 3
+                },
+                // RC191 (retirement plan section 4): what moved out of the legacy core - the crowd rules on PIT's own writes, the PIT
+                // Follow hook of the moving-leader chase and the black box snapshots
+                rc191 = new
+                {
+                    crowdTargets = global::BotTraversal.CoreV2.Crowd.CrowdWriteGuard.Targets, goToPointRefused = global::BotTraversal.CoreV2.Crowd.CrowdWriteGuard.GoToPointRefusals,
+                    pitFollowWays = global::BotTraversal.CoreV2.Crowd.CrowdWriteGuard.PitFollowWays, pitFollowWaysRefused = global::BotTraversal.CoreV2.Crowd.CrowdWriteGuard.PitFollowWaysRefused,
+                    followHook = global::BotTraversal.CoreV2.Follow.PitFollowHook.Active, followCalls = global::BotTraversal.CoreV2.Follow.PitFollowHook.Calls,
+                    followApplied = global::BotTraversal.CoreV2.Follow.PitFollowHook.Applied, followErrors = global::BotTraversal.CoreV2.Follow.PitFollowHook.Errors,
+                    snapshots = global::BotTraversal.CoreV2.Diagnostics.FollowerSnapshots.Written, snapshotErrors = global::BotTraversal.CoreV2.Diagnostics.FollowerSnapshots.Errors
                 },
                 rc173y = new { waitsBehindHolder = WaitsBehindHolder, teammateChaseHolds = global::BotTraversal.CoreV2.Follow.TrailHost.TeammateChaseHolds },   // RC173y rules 1 / 2
                 rc173x = new { approachStraightProgress = ApproachStraightProgress, groupOverlapMoves = YieldController.GroupOverlapMoves },   // RC173x rules 1 / 2

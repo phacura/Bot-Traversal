@@ -10,7 +10,6 @@ using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Host;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.Api

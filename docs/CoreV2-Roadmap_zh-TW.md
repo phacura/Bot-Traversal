@@ -94,6 +94,7 @@
 | RC188 | 已實作（2026-11-24；raid 20261124-211634 bigmap，RC187：小門 WT、雙木板 WT、橋旁 WT + DropDown 都正常；使用者回報水管的 Climb + DropDown 隊友有時往後跳下，並希望玩家示範成功的都盡量學）：示範不再用大小的窗，只拒絕失敗、不需要、沒有移動的；距離與高度用在空中的時間判斷（`CapturePolicy.AirReach`）；0.15～0.55 m 的小落差與不到 0.85 m 的 WalkThrough 在一般 NavMesh 走不到時也學；Core v2 自己的示範在發佈與足跡用同樣的範圍；同方向的代替不能是腿 chain、入口不能在示範後面（`TrailEdges.StandIn`）。觀察期第一個 RC | Opus 5.5／high |
 | RC189 | 已實作（2026-11-24；raid 20261124-222449 bigmap，RC188，4 隻 PIT 隊友：使用者沒有看到問題；Core v2 跨越 98 次全部成功、卡住 0、自動傳送 0；大小的窗 0、腿 chain 的代替 0；legacy only 12 筆都不是隊友漏掉的地方）：短的示範（小落差、短 WalkThrough）是已發佈的 WalkThrough 時記成那條的跨越，不再多建候選（小門，`CapturePolicy.KnownShortCrossing`）；parity 的 legacy only 每一筆判定原因（`notNeeded`／`duplicate`／`nearOwn`／`gap`，`CapturePolicy.LegacyOnlyVerdict`），gap 0 是 RC190 移除舊核心的關卡。觀察期第二個 RC | Opus 5.5／high |
 | RC190 | 已實作（2026-11-25；raid 20261125-103438 bigmap，RC189，4 隻 PIT 隊友：使用者回報崎嶇 WalkThrough 第一次回頭轉圈；Core v2 跨越 131 次（失敗 0、partial 1）、卡住 0、自動傳送 0；gap 0）：RC189 的 knownShort 把坡中間 0.31 m 的小落差記成 3.3 m 的 #159 反向跨越（舊學習器「走過出口」的半徑 1.55／1.85 m），隊友被送過頭、下一段又往回 1.85 m，Chris 轉 438°、Ghost 381°；短的示範兩端都要在 link 兩端 0.85 m 內才算它的跨越（`CapturePolicy.KnownShortEndRadius`，同 RC187 已知 DropDown）；分析器 RC190 一節計算往回的起點。擷取退步，舊核心移除順延到 RC191 | Opus 5.5／high |
+| RC191 | 已實作（2026-11-25；raid 20261125-113318 bigmap，RC190，4 隻 PIT 隊友：使用者沒有看到問題；卡住 0、轉 300° 以上 0、跨越全部成功（Drop 27、Jump 4、Vault／Climb 17、Walk 67）；gap 0、往回的起點 0，移除條件符合）：舊核心不再執行。Core v2 還從它拿的先搬過來：這一局的 JSONL 記錄（`RaidLog`）、每秒的黑盒子（`FollowerSnapshots`）與玩家的 `playerBreadcrumb`、PIT 自己移動指令的人群規則（`CrowdWriteGuard`）、移動中玩家的追趕掛勾（`PitFollowHook`，不看 PIT 版本）。F12「11」「13」拿掉，`Data/Learning` 不再寫入。程式碼刪除在 RC192 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
 | RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
@@ -927,6 +928,18 @@
 | 分析器 | RC190 一節：同一串示範下一段的起點比上一段終點往回超過 0.5 m 的次數（目標 0；這局 1、RC188 那局 0）；同一個跨越連續記兩次另外列出。 |
 | 驗證 | QA 第 101 節：崎嶇的那段小落差不是 #159／#222 的跨越；不管要求的半徑多大都只到 0.85 m；小門兩個方向照舊；程式碼、分析器、文件、沒有地圖名稱。舊 pin 以「RC190 migration」改寫：版本（Program.cs 與 Test-Ingress 2 處）。 |
 | 進度 | 擷取的退步，照 LegacyRetirement 3.25 先修再觀察一個 RC：舊核心移除最快 RC191（RC190 實測沒有回報、gap 0、往回的起點 0）。 |
+
+## RC191：舊核心不再執行；Core v2 還在用的部分先搬過來
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上 raid 20261125-113318 的 log 與資料檔：目前測試沒有看到問題；要求完整分析後繼續做 RC191（LegacyRetirement 第 4 節）。 |
+| 實測 | raid 20261125-113318 bigmap，10.7 分鐘，RC190，PIT 帶 4 隻隊友，Fika 主機：卡住或走錯方向超過 8 秒 0；轉 300° 以上 0；Drop 27、Jump 4、Vault／Climb 17、Walk 67 全部成功。RC189 一節 legacy only 15 筆（notNeeded 6、duplicate 2、nearOwn 7），gap 0；RC190 一節往回的起點 0。品質門檻稍微超過的兩項（排隊等待 p90 3.13 秒、最差一隻 3.1%）跟舊核心無關。 |
+| 盤點 | 第 2 節列的之外，Core v2 還有兩個依賴：PIT 對 PIT 隊友下的 GoToPoint／Follow 路徑的人群規則（RC173w 規則 3）在舊的移動寫入授權 patch 裡；移動中玩家的追趕（RC160）掛在舊核心的 gait patch 上。另外記錄 session 與黑盒子 snapshot 也還在舊執行期。 |
+| 做法 | 移除分兩步。RC191：搬過來再停掉——`RaidLog`（同資料夾、檔名、schema、寫入執行緒、佇列規則）、`FollowerSnapshots`（同樣的 key）、`LeaderRecorder` 寫 `playerBreadcrumb`、`CrowdWriteGuard`（同樣的目標與規則，Bot Traversal 自己的寫入不拒絕，出錯放行）、`PitFollowHook`（用型別全名與成員合約找，不看版本）。外掛不再初始化、開始、tick、結束舊執行期，不裝舊的寫入授權與學習閘門，沒有舊核心註冊進 Core v2。F12「11」「13」拿掉並清掉設定檔的舊值；F12「07」關掉時 PIT 隊友完全交給 PIT。RC192：刪除 `src/Core` 只屬於舊核心的程式碼與只測舊核心的 QA 套件。 |
+| 分析器 | RC191 一節（RC191 以後的版本）：隊友核心 `only`、舊核心的事件數（目標 0）、黑盒子筆數、`v2.agent.summary` 的 `rc191`（人群規則掛勾數與拒絕數、Follow 掛勾是否啟用與次數、snapshot 錯誤）。 |
+| 驗證 | QA 第 102 節：記錄的數字與佇列規則、檔名與寫入執行緒跟舊的一樣；snapshot 的進度規則與 key；Follow 掛勾的距離規則與不看版本；人群規則的目標與規則；外掛沒有任何舊執行期的呼叫；Core v2 沒有一個檔案呼叫舊執行期；分析器、文件、沒有地圖名稱。舊 pin 以「RC191 migration」改寫（舊核心的分支、F12「11」「13」、外掛的開局與每幀、V2Log、YieldReadiness、看門狗、追趕、姿勢、人群），以及版本（Program.cs 與 Test-Ingress）。 |
+| 進度 | RC192 刪除舊核心程式碼的條件見 LegacyRetirement 3.29：RC191 實測跟隨、跨越、讓路沒有退步；RC191 一節舊事件 0、Follow 掛勾 active、人群規則掛勾數大於 0、snapshot 錯誤 0。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

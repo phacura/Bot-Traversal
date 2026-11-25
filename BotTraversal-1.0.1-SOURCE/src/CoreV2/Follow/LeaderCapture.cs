@@ -54,7 +54,7 @@ namespace BotTraversal.CoreV2.Follow
         /// <summary>A new raid (CoreV2Host.RaidStarted): the F12 "13" choice is latched, the recorder starts empty.</summary>
         internal static void ResetRaid()
         {
-            CaptureSource setting = BotTraversalPlugin.DemoCapture != null ? BotTraversalPlugin.DemoCapture.Value : CaptureSource.CoreV2;
+            CaptureSource setting = CaptureSource.CoreV2;   // RC191: F12 "13" removed with the legacy learner (nothing registers it)
             source = CapturePolicy.Choose(setting, legacy != null);
             LeaderRecorder.ResetRaid();
             OwnScratch.Clear(); LegacyScratch.Clear(); OwnJudged.Clear(); LegacyJudged.Clear(); LegacyMatched.Clear();

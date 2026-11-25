@@ -9,7 +9,6 @@ using UnityEngine.AI;
 using BotTraversal.CoreV2.Follow;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.TestTools;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 using BotTraversal.CoreV2.Host;
 

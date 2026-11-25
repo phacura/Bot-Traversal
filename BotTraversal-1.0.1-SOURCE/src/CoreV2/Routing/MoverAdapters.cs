@@ -8,7 +8,6 @@ using HarmonyLib;
 using UnityEngine;
 using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Host;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Routing

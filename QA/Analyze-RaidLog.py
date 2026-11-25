@@ -305,6 +305,7 @@ def analyze(parts, source):
     rc188_section(events, w, out)  # RC188: what the player finished is learned; same-way stand-ins
     rc189_section(events, w, out)  # RC189: short known crossings; legacy-only verdicts (the gate for removing the legacy core)
     rc190_section(events, w, out)  # RC190: chain steps that start behind the step before (a follower sent back)
+    rc191_section(events, w, out)  # RC191: the legacy core no longer runs (no legacy event, the moved guards and black box)
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2884,6 +2885,48 @@ def rc188_group(r):
     if r in RC188_NOTHING:
         return 'nothingMoved'
     return 'sizeWindow' if r == 'implausible' else 'other'
+
+
+# RC191: the event types only the legacy core wrote (its learner, its capability executor and its writer authority)
+LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
+                             r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
+                             r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc191_section(events, w, out):
+    """RC191 (docs/CoreV2-LegacyRetirement_zh-TW.md section 4): the legacy core no longer runs. Every PIT follower is
+    Core v2's (options pitFollowersCoreIs "only"), the raid log is Core v2's own and no legacy event is written (target 0);
+    the black box (followerSnapshot, playerBreadcrumb) goes on, and the pieces that moved out of the legacy core report in
+    v2.agent.summary rc191: the crowd guard on PIT's own writes, the PIT Follow hook of the moving-leader chase and the
+    snapshots. Only for a build of RC191 or later."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    if not m or int(m.group(1)) < 191:
+        return
+    opts = header.get('options') or {}
+    legacy = collections.Counter(e.get('eventType') for e in events if LEGACY_EVENT_RE.match(str(e.get('eventType') or '')))
+    snaps = sum(1 for e in events if e.get('eventType') == 'followerSnapshot')
+    crumbs = sum(1 for e in events if e.get('eventType') == 'playerBreadcrumb')
+    summ = {}
+    for e in events:
+        if e.get('eventType') == 'v2.agent.summary':
+            summ = (e.get('payload') or {}).get('rc191') or summ
+    w('')
+    w('## RC191 The legacy core retired')
+    w('- PIT followers core: %s (target only)' % opts.get('pitFollowersCoreIs'))
+    w('- Legacy events in the log (target 0): %d%s' % (sum(legacy.values()),
+      ' - **' + ', '.join('%s %d' % kv for kv in legacy.most_common(6)) + '**' if legacy else ''))
+    w('- Black box: followerSnapshot %d, playerBreadcrumb %d%s' % (snaps, crumbs, ' (snapshot errors %s)' % summ.get('snapshotErrors') if summ.get('snapshotErrors') else ''))
+    if summ:
+        w('- Crowd guard: %s targets; PIT GoToPoint refused %s, PIT Follow ways %s (refused %s)' % (
+            summ.get('crowdTargets'), summ.get('goToPointRefused'), summ.get('pitFollowWays'), summ.get('pitFollowWaysRefused')))
+        w('- PIT Follow hook: %s; calls %s, moving-leader applied %s, errors %s' % (
+            'active' if summ.get('followHook') else '**not active**', summ.get('followCalls'), summ.get('followApplied'), summ.get('followErrors')))
+    else:
+        w('- No v2.agent.summary rc191 in the log')
+    out['rc191'] = {'coreIs': opts.get('pitFollowersCoreIs'), 'legacyEvents': sum(legacy.values()), 'snapshots': snaps, 'breadcrumbs': crumbs,
+                    'followHook': summ.get('followHook'), 'crowdTargets': summ.get('crowdTargets')}
+    w('')
 
 
 def rc190_section(events, w, out):

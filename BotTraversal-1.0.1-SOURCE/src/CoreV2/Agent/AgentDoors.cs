@@ -6,7 +6,6 @@ using EFT;
 using EFT.Interactive;
 using UnityEngine;
 using BotTraversal.CoreV2.Knowledge;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent

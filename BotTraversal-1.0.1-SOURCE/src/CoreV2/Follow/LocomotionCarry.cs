@@ -5,7 +5,6 @@ using BotTraversal.Core;
 using EFT;
 using UnityEngine;
 using UnityEngine.AI;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 using BotTraversal.CoreV2.Host;
 
@@ -58,12 +57,11 @@ namespace BotTraversal.CoreV2.Follow
                 velocity.y = 0f;
                 var state = player.CurrentStateName;
                 bool running = state == EPlayerState.Run || state == EPlayerState.Sprint;
-                var mission = Runtime.ReadDiagnosticsV2Mission(bot);
-                float entryDistance = mission.Active ? Vector3.Distance(player.Position, mission.Entry) : float.MaxValue;
+                float entryDistance = float.MaxValue;   // RC191: the legacy route mission is gone (no entry ahead)
                 bool edge = velocity.sqrMagnitude > 0.01f &&
                             NavMesh.Raycast(player.Position, player.Position + velocity.normalized * EdgeProbeMeters, out _, NavMesh.AllAreas);
                 if (!Qualifies(PitFollowers.TraversalEnabled, player.MovementContext.IsGrounded, running,
-                    input.magnitude, velocity.magnitude, Runtime.HasActiveTraversalProbe(bot), entryDistance, edge))
+                    input.magnitude, velocity.magnitude, false, entryDistance, edge))   // RC191: no legacy probe
                     return;
                 Active[bot.ProfileId] = new Carry
                 {
@@ -115,7 +113,6 @@ namespace BotTraversal.CoreV2.Follow
                 if (Time.time > carry.Until) return "window";
                 if (bot.Mover != null && bot.Mover.IsMoving) return "moverResumed";
                 if (!player.MovementContext.IsGrounded) return "airborne";
-                if (Runtime.HasActiveTraversalProbe(bot)) return "probeStarted";
                 // RC179 (item 4): the writer door and the rule are Core v2's (MovementWriters, MovementWriterPolicy.CarryMayWrite)
                 long generation = MovementWriters.PeekGeneration(bot, out var owner);
                 if (!MovementWriterPolicy.CarryMayWrite(owner, generation))

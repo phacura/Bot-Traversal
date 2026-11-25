@@ -8,7 +8,6 @@ using BotTraversal.CoreV2.Follow;
 using BotTraversal.CoreV2.Host;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 
 namespace BotTraversal.CoreV2.Crowd
 {
@@ -39,13 +38,14 @@ namespace BotTraversal.CoreV2.Crowd
         /// Core v2 answers for every follower except the legacy core's own (PitFollowers.LegacyManages). RC185 (raid
         /// 20261124-144058: the one legacy question of the raid was a PIT follower that had just died - IsPit is false for a
         /// dead bot, so CoreSelector.IsV2 was too): a bot that is not the legacy core's is Core v2's, dead or alive.
+        /// RC191: the legacy core no longer runs - Core v2 answers for every bot (LegacyAsked stays 0).
         /// </summary>
-        private static bool Own(BotOwner bot) => bot != null && !PitFollowers.LegacyManages(bot);
+        private static bool Own(BotOwner bot) => bot != null;
 
         /// <summary>May the follower step aside now (hold: under a PIT Hold command, a 0.5 m shuffle only).</summary>
         internal static bool Eligibility(BotOwner bot, out bool hold, out string why)
         {
-            if (!Own(bot)) { LegacyAsked++; return Runtime.YieldEligibility(bot, out hold, out why); }
+            if (!Own(bot)) { LegacyAsked++; hold = false; why = "noBot"; return false; }
             OwnAnswered++;
             hold = false;
             Player player = bot.GetPlayer;
@@ -79,31 +79,28 @@ namespace BotTraversal.CoreV2.Crowd
         /// <summary>The follower's right of way.</summary>
         internal static YieldPriority PriorityOf(BotOwner bot, float planarSpeed)
         {
-            if (!Own(bot)) return Runtime.YieldPriorityOf(bot, planarSpeed);
             return YieldReadinessPolicy.Priority(AgentHost.IsBusy(bot) && !AgentHost.Waits(bot) && !AgentHost.TracksOwnPath(bot),
                 AgentHost.Waits(bot) || PitTrailDriver.Guards(bot), planarSpeed, bot?.Mover?.IsMoving == true);
         }
 
         /// <summary>The yield went past a bare legacy recovery latch (RC171c). A Core v2 follower has no legacy latch.</summary>
-        internal static bool LatchIgnored(BotOwner bot) => !Own(bot) && Runtime.YieldLatchIgnored(bot);
+        internal static bool LatchIgnored(BotOwner bot) => false;   // RC191: no legacy latch exists any more
 
         /// <summary>
         /// The point is inside the lane of a crossing a Core v2 agent holds (its link, 2.5 m before the entry to 1 m past the
-        /// exit) - or, while the legacy core manages a follower, inside one of its own lanes (portal queue, route mission).
+        /// exit) - until RC190 also, while the legacy core managed a follower, inside one of its own lanes.
         /// </summary>
         internal static bool InsideTraversalLane(Vector3 point, List<BotOwner> followers)
         {
-            bool legacy = false;
             if (followers != null)
                 foreach (BotOwner bot in followers)
                 {
                     if (bot == null) continue;
-                    if (!Own(bot)) { legacy = true; continue; }
                     int id = AgentHost.BusyEdge(bot);
                     if (id < 0 || !PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e) || e == null) continue;
                     if (YieldReadinessPolicy.InLinkLane(point.x, point.y, point.z, e.Entry, e.Exit)) return true;
                 }
-            return legacy && Runtime.IsInsideTraversalLane(point);
+            return false;
         }
     }
 

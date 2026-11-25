@@ -8,7 +8,6 @@ using BotTraversal.CoreV2.Crowd;
 using BotTraversal.CoreV2.Knowledge;
 using BotTraversal.CoreV2.Routing;
 using BotTraversal.CoreV2.Topology;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal.CoreV2.Agent
@@ -297,12 +296,8 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>A non-holder body standing on the staging point blocks the first in line (RC163: wait, not fail).</summary>
         private float StagingBlocked()
         {
-            // RC172b: in a mixed raid a legacy follower crossing this passage holds it like a body at the staging point
-            if (global::BotTraversal.CoreV2.Host.FollowerOwnership.Mixed && Runtime.LegacyTraversalOccupies(staging, settle, Bot, LegacyOccupantMetres))
-            {
-                AgentHost.LegacyOccupied++;
-                return 0f;
-            }
+            // RC172b: in a mixed raid a legacy follower crossing this passage held it like a body at the staging point;
+            // RC191: the legacy core no longer runs, so no raid is mixed (AgentHost.LegacyOccupied stays 0)
             // RC173r rule 1 (DropDown #1000031): a body behind this bot along the link's direction does not block it
             float ahead = AgentHost.BodyOnWay(Bot, staging, StagingBlockMetres, settle - staging, out _, out bool behind);
             if (behind && ahead > StagingBlockMetres && behindNotedFor != EdgeId)

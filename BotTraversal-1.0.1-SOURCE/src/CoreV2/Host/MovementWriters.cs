@@ -35,6 +35,18 @@ namespace BotTraversal.CoreV2.Host
     {
         private static IMovementWriterSource source;
 
+        // RC191: without a source, Core v2's own follow / bound writes are marked for the write guard (the legacy authority's
+        // explicit control scope did that): a guarded PIT destination write inside one is Bot Traversal's own, never refused.
+        [ThreadStatic] private static int ownDepth;
+        internal static bool OwnWrite => ownDepth > 0;
+
+        private sealed class OwnScope : IDisposable
+        {
+            private bool done;
+            internal OwnScope() { ownDepth++; }
+            public void Dispose() { if (done) return; done = true; if (ownDepth > 0) ownDepth--; }
+        }
+
         internal static void Register(IMovementWriterSource writerSource) => source = writerSource;
         internal static bool Registered => source != null;
 
@@ -43,7 +55,9 @@ namespace BotTraversal.CoreV2.Host
         {
             if (source != null) return source.TryEnterFollow(bot, reason, out scope, out block);
             scope = null; block = string.Empty;
-            return bot != null;
+            if (bot == null) return false;
+            scope = new OwnScope();   // RC191
+            return true;
         }
 
         /// <summary>A write bound to the writer and generation read just before (the locomotion carry).</summary>
@@ -51,7 +65,9 @@ namespace BotTraversal.CoreV2.Host
         {
             if (source != null) return source.TryEnterBound(bot, owner, generation, out scope, out block);
             scope = null; block = string.Empty;
-            return MovementWriterPolicy.CarryMayWrite(owner, generation);
+            if (!MovementWriterPolicy.CarryMayWrite(owner, generation)) return false;
+            scope = new OwnScope();   // RC191
+            return true;
         }
 
         /// <summary>EFT's Player.Move inside an entered scope.</summary>
@@ -90,8 +106,8 @@ namespace BotTraversal.CoreV2.Host
         }
 
         /// <summary>PIT Follow paths committed through BotPathController.GoToByWay (and refused), this session.</summary>
-        internal static int PitFollowWays => source?.PitFollowWays ?? 0;
-        internal static int PitFollowWaysRefused => source?.PitFollowWaysRefused ?? 0;
+        internal static int PitFollowWays => source?.PitFollowWays ?? global::BotTraversal.CoreV2.Crowd.CrowdWriteGuard.PitFollowWays;   // RC191: Core v2's guard
+        internal static int PitFollowWaysRefused => source?.PitFollowWaysRefused ?? global::BotTraversal.CoreV2.Crowd.CrowdWriteGuard.PitFollowWaysRefused;
 
         // The mover's bot, found by name (no version): the first field, then the first property that exists.
         private static readonly FieldInfo OwnerField =

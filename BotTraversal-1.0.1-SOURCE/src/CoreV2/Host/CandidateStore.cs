@@ -5,7 +5,6 @@ using System.IO;
 using EFT;
 using BotTraversal.CoreV2.Diagnostics;
 using BotTraversal.CoreV2.Knowledge;
-using Runtime = BotTraversal.Core.FollowerTraversalTestRuntime;
 
 namespace BotTraversal.CoreV2.Host
 {
