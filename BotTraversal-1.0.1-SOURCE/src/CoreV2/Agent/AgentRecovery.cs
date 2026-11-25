@@ -475,6 +475,7 @@ namespace BotTraversal.CoreV2.Agent
             LeavePortal("alternate");
             EdgeId = alt.Id; edge = alt; edgeClass = alt.Class;
             staging = PrivateLinkPublisher.U(alt.StagingIn); settle = PrivateLinkPublisher.U(alt.SettleOut);
+            ClearDropRunIn();   // RC195: another link, not the player's run-in
             pathCorners = null;     // the mover's path ran over the other link: rejoin re-issues the destination
             bool trail = false;
             if (wasPlanned) { plannedEdge = alt; trail = global::BotTraversal.CoreV2.Follow.TrailHost.SwapActive(Bot, from, alt.Id); }

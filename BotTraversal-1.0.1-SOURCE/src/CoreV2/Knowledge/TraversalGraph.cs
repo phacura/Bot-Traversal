@@ -40,6 +40,12 @@ namespace BotTraversal.CoreV2.Knowledge
         public string Chain;        // RC169e: "walk+drop" for a WalkThrough record joined to the DropDown record after it
         public List<TraversalEdge> Legs;   // RC175a: a leg-chain link (LegChainPolicy): the records crossed one after another, in order; null otherwise
         public List<V3> Lane;       // RC169f: Walk class: entry, the recorded lane points, exit (WalkLane.Build); null otherwise
+        // RC195: a temporary Drop's run-in - the player's breadcrumbs from its staging point to the entry (TrailPolicy.DropRunIn,
+        // the staging itself left out), walked by the Drop executor instead of the straight line; null otherwise. A crouched
+        // Drop goes down where the player went down on it (RunInCrouchAt, when HasRunInCrouch), standing before.
+        public List<V3> RunIn;
+        public bool HasRunInCrouch;
+        public V3 RunInCrouchAt;
         public VaultData Vault;     // RC170: VaultClimb class: what the native action needs (null when the record has none)
         public JumpData Jump;       // RC171: Jump class: the takeoff and landing points and the demonstrated gait (null when the record has none)
         // RC171d learning audit inputs (LearningIntakePolicy): the demonstrated pose (WalkThrough only, 1 = standing),

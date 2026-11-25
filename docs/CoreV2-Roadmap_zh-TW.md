@@ -981,6 +981,22 @@
 | 進度 | 下一步：排隊效率（等待 p90 約 3.1 秒）。 |
 
 
+## RC195：跳下的助跑沿玩家的路線走，並在玩家蹲下的地方才蹲
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上 raid 20261125-164829 的 log 與資料檔（bigmap，5.3 分鐘，RC194）：斜坡 WT + Vault 那邊第一隻隊友看起來有卡住，後來成功；玩家做了幾次 Climb 上水管、蹲著走過去再跳下到窗台，水管與窗台之間有高低落差，所以還是有失敗，最後一次換了角度和路徑才全部成功。要求完整分析後繼續做 RC195。 |
+| 分析（水管） | 四次示範（ep8–10、12–14、15–19、20–23）。7 次失敗都在同一個位置：身體停在約 (263.24, 9.25, z -21.35～-21.45)，是水管上一段 0.15–0.3 m 深的凹槽。玩家前三次都是**站著**沿 z≈-21.8 的同一條線跨過凹槽（足跡 549–553、430–431、792–793），跨過之後才蹲下；有一次玩家蹲著走也掉進凹槽（413–423）。Drop 執行器原本從 staging 到 settle 走直線，而且從 staging 就開始蹲：從旁邊 0.4–0.6 m 開始的隊友（startedInside、distanceToStaging 0.44–0.63）斜切過凹槽，蹲著的身體掉進去，下降 0.23 m 被當成落地，之後不前進就判 fellShort／executeTimeout。成功的大多是從線上開始的隊友。最後一次玩家從南邊另一條路（z -23 → -21.7）避開了凹槽，四隻都過了。 |
+| 分析（ep16） | 玩家從水管往回退了一步，記錄器把它記成小落差（smallDrop），但 settle 過的兩端一樣高（9.45 → 9.45，相距 0.14 m）。不往下的 Drop 永遠不會落地：Knight 在上面轉了 802° 後 executeTimeout 被傳送。平面 NavMesh 本來就接得通（2.3 m）。 |
+| 分析（斜坡 WT + Vault） | 第一隻 Knight 過了 WT 195 之後，自己的路線走已發佈的 DropDown 81（車門那裡，需要 Vault）。81 是試行連結（proofsBefore 1、minimum 2），stall 後被傳送回 staging、當局撤下（trialFailed），之後走 Vault 126。81 已累計兩次失敗（RC193 一次、這局一次），下一局 `trialFailedTwice` 不會再試，所以不需要新規則。 |
+| 修正 RC195 | (1) `TrailPolicy.DropRunIn`：暫時 Drop 的助跑是玩家的足跡，從 staging 接上足跡的那一點（往回 5 m 內，距 staging 0.6 m、高差 0.6 m 內離 staging 最近的一個）走到入口；`RunInLane` 去掉玩家繞回來的那段（`CutLoops`：離開一點又回到它 0.4 m 內、同一層、多走了 0.6 m 以上，就從那點直接接到回來的地方；鏈的下一步從 Climb 頂上的身體開始時，會接到玩家第一次掉進凹槽又退出來的足跡 412–429）和回頭點（`LanePolicy.DropBacktracks`）。`TrailHost.AttachRunIn` 在 staging 決定後附上；隊友接下這一步時複製一份（邊是共用的）。(2) `DropExecutor` 有助跑時用 Walk lane 的規則跟著走（`LaneFollower`：身體離線太遠先走到起點，再純追蹤；前視 0.5 m（`DropRunInPolicy.LookaheadMetres`），Walk lane 的 1 m 會在凹槽那裡把玩家路線的彎切掉 0.13 m）；進度、側向、長度都量在助跑上；空中和落地後沿最後一段的方向。沒有助跑時照舊走直線。(3) 蹲姿的 Drop 在玩家最後一段蹲姿開始的足跡才蹲（`TrailPolicy.CrouchFrom`、`DropRunInPolicy.CrouchArc`／`CrouchDue`）；之前站著，蹲下後整段維持。整段都蹲的，照舊從 staging 開始蹲。(4) `TrailEdges.DropDescends`：暫時 Drop 的出口沒有比入口低 0.05 m 以上就拒絕（`noDescent`），隊友沿足跡繼續走。都是通用規則，不看地圖、位置或物件。 |
+| 記錄 | `v2.trail.edge` 加 `runIn`（點數）、`crouchAt`；`v2.agent.crossing` 加 `runIn`（點數、長度、entryGate、crouchArc）；`v2.agent.result` 的 `drop` 加 `runIn`、`crouchDue`；`v2.trail.summary` 加 `dropRunIns`、`dropCrouchesDeferred`。 |
+| 分析器 | RC195 一節：暫時 Drop 有幾個走玩家的助跑、幾個有蹲下點、拒絕的 `noDescent`；每次暫時 Drop 失敗的起點（startedInside、距 staging）、助跑與蹲下狀態。RC194 的 log 也會列出暫時 Drop 的結果。 |
+| 驗證 | QA 第 106 節（raid 的足跡 543–560：助跑接在 548、走 549–556；凹槽上的點都在 z -21.76 以下，直線在 -21.62；蹲下點是 552；旁邊 0.5 m 的身體先走到起點；從 Climb 頂上開始的鏈步驟跳過玩家第一次掉進凹槽的那段（412 直接接 429）；ep16 的平 Drop 被拒、跳到窗台的不被拒）。 |
+| 沒有處理 | 凹槽本身（掉進去之後的救援）；已發佈的 Drop（沒有玩家足跡）照舊走直線。 |
+| 進度 | 下一步：排隊效率（等待 p90 約 3.1 秒）。 |
+
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

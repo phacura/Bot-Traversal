@@ -385,6 +385,122 @@ namespace BotTraversal.CoreV2.Follow
             return first;
         }
 
+        // ---------------- RC195: a temporary Drop's run-in walks the player's breadcrumbs ----------------
+        // Raid 20261125-164829 (the player climbed onto a pipe, walked along it and dropped onto a window ledge, four times):
+        // between the climb's top and the ledge the pipe has a gap 0.15 - 0.3 m deep. The player stepped over it standing,
+        // on one line along the pipe, and crouched just after it (breadcrumbs 549 - 553, 430 - 431, 792 - 793). The Drop
+        // executor ran the straight line from the staging point to the settle point, crouched from the staging point on:
+        // bodies that started 0.4 - 0.6 m to the side cut across the gap diagonally, and crouched bodies fell into it
+        // (seven failures at the same spot, fellShort / executeTimeout; the player fell in once crouched as well). Now the
+        // run-in is the player's own way (the breadcrumbs from where the staging point joins them to the entry), walked
+        // with the Walk lane's rules (LaneFollower: the body reaches the start first when it stands off the line), and a
+        // crouched Drop goes down where the player's last crouched stretch began.
+        internal const float RunInJoinMetres = 0.6f;
+
+        /// <summary>
+        /// RC195: the breadcrumbs a temporary Drop's run-in walks - back from <paramref name="startSeq"/> (at most RunInMaxMetres
+        /// walked) to the breadcrumb nearest the staging point within 0.6 m and ReachVertical (the join, left out; the later one
+        /// of equals), then forward to the entry. Null when no breadcrumb joins the staging point or the staging point stands
+        /// at the entry.
+        /// </summary>
+        internal static List<TrailPoint> DropRunIn(IList<TrailPoint> points, int startSeq, V3 staging)
+        {
+            if (points == null || !Finite(staging.X) || !Finite(staging.Y) || !Finite(staging.Z)) return null;
+            int at = -1;
+            for (int i = points.Count - 1; i >= 0; i--) if (points[i].Seq <= startSeq) { at = i; break; }
+            if (at < 0) return null;
+            float walked = 0f, best = float.PositiveInfinity;
+            int join = -1;
+            for (int i = at; i >= 0; i--)
+            {
+                if (i < at)
+                {
+                    walked += Planar(points[i].Pos, points[i + 1].Pos);
+                    if (!Finite(walked) || walked > RunInMaxMetres) break;
+                }
+                float d = Planar(points[i].Pos, staging);
+                if (d <= RunInJoinMetres && d < best && Math.Abs(points[i].Pos.Y - staging.Y) <= ReachVertical) { join = i; best = d; }
+            }
+            if (join < 0 || join >= at) return null;
+            var run = new List<TrailPoint>(at - join);
+            for (int i = join + 1; i <= at; i++) run.Add(points[i]);
+            return run;
+        }
+
+        // RC195: a chain step starts at the body (the climb's top) and joins the breadcrumbs early; between there and the entry
+        // the player once went into the gap, back out and on again (breadcrumbs 412 - 429). A stretch that leaves a point and
+        // comes back within 0.4 m of it on the same level, after walking at least 0.6 m more than the gap between them, is the
+        // player's detour: the run-in goes straight from the point to where the player came back.
+        internal const float LoopJoinMetres = 0.4f, LoopRise = 0.3f, LoopMinDetour = 0.6f;
+
+        /// <summary>
+        /// RC195: the points without the detours (each point goes on to the latest later point within LoopJoinMetres and
+        /// LoopRise of it whose way round was LoopMinDetour longer than the gap). The first and last points are kept.
+        /// </summary>
+        internal static List<V3> CutLoops(IList<V3> pts, out int cut)
+        {
+            cut = 0;
+            if (pts == null) return null;
+            if (pts.Count < 3) return new List<V3>(pts);
+            int n = pts.Count;
+            var arc = new float[n];
+            for (int k = 1; k < n; k++) arc[k] = arc[k - 1] + Planar(pts[k - 1], pts[k]);
+            var kept = new List<V3>(n);
+            int i = 0;
+            for (int guard = 0; guard < n; guard++)
+            {
+                kept.Add(pts[i]);
+                if (i >= n - 1) break;
+                int next = i + 1;
+                for (int j = n - 1; j > i + 1; j--)
+                {
+                    float d = Planar(pts[i], pts[j]);
+                    if (Finite(d) && d <= LoopJoinMetres && Math.Abs(pts[j].Y - pts[i].Y) <= LoopRise && arc[j] - arc[i] >= d + LoopMinDetour)
+                    {
+                        next = j; cut += j - i - 1;
+                        break;
+                    }
+                }
+                i = next;
+            }
+            return kept;
+        }
+
+        /// <summary>
+        /// RC195: the run-in's lane points after the staging point: the breadcrumbs, then the entry (when it is not the last
+        /// breadcrumb), without the player's detours (CutLoops) and step-back vertices (LanePolicy.DropBacktracks), both on
+        /// staging, points, entry. Null when none are left.
+        /// </summary>
+        internal static List<V3> RunInLane(V3 staging, IList<TrailPoint> runIn, V3 entry)
+        {
+            if (runIn == null || runIn.Count == 0) return null;
+            var way = new List<V3>(runIn.Count + 2) { staging };
+            foreach (TrailPoint p in runIn) way.Add(p.Pos);
+            V3 last = runIn[runIn.Count - 1].Pos;
+            if (Finite(entry.X) && Finite(entry.Z) && Planar(last, entry) > Agent.LanePolicy.MinSpacingMetres) way.Add(entry);
+            way = CutLoops(way, out _);
+            var pts = new List<float[]>(way.Count);
+            foreach (V3 p in way) pts.Add(new[] { p.X, p.Y, p.Z });
+            pts = Agent.LanePolicy.DropBacktracks(pts, out _);
+            if (pts == null || pts.Count < 2) return null;
+            var lane = new List<V3>(pts.Count - 1);
+            for (int i = 1; i < pts.Count; i++) lane.Add(new V3(pts[i][0], pts[i][1], pts[i][2]));
+            return lane;
+        }
+
+        /// <summary>
+        /// RC195: where a crouched Drop goes down on its run-in: the first breadcrumb of the player's last crouched stretch
+        /// (0: crouched all the way - from the staging point, as before; the last index when the player was still standing at
+        /// the entry - the crouch came on the drop itself). -1 without a run-in.
+        /// </summary>
+        internal static int CrouchFrom(IList<TrailPoint> runIn)
+        {
+            if (runIn == null || runIn.Count == 0) return -1;
+            int k = runIn.Count;
+            while (k > 0 && Agent.PosturePolicy.Crouched(Agent.PosturePolicy.Normalize(runIn[k - 1].Pose))) k--;
+            return k >= runIn.Count ? runIn.Count - 1 : k;
+        }
+
         /// <summary>The lowest pose along a demonstration's breadcrumbs (a crouch passage is walked at its lowest pose).</summary>
         internal static float LowestPose(IList<TrailPoint> points, int fromSeq, int toSeq)
         {
@@ -880,6 +996,18 @@ namespace BotTraversal.CoreV2.Follow
             return e;
         }
 
+        // RC195 (raid 20261125-164829, episode 16): the player stepped back off the pipe; the recorder kept it as a small drop,
+        // and its settled ends came out level (9.45 m to 9.45 m, 0.14 m apart). A Drop that does not go down can never land
+        // (DropPolicy needs a descent or time in the air): Knight walked circles on it (802 degrees, executeTimeout) and was
+        // teleported. A temporary Drop whose exit is not at least 0.05 m below its entry is refused ("noDescent"); the follower
+        // walks the trail on (the plain NavMesh joined those ends: 2.3 m).
+        internal const float DropMinDescentMetres = 0.05f;
+        internal const string NoDescent = "noDescent";
+
+        /// <summary>RC195: a Drop's exit lies more than 0.05 m below its entry (other classes: true).</summary>
+        internal static bool DropDescends(EdgeClass c, float entryY, float exitY)
+            => c != EdgeClass.Drop || entryY - exitY > DropMinDescentMetres;
+
         /// <summary>
         /// The temporary edge's gate: the publish gate without the proof counts (this raid's demonstration is the proof).
         /// RC188: a demonstration of Core v2's own recorder (<paramref name="captured"/>) has the recorder's span.
@@ -890,6 +1018,7 @@ namespace BotTraversal.CoreV2.Follow
             V3 span = e.Exit - e.Entry;
             if (!PublishPolicy.SpanPlausible(e.Class, span.PlanarLength, span.Y, captured)) return "spanImplausible";
             if (e.Axis.PlanarLength < 0.5f) return "noAxis";
+            if (!DropDescends(e.Class, e.Entry.Y, e.Exit.Y)) return NoDescent;   // RC195
             if (e.Class == EdgeClass.VaultClimb && (e.Vault == null || !Agent.VaultClimbPolicy.ParametersValid(e.Vault.Height, e.Vault.Length))) return "vaultParametersInvalid";
             if (e.Class == EdgeClass.Jump && e.Jump == null) return "jumpDataMissing";
             return null;

@@ -954,6 +954,10 @@ namespace BotTraversal.CoreV2.Agent
         private Vector3[] pathCorners;
         private int startIndex = -1;
         private Vector3 staging, settle;
+        // RC195: a temporary Drop's run-in and crouch point, copied when the trail step is taken (the edge object is shared)
+        private List<V3> dropRunIn;
+        private bool dropHasCrouch;
+        private V3 dropCrouchAt;
         private Vector3? destination;
         private float executeStartedAt = -1f, attemptStartedAt, crossingStartedAt;
         private int attempts;
@@ -1368,6 +1372,7 @@ namespace BotTraversal.CoreV2.Agent
             if (General) GeneralBots.Takeovers++;   // RC173b
             EdgeId = id; edge = e; edgeClass = e.Class; path = p; pathCorners = corners; startIndex = at;
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
+            ClearDropRunIn();   // RC195: a published link has none
             BeginLegChain(e);   // RC175a: a leg chain starts with its first leg (the link's staging, the leg's settle)
             destination = AgentRoute.Destination(Bot, p, corners);   // RC173b
             if (AgentRoute.OrbitRoute(p)) AgentHost.OrbitRouteTakeovers++;
@@ -1474,7 +1479,7 @@ namespace BotTraversal.CoreV2.Agent
                     attemptStartedAt = now;
                     if (executeStartedAt < 0f) { executeStartedAt = now; crossingTurn.Reset(); AgentHost.Started++; if (General) GeneralBots.AgentsStarted++; }   // RC173b
                     ResetFacing();   // RC170c
-                    if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, Bot.Position, now);
+                    if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, dropRunIn, dropHasCrouch, dropCrouchAt, Bot.Position, now);   // RC195: the run-in
                     else if (edgeClass == EdgeClass.VaultClimb) vault.Begin(edge, staging, settle, Bot.GetPlayer, now);   // RC170
                     else if (edgeClass == EdgeClass.Jump) jump.Begin(edge, staging, settle, Bot.GetPlayer, now, jumpHasStandIn);   // RC171; RC173s: forward only
                     else
@@ -1508,6 +1513,7 @@ namespace BotTraversal.CoreV2.Agent
                         approachFacedLink = from == AgentState.Approach && approachFacedLink,   // RC172c2: the approach backed up / lined up facing the link
                         approachSprintReleases = from == AgentState.Approach || from == AgentState.Queue ? approachSprintReleases : 0,   // RC172c4: sprint turned off on the way in
                         // RC169f: the lane the Walk executor follows and whether the body must first reach its start
+                        runIn = edgeClass == EdgeClass.Drop ? DropRunInTrace() : null,   // RC195
                         lane = edgeClass != EdgeClass.Walk ? null : new
                         {
                             points = exec.LanePoints, learned = edge?.Lane != null ? edge.Lane.Count : 0, length = Math.Round(exec.Length, 2),
@@ -1680,7 +1686,7 @@ namespace BotTraversal.CoreV2.Agent
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,                             // RC170
                 jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,                                     // RC171
                 posture = PostureTrace(),                                                                    // RC171h
-                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), sprintReleases = drop.SprintReleases, landedStopFrames = drop.LandedStopFrames } : null,   // RC173l
+                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), sprintReleases = drop.SprintReleases, landedStopFrames = drop.LandedStopFrames, runIn = drop.LanePoints, crouchDue = drop.CrouchDue } : null,   // RC173l; RC195 runIn / crouchDue
                 landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,                              // RC173e
                 ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(), turned = TurnTrace(),   // RC173j
@@ -1826,8 +1832,24 @@ namespace BotTraversal.CoreV2.Agent
             snapWatchUntil = now + SnapWatchSeconds;
         }
 
+        /// <summary>RC195: no run-in (a published link, an alternate, the end of a crossing).</summary>
+        private void ClearDropRunIn() { dropRunIn = null; dropHasCrouch = false; dropCrouchAt = default(V3); }
+
+        /// <summary>RC195: v2.agent.crossing "runIn" of a Drop (null without one).</summary>
+        private object DropRunInTrace()
+        {
+            if (drop.LanePoints == 0) return null;
+            return new
+            {
+                points = drop.LanePoints, length = Math.Round(drop.Length, 2), backtracksDropped = drop.BacktracksDropped,
+                entryGate = drop.EntryGateAtBegin, entryDistance = Math.Round(drop.EntryDistanceAtBegin, 2),
+                crouchArc = float.IsNaN(drop.CrouchArc) ? (double?)null : Math.Round(drop.CrouchArc, 2), crouchDue = drop.CrouchDue
+            };
+        }
+
         private void ClearCrossing()
         {
+            ClearDropRunIn();   // RC195
             TrailFailed("cleared", Time.time);   // RC172a: a step still active here was given up (a crossed one was noted first)
             plannedEdge = null;
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;

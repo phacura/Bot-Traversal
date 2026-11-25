@@ -107,6 +107,7 @@ namespace BotTraversal.CoreV2.Agent
             path = p; pathCorners = corners; startIndex = at;
             destination = AgentRoute.Destination(Bot, p, corners) ?? destination;
             staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);
+            ClearDropRunIn();   // RC195: a route link has no run-in
             BeginLegChain(next);   // RC175a: a run-up into a leg chain's first leg
             staging = body;
             executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;

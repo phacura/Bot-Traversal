@@ -309,6 +309,7 @@ def analyze(parts, source):
     rc192_section(events, w, out)  # RC192: known crossings with a hop (the time in the air left out of the window)
     rc193_section(events, w, out)  # RC193: short steps the NavMesh does not join, crouched Drops and lanes, low-step rescues
     rc194_section(events, w, out)  # RC194: a chain head out of reach gives way to the owed step; lanes that failed before an owed step
+    rc195_section(events, w, out)  # RC195: a temporary Drop walks the player's run-in, crouches where the player did; level Drops refused
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2894,6 +2895,52 @@ def rc188_group(r):
 LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
                              r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc195_section(events, w, out):
+    """RC195 (raid 20261125-164829): a temporary Drop's run-in walks the player's breadcrumbs from its staging point to the
+    entry (the straight line cut over a gap the player stepped over; bodies off to the side went diagonally into it), with
+    the Walk lane's entry rule, and a crouched one goes down where the player went down (standing before). A temporary Drop
+    whose ends do not descend is refused ("noDescent"). Lists every temporary Drop crossing with where it started (any
+    build: the RC194 raid shows the case); the run-in counts only for a build of RC195 or later."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    def who(e):
+        b = e.get('bot')
+        return b.get('nickname') if isinstance(b, dict) else b
+    def temporary(eid):
+        return isinstance(eid, int) and 1000000 <= eid < 1500000
+    starts, rows = {}, []
+    for e in events:
+        et, p = e.get('eventType'), e.get('payload') or {}
+        if et == 'v2.agent.crossing' and p.get('cls') == 'Drop' and temporary(p.get('edgeId')):
+            starts[(who(e), p.get('edgeId'))] = p
+        elif et == 'v2.agent.result' and p.get('cls') == 'Drop' and temporary(p.get('edgeId')):
+            s = starts.pop((who(e), p.get('edgeId')), {}) or {}
+            ri = s.get('runIn') or {}
+            rows.append((e.get('raidTime') or 0, who(e), p.get('edgeId'), p.get('outcome'), p.get('reason'), s.get('startedInside'),
+                         s.get('distanceToStaging'), ri.get('points'), ri.get('entryGate'), ri.get('crouchArc'), (p.get('drop') or {}).get('crouchDue')))
+    if rc < 195 and not rows:
+        return
+    edges = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.edge' and (e.get('payload') or {}).get('cls') == 'Drop']
+    refused = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.refused' and (e.get('payload') or {}).get('reason') == 'noDescent']
+    w('')
+    w('## RC195 Temporary Drops on the player\'s run-in')
+    if rc >= 195:
+        with_run = [p for p in edges if (p.get('runIn') or 0) > 0]
+        w('- Temporary Drop steps resolved: %d, on the player\'s run-in %d, crouch point on the run-in %d' % (
+            len(edges), len(with_run), sum(1 for p in with_run if p.get('crouchAt'))))
+        w('- Level Drops refused (noDescent): %d%s' % (len(refused), (' (episodes ' + ', '.join(str(p.get('episode')) for p in refused[:8]) + ')') if refused else ''))
+    by = collections.Counter(r[3] for r in rows)
+    w('- Temporary Drop crossings: %d (%s)' % (len(rows), ', '.join('%s %d' % kv for kv in sorted(by.items())) or '-'))
+    for t, b, eid, outcome, why, inside, ds, pts, gate, carc, due in [r for r in rows if r[3] != 'crossed'][:8]:
+        w('  - %.1f s %s #%s %s (%s): started inside %s, %.2f m from staging; run-in %s, entry gate %s, crouch arc %s, crouched %s' % (
+            t, b, eid, outcome, why, inside, ds or 0, pts if pts is not None else '-', gate if gate is not None else '-',
+            carc if carc is not None else '-', due if due is not None else '-'))
+    out['rc195'] = {'dropSteps': len(edges), 'runIns': sum(1 for p in edges if (p.get('runIn') or 0) > 0), 'noDescent': len(refused),
+                    'crossings': len(rows), 'crossed': by.get('crossed', 0)}
+    w('')
 
 
 def rc194_section(events, w, out):

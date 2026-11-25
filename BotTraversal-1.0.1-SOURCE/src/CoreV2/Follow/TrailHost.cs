@@ -73,6 +73,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int Futiles, RouteCredits;   // RC172a3
         internal static int FutileKept, CrouchDrops, CrouchLanes, StandingDropsPassed;   // RC193b / RC193a
         internal static int HeadsGaveWay;   // RC194: chain heads out of reach, the owed step itself crossed
+        internal static int DropRunIns, DropCrouchesDeferred;   // RC195: temporary Drops on the player's run-in; crouched ones down where the player went down
         private static readonly HashSet<long> HeadGaveWayLogged = new HashSet<long>();   // RC194: once per follower and step
         private static readonly Dictionary<int, int> PlainJoinOf = new Dictionary<int, int>();   // RC193b: episode -> TrailPolicy.PlainJoin*
         private static readonly HashSet<int> FutileKeptLogged = new HashSet<int>();   // RC193b
@@ -101,6 +102,7 @@ namespace BotTraversal.CoreV2.Follow
             Futiles = RouteCredits = 0;
             FutileKept = CrouchDrops = CrouchLanes = StandingDropsPassed = 0; PlainJoinOf.Clear(); FutileKeptLogged.Clear();   // RC193
             HeadsGaveWay = 0; HeadGaveWayLogged.Clear();   // RC194
+            DropRunIns = DropCrouchesDeferred = 0;   // RC195
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
             TeammateChaseHolds = 0;   // RC173y
@@ -718,11 +720,13 @@ namespace BotTraversal.CoreV2.Follow
             Vector3? approach = chainFrom ?? ApproachPoint(ep, PrivateLinkPublisher.U(e.Entry));
             refused = EdgeValidator.PrepareTrail(e, approach, out bool entryOn, out bool exitOn);
             if (refused != null) { if (!chainFrom.HasValue) Refuse(bot, ep, refused, true); return null; }
+            AttachRunIn(e, ep);   // RC195: after the staging point (it depends on where the step starts)
             source = "temporary";
             V2Log.Event("v2.trail.edge", bot, new
             {
                 episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, edgeId = e.Id, cls = e.Class.ToString(), entryOnNavMesh = entryOn, exitOnNavMesh = exitOn,
                 chain = chainFrom.HasValue, crouch = e.Crouch, pose = Math.Round(e.RequiredPose, 2), lane = e.Lane != null ? e.Lane.Count : 0,
+                runIn = e.RunIn != null ? e.RunIn.Count : 0, crouchAt = e.HasRunInCrouch ? Vec(e.RunInCrouchAt) : null,   // RC195
                 vault = e.Vault != null, jump = e.Jump != null, staging = Vec(e.StagingIn), settle = Vec(e.SettleOut), entry = Vec(e.Entry), exit = Vec(e.Exit)
             });
             return e;
@@ -759,6 +763,27 @@ namespace BotTraversal.CoreV2.Follow
             Refused[ep.EpisodeId] = reason;
             TemporaryRefused++;
             V2Log.Event("v2.trail.refused", bot, new { episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, reason, record });
+        }
+
+        /// <summary>
+        /// RC195: a temporary Drop's run-in (TrailPolicy.DropRunIn / RunInLane) from its staging point, and for a crouched one
+        /// the breadcrumb where the player's last crouched stretch began (TrailPolicy.CrouchFrom). The edge object is shared by
+        /// the followers; the agent copies both when it takes the step (AssignTrail), as it does the staging point.
+        /// </summary>
+        private static void AttachRunIn(TraversalEdge e, TrailEpisode ep)
+        {
+            e.RunIn = null; e.HasRunInCrouch = false;
+            if (e.Class != EdgeClass.Drop) return;
+            List<TrailPoint> run = TrailPolicy.DropRunIn(Points, ep.StartSeq, e.StagingIn);
+            List<V3> lane = TrailPolicy.RunInLane(e.StagingIn, run, e.Entry);
+            if (lane == null) return;
+            e.RunIn = lane;
+            DropRunIns++;
+            if (!e.Crouch) return;
+            int k = TrailPolicy.CrouchFrom(run);
+            if (k <= 0) return;   // crouched all the way: from the staging point, as before
+            e.HasRunInCrouch = true; e.RunInCrouchAt = run[k].Pos;
+            DropCrouchesDeferred++;
         }
 
         /// <summary>The last breadcrumb on the NavMesh before the demonstration, within 4 m of its entry (an entry off the NavMesh).</summary>
@@ -1063,6 +1088,7 @@ namespace BotTraversal.CoreV2.Follow
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3
                 futileKept = FutileKept, crouchDrops = CrouchDrops, crouchLanes = CrouchLanes, standingDropsPassed = StandingDropsPassed,   // RC193
                 headsGaveWay = HeadsGaveWay,   // RC194
+                dropRunIns = DropRunIns, dropCrouchesDeferred = DropCrouchesDeferred,   // RC195
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 teammateChaseHolds = TeammateChaseHolds,   // RC173y rule 2
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f

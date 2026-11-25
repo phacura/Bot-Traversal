@@ -73,6 +73,9 @@ namespace BotTraversal.CoreV2.Agent
             if (State != AgentState.Approach && State != AgentState.Execute && State != AgentState.Recover) return;
             if (postureEdge != EdgeId) ChoosePosture(now);
             if (!PostureHolds || postureDone) return;
+            // RC195: a crouched Drop's run-in goes down where the player went down on it (standing before, over what the
+            // player stepped over standing); once down it stays down for the crossing
+            if (postureBeganAt < 0f && DropCrouchDeferred()) return;
             if (!MotionDriver.HoldPose(lease, postureRequired)) return;
             if (postureBeganAt < 0f)
             {
@@ -87,6 +90,14 @@ namespace BotTraversal.CoreV2.Agent
                 });
             }
             MotionDriver.ReleaseSprint(lease);
+        }
+
+        /// <summary>RC195: the crouch of this Drop waits for its run-in's crouch point (the Approach too: standing to the staging point).</summary>
+        private bool DropCrouchDeferred()
+        {
+            if (edgeClass != EdgeClass.Drop || !dropHasCrouch || dropRunIn == null) return false;
+            if (State != AgentState.Execute) return true;
+            return !drop.CrouchDue;
         }
 
         /// <summary>The Execute budget input: a crouch walk is slower and may wait at the gate.</summary>

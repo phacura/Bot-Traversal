@@ -1,5 +1,6 @@
 #nullable disable
 using System;
+using System.Collections.Generic;
 using EFT;
 using UnityEngine;
 using BotTraversal.CoreV2.Arbitration;
@@ -50,6 +51,7 @@ namespace BotTraversal.CoreV2.Agent
                 startIndex = corners != null ? corners.Length - 1 : -1;
             }
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
+            TakeDropRunIn(e);   // RC195
             destination = null; attempts = 0; trigger = "trail"; executeStartedAt = -1f; detourAfterApproach = false;
             crossingStartedAt = now;
             trackingStillSince = -1f;   // RC172b2
@@ -61,6 +63,17 @@ namespace BotTraversal.CoreV2.Agent
                 distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), staging = V(staging), settle = V(settle), body = Body()
             });
             return true;
+        }
+
+        /// <summary>
+        /// RC195: the run-in of a temporary Drop as the trail resolved the step for this bot (TrailHost.AttachRunIn), copied
+        /// (the edge object is shared by the followers); none for any other step.
+        /// </summary>
+        private void TakeDropRunIn(TraversalEdge e)
+        {
+            dropRunIn = e != null && e.Class == EdgeClass.Drop && e.RunIn != null ? new List<V3>(e.RunIn) : null;
+            dropHasCrouch = dropRunIn != null && e.HasRunInCrouch;
+            dropCrouchAt = dropHasCrouch ? e.RunInCrouchAt : default(V3);
         }
 
         /// <summary>The crossing still exists: the published link, or the trail's current step.</summary>
@@ -98,6 +111,7 @@ namespace BotTraversal.CoreV2.Agent
             LeavePortal("trailChain");
             EdgeId = next.Id; edge = next; edgeClass = next.Class; plannedEdge = next;
             staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);
+            TakeDropRunIn(next);   // RC195: the chain step was resolved from the body (TrailHost.NextStep)
             executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;
             ResetPosture();
             AgentHost.TrailChained++;
@@ -151,6 +165,7 @@ namespace BotTraversal.CoreV2.Agent
             chainLeg++;
             EdgeId = next.Id; edge = next; edgeClass = next.Class;
             staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);
+            ClearDropRunIn();   // RC195: a leg has no run-in
             executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;
             standInFor = -1;
             ResetPosture();
