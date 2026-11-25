@@ -308,6 +308,7 @@ def analyze(parts, source):
     rc191_section(events, w, out)  # RC191: the legacy core no longer runs (no legacy event, the moved guards and black box)
     rc192_section(events, w, out)  # RC192: known crossings with a hop (the time in the air left out of the window)
     rc193_section(events, w, out)  # RC193: short steps the NavMesh does not join, crouched Drops and lanes, low-step rescues
+    rc194_section(events, w, out)  # RC194: a chain head out of reach gives way to the owed step; lanes that failed before an owed step
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2893,6 +2894,58 @@ def rc188_group(r):
 LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
                              r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc194_section(events, w, out):
+    """RC194 (raid 20261125-161451, 772.9 s): a follower's lane into a crouched DropDown stalled, the guarantee put it back
+    on the pipe top and the trail gave it the chain's head (a Climb staged on the ground below); that staging was out of
+    reach, so the DropDown was never tried again. A chain head out of reach now gives way to the owed step itself
+    (v2.trail.headGaveWay). Lists every failed trail lane with what the bot did next (any build: the RC193 raid shows the
+    case); the head count only for a build of RC194 or later."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    gave = [e for e in events if e.get('eventType') == 'v2.trail.headGaveWay']
+    lanes = [i for i, e in enumerate(events) if e.get('eventType') == 'v2.trail.result' and (e.get('payload') or {}).get('source') == 'lane'
+             and (e.get('payload') or {}).get('outcome') in ('failed', 'abandoned')]
+    if rc < 194 and not lanes:
+        return
+    def who(e):
+        b = e.get('bot')
+        return b.get('nickname') if isinstance(b, dict) else b
+    rows = []
+    for i in lanes:
+        f = events[i]
+        t, b = f.get('raidTime') or 0, who(f)
+        nxt, crossed, refused = None, None, 0
+        for e in events[i + 1:]:
+            et, tt = e.get('eventType'), e.get('raidTime') or 0
+            if tt > t + 30:
+                break
+            if who(e) != b:
+                continue
+            p = e.get('payload') or {}
+            if et == 'v2.trail.decision' and nxt is None and p.get('reason') != 'leaderAway':
+                nxt = '%s %s%s' % (p.get('action'), p.get('reason'), (' (' + str(p.get('refused')) + ')') if p.get('refused') else '')
+            if et == 'v2.trail.decision' and p.get('refused') == 'stagingUnreachable':
+                refused += 1
+            if et == 'v2.trail.result' and crossed is None and p.get('outcome') == 'crossed' and (p.get('episode') or 0) > 0:
+                crossed = (p.get('episode'), round(tt - t, 1))
+        rows.append((t, b, (f.get('payload') or {}).get('reason'), nxt, crossed, refused))
+    w('')
+    w('## RC194 Chain heads out of reach, lanes that failed before an owed step')
+    if rc >= 194:
+        w('- Chain heads that gave way to the owed step (head staging out of reach): %d' % len(gave))
+        for e in gave[:6]:
+            p = e.get('payload') or {}
+            w('  - %.1f s %s: head #%s %s -> #%s %s (edge %s, crouch %s, last crossed #%s)' % (
+                e.get('raidTime') or 0, who(e), p.get('head'), p.get('headKind'), p.get('episode'), p.get('kind'), p.get('edgeId'), p.get('crouch'), p.get('lastCrossed')))
+    w('- Trail lanes failed or given up: %d' % len(rows))
+    for t, b, why, nxt, crossed, refused in rows[:8]:
+        w('  - %.1f s %s (%s): next %s; next step crossed %s; head/step refused unreachable %d' % (
+            t, b, why, nxt or '-', ('#%s after %.1f s' % crossed) if crossed else 'none within 30 s', refused))
+    out['rc194'] = {'headsGaveWay': len(gave), 'lanesFailed': len(rows), 'lanesThenCrossed': sum(1 for r in rows if r[4])}
+    w('')
 
 
 def rc193_section(events, w, out):

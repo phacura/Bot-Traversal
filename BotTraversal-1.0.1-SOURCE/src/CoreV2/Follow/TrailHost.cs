@@ -72,6 +72,8 @@ namespace BotTraversal.CoreV2.Follow
         internal static int LanePointsDropped;   // RC172c3
         internal static int Futiles, RouteCredits;   // RC172a3
         internal static int FutileKept, CrouchDrops, CrouchLanes, StandingDropsPassed;   // RC193b / RC193a
+        internal static int HeadsGaveWay;   // RC194: chain heads out of reach, the owed step itself crossed
+        private static readonly HashSet<long> HeadGaveWayLogged = new HashSet<long>();   // RC194: once per follower and step
         private static readonly Dictionary<int, int> PlainJoinOf = new Dictionary<int, int>();   // RC193b: episode -> TrailPolicy.PlainJoin*
         private static readonly HashSet<int> FutileKeptLogged = new HashSet<int>();   // RC193b
         internal static int Teleported, TeammateHolds, SameWayMatches;   // RC173h
@@ -98,6 +100,7 @@ namespace BotTraversal.CoreV2.Follow
             LanePointsDropped = 0;   // RC172c3
             Futiles = RouteCredits = 0;
             FutileKept = CrouchDrops = CrouchLanes = StandingDropsPassed = 0; PlainJoinOf.Clear(); FutileKeptLogged.Clear();   // RC193
+            HeadsGaveWay = 0; HeadGaveWayLogged.Clear();   // RC194
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
             TeammateChaseHolds = 0;   // RC173y
@@ -201,12 +204,6 @@ namespace BotTraversal.CoreV2.Follow
                         });
                     }
                     edge = Resolve(bot, f, owed, null, plainComplete, plainLength, trailLength, out source, out refused);
-                    if (edge == null && headOf >= 0)
-                    {
-                        // the head cannot be crossed: the owed step itself (staged as before), else chase
-                        owed = Episodes[oi]; headOf = -1;
-                        edge = Resolve(bot, f, owed, null, plainComplete, plainLength, trailLength, out source, out refused);
-                    }
                     // RC172b3 (raid 20261117-202849, 359 s): a DropDown staged on the box top was issued to a follower on the
                     // ground (no plain path up); Tracking waited 13 s, the step was issued again and the watchdog teleported
                     // the follower near the player. A step whose staging point the body cannot walk to is chased instead.
@@ -214,6 +211,21 @@ namespace BotTraversal.CoreV2.Follow
                     {
                         refused = "stagingUnreachable"; edge = null;
                         StagingRefusals++;
+                    }
+                    if (TrailPolicy.HeadGivesWay(headOf >= 0, edge != null))
+                    {
+                        // the head cannot be crossed or reached (RC194: the body is already past it): the owed step itself
+                        // (staged as before), else chase
+                        TrailEpisode head0 = owed;
+                        string headRefused = refused;
+                        owed = Episodes[oi]; headOf = -1;
+                        edge = Resolve(bot, f, owed, null, plainComplete, plainLength, trailLength, out source, out refused);
+                        if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn)))
+                        {
+                            refused = "stagingUnreachable"; edge = null;
+                            StagingRefusals++;
+                        }
+                        if (edge != null && headRefused == "stagingUnreachable") LogHeadGaveWay(bot, f, head0, owed, edge);   // RC194
                     }
                 }
             }
@@ -847,6 +859,20 @@ namespace BotTraversal.CoreV2.Follow
         /// RC172b3: the body and the staging point are both on the plain NavMesh and no complete plain path joins them (another
         /// floor, the top of a box). Unknown (a sample missed) is not unreachable.
         /// </summary>
+        /// <summary>RC194 v2.trail.headGaveWay: the chain head's staging was out of reach, the owed step itself is crossed.</summary>
+        private static void LogHeadGaveWay(BotOwner bot, Follower f, TrailEpisode head, TrailEpisode owed, TraversalEdge edge)
+        {
+            HeadsGaveWay++;
+            long key = ((long)(bot.ProfileId?.GetHashCode() ?? 0) << 32) ^ (uint)owed.EpisodeId;
+            if (!HeadGaveWayLogged.Add(key)) return;
+            V2Log.Event("v2.trail.headGaveWay", bot, new
+            {
+                head = head?.EpisodeId, headKind = head?.Kind, episode = owed.EpisodeId, kind = owed.Kind, edgeId = edge.Id,
+                cls = edge.Class.ToString(), crouch = edge.Crouch, cursor = f.Cursor, lastCrossed = f.LastCrossedEpisode,
+                staging = Vec(edge.StagingIn)
+            });
+        }
+
         private static bool StagingUnreachable(Vector3 body, Vector3 staging)
         {
             try
@@ -1036,6 +1062,7 @@ namespace BotTraversal.CoreV2.Follow
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3
                 futileKept = FutileKept, crouchDrops = CrouchDrops, crouchLanes = CrouchLanes, standingDropsPassed = StandingDropsPassed,   // RC193
+                headsGaveWay = HeadsGaveWay,   // RC194
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 teammateChaseHolds = TeammateChaseHolds,   // RC173y rule 2
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f

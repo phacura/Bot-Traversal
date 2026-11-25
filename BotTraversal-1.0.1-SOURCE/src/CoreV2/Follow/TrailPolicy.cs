@@ -718,6 +718,16 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool StagingUnreachable(bool bodySampled, bool stagingSampled, bool pathComplete) => bodySampled && stagingSampled && !pathComplete;
 
         /// <summary>
+        /// RC194 (raid 20261125-161451, 772.9 s): an owed step whose entry is off the NavMesh starts from the head of its chain
+        /// (RC172a2), but a head the bot cannot use - no edge, or its staging point unreachable from where the body stands -
+        /// gives way to the owed step itself. A follower already up on the pipes (its lane into the crouched DropDown stalled
+        /// and the guarantee put it back on the pipe top) was given the chain's first Climb, staged on the ground below; that
+        /// was unreachable, so the trail chased the player and the DropDown was never tried again (watchdog teleport 23 s on).
+        /// Before, only a head without an edge gave way.
+        /// </summary>
+        internal static bool HeadGivesWay(bool fromHead, bool headUsable) => fromHead && !headUsable;
+
+        /// <summary>
         /// RC172b3: a Core v2 PIT follower never cools a class (the user: no cooldown may make the mod stop working; a failure is
         /// logged and the follower goes on). Raid 20261117-202849: #3 Climb failed (vaultNoState) at 321 s, the class cooled for
         /// 120 s, the box's next Climb was refused (classCooling) at 356 s, the DropDown after it was staged on the box top and

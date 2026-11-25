@@ -968,6 +968,19 @@
 | 沒有處理 | 2037～2046 s Knight 在玩家走過的 NavMesh 上 plainPartial 追趕、沒有示範可跟，看門狗傳送（RC176a 那類 NavMesh 斷開）；ep32／ep33 的暫時邊等了 17～20 秒才過（排隊效率）。已發佈的 Drop link 不帶蹲姿（匯入時只有 WalkThrough 讀 RequiredPose）。 |
 | 進度 | 下一步：排隊效率（等待 p90 約 3.1 秒）。 |
 
+## RC194：蹲著跳下那段失敗的隊友會再試
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上 raid 20261125-161451 的 log 與資料檔（bigmap，14.4 分鐘，RC193）：目前看起來正常，只有一隻隊友蹲下 DropDown 失敗後沒有重試。要求完整分析後繼續做 RC194。 |
+| 分析 | 761 s 玩家 Climb 上水管（ep28），蹲著走過去，在 764 s 蹲姿跳下（ep30，暫時 Drop 1000030，蹲姿）。四隻隊友都過了 Climb，接著沿足跡的蹲姿 lane 走到跳下點。三隻順利蹲著走過去再跳下（crouched crossed 3）。Ghost 的 lane 2000032 在 1.22 / 2.51 m 卡住（noProgress，前面 0.31 m 的管子；救援以 landingOffNavMesh 拒絕），RetryTransient 再卡一次，最後一步 Teleport 把牠放回管子頂上（lane 起點那端的 NavMesh）。之後 trail 還欠 ep30，但 ep30 入口不在 NavMesh 上，`ChainHead` 回到鏈頭 ep28（Climb，staging 在地面）；牠已經在管子上，地面的 staging 走不到（stagingUnreachable），trail 就改成追玩家（owedUnusable），游標跳到玩家那裡，ep30 再也沒試。23 秒後看門狗把牠傳送走（795.6 s）。原本「鏈頭不能用就改用欠的那一步本身」只在鏈頭沒有邊時才發生，staging 走不到的鏈頭不會讓位。 |
+| 修正 RC194 | `TrailPolicy.HeadGivesWay(fromHead, headUsable)`：鏈頭不能用（沒有邊，或 staging 從身體這裡走不到）時，改用欠的那一步本身（它自己的 staging 再檢查一次）。`TrailHost.Decide` 先檢查鏈頭的 staging，再決定是否讓位。讓位的記 `v2.trail.headGaveWay`（每隻隊友每一步一次），`v2.trail.summary` 的 `headsGaveWay` 計數。通用規則，不看地圖、位置或物件。 |
+| 分析器 | RC194 一節：讓位的鏈頭；每次失敗的 trail lane 之後隊友做了什麼（下一個決定、30 秒內有沒有過下一步）。RC193 的 log 也會列出 lane 失敗。 |
+| 驗證 | QA 第 105 節（raid 的三個示範：ep30 仍欠、鏈頭是 ep28；`HeadGivesWay` 真值表；`Decide` 的順序）。 |
+| 沒有處理 | Ghost 為什麼在 lane 上卡住（別的三隻同一段都過了；0.31 m 的管子，救援因落點不在 NavMesh 上拒絕）。225 s 一個已發佈的站姿 DropDown 81 卡住後直接傳送回 staging（RetryTransient notTransient），之後正常。 |
+| 進度 | 下一步：排隊效率（等待 p90 約 3.1 秒）。 |
+
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：
