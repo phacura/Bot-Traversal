@@ -241,6 +241,7 @@ namespace BotTraversal.CoreV2.Crowd
             internal float Distance = float.NaN;   // RC172b3: planar metres to the staging point at the last request
             internal bool Pending, ByYield, Yielded;   // RC172c6: granted not begun / granted by a yield / gave its grant up
             internal string TurnFrom;                  // RC173q: the bot that gave this one its turn
+            internal float FreedBeforeGrant = float.NaN;   // RC197: when the link it was waiting for became free (the handoff to the start)
         }
 
         private static readonly Dictionary<int, List<Holder>> Lines = new Dictionary<int, List<Holder>>();
@@ -253,6 +254,8 @@ namespace BotTraversal.CoreV2.Crowd
         internal static readonly List<float> WaitSeconds = new List<float>();
         /// <summary>RC169b: seconds from the link becoming free to the grant of a bot that was already waiting (handoff gap).</summary>
         internal static readonly List<float> GapSeconds = new List<float>();
+        /// <summary>RC197: seconds from the link becoming free to the start of the crossing of the bot that was waiting (the gap plus its walk in).</summary>
+        internal static readonly List<float> StartGapSeconds = new List<float>();
         private static readonly Dictionary<int, float> FreedAt = new Dictionary<int, float>();
         private static float clock;
         private static readonly Dictionary<int, int> Transfers = new Dictionary<int, int>();   // RC173z rule 2: line -> hand-overs since a crossing began
@@ -279,6 +282,7 @@ namespace BotTraversal.CoreV2.Crowd
             TurnsGiven = 0;   // RC173q
             WaitSeconds.Clear();
             GapSeconds.Clear();
+            StartGapSeconds.Clear();   // RC197
             FreedAt.Clear();
             clock = 0f;
         }
@@ -325,7 +329,8 @@ namespace BotTraversal.CoreV2.Crowd
                     WaitSeconds.Add(Math.Max(0f, now - h.EnteredAt));
                     // RC169b: a bot that was already in line when the link became free: the handoff gap
                     // (one gap per freeing: a Walk follower granted behind a crossing body measures none)
-                    if (FreedAt.TryGetValue(edgeId, out float freed) && freed >= h.EnteredAt) GapSeconds.Add(Math.Max(0f, now - freed));
+                    h.FreedBeforeGrant = float.NaN;   // RC197
+                    if (FreedAt.TryGetValue(edgeId, out float freed) && freed >= h.EnteredAt) { GapSeconds.Add(Math.Max(0f, now - freed)); h.FreedBeforeGrant = freed; }
                     FreedAt.Remove(edgeId);
                 }
                 // RC172c3: granted while another body is still crossing (a Vault's early follower)
@@ -392,7 +397,13 @@ namespace BotTraversal.CoreV2.Crowd
         {
             if (!Lines.TryGetValue(edgeId, out var line)) return;
             Transfers.Remove(edgeId);   // RC173z rule 2: a crossing began
-            foreach (Holder h in line) if (h.BotId == botId) { h.Pending = false; h.Yielded = false; return; }
+            foreach (Holder h in line)
+                if (h.BotId == botId)
+                {
+                    h.Pending = false; h.Yielded = false;
+                    if (!float.IsNaN(h.FreedBeforeGrant)) { StartGapSeconds.Add(Math.Max(0f, clock - h.FreedBeforeGrant)); h.FreedBeforeGrant = float.NaN; }   // RC197
+                    return;
+                }
         }
 
         /// <summary>RC172c6: true once after this holder gave its grant up to a closer bot (its Approach then waits in line).</summary>
@@ -430,6 +441,7 @@ namespace BotTraversal.CoreV2.Crowd
 
         internal static float WaitP90() => P90(WaitSeconds);
         internal static float GapP90() => P90(GapSeconds);
+        internal static float StartGapP90() => P90(StartGapSeconds);   // RC197
 
         private static float P90(List<float> values)
         {
@@ -614,6 +626,37 @@ namespace BotTraversal.CoreV2.Crowd
         /// <summary>RC173y rule 1: <see cref="LeadInMatters(bool,float)"/>, never for a waiter behind a holder that only moves forward.</summary>
         internal static bool LeadInMatters(bool sameLink, float holderAlong, float waiterAlong, EdgeClass holderClass)
             => LeadInMatters(sameLink, holderAlong) && !(HolderOnlyForward(holderClass) && BehindHolder(waiterAlong, holderAlong));
+
+        // RC197 (raid 20261125-220446, 134 grants): a bot granted the crossing from its wait spot still walked 1 - 2 m to the
+        // staging point first - 0.5 s a handoff on the median (Walk 0.68 s, Drop 0.37 s, p90 0.85 / 0.94 s), 29 s in the raid.
+        // A Walk or a Drop only moves forward from the holder's body, so once the holder is clear of the staging point (by the
+        // admission's own body distance) the first in line may stand just before it: it walks up while the holder crosses
+        // and starts as soon as the link is free. A Vault / Climb starts from its own lead-in and a Jump from its run-up
+        // (those stay where they are).
+        internal const float MoveUpBackMetres = 0.5f;                                      // the spot: on the axis, this far before the staging point
+        internal const float MoveUpHolderAlongMetres = PortalAdmissionPolicy.BlockedMetres; // the holder this far past the staging point
+        internal const float MoveUpGainMetres = 0.3f;                                      // worth walking: farther than the spot by this much
+
+        /// <summary>
+        /// RC197: the first in line walks up to the spot before the staging point (<see cref="MoveUpSpot"/>) while a teammate
+        /// crosses the same link - a Walk or a Drop whose body is <see cref="MoveUpHolderAlongMetres"/> past the staging point -
+        /// when the waiter stands farther from the staging point than the spot (by <see cref="MoveUpGainMetres"/>) and not in the
+        /// link's own run-in.
+        /// </summary>
+        internal static bool MoveUp(int queueIndex, bool sameLink, EdgeClass holderClass, float holderAlong, float waiterAlong, float waiterDistance)
+            => queueIndex == 0 && sameLink && HolderOnlyForward(holderClass) &&
+               !float.IsNaN(holderAlong) && !float.IsInfinity(holderAlong) && holderAlong >= MoveUpHolderAlongMetres &&
+               !float.IsNaN(waiterDistance) && !float.IsInfinity(waiterDistance) && waiterDistance > MoveUpBackMetres + MoveUpGainMetres &&
+               !float.IsNaN(waiterAlong) && waiterAlong <= RunInPastStagingMetres;
+
+        /// <summary>RC197: the move-up spot, <see cref="MoveUpBackMetres"/> before the staging point on the link's axis (the staging point for a degenerate link).</summary>
+        internal static V3 MoveUpSpot(V3 staging, V3 settle)
+        {
+            float dx = settle.X - staging.X, dz = settle.Z - staging.Z;
+            float len = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (!(len >= 1e-3f)) return staging;
+            return new V3(staging.X - dx / len * MoveUpBackMetres, staging.Y, staging.Z - dz / len * MoveUpBackMetres);
+        }
 
         /// <summary>RC173i: how far along the axis a point is from the staging point (NaN for a degenerate link).</summary>
         internal static float Along(V3 p, V3 staging, V3 settle)

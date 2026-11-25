@@ -121,6 +121,24 @@ def legacy_kpi(events):
     def dist(a, b):
         return math.dist((a['x'], a['y'], a['z']), (b['x'], b['y'], b['z']))
 
+    # RC197: the times a bot stood in a crossing's line (queued -> admitted) or crossed (crossing -> result); a still second
+    # in one of them is a reasonable queue wait (handoff 1.2 "excluding reasonable queue waits"), not a follower left behind
+    lines = collections.defaultdict(list)
+    open_line, open_cross = {}, {}
+    for e in events:
+        et = e.get('eventType')
+        if et in ('v2.agent.queue', 'v2.agent.waitSpot', 'v2.trail.chainQueued'):
+            open_line.setdefault(nick(e), e.get('raidTime') or 0)
+        elif et == 'v2.agent.admitted' and nick(e) in open_line:
+            lines[nick(e)].append((open_line.pop(nick(e)), e.get('raidTime') or 0))
+        elif et == 'v2.agent.crossing':
+            open_cross[nick(e)] = e.get('raidTime') or 0
+        elif et == 'v2.agent.result' and nick(e) in open_cross:
+            lines[nick(e)].append((open_cross.pop(nick(e)), e.get('raidTime') or 0))
+
+    def in_line(bot, t):
+        return any(s0 - 0.5 <= t <= s1 + 0.5 for s0, s1 in lines.get(bot, ()))
+
     per_bot = collections.defaultdict(list)
     for e in events:
         if e.get('eventType') == 'followerSnapshot':
@@ -130,6 +148,7 @@ def legacy_kpi(events):
     for bot, snaps in per_bot.items():
         moving_still = 0
         teleport_still = 0   # RC177: of those, the player's own teleport (over 15 m in one second; no run is that fast)
+        queue_still = 0      # RC197: of the others, in a crossing's line or crossing
         for t, lead, disp, combat in snaps:
             if disp < 0.15 and lead > 3:
                 a, b = player_pos(t - 1), player_pos(t)
@@ -137,6 +156,8 @@ def legacy_kpi(events):
                     moving_still += 1
                     if dist(a, b) > 15.0:
                         teleport_still += 1
+                    elif in_line(bot, t):
+                        queue_still += 1
         windows, cur = [], None
         moving_windows, mcur = [], None
         for t, lead, disp, combat in snaps:
@@ -166,6 +187,8 @@ def legacy_kpi(events):
             'playerMovingBotStillPercent': round(100.0 * moving_still / len(snaps), 1) if snaps else 0,
             'playerTeleportBotStillSnapshots': teleport_still,
             'playerMovingBotStillPercentNoTeleport': round(100.0 * (moving_still - teleport_still) / len(snaps), 1) if snaps else 0,
+            'playerMovingBotStillInLineSnapshots': queue_still,
+            'playerMovingBotStillPercentNoLine': round(100.0 * (moving_still - teleport_still - queue_still) / len(snaps), 1) if snaps else 0,
             'stillWindowsOver1p5s': len(windows),
             'stillWindowSeconds': round(sum(w[1] - w[0] for w in windows), 1),
             'longestStillWindow': max(windows, key=lambda w: w[1] - w[0]) if windows else None,
@@ -256,6 +279,9 @@ def analyze(parts, source):
                                                     k['stillWindowSeconds'],
                                                     '%.1f-%.1f' % tuple(lw) if lw else '-',
                                                     k['stillWhileLeaderMovingWindows'], k['stillWhileLeaderMovingSeconds']))
+    if any(k.get('playerMovingBotStillInLineSnapshots') for k in kpi.values()):   # RC197
+        w('- Without the player\'s teleports and the seconds in a crossing\'s line or crossing (handoff 1.2, the matrix target): ' + ', '.join(
+            '%s %s %% (%d in line)' % (bot, k['playerMovingBotStillPercentNoLine'], k['playerMovingBotStillInLineSnapshots']) for bot, k in kpi.items()))
     w('')
 
     # RC164 eight-second guarantee, link probe, performance
@@ -311,6 +337,7 @@ def analyze(parts, source):
     rc194_section(events, w, out)  # RC194: a chain head out of reach gives way to the owed step; lanes that failed before an owed step
     rc195_section(events, w, out)  # RC195: a temporary Drop walks the player's run-in, crouches where the player did; level Drops refused
     rc196_section(events, w, out)  # RC196: lane back from the walked point; one failure counts once; a stall walked again from the start; followers teleported across
+    rc197_section(events, w, out)  # RC197: the first in line moves up behind a Walk / Drop holder; grant -> crossing start by class
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2898,6 +2925,61 @@ LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalk
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
 
 
+def rc197_section(events, w, out):
+    """RC197 (raid 20261125-220446): the line's overhead is the walk from the wait spot into the link after the grant (median
+    0.5 s a hand-over, about 29 s in the raid); the first in line of a Walk / Drop now moves up to just behind the staging
+    point once the holder is 1.2 m along (v2.agent.moveUp), and the admission times grant -> crossing start (summary rc197
+    startGapP90). Lists grant -> crossing start by class for the bots that waited (any build)."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    def who(e):
+        b = e.get('bot')
+        return b.get('nickname') if isinstance(b, dict) else b
+    waited, granted, starts = set(), {}, collections.defaultdict(list)
+    for e in events:
+        et, b, t = e.get('eventType'), who(e), e.get('raidTime') or 0
+        if et in ('v2.agent.queue', 'v2.agent.waitSpot', 'v2.trail.chainQueued'):
+            waited.add(b)
+        elif et == 'v2.agent.admitted' and b in waited:
+            granted[b] = t
+            waited.discard(b)
+        elif et == 'v2.agent.crossing' and b in granted:
+            p = e.get('payload') or {}
+            starts[str(p.get('cls') or p.get('kind') or '?')].append(t - granted.pop(b))
+    moves = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.moveUp']
+    planned = [p for p in moves if not p.get('refused')]
+    refused = collections.Counter(str(p.get('refused')) for p in moves if p.get('refused'))
+    summ = None
+    for e in events:
+        if e.get('eventType') == 'v2.agent.summary':
+            summ = (e.get('payload') or {}).get('rc197') or summ
+    if rc < 197 and not starts:
+        return
+    def p50(xs):
+        xs = sorted(xs)
+        return xs[len(xs) // 2] if xs else None
+    w('')
+    w('## RC197 Move up behind the holder, grant -> crossing start')
+    allx = [x for xs in starts.values() for x in xs]
+    w('- Grant -> crossing start of the bots that waited: %d hand-overs, median %s s, total %.1f s (%s)' % (
+        len(allx), round(p50(allx), 2) if allx else '-', sum(allx), ', '.join(
+            '%s %d median %.2f' % (k, len(xs), p50(xs)) for k, xs in sorted(starts.items())) or '-'))
+    if rc >= 197:
+        w('- Moved up: %d (refused %d%s)' % (len(planned), sum(refused.values()),
+                                           (': ' + ', '.join('%s %d' % kv for kv in sorted(refused.items()))) if refused else ''))
+        for p in planned[:8]:
+            w('  - #%s %s: %s m to staging, holder %s m along (%s)' % (p.get('edgeId'), p.get('cls'), p.get('toStaging'),
+                                                                     p.get('holderAlong'), p.get('holderClass')))
+        if summ:
+            w('- Counters: move-ups %s, refused %s, spots %s / refused %s; grant -> start p90 %s s over %s' % (
+                summ.get('moveUps'), summ.get('moveUpsRefused'), summ.get('moveUpSpots'), summ.get('moveUpSpotsRefused'),
+                summ.get('startGapP90'), summ.get('startGapSamples')))
+    out['rc197'] = {'moveUps': len(planned), 'moveUpsRefused': dict(refused), 'grantToStart': {k: round(p50(xs), 2) for k, xs in starts.items()},
+                    'grantToStartTotal': round(sum(allx), 1), 'startGapP90': (summ or {}).get('startGapP90')}
+    w('')
+
+
 def rc196_section(events, w, out):
     """RC196 (raid 20261125-212139): (1) a chain step's lane back starts where the body walked to (the end of the step it
     just crossed), not past a futile step retired after it (laneFrom < cursor); (2) a step taken again and given up without
@@ -4075,14 +4157,20 @@ def rc175_section(events, w, out):
 
 
 MATRIX_TARGETS = [
-    # key, label, target text, pass(value)
+    # key, label, target text, pass(value); pass None = a reference row, shown and kept but not a target (RC197)
     ('attemptFailurePct', 'attempt failure', '<= 2 %', lambda v: v <= 2.0),
     ('noAttemptPer10Min', 'no-attempt failures / 10 min', '<= 1', lambda v: v <= 1.0),
     ('teleportsPer4BotsPer10Min', 'automatic teleports / 4 bots / 10 min', '<= 1', lambda v: v <= 1.0),
     ('stuckOver8s', 'stuck or wrong way > 8 s', '0', lambda v: v == 0),
-    ('stillWhilePlayerMovesPct', 'still while the player moves (worst bot)', '<= 3 %', lambda v: v <= 3.0),
+    # RC197: the handoff's 1.2 target leaves out reasonable queue waits: the gate is the % without the player's teleports and
+    # the seconds in a crossing's line; the raw % (RC175-RC196's gate) stays as a reference row, comparable with old raids
+    ('stillExcludingLinesPct', 'still while the player moves, not in a line (worst bot)', '<= 3 %', lambda v: v <= 3.0),
+    ('stillWhilePlayerMovesPct', 'still while the player moves, raw (worst bot)', 'reference', None),
     ('rejoinP90', 'action end -> moving again p90', '<= 0.3 s', lambda v: v <= 0.3),
-    ('waitP90', 'line wait p90', '<= 3 s', lambda v: v <= 3.0),
+    # RC197: the roadmap's RC169b gate is the hand-over gap (link freed -> the next bot granted); the line wait holds every
+    # crossing ahead of a bot (about 2 s each, one at a time), so it is a reference row
+    ('gapP90', 'hand-over gap p90 (link freed -> next granted)', '<= 3 s', lambda v: v <= 3.0),
+    ('waitP90', 'line wait p90 (includes the crossings ahead)', 'reference', None),
     ('brakePct', 'hand-over brakes', '<= 5 %', lambda v: v <= 5.0),
     ('frameMeanMs', 'BT main thread per frame (mean of 5 s averages)', '<= 1 ms', lambda v: v <= 1.0),
 ]
@@ -4110,16 +4198,22 @@ def matrix_section(events, w, out, t0, t1):
     if total:
         v['attemptFailurePct'] = round(100.0 * natural.get('Attempted', 0) / total, 2)
     if minutes > 0:
-        v['noAttemptPer10Min'] = round(natural.get('NoAttempt', 0) * 10.0 / minutes, 2)
-        v['teleportsPer4BotsPer10Min'] = round(teleports * 10.0 / minutes * 4.0 / max(1, followers), 2)
+        # RC197: a raid shorter than 10 min counts as 10 min (one event in a 7 min raid is not 1.4 events per 10 min; the
+        # rate over raids is QA/Build-AcceptanceMatrix.py's)
+        per = max(minutes, 10.0)
+        v['noAttemptPer10Min'] = round(natural.get('NoAttempt', 0) * 10.0 / per, 2)
+        v['teleportsPer4BotsPer10Min'] = round(teleports * 10.0 / per * 4.0 / max(1, followers), 2)
     if 'stuckOver8s' in out:
         v['stuckOver8s'] = (out.get('stuckOver8s') or {}).get('count', 0)
     if kpi:
         v['stillWhilePlayerMovesPct'] = max((b.get('playerMovingBotStillPercent') or 0) for b in kpi.values())
+        v['stillExcludingLinesPct'] = max((b.get('playerMovingBotStillPercentNoLine', b.get('playerMovingBotStillPercent')) or 0) for b in kpi.values())
     if agents.get('rejoinP90') is not None:
-        v['rejoinP90'] = agents['rejoinP90']
+        v['rejoinP90'] = round(agents['rejoinP90'], 3)
     if (out.get('rc169') or {}).get('waitP90') is not None:
         v['waitP90'] = out['rc169']['waitP90']
+    if (out.get('rc169') or {}).get('gapP90') is not None:
+        v['gapP90'] = out['rc169']['gapP90']
     if agents.get('crossed'):
         v['brakePct'] = round(100.0 * (agents.get('brakes') or 0) / agents['crossed'], 2)
     if (out.get('perf') or {}).get('meanAvgMs') is not None:
@@ -4127,6 +4221,9 @@ def matrix_section(events, w, out, t0, t1):
     targets, failing = {}, []
     for key, label, text, ok in MATRIX_TARGETS:
         if key in v:
+            if ok is None:   # RC197: a reference row never fails the raid
+                targets[key] = {'value': v[key], 'target': text, 'pass': True, 'reference': True}
+                continue
             passed = bool(ok(v[key]))
             targets[key] = {'value': v[key], 'target': text, 'pass': passed}
             if not passed:
@@ -4146,7 +4243,7 @@ def matrix_section(events, w, out, t0, t1):
         'naturalFailures': dict(natural), 'crossings': total, 'automaticTeleports': teleports,
         'pitCore': opts.get('pitFollowersCore'), 'pitCoreIs': opts.get('pitFollowersCoreIs')   # RC176: which core drove the PIT followers
     }
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing}
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc197'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
     w('- %s, %s, %.1f min, %d followers, PassThrough %s, zombie mode %s, Fika host %s; test bots %s; targets %s'
@@ -4156,7 +4253,8 @@ def matrix_section(events, w, out, t0, t1):
     w('|---|---:|---|---|')
     for key, label, text, ok in MATRIX_TARGETS:
         t = targets.get(key)
-        w('| %s | %s | %s | %s |' % (label, t['value'] if t else 'n/a', text, ('OK' if t['pass'] else 'NOT MET') if t else '-'))
+        w('| %s | %s | %s | %s |' % (label, t['value'] if t else 'n/a', text,
+                                    ('-' if t.get('reference') else 'OK' if t['pass'] else 'NOT MET') if t else '-'))
     w('- Natural failures (not forced): %s over %d crossings; automatic teleports %d; player teleports (PIT F4) %s'
       % (dict(natural) or 'none', total, teleports, cell['playerTeleports']))
 

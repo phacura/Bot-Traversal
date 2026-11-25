@@ -68,6 +68,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int RunUpHolds, RunUpWaitsOut, RunUpRetreats, RunUpStandIns, LineSplits;   // RC173n: run-up clearance (RunUpPolicy)
         internal static int QueueGrantsReturned, QueueLineMoving, DropAirborneExitSides, DropTeleportsKeptBelow;   // RC173o
         internal static int Restarts, TrailTeleportsAcross;   // RC196: stalls walked again from the start; followers' trail-step teleports to the far end
+        internal static int MoveUps, MoveUpsRefused;   // RC197: the first in line walked up to the staging point behind a Walk / Drop holder
         internal static int PassageSprints, RunInBrakes;   // RC173p: passages run at a sprint into a Sprint jump / braked into a Vault or Climb
         internal static int QueueTurnsGiven, WatchdogLineHoldTicks;   // RC173q: turns given to a blocking teammate / watchdog ticks that left a moving line to the agent
         internal static int BehindBodiesIgnored, ExitHolds;   // RC173r: crossings that did not wait for a body behind them / links held while a teammate waited on the exit
@@ -625,6 +626,7 @@ namespace BotTraversal.CoreV2.Agent
             RunUpHolds = RunUpWaitsOut = RunUpRetreats = RunUpStandIns = LineSplits = 0; global::BotTraversal.CoreV2.Follow.TrailHost.StandIns = 0;   // RC173n
             QueueGrantsReturned = QueueLineMoving = DropAirborneExitSides = DropTeleportsKeptBelow = 0;   // RC173o
             Restarts = TrailTeleportsAcross = 0;   // RC196
+            MoveUps = MoveUpsRefused = 0;   // RC197
             PassageSprints = RunInBrakes = 0;   // RC173p
             QueueTurnsGiven = WatchdogLineHoldTicks = 0;   // RC173q
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
@@ -763,6 +765,11 @@ namespace BotTraversal.CoreV2.Agent
                 rc184 = new { yieldOwn = YieldReadiness.OwnAnswered, yieldLegacyAsked = YieldReadiness.LegacyAsked, pitContract = global::BotTraversal.CoreV2.Host.PitContract.Status, pitF4 = global::BotTraversal.CoreV2.Host.PitContract.ManualRegroups },   // item 13 A / C
                 rc173w = new { ownAiReleases = OwnAiReleases, ownAiAssignRefused = OwnAiAssignRefused, crowdRefusals = YieldController.CoreV2CrowdRefusals, restThroughPlayer = YieldController.RestThroughPlayerRefusals, typeLookup = global::BotTraversal.CoreV2.Host.TypeLookup.Summary() },   // RC173w rules 1 / 2
                 rc196 = new { restarts = Restarts, trailTeleportsAcross = TrailTeleportsAcross },   // RC196
+                rc197 = new
+                {
+                    moveUps = MoveUps, moveUpsRefused = MoveUpsRefused, moveUpSpots = WaitSpotPlanner.MoveUpsPlanned, moveUpSpotsRefused = WaitSpotPlanner.MoveUpsRefused,
+                    startGapP90 = Math.Round(PortalAdmission.StartGapP90(), 2), startGapSamples = PortalAdmission.StartGapSeconds.Count   // link free -> the waiting bot's start
+                },   // RC197
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
                                dropAheadStarts = DropAheadStarts, standInRoutesKept = StandInRoutesKept, standInHoldsSkipped = StandInHoldsSkipped },   // RC173s
@@ -1865,6 +1872,7 @@ namespace BotTraversal.CoreV2.Agent
             partial = false; forced = null; forcedEpisode = false; blockedNow = false;
             approachVia = null; arriveMetres = 0f; approachEndsAtVia = false;
             waitSpot = null; spotIndex = -1;
+            movedUp = false;   // RC197
             recoverTarget = null;
             ClearRescue();   // RC174
             ResetPosture();   // RC171h (the hold itself ends with the lease)

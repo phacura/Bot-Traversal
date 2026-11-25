@@ -60,7 +60,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             // RC174: zero-shot rescues (a few lines per failure), the template library and the NavMesh watch (a few per raid)
             "v2.rescue", "v2.templates", "v2.navmesh",
             // RC196: a stall before the far side walked again from the staging point (one line per restart)
-            "v2.agent.restart"
+            "v2.agent.restart",
+            // RC197: the first in line walked up to the staging point behind a Walk / Drop holder (one line per stretch in line)
+            "v2.agent.moveUp"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

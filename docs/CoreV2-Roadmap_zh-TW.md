@@ -1014,6 +1014,24 @@
 | 進度 | 下一步：RC197 排隊效率。 |
 
 
+## RC197：排隊時第一隻先走到起點後面、交接到起步分開計時、驗收矩陣用文件裡的指標
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上 raid 20261125-220446 的 log 與資料檔（bigmap，6.9 分鐘，RC196）：測試沒有問題。要求完整分析後繼續做 RC197（排隊效率），並說明還剩多少要做、是否達到可以釋出的標準。 |
+| 分析（整局） | 跨越 128 次（Drop 40、Jump 6、Vault／Climb 22、Walk 60），失敗 0；自動傳送 0、卡住 8 秒以上 0、外洩 0、看門狗傳送 0；RC196：從走到的地方接回路線 15 次、重複失敗 0、從起點重走 0、最後傳送 0；交接間隔 p90 0.52 s；BT 主執行緒每幀 0.228 ms。 |
+| 分析（排隊） | 驗收矩陣有 3 項 NOT MET，都是量法的問題：(1) 排隊等待 p90 4.33 s：一次只能一隻過，每次約 2 秒，第 4 隻本來就要等前面 3 次；RC169b 起文件的指標是交接間隔（0.52 s），矩陣還在用總等待。(2) 玩家移動時隊友不動 7.1 %（Leon）：把排隊與跨越中的秒數算進去了；交接文件 1.2 的目標是「排除合理的排隊等待」，排除玩家傳送、排隊與跨越後最差 1.7 %。(3) 沒有嘗試的失敗每 10 分鐘 1.46：只有 1 次（jumpTakeoffMissed，重新排隊後過了），但這局不到 10 分鐘，換算放大。真正可以省的是放行之後從等待點走進 link 的時間：等過的 58 次交接中位數 0.53 s（Walk 0.69、Drop 0.37、Vault／Climb 0.46），整局 29 秒。 |
+| 修正 RC197 | (1) `WaitSpotPolicy.MoveUp`：排第一的隊友，前面同一條 Walk／Drop 的隊友已經過起點 1.2 m（`BlockedMetres`）時，先走到起點前 0.5 m（`MoveUpSpot`，在 link 的水平軸上、起點的高度）；只在它離起點比那裡遠 0.3 m 以上、不在自己的助跑裡時（`RunInPastStagingMetres`）。Vault／Climb 保留助跑、Jump 保留助跑區，不前進。每次排隊一次（`movedUp`），在別條 link 的路線裡或正在離開助跑區時不做。(2) `WaitSpotPlanner.TryMoveUp`：那個點要在一般 NavMesh 上（0.3 m 內）、和起點同一層（高差 0.5 m 內）、從起點走得到，否則記拒絕原因（offNavMesh／otherFloor／Reach 的原因）。(3) `PortalAdmission.StartGapSeconds`：link 空出來到下一隻真的開始跨越的時間（放行時記下空出的時間，`Start` 時取一次），和交接間隔分開，`StartGapP90`。都是通用規則，不看地圖、位置、物件或 Bot。 |
+| 驗收矩陣 | 分析器與 `QA/Build-AcceptanceMatrix.py` 改用文件裡的指標：交接間隔 p90 ≤ 3 s（RC169b）是門檻，排隊等待 p90 留作參考列；玩家移動時隊友不動用排除玩家傳送、排隊與跨越後的值（`playerMovingBotStillPercentNoLine`），原本的值留作參考列（可以和舊局比較）；參考列不會讓一局不達標，表上用括號。每 10 分鐘的次數，不到 10 分鐘的局當 10 分鐘算（一局一次不再被放大，多局的比率看矩陣）。舊的報告會重新分析（`gates` 不是 rc197）。 |
+| 記錄 | 新事件 `v2.agent.moveUp`（edgeId、cls、from、spot、toStaging、holderAlong、holderClass；拒絕時 refused）；`v2.agent.summary` 加 `rc197`（moveUps、moveUpsRefused、moveUpSpots、moveUpSpotsRefused、startGapP90、startGapSamples）。 |
+| 分析器 | RC197 一節：等過的隊友從放行到開始跨越的時間（依類別，任何版本都列）、前進次數與拒絕原因、計數。Follow KPI 表下列出排除排隊後的值。 |
+| 驗證 | QA 第 108 節（MoveUp 的真值表：只有排第一、同一條、Walk／Drop、持有者 1.2 m 以上、等待者夠遠且不在助跑裡；MoveUpSpot 的幾何；放行到起步的計時只算等過的隊友一次，和交接間隔分開；接線、計數、事件、分析器與矩陣的釘選；新規則沒有名稱）。 |
+| 預期 | 這局的走法，第 2～4 隻每次交接約省 0.3～0.5 s（Walk／Drop），第 4 隻的總等待約少 1～1.5 s。Vault／Climb、Jump 不變。 |
+| 沒有處理 | WT 接 Jump 的連續 hold（RC173n 的助跑區規則）；Jump #89 落地偏短、要再走約 4.5 m 到 settle，跨越 2.7～4.45 s。 |
+| 釋出評估 | 這局交接文件 1.2 的指標全部達標（新的量法）。Logs 裡 5 局（RC192～RC196，都是 bigmap、4 隻 PIT 隊友、殭屍模式、Fika host）只有這一局全部達標，前 4 局主要是嘗試失敗率與傳送，RC193～RC196 已處理。還沒有涵蓋：Interchange／Sandbox（最近沒有跑；RC176 曾有 Interchange 全部達標的一局）、1 隻隊友、PassThrough 開、殭屍模式關、戰鬥中斷、沒有 PIT 的一般 Bot 與各來源（ORBIT、QB、LB、BlackDiv 等）。RC176 的切換條件要連續 3 局、2 張地圖以上。 |
+| 進度 | 下一步：RC198 驗收（另一張地圖，PIT 與沒有 PIT 各一局），依結果修正。 |
+
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

@@ -76,6 +76,28 @@ namespace BotTraversal.CoreV2.Crowd
 
         internal static int LeadInRefused;   // RC173i
 
+        internal static int MoveUpsPlanned, MoveUpsRefused;   // RC197
+
+        /// <summary>
+        /// RC197: the move-up spot before the staging point (WaitSpotPolicy.MoveUpSpot) on the plain NavMesh, on the staging
+        /// point's floor and reachable from it without a detour. Unlike a wait spot it may be near the drop of a Drop link -
+        /// that is where the crossing starts.
+        /// </summary>
+        internal static bool TryMoveUp(Vector3 staging, Vector3 settle, out Vector3 spot, out string refused)
+        {
+            V3 c = WaitSpotPolicy.MoveUpSpot(new V3(staging.x, staging.y, staging.z), new V3(settle.x, settle.y, settle.z));
+            Vector3 candidate = new Vector3(c.X, c.Y, c.Z);
+            spot = candidate;
+            int plain = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+            if (!NavMesh.SamplePosition(candidate, out NavMeshHit hit, 0.3f, plain)) refused = "offNavMesh";
+            else if (Mathf.Abs(hit.position.y - staging.y) > 0.5f) refused = "otherFloor";
+            else refused = Reach(staging, hit.position);
+            if (refused != null) { MoveUpsRefused++; return false; }
+            spot = hit.position;
+            MoveUpsPlanned++;
+            return true;
+        }
+
         internal static int Retreats, RetreatsRefused;   // RC173n
         private static readonly List<Vector3> RetreatCandidates = new List<Vector3>();
 
@@ -189,6 +211,6 @@ namespace BotTraversal.CoreV2.Crowd
             return false;
         }
 
-        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; LeadInRefused = 0; Retreats = 0; RetreatsRefused = 0; }   // RC173n: retreats
+        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; LeadInRefused = 0; Retreats = 0; RetreatsRefused = 0; MoveUpsPlanned = 0; MoveUpsRefused = 0; }   // RC173n: retreats; RC197: move-ups
     }
 }

@@ -323,6 +323,7 @@ namespace BotTraversal.CoreV2.Agent
             bodyBlockedSince = -1f;   // RC173q
             if (returned) AgentHost.QueueGrantsReturned++;
             spotIndex = -1; waitSpot = null; waitArrived = false; nextStopAt = 0f;
+            movedUp = false;   // RC197
             AgentHost.Queued++;
             V2Log.Event("v2.agent.queue", Bot, new
             {
@@ -410,12 +411,14 @@ namespace BotTraversal.CoreV2.Agent
         {
             inOwnLeadIn = false;
             holderRunningIn = false;   // RC173n
+            holderSameLink = false; holderAlongNow = float.NaN;   // RC197
             string other = PortalAdmission.CrossingHolder(Line, Id);
             if (other == null || !AgentHost.CrossingLane(other, out Vector3 s, out Vector3 e, out EdgeClass cls, out Vector3 holder)) return false;
             // RC173i: the same link counts too while the holder has not passed its staging point; the back length follows
             // the holder's class (a Jump runs up from the rolling hand-over point)
             bool sameLink = Planar(s, staging) < 0.05f && Planar(e, settle) < 0.05f;
             float holderAlong = WaitSpotPolicy.Along(K(holder), K(s), K(e));
+            holderSameLink = sameLink; holderAlongNow = holderAlong; holderClassNow = cls;   // RC197: for the move-up
             if (!WaitSpotPolicy.LeadInMatters(sameLink, holderAlong)) { behindHolder = false; return false; }
             holderRunningIn = true;   // RC173n: another bot of the line runs in (or runs up) now
             float back = WaitSpotPolicy.LeadInBackFor(cls);
@@ -431,6 +434,40 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         private bool behindHolder;   // RC173y rule 1: counted once per stretch
+
+        // RC197: the holder of this line as InOtherCrossingLane saw it this tick, and whether this stretch in line moved up already
+        private bool holderSameLink, movedUp;
+        private float holderAlongNow = float.NaN;
+        private EdgeClass holderClassNow;
+
+        /// <summary>
+        /// RC197 (WaitSpotPolicy.MoveUp): the first in line walks up to the spot before the staging point while the teammate
+        /// crossing the same Walk / Drop is clear of it - once per stretch in line, never into a lane it must stay out of.
+        /// </summary>
+        private void TryMoveUp(Vector3 p, float now)
+        {
+            if (movedUp || inOtherLane || leavingRunUp) return;
+            float mine = Planar(p, staging);
+            if (!WaitSpotPolicy.MoveUp(queueIndex, holderSameLink, holderClassNow, holderAlongNow, WaitSpotPolicy.Along(K(p), K(staging), K(settle)), mine)) return;
+            movedUp = true;
+            if (WaitSpotPlanner.TryMoveUp(staging, settle, out Vector3 up, out string refused) && Planar(up, staging) < mine - WaitSpotPolicy.MoveUpGainMetres)
+            {
+                waitSpot = up; waitArrived = false; waitSource = "moveUp";
+                PlanRoute(p, up);
+                waitBest = RouteLeft(p, up); waitProgressAt = now;
+                AgentHost.MoveUps++;
+                V2Log.Event("v2.agent.moveUp", Bot, new
+                {
+                    edgeId = EdgeId, cls = edgeClass.ToString(), from = Math.Round(mine, 2), spot = V(up), toStaging = Math.Round(Planar(up, staging), 2),
+                    holderAlong = Math.Round(holderAlongNow, 2), holderClass = holderClassNow.ToString()
+                });
+            }
+            else
+            {
+                AgentHost.MoveUpsRefused++;
+                V2Log.Event("v2.agent.moveUp", Bot, new { edgeId = EdgeId, cls = edgeClass.ToString(), from = Math.Round(mine, 2), refused = refused ?? "noGain" });
+            }
+        }
 
         /// <summary>Walk to this bot's wait spot (forward only - never back and forth) and stop there.</summary>
         private void MoveToWaitSpot(float now)
@@ -499,6 +536,7 @@ namespace BotTraversal.CoreV2.Agent
                     V2Log.Event("v2.agent.waitSpot", Bot, new { edgeId = EdgeId, index = queueIndex, refused });
                 }
             }
+            TryMoveUp(p, now);   // RC197
             if (waitSpot.HasValue && !waitArrived)
             {
                 float d = Planar(p, waitSpot.Value);

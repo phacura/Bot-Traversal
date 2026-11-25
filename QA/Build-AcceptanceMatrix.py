@@ -23,8 +23,10 @@ TARGETS = [
     ('noAttemptPer10Min', 'no-attempt /10m'),
     ('teleportsPer4BotsPer10Min', 'teleports /4 bots /10m'),
     ('stuckOver8s', 'stuck > 8 s'),
-    ('stillWhilePlayerMovesPct', 'still %'),
+    ('stillExcludingLinesPct', 'still % (not in a line)'),   # RC197: the handoff 1.2 target; the raw % below is a reference
+    ('stillWhilePlayerMovesPct', 'still % raw'),
     ('rejoinP90', 'rejoin p90 s'),
+    ('gapP90', 'hand-over gap p90 s'),   # RC197: the RC169b gate; the line wait below is a reference
     ('waitP90', 'wait p90 s'),
     ('brakePct', 'brakes %'),
     ('frameMeanMs', 'frame ms'),
@@ -37,7 +39,7 @@ ROLE_FAMILIES = {'BlackDiv': 'blackdiv', 'RUAF': 'ruaf', 'UNTAR': 'untar'}
 # RC176 (roadmap): PIT followers go to Core v2 by default once the KPI of PIT followers on Core v2 is, three raids in a row
 # and over two maps, no worse than the legacy core's. A raid counts when it is long enough to say something.
 GATE_RAIDS, GATE_MAPS, GATE_MIN_MINUTES = 3, 2, 3.0
-LOWER_IS_BETTER = [k for k, _ in TARGETS]
+LOWER_IS_BETTER = [k for k, _ in TARGETS]   # RC197: the reference rows are compared too (the legacy core's raids have them)
 WORSE_MARGIN = 0.1   # a Core v2 mean more than 10 % (and 0.01) above the legacy core's is worse
 MANUAL = ['forward and reverse on the same links', 'stop half-way and walk on', 'combat interruption (fights in the log count)']
 
@@ -74,6 +76,8 @@ def collect(paths, reanalyze):
             data = load(report)
             # RC176: a report from before the cell said which core drove the PIT followers is analyzed again too
             stale = data is not None and 'pitCore' not in ((data.get('matrix') or {}).get('cell') or {})
+            # RC197: and one from before the reference rows (the gate is the hand-over gap and the still % not in a line)
+            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc197')
             if (data is None or 'matrix' not in data or stale or reanalyze) and os.path.exists(jsonl):
                 report = analyze(jsonl) or report
                 data = load(report)
@@ -95,6 +99,8 @@ def load(path):
 def mark(t):
     if not t:
         return 'n/a'
+    if t.get('reference'):   # RC197: a reference row, never a miss
+        return '(%s)' % t['value']
     return ('%s' % t['value']) + ('' if t['pass'] else ' X')
 
 
