@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
-using BotTraversal.Core;
 using BotTraversal.CoreV2.Host;
 
 namespace BotTraversal
@@ -16,7 +15,9 @@ namespace BotTraversal
     /// Do not disable PIT combat, Follow, grenade, Marksman, or team creation.
     /// RC184 (retirement plan, item 13 C): the standalone PIT's contract (its types, the command reader, the F4 hook and
     /// release fallback, the follow-way check) is Core v2's own PitContract, read by members and never by a version. This
-    /// class keeps only the embedded V475 handoff and forwards the rest for the legacy core.
+    /// class keeps only the embedded V475 handoff and forwards the rest for the legacy core. RC192: the legacy core is deleted;
+    /// only the embedded V475 handoff (its own traversal runtime suspended, so Core v2 is the one traversal owner) and the
+    /// collision owner check are left.
     /// </summary>
     internal static class LegacyPITCompatibility
     {
@@ -80,12 +81,12 @@ namespace BotTraversal
                     harmony.Patch(method, prefix: new HarmonyMethod(prefix));
                     patched.Add(method);
                 }
-                shutdown.MethodBaseInvoke("R1-6933DC37A6FA",null,null,null); // safely close old raid and unsubscribe legacy callback
-                unsubscribe.MethodBaseInvoke("R1-463496177759",null,null,new object[] { "pitTeam.FollowerTraversalTestRuntime" });
+                shutdown.Invoke(null,null); // safely close old raid and unsubscribe legacy callback
+                unsubscribe.Invoke(null,new object[] { "pitTeam.FollowerTraversalTestRuntime" });
                 attached = true;
                 PitContract.NoteEmbeddedHandoff(true);   // RC184: Core v2 may claim the followers (PitFollowers.IsPit)
                 PitContract.InstallCommandReader(legacy);
-                Core.Logger.LogInfo("Legacy PIT V475 Traversal suspended; Bot Traversal is now the sole Traversal lifecycle owner (candidate; runtime validation required).");
+                global::BotTraversal.CoreV2.Diagnostics.V2Log.Info("Legacy PIT V475 Traversal suspended; Bot Traversal is now the sole Traversal lifecycle owner (candidate; runtime validation required).");
                 EnforceCollisionSingleOwner();
             }
             catch (Exception ex)
@@ -95,9 +96,9 @@ namespace BotTraversal
                 foreach (MethodInfo method in patched)
                 {
                     try { harmony.Unpatch(method, HarmonyPatchType.Prefix, PatchId); }
-                    catch (Exception rollbackError) { Core.Logger.LogError("Legacy PIT rollback failed: " + rollbackError); }
+                    catch (Exception rollbackError) { global::BotTraversal.CoreV2.Diagnostics.V2Log.Error("Legacy PIT rollback failed: " + rollbackError); }
                 }
-                Core.Logger.LogError("Legacy PIT takeover failed; refusing dual Traversal ownership. Restart the game before trying again: " + ex);
+                global::BotTraversal.CoreV2.Diagnostics.V2Log.Error("Legacy PIT takeover failed; refusing dual Traversal ownership. Restart the game before trying again: " + ex);
                 attached = false;
                 PitContract.NoteEmbeddedHandoff(false);
                 warned = true;
@@ -115,35 +116,6 @@ namespace BotTraversal
                     version, StringComparison.Ordinal));
         }
 
-        // Only PIT's own manual regroup (PitContract's hook) can use this escape hatch.
-        // On F4 it has already selected a destination; prepare the BT transaction exactly
-        // once before PIT writes Stop/Player.Teleport. Never make all
-        // ordinary programmatic teleports or movement writers fail-open.
-        internal static bool PermitOriginalManualRegroup(BotOwner bot, string writeKind)
-        {
-            if (!PitContract.Standalone || bot == null || !FollowerEnvironment.Owns(bot) ||
-                (writeKind != "BotMover.Stop" && writeKind != "Player.Teleport")) return false;
-            // Scope is installed on PIT's method itself. Input.GetKeyDown(F4)
-            // is insufficient evidence: it may not be PIT's action or may be UI-consumed.
-            if (!PitContract.ManualRegroupScope || !PitContract.ManualRegroupHooked) return false;
-            if (manualTeleportPreparation) return true;
-            string key = bot.ProfileId ?? string.Empty;
-            if (string.IsNullOrEmpty(key)) return false;
-            if (!ManualTeleportCooldown.TryGetValue(key, out float next) || Time.unscaledTime >= next)
-            {
-                ManualTeleportCooldown[key] = Time.unscaledTime + 0.65f;
-                manualTeleportPreparation = true;
-                try
-                {
-                    FollowerTraversalTestRuntime.PrepareForManualRegroup(bot);
-                    Core.Logger.LogInfo("[Legacy PIT F4] Manual regroup authority yielded to original PIT for follower " + key);
-                }
-                catch (Exception ex) { Core.Logger.LogWarning("[Legacy PIT F4] BT preparation failed: " + ex.Message); }
-                finally { manualTeleportPreparation = false; }
-            }
-            return true;
-        }
-
         internal static void EnforceCollisionSingleOwner()
         {
             if (!attached) return;
@@ -153,7 +125,7 @@ namespace BotTraversal
                 if (oldHelpers == null) return;
                 foreach (MonoBehaviour component in oldHelpers.GetComponents<MonoBehaviour>())
                     if (component != null && component.enabled && collisionType.IsInstanceOfType(component))
-                        component.SetBehaviourenabled("R1-D79CBD483E24",null,false); // original OnDisable restores its own collider pairs
+                        component.enabled = false; // original OnDisable restores its own collider pairs
             }
             catch (Exception ex) { WarnOnce("Legacy collision handoff could not be verified: " + ex.Message); }
         }
@@ -162,7 +134,7 @@ namespace BotTraversal
         {
             if (warned) return;
             warned = true;
-            Core.Logger.LogWarning(message);
+            global::BotTraversal.CoreV2.Diagnostics.V2Log.Warning(message);
         }
     }
 }

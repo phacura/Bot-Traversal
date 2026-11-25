@@ -49,6 +49,11 @@ RC171b 改成 **看契約，不看版本**：PIT 更新後只要 BT 讀取的成
   - PIT 1.1.2 以後有自己的衝刺滯後（`followSprintRequested`），BT 本來就不覆寫，所以不受影響。
   - 更舊、沒有這個欄位的 PIT，改用 PIT 自己的步態。
 
+**RC192（舊核心的程式碼刪除）**
+- `LegacyOriginalPITFollowBridge`（把原版 PIT 的 Follow 交給舊核心）刪除。
+- `LegacyPITCompatibility` 只留內嵌 V475 的交接：停掉它自己的 traversal runtime、取消訂閱，讓 Core v2 是唯一的 traversal 擁有者；以及碰撞擁有者的檢查。認不出那個內嵌版本就什麼都不做。
+- 原版 PIT（1.1.x）的合約全部在 `PitContract`、`PitFollowHook`、`CrowdWriteGuard`，用名稱與成員找，不看版本。
+
 ## PIT 1.1.2 的兩個行為變更與 BT 的對應
 
 1. **Follow 路徑直接寫 `BotPathController.GoToByWay`**（`FollowAction.Route.cs` 的 `CommitPreparedFollowPath`），
@@ -73,4 +78,4 @@ RC171b 改成 **看契約，不看版本**：PIT 更新後只要 BT 讀取的成
 
 1. 把新版 `pitFireTeam.dll` 放進遊戲，跑完整 `QA/Run-CorridorQA.ps1`。
 2. Compatibility416 通過 → 不需要改 BT。
-3. 失敗會寫出缺的成員 → 只在 BT 的轉接層（RC191 起：`PitContract`、`PitFollowHook`、`CrowdWriteGuard`；內嵌版的 `LegacyPITCompatibility`）對應，`FollowerTraversalTestRuntime` 不放功能邏輯。
+3. 失敗會寫出缺的成員 → 只在 BT 的轉接層（RC191 起：`PitContract`、`PitFollowHook`、`CrowdWriteGuard`；內嵌版的 `LegacyPITCompatibility`）對應（RC192 起 `FollowerTraversalTestRuntime` 已刪除）。

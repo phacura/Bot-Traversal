@@ -554,7 +554,7 @@ namespace BotTraversal.CoreV2.Host
                 Player p = players[i];
                 BotOwner bot = p?.AIData?.BotOwner;
                 if (bot == null || bot.IsDead) continue;
-                if (PitFollowers.LegacyManages(bot)) continue; // the legacy core executes its followers' traversals (RC172b: Core v2's are checked)
+                if (PitFollowers.PitDrivesItself(bot)) continue; // PIT executes its own followers' traversals (RC172b: Core v2's are checked; RC192: renamed)
                 Vector3 pos = p.Position;
                 if (!float.IsPositiveInfinity(range) && (pos - origin).sqrMagnitude > range * range) continue;   // RC173e (was PhysicalRangeMetres)
                 int key = p.Id;
@@ -606,7 +606,7 @@ namespace BotTraversal.CoreV2.Host
             // run ends (its agent finishes a corridor first), the links stay on for the next target. Every other bot,
             // or a test bot past the limit, still revokes every link for the raid.
             bool testRun = bot != null && global::BotTraversal.CoreV2.TestTools.TestBotRoster.IsTest(bot) &&
-                           !PitFollowers.LegacyManages(bot) && TestRunLeaks < TestRunLeakLimit;
+                           !PitFollowers.PitDrivesItself(bot) && TestRunLeaks < TestRunLeakLimit;
             bool v2Follower = !testRun && bot != null && FollowerOwnership.IsV2(bot) &&
                               global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tracks(bot);   // RC172b2; RC172b3: no limit (FollowerLeakLimit is only reported)
             // RC172b3: a legacy-core PIT follower (EveryOther) never turns the raid's links off either: logged, its agent ends

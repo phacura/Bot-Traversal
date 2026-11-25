@@ -30,10 +30,11 @@ namespace BotTraversal.CoreV2.Host
         }
 
         /// <summary>
-        /// A PIT follower Core v2 does not drive (FollowerOwnership). Until RC190 the legacy core managed it; RC191: the legacy
-        /// core no longer runs, so it is PIT's own (F12 07 Off) - Core v2 leaves it alone (no lease, no leak scan). RC192 renames it.
+        /// A PIT follower Core v2 does not drive (FollowerOwnership): PIT drives it itself (F12 07 Off) - Core v2 leaves it alone
+        /// (no lease, no leak scan). Until RC190 the legacy core managed it; RC192 (the legacy core deleted): renamed from
+        /// LegacyManages.
         /// </summary>
-        internal static bool LegacyManages(BotOwner bot) => IsPit(bot) && !FollowerOwnership.IsV2(bot);
+        internal static bool PitDrivesItself(BotOwner bot) => IsPit(bot) && !FollowerOwnership.IsV2(bot);
 
         // A PIT build that embeds its own full traversal runtime: its followers are never claimed (that would be a second
         // movement writer) unless its handoff is attached. Told by the assembly's and the type's names, never a version.

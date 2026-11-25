@@ -5,7 +5,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using EFT;
-using BotTraversal.Core;
 
 namespace BotTraversal
 {
@@ -21,8 +20,8 @@ namespace BotTraversal
         {
             if(BotTraversalPlugin.PassThroughEnabled?.Value!=true||context==null||other==null)return false;
             var bot=Owner?.GetValue(context) as BotOwner;
-            return bot!=null&&FollowerEnvironment.Owns(bot)&&FollowerEnvironment.Owns(other)&&
-                FollowerEnvironment.PassThroughPermitted(bot)&&FollowerEnvironment.PassThroughPermitted(other);
+            return bot!=null&&global::BotTraversal.CoreV2.Host.PitEnvironment.Owns(bot)&&global::BotTraversal.CoreV2.Host.PitEnvironment.Owns(other)&&
+                global::BotTraversal.CoreV2.Host.PitEnvironment.PassThroughPermitted(bot)&&global::BotTraversal.CoreV2.Host.PitEnvironment.PassThroughPermitted(other);
         }
         // Verified SPT4.0.13 loop compares local2.Id with this._owner.Id and skips self.
         // Branch to that same loop continuation for a registered friendly pair *before*

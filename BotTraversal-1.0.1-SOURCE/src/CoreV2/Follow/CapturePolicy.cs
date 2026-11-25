@@ -278,6 +278,26 @@ namespace BotTraversal.CoreV2.Follow
             return ep < span && el <= KnownMaxLateral;
         }
 
+        // RC192 (raid 20261125-132612): the first time through the small door the player ran (2.7 m/s) and hopped the
+        // threshold - 0.47 s in the air, a hop the drop tracker does not keep (notADrop: the same height both sides). The
+        // breadcrumbs in the air are not an entry, and the last one on the ground before the door was 1.11 s before the first
+        // one past it: past the 0.7 s window, so no crossing was registered and the followers took the plain NavMesh's 97 m
+        // detour. The later crossings were a sprint (0.56 s) and a drop. The time in the air (at most 1 s) does not count
+        // against the window: a crossing is 0.7 s on the ground, whatever the gait and however the step through is taken.
+        internal const float KnownMaxAirborneSeconds = 1f;
+
+        /// <summary>
+        /// The crossing that took <paramref name="seconds"/>, <paramref name="airborneSeconds"/> of them in the air, is within
+        /// the window: at most 0.7 s on the ground (the time in the air counts up to 1 s). A shorter crossing, or more of the
+        /// same one in the air, is never outside where this one is within.
+        /// </summary>
+        internal static bool KnownWithinGap(float seconds, float airborneSeconds)
+        {
+            if (!(seconds >= 0f)) return false;
+            float air = airborneSeconds > 0f ? Math.Min(airborneSeconds, Math.Min(seconds, KnownMaxAirborneSeconds)) : 0f;
+            return seconds - air <= KnownMaxGapSeconds;
+        }
+
         /// <summary>The links matched: Walk class (WalkThrough), enabled, not a leg chain.</summary>
         internal static bool KnownLink(string kind, bool disabled, bool legChain) => kind == "WalkThrough" && !disabled && !legChain;
 

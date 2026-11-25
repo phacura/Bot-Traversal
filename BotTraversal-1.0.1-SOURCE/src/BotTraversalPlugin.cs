@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-using BotTraversal.Core;
 using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal
@@ -47,7 +46,6 @@ namespace BotTraversal
         /// </summary>
         private void Awake()
         {
-            Core.Logger.Instance = Logger;
             global::BotTraversal.CoreV2.Diagnostics.V2Log.Instance = Logger;   // RC177: Core v2's own output, the same source
             try { Startup(); }
             catch (Exception e) { Logger.LogError("[BT] Bot Traversal start-up failed - the mod is not running: " + e); }
@@ -55,7 +53,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC191-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC192-SPT416");
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
@@ -213,7 +211,6 @@ namespace BotTraversal
         }
         private void Update()
         {
-            using var phase = FollowerControlBackend.EnterPhase(ControlUpdatePhase.MainUpdate);
             PerfSampler.BeginFrame(); // RC164
             try
             {
@@ -253,7 +250,6 @@ namespace BotTraversal
                     active=false;map=null;followers.Clear();
                     collisions.SetParticipants(null,null);
                     global::BotTraversal.CoreV2.Host.PitEnvironment.Clear();
-                    LegacyOriginalPITFollowBridge.Reset();
                     MotionTelemetry.Reset();DebugOverlay.SetFollowers(null);
                     global::BotTraversal.CoreV2.Diagnostics.MotionQuality.ResetRaid();   // RC173i
                     global::BotTraversal.Api.ApiRegistry.ResetRaid();   // RC173k

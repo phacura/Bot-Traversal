@@ -391,15 +391,19 @@ namespace BotTraversal.CoreV2.Follow
             return true;
         }
 
-        /// <summary>The newest breadcrumb at most 0.7 s before the node that starts a crossing a -> b ending at the node; null when none.</summary>
+        /// <summary>The newest breadcrumb at most 0.7 s before the node that starts a crossing a -> b ending at the node; null when none.
+        /// RC192: the time in the air between them (at most 1 s) is not counted in the 0.7 s.</summary>
         private static Crumb KnownEntry(Crumb node, V3 a, V3 b, bool forward)
         {
             float entryRadius = CapturePolicy.KnownEntryRadiusFor(forward), exitRadius = CapturePolicy.KnownExitRadiusFor(forward);
             if (CapturePolicy.PlanarDist(node.P.Pos, b) > exitRadius) return null;   // cheap reject first
+            float airborne = 0f;
             for (int i = Crumbs.Count - 2; i >= 0; i--)
             {
                 Crumb c = Crumbs[i];
-                if (node.P.At - c.P.At > CapturePolicy.KnownMaxGapSeconds) break;
+                // RC192: the time in the air (a hop over a threshold; the take-off forces a breadcrumb) is not counted
+                if (!c.P.Grounded) airborne += Crumbs[i + 1].P.At - c.P.At;
+                if (!CapturePolicy.KnownWithinGap(node.P.At - c.P.At, airborne)) break;
                 if (CapturePolicy.TraversalState(c.State)) return null;   // an explicit traversal between: not a walk
                 if (!c.P.Grounded) continue;
                 if (CapturePolicy.KnownCrossing(a, b, c.P.Pos, node.P.Pos, entryRadius, exitRadius)) return c;
@@ -411,11 +415,12 @@ namespace BotTraversal.CoreV2.Follow
         {
             var samples = new List<Vector3>();
             float walked = 0f;
-            bool sprint = false;
+            bool sprint = false, airborne = false;
             foreach (Crumb c in Crumbs)
             {
                 if (c.P.Seq < entry.P.Seq || c.P.Seq > node.P.Seq) continue;
                 if (samples.Count > 0) walked += Vector3.Distance(samples[samples.Count - 1], c.Pos);
+                airborne |= !c.P.Grounded;   // RC192: a hop on the way (the log says so: rule knownAirborne)
                 samples.Add(c.Pos);
                 sprint |= c.Sprint;
             }
@@ -431,7 +436,8 @@ namespace BotTraversal.CoreV2.Follow
             foreach (Vector3 s in samples) lane.Add(CandidateBook.J(V(s)));
             record["CorridorSamples"] = lane;
             KnownCrossings++;
-            Register(kind, start, end, entry.P.Seq, node.P.Seq, true, start, true, end, false, record, now, link.Id, forward);
+            Register(kind, start, end, entry.P.Seq, node.P.Seq, true, start, true, end, false, record, now, link.Id, forward,
+                     rule: airborne ? "knownAirborne" : null);
         }
 
         // ---------------- state changes (the legacy OnLocalPlayerStateChanged order) ----------------
@@ -682,7 +688,7 @@ namespace BotTraversal.CoreV2.Follow
                     speed = Math.Round(MiniJson.Num(record, "ApproachSpeed", 0.0), 2), pose = Math.Round(MiniJson.Num(record, "RequiredPose", 1.0), 2),
                     native = record.ContainsKey("NativeVaultParameters"), obstacle = record.ContainsKey("ObstacleFingerprint"),
                     known = knownLink != 0 ? (int?)knownLink : null, knownWay = knownLink != 0 ? (knownForward ? "forward" : "reverse") : null,   // RC186
-                    rule,   // RC188: "smallDrop" / "shortWalk" / "longDrop" - kept where the legacy windows refused it
+                    rule,   // RC188: "smallDrop" / "shortWalk" / "longDrop" - kept where the legacy windows refused it; RC192: "knownAirborne"
                     read = LeaderCapture.Source.ToString()
                 });
         }

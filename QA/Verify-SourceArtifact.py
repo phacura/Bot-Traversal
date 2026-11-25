@@ -11,9 +11,11 @@ import hashlib, json, subprocess, os
 r=Path(__file__).resolve().parent.parent
 q=r/'QA/CorridorIntegrity';s=r/'BotTraversal-1.0.1-SOURCE';dll=s/'bin/Release/net472/BotTraversal.dll'
 read=lambda p:json.loads(p.read_text(encoding='utf-8-sig'))
-expected=read(q/'fingerprint.json');certificate=read(q/'fault-detection.json');original=read(q/'result.json')
-assert original['passed'] and certificate['passed']
-for n in ['artifact-result','result','fingerprint','replay','integration','native-transform','fault-detection']:
+# RC192: the legacy core is deleted, and with it the replay, the legacy-runtime IL integration (Test-Ingress) and its
+# omission-fault certificate (Test-FaultDetection) - they read FollowerTraversalTestRuntime only.
+expected=read(q/'fingerprint.json');original=read(q/'result.json')
+assert original['passed']
+for n in ['artifact-result','result','fingerprint','native-transform']:
  (q/(n+'.json')).unlink(missing_ok=True)
 # Windows PowerShell must discover its own built-in modules when this runner is
 # launched through Python from PowerShell 7 (which otherwise leaks its module path).
@@ -26,9 +28,7 @@ for item in read(r/'QA/Round4C/behavior-suites.json'):
  project=r/item;out=q/(item.replace('/','_')+'.json')
  run('dotnet',project.parent/'bin/Release/net10.0/BotTraversal.Lifecycle.Tests.dll',out)
  checks+=read(out)['checks']
-run('dotnet','build',q/'Replay/Replay.csproj','-c','Release','-m:1','-p:UseSharedCompilation=false','--nologo')
-run('dotnet',q/'Replay/bin/Release/net10.0/BotTraversal.Lifecycle.Tests.dll',q/'replay.json')
-for script,name in [(q/'Test-Ingress.ps1','integration'),(r/'QA/CoordinatedTraversal/Test-NativeAvoidanceTransform.ps1','native-transform')]:
+for script,name in [(r/'QA/CoordinatedTraversal/Test-NativeAvoidanceTransform.ps1','native-transform')]:
  run('powershell','-NoProfile','-ExecutionPolicy','Bypass','-File',script,'-Dll',dll,'-Output',q/(name+'.json'))
 run('dotnet','build',r/'QA/Compatibility416/Compatibility416.csproj','-c','Release','--nologo')
 run('dotnet',r/'QA/Compatibility416/bin/Release/net10.0/Compatibility416.dll',dll,q/'compatibility416.json')
@@ -36,11 +36,10 @@ run('dotnet',r/'QA/Round4B/Fingerprint/bin/Release/net10.0/Fingerprint.dll',dll,
 actual=read(q/'fingerprint.json')
 assert checks==original['retainedChecks'], 'retained suite count differs from full-suite reference'
 for key in ['methods','fields','catalog']:assert actual[key]==expected[key],key+' differs from full-suite source package'
-for key in ['replay','integration','native-transform','compatibility416']:assert read(q/(key+'.json'))['passed']
+for key in ['native-transform','compatibility416']:assert read(q/(key+'.json'))['passed']
 result=dict(passed=True,retainedChecks=checks,dllSha256=hashlib.sha256(dll.read_bytes()).hexdigest().upper(),
- physicsSimulated=False,faultDetectionRepeated=False,referenceFullSuiteDllSha256=original['dllSha256'],
- inheritedStructuralFaultChecks=certificate['checks'],
+ physicsSimulated=False,referenceFullSuiteDllSha256=original['dllSha256'],
  methodFingerprintEqual=len(actual['methods']),fieldFingerprintEqual=len(actual['fields']),catalogEqual=len(actual['catalog']),
- kind='independent SOURCE rebuild and behavioral/wiring verification; identical full IL fingerprint binds original omission-fault certificate')
+ kind='independent SOURCE rebuild and behavioral/wiring verification; identical full IL fingerprint')
 (q/'artifact-result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
-print('PASS independent SOURCE artifact; all normalized methods, fields and writer catalog match; no duplicate omission-fault run')
+print('PASS independent SOURCE artifact; all normalized methods, fields and writer catalog match')

@@ -1,5 +1,4 @@
 ﻿using Comfort.Common;
-using BotTraversal.Core;
 using EFT;
 using System;
 using System.Collections.Generic;
@@ -57,7 +56,7 @@ namespace BotTraversal
             {
                 Player p = bot?.GetPlayer;
                 if (!Healthy(p) || p.ProfileId == player.ProfileId ||
-                    !FollowerEnvironment.PassThroughPermitted(bot)) continue;
+                    !global::BotTraversal.CoreV2.Host.PitEnvironment.PassThroughPermitted(bot)) continue;
                 members.Add(p);
                 Connect(player, p);
             }
@@ -106,7 +105,7 @@ namespace BotTraversal
             Vector3 pushVelocity = Vector3.ClampMagnitude(correction * PushStrength, MaximumPushSpeed);
             Vector3 motion = pushVelocity * Time.fixedDeltaTime;
             if (motion.sqrMagnitude <= 0.000001f) return;
-            try { player.CharacterController.TryICharacterControllerMove("R1-EF91BF071517",null,motion,Time.fixedDeltaTime); }
+            try { player.CharacterController.Move(motion,Time.fixedDeltaTime); }
             catch { /* Fail closed; never write Transform.position. */ }
         }
 
@@ -143,18 +142,18 @@ namespace BotTraversal
             try
             {
                 if (p.A == null || p.B == null) return;
-                if (!Physics.GetIgnoreCollision(p.A,p.B)) global::BotTraversal.Core.FollowerControlBackend.PhysicsIgnoreCollision("R1-2B9F76BB391C",null,p.A,p.B,true);
+                if (!Physics.GetIgnoreCollision(p.A,p.B)) Physics.IgnoreCollision(p.A,p.B,true);
                 if (!PhysicsExtensions.GetIgnoreCollision(p.A,p.B) ||
                     !PhysicsExtensions.GetIgnoreCollision(p.B,p.A))
-                    global::BotTraversal.Core.FollowerControlBackend.EFTPhysicsClassIgnoreCollision("R1-4A348AA4ECFA",null,p.A,p.B,true);
+                    global::PhysicsExtensions.IgnoreCollision(p.A,p.B,true);
                 if (p.PomA != null && !Physics.GetIgnoreCollision(p.PomA,p.B))
-                    global::BotTraversal.Core.FollowerControlBackend.PhysicsIgnoreCollision("R1-75D5E1ADA4B7",null,p.PomA,p.B,true);
+                    Physics.IgnoreCollision(p.PomA,p.B,true);
                 if (p.PomB != null && !Physics.GetIgnoreCollision(p.PomB,p.A))
-                    global::BotTraversal.Core.FollowerControlBackend.PhysicsIgnoreCollision("R1-82E6EB85D12D",null,p.PomB,p.A,true);
+                    Physics.IgnoreCollision(p.PomB,p.A,true);
                 foreach (PomRecord record in p.Extrusions)
                     if (record.Extrusion != null && record.Other != null &&
                         !record.Extrusion.IsColliderIgnored(record.Other))
-                        record.Extrusion.ColliderExtrusionAddIgnoredCollider("R1-4A4845E8CA67",null,record.Other);
+                        record.Extrusion.AddIgnoredCollider(record.Other);
             }
             catch { /* Respawn and disposal races fail closed. */ }
         }
@@ -179,20 +178,20 @@ namespace BotTraversal
                 if (p.A != null && p.B != null)
                 {
                     // Preserve pre-existing ignores registered by another mod.
-                    if (!p.UnityIgnored) global::BotTraversal.Core.FollowerControlBackend.PhysicsIgnoreCollision("R1-BDBA47A67FF6",null,p.A,p.B,false);
-                    if (!p.EftAB) global::BotTraversal.Core.FollowerControlBackend.EFTPhysicsClasssmethod_0("R1-9B8B8C7C38A0",null,p.A,p.B,false);
-                    if (!p.EftBA) global::BotTraversal.Core.FollowerControlBackend.EFTPhysicsClasssmethod_0("R1-7C2F4E289C08",null,p.B,p.A,false);
+                    if (!p.UnityIgnored) Physics.IgnoreCollision(p.A,p.B,false);
+                    if (!p.EftAB) global::PhysicsExtensions.WriteIgnoreCollisionMatrix(p.A,p.B,false);
+                    if (!p.EftBA) global::PhysicsExtensions.WriteIgnoreCollisionMatrix(p.B,p.A,false);
                 }
                 if (p.PomA != null && p.B != null && !p.PomAIgnored)
-                    global::BotTraversal.Core.FollowerControlBackend.PhysicsIgnoreCollision("R1-0655C1DA020D",null,p.PomA,p.B,false);
+                    Physics.IgnoreCollision(p.PomA,p.B,false);
                 if (p.PomB != null && p.A != null && !p.PomBIgnored)
-                    global::BotTraversal.Core.FollowerControlBackend.PhysicsIgnoreCollision("R1-C7723A4146B7",null,p.PomB,p.A,false);
+                    Physics.IgnoreCollision(p.PomB,p.A,false);
                 foreach (PomRecord record in p.Extrusions)
                 {
                     if (record.Extrusion == null || record.Other == null) continue;
                     bool ignored = record.Extrusion.IsColliderIgnored(record.Other);
-                    if (record.WasIgnored && !ignored) record.Extrusion.ColliderExtrusionAddIgnoredCollider("R1-DFF73A094299",null,record.Other);
-                    else if (!record.WasIgnored && ignored) record.Extrusion.ColliderExtrusionRemoveIgnoredCollider("R1-B5A88A7ED132",null,record.Other);
+                    if (record.WasIgnored && !ignored) record.Extrusion.AddIgnoredCollider(record.Other);
+                    else if (!record.WasIgnored && ignored) record.Extrusion.RemoveIgnoredCollider(record.Other);
                 }
             }
             catch { /* Game objects may have been destroyed. */ }

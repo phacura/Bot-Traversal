@@ -941,6 +941,18 @@
 | 驗證 | QA 第 102 節：記錄的數字與佇列規則、檔名與寫入執行緒跟舊的一樣；snapshot 的進度規則與 key；Follow 掛勾的距離規則與不看版本；人群規則的目標與規則；外掛沒有任何舊執行期的呼叫；Core v2 沒有一個檔案呼叫舊執行期；分析器、文件、沒有地圖名稱。舊 pin 以「RC191 migration」改寫（舊核心的分支、F12「11」「13」、外掛的開局與每幀、V2Log、YieldReadiness、看門狗、追趕、姿勢、人群），以及版本（Program.cs 與 Test-Ingress）。 |
 | 進度 | RC192 刪除舊核心程式碼的條件見 LegacyRetirement 3.29：RC191 實測跟隨、跨越、讓路沒有退步；RC191 一節舊事件 0、Follow 掛勾 active、人群規則掛勾數大於 0、snapshot 錯誤 0。 |
 
+## RC192：小門第一次也跟過去（在空中的時間不算進窗）；刪除舊核心的程式碼
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上 raid 20261125-132612 的 log 與資料檔：小門 WT 第一次隊友全部繞遠路，後面再試正常；要求完整分析後修好，並繼續做 RC192。 |
+| 分析 | 第一次玩家跑過（2.7 m/s）並在門檻上跳了一下（在空中 0.47 秒）。在空中的足跡不能當入口，門前最後一個在地上的足跡在出口前 1.11 秒，超過 RC186 的 0.7 秒窗，沒記下跨越；隊友走一般 NavMesh 繞 97 m。後面是衝刺 0.56 秒和跳下，都在窗內。用足跡重放：新規則記下 link #171 forward，其他次不變。 |
+| 修正 | `CapturePolicy.KnownWithinGap`：扣掉在空中的時間（最多 1 秒，不超過跨越本身）後 0.7 秒以內就算；`KnownEntry` 往回找時累計在空中的時間。在空中的足跡仍不當入口。有跳一下的跨越 rule 記 `knownAirborne`。不看地圖、位置或物件。 |
+| 刪除 | `src/Core` 與 `LegacyOriginalPITFollowBridge` 刪除；`LegacyPITCompatibility` 只留內嵌 V475 的交接；`PitFollowers.LegacyManages` 改名 `PitDrivesItself`。只測舊核心的 QA 退役（Regression Round2–3R、Continuity、RouteRegression、Round3Y／3Z、RC163、Round4B Oracle、Round4C、Replay、Test-Ingress、Test-FaultDetection）。 |
+| 分析器 | RC192 一節：已發佈 link 的跨越數，`knownAirborne`、`knownShort` 各幾次。 |
+| 驗證 | QA 第 103 節與 RC192 migration 的 pin（RC162、RC165、RC168、RC169）。 |
+| 進度 | 舊核心移除完成（LegacyRetirement 3.31）。下一步：排隊效率（等待 p90 約 3.1 秒，RC191 的品質門檻）。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

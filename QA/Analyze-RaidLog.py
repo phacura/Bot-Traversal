@@ -306,6 +306,7 @@ def analyze(parts, source):
     rc189_section(events, w, out)  # RC189: short known crossings; legacy-only verdicts (the gate for removing the legacy core)
     rc190_section(events, w, out)  # RC190: chain steps that start behind the step before (a follower sent back)
     rc191_section(events, w, out)  # RC191: the legacy core no longer runs (no legacy event, the moved guards and black box)
+    rc192_section(events, w, out)  # RC192: known crossings with a hop (the time in the air left out of the window)
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2891,6 +2892,27 @@ def rc188_group(r):
 LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
                              r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc192_section(events, w, out):
+    """RC192 (raid 20261125-132612): a crossing of one of Core v2's published Walk links is 0.7 s on the ground; the time
+    in the air (a hop over a threshold, up to 1 s) is no longer counted, so a run with a hop through a small passage is
+    registered the first time (v2.capture.episode rule "knownAirborne"). The legacy core is deleted. Only for a build of
+    RC192 or later."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    if not m or int(m.group(1)) < 192:
+        return
+    eps = [p for p in ((e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.capture.episode') if p.get('known')]
+    air = [p for p in eps if p.get('rule') == 'knownAirborne']
+    short = [p for p in eps if p.get('rule') == 'knownShort']
+    w('')
+    w('## RC192 Known crossings with a hop')
+    w('- Crossings of published links registered: %d (with a hop on the way, knownAirborne: %d; short, knownShort: %d)' % (len(eps), len(air), len(short)))
+    for p in air[:6]:
+        w('  - #%s %s %s %.2f s %s' % (p.get('known'), p.get('knownWay'), p.get('kind'), p.get('seconds') or 0, p.get('mode')))
+    out['rc192'] = {'known': len(eps), 'knownAirborne': len(air), 'knownShort': len(short)}
+    w('')
 
 
 def rc191_section(events, w, out):

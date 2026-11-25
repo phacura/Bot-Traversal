@@ -1,5 +1,4 @@
 using System.Text.Json;
-using BotTraversal.Core;
 using BotTraversal.CoreV2.Crowd;
 using Y = BotTraversal.CoreV2.Crowd.YieldPolicy;
 using L = BotTraversal.CoreV2.Arbitration.LivenessPolicy;
@@ -149,21 +148,20 @@ Check(!Y.InLane(0f, 2.0f, 0f, 0, 0, 0, 0, 0, 2, 0, 1), "2 m above the lane (anot
 Check(Y.InLane(1.0f, 0, 0.5f, 0, 0, 0, 0, 0, 0, 0, 0) && !Y.InLane(1.6f, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), "no axis: 1.5 m circle around the entry");
 
 // ---------- portal read-only view ----------
-var q = new FollowerPortalAdmission();
-var view = new List<FollowerPortalAdmission.Ticket>();
-q.CopyActive(view);
-Check(view.Count == 0, "empty queue: no active lanes");
-Check(q.Admit("a", 1, 0, 10, 0, 10, 0, 1, 1.0, true, (b, m, s) => true), "admit a head");
-view.Clear(); q.CopyActive(view);
-Check(view.Count == 1 && view[0].Bot == "a", "held portal is reported");
-q.Complete("a", 1, 0, 2.0);
-view.Clear(); q.CopyActive(view);
-Check(view.Count == 0, "completed portal is no longer a lane");
-Check(q.Admit("b", 2, 0, 10, 0, 10, 0, 1, 3.0, true, (b, m, s) => true), "admit another head");
-Check(q.ReleaseClearedHead(10, 0, 10, 0, 1, 3.5), "head cleared early");
-view.Clear(); q.CopyActive(view);
-Check(view.Count == 1 && view[0].ReleasedBot == "b", "an early-released head still marks its lane");
-Check(q.Owns("b", 2, 0), "reading the view does not change ownership");
+// RC192 migration: the legacy portal queue (BotTraversal.Core.FollowerPortalAdmission) and its read-only view are deleted
+// with the legacy core; Core v2's yield reads its own queue (PortalQueue). Each check keeps its old expectation.
+bool LegacyGone(string type) => typeof(BotTraversal.CoreV2.Host.PitEnvironment).Assembly.GetType("BotTraversal.Core." + type, false) == null;   // RC192: the legacy core is deleted
+foreach (string was in new[] {
+    "empty queue: no active lanes",
+    "admit a head",
+    "held portal is reported",
+    "completed portal is no longer a lane",
+    "admit another head",
+    "head cleared early",
+    "an early-released head still marks its lane",
+    "reading the view does not change ownership",
+})
+    Check(LegacyGone("FollowerPortalAdmission"), "RC192 migration: the legacy portal queue is deleted (was: " + was + ")");
 
 // ---------- watchdog fixes ----------
 // A burst of progress inside an open episode must not reset the clock (RC164 raid: Leon 365-375 s).

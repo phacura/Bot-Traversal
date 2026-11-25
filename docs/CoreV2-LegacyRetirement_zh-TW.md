@@ -772,11 +772,55 @@ RC181 以前是：玩家的示範由舊核心的學習器寫進 `Data/Learning`�
   - 分析器 RC191 一節的舊事件是 0，Follow 掛勾 active、人群規則的掛勾數大於 0，snapshot 錯誤 0。
 - 不符合時，先修，再觀察一個 RC。
 
+## 3.30 RC192 做了什麼（2026-11-25）
+
+**起因**：raid 20261125-132612（bigmap，裝了 RC191）。使用者回報：小門的 WalkThrough 第一次隊友全部繞遠路，後面幾次正常。要求完整分析後修好，並繼續做 RC192。
+
+**分析結果（小門第一次）**
+- 第一次通過時玩家用跑的（2.7 m/s），在門檻上跳了一下，在空中 0.47 秒。這一跳兩邊一樣高，跳下的偵測不留（notADrop）。
+- 認已發佈 Walk link 的跨越（RC186，`KnownEntry`）要入口的足跡在出口前 0.7 秒內。在空中的足跡不能當入口，所以入口是門前最後一個在地上的足跡：出口前 **1.11 秒**，超過 0.7 秒，沒有記下跨越。
+- 沒有示範可跟，隊友走一般 NavMesh 的路：繞 97 m。
+- 後面幾次是衝刺（0.56 秒）和一次跳下，都在窗內，所以正常。
+- 用這一局的足跡重放：舊規則在 413.9 秒什麼都沒記；新規則記下 link #171（forward）。後面幾次的結果不變。
+- 581 次 PIT GoToPoint 被人群規則拒絕：都是 PIT 對 Core v2 帶的隊友下的指令，是預期的，跟小門無關。
+
+**修正（通用，不看地圖、位置或物件）**
+- `CapturePolicy.KnownWithinGap(秒數, 在空中的秒數)`：跨越的時間扣掉在空中的時間（最多扣 1 秒，`KnownMaxAirborneSeconds`，也不超過跨越本身）後不超過 0.7 秒，就算在窗內。
+  - 意思是「在地上走的時間 0.7 秒」，不管用走的、跑的、跳一下還是蹲著過。
+  - 時間短一點、或同一段在空中多一點，結果不會從「在窗內」變成「不在」。
+- `LeaderRecorder.KnownEntry` 從出口往回找入口時，把在空中那幾段的時間加起來，再用 `KnownWithinGap` 判斷。在空中的足跡一樣不能當入口；中間有明確的 traversal 一樣不算。
+- 有跳一下的已知跨越，`v2.capture.episode` 的 rule 寫 `knownAirborne`（只是記錄）。
+
+**刪除舊核心（第 4 節）**
+- `src/Core` 整個刪除（`FollowerTraversalTestRuntime`、舊學習器、portal 排隊、舊的 capability 與 gait host 等）。`BotTraversal.csproj` 只編 `src/*.cs` 和 `src/CoreV2/**`。外掛裡不再有任何 `BotTraversal.Core` 的型別。
+- `LegacyOriginalPITFollowBridge` 刪除：它只把原版 PIT 的 Follow 交給舊核心，RC191 起已經不用。
+- `LegacyPITCompatibility` **保留**：給內嵌自己 traversal runtime 的舊 PIT（V475）用——把它自己的 runtime 停掉、取消訂閱，讓 Core v2 是唯一的 traversal 擁有者；以及碰撞擁有者的檢查。
+  - 它認的是那一個內嵌版本的 plugin identity。對不上時什麼都不做，PIT 照它自己的方式跑（不會誤停）。
+  - 原版 PIT 的手動集合許可（`PermitOriginalManualRegroup`）等只給舊核心的部分拿掉；記錄改用 `V2Log`。
+- `PitFollowers.LegacyManages` 改名 `PitDrivesItself`（Core v2 沒在帶、PIT 自己帶的隊友）。`MotionDriver`、`CoreV2Host`、`YieldReadiness` 跟著改。
+- 外掛不再設定舊的 Logger、不再進舊的 phase、不再 reset bridge；`GenericSoftCollision`、`FollowerFriendlyAvoidancePatch`、`LegacyPITF12English` 改用 Core v2 的 `PitEnvironment` 與 `V2Log`。
+
+**退役的 QA（只測舊核心）**
+- 行為套件：Regression Round2–Round3R（17 個）、Continuity、RouteRegression、Round3Y、Round3Z、RC163。
+- Round4B Oracle、Round4C Tests 與 Compatibility、CorridorIntegrity 的 Replay，以及讀 `FollowerTraversalTestRuntime` IL 的 `Test-Ingress.ps1`、`Test-FaultDetection.ps1`（和它們的結果檔）。
+- 留下：RC160–RC169（RC163 除外）、原生避讓 IL 轉換、SPT416／PIT／ORBIT 的 metadata 相容、IL fingerprint、ScopeAudit。
+- 留下的套件裡讀到舊核心的 pin，以「RC192 migration」改寫並保留舊的期望值（was: …）。
+
+**分析器**：新增「RC192 Known crossings with a hop」一節（RC192 以後的版本）：已發佈 link 的跨越數、其中 `knownAirborne` 與 `knownShort` 的數量。
+
+**測試**：RC169 第 103 節（窗的數字與單調性、KnownEntry 的順序、舊核心型別 0、改名、QA 清單、分析器、文件、沒有地名），以及 RC192 migration 的 pin。
+
+## 3.31 目前進度（RC192 完成時）
+
+- 舊核心的程式碼已刪除。第 2 節的 12 項與第 13 項都由 Core v2 自己擁有。
+- 留下的舊相容只有 `LegacyPITCompatibility`（內嵌 V475 的交接）。
+- 實測要確認：小門第一次用跑的、跳過門檻時隊友也跟過去（RC192 一節 `knownAirborne` 大於 0 的那一局），沒有任何 `BotTraversal.Core` 的錯誤。
+
 ## 4. 移除舊核心
 
 - **條件**：RC187（已完成）之後（RC183 先修示範的發佈，第 13 項 A、C 群在 RC184 完成、B 群在 RC185；RC186、RC187 修了 RC185 擷取的退步，觀察期各重新計一次），再連續 2 個 RC 都沒有「需要切回舊核心」的回報。RC188 是第一個（水管的問題是 RC173 起足跡的規則，不是擷取的退步，不算），RC189 是第二個。RC189 起還要分析器 RC189 一節的 gap 是 0（3.25）。RC189 的實測有擷取的退步（崎嶇 WalkThrough，3.26），RC190 修好後再觀察一個 RC：最快 RC191（3.27）。
 - RC191 確認條件符合（3.28）。
 - **做法**：移除分兩個 RC。
   - **RC191（已完成）**：舊核心不再執行。Core v2 還從它拿的部分先搬過來（記錄 session、黑盒子、人群規則、Follow 掛勾）。F12「11」、「13」拿掉。
-  - **RC192**：刪除 `src/Core` 中只屬於舊核心的部分，以及只測舊核心的 QA 套件。內嵌 PIT runtime 的交接決定留或刪。`LegacyManages` 改名。條件見 3.29。
+  - **RC192（已完成）**：刪除 `src/Core` 與 `LegacyOriginalPITFollowBridge`，以及只測舊核心的 QA 套件。內嵌 PIT runtime 的交接（`LegacyPITCompatibility`）保留。`LegacyManages` 改名 `PitDrivesItself`（3.30）。
 - **之後**：`Data/Learning` 的舊檔案只在匯入時讀，不再寫入（RC191 起）。

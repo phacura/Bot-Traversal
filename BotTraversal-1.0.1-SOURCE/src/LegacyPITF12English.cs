@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
-using BotTraversal.Core;
 
 namespace BotTraversal
 {
@@ -114,15 +113,15 @@ namespace BotTraversal
                     {
                         FieldInfo display = tag?.GetType().GetField("DispName", BindingFlags.Public | BindingFlags.Instance);
                         if (display != null && display.FieldType == typeof(string) && !string.IsNullOrEmpty(label))
-                            display.FieldInfoSetValue("R1-E95405B3AB19",null,tag,label);
+                            display.SetValue(tag,label);
                     }
                     if (DescriptionField != null)
-                        DescriptionField.FieldInfoSetValue("R1-A95A7DB7BFA5",null,config,new ConfigDescription(description, old.AcceptableValues, tags));
+                        DescriptionField.SetValue(config,new ConfigDescription(description, old.AcceptableValues, tags));
                 }
             }
             catch (Exception ex)
             {
-                if (!warned) { warned = true; Core.Logger.LogWarning("Legacy PIT F12 English metadata unavailable: " + ex.Message); }
+                if (!warned) { warned = true; global::BotTraversal.CoreV2.Diagnostics.V2Log.Warning("Legacy PIT F12 English metadata unavailable: " + ex.Message); }
             }
         }
     }

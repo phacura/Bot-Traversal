@@ -35,7 +35,7 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         /// <summary>
-        /// Core v2 answers for every follower except the legacy core's own (PitFollowers.LegacyManages). RC185 (raid
+        /// Core v2 answers for every follower except the legacy core's own (PitFollowers.PitDrivesItself, RC192: was LegacyManages). RC185 (raid
         /// 20261124-144058: the one legacy question of the raid was a PIT follower that had just died - IsPit is false for a
         /// dead bot, so CoreSelector.IsV2 was too): a bot that is not the legacy core's is Core v2's, dead or alive.
         /// RC191: the legacy core no longer runs - Core v2 answers for every bot (LegacyAsked stays 0).

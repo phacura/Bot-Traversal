@@ -54,7 +54,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             lease = default(MotionLease);
             if (bot == null || bot.IsDead || bot.GetPlayer == null || owner == null) return false;
-            if (PitFollowers.LegacyManages(bot)) return false;   // RC172b: the legacy core's followers only (Core v2's are leased)
+            if (PitFollowers.PitDrivesItself(bot)) return false;   // RC172b: a follower Core v2 does not drive (Core v2's are leased); RC192: renamed
             int id = bot.GetInstanceID();
             if (Leases.TryGetValue(id, out Held held) && !ReferenceEquals(held.Owner, owner)) return false;
             Carries.Remove(id);
