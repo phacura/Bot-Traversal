@@ -338,6 +338,53 @@ namespace BotTraversal.CoreV2.Follow
             return false;
         }
 
+        /// <summary>RC193b: a span rule ("inPlace" / "noRise") that the plain NavMesh decides (PlainJoins is asked only for these).</summary>
+        internal static bool SpanRule(string why) => why == "inPlace" || why == "noRise";
+
+        /// <summary>RC193b: the plain NavMesh join of two ends: both sampled near the ends, then a complete path that is no gap (OnMeshGap).</summary>
+        internal static int PlainJoins(bool endsOnNavMesh, bool complete, float plainLength, float straight)
+        {
+            if (!endsOnNavMesh || !Finite(straight)) return PlainJoinUnknown;
+            return OnMeshGap(complete, plainLength, straight) ? PlainJoinNo : PlainJoinYes;
+        }
+
+        internal const float RunInMaxMetres = 5f;   // RC193a
+
+        /// <summary>
+        /// RC193a: the pose a demonstration is crossed at - the lowest of its breadcrumbs; a Drop's off-NavMesh run-in counts
+        /// too (RunInStartSeq: the bot walks the player's way to the ledge).
+        /// </summary>
+        internal static float DemoPose(IList<TrailPoint> points, TrailEpisode ep)
+        {
+            if (ep == null) return Agent.PosturePolicy.Standing;
+            bool drop = PublishPolicy.ClassOf(LegacyLearningImporter.ParseKind(ep.Kind)) == EdgeClass.Drop;
+            return LowestPose(points, drop ? RunInStartSeq(points, ep.StartSeq) : ep.StartSeq, ep.EndSeq);
+        }
+
+        /// <summary>
+        /// RC193a: the first breadcrumb of the off-NavMesh walk that led into a demonstration (the player's way to its start
+        /// the bot walks too): back from <paramref name="startSeq"/> while the breadcrumbs stand off the NavMesh (or in the
+        /// air), at most 5 m; the last breadcrumb on the NavMesh before them is included. <paramref name="startSeq"/> itself
+        /// when the breadcrumb before it stands on the NavMesh.
+        /// </summary>
+        internal static int RunInStartSeq(IList<TrailPoint> points, int startSeq)
+        {
+            if (points == null) return startSeq;
+            int at = -1;
+            for (int i = points.Count - 1; i >= 0; i--) if (points[i].Seq <= startSeq) { at = i; break; }
+            if (at < 0) return startSeq;
+            int first = points[at].Seq;
+            float walked = 0f;
+            for (int i = at - 1; i >= 0; i--)
+            {
+                walked += Planar(points[i].Pos, points[i + 1].Pos);
+                if (!Finite(walked) || walked > RunInMaxMetres) break;
+                first = points[i].Seq;
+                if (points[i].OnNavMesh && points[i].Grounded) break;
+            }
+            return first;
+        }
+
         /// <summary>The lowest pose along a demonstration's breadcrumbs (a crouch passage is walked at its lowest pose).</summary>
         internal static float LowestPose(IList<TrailPoint> points, int fromSeq, int toSeq)
         {
@@ -592,14 +639,28 @@ namespace BotTraversal.CoreV2.Follow
         /// that did not get 0.4 m up; "roundTrip": it and the demonstration chained to it (before or after) come back to where
         /// the first one started (into the van's side and out the same side, 585 - 586 s).
         /// </summary>
-        internal static string Futile(IList<TrailEpisode> episodes, int index)
+        internal static string Futile(IList<TrailEpisode> episodes, int index) => Futile(episodes, index, PlainJoinUnknown);
+
+        // RC193b: whether the plain NavMesh joins a demonstration's two ends (PlainJoins)
+        internal const int PlainJoinUnknown = -1, PlainJoinNo = 0, PlainJoinYes = 1;
+
+        /// <summary>
+        /// RC193b (raid 20261125-150550, 2101 - 2129 s: the player dropped 0.36 m into a small pit, then walked 0.34 m back up
+        /// out of it - and later climbed the same step natively): both ways out were retired "inPlace" (0.3 / 0.4 m along,
+        /// 0.34 m up), so the followers stayed in the pit chasing a plain path that does not leave it (PathPartial) until
+        /// the player came back. A short span is not worth following only where the plain NavMesh joins its two ends - a
+        /// step the NavMesh does not join is the only way on, however short. <paramref name="plainJoins"/>: PlainJoinYes /
+        /// PlainJoinNo / PlainJoinUnknown (an end not on the NavMesh: the span rules hold as before). "roundTrip" is unchanged.
+        /// </summary>
+        internal static string Futile(IList<TrailEpisode> episodes, int index, int plainJoins)
         {
             if (episodes == null || index < 0 || index >= episodes.Count) return null;
             TrailEpisode e = episodes[index];
             V3 span = e.RawEnd - e.RawStart;
             if (!Finite(span.X) || !Finite(span.Y) || !Finite(span.Z)) return null;
-            if (span.PlanarLength < FutileSpanMetres && Math.Abs(span.Y) < FutileSpanVertical) return "inPlace";
-            if (string.Equals(e.Kind, "Climb", StringComparison.Ordinal) && span.Y < ClimbMinRise) return "noRise";
+            bool spanRules = plainJoins != PlainJoinNo;
+            if (spanRules && span.PlanarLength < FutileSpanMetres && Math.Abs(span.Y) < FutileSpanVertical) return "inPlace";
+            if (spanRules && string.Equals(e.Kind, "Climb", StringComparison.Ordinal) && span.Y < ClimbMinRise) return "noRise";
             for (int j = 0; j < episodes.Count; j++)
             {
                 if (j == index) continue;
@@ -770,9 +831,12 @@ namespace BotTraversal.CoreV2.Follow
                 LegacyLearningImporter.ReadMotion(e, record);
             }
             e.RawStart = ep.RawStart; e.RawEnd = ep.RawEnd;
-            if (cls == EdgeClass.Walk)
+            if (cls == EdgeClass.Walk) e.Lane = WalkLane.Build(entry, exit, ep.RawStart, ep.RawEnd, crossing);
+            // RC193a (raid 20261125-150550, 1819 - 1828 s: after a Climb the player crouched under a low ceiling and dropped down
+            // from under it, the DropDown's breadcrumbs all at pose 0): a Drop is held down too (PosturePolicy.Required); its
+            // run-in walks where the player crouched, standing the follower hit the ceiling (fellShort at 1.04 of 3.66 m)
+            if (Agent.PosturePolicy.Holdable(cls))
             {
-                e.Lane = WalkLane.Build(entry, exit, ep.RawStart, ep.RawEnd, crossing);
                 float pose = Agent.PosturePolicy.Normalize(Math.Min(lowestPose, e.Pose));
                 if (Agent.PosturePolicy.Crouched(pose)) { e.Crouch = true; e.RequiredPose = pose; e.CrouchDetail = "trail: lowest pose " + pose.ToString("0.00"); }
             }
@@ -781,20 +845,29 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>A Walk edge along the trail (body first), walked back to the NavMesh after a landing off it.</summary>
-        internal static TraversalEdge Lane(int id, List<V3> points)
+        internal static TraversalEdge Lane(int id, List<V3> points) => Lane(id, points, Agent.PosturePolicy.Standing);
+
+        /// <summary>
+        /// RC193a: as above; <paramref name="lowestPose"/> is the lowest pose of the breadcrumbs the lane walks - a lane back
+        /// along breadcrumbs the player crouched is walked crouched (the Walk executor's posture hold).
+        /// </summary>
+        internal static TraversalEdge Lane(int id, List<V3> points, float lowestPose)
         {
             if (points == null || points.Count < 2) return null;
             V3 entry = points[0], exit = points[points.Count - 1];
             V3 span = exit - entry;
             V3 axis = span.PlanarLength > 0.3f ? span.PlanarUnit : (points[points.Count - 1] - points[points.Count - 2]).PlanarUnit;
             float length = WalkLane.PlanarLength(points);
-            return new TraversalEdge
+            var e = new TraversalEdge
             {
                 Id = id, Key = "trailLane:" + id, Kind = EdgeKind.PhysicalCorridor, Class = EdgeClass.Walk,
                 Entry = entry, Exit = exit, Axis = axis, LearnedDuration = Math.Max(0.5f, length / 1.5f),
                 Lane = new List<V3>(points), Chain = "trailLane", RawEndpoints = true,
                 RawStart = entry, RawEnd = exit
             };
+            float pose = Agent.PosturePolicy.Normalize(lowestPose);
+            if (Agent.PosturePolicy.Crouched(pose)) { e.Crouch = true; e.RequiredPose = pose; e.CrouchDetail = "trailLane: lowest pose " + pose.ToString("0.00"); }
+            return e;
         }
 
         /// <summary>

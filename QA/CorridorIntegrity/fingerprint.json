@@ -1,5 +1,5 @@
 {
-  "dllSha256": "FE53F1815ECF1EFE5241A17D2055BA918E9A5B6FA0C1B3FF318BC72931888018",
+  "dllSha256": "A095103094118C17C0E714877060B29D7D3A386993396A58164F1D2529C05C95",
   "methods": {
     "\u003Cabandoned\u003Ej__TPar anon[crossed,failed,abandoned]\u00603::get_abandoned()": {
       "hash": "3C0473DA140A62B0CC56D76F5221EAE2D6F95AC8326550BDE40B0DCADE3F5A1A",
@@ -1585,8 +1585,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cchain\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_chain()": {
-      "hash": "CC1F2D2B65836D6AA1D52AC8DED0F8493A27D2CC6DD853298D2F29743257CD14",
+    "\u003Cchain\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_chain()": {
+      "hash": "69CF6B2FDC07B5A74922C6B2257E88F8C9091E1B365CC82C3CBFE8B3D6495E97",
       "calls": null,
       "strings": [],
       "il": null
@@ -1735,8 +1735,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cchases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_chases()": {
-      "hash": "FC8A8D8696205785B8D131D1B699ADAF6EE3AE411E3C15CA6F857123DAF82675",
+    "\u003Cchases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_chases()": {
+      "hash": "6890A0E0680F88C6D41BD057921CB1738044B897987727AB3E90A00C5C79B0DA",
       "calls": null,
       "strings": [],
       "il": null
@@ -2515,8 +2515,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ccrosses\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_crosses()": {
-      "hash": "06F16A057CA6DFEFDBEA5BCB9F3282B4E81D28385307ED23F378075644A53F82",
+    "\u003Ccrosses\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_crosses()": {
+      "hash": "F5B92BA2B0FB83F2244AACA0203E987073127CB07E5F607506CA3BC4E2D93E11",
       "calls": null,
       "strings": [],
       "il": null
@@ -2557,6 +2557,12 @@
       "strings": [],
       "il": null
     },
+    "\u003CcrouchDrops\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_crouchDrops()": {
+      "hash": "5B2B295AE73C238EAA608F188CD1865B968D371C20CE0EAE737085B0BB342EE7",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CcrouchHidden\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::get_crouchHidden()": {
       "hash": "EADA369F8AD3B5344C16817160ECF2E65F51454660A2AD3790891818E27EE509",
       "calls": null,
@@ -2565,6 +2571,12 @@
     },
     "\u003CcrouchHidden\u003Ej__TPar anon[level,held,crouchHidden,first,guardInstalled]\u00605::get_crouchHidden()": {
       "hash": "9ADB3AA415DE26D8823CCE4F3FCD94AE9DA3FF880C7F98DB76F077DAC55220C0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CcrouchLanes\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_crouchLanes()": {
+      "hash": "7287171B3225EC9A3AB9A0ECE480971B206AF767725B7FE9BC8D82C5F8D77AD4",
       "calls": null,
       "strings": [],
       "il": null
@@ -2785,8 +2797,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cdecisions\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_decisions()": {
-      "hash": "D644471965D0FDEA6E2478D964DF5BC4B0A7C17BBD4CBDDF02EEA4C4A57F08A4",
+    "\u003Cdecisions\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_decisions()": {
+      "hash": "47E921710940EAD06EB7431097524D992E0A859CB978333D908A0655698A48E0",
       "calls": null,
       "strings": [],
       "il": null
@@ -2827,14 +2839,14 @@
       "strings": [],
       "il": null
     },
-    "\u003CdemoLagMedian\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_demoLagMedian()": {
-      "hash": "B27F1F30911ADB3B4F3D8E299D8BDD22719B000DAA557A4E040D3697E0BFAC23",
+    "\u003CdemoLagMedian\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_demoLagMedian()": {
+      "hash": "94C5B362BC5B06DD2327805891576922419837FC1E590B28FD6890E5068FF41B",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CdemoLagSamples\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_demoLagSamples()": {
-      "hash": "C551F75C29D37C152D4E34706DACC4519AF2E03337E04EFAA93944F466143AE2",
+    "\u003CdemoLagSamples\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_demoLagSamples()": {
+      "hash": "FD76ACE97163E4E4EC872FEEDB640CADA5C38FECDB6C46ACF49355A074B941AF",
       "calls": null,
       "strings": [],
       "il": null
@@ -4291,6 +4303,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::get_episode()": {
+      "hash": "1B453CB263F56F73B8755E8752561CB6DD5373D2D24A01ACDB7C00D0A269F7D4",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::get_episode()": {
       "hash": "87118038CBD2E655F4C2C0B04FE2F44233B5055E419FC55C6A4AAA8C2BF738D2",
       "calls": null,
@@ -5131,8 +5149,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cfollowers\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_followers()": {
-      "hash": "893B6A6896CE907BDAD12D743BC93EDEBD201D3F28D565FE1EC58F6C084568E0",
+    "\u003Cfollowers\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_followers()": {
+      "hash": "C7548946F6A059C172499B485BF869088A14ECDFC5B25899187569C47EDB8C08",
       "calls": null,
       "strings": [],
       "il": null
@@ -5155,8 +5173,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cfollows\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_follows()": {
-      "hash": "1FC1799E1375AEAB51FD575CBC6E8986B42716E52129B2174ED49F96DD25C843",
+    "\u003Cfollows\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_follows()": {
+      "hash": "141FA194342CAB3E9E231D72C8E168BDA6C419F1A8173170F085B361E9BC4F34",
       "calls": null,
       "strings": [],
       "il": null
@@ -5497,8 +5515,14 @@
       "strings": [],
       "il": null
     },
-    "\u003Cfutile\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_futile()": {
-      "hash": "4C253449AE6D3133BAE9C3F3D6FD690C7ED5629DD60E8DA16706430B8BFC0D9F",
+    "\u003Cfutile\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_futile()": {
+      "hash": "B301F6A8320EE8E0FB3AC146142E63AFEC9E45342E1B7274B40C91F294F07498",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CfutileKept\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_futileKept()": {
+      "hash": "09B964484B79006F61C65011292BC85C42012BB7D6AD0A04001245AB1AE188DD",
       "calls": null,
       "strings": [],
       "il": null
@@ -6163,8 +6187,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cheld\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_held()": {
-      "hash": "C3C36E5D8FBC000199C2749E91A923E06139513AC51F68FB5E14A11CF508D635",
+    "\u003Cheld\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_held()": {
+      "hash": "41F60C9B4DE7E1EB9480BEE6C34E7088CDF01889575EE798F439F6E8A51D2042",
       "calls": null,
       "strings": [],
       "il": null
@@ -7303,6 +7327,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::get_kind()": {
+      "hash": "5EF2937E5BC92F11909862C27061E0907EED13CD032CFB9563F270CD2824AE8D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::get_kind()": {
       "hash": "E74613BA0E2B672BC62E77F3786B8AD4689C19B7497E304F662EABF11957CF66",
       "calls": null,
@@ -7927,8 +7957,8 @@
       "strings": [],
       "il": null
     },
-    "\u003ClaterStarts\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_laterStarts()": {
-      "hash": "3865FDA9BE5123809B1A8710365702D4301A9F0B41B19FCC3CD30D2577746D69",
+    "\u003ClaterStarts\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_laterStarts()": {
+      "hash": "BA9A4F2C3B8A0050D81BA16654862CB63AD2312B0617E3FF2D61C8E677038343",
       "calls": null,
       "strings": [],
       "il": null
@@ -8059,8 +8089,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CleaderOffMap\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_leaderOffMap()": {
-      "hash": "0D5D8984B7D2F8EE1A3BFFCA885F5EDF31BDBB885EEC9AF54F23078EC1186F7B",
+    "\u003CleaderOffMap\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_leaderOffMap()": {
+      "hash": "42658B24E68FBBDE78B8291CDD38029D0800A7B82E2C516D075A20FA90705E40",
       "calls": null,
       "strings": [],
       "il": null
@@ -8337,6 +8367,12 @@
     },
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,reason,record]\u00605::get_legacyEdge()": {
       "hash": "15D2ECD29D2122AB11F568DDAC63850334BD79FA252213B3A32A361FE427F6FD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::get_legacyEdge()": {
+      "hash": "CFA287B9A8515C3C4DA697578B6652CFB800CCC5E5B14401B2E1E5BDBC107585",
       "calls": null,
       "strings": [],
       "il": null
@@ -10345,8 +10381,8 @@
       "strings": [],
       "il": null
     },
-    "\u003ConMeshDetour\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_onMeshDetour()": {
-      "hash": "784C3661EBF59094D5FC50837744370811C3139B074AB386ECD980401045F352",
+    "\u003ConMeshDetour\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_onMeshDetour()": {
+      "hash": "C1FD7EAE3FD7D1C88ACBBB1D62C4C36B0995B098B2536A43CAE10A99F7285DF1",
       "calls": null,
       "strings": [],
       "il": null
@@ -11479,6 +11515,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cplain\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::get_plain()": {
+      "hash": "0762B2645793DC659F0A5799F957D83B511119FC635BE4C1F64199D4433AD9FE",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cplain\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::get_plain()": {
       "hash": "727425BD5BBB4E24EE9B31E09FB44F095C1F7446CB96F80B71CE322AB73D408D",
       "calls": null,
@@ -11497,8 +11539,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CplainChecks\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_plainChecks()": {
-      "hash": "D8FF7022710FFD179B7C2195B40F4DF2577B6BA990A31FDE9F12AAD484EAAB41",
+    "\u003CplainChecks\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_plainChecks()": {
+      "hash": "FBF91ED2EB074CDCC61948B6180E12D76E867A93183C91802E01B857DF4587B0",
       "calls": null,
       "strings": [],
       "il": null
@@ -11515,8 +11557,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CplainPartialChases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_plainPartialChases()": {
-      "hash": "F195C76E3F8546895579831A7B87FD0E88C1739751CE08C335938D64504B4346",
+    "\u003CplainPartialChases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_plainPartialChases()": {
+      "hash": "426A6AD93F265B9E60DD1E1E57B907B19145C225C1862C87CBE9FBE230E2D9BC",
       "calls": null,
       "strings": [],
       "il": null
@@ -13513,8 +13555,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cresults\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_results()": {
-      "hash": "DB879AEAFBBA8E2F06B60A1EE758A2381D2ABA810EBA505B0ABD4DA167044AAA",
+    "\u003Cresults\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_results()": {
+      "hash": "4737D7E866E0548EB6935C301FD5BA7E8186F5196AB304524E796971AAC35789",
       "calls": null,
       "strings": [],
       "il": null
@@ -13587,6 +13629,12 @@
     },
     "\u003Crise\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::get_rise()": {
       "hash": "C8090FB106AB897ACB6CE4469B70FC26F04538E1B8A9ED5CB27DF28E63BC696A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Crise\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::get_rise()": {
+      "hash": "8356778836716A1D94D5593445D536A64D073938AE5D96DCB4402B77A9CAC481",
       "calls": null,
       "strings": [],
       "il": null
@@ -13747,8 +13795,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CrouteCredits\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_routeCredits()": {
-      "hash": "8BC45428D7688D9048BE80B2602CD9E040A0F2A1760C239002D424C7886956A5",
+    "\u003CrouteCredits\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_routeCredits()": {
+      "hash": "B3A782D6AA0570A4A08E7A09B11F54E2CA6A1A5CECCC7E1A13110692F90A0BA5",
       "calls": null,
       "strings": [],
       "il": null
@@ -13987,8 +14035,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CsameWayMatches\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_sameWayMatches()": {
-      "hash": "492F71652A14461D36F2703689559B925E14C1B06B62AE1CC5B581C2C9CC03A2",
+    "\u003CsameWayMatches\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_sameWayMatches()": {
+      "hash": "FFCA4A9F87A71F5279ACDD64CA5E10F82EB7793FB0B5C8D17535A73370E03F4E",
       "calls": null,
       "strings": [],
       "il": null
@@ -14707,8 +14755,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cskips\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_skips()": {
-      "hash": "46D0DD022B1661F80CBFC55F7983D3135BAC260CBB7B6928E09C5C69ACCFE1D7",
+    "\u003Cskips\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_skips()": {
+      "hash": "8F827EB0651FB32129A2DE8AF5689942B248A4DEB92E4C6BB37B780FAD1F7B09",
       "calls": null,
       "strings": [],
       "il": null
@@ -14889,6 +14937,12 @@
     },
     "\u003Cspan\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::get_span()": {
       "hash": "3870CFC457965DECC6F8619C95A13FF4C31287B21E89652568BA9A2BB9D8DE0F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cspan\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::get_span()": {
+      "hash": "1990AE4769957CA1957903FBC5E505121BBCFD71333EE3CC9B0C67C05ED434DE",
       "calls": null,
       "strings": [],
       "il": null
@@ -15361,8 +15415,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CstagingRefusals\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_stagingRefusals()": {
-      "hash": "CC66B221D316EDCC9065BC5F9BC4B7F8250530C27272B636B1C9048DB9A8044C",
+    "\u003CstagingRefusals\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_stagingRefusals()": {
+      "hash": "DAFC6C088ACA59EAEFC4A7688D3F1250C5586A78705EA8240B0B695DE30320A3",
       "calls": null,
       "strings": [],
       "il": null
@@ -15441,6 +15495,12 @@
     },
     "\u003Cstanding\u003Ej__TPar anon[room,leadIn,standing,turnSeconds,rolling,rollingMissed,speedAlong]\u00607::get_standing()": {
       "hash": "0091F5432149479437E2AB3CE036957C45CFB828EA15A3A97AE229D1CE3BE456",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CstandingDropsPassed\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_standingDropsPassed()": {
+      "hash": "590277244D8F0F8C1C37A127E8DFEAA7D250D32B00FF4A8D10D15BA9319FEFAD",
       "calls": null,
       "strings": [],
       "il": null
@@ -15943,8 +16003,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cstops\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_stops()": {
-      "hash": "AAB9773B6C312F20C00B7A2B1B9FAE6EB2242C84F1E44359BC843A7E44BADCAB",
+    "\u003Cstops\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_stops()": {
+      "hash": "90FC0635B172DB0650F9ADFD66EC45DB0F0AEB609F85C35565ACAA61F47CBE86",
       "calls": null,
       "strings": [],
       "il": null
@@ -15999,6 +16059,12 @@
     },
     "\u003Cstraight\u003Ej__TPar anon[elapsed,straight,baseline]\u00603::get_straight()": {
       "hash": "D4E5FB7E1E9CD706BCDDE5AA5B3DF7A0280D21F3A6F4215F7190B3292E4FDFC6",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cstraight\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::get_straight()": {
+      "hash": "A3F385B8DCC084AA11EDE063A0A483F6E61977738A9EBB6BACE0090F321C56C9",
       "calls": null,
       "strings": [],
       "il": null
@@ -16333,8 +16399,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CteammateChaseHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_teammateChaseHolds()": {
-      "hash": "CAF99137E2BA8FF5FC2EBFD54FD31FE63908CE6D2A7B3E40957CDE610A8C7F5B",
+    "\u003CteammateChaseHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_teammateChaseHolds()": {
+      "hash": "C12D68BBCE8473DAC70784A6356025087C66696BBC5B27FE375E031B8951324A",
       "calls": null,
       "strings": [],
       "il": null
@@ -16345,8 +16411,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CteammateHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_teammateHolds()": {
-      "hash": "6B45F428725EF56881333BDAC4AE78739297026C737D361F1B76ADAEA31DBD93",
+    "\u003CteammateHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_teammateHolds()": {
+      "hash": "6E61647849D42702A197CEDD2AD448DBE0103687D3ECACEEB4A8D9317D504A98",
       "calls": null,
       "strings": [],
       "il": null
@@ -16363,8 +16429,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cteleported\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_teleported()": {
-      "hash": "15CEB1A1441FA79DAD75DCD61EC30857321805F0AD6043F68D80271ABD469111",
+    "\u003Cteleported\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_teleported()": {
+      "hash": "2FCBDD56C4DEF674B0143D824D556BA03E56E9AE632DE55D3EFA57B367B479BC",
       "calls": null,
       "strings": [],
       "il": null
@@ -16459,8 +16525,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ctemporary\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_temporary()": {
-      "hash": "229FC4727DC685AA596F906E101E3160DC501BE494DD0B9A7D636AB989D6C0C8",
+    "\u003Ctemporary\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_temporary()": {
+      "hash": "41B22F22654A8B0AE9F39AB99F0F96EA3CCB5A2FB78A800DFF61538CD41878F7",
       "calls": null,
       "strings": [],
       "il": null
@@ -17281,14 +17347,14 @@
       "strings": [],
       "il": null
     },
-    "\u003CviaStepChecks\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_viaStepChecks()": {
-      "hash": "CBF5BF9637FF56B94D40874F0AAC63E95F6B83E20149C6B840F2FD6292D0FB2E",
+    "\u003CviaStepChecks\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_viaStepChecks()": {
+      "hash": "F52FF678BC51303C31B74FF28BA69F73A21A162C5F46E8B5D4758EE490AD34D8",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CviaStepShorter\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::get_viaStepShorter()": {
-      "hash": "D11942919B3214921E718C040FD78AF138C53732A14C9179E319C3DA5516D3F0",
+    "\u003CviaStepShorter\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::get_viaStepShorter()": {
+      "hash": "297C854A820C4247019F5FB9994C6B689CD9E6BD5D14D0F8A25E49A0F2FD962B",
       "calls": null,
       "strings": [],
       "il": null
@@ -18715,6 +18781,12 @@
       "strings": [],
       "il": null
     },
+    "BotTraversal.CoreV2.Knowledge.ObstacleSignature BotTraversal.CoreV2.Knowledge.Generalizer::LiftToLibrary(BotTraversal.CoreV2.Knowledge.ObstacleSignature\u0026,System.String,System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Knowledge.TemplateGroup\u003E)": {
+      "hash": "23C27494B9600E0C63401E6DE696FB74D07B53561F88F4F1128E377D81D04962",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "BotTraversal.CoreV2.Knowledge.ObstacleSignature BotTraversal.CoreV2.Knowledge.Generalizer::SignatureFor(BotTraversal.CoreV2.Knowledge.ObstacleMeasure\u0026,System.String)": {
       "hash": "E096074E700173BDF7F499FA8E6F12A7A0D188C1C1B75E1164C80EE6B372ED23",
       "calls": null,
@@ -18758,7 +18830,7 @@
       "il": null
     },
     "BotTraversal.CoreV2.Knowledge.RescuePlan BotTraversal.CoreV2.Knowledge.Generalizer::Plan(BotTraversal.CoreV2.Knowledge.ObstacleMeasure\u0026,System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Knowledge.TemplateGroup\u003E,System.Collections.Generic.IDictionary\u00602\u003CSystem.String,BotTraversal.CoreV2.Knowledge.LegacyPrior\u003E)": {
-      "hash": "95687BCDBC01DD78553EE29D5183372457695B00EA0E62C487422C89BFA85F6E",
+      "hash": "CBD6BBEF4C9407B532AA4216142A4D12BEE8E2A617A0CA5DDCECD4A63F7F0F56",
       "calls": null,
       "strings": [],
       "il": null
@@ -18776,25 +18848,31 @@
       "il": null
     },
     "BotTraversal.CoreV2.Knowledge.TraversalEdge BotTraversal.CoreV2.Follow.TrailEdges::FromEpisode(BotTraversal.CoreV2.Follow.TrailEpisode,System.Object,System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.V3\u003E,System.Single,System.String\u0026)": {
-      "hash": "8939C7EA356516AD9CFADDC11D5B5023497851EEAAF4BA00926FF950F9CD7437",
+      "hash": "6244172CB090B8F4730A30EA55E1ECDFB006C4B9B3F50627891688BF4B947C96",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "BotTraversal.CoreV2.Knowledge.TraversalEdge BotTraversal.CoreV2.Follow.TrailEdges::Lane(System.Int32,System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.V3\u003E,System.Single)": {
+      "hash": "522FA2E53D8297A70D548482AFEA232DB977B586C1869A239E9FDB581DB38A5D",
       "calls": null,
       "strings": [],
       "il": null
     },
     "BotTraversal.CoreV2.Knowledge.TraversalEdge BotTraversal.CoreV2.Follow.TrailEdges::Lane(System.Int32,System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Knowledge.V3\u003E)": {
-      "hash": "EB9F137C2FE1C7397705893F6B592F6550AC16BD3B859BBFD784E2E86E97357F",
+      "hash": "ECAA7A34FDD146B4B2DD19F9CE5D978C19B597F76CD573F19726605F1C2E98B8",
       "calls": null,
       "strings": [],
       "il": null
     },
     "BotTraversal.CoreV2.Knowledge.TraversalEdge BotTraversal.CoreV2.Follow.TrailHost::NextStep(EFT.BotOwner,UnityEngine.Vector3,System.Boolean,System.Single,System.Single,System.String\u0026,System.Int32)": {
-      "hash": "51683F10359B2D5B6BCD8FAFDF4906B04025BF8AABD6538FBD9A17FF5C9FE981",
+      "hash": "DB3D1D17AC2051C82623BF424245B0B2F21032CB55777374B26502B5874E91E4",
       "calls": null,
       "strings": [],
       "il": null
     },
     "BotTraversal.CoreV2.Knowledge.TraversalEdge BotTraversal.CoreV2.Follow.TrailHost::Resolve(EFT.BotOwner,BotTraversal.CoreV2.Follow.TrailHost/Follower,BotTraversal.CoreV2.Follow.TrailEpisode,System.Nullable\u00601\u003CUnityEngine.Vector3\u003E,System.Boolean,System.Single,System.Single,System.String\u0026,System.String\u0026)": {
-      "hash": "7C870BB7BB5AA5574E0191444DBBED71D59B9600359EE00CF5035C67B4113F99",
+      "hash": "97CB7858454A10A3FCD87EF2A95B9A49C94851AFBB0A0CE3710DF1C8759F2389",
       "calls": null,
       "strings": [],
       "il": null
@@ -19747,6 +19825,12 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::Equals(System.Object)": {
+      "hash": "678E169BBF89C24251964770FFF04D25CBD0D468A527AD24A551F1CE8A787B9F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::Equals(System.Object)": {
       "hash": "ACEE79E2E82DB226E4B211352FF91105D8D3178522804B6E44D3E88294892644",
       "calls": null,
@@ -19795,8 +19879,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::Equals(System.Object)": {
-      "hash": "7C17D04B1320ABD1FD59BB41A0CA2B99BAE956227709A7997C690EFFCB479B25",
+    "System.Boolean anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::Equals(System.Object)": {
+      "hash": "CD95192544930BC177A0DD2289C16EE9ED67E475DDD7FE7DF7D577BD67D48D20",
       "calls": null,
       "strings": [],
       "il": null
@@ -22514,6 +22598,12 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Agent.PosturePolicy::Holdable(BotTraversal.CoreV2.Knowledge.EdgeClass)": {
+      "hash": "1E8722F8EEE97CE020ED4A60D6B87E633EB30E5F377AEE6128DEC39B376A0C41",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Agent.PosturePolicy::Holds(System.Single)": {
       "hash": "27A4D0CFA878F4CAEECE3F03D4E292584A89F64FF594F1CBF76A7B6A5B43C95D",
       "calls": null,
@@ -24855,7 +24945,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Follow.TrailHost::RetireFutile(EFT.BotOwner,BotTraversal.CoreV2.Follow.TrailHost/Follower,System.Int32)": {
-      "hash": "274B76611B9F59D606E1952A9B18A96AD48B3B74C5DAAE53A17480963B9CFAE8",
+      "hash": "8B718513064E82DCD38DB386B6B21BA0C24DB420E8A51D4D579797801E818D1C",
       "calls": null,
       "strings": [],
       "il": null
@@ -25012,6 +25102,12 @@
     },
     "System.Boolean BotTraversal.CoreV2.Follow.TrailPolicy::ShouldSkip(System.Boolean,System.Single,System.Single)": {
       "hash": "250D2F164364A55548E1FF57A8B853C35F0DCD75E468AFA1E43AD08D11706571",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Follow.TrailPolicy::SpanRule(System.String)": {
+      "hash": "151CFEB7AD099974D6EF5CDC22F10B9BA124962F22F7FD3E1A595DFD9ED97D04",
       "calls": null,
       "strings": [],
       "il": null
@@ -25764,7 +25860,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Knowledge.Generalizer::PreferStrong(BotTraversal.CoreV2.Knowledge.RescuePlan\u0026,BotTraversal.CoreV2.Knowledge.ObstacleMeasure\u0026,System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Knowledge.TemplateGroup\u003E,System.Collections.Generic.IDictionary\u00602\u003CSystem.String,BotTraversal.CoreV2.Knowledge.LegacyPrior\u003E,System.Single,System.Single)": {
-      "hash": "E2300938A481E513ABA5D5FDD25AFE963811993F56251B690BCE59726A6B4AF4",
+      "hash": "ABAAD1B2D9A2E91C35834F5609590380587CB4C68BF9DDDE9FE837F993072405",
       "calls": null,
       "strings": [],
       "il": null
@@ -28094,6 +28190,12 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::GetHashCode()": {
+      "hash": "A964079F0A2E4F76139439E5B317D77652D31B857EFDB5856894E31C2BC83B71",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::GetHashCode()": {
       "hash": "F6830770BA9711705F0EDC64F9DBDEA3801F03C9F97FE0424F6F09D5AB87B2AD",
       "calls": null,
@@ -28142,8 +28244,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::GetHashCode()": {
-      "hash": "2081C834979FBB31156E80E99FF99FFD783E897ADF0E0BF085E59561F381298D",
+    "System.Int32 anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::GetHashCode()": {
+      "hash": "AD22E1ECA2C3C59EDED5C947B3496359F2138EC43025F0E2E8EE7F72D1FA0FCF",
       "calls": null,
       "strings": [],
       "il": null
@@ -30217,6 +30319,12 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::PlainJoin(BotTraversal.CoreV2.Follow.TrailEpisode,System.Single\u0026,System.Single\u0026)": {
+      "hash": "52E2DC49F26C6BD39CE84AD8AF2A853D9C33678998212687D7F95D3FD4C80486",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::AdvanceCursor(System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Follow.TrailPoint\u003E,System.Int32,BotTraversal.CoreV2.Knowledge.V3,System.Int32)": {
       "hash": "9BB74E20578D2BEB070638154A54F392A4462EAE7DC69E3AD06F1F99E12B20EE",
       "calls": null,
@@ -30271,8 +30379,20 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::PlainJoins(System.Boolean,System.Boolean,System.Single,System.Single)": {
+      "hash": "38478D93958E1F24086A42033BA29054ABCD844743B5DE79EE76C85D9AB6CEEE",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::RouteCredit(System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Follow.TrailEpisode\u003E,System.Int32,System.Int32,System.Func\u00602\u003CBotTraversal.CoreV2.Follow.TrailEpisode,System.Boolean\u003E)": {
       "hash": "BBCCD94C9C6E98EA80DCA7EC4BBD02E469D8C1E1F5AC97F316667C7E847E4415",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::RunInStartSeq(System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Follow.TrailPoint\u003E,System.Int32)": {
+      "hash": "B7EDB71C64B1BAA3812DAE9AB0121E87394ECC34AABA75C01BCE833EFB919010",
       "calls": null,
       "strings": [],
       "il": null
@@ -31844,8 +31964,14 @@
       "strings": [],
       "il": null
     },
+    "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::Required(System.Boolean,System.Boolean,System.Boolean,System.Single,System.Boolean)": {
+      "hash": "9A44A3BD8F5CC17B0FB5A59CD77D25035D5BBBC0CD3AFAA03C74D4782497CF21",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Single BotTraversal.CoreV2.Agent.PosturePolicy::Required(System.Boolean,System.Boolean,System.Single,System.Boolean)": {
-      "hash": "849EABE62D9D5A125740D6700AF5D3851A1D21386C9AC0AB97B990B3E06F1B29",
+      "hash": "C4A2BD34BDA6D7D6BD5F2EB077E7F47A8F627F9B958AE8316E13B57339ABCFBB",
       "calls": null,
       "strings": [],
       "il": null
@@ -32500,6 +32626,12 @@
     },
     "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::DecisionInterval(System.Single)": {
       "hash": "72995CD15FA02511E0DA9F0B09235F221C14B8D334D2E4A1213E02D7B5E9769E",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::DemoPose(System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Follow.TrailPoint\u003E,BotTraversal.CoreV2.Follow.TrailEpisode)": {
+      "hash": "1F5575CE74AB7371B63DD23A58BA65B2046B94145B0B8FEC27934F9CAE6D62E5",
       "calls": null,
       "strings": [],
       "il": null
@@ -33530,6 +33662,12 @@
       "strings": [],
       "il": null
     },
+    "System.String anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::ToString()": {
+      "hash": "3BB361C407C0AF5FB04B160FBB602088983FF99CE0091DF706FA64DF23D01105",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::ToString()": {
       "hash": "71EFA125484FB83D939F2D885C7D0D0DFEBD719A994B4CE27A8D49A48F078095",
       "calls": null,
@@ -33578,8 +33716,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::ToString()": {
-      "hash": "FE0DBEA91A42EA751F8A02693E5E975DC78AB05D1AC4A539B38FE52739161F4D",
+    "System.String anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::ToString()": {
+      "hash": "C391D584447D8095E311131B0D2A6E16ECB4551B0666E23F6009A821250C8EED",
       "calls": null,
       "strings": [],
       "il": null
@@ -35718,14 +35856,20 @@
       "strings": [],
       "il": null
     },
+    "System.String BotTraversal.CoreV2.Follow.TrailPolicy::Futile(System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Follow.TrailEpisode\u003E,System.Int32,System.Int32)": {
+      "hash": "DF94349ED46A980CD464F5579514FD014A45FADA7FC4580EEEB2C63EF4101D97",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String BotTraversal.CoreV2.Follow.TrailPolicy::Futile(System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Follow.TrailEpisode\u003E,System.Int32)": {
-      "hash": "41DF595DEDF486B6F4CEE555400594EC2EB3924674FF1C19F05339E9E8DAD594",
+      "hash": "838BE98F085A6B7B02ADE9448E6200FD78ED8F44502416A83928655E86394861",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "C1E5926C1B841A904179EE6D399B4B09234560BF740E0642D70A6ACF44D878AC",
+      "hash": "8F17AF6DF3DC0373D0A8FDE7B921673F6B69CD3AF0430F11CEACCAEF48E7E582",
       "calls": null,
       "strings": [],
       "il": null
@@ -35809,7 +35953,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "C1E5926C1B841A904179EE6D399B4B09234560BF740E0642D70A6ACF44D878AC",
+      "hash": "8F17AF6DF3DC0373D0A8FDE7B921673F6B69CD3AF0430F11CEACCAEF48E7E582",
       "calls": null,
       "strings": [],
       "il": null
@@ -37032,6 +37176,12 @@
       "strings": [],
       "il": null
     },
+    "System.Void anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::.ctor(\u003Cepisode\u003Ej__TPar,\u003ClegacyEdge\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Cspan\u003Ej__TPar,\u003Crise\u003Ej__TPar,\u003Cplain\u003Ej__TPar,\u003Cstraight\u003Ej__TPar)": {
+      "hash": "739F762861DEA722C2A449E33BF4A0A5FAF7EC9A507C62AA119F0FFC7008DF11",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::.ctor(\u003Cepisode\u003Ej__TPar,\u003ClegacyEdge\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Cteammate\u003Ej__TPar,\u003Cchased\u003Ej__TPar,\u003Cplain\u003Ej__TPar)": {
       "hash": "917B25EFC66CF1309B0BCA6CE2D54EF0AB22E4C4C1263BA12A6117345C9E0DB7",
       "calls": null,
@@ -37080,8 +37230,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::.ctor(\u003Cfollowers\u003Ej__TPar,\u003Cdecisions\u003Ej__TPar,\u003Ccrosses\u003Ej__TPar,\u003Cskips\u003Ej__TPar,\u003Cchases\u003Ej__TPar,\u003Cstops\u003Ej__TPar,\u003Cfollows\u003Ej__TPar,\u003CplainChecks\u003Ej__TPar,\u003CplainPartialChases\u003Ej__TPar,\u003CviaStepChecks\u003Ej__TPar,\u003CviaStepShorter\u003Ej__TPar,\u003CstagingRefusals\u003Ej__TPar,\u003Cresults\u003Ej__TPar,\u003Cchain\u003Ej__TPar,\u003Ctemporary\u003Ej__TPar,\u003Cfutile\u003Ej__TPar,\u003CrouteCredits\u003Ej__TPar,\u003Cteleported\u003Ej__TPar,\u003CteammateHolds\u003Ej__TPar,\u003CsameWayMatches\u003Ej__TPar,\u003CteammateChaseHolds\u003Ej__TPar,\u003Cheld\u003Ej__TPar,\u003ClaterStarts\u003Ej__TPar,\u003CleaderOffMap\u003Ej__TPar,\u003ConMeshDetour\u003Ej__TPar,\u003CdemoLagMedian\u003Ej__TPar,\u003CdemoLagSamples\u003Ej__TPar)": {
-      "hash": "3EFA53D64B71D751D9A132617F94EC57EE86F0C02D516E06CAF92B7BCE286673",
+    "System.Void anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::.ctor(\u003Cfollowers\u003Ej__TPar,\u003Cdecisions\u003Ej__TPar,\u003Ccrosses\u003Ej__TPar,\u003Cskips\u003Ej__TPar,\u003Cchases\u003Ej__TPar,\u003Cstops\u003Ej__TPar,\u003Cfollows\u003Ej__TPar,\u003CplainChecks\u003Ej__TPar,\u003CplainPartialChases\u003Ej__TPar,\u003CviaStepChecks\u003Ej__TPar,\u003CviaStepShorter\u003Ej__TPar,\u003CstagingRefusals\u003Ej__TPar,\u003Cresults\u003Ej__TPar,\u003Cchain\u003Ej__TPar,\u003Ctemporary\u003Ej__TPar,\u003Cfutile\u003Ej__TPar,\u003CrouteCredits\u003Ej__TPar,\u003CfutileKept\u003Ej__TPar,\u003CcrouchDrops\u003Ej__TPar,\u003CcrouchLanes\u003Ej__TPar,\u003CstandingDropsPassed\u003Ej__TPar,\u003Cteleported\u003Ej__TPar,\u003CteammateHolds\u003Ej__TPar,\u003CsameWayMatches\u003Ej__TPar,\u003CteammateChaseHolds\u003Ej__TPar,\u003Cheld\u003Ej__TPar,\u003ClaterStarts\u003Ej__TPar,\u003CleaderOffMap\u003Ej__TPar,\u003ConMeshDetour\u003Ej__TPar,\u003CdemoLagMedian\u003Ej__TPar,\u003CdemoLagSamples\u003Ej__TPar)": {
+      "hash": "1B64CF1242CBEFFC2CC7B75C9ACDFD15627002C0B6A2D7701707654A2CF0E6A7",
       "calls": null,
       "strings": [],
       "il": null
@@ -39020,7 +39170,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
-      "hash": "374A3F75E02CE9FF3B7270521481E6C09C6E7996166CDBF825EE5D16E1C79870",
+      "hash": "EBCFC4719D351896D92C2A3F032C7EC0EA64BD1EEAF5E4E962E7F6FBF08D7E58",
       "calls": null,
       "strings": [],
       "il": null
@@ -39763,7 +39913,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::ChoosePosture(System.Single)": {
-      "hash": "D0A9FA05C49D50B09DAF26B279CE5CC208176E4E7853F8B427938F8ADD9AB0EB",
+      "hash": "F8CCBA27796976C8320EBABA62072A7E03F521FD6D0DA5AD57497388FF2664FD",
       "calls": null,
       "strings": [],
       "il": null
@@ -40027,7 +40177,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::Tick(System.Single)": {
-      "hash": "092209FB41DADF0263355824C26E2B59B4AD0D827F39672965353F7CBC619703",
+      "hash": "81F91DB656547A2B8E7BFD251DAF7B16AA79F3240207F37D11A0468E41607B33",
       "calls": null,
       "strings": [],
       "il": null
@@ -40723,7 +40873,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "FF65BD2418E97AC52EB5BDB87DEBD96B129645A04039A9DEF6D44ECD8EC75A78",
+      "hash": "B78CC10F540072CB27F286FA621DCE311026DC8F779C3B1A4287BA89BD941E07",
       "calls": null,
       "strings": [],
       "il": null
@@ -41789,7 +41939,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Follow.TrailHost::.cctor()": {
-      "hash": "55E5ECD385254FEEE731C1B9EF3F51BE81CBC026E4239D4CA5C81851EE73B4CD",
+      "hash": "CD0E65A505E990683110647984E0402AC49B7178249ACE4724B09A2C9B6E69ED",
       "calls": null,
       "strings": [],
       "il": null
@@ -41873,7 +42023,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Follow.TrailHost::ResetRaid()": {
-      "hash": "8E29792372BB581E1783CF1873533DA4F3AB5D2F028A62E27B6DD07B2C98F8B1",
+      "hash": "8516A152462E4BF81EC1EDC0F695E978F6E068BF4FB199B6796845FB12B87A03",
       "calls": null,
       "strings": [],
       "il": null
@@ -41885,7 +42035,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Follow.TrailHost::Summary(System.Single)": {
-      "hash": "9E386F19AC8570792039E59585C019AEC326BC1BEFB3040F755E0CC0A2DE2D82",
+      "hash": "5BA6B53EC97FD0E799835BD16AE9F26D967A21E39924F0BCCC066DCD427D25E2",
       "calls": null,
       "strings": [],
       "il": null
@@ -42976,7 +43126,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "5A2B7CC3ED2E8F330F1A6A5C84C5F4CBAFB770A07A30FB30FD0A9F43B242DF55",
+      "hash": "82F8C16C746BCEDD74F291E56E4F1DC0432BC023291DCDF93D9A4B0F7786784E",
       "calls": null,
       "strings": [],
       "il": null
@@ -45076,7 +45226,7 @@
     "\u003Cchain\u003Ej__TPar anon[episode,legacyEdge,kind,chain,plain]\u00605::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[episode,legacyEdge,kind,outcome,hold,edgeId,trial,chain,legs,detail,stored,key,entry,exit,links,read,published,trials,stores]\u006019::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cchain\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cchain\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[id,chain,legs,proofs,reason,detail]\u00606::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[id,kind,distance,reason,detail,native,raw,chain,filtered]\u00609::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[id,kind,published,reason,native,raw,chain,detail,key,dupOf,evidence,v2,proofs,candidate,lane,trial,prior,entry,exit,baseline]\u006020::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
@@ -45101,7 +45251,7 @@
     "\u003Cchanged\u003Ej__TPar anon[map,phase,fingerprint,last,changed,forced,baseline,downgraded,reproven,stillDowngraded,ms,error]\u006012::\u003Cchanged\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchase\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006033::\u003Cchase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchased\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::\u003Cchased\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cchases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cchases\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cchases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cchases\u003Ei__Field": "Private, InitOnly|",
     "\u003CcheckedEdges\u003Ej__TPar anon[fingerprint,changed,forced,baseline,checkedEdges,kept,realigned,quarantined,invalidEnds,newEdges,reproven,stillDowngraded,publishedWithoutEnds,downgraded,fingerprintMs,confidence,error]\u006017::\u003CcheckedEdges\u003Ei__Field": "Private, InitOnly|",
     "\u003CcheckedEdges\u003Ej__TPar anon[map,phase,changed,forced,checkedEdges,kept,realigned,quarantined,invalidEnds,newEdges,downgraded]\u006011::\u003CcheckedEdges\u003Ei__Field": "Private, InitOnly|",
     "\u003CcheckedHooks\u003Ej__TPar anon[checkedHooks,driversReady,sain,orbit,sainMoveSkips,sainLookSkips,orbitMoveSkips,resolveFailures,orbitRoutes,external]\u006010::\u003CcheckedHooks\u003Ei__Field": "Private, InitOnly|",
@@ -45231,15 +45381,17 @@
     "\u003Ccrossed\u003Ej__TPar anon[probes,planned,started,crossed,partial,failed,teleportedAfter,candidateNotes,refused]\u00609::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[published,crossed,failed,withdrawn,ledgerKeys]\u00605::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc173t,rc173s,rc173r,rc173q,rc173p,rc173o,rc173n,rc173m,orbitRouteTakeovers,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u006092::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ccrosses\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Ccrosses\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccrosses\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Ccrosses\u003Ei__Field": "Private, InitOnly|",
     "\u003CcrossingsCircled\u003Ej__TPar anon[landingsAtSettle,dropsStartedInside,runUpApproaches,laneHairpinsRemoved,crossingsCircled]\u00605::\u003CcrossingsCircled\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrouch\u003Ej__TPar anon[episode,legacyEdge,chainId,kind,edgeId,source,cls,crouch,demoAge,cursor,leaderSeq,start,end,staging,settle,plain,fromAgent,headOf]\u006018::\u003Ccrouch\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrouch\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,vault,jump,staging,settle,entry,exit]\u006017::\u003Ccrouch\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrouch\u003Ej__TPar anon[map,published,byClass,failures,sameWay,trial,areas,crouch,gateMask,mode,visibleToBots]\u006011::\u003Ccrouch\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrouch\u003Ej__TPar anon[walk,drop,vaultClimb,jump,crouch]\u00605::\u003Ccrouch\u003Ei__Field": "Private, InitOnly|",
     "\u003CcrouchDetail\u003Ej__TPar anon[phase,edgeId,kind,pose,forced,edgeCrouch,state,level,distanceToStaging,crouchDetail]\u006010::\u003CcrouchDetail\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcrouchDrops\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CcrouchDrops\u003Ei__Field": "Private, InitOnly|",
     "\u003CcrouchHidden\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003CcrouchHidden\u003Ei__Field": "Private, InitOnly|",
     "\u003CcrouchHidden\u003Ej__TPar anon[level,held,crouchHidden,first,guardInstalled]\u00605::\u003CcrouchHidden\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcrouchLanes\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CcrouchLanes\u003Ei__Field": "Private, InitOnly|",
     "\u003CcrouchPace\u003Ej__TPar anon[orbitReissues,pacedEdges,crouchPace]\u00603::\u003CcrouchPace\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrowd\u003Ej__TPar anon[verdict,seconds,frames,speed,maxStep,sprint,run,walk,sprintSlow,sideInput,inputFlips,frameJumps,reversals,bounce,lookOff,nearBody,teleports,turned,turnNet,onScreen,cameraDistance,animatorOff,animatorFrozen,frozenFrames,animatorSpeed,animator,runFacing,logic,agent,crowd,at]\u006031::\u003Ccrowd\u003Ei__Field": "Private, InitOnly|",
     "\u003CcrowdRefusals\u003Ej__TPar anon[ownAiReleases,ownAiAssignRefused,crowdRefusals,restThroughPlayer,typeLookup]\u00605::\u003CcrowdRefusals\u003Ei__Field": "Private, InitOnly|",
@@ -45276,15 +45428,15 @@
     "\u003CdebugLogDetail\u003Ej__TPar anon[traversal,passThrough,debugLog,debugLogDetail,debugOverlay,movingFollowDistance,collisionYield,collisionYieldDistance,privateNavMeshLinks,pitFollowersCore,pitFollowersCoreIs,blackBoxHz,stallWindowSeconds]\u006013::\u003CdebugLogDetail\u003Ei__Field": "Private, InitOnly|",
     "\u003CdebugOverlay\u003Ej__TPar anon[traversal,passThrough,debugLog,debugLogDetail,debugOverlay,movingFollowDistance,collisionYield,collisionYieldDistance,privateNavMeshLinks,pitFollowersCore,pitFollowersCoreIs,blackBoxHz,stallWindowSeconds]\u006013::\u003CdebugOverlay\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdecisions\u003Ej__TPar anon[decisions,results,late,staleReissues]\u00604::\u003Cdecisions\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cdecisions\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cdecisions\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cdecisions\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cdecisions\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdeferred\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Cdeferred\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdeferred\u003Ej__TPar anon[phase,reason,held,restoredTo,deferred,edge,refusals,refusedBy,seconds,alive]\u006010::\u003Cdeferred\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdeferred\u003Ej__TPar anon[profileMsMax,spawnMsMax,deferred]\u00603::\u003Cdeferred\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdeferred\u003Ej__TPar anon[ticks,idleScans,deferred,slowTicks,avgMs,maxMs,maxState,maxEdge,nearLinkScans,jit,maxInjectMs,maxInjectEdge,maxSection,maxSectionMs,maxFirstUse]\u006015::\u003Cdeferred\u003Ei__Field": "Private, InitOnly|",
     "\u003CdemoAge\u003Ej__TPar anon[episode,legacyEdge,chainId,kind,edgeId,source,cls,crouch,demoAge,cursor,leaderSeq,start,end,staging,settle,plain,fromAgent,headOf]\u006018::\u003CdemoAge\u003Ei__Field": "Private, InitOnly|",
     "\u003CdemoAge\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,plain,owedAfter]\u00609::\u003CdemoAge\u003Ei__Field": "Private, InitOnly|",
-    "\u003CdemoLagMedian\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CdemoLagMedian\u003Ei__Field": "Private, InitOnly|",
-    "\u003CdemoLagSamples\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CdemoLagSamples\u003Ei__Field": "Private, InitOnly|",
+    "\u003CdemoLagMedian\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CdemoLagMedian\u003Ei__Field": "Private, InitOnly|",
+    "\u003CdemoLagSamples\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CdemoLagSamples\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdemonstrated\u003Ej__TPar anon[edgeId,kind,ok,refused,gait,takeoff,corrections,blocks,runTakeoff,standIn,demonstrated,span,body]\u006013::\u003Cdemonstrated\u003Ei__Field": "Private, InitOnly|",
     "\u003CdemonstratedSpeed\u003Ej__TPar anon[gait,demonstratedSpeed,phase,refused,rawStart,rawEnd,span,forward,lateral,runUp,runUpShortened,speedAlong,rolling,runUpLane,outOfRange,standIn]\u006016::\u003CdemonstratedSpeed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdemonstrations\u003Ej__TPar anon[candidates,created,counted,ignored,writes,writeErrors,placeKeys,demonstrations,merged]\u00609::\u003Cdemonstrations\u003Ei__Field": "Private, InitOnly|",
@@ -45527,6 +45679,7 @@
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,plain,owedAfter]\u00609::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,reason,record]\u00605::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill,verdict,link,linkReason,nearOwn,gaps]\u006020::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cepisode\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill]\u006015::\u003Cepisode\u003Ei__Field": "Private, InitOnly|",
@@ -45667,11 +45820,11 @@
     "\u003CfollowerLeaks\u003Ej__TPar anon[source,edgeId,kind,role,isFollower,coreV2Follower,detail,action,followerLeaks,followerLeakLimit,context]\u006011::\u003CfollowerLeaks\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowerPriority\u003Ej__TPar anon[seconds,minDistance,followerState,followerPriority,yieldedDuringContact,playerSpeedMax]\u00606::\u003CfollowerPriority\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowErrors\u003Ej__TPar anon[crowdTargets,goToPointRefused,pitFollowWays,pitFollowWaysRefused,followHook,followCalls,followApplied,followErrors,snapshots,snapshotErrors]\u006010::\u003CfollowErrors\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cfollowers\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfollowers\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfollowers\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006033::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowerState\u003Ej__TPar anon[seconds,minDistance,followerState,followerPriority,yieldedDuringContact,playerSpeedMax]\u00606::\u003CfollowerState\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowHook\u003Ej__TPar anon[crowdTargets,goToPointRefused,pitFollowWays,pitFollowWaysRefused,followHook,followCalls,followApplied,followErrors,snapshots,snapshotErrors]\u006010::\u003CfollowHook\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cfollows\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cfollows\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfollows\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cfollows\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowUps\u003Ej__TPar anon[on,probes,hits,plans,hypotheses,shortcuts,shapeChecks,shapeRefusals,plainInvalid,followUps,squared,offCentre,traces,knownShown,climbsOver,landingsFurther,strongerTemplates,refused,maxMs]\u006019::\u003CfollowUps\u003Ei__Field": "Private, InitOnly|",
     "\u003Cforce\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,force,straight,orbitAgent,orbitExcludedNow,coreV2,linkAreas,routeLinks]\u006013::\u003Cforce\u003Ei__Field": "Private, InitOnly|",
     "\u003Cforced\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,lane]\u006023::\u003Cforced\u003Ei__Field": "Private, InitOnly|",
@@ -45728,7 +45881,8 @@
     "\u003CfromGeneration\u003Ej__TPar anon[from,to,fromGeneration,toGeneration,reason,speedBefore,speedAfter,speedDropRatio,leaderDistance,leaderSpeed]\u006010::\u003CfromGeneration\u003Ei__Field": "Private, InitOnly|",
     "\u003CfromLink\u003Ej__TPar anon[edgeId,cls,action,state,distance,waited,held,swing,door,fromLink,stateAtOpen,interactState,keptOpen,interaction]\u006014::\u003CfromLink\u003Ei__Field": "Private, InitOnly|",
     "\u003CfrozenFrames\u003Ej__TPar anon[verdict,seconds,frames,speed,maxStep,sprint,run,walk,sprintSlow,sideInput,inputFlips,frameJumps,reversals,bounce,lookOff,nearBody,teleports,turned,turnNet,onScreen,cameraDistance,animatorOff,animatorFrozen,frozenFrames,animatorSpeed,animator,runFacing,logic,agent,crowd,at]\u006031::\u003CfrozenFrames\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cfutile\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cfutile\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfutile\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cfutile\u003Ei__Field": "Private, InitOnly|",
+    "\u003CfutileKept\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CfutileKept\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgain\u003Ej__TPar anon[distance,forward,lateral,heading,gain,state,sprinting,speed,lateralTolerance]\u00609::\u003Cgain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgait\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,rejoin,walls,completion,handoff,gait,vault,jump,posture,drop,landing,ladder,finishOnly,body,navMesh,turned,relink]\u006023::\u003Cgait\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgait\u003Ej__TPar anon[edgeId,kind,ok,refused,gait,takeoff,corrections,blocks,runTakeoff,standIn,demonstrated,span,body]\u006013::\u003Cgait\u003Ei__Field": "Private, InitOnly|",
@@ -45839,7 +45993,7 @@
     "\u003Cheld\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003Cheld\u003Ej__TPar anon[edgeId,reason,state,held,body,navMesh]\u00606::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003Cheld\u003Ej__TPar anon[edgeId,reason,state,held,dropped]\u00605::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cheld\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cheld\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003Cheld\u003Ej__TPar anon[kind,why,held,handBack,refused]\u00605::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003Cheld\u003Ej__TPar anon[level,held,crouchHidden,first,guardInstalled]\u00605::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
     "\u003Cheld\u003Ej__TPar anon[phase,reason,held,restoredTo,before,deferred,refusals,seconds,alive]\u00609::\u003Cheld\u003Ei__Field": "Private, InitOnly|",
@@ -46029,6 +46183,7 @@
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,plain,owedAfter]\u00609::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,reason,record]\u00605::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[from,to,kind,staging,reason,trail]\u00606::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[from,to,kind,why,forward,lateral,speedAlong,body]\u00608::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
@@ -46133,7 +46288,7 @@
     "\u003ClateralTolerance\u003Ej__TPar anon[distance,forward,lateral,heading,gain,state,sprinting,speed,lateralTolerance]\u00609::\u003ClateralTolerance\u003Ei__Field": "Private, InitOnly|",
     "\u003ClateralTolerance\u003Ej__TPar anon[strategy,phase,refused,rawStart,forward,lateral,heading,lateralTolerance,approachMode,obstacle,door,start]\u006012::\u003ClateralTolerance\u003Ei__Field": "Private, InitOnly|",
     "\u003ClaterKind\u003Ej__TPar anon[passed,passedKind,later,laterKind,legacyEdge,cursorFrom,cursorTo,toStart,dy,sinceDemo]\u006010::\u003ClaterKind\u003Ei__Field": "Private, InitOnly|",
-    "\u003ClaterStarts\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003ClaterStarts\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClaterStarts\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003ClaterStarts\u003Ei__Field": "Private, InitOnly|",
     "\u003ClaterStarts\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc173t,rc173s,rc173r,rc173q,rc173p,rc173o,rc173n,rc173m,orbitRouteTakeovers,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u006092::\u003ClaterStarts\u003Ei__Field": "Private, InitOnly|",
     "\u003ClayHandAt\u003Ej__TPar anon[stillWaited,speedAtOpen,trace,frames,inputFrames,moverMovingFrames,handsWaited,sprintAtOpen,weaponIdleAtOpen,layHandAt,sprintAtLayHand,weaponIdleAtLayHand,simplified,handMax,handStartAt,swingAt,sprintFrames,rearmed,weaponAtOpen,weaponAtLayHand,weaponTrace,animationId,forced,forceError]\u006024::\u003ClayHandAt\u003Ei__Field": "Private, InitOnly|",
     "\u003ClayRefusals\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003ClayRefusals\u003Ei__Field": "Private, InitOnly|",
@@ -46155,7 +46310,7 @@
     "\u003CleaderDistanceStart\u003Ej__TPar anon[attemptId,edgeId,kind,attemptSuccess,outcome,latencySeconds,minSpeed,leaderDistanceStart,leaderDistanceEnd,leaderSpeedAvg,ownerAtEnd,zeroInputWriters,stopWriters]\u006013::\u003CleaderDistanceStart\u003Ei__Field": "Private, InitOnly|",
     "\u003CleaderDy\u003Ej__TPar anon[action,reason,order,cursor,leaderSeq,owed,kind,refused,leader,leaderDy,fromAgent,standIn]\u006012::\u003CleaderDy\u003Ei__Field": "Private, InitOnly|",
     "\u003CleaderOffMap\u003Ej__TPar anon[dropSprintReleases,dropLandedStops,lowerLandingsOnWay,leaderOffMap,movers]\u00605::\u003CleaderOffMap\u003Ei__Field": "Private, InitOnly|",
-    "\u003CleaderOffMap\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CleaderOffMap\u003Ei__Field": "Private, InitOnly|",
+    "\u003CleaderOffMap\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CleaderOffMap\u003Ei__Field": "Private, InitOnly|",
     "\u003CleaderPosition\u003Ej__TPar anon[breadcrumbSequence,botPosition,leaderPosition,leaderDistance,displacement,distanceProgress,noProgressSeconds,playerState,grounded,inputDirection,activeCommand,combat,strict,mover,door]\u006015::\u003CleaderPosition\u003Ei__Field": "Private, InitOnly|",
     "\u003CleaderSeq\u003Ej__TPar anon[action,reason,order,cursor,leaderSeq,owed,kind,refused,leader,leaderDy,fromAgent,standIn]\u006012::\u003CleaderSeq\u003Ei__Field": "Private, InitOnly|",
     "\u003CleaderSeq\u003Ej__TPar anon[episode,legacyEdge,chainId,kind,edgeId,source,cls,crouch,demoAge,cursor,leaderSeq,start,end,staging,settle,plain,fromAgent,headOf]\u006018::\u003CleaderSeq\u003Ei__Field": "Private, InitOnly|",
@@ -46202,6 +46357,7 @@
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,plain,owedAfter]\u00609::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,reason,record]\u00605::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill,verdict,link,linkReason,nearOwn,gaps]\u006020::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyEdge\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill]\u006015::\u003ClegacyEdge\u003Ei__Field": "Private, InitOnly|",
@@ -46536,7 +46692,7 @@
     "\u003Cok\u003Ej__TPar anon[phase,edgeId,kind,failure,detail,ok,refused,strategy,template,score,estimate,similarity,feasibility,measure,body,origin,reach,fromBody,rescueFirst]\u006019::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003Con\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003Con\u003Ei__Field": "Private, InitOnly|",
     "\u003Con\u003Ej__TPar anon[on,probes,hits,plans,hypotheses,shortcuts,shapeChecks,shapeRefusals,plainInvalid,followUps,squared,offCentre,traces,knownShown,climbsOver,landingsFurther,strongerTemplates,refused,maxMs]\u006019::\u003Con\u003Ei__Field": "Private, InitOnly|",
-    "\u003ConMeshDetour\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003ConMeshDetour\u003Ei__Field": "Private, InitOnly|",
+    "\u003ConMeshDetour\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003ConMeshDetour\u003Ei__Field": "Private, InitOnly|",
     "\u003ConNavMesh\u003Ej__TPar anon[plain,trail,cursor,leaderSeq,points,onNavMesh,pairsChecked,gap]\u00608::\u003ConNavMesh\u003Ei__Field": "Private, InitOnly|",
     "\u003ConNavMeshFrom\u003Ej__TPar anon[seqFrom,seqTo,from,to,onNavMeshFrom,onNavMeshTo,straight,complete,length,areaFrom,areaTo,costFrom,costTo]\u006013::\u003ConNavMeshFrom\u003Ei__Field": "Private, InitOnly|",
     "\u003ConNavMeshTo\u003Ej__TPar anon[seqFrom,seqTo,from,to,onNavMeshFrom,onNavMeshTo,straight,complete,length,areaFrom,areaTo,costFrom,costTo]\u006013::\u003ConNavMeshTo\u003Ei__Field": "Private, InitOnly|",
@@ -46725,13 +46881,14 @@
     "\u003Cplain\u003Ej__TPar anon[episode,legacyEdge,chainId,kind,edgeId,source,cls,crouch,demoAge,cursor,leaderSeq,start,end,staging,settle,plain,fromAgent,headOf]\u006018::\u003Cplain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplain\u003Ej__TPar anon[episode,legacyEdge,kind,chain,plain]\u00605::\u003Cplain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplain\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,plain,owedAfter]\u00609::\u003Cplain\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cplain\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003Cplain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplain\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::\u003Cplain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplain\u003Ej__TPar anon[id,strategy,template,score,estimate,similarity,height,thickness,landingDy,collider,sector,kind,over,landingTry,headroom,switched,entry,exit,face,plain,savesWay,shape,player]\u006023::\u003Cplain\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplain\u003Ej__TPar anon[plain,trail,cursor,leaderSeq,points,onNavMesh,pairsChecked,gap]\u00608::\u003Cplain\u003Ei__Field": "Private, InitOnly|",
-    "\u003CplainChecks\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CplainChecks\u003Ei__Field": "Private, InitOnly|",
+    "\u003CplainChecks\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CplainChecks\u003Ei__Field": "Private, InitOnly|",
     "\u003CplainDirection\u003Ej__TPar anon[stage,verdict,reason,unhealthyFor,progress,windowSpan,leaderDistance,leaderSpeed,pathStatus,plainDirection,exemption,exemptionDetail,action,legacy,core,nativeSuccessRecorded]\u006016::\u003CplainDirection\u003Ei__Field": "Private, InitOnly|",
     "\u003CplainInvalid\u003Ej__TPar anon[on,probes,hits,plans,hypotheses,shortcuts,shapeChecks,shapeRefusals,plainInvalid,followUps,squared,offCentre,traces,knownShown,climbsOver,landingsFurther,strongerTemplates,refused,maxMs]\u006019::\u003CplainInvalid\u003Ei__Field": "Private, InitOnly|",
-    "\u003CplainPartialChases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CplainPartialChases\u003Ei__Field": "Private, InitOnly|",
+    "\u003CplainPartialChases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CplainPartialChases\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplanar\u003Ej__TPar anon[dy,planar]\u00602::\u003Cplanar\u003Ei__Field": "Private, InitOnly|",
     "\u003CplanFailures\u003Ej__TPar anon[id,kind,status,fault,takeovers,suspends,writesRefused,writeViolations,resumes,resumesAt,resumesAtRefused,resumesToDestination,repaths,routes,planFailures,pathChanges,scopes]\u006017::\u003CplanFailures\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplanned\u003Ej__TPar anon[attempts,filter,planned,perAttempt,notTestable,ids,estimateMinutes]\u00607::\u003Cplanned\u003Ei__Field": "Private, InitOnly|",
@@ -47085,7 +47242,7 @@
     "\u003CrestThroughPlayer\u003Ej__TPar anon[ownAiReleases,ownAiAssignRefused,crowdRefusals,restThroughPlayer,typeLookup]\u00605::\u003CrestThroughPlayer\u003Ei__Field": "Private, InitOnly|",
     "\u003Cresult\u003Ej__TPar anon[edgeId,kind,outcome,result,key,crossed,failed,publishAt]\u00608::\u003Cresult\u003Ei__Field": "Private, InitOnly|",
     "\u003Cresults\u003Ej__TPar anon[decisions,results,late,staleReissues]\u00604::\u003Cresults\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cresults\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cresults\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cresults\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cresults\u003Ei__Field": "Private, InitOnly|",
     "\u003Cresumes\u003Ej__TPar anon[id,kind,status,fault,takeovers,suspends,writesRefused,writeViolations,resumes,resumesAt,resumesAtRefused,resumesToDestination,repaths,routes,planFailures,pathChanges,scopes]\u006017::\u003Cresumes\u003Ei__Field": "Private, InitOnly|",
     "\u003Cresumes\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc173t,rc173s,rc173r,rc173q,rc173p,rc173o,rc173n,rc173m,orbitRouteTakeovers,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u006092::\u003Cresumes\u003Ei__Field": "Private, InitOnly|",
     "\u003CresumesAt\u003Ej__TPar anon[id,kind,status,fault,takeovers,suspends,writesRefused,writeViolations,resumes,resumesAt,resumesAtRefused,resumesToDestination,repaths,routes,planFailures,pathChanges,scopes]\u006017::\u003CresumesAt\u003Ei__Field": "Private, InitOnly|",
@@ -47098,6 +47255,7 @@
     "\u003Crevoked\u003Ej__TPar anon[scope,reason,revoked]\u00603::\u003Crevoked\u003Ei__Field": "Private, InitOnly|",
     "\u003Cright\u003Ej__TPar anon[lateral,maxLateral,slides,left,right,outwardRefused,headOn,overlapsIgnored,hit,exitSidePath,lane]\u006011::\u003Cright\u003Ei__Field": "Private, InitOnly|",
     "\u003Crise\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003Crise\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crise\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003Crise\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[edgeId,kind,detail,bodyOffNavMesh,role,quarantinedForGeneralBots]\u00606::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Crole\u003Ei__Field": "Private, InitOnly|",
@@ -47124,7 +47282,7 @@
     "\u003Croute\u003Ej__TPar anon[target,toStaging,best,waitSpot,waitSource,route]\u00606::\u003Croute\u003Ei__Field": "Private, InitOnly|",
     "\u003CrouteChained\u003Ej__TPar anon[laneBacktracksDropped,routeChained,routeChainsRefused]\u00603::\u003CrouteChained\u003Ei__Field": "Private, InitOnly|",
     "\u003CrouteChainsRefused\u003Ej__TPar anon[laneBacktracksDropped,routeChained,routeChainsRefused]\u00603::\u003CrouteChainsRefused\u003Ei__Field": "Private, InitOnly|",
-    "\u003CrouteCredits\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CrouteCredits\u003Ei__Field": "Private, InitOnly|",
+    "\u003CrouteCredits\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CrouteCredits\u003Ei__Field": "Private, InitOnly|",
     "\u003CroutedAfterCompetitorHold\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003CroutedAfterCompetitorHold\u003Ei__Field": "Private, InitOnly|",
     "\u003CrouteLinks\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,force,straight,orbitAgent,orbitExcludedNow,coreV2,linkAreas,routeLinks]\u006013::\u003CrouteLinks\u003Ei__Field": "Private, InitOnly|",
     "\u003Croutes\u003Ej__TPar anon[id,kind,status,fault,takeovers,suspends,writesRefused,writeViolations,resumes,resumesAt,resumesAtRefused,resumesToDestination,repaths,routes,planFailures,pathChanges,scopes]\u006017::\u003Croutes\u003Ei__Field": "Private, InitOnly|",
@@ -47164,7 +47322,7 @@
     "\u003CsainMoveSkips\u003Ej__TPar anon[checkedHooks,driversReady,sain,orbit,sainMoveSkips,sainLookSkips,orbitMoveSkips,resolveFailures,orbitRoutes,external]\u006010::\u003CsainMoveSkips\u003Ei__Field": "Private, InitOnly|",
     "\u003Csame\u003Ej__TPar anon[map,phase,fingerprint,before,same,verdict,changed,sinceRaidStart,reads,ms,error]\u006011::\u003Csame\u003Ei__Field": "Private, InitOnly|",
     "\u003CsameWay\u003Ej__TPar anon[map,published,byClass,failures,sameWay,trial,areas,crouch,gateMask,mode,visibleToBots]\u006011::\u003CsameWay\u003Ei__Field": "Private, InitOnly|",
-    "\u003CsameWayMatches\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CsameWayMatches\u003Ei__Field": "Private, InitOnly|",
+    "\u003CsameWayMatches\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CsameWayMatches\u003Ei__Field": "Private, InitOnly|",
     "\u003Csampled\u003Ej__TPar anon[sampled,radius]\u00602::\u003Csampled\u003Ei__Field": "Private, InitOnly|",
     "\u003CsampledCallers\u003Ej__TPar anon[observerInstalled,calculatePathCalls,filterOverloadCalls,perSecond,sampledCallers,sampleEvery,publishedLinks,gateMask,strippedQueries,scopedQueries,mode,pitFollowWays,pitFollowWaysRefused]\u006013::\u003CsampledCallers\u003Ei__Field": "Private, InitOnly|",
     "\u003CsampledStart\u003Ej__TPar anon[rawStart,rawTarget,startSampled,targetSampled,sampledStart,sampledTarget,startSampleOffset,targetSampleOffset,targetVerticalSampleOffset,calculateReturned,status,cornerCount,corners,pathLength,directDistance,detourRatio,terminalToSampledTarget,terminalToRawTarget,strictComplete]\u006019::\u003CsampledStart\u003Ei__Field": "Private, InitOnly|",
@@ -47284,7 +47442,7 @@
     "\u003CskippedDisabled\u003Ej__TPar anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly]\u006013::\u003CskippedDisabled\u003Ei__Field": "Private, InitOnly|",
     "\u003CskippedNoSettledPoints\u003Ej__TPar anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly]\u006013::\u003CskippedNoSettledPoints\u003Ei__Field": "Private, InitOnly|",
     "\u003CskippedUnknownKind\u003Ej__TPar anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly]\u006013::\u003CskippedUnknownKind\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cskips\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cskips\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cskips\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cskips\u003Ei__Field": "Private, InitOnly|",
     "\u003Cskips\u003Ej__TPar anon[name,installed,version,status,pauseHooks,skips,error,versionPinned,poseHold]\u00609::\u003Cskips\u003Ei__Field": "Private, InitOnly|",
     "\u003Cslides\u003Ej__TPar anon[lateral,maxLateral,slides,left,right,outwardRefused,headOn,overlapsIgnored,hit,exitSidePath,lane]\u006011::\u003Cslides\u003Ei__Field": "Private, InitOnly|",
     "\u003Cslides\u003Ej__TPar anon[slides,overlapsIgnored,headOn,outwardRefused,maxLateral,lanePoints,gatesPassed,entryGate]\u00608::\u003Cslides\u003Ei__Field": "Private, InitOnly|",
@@ -47315,6 +47473,7 @@
     "\u003Csource\u003Ej__TPar anon[vaultMaxHeight,vaultMaxLength,climbMaxHeight,climbMaxLength,source,detail,reads,aheadMs,aheadDone,scansAtRaidStart]\u006010::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspan\u003Ej__TPar anon[edgeId,kind,ok,refused,gait,takeoff,corrections,blocks,runTakeoff,standIn,demonstrated,span,body]\u006013::\u003Cspan\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspan\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003Cspan\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cspan\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003Cspan\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspan\u003Ej__TPar anon[gait,demonstratedSpeed,phase,refused,rawStart,rawEnd,span,forward,lateral,runUp,runUpShortened,speedAlong,rolling,runUpLane,outOfRange,standIn]\u006016::\u003Cspan\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspan\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff]\u006035::\u003Cspan\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspawn\u003Ej__TPar anon[legChainsStarted,legsChained,legChains,spawn]\u00604::\u003Cspawn\u003Ei__Field": "Private, InitOnly|",
@@ -47393,7 +47552,7 @@
     "\u003Cstaging\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006033::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstaging\u003Ej__TPar anon[from,to,kind,staging,reason,trail]\u00606::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstaging\u003Ej__TPar anon[phase,edgeId,from,step,kind,cls,template,score,entryOnNavMesh,exitOnNavMesh,staging,settle,planned,vault]\u006014::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
-    "\u003CstagingRefusals\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CstagingRefusals\u003Ei__Field": "Private, InitOnly|",
+    "\u003CstagingRefusals\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CstagingRefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003CstagingUnreachable\u003Ej__TPar anon[laneResumes,postureRegates,stagingUnreachable,plannedNear,runInApproaches,approachesFacingLink,approachSprintReleases]\u00607::\u003CstagingUnreachable\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstair\u003Ej__TPar anon[other,otherPriority,reason,side,stair,dy,latchIgnored,group,madeWay,distance,dir,pathLength,corners,threatMoving,selfMoving,stoppedMover,rejected,playerSpeed,moverDestSpeed,hold,separation,target]\u006022::\u003Cstair\u003Ei__Field": "Private, InitOnly|",
     "\u003CstaleReissues\u003Ej__TPar anon[decisions,results,late,staleReissues]\u00604::\u003CstaleReissues\u003Ei__Field": "Private, InitOnly|",
@@ -47407,6 +47566,7 @@
     "\u003CstandIn\u003Ej__TPar anon[gait,demonstratedSpeed,phase,refused,rawStart,rawEnd,span,forward,lateral,runUp,runUpShortened,speedAlong,rolling,runUpLane,outOfRange,standIn]\u006016::\u003CstandIn\u003Ei__Field": "Private, InitOnly|",
     "\u003CstandIn\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff]\u006035::\u003CstandIn\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstanding\u003Ej__TPar anon[room,leadIn,standing,turnSeconds,rolling,rollingMissed,speedAlong]\u00607::\u003Cstanding\u003Ei__Field": "Private, InitOnly|",
+    "\u003CstandingDropsPassed\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CstandingDropsPassed\u003Ei__Field": "Private, InitOnly|",
     "\u003CstandInHoldsSkipped\u003Ej__TPar anon[jumpStandInsFirst,jumpRunTakeoffs,jumpInPlaceStarts,jumpShortApproaches,dropAheadStarts,standInRoutesKept,standInHoldsSkipped]\u00607::\u003CstandInHoldsSkipped\u003Ei__Field": "Private, InitOnly|",
     "\u003CstandInRoutesKept\u003Ej__TPar anon[jumpStandInsFirst,jumpRunTakeoffs,jumpInPlaceStarts,jumpShortApproaches,dropAheadStarts,standInRoutesKept,standInHoldsSkipped]\u00607::\u003CstandInRoutesKept\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstart\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003Cstart\u003Ei__Field": "Private, InitOnly|",
@@ -47490,7 +47650,7 @@
     "\u003Cstopped\u003Ej__TPar anon[ok,role,source,error,profileId,point,stopped]\u00607::\u003Cstopped\u003Ei__Field": "Private, InitOnly|",
     "\u003CstoppedMover\u003Ej__TPar anon[other,otherPriority,reason,side,stair,dy,latchIgnored,group,madeWay,distance,dir,pathLength,corners,threatMoving,selfMoving,stoppedMover,rejected,playerSpeed,moverDestSpeed,hold,separation,target]\u006022::\u003CstoppedMover\u003Ei__Field": "Private, InitOnly|",
     "\u003CstoppedShort\u003Ej__TPar anon[assigned,chained,chainQueued,stoppedShort]\u00604::\u003CstoppedShort\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cstops\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cstops\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cstops\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cstops\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstops\u003Ej__TPar anon[issues,stops,moverStops]\u00603::\u003Cstops\u003Ei__Field": "Private, InitOnly|",
     "\u003CstopWriters\u003Ej__TPar anon[attemptId,edgeId,kind,attemptSuccess,outcome,latencySeconds,minSpeed,leaderDistanceStart,leaderDistanceEnd,leaderSpeedAvg,ownerAtEnd,zeroInputWriters,stopWriters]\u006013::\u003CstopWriters\u003Ei__Field": "Private, InitOnly|",
     "\u003CstopWriters\u003Ej__TPar anon[episodeId,durationSeconds,endReason,zeroInputWriters,stopWriters,ownerAtEnd]\u00606::\u003CstopWriters\u003Ei__Field": "Private, InitOnly|",
@@ -47500,6 +47660,7 @@
     "\u003Cstores\u003Ej__TPar anon[stores,jit]\u00602::\u003Cstores\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstraight\u003Ej__TPar anon[complete,length,straight]\u00603::\u003Cstraight\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstraight\u003Ej__TPar anon[elapsed,straight,baseline]\u00603::\u003Cstraight\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cstraight\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003Cstraight\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstraight\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,force,straight,orbitAgent,orbitExcludedNow,coreV2,linkAreas,routeLinks]\u006013::\u003Cstraight\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstraight\u003Ej__TPar anon[mode,ok,from,to,straight,coreV2,trailNewest,orbitAgent,orbitExcludedNow]\u00609::\u003Cstraight\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstraight\u003Ej__TPar anon[mode,outcome,seconds,straight,walked,stalls,longestStall,resends,endDistance,timeoutSeconds,pathStatus,linkAreas,edges,follow,jumps,unsticks,navLinkFails,culling]\u006018::\u003Cstraight\u003Ei__Field": "Private, InitOnly|",
@@ -47555,12 +47716,12 @@
     "\u003CtargetSampleOffset\u003Ej__TPar anon[rawStart,rawTarget,startSampled,targetSampled,sampledStart,sampledTarget,startSampleOffset,targetSampleOffset,targetVerticalSampleOffset,calculateReturned,status,cornerCount,corners,pathLength,directDistance,detourRatio,terminalToSampledTarget,terminalToRawTarget,strictComplete]\u006019::\u003CtargetSampleOffset\u003Ei__Field": "Private, InitOnly|",
     "\u003CtargetVerticalSampleOffset\u003Ej__TPar anon[rawStart,rawTarget,startSampled,targetSampled,sampledStart,sampledTarget,startSampleOffset,targetSampleOffset,targetVerticalSampleOffset,calculateReturned,status,cornerCount,corners,pathLength,directDistance,detourRatio,terminalToSampledTarget,terminalToRawTarget,strictComplete]\u006019::\u003CtargetVerticalSampleOffset\u003Ei__Field": "Private, InitOnly|",
     "\u003Cteammate\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::\u003Cteammate\u003Ei__Field": "Private, InitOnly|",
-    "\u003CteammateChaseHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CteammateChaseHolds\u003Ei__Field": "Private, InitOnly|",
+    "\u003CteammateChaseHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CteammateChaseHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CteammateChaseHolds\u003Ej__TPar anon[waitsBehindHolder,teammateChaseHolds]\u00602::\u003CteammateChaseHolds\u003Ei__Field": "Private, InitOnly|",
-    "\u003CteammateHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CteammateHolds\u003Ei__Field": "Private, InitOnly|",
+    "\u003CteammateHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CteammateHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CtelemetrySchema\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003CtelemetrySchema\u003Ei__Field": "Private, InitOnly|",
     "\u003Cteleported\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003Cteleported\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cteleported\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Cteleported\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cteleported\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Cteleported\u003Ei__Field": "Private, InitOnly|",
     "\u003CteleportedAfter\u003Ej__TPar anon[probes,planned,started,crossed,partial,failed,teleportedAfter,candidateNotes,refused]\u00609::\u003CteleportedAfter\u003Ei__Field": "Private, InitOnly|",
     "\u003CteleportGuard\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc173t,rc173s,rc173r,rc173q,rc173p,rc173o,rc173n,rc173m,orbitRouteTakeovers,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u006092::\u003CteleportGuard\u003Ei__Field": "Private, InitOnly|",
     "\u003Cteleports\u003Ej__TPar anon[hooked,teleports,own,bodyJumps,relinks,settleRelinks,pullBacks,restored,respotted,respotMisses,agentsEnded,spotProblems]\u006012::\u003Cteleports\u003Ei__Field": "Private, InitOnly|",
@@ -47576,7 +47737,7 @@
     "\u003Ctemplates\u003Ej__TPar anon[rescue,templates,navMesh]\u00603::\u003Ctemplates\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctemporary\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,chained,chainGap,temporary,chainLink,completion,vault,jump,posture,landing,handoff,ladder,body,navMesh,turned]\u006021::\u003Ctemporary\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctemporary\u003Ej__TPar anon[edgeId,kind,cls,temporary,distanceToStaging,staging,settle,body]\u00608::\u003Ctemporary\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ctemporary\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003Ctemporary\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ctemporary\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003Ctemporary\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctemporary\u003Ej__TPar anon[total,published,temporary]\u00603::\u003Ctemporary\u003Ei__Field": "Private, InitOnly|",
     "\u003CterminalToRawTarget\u003Ej__TPar anon[rawStart,rawTarget,startSampled,targetSampled,sampledStart,sampledTarget,startSampleOffset,targetSampleOffset,targetVerticalSampleOffset,calculateReturned,status,cornerCount,corners,pathLength,directDistance,detourRatio,terminalToSampledTarget,terminalToRawTarget,strictComplete]\u006019::\u003CterminalToRawTarget\u003Ei__Field": "Private, InitOnly|",
     "\u003CterminalToSampledTarget\u003Ej__TPar anon[rawStart,rawTarget,startSampled,targetSampled,sampledStart,sampledTarget,startSampleOffset,targetSampleOffset,targetVerticalSampleOffset,calculateReturned,status,cornerCount,corners,pathLength,directDistance,detourRatio,terminalToSampledTarget,terminalToRawTarget,strictComplete]\u006019::\u003CterminalToSampledTarget\u003Ei__Field": "Private, InitOnly|",
@@ -47713,8 +47874,8 @@
     "\u003Cversion\u003Ej__TPar anon[version,marker,detailedVersion,dllSha256,dllPath]\u00605::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[version,startedSubscribers,endedSubscribers,started,ended,subscriberFaults,lastFault,suppressionsOpen,suppressionsOpened,suppressionsClosed,refusals]\u006011::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003CversionPinned\u003Ej__TPar anon[name,installed,version,status,pauseHooks,skips,error,versionPinned,poseHold]\u00609::\u003CversionPinned\u003Ei__Field": "Private, InitOnly|",
-    "\u003CviaStepChecks\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CviaStepChecks\u003Ei__Field": "Private, InitOnly|",
-    "\u003CviaStepShorter\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006027::\u003CviaStepShorter\u003Ei__Field": "Private, InitOnly|",
+    "\u003CviaStepChecks\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CviaStepChecks\u003Ei__Field": "Private, InitOnly|",
+    "\u003CviaStepShorter\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006031::\u003CviaStepShorter\u003Ei__Field": "Private, InitOnly|",
     "\u003Cviolations\u003Ej__TPar anon[id,refused,violations]\u00603::\u003Cviolations\u003Ei__Field": "Private, InitOnly|",
     "\u003Cviolations\u003Ej__TPar anon[installed,patches,refused,violations,disabled]\u00605::\u003Cviolations\u003Ei__Field": "Private, InitOnly|",
     "\u003Cvisible\u003Ej__TPar anon[installed,ai,cull,visible,lastAgo]\u00605::\u003Cvisible\u003Ei__Field": "Private, InitOnly|",
@@ -48788,6 +48949,7 @@
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Crowd.PortalAdmission/Holder\u003E\u003E BotTraversal.CoreV2.Crowd.PortalAdmission::Lines": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,System.Int32\u003E BotTraversal.CoreV2.Agent.MotionDriver::SprintOffFrame": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,System.Int32\u003E BotTraversal.CoreV2.Crowd.PortalAdmission::Transfers": "Private, Static, InitOnly|",
+    "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,System.Int32\u003E BotTraversal.CoreV2.Follow.TrailHost::PlainJoinOf": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,System.Int32\u003E BotTraversal.CoreV2.Follow.TrailHost/Follower::Failures": "Assembly, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,System.Single\u003E BotTraversal.CoreV2.Crowd.PortalAdmission::FreedAt": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int32,System.Single\u003E BotTraversal.CoreV2.Crowd.PortalAdmission::HeldAt": "Private, Static, InitOnly|",
@@ -48894,6 +49056,7 @@
     "System.Collections.Generic.HashSet\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Follow.LeaderCapture::LegacyJudged": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Follow.LeaderCapture::LegacyMatched": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Follow.LeaderCapture::OwnJudged": "Private, Static, InitOnly|",
+    "System.Collections.Generic.HashSet\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Follow.TrailHost::FutileKeptLogged": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Follow.TrailHost::SameWayLogged": "Private, Static, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Follow.TrailHost/Follower::ChasedEpisodes": "Assembly, InitOnly|",
     "System.Collections.Generic.HashSet\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.Follow.TrailHost/Follower::CrossedEpisodes": "Assembly, InitOnly|",
@@ -49722,9 +49885,12 @@
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::Crosses": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::CrossesPublished": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::CrossesTemporary": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::CrouchDrops": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::CrouchLanes": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::Decisions": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::Failed": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::Follows": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::FutileKept": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::Futiles": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::HeldCrossings": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::HeldRefusals": "Assembly, Static|",
@@ -49741,6 +49907,7 @@
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::Skips": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::snapshotFrame": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::StagingRefusals": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::StandingDropsPassed": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::StandIns": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::Stops": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailHost::TeammateChaseHolds": "Assembly, Static|",
@@ -49764,6 +49931,9 @@
     "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::LaneBackMaxPoints": "Assembly, Static, Literal, HasDefault|24",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::MaxFailuresPerEpisode": "Assembly, Static, Literal, HasDefault|2",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::OnMeshGapMaxPairs": "Assembly, Static, Literal, HasDefault|48",
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::PlainJoinNo": "Assembly, Static, Literal, HasDefault|0",
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::PlainJoinUnknown": "Assembly, Static, Literal, HasDefault|-1",
+    "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::PlainJoinYes": "Assembly, Static, Literal, HasDefault|1",
     "System.Int32 BotTraversal.CoreV2.Follow.TrailPolicy::StandInMaxPoints": "Assembly, Static, Literal, HasDefault|40",
     "System.Int32 BotTraversal.CoreV2.Host.AgentScheduler::frame": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.AgentScheduler::scans": "Private, Static|",
@@ -51445,6 +51615,7 @@
     "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::RoundTripMetres": "Assembly, Static, Literal, HasDefault|1",
     "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::RoundTripMinSpan": "Assembly, Static, Literal, HasDefault|0.1",
     "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::RoundTripVertical": "Assembly, Static, Literal, HasDefault|0.6",
+    "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::RunInMaxMetres": "Assembly, Static, Literal, HasDefault|5",
     "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::SkipExtraMetres": "Assembly, Static, Literal, HasDefault|2",
     "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::SkipRatio": "Assembly, Static, Literal, HasDefault|1.2",
     "System.Single BotTraversal.CoreV2.Follow.TrailPolicy::StopNearLeaderMetres": "Assembly, Static, Literal, HasDefault|5",
@@ -51911,9 +52082,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldReadinessPolicy::Ok": "Assembly, Static, Literal, HasDefault|ok",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC192.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC193.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC192-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC193-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",

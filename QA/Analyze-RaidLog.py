@@ -307,6 +307,7 @@ def analyze(parts, source):
     rc190_section(events, w, out)  # RC190: chain steps that start behind the step before (a follower sent back)
     rc191_section(events, w, out)  # RC191: the legacy core no longer runs (no legacy event, the moved guards and black box)
     rc192_section(events, w, out)  # RC192: known crossings with a hop (the time in the air left out of the window)
+    rc193_section(events, w, out)  # RC193: short steps the NavMesh does not join, crouched Drops and lanes, low-step rescues
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2892,6 +2893,62 @@ def rc188_group(r):
 LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
                              r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc193_section(events, w, out):
+    """RC193 (raid 20261125-150550): (a) a Drop and a lane back hold the player's crouch (the follower's run-in under a low
+    ceiling stood up and fell short); (b) a short step the plain NavMesh does not join is followed, not retired "inPlace" /
+    "noRise" (v2.trail.futileKept; the followers stayed in a small pit); (c) a Climb lower than every Climb template is
+    compared as the lowest one (the rescue refused a feasible 0.36 m step "scoreLow"). Only for a build of RC193 or later."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    if not m or int(m.group(1)) < 193:
+        return
+    kept = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.futileKept']
+    futile = collections.Counter((e.get('payload') or {}).get('reason') for e in events if e.get('eventType') == 'v2.trail.futile')
+    edges = {}
+    for e in events:
+        if e.get('eventType') == 'v2.trail.edge':
+            p = e.get('payload') or {}
+            edges[p.get('edgeId')] = p
+    crouch_drops = [p for p in edges.values() if p.get('crouch') and p.get('cls') == 'Drop']
+    holds = collections.Counter()
+    for e in events:
+        if e.get('eventType') == 'v2.agent.pose' and (e.get('payload') or {}).get('phase') == 'hold':
+            holds[(e.get('payload') or {}).get('kind')] += 1
+    drops = collections.Counter()
+    for e in events:
+        if e.get('eventType') == 'v2.agent.result' and (e.get('payload') or {}).get('cls') == 'Drop':
+            p = e.get('payload') or {}
+            drops[('crouched ' if p.get('posture') else '') + str(p.get('outcome'))] += 1
+    low = []
+    for e in events:
+        if e.get('eventType') == 'v2.rescue' and (e.get('payload') or {}).get('phase') == 'plan':
+            p = e.get('payload') or {}
+            h = (p.get('measure') or {}).get('height')
+            if p.get('strategy') == 'Climb' and isinstance(h, (int, float)) and h < 0.7:
+                low.append(p)
+    summ = {}
+    for e in events:
+        if e.get('eventType') == 'v2.trail.summary':
+            summ = e.get('payload') or summ
+    w('')
+    w('## RC193 Crouched Drops and lanes, short steps out, low steps rescued')
+    w('- Short steps kept (the plain NavMesh does not join their ends): %d; still retired: %s' % (
+        len(kept), ', '.join('%s %d' % kv for kv in futile.most_common()) or 'none'))
+    for p in kept[:6]:
+        w('  - #%s %s %.2f m along, %+.2f m up (plain %s, straight %s)' % (p.get('episode'), p.get('kind'), p.get('span') or 0, p.get('rise') or 0, p.get('plain'), p.get('straight')))
+    w('- Temporary Drops built crouched: %d; posture holds by kind: %s' % (len(crouch_drops), ', '.join('%s %d' % kv for kv in holds.most_common()) or 'none'))
+    w('- Drop results: %s' % (', '.join('%s %d' % kv for kv in drops.most_common()) or 'none'))
+    w('- Climb rescues of steps under 0.7 m: %d planned ok, %d refused (%s)' % (
+        sum(1 for p in low if p.get('ok')), sum(1 for p in low if not p.get('ok')),
+        ', '.join('%s %d' % kv for kv in collections.Counter(p.get('refused') for p in low if not p.get('ok')).most_common()) or '-'))
+    if summ:
+        w('- v2.trail.summary: futileKept %s, crouchDrops %s, crouchLanes %s, standingDropsPassed %s' % (
+            summ.get('futileKept'), summ.get('crouchDrops'), summ.get('crouchLanes'), summ.get('standingDropsPassed')))
+    out['rc193'] = {'futileKept': len(kept), 'futile': dict(futile), 'crouchDrops': len(crouch_drops), 'holds': dict(holds),
+                    'dropResults': dict(drops), 'lowClimbRescues': len(low), 'lowClimbRescuesOk': sum(1 for p in low if p.get('ok'))}
+    w('')
 
 
 def rc192_section(events, w, out):

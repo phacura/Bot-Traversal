@@ -1252,7 +1252,7 @@ namespace BotTraversal.CoreV2.Agent
                             if (handoffGaitAt != attemptStartedAt) { handoffGaitAt = attemptStartedAt; AgentHost.RunInBrakes++; }
                         }
                     }
-                    if (edgeClass == EdgeClass.Walk) maxWalk = PostureSpeedCap(maxWalk);   // RC171h: crouched, at most 0.8
+                    if (PosturePolicy.Holdable(edgeClass)) maxWalk = PostureSpeedCap(maxWalk);   // RC171h: crouched, at most 0.8 (RC193a: a Drop too)
                     bool preciseFacing = false;
                     if (edgeClass == EdgeClass.VaultClimb)
                     {

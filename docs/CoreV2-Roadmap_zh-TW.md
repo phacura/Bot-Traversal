@@ -953,6 +953,21 @@
 | 驗證 | QA 第 103 節與 RC192 migration 的 pin（RC162、RC165、RC168、RC169）。 |
 | 進度 | 舊核心移除完成（LegacyRetirement 3.31）。下一步：排隊效率（等待 p90 約 3.1 秒，RC191 的品質門檻）。 |
 
+## RC193：蹲著過去再跳下的地方隊友也蹲；小坑爬得出來
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-25）附上 raid 20261125-150550 的 log 與資料檔（bigmap，29.6 分鐘，RC192，大量一般遊玩的示範）：小門 WT 正常；一次 Climb 之後接 Crouch，隊友卡在那邊不執行；一次非常小的 DropDown，離開後隊友不跟出來，要回去重新示範 Vault（Climb）才出來。要求完整分析後修好，並繼續做 RC193。 |
+| 分析一（Climb 接 Crouch） | 1818 s 玩家 Climb 上去（ep29），1819.4～1822.0 s 一路蹲著（pose 0）走過低矮的地方，在蹲姿下分兩段跳下（ep30、ep31 DropDown，足跡全是 pose 0）。隊友過了 Climb，接著 Drop 1000030：它的助跑段從 NavMesh 上的 staging 經過低矮處走到跳下點，但 Drop 從來不蹲（`PosturePolicy.Required` 只給 Walk 蹲），站著撞到天花板，在 1.04 / 3.66 m 被判 fellShort，救援量到「太高」，傳送回 staging；其他隊友排在後面 queueStalled；最後看門狗在 1860、1868 s 把隊友傳送走。 |
+| 分析二（小 DropDown） | 2098 s 玩家跳下 0.36 m 進一個小坑（ep35，smallDrop），隊友跟著跳下。2101 s 玩家走上 0.34 m 回去（ep36，shortWalk），2128 s 又用原生 Climb 上去（ep38）。兩個都被 `TrailPolicy.Futile` 當成 "inPlace"（水平 0.3～0.4 m、高度 0.34 m）丟掉，可是一般 NavMesh 從坑裡出不去（PathPartial），隊友就在坑裡追。試用 link 800025（WalkThrough）Bot 走不上 0.34 m 的台階（noProgress 兩次）；救援量到 0.36 m、可行度 1.0、估計 0.99，但最矮的 Climb 模板 0.69 m，相似度 0.455，分數 0.45 < 0.6，被拒（scoreLow）；最後傳送回坑裡的 staging。隊友是等 ep38 的試用 Climb 800026 出現在路線上才出來。 |
+| 修正 RC193a | Drop 也照邊的蹲姿保持（`PosturePolicy.Required(walk, drop, …)`、`Holdable`；F12 強制蹲仍只給 Walk；Vault／Climb／Jump 不蹲）；速度上限同 Walk。暫時 Drop 邊的姿勢 `TrailPolicy.DemoPose`：Drop 取示範足跡加上「走進來的那段 NavMesh 外足跡」（`RunInStartSeq`，最多 5 m，含最後一個 NavMesh 上的點）中最低的 pose。已發佈但站姿的 Drop 在示範是蹲姿時改用蹲姿的暫時邊。沿足跡退回的 lane（`TrailEdges.Lane`）帶那段足跡最低的 pose。蹲姿 Drop 仍在 Drop 的 area 與冷卻欄。 |
+| 修正 RC193b | `TrailPolicy.Futile(…, plainJoins)`：只有一般 NavMesh 接得起示範兩端時，"inPlace"／"noRise" 才丟掉；接不起（路徑不完整或比直線長 3 倍 + 5 m，`OnMeshGap`）就照跟；兩端不在 NavMesh 上（不知道）照舊丟掉。`PlainJoins` 每個示範量一次（`TrailHost.PlainJoin`）；留下的記 `v2.trail.futileKept`。"roundTrip" 不變。 |
+| 修正 RC193c | `Generalizer.LiftToLibrary`：比所有 Climb 模板都矮的台階，當成最矮的那個模板一樣高來比（落在頂上的落點一起抬高）。遊戲會爬比走路台階（0.35 m）高的東西，比已證明的 Climb 矮不會比較難。模板高度範圍內的、Vault、沒有模板的都不變。救援（`Plan`）與自動發現（`PreferStrong`）都用。 |
+| 分析器 | RC193 一節：留下的短步驟、還丟掉的原因、蹲姿的暫時 Drop、各種姿勢保持、Drop 結果、0.7 m 以下的 Climb 救援。 |
+| 驗證 | QA 第 104 節；RC193 migration 的 pin（RC169 的 RC171h、RC173p 速度上限那一行）。 |
+| 沒有處理 | 2037～2046 s Knight 在玩家走過的 NavMesh 上 plainPartial 追趕、沒有示範可跟，看門狗傳送（RC176a 那類 NavMesh 斷開）；ep32／ep33 的暫時邊等了 17～20 秒才過（排隊效率）。已發佈的 Drop link 不帶蹲姿（匯入時只有 WalkThrough 讀 RequiredPose）。 |
+| 進度 | 下一步：排隊效率（等待 p90 約 3.1 秒）。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

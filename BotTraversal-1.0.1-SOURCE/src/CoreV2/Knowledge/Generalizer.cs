@@ -502,6 +502,29 @@ namespace BotTraversal.CoreV2.Knowledge
             return s;
         }
 
+        /// <summary>
+        /// RC193c (raid 20261125-150550, 2108 - 2110 s: a 0.36 m step out of a small pit, top and landing on the NavMesh,
+        /// headroom 2.5 m - the bots' Walk could not take it; the rescue's Climb was feasible with an estimate of 0.99 but
+        /// refused "scoreLow" (0.45), the lowest Climb template being 0.69 m high; the player's own native Climb of the same
+        /// step later took every follower out): a Climb lower than every Climb template is no harder than the lowest one - the
+        /// game climbs anything above a walking step (StrategyFor: WalkMaxHeight) up to its own limit. Such a step is compared
+        /// as tall as the lowest template (a landing on its top raised by the same amount). Within the library's heights,
+        /// and for any other action, nothing changes.
+        /// </summary>
+        internal static ObstacleSignature LiftToLibrary(in ObstacleSignature sig, string strategy, IList<TemplateGroup> library)
+        {
+            if (strategy != "Climb" || library == null || !Finite(sig.Height)) return sig;
+            float lowest = float.PositiveInfinity;
+            foreach (TemplateGroup g in library)
+                if (g != null && g.Strategy == strategy && Finite(g.Signature.Height) && g.Signature.Height < lowest) lowest = g.Signature.Height;
+            if (!Finite(lowest) || !(sig.Height < lowest)) return sig;
+            ObstacleSignature lifted = sig;
+            float rise = lowest - sig.Height;
+            lifted.Height = lowest;
+            if (Finite(lifted.LandingDy)) lifted.LandingDy += rise;
+            return lifted;
+        }
+
         internal static RescuePlan Plan(in ObstacleMeasure m, IList<TemplateGroup> library, IDictionary<string, LegacyPrior> priors)
         {
             var plan = new RescuePlan();
@@ -512,7 +535,7 @@ namespace BotTraversal.CoreV2.Knowledge
             plan.Feasibility = Feasibility(in m, strategy, out string why);
             LegacyPrior prior = default(LegacyPrior);
             if (priors != null) priors.TryGetValue(strategy, out prior);
-            ObstacleSignature sig = SignatureFor(in m, strategy);
+            ObstacleSignature sig = LiftToLibrary(SignatureFor(in m, strategy), strategy, library);   // RC193c
             float bestScore = -1f;
             if (library != null)
                 foreach (TemplateGroup g in library)
@@ -551,7 +574,7 @@ namespace BotTraversal.CoreV2.Knowledge
             if (plan.Similarity >= minSimilarity && plan.Estimate >= minEstimate) return false;
             LegacyPrior prior = default(LegacyPrior);
             if (priors != null) priors.TryGetValue(plan.Strategy, out prior);
-            ObstacleSignature sig = SignatureFor(in m, plan.Strategy);
+            ObstacleSignature sig = LiftToLibrary(SignatureFor(in m, plan.Strategy), plan.Strategy, library);   // RC193c
             TemplateGroup best = null;
             float bestScore = -1f, bestSimilarity = 0f, bestEstimate = 0f;
             foreach (TemplateGroup g in library)

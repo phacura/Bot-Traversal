@@ -71,6 +71,9 @@ namespace BotTraversal.CoreV2.Follow
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
         internal static int LanePointsDropped;   // RC172c3
         internal static int Futiles, RouteCredits;   // RC172a3
+        internal static int FutileKept, CrouchDrops, CrouchLanes, StandingDropsPassed;   // RC193b / RC193a
+        private static readonly Dictionary<int, int> PlainJoinOf = new Dictionary<int, int>();   // RC193b: episode -> TrailPolicy.PlainJoin*
+        private static readonly HashSet<int> FutileKeptLogged = new HashSet<int>();   // RC193b
         internal static int Teleported, TeammateHolds, SameWayMatches;   // RC173h
         internal static int TeammateChaseHolds;   // RC173y rule 2: skips refused because a teammate chased that demonstration over the links
         internal static int ChainLandings;   // RC173e: crossings that landed where a later step of the chain ended
@@ -94,6 +97,7 @@ namespace BotTraversal.CoreV2.Follow
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             LanePointsDropped = 0;   // RC172c3
             Futiles = RouteCredits = 0;
+            FutileKept = CrouchDrops = CrouchLanes = StandingDropsPassed = 0; PlainJoinOf.Clear(); FutileKeptLogged.Clear();   // RC193
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
             TeammateChaseHolds = 0;   // RC173y
@@ -517,6 +521,23 @@ namespace BotTraversal.CoreV2.Follow
             string why = TrailPolicy.Futile(Episodes, index);
             if (why == null) return false;
             TrailEpisode e = Episodes[index];
+            if (TrailPolicy.SpanRule(why))
+            {
+                // RC193b: a short step the plain NavMesh does not join is the only way on - it is followed, not retired
+                int join = PlainJoin(e, out float plainLength, out float straight);
+                why = TrailPolicy.Futile(Episodes, index, join);
+                if (why == null)
+                {
+                    FutileKept++;
+                    if (FutileKeptLogged.Add(e.EpisodeId))
+                        V2Log.Event("v2.trail.futileKept", bot, new
+                        {
+                            episode = e.EpisodeId, legacyEdge = e.EdgeId, kind = e.Kind, span = Round((e.RawEnd - e.RawStart).PlanarLength),
+                            rise = Math.Round(e.RawEnd.Y - e.RawStart.Y, 2), plain = Round(plainLength), straight = Round(straight)
+                        });
+                    return false;
+                }
+            }
             int from = f.Cursor;
             f.Cursor = Math.Max(f.Cursor, e.EndSeq);
             Futiles++;
@@ -586,7 +607,8 @@ namespace BotTraversal.CoreV2.Follow
                 if (TrailPolicy.LaneBack(Points, V(body), f.Cursor, next != null ? next.StartSeq : 0, Scratch, out int endSeq, out laneDropped))   // RC172c3: points passed dropped
                 {
                     step = "laneBack";
-                    edge = TrailEdges.Lane(TrailEdges.LaneIdBase + ++laneIds, Scratch);
+                    edge = TrailEdges.Lane(TrailEdges.LaneIdBase + ++laneIds, Scratch, TrailPolicy.LowestPose(Points, f.Cursor + 1, endSeq));   // RC193a: crouched where the player was
+                    if (edge != null && edge.Crouch) CrouchLanes++;
                     if (edge != null && EdgeValidator.PrepareTrail(edge, body, out _, out _) == null)
                     {
                         if (laneDropped > 0) LanePointsDropped += laneDropped;   // RC172c3
@@ -630,6 +652,8 @@ namespace BotTraversal.CoreV2.Follow
             EdgeClass cls = PublishPolicy.ClassOf(kind);
             // RC172a3: a crouch passage is usable under the crouch cooldown slot as well (LinkRules.Selectable, as for routes)
             bool crouch = kind == EdgeKind.WalkThrough && PosturePolicy.Crouched(TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq));
+            float demoPose = TrailPolicy.DemoPose(Points, ep);   // RC193a
+            bool crouchDrop = cls == EdgeClass.Drop && PosturePolicy.Crouched(demoPose);   // RC193a: a published Drop is crossed standing
             if (!LinkRules.Selectable(AgentHost.UsableClassMaskOf(bot), cls, crouch)) { refused = "classCooling"; return null; }
             V3 entry = TrailEdges.End(ep.HasSettledStart, ep.Entry, ep.RawStart), exit = TrailEdges.End(ep.HasSettledEnd, ep.Exit, ep.RawEnd);
             PrivateLinkPublisher.All(Published);
@@ -637,6 +661,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 if (!TrailEdges.SameCrossing(p.Class, p.Entry, p.Exit, cls, entry, exit)) continue;
                 if (p.Crouch && AgentHost.CrouchOffAreas != 0) continue;
+                if (crouchDrop && p.Class == EdgeClass.Drop && !p.Crouch) { StandingDropsPassed++; continue; }   // RC193a: the crouched temporary edge instead
                 source = "published";
                 return p;   // its own staging / settle; a chain step starts it from the body (the agent's side)
             }
@@ -648,6 +673,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 if (!TrailEdges.StandIn(p.Class, p.Entry, p.Exit, p.Legs != null, cls, entry, exit) || p.NativeSuccesses <= 0) continue;   // RC188: no leg chain, not behind
                 if (p.Crouch && AgentHost.CrouchOffAreas != 0) continue;
+                if (crouchDrop && p.Class == EdgeClass.Drop && !p.Crouch) continue;   // RC193a
                 if (!LinkRules.Selectable(AgentHost.UsableClassMaskOf(bot), p.Class, p.Crouch)) continue;
                 float gap = (p.Entry - entry).PlanarLength;
                 if (way == null || TrailEdges.BetterSameWay(p.NativeSuccesses, gap, way.NativeSuccesses, wayGap)) { way = p; wayGap = gap; }
@@ -670,8 +696,9 @@ namespace BotTraversal.CoreV2.Follow
                 Scratch.Clear();
                 foreach (TrailPoint p in Points) if (p.Seq >= ep.StartSeq && p.Seq <= ep.EndSeq) Scratch.Add(p.Pos);
                 object record = LeaderCapture.Record(ep);
-                e = TrailEdges.FromEpisode(ep, record, new List<V3>(Scratch), TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq), out refused);
+                e = TrailEdges.FromEpisode(ep, record, new List<V3>(Scratch), demoPose, out refused);   // RC193a: a Drop's run-in pose too
                 if (e == null) { Refuse(bot, ep, refused, record != null); return null; }
+                if (e.Crouch && e.Class == EdgeClass.Drop) CrouchDrops++;   // RC193a
                 Temporary[ep.EpisodeId] = e;
                 Sources[e.Id] = CandidateBook.LinkOf(record as Dictionary<string, object>, e.Entry, e.Exit, new List<V3>(Scratch), e.Crouch ? e.RequiredPose : e.Pose);   // RC172c
                 TemporaryBuilt++;
@@ -903,6 +930,29 @@ namespace BotTraversal.CoreV2.Follow
             try { return area >= 0 ? NavMesh.GetAreaCost(area) : float.NaN; } catch { return float.NaN; }
         }
 
+        /// <summary>RC193b: does the plain NavMesh join this demonstration's two ends (TrailPolicy.PlainJoins)? Once per episode.</summary>
+        private static int PlainJoin(TrailEpisode e, out float plainLength, out float straight)
+        {
+            plainLength = float.NaN; straight = float.NaN;
+            Vector3 a = PrivateLinkPublisher.U(TrailEdges.End(e.HasSettledStart, e.Entry, e.RawStart));
+            Vector3 b = PrivateLinkPublisher.U(TrailEdges.End(e.HasSettledEnd, e.Exit, e.RawEnd));
+            straight = Vector3.Distance(a, b);
+            if (PlainJoinOf.TryGetValue(e.EpisodeId, out int cached)) return cached;
+            bool ends = false, complete = false;
+            float length = float.PositiveInfinity;
+            try
+            {
+                ends = NavMesh.SamplePosition(a, out NavMeshHit ha, 1.5f, PlainAreas) && TrailPolicy.Reaches(Planar(ha.position, a), ha.position.y - a.y) &&
+                       NavMesh.SamplePosition(b, out NavMeshHit hb, 1.5f, PlainAreas) && TrailPolicy.Reaches(Planar(hb.position, b), hb.position.y - b.y);
+                if (ends) Plain(a, b, out complete, out length);
+            }
+            catch { ends = false; }
+            plainLength = complete ? length : float.NaN;
+            int join = TrailPolicy.PlainJoins(ends, complete, length, straight);
+            PlainJoinOf[e.EpisodeId] = join;
+            return join;
+        }
+
         private static void Plain(Vector3 from, Vector3 to, out bool complete, out float length)
         {
             complete = false; length = float.PositiveInfinity;
@@ -985,6 +1035,7 @@ namespace BotTraversal.CoreV2.Follow
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, lanePointsDropped = LanePointsDropped, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3
+                futileKept = FutileKept, crouchDrops = CrouchDrops, crouchLanes = CrouchLanes, standingDropsPassed = StandingDropsPassed,   // RC193
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 teammateChaseHolds = TeammateChaseHolds,   // RC173y rule 2
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f

@@ -50,7 +50,7 @@ namespace BotTraversal.CoreV2.Agent
             if (MotionDriver.CrouchHidden) return;   // a pose writer went past the guard this raid: no crouching at all
             postureEdgeCrouch = edge != null && edge.Crouch;
             bool forced = TestBotRoster.IsTest(Bot) && ForcedCrouchOn();
-            postureRequired = PosturePolicy.Required(edgeClass == EdgeClass.Walk, postureEdgeCrouch, edge != null ? edge.RequiredPose : 1f, forced);
+            postureRequired = PosturePolicy.Required(edgeClass == EdgeClass.Walk, edgeClass == EdgeClass.Drop, postureEdgeCrouch, edge != null ? edge.RequiredPose : 1f, forced);   // RC193a: a Drop too
             postureForced = forced && !postureEdgeCrouch && PostureHolds;
         }
 

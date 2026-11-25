@@ -1,5 +1,6 @@
 #nullable disable
 using System;
+using BotTraversal.CoreV2.Knowledge;
 
 namespace BotTraversal.CoreV2.Agent
 {
@@ -53,7 +54,16 @@ namespace BotTraversal.CoreV2.Agent
         /// hold) for anything else. Only the Walk class has a posture (Drop / Vault / Climb / Jump never crouch).
         /// </summary>
         internal static float Required(bool walkClass, bool edgeCrouch, float edgePose, bool forcedCrouch)
+            => Required(walkClass, false, edgeCrouch, edgePose, forcedCrouch);
+
+        /// <summary>
+        /// RC193a: a Drop holds its edge's crouch pose too (the player crouched to its ledge under a low ceiling and dropped
+        /// from there, raid 20261125-150550): the body walks to the ledge and off it crouched, as the player did. The F12
+        /// forced-crouch test mode stays a Walk mode; Vault / Climb / Jump never crouch.
+        /// </summary>
+        internal static float Required(bool walkClass, bool dropClass, bool edgeCrouch, float edgePose, bool forcedCrouch)
         {
+            if (dropClass && !walkClass) return edgeCrouch && Crouched(edgePose) ? Normalize(edgePose) : Standing;
             if (!walkClass) return Standing;
             if (edgeCrouch && Crouched(edgePose)) return Normalize(edgePose);
             if (forcedCrouch) return ForcedPose;
@@ -61,6 +71,9 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         internal static bool Holds(float required) => Crouched(required);
+
+        /// <summary>RC193a: the classes a crossing may hold a crouch pose for (Walk, and Drop since RC193a).</summary>
+        internal static bool Holdable(EdgeClass c) => c == EdgeClass.Walk || c == EdgeClass.Drop;
 
         /// <summary>The body is down: PoseLevel at most the request + 0.05.</summary>
         internal static bool Reached(float level, float required) => Finite(level) && level <= Normalize(required) + Tolerance;
