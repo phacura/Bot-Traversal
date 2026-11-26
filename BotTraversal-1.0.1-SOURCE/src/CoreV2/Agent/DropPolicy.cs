@@ -64,6 +64,8 @@ namespace BotTraversal.CoreV2.Agent
             public bool Descended;
             /// <summary>RC173e: completed on the floor below the settle point.</summary>
             public bool LandedBelow;
+            /// <summary>RC199: completed where the landed body stopped on the far side (StalledLanding).</summary>
+            public bool StalledLanding;
         }
 
         internal static State Begin(float along, float bodyY, float now)
@@ -134,6 +136,12 @@ namespace BotTraversal.CoreV2.Agent
                     if (s.LandingStableSince < 0f) s.LandingStableSince = i.Now;
                     if (i.Now - s.LandingStableSince >= LandingStableSeconds) { r.Status = ExecutorStatus.Completed; r.LandedBelow = true; }
                     return r;
+                }
+                // RC199: landed on the far side and stopped there (no progress for the no-progress time) inside the landing window:
+                // the landing is done where the body stands, steady or not
+                if (StalledLanding(i.Along, i.Length, i.Now - s.LastAdvanceAt, i.BlockedByBody, i.BodyY, i.SettleY, i.Lateral))
+                {
+                    r.Status = ExecutorStatus.Completed; r.StalledLanding = true; return r;
                 }
                 // RC173j: the measured vertical speed, with the slope allowance of a grounded body walking on (VerticalSpeedPolicy)
                 bool slow = VerticalSpeedPolicy.Steady(i.VerticalSpeed, i.PlanarSpeed, LandingMaxVerticalSpeed);
@@ -206,6 +214,39 @@ namespace BotTraversal.CoreV2.Agent
         internal static bool InsideDrop(float along, float length, float dyFromStaging)
             => !float.IsNaN(along) && !float.IsNaN(length) && !float.IsNaN(dyFromStaging) && length > 1e-3f &&
                along >= InsideMinAlong && along <= length && dyFromStaging <= -InsideMinDescent;
+
+        // ---------------- RC199: inside the drop means on its own line; a landing that stopped on the far side ----------------
+        // Raid 20261126-220839 (Interchange), temporary DropDown #1000001 (staging on a crate edge, run-in over a crate top, settle
+        // 5.19 m on): Chris waited on the floor beside the crate, 2.41 m from the staging point and 2.4 m to the side of the
+        // staging -> settle line, 0.46 m below the staging point. The along / height test alone called that "inside the drop":
+        // admitted, it started there (startedInside), was "landed" at once (already below the lip), made no progress toward a
+        // settle point on the far side of the crate (fellShort), and was teleported. A body inside the drop is on its line.
+        internal const float InsideMaxLaneMetres = 0.6f;
+
+        /// <summary>
+        /// RC199: InsideDrop, and the body within 0.6 m (planar) of the drop's own path (staging, its run-in, settle) - not
+        /// beside it on the floor below.
+        /// </summary>
+        internal static bool InsideDrop(float along, float length, float dyFromStaging, float laneDistance)
+            => InsideDrop(along, length, dyFromStaging) && !float.IsNaN(laneDistance) && laneDistance <= InsideMaxLaneMetres;
+
+        // The same drop: Knight, Leon and Ghost walked off the crate top, fell 0.45 m and stopped 0.55 m short of the settle point
+        // (along 4.56 - 4.64 of 5.19, at the settle height): something stood in the last half metre. The landing never read as
+        // steady for 0.3 s while the body pressed on, so each ran the full 5 s to executeTimeout and the arbiter finished it
+        // there (partialSettled) - three "failures" where the body had landed where the player went.
+
+        /// <summary>
+        /// RC199: a landed body on the far side of the drop (along >= 58 %) that has made no progress for the no-progress time
+        /// (1.2 s, 3 s behind a body), at most 1.5 m below / 1 m above the settle point and inside the landing corridor, has
+        /// landed: the crossing completes where it stands.
+        /// </summary>
+        internal static bool StalledLanding(float along, float length, float sinceAdvance, bool blockedByBody, float bodyY, float settleY, float lateral)
+        {
+            if (float.IsNaN(along) || float.IsNaN(length) || float.IsNaN(sinceAdvance) || float.IsNaN(bodyY) || float.IsNaN(settleY) || float.IsNaN(lateral)) return false;
+            if (length <= 1e-3f || along < FarSideRatio * length) return false;
+            if (!(sinceAdvance > NoProgress(blockedByBody))) return false;
+            return bodyY >= settleY - BelowSettleMetres && bodyY <= settleY + AboveSettleMetres && Math.Abs(lateral) <= LandingLateral(length);
+        }
 
         // ---------------- RC173l: no run past the landing, a lower landing on the way on ----------------
         // Raid 20261120-104816, DropDown #1000017 (a 0.62 m step, 1.51 m long): Chris came in sprinting at 5.45 m/s (the Approach

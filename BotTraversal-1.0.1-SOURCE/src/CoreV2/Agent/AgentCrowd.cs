@@ -609,6 +609,7 @@ namespace BotTraversal.CoreV2.Agent
             approachFacedLink = false;   // RC172c2
             approachSprintReleases = 0;   // RC172c4
             startedInside = false;   // RC173j
+            insideOffLineNoted = false;   // RC199
             arriveMetres = arrive;
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
             PlanRoute(p, via ?? staging);                                       // RC169g
@@ -741,12 +742,26 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC173j: this approach found the body already inside the Drop (reported on v2.agent.crossing).</summary>
         private bool startedInside;
 
-        /// <summary>RC173j: DropPolicy.InsideDrop on the staging -> settle line.</summary>
+        /// <summary>
+        /// RC173j: DropPolicy.InsideDrop on the staging -> settle line. RC199: and on the drop's own path (staging, the run-in,
+        /// settle) - a body beside it on the floor below is not inside (counted once per approach).
+        /// </summary>
         private bool BodyInsideDrop(Vector3 p)
         {
             WalkPolicy.Project(p.x, p.z, staging.x, staging.z, settle.x, settle.z, out float along, out _, out float length);
-            return DropPolicy.InsideDrop(along, length, p.y - staging.y);
+            if (!DropPolicy.InsideDrop(along, length, p.y - staging.y)) return false;
+            insideLane.Clear();
+            insideLane.Add(K(staging));
+            if (dropRunIn != null) insideLane.AddRange(dropRunIn);   // the run-in the Drop executor follows (RC195)
+            insideLane.Add(K(settle));
+            float lane = WalkPolicy.LaneDistance(insideLane, K(p));
+            if (DropPolicy.InsideDrop(along, length, p.y - staging.y, lane)) return true;
+            if (!insideOffLineNoted) { insideOffLineNoted = true; AgentHost.DropInsideOffLine++; }
+            return false;
         }
+
+        /// <summary>RC199: this approach found a body below the lip but off the drop's path (counted once).</summary>
+        private bool insideOffLineNoted;
 
         /// <summary>RC173s rule 6: ForwardStartPolicy.DropAhead on staging -> settle.</summary>
         private bool BodyAheadOnDrop(Vector3 p)

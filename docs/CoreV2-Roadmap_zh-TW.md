@@ -1050,6 +1050,20 @@
 | 進度 | 下一步：RC199 驗收（Interchange 或 Sandbox 3 分鐘以上的 PIT 局；殭屍模式關、有一般 Bot 的一局）。 |
 
 
+## RC199：跳下後停在終點前就算落地完成、「已經在 Drop 裡」要在 Drop 自己的路線上
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-26）附上 Interchange 的 raid 20261126-220839（RC198，4 隻 PIT 隊友，6.2 分鐘，PassThrough 開，殭屍模式關，地圖上有一般 Bot）與資料檔，要求完整分析後繼續做 RC199。使用者也說明：Sandbox 是藏身處，不是一般的遊玩地圖，驗收不用它。 |
+| 分析 | 跨越 52 次，失敗 4 次，嘗試失敗率 7.69 %（目標 2 %），四次全部在同一條臨時 DropDown #1000001（起點在貨箱邊，沿你的路線走過貨箱頂 5.19 m，再跳下 0.45 m）。其他指標都達標：交接間隔 p90 0.71 s、排除排隊後的不動比例最差 2.5 %、自動傳送 1（就是這條 Drop 的一次）、卡住 0、外洩 0、主執行緒 0.277 ms。RC198 的兩個檢查都是 0（前進被送回、傳送後的失敗）。一般 Bot 這局沒有走到 link（沒有需要）。 |
+| 原因 1（Knight 220.2 s、Leon 228.4 s、Ghost 242.7 s） | 三隻都從貨箱頂跳下、落在對面（along 4.56–4.64 / 5.19，高度就是終點的高度），但離終點還差 0.55 m 就被東西擋住。身體一直往前頂，`DropPolicy` 從來沒有讀到 0.3 s 的「站穩」，所以每次都跑滿 5 s 才 executeTimeout，再由仲裁器當作 partial 結束。其實它們早就落地在你走過的地方。 |
+| 原因 2（Chris 229.5 s） | Chris 在貨箱旁邊的地面等，離起點 2.41 m、離 Drop 的直線 2.4 m，比起點低 0.46 m。RC173j 的 `InsideDrop` 只看「沿線多遠」與「比起點低多少」，把它當成「已經滑過邊緣、在 Drop 裡」，放行後直接從那裡開始；它一開始就算「落地」，又走不到貨箱另一邊的終點，fellShort，最後被傳送到對面。 |
+| 修正 RC199 | (1) `DropPolicy.StalledLanding`：落地後在後半段（along ≥ 58 %）、1.2 s 沒有前進（被身體擋住是 3 s）、高度在終點下方 1.5 m 到上方 1 m 之間、橫向在落地範圍內 → 落地完成，不再等「站穩」。在 `Step` 裡排在「落到下一層」之後、站穩判斷之前；`DropExecutor.StalledLanding` 回報，`v2.agent.result` 的 drop 物件多了 `stalledLanding`。 (2) `DropPolicy.InsideDrop(along, length, dy, laneDistance)`：另外要求身體離 Drop 自己的路線（起點、run-in、終點；就是 Drop 執行器實際走的那條）在 `InsideMaxLaneMetres` 0.6 m 以內，在旁邊地面的不算。`AgentCrowd.BodyInsideDrop` 用 `dropRunIn` 量距離，被這條規則擋下時每次進場記一次 `DropInsideOffLine`。 |
+| 計數 | 摘要 `rc199`：`dropStalledLandings`、`dropInsideOffLine`。分析器新增「RC199」一節：後半段落地後的 Drop executeTimeout（目標 0）、從 Drop 裡開始的跨越與結果、停住即完成的落地次數。 |
+| 測試 | RC169 測試第 110 節：`StalledLanding` 的邊界（58 %、1.2 s／3 s、高度、橫向、NaN）；模擬落地後被擋住、垂直速度一直抖動的身體在停下後約 1.2 s 完成（不是跑到 Execute 時限）；穩定落地仍由原本的規則完成；停在前半段仍是 fellShort；`InsideDrop` 四個參數版用這局 Chris 的數字（along 0.33 / 4.02、低 0.46 m、離路線 2.3 m）是 false、RC173j 的滑過邊緣仍是 true；程式碼位置、計數、摘要、分析器、roadmap 的釘選；新規則不含地圖、位置、物件或 Bot 名稱。 |
+| 實機要確認 | 1. 分析報告開頭是 1.0.1+RC199.SPT416。 2. RC199 一節：「Drop executeTimeouts after a landing on the far side」是 0；同一類 Drop 的「Landings completed where the body stopped」有次數。 3. 「Drop crossings that started inside the drop」裡沒有離起點 2 m 以上、結果是 failed 的。 4. 驗收矩陣的嘗試失敗率回到 2 % 以下。 |
+| 下一步 | RC200：驗收。RC176 的切換條件要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標。建議 Interchange 一局、bigmap（Customs）或其他一般地圖一局（不用 Sandbox，它是藏身處），各 5 分鐘以上，其中至少一局殭屍模式關、地圖上有一般 Bot。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

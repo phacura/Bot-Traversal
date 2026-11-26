@@ -192,6 +192,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentHost.Crossed++;
             if (edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
+            if (edgeClass == EdgeClass.Drop && drop.StalledLanding) AgentHost.DropStalledLandings++;   // RC199
             if (edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }
             if (edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;
             if (edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g

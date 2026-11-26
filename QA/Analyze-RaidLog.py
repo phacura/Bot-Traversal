@@ -339,6 +339,7 @@ def analyze(parts, source):
     rc196_section(events, w, out)  # RC196: lane back from the walked point; one failure counts once; a stall walked again from the start; followers teleported across
     rc197_section(events, w, out)  # RC197: the first in line moves up behind a Walk / Drop holder; grant -> crossing start by class
     rc198_section(events, w, out)  # RC198: move-ups sent back out of a lead-in; test-tool targets held while on a link; failures after a test-tool move
+    rc199_section(events, w, out)  # RC199: Drop landings that stopped on the far side; Drops started 'inside' off their path
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2924,6 +2925,56 @@ def rc188_group(r):
 LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
                              r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc199_section(events, w, out):
+    """RC199 (Interchange raid 20261126-220839, PIT, PassThrough on, zombie mode off): temporary DropDown #1000001 failed 4
+    of 4 - (1) three bodies landed on the far side (along 4.56 - 4.64 of 5.19) and stopped 0.55 m short of the settle point;
+    the landing never read as steady while they pressed on, so each ran 5 s to executeTimeout and the arbiter settled it
+    (partialSettled). A landing that stopped on the far side now completes there (summary rc199 dropStalledLandings);
+    (2) a body waiting on the floor beside the crate, 2.4 m off the drop's line and below its lip, was taken as already
+    inside the drop (startedInside), failed fellShort and was teleported. Inside now needs the body within 0.6 m of the
+    drop's own path (summary rc199 dropInsideOffLine). Lists both for any build."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    def who(e):
+        b = e.get('bot')
+        return b.get('nickname') if isinstance(b, dict) else b
+    far_timeouts, inside, stalled = [], {}, 0
+    inside_rows = []
+    summ = None
+    for e in events:
+        et, b, t, p = e.get('eventType'), who(e), e.get('raidTime') or 0, e.get('payload') or {}
+        if et == 'v2.agent.failure' and p.get('cls') == 'Drop' and p.get('reason') == 'executeTimeout':
+            d = p.get('drop') or {}
+            along, corr = p.get('along'), p.get('corridor')
+            if d.get('phase') == 'Landed' and isinstance(along, (int, float)) and isinstance(corr, (int, float)) and corr > 0 and along >= 0.58 * corr:
+                far_timeouts.append((t, b, p.get('edgeId'), along, corr))
+        elif et == 'v2.agent.crossing' and p.get('cls') == 'Drop' and p.get('startedInside'):
+            inside[b] = (t, p.get('edgeId'), p.get('distanceToStaging'))
+        elif et == 'v2.agent.result' and p.get('cls') == 'Drop':
+            if (p.get('drop') or {}).get('stalledLanding'):
+                stalled += 1
+            if b in inside and inside[b][1] == p.get('edgeId'):
+                t0, edge, dist = inside.pop(b)
+                inside_rows.append((t0, b, edge, dist, p.get('outcome'), p.get('reason')))
+        elif et == 'v2.agent.summary':
+            summ = p.get('rc199') or summ
+    if rc < 199 and not (far_timeouts or inside_rows):
+        return
+    w('')
+    w('## RC199 Drop landings stopped on the far side, Drops started inside off their path')
+    w('- Drop executeTimeouts after a landing on the far side (target 0): %d%s' % (
+        len(far_timeouts), (' (' + ', '.join('%.1f s %s #%s along %s of %s' % x for x in far_timeouts[:8]) + ')') if far_timeouts else ''))
+    w('- Drop crossings that started inside the drop: %d' % len(inside_rows))
+    for t0, b, edge, dist, outcome, reason in inside_rows[:8]:
+        w('  - %.1f s %s #%s, %s m from staging: %s%s' % (t0, b, edge, dist, outcome, (' (' + reason + ')') if reason else ''))
+    if rc >= 199:
+        w('- Landings completed where the body stopped (DropPolicy.StalledLanding): %d (summary %s)' % (stalled, summ or '-'))
+    out['rc199'] = {'farSideTimeouts': len(far_timeouts), 'startedInside': len(inside_rows),
+                    'startedInsideFailed': sum(1 for r in inside_rows if r[4] == 'failed'), 'stalledLandings': stalled}
+    w('')
 
 
 def rc198_section(events, w, out):

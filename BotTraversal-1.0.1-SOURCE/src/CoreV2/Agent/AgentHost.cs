@@ -69,6 +69,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int QueueGrantsReturned, QueueLineMoving, DropAirborneExitSides, DropTeleportsKeptBelow;   // RC173o
         internal static int Restarts, TrailTeleportsAcross;   // RC196: stalls walked again from the start; followers' trail-step teleports to the far end
         internal static int MoveUps, MoveUpsRefused;   // RC197: the first in line walked up to the staging point behind a Walk / Drop holder
+        internal static int DropStalledLandings, DropInsideOffLine;   // RC199: Drop landings completed where the body stopped; bodies below the lip off the drop's path
         internal static int PassageSprints, RunInBrakes;   // RC173p: passages run at a sprint into a Sprint jump / braked into a Vault or Climb
         internal static int QueueTurnsGiven, WatchdogLineHoldTicks;   // RC173q: turns given to a blocking teammate / watchdog ticks that left a moving line to the agent
         internal static int BehindBodiesIgnored, ExitHolds;   // RC173r: crossings that did not wait for a body behind them / links held while a teammate waited on the exit
@@ -632,6 +633,7 @@ namespace BotTraversal.CoreV2.Agent
             QueueGrantsReturned = QueueLineMoving = DropAirborneExitSides = DropTeleportsKeptBelow = 0;   // RC173o
             Restarts = TrailTeleportsAcross = 0;   // RC196
             MoveUps = MoveUpsRefused = 0;   // RC197
+            DropStalledLandings = DropInsideOffLine = 0;   // RC199
             PassageSprints = RunInBrakes = 0;   // RC173p
             QueueTurnsGiven = WatchdogLineHoldTicks = 0;   // RC173q
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
@@ -775,7 +777,8 @@ namespace BotTraversal.CoreV2.Agent
                     moveUps = MoveUps, moveUpsRefused = MoveUpsRefused, moveUpSpots = WaitSpotPlanner.MoveUpsPlanned, moveUpSpotsRefused = WaitSpotPlanner.MoveUpsRefused,
                     startGapP90 = Math.Round(PortalAdmission.StartGapP90(), 2), startGapSamples = PortalAdmission.StartGapSeconds.Count   // link free -> the waiting bot's start
                 },   // RC197
-                rc198 = new { targetsDeferred = TestBotTargets.TargetsDeferred, deferredSent = TestBotTargets.DeferredSent },   // RC198: test-tool targets held while the agent was on the link
+                rc198 = new { targetsDeferred = TestBotTargets.TargetsDeferred, deferredSent = TestBotTargets.DeferredSent },
+                rc199 = new { dropStalledLandings = DropStalledLandings, dropInsideOffLine = DropInsideOffLine },   // RC199: Drop landings stopped on the far side, inside-the-drop refused off its path   // RC198: test-tool targets held while the agent was on the link
                 rc173t = new { laneBacktracksDropped = LaneBacktracksDropped, routeChained = RouteChained, routeChainsRefused = RouteChainsRefused },   // RC173t
                 rc173s = new { jumpStandInsFirst = JumpStandInsFirst, jumpRunTakeoffs = JumpRunTakeoffs, jumpInPlaceStarts = JumpInPlaceStarts, jumpShortApproaches = JumpShortApproaches,
                                dropAheadStarts = DropAheadStarts, standInRoutesKept = StandInRoutesKept, standInHoldsSkipped = StandInHoldsSkipped },   // RC173s
@@ -1682,6 +1685,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (!partial && edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
             if (edgeClass == EdgeClass.Drop && drop.LandedStopFrames > 0) AgentHost.DropLandedStops++;   // RC173l
+            if (!partial && edgeClass == EdgeClass.Drop && drop.StalledLanding) AgentHost.DropStalledLandings++;   // RC199
             if (!partial && edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }   // RC170
             if (!partial && edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;   // RC171
             if (!partial && edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g
@@ -1702,7 +1706,7 @@ namespace BotTraversal.CoreV2.Agent
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,                             // RC170
                 jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,                                     // RC171
                 posture = PostureTrace(),                                                                    // RC171h
-                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), sprintReleases = drop.SprintReleases, landedStopFrames = drop.LandedStopFrames, runIn = drop.LanePoints, crouchDue = drop.CrouchDue } : null,   // RC173l; RC195 runIn / crouchDue
+                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), sprintReleases = drop.SprintReleases, landedStopFrames = drop.LandedStopFrames, runIn = drop.LanePoints, crouchDue = drop.CrouchDue, stalledLanding = drop.StalledLanding } : null,   // RC173l; RC195 runIn / crouchDue; RC199 stalledLanding
                 landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,                              // RC173e
                 ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(), turned = TurnTrace(),   // RC173j
