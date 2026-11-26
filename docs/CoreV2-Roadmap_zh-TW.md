@@ -1064,6 +1064,20 @@
 | 實機要確認 | 1. 分析報告開頭是 1.0.1+RC199.SPT416。 2. RC199 一節：「Drop executeTimeouts after a landing on the far side」是 0；同一類 Drop 的「Landings completed where the body stopped」有次數。 3. 「Drop crossings that started inside the drop」裡沒有離起點 2 m 以上、結果是 failed 的。 4. 驗收矩陣的嘗試失敗率回到 2 % 以下。 |
 | 下一步 | RC200：驗收。RC176 的切換條件要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標。建議 Interchange 一局、bigmap（Customs）或其他一般地圖一局（不用 Sandbox，它是藏身處），各 5 分鐘以上，其中至少一局殭屍模式關、地圖上有一般 Bot。 |
 
+## RC200：走不到的下一步，沿著你走過的路（麵包屑）走過去，不再改成追你
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-26）附上三局 RC199 的 log 與資料檔：bigmap 20261126-223825（8.2 分鐘）、bigmap 20261126-225916（10.2 分鐘）、Interchange 20261126-231248（12.8 分鐘），都是 1 隻 PIT 隊友（Ghost）、PassThrough 開、殭屍模式關。使用者說 Interchange 那局 Ghost 有一次沒有跟著跳下去，而是卡住後被傳送，要求完整分析後繼續做 RC200。 |
+| 分析 | 兩局 bigmap：跨越 15 + 19 次，0 失敗、0 自動傳送，驗收矩陣全部達標。Interchange：跨越 17 次、0 失敗，但 1 次自動傳送（換算 3.12 / 4 隻 / 10 分鐘，目標 1）、排除排隊後的不動比例 4.5 %（目標 3 %）。RC199 的兩個檢查都是 0（後半段落地的 executeTimeout、從 Drop 裡開始）。RC176 切換條件：最新一局沒有達標，連續達標局數歸零。 |
+| 原因（2581 – 2596 s） | 你從一個平台往下跑過一段碎石斜坡（中間兩次很短的騰空，錄製器不當成跳下，也不當成步行），再從斜坡尾端跳下 2.4 m（DropDown 第 20 段）。這段斜坡在 NavMesh 上和上方不相連。Ghost 在斜坡上方，`StagingUnreachable` 判斷走不到這個 Drop 的起點，就改成「追你」；追的路線是 PathPartial，只能走到斷開的邊緣就停下（2588 s 起不動），4 秒後看門狗先放掉路線，8 秒後把 Ghost 傳送到你旁邊。之前的反向 WalkThrough（第 19 段）也同樣被判走不到起點、改成追你。 |
+| 修正 RC200 | 下一步的起點走不到時，先不追你，而是沿著你自己的麵包屑走過去：`TrailPolicy.ApproachLane` 從這一步的起點往回找（最多 15 m、麵包屑之間不超過 3 m、不越過前一段示範的終點），每 0.75 m 用 NavMesh 檢查一次（最多 10 次）身體能不能走到那個麵包屑；第一個走得到的，就從那裡沿著麵包屑到這一步的起點，當成一條 lane（Walk 執行器走，蹲的地方照蹲）。`TrailHost` 用 `ActivateApproach` 把這條 lane 當作目前的一步（沒有自己的示範，失敗時這一步仍然欠著），lane 走完後 `NextStep` 直接接這一步（`ApproachEpisode`，即使游標已經在這一步的起點之後）。每一步最多一條 lane；找不到走得到的麵包屑就照舊追你。 |
+| 計數 | 新事件 `v2.trail.approachLane`（outcome：lane / noReachableBreadcrumb / laneRefused）；`v2.trail.chain` 多了 `approach`；`v2.trail.summary` 多了 `approach`（lanes、misses、repeats、chained）。分析器新增「RC200」一節：因起點走不到而改追的次數、之後 20 秒內同一隻被看門狗傳送的次數（目標 0）、lane 的次數與結果、接到下一步的次數與那一步的結果。 |
+| 測試 | RC169 測試第 111 節：用這局的麵包屑 1541 – 1561 與第 20 段的起點，lane 從 1547 附近開始、終點就是起點；全部走不到、越過前一段示範、麵包屑斷開超過 3 m、超過 15 m 都沒有 lane；游標已過起點時這一步仍欠著但 `NextOwedAfter` 找不到（所以要記住 `ApproachEpisode`）；程式碼位置、計數、摘要、分析器、roadmap 的釘選；新規則不含地圖、位置、物件或 Bot 名稱。 |
+| 不動比例 4.5 % | 36 個不動的快照裡，6 個是這次卡住；其餘幾乎都是你在 3 – 5 m 內開始走、PIT 自己的跟隨還沒啟動（movingFollowDistance 5 m）的時候，Bot Traversal 沒有接手。這部分 RC200 沒有改，列為下一步的題目。 |
+| 實機要確認 | 1. 分析報告開頭是 1.0.1+RC200.SPT416。 2. RC200 一節：「followed by a watchdog teleport of the same bot within 20 s」是 0；如果有走不到的下一步，「Approach lanes」有次數，結果是 crossed，之後那一步也是 crossed。 3. 同樣的地方（從斜坡跑下去再跳下）隊友會跟著走下斜坡再跳。 4. 自動傳送回到每 4 隻每 10 分鐘 1 次以下。 |
+| 下一步 | RC201：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標；不用 Sandbox）。同時看不動比例：如果仍主要是 PIT 在 5 m 內的停頓，再決定是讓 Bot Traversal 在你開始走時更早接手，還是讓驗收矩陣只算離你超過跟隨距離的不動。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

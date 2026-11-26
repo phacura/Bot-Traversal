@@ -340,6 +340,7 @@ def analyze(parts, source):
     rc197_section(events, w, out)  # RC197: the first in line moves up behind a Walk / Drop holder; grant -> crossing start by class
     rc198_section(events, w, out)  # RC198: move-ups sent back out of a lead-in; test-tool targets held while on a link; failures after a test-tool move
     rc199_section(events, w, out)  # RC199: Drop landings that stopped on the far side; Drops started 'inside' off their path
+    rc200_section(events, w, out)  # RC200: owed steps out of reach approached along the player's breadcrumbs, not chased
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2925,6 +2926,73 @@ def rc188_group(r):
 LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
                              r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc200_section(events, w, out):
+    """RC200 (Interchange raid 20261126-231248, PIT, 1 follower): the player ran down a rubble slope the plain NavMesh does
+    not join and dropped off its end (DropDown episode 20). Its staging point was unreachable from Ghost's side of the gap
+    (v2.trail.chase stagingUnreachable), the chase ran a partial path to the gap's edge and stopped, and the watchdog
+    teleported Ghost 8.6 s later. Such a step is now approached along the player's own breadcrumbs (v2.trail.approachLane)
+    and crossed from the lane's end. Lists, for any build, the unreachable-staging chases and the watchdog teleports of the
+    same bot within 20 s after one (target 0), and the approach lanes with their results."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    def who(e):
+        b = e.get('bot')
+        return b.get('nickname') if isinstance(b, dict) else b
+    chases, teleports, lanes, lane_results, chained = [], [], [], [], []
+    approach_steps, step_results = {}, []
+    summ = None
+    for e in events:
+        et, b, t, p = e.get('eventType'), who(e), e.get('raidTime') or 0, e.get('payload') or {}
+        if et == 'v2.trail.chase' and p.get('reason') == 'stagingUnreachable':
+            chases.append((t, b, p.get('episode'), p.get('kind')))
+        elif et == 'v2.watchdog' and p.get('action') == 'teleported':
+            teleports.append((t, b))
+        elif et == 'v2.trail.approachLane':
+            lanes.append((t, b, p.get('outcome'), p.get('episode'), p.get('kind'), p.get('points'), p.get('length'), p.get('checks')))
+        elif et == 'v2.trail.result' and p.get('source') == 'approachLane':
+            lane_results.append((t, b, p.get('outcome'), p.get('reason')))
+        elif et == 'v2.trail.chain' and p.get('approach') and p.get('step') == 'next':
+            chained.append((t, b, p.get('next'), p.get('kind')))
+            approach_steps[(b, p.get('next'))] = t
+        elif et == 'v2.trail.result' and (b, p.get('episode')) in approach_steps:
+            step_results.append((t, b, p.get('episode'), p.get('outcome')))
+            approach_steps.pop((b, p.get('episode')))
+        elif et == 'v2.trail.summary':
+            summ = p.get('approach') or summ
+    after = []
+    for t, b, ep, kind in chases:
+        for tt, bb in teleports:
+            if bb == b and 0 <= tt - t <= 20.0:
+                after.append((t, b, ep, kind, tt))
+                break
+    if rc < 200 and not chases:
+        return
+    w('')
+    w('## RC200 Owed steps out of reach: approach lanes along the player\'s breadcrumbs')
+    w('- Owed steps chased because their staging point was unreachable: %d%s' % (
+        len(chases), (' (' + ', '.join('%.1f s %s episode %s %s' % x for x in chases[:8]) + ')') if chases else ''))
+    w('- Of them followed by a watchdog teleport of the same bot within 20 s (target 0): %d%s' % (
+        len(after), (' (' + ', '.join('%.1f s %s episode %s %s -> teleport %.1f s' % x for x in after[:8]) + ')') if after else ''))
+    if rc >= 200 or lanes:
+        outcomes = collections.Counter(x[2] for x in lanes)
+        w('- Approach lanes: %d issued, %d not found (%s)' % (
+            outcomes.get('lane', 0), sum(v for k, v in outcomes.items() if k != 'lane'),
+            ', '.join('%s %d' % kv for kv in sorted(outcomes.items()) if kv[0] != 'lane') or 'none'))
+        for t, b, oc, ep, kind, pts, length, checks in lanes[:8]:
+            w('  - %.1f s %s episode %s %s: %s, %s points, %s m, %s checks' % (t, b, ep, kind, oc, pts, length, checks))
+        res = collections.Counter(x[2] for x in lane_results)
+        w('- Approach lane results: %s; went on to the step %d; the step then %s' % (
+            ', '.join('%s %d' % kv for kv in sorted(res.items())) or 'none', len(chained),
+            ', '.join('%s %d' % kv for kv in sorted(collections.Counter(x[3] for x in step_results).items())) or '-'))
+        w('- Summary: %s' % (summ or '-'))
+    out['rc200'] = {'unreachableChases': len(chases), 'teleportsAfterUnreachable': len(after),
+                    'approachLanes': sum(1 for x in lanes if x[2] == 'lane'), 'approachMisses': sum(1 for x in lanes if x[2] != 'lane'),
+                    'approachCrossed': sum(1 for x in lane_results if x[2] == 'crossed'), 'approachChained': len(chained),
+                    'stepsCrossedAfterApproach': sum(1 for x in step_results if x[3] == 'crossed')}
+    w('')
 
 
 def rc199_section(events, w, out):

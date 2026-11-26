@@ -318,6 +318,73 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>
+        /// RC200 (raid 20261126-231248, Interchange, 2581 - 2596 s): the player ran down a rubble slope the plain NavMesh does
+        /// not join (two short hops in the air, neither a drop nor a walk the recorder keeps) and dropped off its end (episode
+        /// 20). The DropDown's staging point was unreachable from Ghost's side of the gap, so the trail chased the player, the
+        /// chase ran a partial path to the gap's edge and stopped, and the watchdog teleported Ghost 8 s later. A step whose
+        /// staging point the body cannot walk to is approached along the player's own breadcrumbs instead: back from the
+        /// step's start (at most 15 m of trail, no gap over 3 m between breadcrumbs, never back past the end of another
+        /// demonstration) to the first breadcrumb the plain NavMesh reaches from the body (one check per 0.75 m, at most 10),
+        /// then that stretch forward to the step's staging point, walked as a lane. False when no breadcrumb qualifies.
+        /// </summary>
+        internal const float ApproachLaneMaxMetres = 15f, ApproachLaneMaxGapMetres = 3f, ApproachLaneCheckSpacingMetres = 0.75f;
+        internal const int ApproachLaneMaxChecks = 10, ApproachLaneMaxPoints = 48;
+
+        internal static bool ApproachLane(IList<TrailPoint> points, IList<TrailEpisode> episodes, TrailEpisode step, V3 staging,
+                                          Func<V3, bool> reaches, List<V3> into, out int fromSeq, out int checks)
+        {
+            fromSeq = -1; checks = 0;
+            into?.Clear();
+            if (points == null || step == null || reaches == null || into == null) return false;
+            int k = -1;
+            for (int i = points.Count - 1; i >= 0; i--) if (points[i].Seq <= step.StartSeq) { k = i; break; }
+            if (k < 1) return false;
+            int floor = ApproachFloor(episodes, step);
+            float walked = 0f, sinceCheck = float.PositiveInfinity;
+            int start = -1;
+            for (int i = k - 1; i >= 0; i--)
+            {
+                TrailPoint p = points[i];
+                if (p.Seq < floor) break;
+                float seg = Planar(p.Pos, points[i + 1].Pos);
+                if (!Finite(seg) || seg > ApproachLaneMaxGapMetres) break;
+                walked += seg; sinceCheck += seg;
+                if (walked > ApproachLaneMaxMetres) break;
+                if (sinceCheck < ApproachLaneCheckSpacingMetres) continue;
+                if (checks >= ApproachLaneMaxChecks) break;
+                checks++; sinceCheck = 0f;
+                if (reaches(p.Pos)) { start = i; break; }
+            }
+            if (start < 0) return false;
+            V3 last = points[start].Pos;
+            into.Add(last);
+            for (int i = start + 1; i <= k; i++)
+            {
+                V3 pos = points[i].Pos;
+                float d = Planar(pos, last);
+                if (d < LaneMinSpacingMetres && i < k) continue;
+                if (d < 1e-3f) continue;
+                into.Add(pos); last = pos;
+            }
+            // the lane ends at the staging point itself (a breadcrumb nearer than 0.3 m to it gives way)
+            float toStaging = Planar(staging, last);
+            if (toStaging >= LaneMinSpacingMetres || into.Count < 2) { if (toStaging >= 1e-3f) into.Add(staging); }
+            else into[into.Count - 1] = staging;
+            fromSeq = points[start].Seq;
+            return into.Count >= 2 && into.Count <= ApproachLaneMaxPoints;
+        }
+
+        /// <summary>RC200: the approach lane never starts before the end of another demonstration ending at or before the step's start.</summary>
+        internal static int ApproachFloor(IList<TrailEpisode> episodes, TrailEpisode step)
+        {
+            int floor = 0;
+            if (episodes == null || step == null) return floor;
+            foreach (TrailEpisode e in episodes)
+                if (e != null && e.EpisodeId != step.EpisodeId && e.EndSeq <= step.StartSeq && e.EndSeq > floor) floor = e.EndSeq;
+            return floor;
+        }
+
+        /// <summary>
         /// RC172c3 (raid 20261118-100447, the second box): {body, p1, p2, ...}: while the body is no farther from p2 than p1
         /// is, it already stands past p1 and p1 goes. The Climb onto the box top landed 0.3 m beyond the player's next
         /// breadcrumb, so the lane back ran body -> 0.32 m back -> on, and both followers turned around on the box top.

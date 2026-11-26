@@ -51,6 +51,8 @@ namespace BotTraversal.CoreV2.Follow
             internal readonly HashSet<int> HeldCrossed = new HashSet<int>();   // RC173f: held episodes this follower crosses (logged once)
             internal readonly HashSet<int> CrossedEpisodes = new HashSet<int>();   // RC173h: demonstrations this follower crossed (teammate rule)
             internal readonly HashSet<int> ChasedEpisodes = new HashSet<int>();   // RC173y rule 2: owed demonstrations it chased over the links
+            internal int ApproachEpisode;   // RC200: the step the active approach lane leads into (NextStep goes on to it)
+            internal readonly HashSet<int> ApproachTried = new HashSet<int>();   // RC200: one approach lane per owed step
         }
 
         private static readonly Dictionary<string, Follower> Followers = new Dictionary<string, Follower>(StringComparer.Ordinal);
@@ -78,6 +80,9 @@ namespace BotTraversal.CoreV2.Follow
         internal static int HeadsGaveWay;   // RC194: chain heads out of reach, the owed step itself crossed
         internal static int DropRunIns, DropCrouchesDeferred;   // RC195: temporary Drops on the player's run-in; crouched ones down where the player went down
         internal static int LanesFromWalked, RepeatFailures;   // RC196: lanes back from the walked point (past a retired step); failures not counted twice
+        internal static int ApproachLanes, ApproachLaneMisses, ApproachLaneRepeats, ApproachChained;   // RC200: approach lanes over a NavMesh gap into an unreachable step
+        internal const string ApproachSource = "approachLane";   // RC200
+        private static readonly List<V3> ApproachScratch = new List<V3>(48);   // RC200
         private static readonly HashSet<long> HeadGaveWayLogged = new HashSet<long>();   // RC194: once per follower and step
         private static readonly Dictionary<int, int> PlainJoinOf = new Dictionary<int, int>();   // RC193b: episode -> TrailPolicy.PlainJoin*
         private static readonly HashSet<int> FutileKeptLogged = new HashSet<int>();   // RC193b
@@ -108,6 +113,7 @@ namespace BotTraversal.CoreV2.Follow
             HeadsGaveWay = 0; HeadGaveWayLogged.Clear();   // RC194
             DropRunIns = DropCrouchesDeferred = 0;   // RC195
             LanesFromWalked = RepeatFailures = 0;   // RC196
+            ApproachLanes = ApproachLaneMisses = ApproachLaneRepeats = ApproachChained = 0;   // RC200
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
             TeammateChaseHolds = 0;   // RC173y
@@ -185,6 +191,8 @@ namespace BotTraversal.CoreV2.Follow
             float plainLength = float.PositiveInfinity, trailLength = 0f;
             TraversalEdge edge = null;
             string refused = null, source = null;
+            TraversalEdge unreachable = null;   // RC200: the owed step whose staging point the body cannot walk to
+            int approachFrom = -1;   // RC200
             bool teammate = false;
             string teammateId = null;
             if (owed != null && !busy)
@@ -216,7 +224,7 @@ namespace BotTraversal.CoreV2.Follow
                     // the follower near the player. A step whose staging point the body cannot walk to is chased instead.
                     if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn)))
                     {
-                        refused = "stagingUnreachable"; edge = null;
+                        refused = "stagingUnreachable"; unreachable = edge; edge = null;
                         StagingRefusals++;
                     }
                     if (TrailPolicy.HeadGivesWay(headOf >= 0, edge != null))
@@ -226,13 +234,20 @@ namespace BotTraversal.CoreV2.Follow
                         TrailEpisode head0 = owed;
                         string headRefused = refused;
                         owed = Episodes[oi]; headOf = -1;
+                        unreachable = null;   // RC200: the owed step's own edge from here
                         edge = Resolve(bot, f, owed, null, plainComplete, plainLength, trailLength, out source, out refused);
                         if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn)))
                         {
-                            refused = "stagingUnreachable"; edge = null;
+                            refused = "stagingUnreachable"; unreachable = edge; edge = null;
                             StagingRefusals++;
                         }
                         if (edge != null && headRefused == "stagingUnreachable") LogHeadGaveWay(bot, f, head0, owed, edge);   // RC194
+                    }
+                    // RC200: an owed step out of reach is approached along the player's breadcrumbs over the gap, not chased
+                    if (edge == null && unreachable != null && refused == "stagingUnreachable")
+                    {
+                        TraversalEdge lane = ApproachLane(bot, f, owed, unreachable, body, out approachFrom);
+                        if (lane != null) { edge = lane; source = ApproachSource; refused = null; }
                     }
                 }
             }
@@ -263,6 +278,15 @@ namespace BotTraversal.CoreV2.Follow
             switch (d.Action)
             {
                 case TrailAction.Cross:
+                    if (source == ApproachSource)
+                    {
+                        // RC200: the lane first; NextStep goes on to the step from its end
+                        ActivateApproach(f, owed, edge, now);
+                        order = new TrailOrder { Kind = TrailOrderKind.Staging, Target = PrivateLinkPublisher.U(edge.StagingIn), Edge = edge, Reason = ApproachSource };
+                        ApproachLanes++;
+                        LogApproach(bot, f, owed, unreachable, edge, body, approachFrom, -1, "lane");
+                        break;
+                    }
                     Activate(f, owed, edge, source, now);
                     order = new TrailOrder { Kind = TrailOrderKind.Staging, Target = PrivateLinkPublisher.U(edge.StagingIn), Edge = edge, Reason = d.Reason };
                     Crosses++;
@@ -421,6 +445,7 @@ namespace BotTraversal.CoreV2.Follow
             int active = f.ActiveEpisode;
             f.ActiveEdgeId = -1; f.ActiveEpisode = -1; f.ActiveEndSeq = 0; f.ActiveSource = null;
             f.ChainSteps = 0;
+            f.ApproachEpisode = 0;   // RC200
             Teleported++;
             V2Log.Event("v2.trail.teleported", bot, new { cursorFrom = from, cursorTo = f.Cursor, activeEpisode = active >= 0 ? (int?)active : null });
         }
@@ -574,6 +599,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (!TryActive(bot, edgeId, out Follower f)) return;
             if (attempted) Failed++; else Abandoned++;
+            f.ApproachEpisode = 0;   // RC200: the step behind a failed approach lane is decided again (chased: one lane per step)
             int n = 0;
             bool repeat = false;   // RC196
             if (f.ActiveEpisode > 0)
@@ -618,6 +644,14 @@ namespace BotTraversal.CoreV2.Follow
             int ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);
             while (ni >= 0 && RetireFutile(bot, f, ni)) ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);   // RC172a3
             if (ni >= 0 && PassDoneWalks(bot, f, ni, body, leaderSeq, now)) { walked = f.Cursor; ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode); }   // RC173k; RC196: the body stands there
+            bool approach = false;
+            if (f.ApproachEpisode > 0)
+            {
+                // RC200: the approach lane just ended at this step's staging point (the cursor may already stand past its start)
+                int ai = EpisodeIndex(f.ApproachEpisode);
+                f.ApproachEpisode = 0;
+                if (ai >= 0 && TrailPolicy.Owed(Episodes[ai], f.Cursor, leaderSeq)) { ni = ai; approach = true; }
+            }
             TrailEpisode next = ni >= 0 ? Episodes[ni] : null;
             TraversalEdge edge = null;
             string source = null, refused = null;
@@ -636,6 +670,7 @@ namespace BotTraversal.CoreV2.Follow
                 Activate(f, next, edge, source, now);
                 f.ChainSteps++;
                 ChainNext++;
+                if (approach) ApproachChained++;   // RC200
                 ChainGaps.Add(gap);
             }
             else if (s == ChainStep.LaneBack)
@@ -665,6 +700,7 @@ namespace BotTraversal.CoreV2.Follow
                 refused, gap = Math.Round(gap, 3), bodyOnNavMesh, nextDistance = Round(nextPlanar), nextDy = Math.Round(nextDy, 2), lane = edge != null && TrailEdges.IsLane(edge.Id) ? edge.Lane.Count : 0,
                 laneDropped,   // RC172c3: breadcrumbs the body already stood past
                 laneFrom = walked,   // RC196: the lane back's first breadcrumb is after this one (the cursor may be past it: a retired step)
+                approach,   // RC200: the step behind an approach lane
 
                 chainSteps = f.ChainSteps, cursor = f.Cursor
             });
@@ -828,6 +864,73 @@ namespace BotTraversal.CoreV2.Follow
         {
             f.ActiveEdgeId = e.Id; f.ActiveEpisode = ep.EpisodeId; f.ActiveEndSeq = ep.EndSeq; f.ActiveSource = source;
             f.ActiveSince = now; f.ActiveDemoAt = ep.At;
+            f.ApproachEpisode = 0;   // RC200: another step took over; nothing waits behind an approach lane
+        }
+
+        /// <summary>
+        /// RC200: the approach lane is the active step (no demonstration of its own: a failure moves the cursor no further
+        /// than just before the step it leads into); the step itself follows from the lane's end (NextStep).
+        /// </summary>
+        private static void ActivateApproach(Follower f, TrailEpisode step, TraversalEdge lane, float now)
+        {
+            f.ActiveEdgeId = lane.Id; f.ActiveEpisode = -1; f.ActiveEndSeq = Math.Max(0, step.StartSeq - 1); f.ActiveSource = ApproachSource;
+            f.ActiveSince = now; f.ActiveDemoAt = step.At;
+            f.ApproachEpisode = step.EpisodeId;
+        }
+
+        /// <summary>
+        /// RC200: the lane along the player's breadcrumbs from the first one the plain NavMesh reaches from the body to the
+        /// unreachable step's staging point (TrailPolicy.ApproachLane), validated as a trail edge; null when there is none
+        /// (the step is chased, as before). One per owed step.
+        /// </summary>
+        private static TraversalEdge ApproachLane(BotOwner bot, Follower f, TrailEpisode step, TraversalEdge stepEdge, Vector3 body, out int fromSeq)
+        {
+            fromSeq = -1;
+            if (step == null || stepEdge == null) return null;
+            if (!f.ApproachTried.Add(step.EpisodeId)) { ApproachLaneRepeats++; return null; }
+            bool found = TrailPolicy.ApproachLane(Points, Episodes, step, stepEdge.StagingIn, p => PlainReaches(body, PrivateLinkPublisher.U(p)), ApproachScratch, out fromSeq, out int checks);
+            TraversalEdge lane = null;
+            string outcome = "noReachableBreadcrumb";
+            if (found)
+            {
+                lane = TrailEdges.Lane(TrailEdges.LaneIdBase + ++laneIds, ApproachScratch, TrailPolicy.LowestPose(Points, fromSeq, step.StartSeq));
+                if (lane != null && EdgeValidator.PrepareTrail(lane, PrivateLinkPublisher.U(ApproachScratch[0]), out _, out _) == null)
+                {
+                    lane.SettleOut = lane.Exit;   // the lane ends at the step's staging point: nothing beyond it
+                    return lane;
+                }
+                lane = null; outcome = "laneRefused";
+            }
+            ApproachLaneMisses++;
+            LogApproach(bot, f, step, stepEdge, null, body, fromSeq, checks, outcome);
+            return null;
+        }
+
+        /// <summary>RC200: the plain NavMesh walks the body to the point (complete, at most 30 m).</summary>
+        private static bool PlainReaches(Vector3 body, Vector3 point)
+        {
+            Plain(body, point, out bool complete, out float length);
+            return complete && length <= ApproachReachMaxMetres;
+        }
+
+        internal const float ApproachReachMaxMetres = 30f;   // RC200
+
+        private static int EpisodeIndex(int episodeId)
+        {
+            for (int i = 0; i < Episodes.Count; i++) if (Episodes[i].EpisodeId == episodeId) return i;
+            return -1;
+        }
+
+        private static void LogApproach(BotOwner bot, Follower f, TrailEpisode step, TraversalEdge stepEdge, TraversalEdge lane, Vector3 body, int fromSeq, int checks, string outcome)
+        {
+            V2Log.Event("v2.trail.approachLane", bot, new
+            {
+                outcome, episode = step?.EpisodeId, kind = step?.Kind, stepEdgeId = stepEdge?.Id, edgeId = lane?.Id,
+                fromSeq = fromSeq >= 0 ? (int?)fromSeq : null, toSeq = step?.StartSeq, checks = checks >= 0 ? (int?)checks : null,
+                points = lane?.Lane?.Count ?? 0, length = lane?.Lane != null ? Round(WalkLane.PlanarLength(lane.Lane)) : null,
+                staging = lane != null ? Vec(lane.StagingIn) : null, stepStaging = stepEdge != null ? Vec(stepEdge.StagingIn) : null,
+                body = Vec(V(body)), cursor = f.Cursor
+            });
         }
 
         /// <summary>
@@ -1114,6 +1217,7 @@ namespace BotTraversal.CoreV2.Follow
                 headsGaveWay = HeadsGaveWay,   // RC194
                 dropRunIns = DropRunIns, dropCrouchesDeferred = DropCrouchesDeferred,   // RC195
                 lanesFromWalked = LanesFromWalked, repeatFailures = RepeatFailures,   // RC196
+                approach = new { lanes = ApproachLanes, misses = ApproachLaneMisses, repeats = ApproachLaneRepeats, chained = ApproachChained },   // RC200
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 teammateChaseHolds = TeammateChaseHolds,   // RC173y rule 2
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f
