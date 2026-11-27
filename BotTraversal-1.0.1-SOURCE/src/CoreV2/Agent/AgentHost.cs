@@ -70,6 +70,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int Restarts, TrailTeleportsAcross;   // RC196: stalls walked again from the start; followers' trail-step teleports to the far end
         internal static int MoveUps, MoveUpsRefused;   // RC197: the first in line walked up to the staging point behind a Walk / Drop holder
         internal static int DropStalledLandings, DropInsideOffLine;   // RC199: Drop landings completed where the body stopped; bodies below the lip off the drop's path
+        internal static int IntendedStops, WalkClimbs, JumpTakeoffsSkipped;   // RC203: stops beside a standing player; Walk climb progress; takeoff windows passed between two ticks
         internal static int PassageSprints, RunInBrakes;   // RC173p: passages run at a sprint into a Sprint jump / braked into a Vault or Climb
         internal static int QueueTurnsGiven, WatchdogLineHoldTicks;   // RC173q: turns given to a blocking teammate / watchdog ticks that left a moving line to the agent
         internal static int BehindBodiesIgnored, ExitHolds;   // RC173r: crossings that did not wait for a body behind them / links held while a teammate waited on the exit
@@ -635,6 +636,7 @@ namespace BotTraversal.CoreV2.Agent
             MoveUps = MoveUpsRefused = 0;   // RC197
             DropStalledLandings = DropInsideOffLine = 0;   // RC199
             PassageSprints = RunInBrakes = 0;   // RC173p
+            IntendedStops = WalkClimbs = JumpTakeoffsSkipped = 0;   // RC203
             QueueTurnsGiven = WatchdogLineHoldTicks = 0;   // RC173q
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
@@ -785,6 +787,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc173r = new { behindBodiesIgnored = BehindBodiesIgnored, exitHolds = ExitHolds, sprintGuard = SprintGuard.Summary() },   // RC173r
                 rc173q = new { turnsGiven = QueueTurnsGiven, admissionTurnsGiven = PortalAdmission.TurnsGiven, watchdogLineHoldTicks = WatchdogLineHoldTicks },   // RC173q
                 rc173p = new { passageSprints = PassageSprints, runInBrakes = RunInBrakes },   // RC173p
+                rc203 = new { intendedStops = IntendedStops, walkClimbs = WalkClimbs, jumpTakeoffsSkipped = JumpTakeoffsSkipped },   // RC203
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
                 rc173n = new { runUpHolds = RunUpHolds, runUpWaitsOut = RunUpWaitsOut, runUpRetreats = RunUpRetreats, retreatsRefused = WaitSpotPlanner.RetreatsRefused, runUpStandIns = RunUpStandIns, lineSplits = LineSplits, trailStandIns = global::BotTraversal.CoreV2.Follow.TrailHost.StandIns },   // RC173n
                 rc173m = new { walksStartedInside = WalksStartedInside, recoveryRequeues = RecoveryRequeues, queueCrossingWaitSeconds = Math.Round(QueueCrossingWaitSeconds, 1) },   // RC173m
@@ -1679,7 +1682,11 @@ namespace BotTraversal.CoreV2.Agent
             AgentScheduler.Section("result.api");   // RC173z1 rule 2: the API subscribers
             lookWatchUntil = now + WalkPolicy.LookBackWatchSeconds; lookEdge = EdgeId; lookStaging = staging; lookSettle = settle;   // RC169c
             float latency = consumerWrote ? consumerWroteAt - rejoinStartedAt : -1f;
-            bool brake = WalkPolicy.IsBrake(speedBefore, minSpeed);
+            bool slowed = WalkPolicy.IsBrake(speedBefore, minSpeed);
+            // RC203: a nearLeader Stop beside a standing player is the hand-back's own result, not a brake in the hand-over
+            bool intendedStop = slowed && Planned && global::BotTraversal.CoreV2.Follow.PitTrailDriver.StoppedBesideStillLeader(Bot, now);
+            bool brake = slowed && !intendedStop;
+            if (intendedStop) AgentHost.IntendedStops++;
             if (partial) AgentHost.Partials++; else AgentHost.Crossed++;
             if (!partial && General) GeneralBots.AgentsCrossed++;   // RC173b
             if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
@@ -1696,8 +1703,10 @@ namespace BotTraversal.CoreV2.Agent
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = partial ? "partial" : "crossed", attempts,
                 seconds = Math.Round(rejoinStartedAt - executeStartedAt, 2), trigger,
-                rejoin = new { reason, strategies = strategiesTried, latency = Math.Round(latency, 3), speedBefore = Math.Round(speedBefore, 2), minSpeed = Math.Round(minSpeed, 2), brake },
+                rejoin = new { reason, strategies = strategiesTried, latency = Math.Round(latency, 3), speedBefore = Math.Round(speedBefore, 2), minSpeed = Math.Round(minSpeed, 2), brake,
+                    intendedStop },   // RC203
                 walls = new { slides = exec.Slides, overlapsIgnored = exec.OverlapsIgnored, headOn = exec.WallClips,
+                    climbs = exec.Climbs,   // RC203
                     outwardRefused = exec.OutwardRefused, maxLateral = Math.Round(exec.MaxLateral, 2),      // RC169e
                     lanePoints = exec.LanePoints, gatesPassed = exec.GatesPassed, entryGate = exec.EntryGateAtBegin },   // RC169f
                 completion = edgeClass == EdgeClass.Drop ? null : edgeClass == EdgeClass.VaultClimb ? vault.Completion : edgeClass == EdgeClass.Jump ? jump.Completion : exec.Completion,   // RC169e, RC171

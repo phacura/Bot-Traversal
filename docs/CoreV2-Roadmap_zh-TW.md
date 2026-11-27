@@ -1105,6 +1105,20 @@
 | 實機要確認 | 1. 分析報告開頭是 1.0.1+RC202.SPT416。 2. RC202 一節：「4 - 5 m away and moving」的次數大多是 Route；「Brakes within 1 s after a nearLeader Stop」變少。 3. 隊友過完 link 後，你還在走時不會先停一下再追。 |
 | 下一步 | RC203：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標；不用 Sandbox）。 |
 
+## RC203：站著的你身旁停下不算煞車；失敗以一次經過計；往上爬的 Walk 算有進展；起跳區間在一個 tick 內跳過會記錄
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC202 的三局（PIT、1 名隊友）：Interchange 20261127-112122 嘗試失敗 1 / 18（5.56 %）、bigmap 20261127-113512 未嘗試 4.0 / 10 分鐘、factory4_day 20261127-114828 交棒煞車 2 / 5（40 %），其餘指標都達標。 |
+| factory | 兩次「煞車」都是過完 Vault 後 nearLeader 交還為 Stop，你站著（0.0 / 0.02 m/s），距離 3.2 / 4.8 m：隊友落地後在站著的你身旁停下，就是跟隨要它做的事。修正：`PitFollowerPolicy.IntendedStop(why, mode, leaderSpeed)`（nearLeader、Stop、速度已知且低於 1 m/s、不在戰鬥）時，`PitTrailDriver` 記下時間；1 秒內（`IntendedStopSeconds`）的跨越結果 `rejoin.intendedStop = true`、`brake = false`，另計 `IntendedStops`。行為不變，是量法修正。 |
+| bigmap | 4 次都是同一個一般 Bot 在同一處：Jump #89 從 routeChain 接手，起跳區間（起點前 0.21 m 到過點 0.16 m）在一個 tick 內被跳過（70 tick 都是 early，下一 tick 已過點 0.33 m）→ jumpTakeoffMissed；梯子換成同處的 Vault #126，接近時掉到下層，Restage / RetrySame 都 approachStalled，3 秒內繞路（在 8 秒保證內）。修正：(1) 分析器的未嘗試 / 嘗試失敗以一次經過計（恢復步驟進行中的失敗，`step` 不是 null，屬於同一次），每一步的次數變成參考列 `noAttemptStepsPer10Min`；(2) `JumpForwardPolicy.TakeoffSkipped` 只記錄（`jump.takeoffSkipped`、`missedFrom`、`missedTick`），下一局才知道是身體一個 tick 內被推過去，還是別的原因。 |
+| Interchange | 蹲姿 WalkThrough #1000010（往上 0.69 m、水平 0.77 m）：身體頂著台階的面，1.5 秒內上升 0.14 m，但沿 lane 沒有前進（-0.11 → -0.12），noProgress 失敗；同一點重來 0.7 秒就過了（上一局 #16 也一樣）。修正：`WalkPolicy.Climbed(bestY, y, laneTop)`：lane 往上時，身體比目前最高點再高 4 cm（`ClimbStepMetres`）、而且還在 lane 最高點 10 cm（`ClimbBelowTopMetres`）以下，也算進展，重設 noProgress 計時。最多 (最高點 − 起點) / 4 cm 次，身體不再上升就照舊失敗。失敗事件多了 `walk.climbs`、`walk.rise`。 |
+| 計數 | `v2.agent.summary` 多了 `rc203 { intendedStops, walkClimbs, jumpTakeoffsSkipped }`；`v2.pit.summary` 多了 `intendedStops`；`v2.pit.handback` 多了 `intendedStop`；`v2.agent.result` 的 `walls.climbs`。分析器新增「RC203」一節；矩陣 gate 改成 rc203，舊報告會重新分析。 |
+| 預期 | 用新量法重算這三局：bigmap 未嘗試 1.0 / 10 分鐘（達標）、factory 煞車 0 %（達標）；Interchange 的嘗試失敗是真的，要看實機：往上爬算進展後，第一次就過的機會應該提高，但沒有逐幀資料，不能保證。 |
+| 測試 | RC169 測試第 114 節：IntendedStop 的各種情況與 1 秒窗；LaneTop；Climbed（這一局的上升 3 次、平的 lane、接近最高點、不到 4 cm、NaN、次數上限）；TakeoffSkipped；程式碼位置、計數、事件、分析器、矩陣、roadmap 的釘選；新規則不含地圖、位置、物件或 Bot 名稱。 |
+| 實機要確認 | 1. 分析報告開頭是 1.0.1+RC203.SPT416。 2. RC203 一節：intended stops 與 brakes left；Walk climb progress 的次數；Walk noProgress stalls 的 rise / climbs；Jump 的 takeoffSkipped。 3. 蹲著爬上車斗那種 WalkThrough，第一次就過。 |
+| 下一步 | RC204：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標；不用 Sandbox）。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

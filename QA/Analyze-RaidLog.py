@@ -362,6 +362,7 @@ def analyze(parts, source):
     rc200_section(events, w, out)  # RC200: owed steps out of reach approached along the player's breadcrumbs, not chased
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
+    rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -1018,7 +1019,9 @@ def agents_section(events, w, out):
         done = [e['payload'] for e in agent_results if e['payload'].get('outcome') == 'crossed']
         lost = [e['payload'] for e in agent_results if e['payload'].get('outcome') == 'failed']
         lat = [d['rejoin']['latency'] for d in done if d.get('rejoin') and d['rejoin'].get('latency', -1) >= 0]
-        brakes = sum(1 for d in done if d.get('rejoin') and d['rejoin'].get('brake'))
+        # RC203: a nearLeader Stop beside a standing player is the hand-back's own result, not a hand-over brake
+        intended = rc203_intended_stops(events)
+        brakes = sum(1 for d in done if d.get('rejoin') and d['rejoin'].get('brake') and id(d) not in intended)
         attempts = len(done) + len(lost)
         w('- Walk crossings (target >= 20, success >= 95%%): %d crossed, %d failed (detour)%s; first-try %d' % (
             len(done), len(lost), (' = %.0f%% success' % (100.0 * len(done) / attempts)) if attempts else '',
@@ -2949,6 +2952,121 @@ LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalk
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
 
 
+def _rc203_who(e):
+    b = e.get('bot')
+    return b.get('nickname') if isinstance(b, dict) else b
+
+
+def _rc203_leader_speed(events):
+    """The player's planar speed around a raid time from the breadcrumbs (None when too few)."""
+    crumbs = [(e.get('raidTime') or 0, (e.get('payload') or {}).get('position')) for e in events if e.get('eventType') == 'playerBreadcrumb']
+    crumbs = [c for c in crumbs if isinstance(c[1], dict)]
+    times = [c[0] for c in crumbs]
+
+    def speed_at(t):
+        if len(crumbs) < 2:
+            return None
+        i = bisect.bisect_left(times, t - 0.5)
+        j = bisect.bisect_left(times, t + 0.5)
+        i, j = min(max(i, 0), len(crumbs) - 1), min(max(j, 0), len(crumbs) - 1)
+        if j <= i or crumbs[j][0] - crumbs[i][0] <= 0.05:
+            return None
+        a, b = crumbs[i][1], crumbs[j][1]
+        return math.hypot(b['x'] - a['x'], b['z'] - a['z']) / (crumbs[j][0] - crumbs[i][0])
+    return speed_at
+
+
+def rc203_intended_stops(events):
+    """RC203: the crossed v2.agent.result payloads (by id) whose slow-down was an intended stop: a nearLeader hand-back to
+    Stop beside a standing player (< 1 m/s) within 1 s before, no fight. From RC203 the result says so itself
+    (rejoin.intendedStop, brake false); older builds are judged from the hand-back event (the breadcrumbs' speed before RC202)."""
+    speed_at = _rc203_leader_speed(events)
+    stops = collections.defaultdict(list)
+    for e in events:
+        if e.get('eventType') != 'v2.pit.handback':
+            continue
+        p = e.get('payload') or {}
+        if p.get('mode') != 'Stop' or str(p.get('why') or '').split(':')[0] != 'nearLeader' or p.get('combat'):
+            continue
+        spd = p.get('leaderSpeed')
+        if not isinstance(spd, (int, float)):
+            spd = speed_at(e.get('raidTime') or 0)
+        if isinstance(spd, (int, float)) and 0 <= spd < 1.0:
+            stops[_rc203_who(e)].append(e.get('raidTime') or 0)
+    out = set()
+    for e in events:
+        if e.get('eventType') != 'v2.agent.result':
+            continue
+        p = e.get('payload') or {}
+        r = p.get('rejoin') or {}
+        if 'intendedStop' in r:
+            if r.get('intendedStop'):
+                out.add(id(p))
+            continue
+        if not r.get('brake'):
+            continue
+        t = e.get('raidTime') or 0
+        if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
+            out.add(id(p))
+    return out
+
+
+def rc203_section(events, w, out):
+    """RC203 (raids 20261127-112122 Interchange, -113512 bigmap, -114828 factory4_day; RC202, PIT, 1 follower). factory: hand-over
+    brakes 2 of 5 (40 %), both a nearLeader Stop beside a standing player - the hand-back's own result, now an intended stop.
+    bigmap: no-attempt 4.0 / 10 min from one general bot at one place (a Jump, then its alternate Vault three times): the gate
+    counts failure episodes (a failure while a recovery step runs is that episode's). Interchange: the crouched WalkThrough up a
+    0.69 m step stalled with the body rising (noProgress), the restart crossed: a climb toward the lane's height is progress.
+    Lists the intended stops and the brakes left, failure events against episodes, Walk climbs and noProgress stalls with their
+    rise, and Jump takeoff misses whose whole window passed between two ticks."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    intended = rc203_intended_stops(events)
+    results = [e for e in events if e.get('eventType') == 'v2.agent.result' and ((e.get('payload') or {}).get('outcome') == 'crossed')]
+    slowed = [e for e in results if ((e['payload'].get('rejoin') or {}).get('brake')) or id(e['payload']) in intended]
+    left = [e for e in slowed if id(e['payload']) not in intended]
+    fails = [e for e in events if e.get('eventType') == 'v2.agent.failure' and not str((e.get('payload') or {}).get('reason') or '').startswith('forced:')]
+    episodes = [e for e in fails if (e.get('payload') or {}).get('step') is None]
+    by_cls = collections.Counter((e.get('payload') or {}).get('failure') or '?' for e in fails)
+    ep_cls = collections.Counter((e.get('payload') or {}).get('failure') or '?' for e in episodes)
+    walk_stalls = [e for e in fails if (e.get('payload') or {}).get('cls') == 'Walk' and (e.get('payload') or {}).get('reason') == 'noProgress']
+    climbs = sum(((e['payload'].get('walls') or {}).get('climbs') or 0) for e in results)
+    climbed_results = sum(1 for e in results if ((e['payload'].get('walls') or {}).get('climbs') or 0) > 0)
+    misses = [e for e in fails if (e.get('payload') or {}).get('reason') == 'jumpTakeoffMissed']
+
+    def skipped(p):
+        j = p.get('jump') or {}
+        if 'takeoffSkipped' in j:
+            return bool(j.get('takeoffSkipped'))
+        b = j.get('blocks') or {}
+        # older builds: only "early" ticks, then the one "overshot" tick - nothing seen inside the window
+        return bool(b) and b.get('overshot', 0) == 1 and set(b) <= {'early', 'overshot', 'airborne', 'transition'}
+    skips = [e for e in misses if skipped(e.get('payload') or {})]
+    if rc < 203 and not slowed and len(fails) == len(episodes) and not walk_stalls and not misses:
+        return
+    w('')
+    w('## RC203 Intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick')
+    w('- Crossings that slowed in the rejoin: %d; intended stops beside a standing player %d; brakes left %d of %d crossings%s' % (
+        len(slowed), len(slowed) - len(left), len(left), len(results),
+        (' (' + ', '.join('%.1f s %s' % (e.get('raidTime') or 0, _rc203_who(e)) for e in left[:8]) + ')') if left else ''))
+    w('- Failures: %d events (%s), %d episodes (%s); events while a recovery step ran %d' % (
+        len(fails), ', '.join('%s %d' % kv for kv in sorted(by_cls.items())) or 'none',
+        len(episodes), ', '.join('%s %d' % kv for kv in sorted(ep_cls.items())) or 'none', len(fails) - len(episodes)))
+    w('- Walk climb progress: %d clock restarts over %d crossings; Walk noProgress stalls %d%s' % (
+        climbs, climbed_results, len(walk_stalls),
+        (' (' + ', '.join('%.1f s %s #%s rose %s m, climbs %s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('edgeId'),
+            ((e.get('payload') or {}).get('walk') or {}).get('rise', '?'), ((e.get('payload') or {}).get('walk') or {}).get('climbs', '?')) for e in walk_stalls[:8]) + ')') if walk_stalls else ''))
+    w('- Jump takeoff misses: %d; the whole window passed between two ticks: %d%s' % (
+        len(misses), len(skips),
+        (' (' + ', '.join('%.1f s %s #%s from %s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('edgeId'),
+            ((e.get('payload') or {}).get('jump') or {}).get('missedFrom', '?')) for e in skips[:8]) + ')') if skips else ''))
+    out['rc203'] = {'slowed': len(slowed), 'intendedStops': len(slowed) - len(left), 'brakes': len(left), 'crossed': len(results),
+                    'failureEvents': len(fails), 'failureEpisodes': len(episodes), 'byClass': dict(by_cls), 'episodesByClass': dict(ep_cls),
+                    'walkClimbs': climbs, 'walkStalls': len(walk_stalls), 'jumpMisses': len(misses), 'jumpTakeoffsSkipped': len(skips)}
+    w('')
+
+
 def rc202_section(events, w, out):
     """RC202 (Interchange raid 20261127-094913, PIT, 1 follower): 3 of 21 crossings braked, all three a nearLeader hand-back
     to Stop with the player 3.4 / 4.5 / 4.8 m away and still running. The user chose (2026-11-27): with the player 4 - 5 m
@@ -4470,6 +4588,8 @@ MATRIX_TARGETS = [
     # key, label, target text, pass(value); pass None = a reference row, shown and kept but not a target (RC197)
     ('attemptFailurePct', 'attempt failure', '<= 2 %', lambda v: v <= 2.0),
     ('noAttemptPer10Min', 'no-attempt failures / 10 min', '<= 1', lambda v: v <= 1.0),
+    # RC203: the gate counts failure episodes; every ladder step's own failure is a reference row
+    ('noAttemptStepsPer10Min', 'no-attempt failures / 10 min, every ladder step', 'reference', None),
     ('teleportsPer4BotsPer10Min', 'automatic teleports / 4 bots / 10 min', '<= 1', lambda v: v <= 1.0),
     ('stuckOver8s', 'stuck or wrong way > 8 s', '0', lambda v: v == 0),
     # RC197: the handoff's 1.2 target leaves out reasonable queue waits: the gate is the % without the player's teleports and
@@ -4501,11 +4621,16 @@ def matrix_section(events, w, out, t0, t1):
     by_class = (out.get('rc169') or {}).get('byClass') or {}
     total = sum(sum(v.values()) for v in by_class.values()) if by_class else 0
     natural = collections.Counter()
+    natural_steps = collections.Counter()   # RC203: every failure event, a ladder step's own failure too (a reference row)
     for e in events:
         if e.get('eventType') == 'v2.agent.failure':
             p = e.get('payload') or {}
             if not str(p.get('reason') or '').startswith('forced:'):
-                natural[p.get('failure') or '?'] += 1
+                natural_steps[p.get('failure') or '?'] += 1
+                # RC203: one failed passage is one failure - a failure while a recovery step runs (step set) is that
+                # episode's, not a new one (bigmap raid 20261127-113512: one Jump, then its alternate Vault three times)
+                if p.get('step') is None:
+                    natural[p.get('failure') or '?'] += 1
     agents = out.get('agents') or {}
     teleports = ((out.get('rc173v') or {}).get('watchdogTeleports') or 0) + ((out.get('rc172c4') or {}).get('teleports') or 0)
     v = {}
@@ -4516,6 +4641,7 @@ def matrix_section(events, w, out, t0, t1):
         # rate over raids is QA/Build-AcceptanceMatrix.py's)
         per = max(minutes, 10.0)
         v['noAttemptPer10Min'] = round(natural.get('NoAttempt', 0) * 10.0 / per, 2)
+        v['noAttemptStepsPer10Min'] = round(natural_steps.get('NoAttempt', 0) * 10.0 / per, 2)   # RC203: reference
         v['teleportsPer4BotsPer10Min'] = round(teleports * 10.0 / per * 4.0 / max(1, followers), 2)
     if 'stuckOver8s' in out:
         v['stuckOver8s'] = (out.get('stuckOver8s') or {}).get('count', 0)
@@ -4555,10 +4681,11 @@ def matrix_section(events, w, out, t0, t1):
         'followers': followers, 'passThrough': opts.get('passThrough'), 'zombie': abps.get('zombieSurvival'),
         'fikaHost': bool(fika.get('installed')) and bool(fika.get('isServer')), 'roles': dict(roles), 'targetModes': dict(modes),
         'playerTeleports': (out.get('rc173h') or {}).get('teleports', 0), 'fights': sum(((out.get('rc172b2') or {}).get('fights') or {}).values()),
-        'naturalFailures': dict(natural), 'crossings': total, 'automaticTeleports': teleports,
+        'naturalFailures': dict(natural), 'naturalFailureSteps': dict(natural_steps), 'crossings': total, 'automaticTeleports': teleports,
         'pitCore': opts.get('pitFollowersCore'), 'pitCoreIs': opts.get('pitFollowersCoreIs')   # RC176: which core drove the PIT followers
     }
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc201'}
+    # RC203 migration: the gate counts failure episodes and leaves out intended stops (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc201'})
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc203'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
     w('- %s, %s, %.1f min, %d followers, PassThrough %s, zombie mode %s, Fika host %s; test bots %s; targets %s'

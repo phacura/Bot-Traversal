@@ -115,7 +115,9 @@ namespace BotTraversal.CoreV2.Agent
             rolling = jump.Rolling, rollingMissed = jump.RollingMissed,   // RC173f
             raisedLanding = jump.RaisedLanding,
             runUpLane = jump.RunUpLane, farSide = jump.FarSide, sprintCorrections = jump.SprintCorrections,   // RC171c
-            outOfRange = jump.OutOfRange, standIn = jump.StandIn, runTakeoff = jump.RunTakeoff   // RC173s
+            outOfRange = jump.OutOfRange, standIn = jump.StandIn, runTakeoff = jump.RunTakeoff,   // RC173s
+            takeoffSkipped = jump.TakeoffSkipped, missedFrom = float.IsNaN(jump.MissedFrom) ? (double?)null : Math.Round(jump.MissedFrom, 2),   // RC203
+            missedTick = float.IsNaN(jump.MissedTick) ? (double?)null : Math.Round(jump.MissedTick, 3)
         };
     }
 }

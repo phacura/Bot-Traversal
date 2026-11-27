@@ -97,6 +97,18 @@ namespace BotTraversal.CoreV2.Agent
             return room >= runUp - 0.4f ? null : NoRoom;
         }
 
+        /// <summary>
+        /// RC203 (bigmap raid 20261127-113512, #89): 70 ticks "early", then one tick 0.33 m past the takeoff point - the whole
+        /// takeoff window (TakeoffLead before .. MaxOvershoot past the raw start) passed between two ticks, so no rule but
+        /// "overshot" was ever seen there. Logged (jump.takeoffSkipped, the forward a tick before and the tick's time) to tell
+        /// a body moved on in one tick from one that ran through the window blocked by another rule.
+        /// </summary>
+        internal static bool TakeoffSkipped(float previousForward, float forward, float speed)
+        {
+            if (!Finite(previousForward) || !Finite(forward)) return false;
+            return previousForward < -JumpPolicy.TakeoffLead(speed) && forward > JumpPolicy.MaxOvershoot;
+        }
+
         /// <summary>Rule 4: a body past the takeoff window without jumping is a miss handed to the arbiter (no walk back).</summary>
         internal static bool Missed(float forward) => JumpPolicy.Overshot(forward);
 

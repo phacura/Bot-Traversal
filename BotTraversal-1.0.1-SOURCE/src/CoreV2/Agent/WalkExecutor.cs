@@ -26,6 +26,9 @@ namespace BotTraversal.CoreV2.Agent
         private Lane lane;
         private readonly LaneFollower follower = new LaneFollower();   // RC169f: entry and gates (pure)
         private float bestAlong, lastAdvanceAt, length;
+        private float bestY, laneTop;          // RC203: the best height so far and the lane's top (WalkPolicy.Climbed)
+        internal int Climbs;                   // RC203: no-progress clock restarts by a climb
+        internal float StartY, MaxY;           // RC203 trace: the body's height at Begin and the highest seen
         internal int Slides, OverlapsIgnored, WallClips;
         internal float Along, Lateral;
         internal int SkippedBehind;   // RC172b3: learned lane points behind the body at Begin (dropped)
@@ -113,6 +116,7 @@ namespace BotTraversal.CoreV2.Agent
             LanePolicy.Projection p0 = follower.Begin(lane, position.x, position.z);
             bestAlong = follower.Progress(position.x, position.z, p0.Arc);
             lastAdvanceAt = now;
+            bestY = StartY = MaxY = position.y; laneTop = WalkPolicy.LaneTop(lane.Y); Climbs = 0;   // RC203
             Slides = OverlapsIgnored = WallClips = 0;
             FailureReason = null;
             HitDoor = null;
@@ -254,6 +258,8 @@ namespace BotTraversal.CoreV2.Agent
             { Completion = "line"; return ExecutorStatus.Completed; }
             float progress = follower.Progress(pos.x, pos.z, along);
             if (WalkPolicy.Advanced(bestAlong, progress)) { bestAlong = progress; lastAdvanceAt = now; }
+            else if (WalkPolicy.Climbed(bestY, pos.y, laneTop)) { bestY = pos.y; lastAdvanceAt = now; Climbs++; AgentHost.WalkClimbs++; }   // RC203
+            if (pos.y > MaxY) MaxY = pos.y;   // RC203 trace
             LanePolicy.PointAt(lane, Mathf.Clamp(along, 0f, length), out _, out float corridorY, out _);
             string failure = WalkPolicy.Failure(now, lastAdvanceAt, absLateral, corridorY - pos.y,
                 BlockedByBody ? WalkPolicy.BlockedNoProgressSeconds : WalkPolicy.NoProgressSeconds);

@@ -215,6 +215,23 @@ namespace BotTraversal.CoreV2.Follow
             => !float.IsNaN(leaderPlanar) && !float.IsInfinity(leaderPlanar) && leaderPlanar > HandBackStopMetres &&
                !float.IsNaN(leaderSpeed) && leaderSpeed >= MovingLeaderFollowPolicy.LeaderMovingSpeed;
 
+        /// <summary>
+        /// RC203 (factory raid 20261127-114828: hand-over brakes 2 of 5 crossings, 40 %). Both were a nearLeader hand-back to
+        /// Stop with the player standing (0.0 / 0.02 m/s) 3.2 / 4.8 m away: the bot landed beside a still player and stopped,
+        /// as the follow asks. A Stop next to a still player is the hand-back's own result, not a brake in the hand-over; the
+        /// agent logs it as an intended stop (rejoin.intendedStop) and does not count it as a brake. A moving player, a fight
+        /// stop, a hold or an unknown speed: a brake as before.
+        /// </summary>
+        internal static bool IntendedStop(string why, HandBackMode mode, float leaderSpeed)
+            => mode == HandBackMode.Stop && Head(why) == "nearLeader" &&
+               !float.IsNaN(leaderSpeed) && !float.IsInfinity(leaderSpeed) && leaderSpeed >= 0f && leaderSpeed < MovingLeaderFollowPolicy.LeaderMovingSpeed;
+
+        internal const float IntendedStopSeconds = 1.0f;   // RC203: the crossing's result follows its hand-back within this
+
+        /// <summary>RC203: the intended stop was logged for this crossing (stopAt: its time, negative: none).</summary>
+        internal static bool WithinIntendedStop(float stopAt, float now)
+            => stopAt >= 0f && !float.IsNaN(now) && now >= stopAt && now - stopAt <= IntendedStopSeconds;
+
         private static string Head(string reason)
         {
             if (string.IsNullOrEmpty(reason)) return string.Empty;

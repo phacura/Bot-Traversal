@@ -20,7 +20,8 @@ ANALYZER = os.path.join(HERE, 'Analyze-RaidLog.py')
 
 TARGETS = [
     ('attemptFailurePct', 'attempt fail %'),
-    ('noAttemptPer10Min', 'no-attempt /10m'),
+    ('noAttemptPer10Min', 'no-attempt /10m'),   # RC203: failure episodes; every ladder step's failure is the reference below
+    ('noAttemptStepsPer10Min', 'no-attempt steps /10m'),
     ('teleportsPer4BotsPer10Min', 'teleports /4 bots /10m'),
     ('stuckOver8s', 'stuck > 8 s'),
     ('stillBeyondFollowPct', 'still % (beyond follow distance)'),   # RC201: the target; the two below are references
@@ -80,7 +81,9 @@ def collect(paths, reanalyze):
             # RC197: and one from before the reference rows (the gate is the hand-over gap and the still % not in a line)
             # RC201: and one from before the still % beyond the follow distance
             # RC201 migration: reports from before RC201's gate are analyzed again (was: stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc197'))
-            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc201')
+            # RC203: and one from before the failure episodes and the intended stops
+            # RC203 migration: reports from before RC203's gate are analyzed again (was: stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc201'))
+            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc203')
             if (data is None or 'matrix' not in data or stale or reanalyze) and os.path.exists(jsonl):
                 report = analyze(jsonl) or report
                 data = load(report)

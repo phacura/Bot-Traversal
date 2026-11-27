@@ -93,6 +93,7 @@ namespace BotTraversal.CoreV2.Agent
                 collider = exec.LastHitName
             } : null,
             exitSidePath = exec.ExitSidePath >= 0f ? Math.Round(exec.ExitSidePath, 2) : -1,
+            climbs = exec.Climbs, rise = Math.Round(exec.MaxY - exec.StartY, 2),   // RC203: climb progress and how far the body rose
             // RC169f: where on the lane the walk stopped
             lane = new { points = exec.LanePoints, segment = exec.LaneSegment, gatesPassed = exec.GatesPassed, nextGate = exec.GateVertex,
                 entryPending = exec.EntryPending, entryGate = exec.EntryGateAtBegin, entryDistance = Math.Round(exec.EntryDistanceAtBegin, 2) }

@@ -265,6 +265,30 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC169e: failures a walk may turn into an exit-side completion.</summary>
         internal static bool ExitSideCandidate(string failure) => failure == "noProgress" || failure == "lateralDrift";
 
+        // RC203 (Interchange raid 20261127-112122, the crouched WalkThrough #1000010 up 0.69 m over 0.77 m): the body pushed at
+        // the step's face and rose 0.14 m in 1.5 s without gaining along the lane (-0.11 -> -0.12), so noProgress ended the
+        // walk; the restart from the same spot crossed in 0.7 s (the same in the raid before, #16). On a lane that rises, a
+        // body climbing toward the lane's height is making progress too: each new height ClimbStepMetres above the best one
+        // so far restarts the no-progress clock, until the body is within ClimbBelowTopMetres of the lane's top. The clock
+        // can be restarted only (top - start) / ClimbStepMetres times, so a body that stops rising still fails as before.
+        internal const float ClimbStepMetres = 0.04f, ClimbBelowTopMetres = 0.1f;
+
+        /// <summary>RC203: the highest lane point (the lane's top), or NaN for no lane.</summary>
+        internal static float LaneTop(float[] ys)
+        {
+            if (ys == null || ys.Length == 0) return float.NaN;
+            float top = float.NegativeInfinity;
+            foreach (float y in ys) if (!float.IsNaN(y) && y > top) top = y;
+            return float.IsNegativeInfinity(top) ? float.NaN : top;
+        }
+
+        /// <summary>RC203: the body rose a step above its best height while still below the lane's top (the caller stores the new best).</summary>
+        internal static bool Climbed(float bestY, float y, float laneTop)
+        {
+            if (float.IsNaN(bestY) || float.IsNaN(y) || float.IsNaN(laneTop) || float.IsInfinity(bestY) || float.IsInfinity(y) || float.IsInfinity(laneTop)) return false;
+            return bestY < laneTop - ClimbBelowTopMetres && y >= bestY + ClimbStepMetres;
+        }
+
         /// <summary>Progress bookkeeping: true when "along" improved by a step (the caller stores the new best).</summary>
         internal static bool Advanced(float bestAlong, float along) => along >= bestAlong + ProgressStepMetres;
 

@@ -59,6 +59,9 @@ namespace BotTraversal.CoreV2.Agent
         internal float DemonstratedSpeed;  // RC173s: the player's approach speed (RunTakeoffSpeed)
         internal string OutOfRange;        // RC173s: why the body cannot run up forward from where it stands (null: in range)
         internal bool RunTakeoff;          // RC173s: a Sprint jump that took off in the Run state (JumpForwardPolicy rule 2)
+        internal bool TakeoffSkipped;       // RC203: the takeoff window passed between two ticks (JumpForwardPolicy.TakeoffSkipped)
+        internal float MissedFrom = float.NaN, MissedTick = float.NaN;   // RC203 trace: the forward a tick before the miss, the tick's time
+        private float lastRunUpForward = float.NaN, lastRunUpAt = -1f;   // RC203
 
         internal float Length => length;
         internal float Span => span;
@@ -76,6 +79,7 @@ namespace BotTraversal.CoreV2.Agent
             staging = stagingPoint; settle = settlePoint;
             FailureReason = null; Completion = null; TakeoffBlock = null; Refused = null;
             Blocks.Clear();
+            TakeoffSkipped = false; MissedFrom = MissedTick = float.NaN; lastRunUpForward = float.NaN; lastRunUpAt = -1f;   // RC203
             Triggered = Started = JumpNow = WantsSprint = false;
             SawJumpState = LandingUnsteady = false;
             Corrections = 0; SpeedCap = float.NaN; StateLatency = -1f; AirSeconds = 0f; LandForward = 0f; LandDrop = 0f; LandToSettle = -1f; MaxHeight = 0f;
@@ -245,7 +249,15 @@ namespace BotTraversal.CoreV2.Agent
                     Blocks[block] = Blocks.TryGetValue(block, out int n) ? n + 1 : 1;
                     // RC173s rule 4: past the takeoff window without jumping (legacy MissedJumpWindow) is the arbiter's - a stand-in
                     // link first - never a walk back to a run-up point (RC171b - RC173f walked back up to twice, 6 m)
-                    if (JumpForwardPolicy.Missed(Forward)) return Fail("jumpTakeoffMissed", "overshot:" + block);
+                    if (JumpForwardPolicy.Missed(Forward))
+                    {
+                        // RC203: the forward a tick before, and whether the whole window passed between the two ticks
+                        MissedFrom = lastRunUpForward; MissedTick = lastRunUpAt >= 0f ? now - lastRunUpAt : float.NaN;
+                        TakeoffSkipped = JumpForwardPolicy.TakeoffSkipped(lastRunUpForward, Forward, Speed);
+                        if (TakeoffSkipped) AgentHost.JumpTakeoffsSkipped++;
+                        return Fail("jumpTakeoffMissed", "overshot:" + block);
+                    }
+                    lastRunUpForward = Forward; lastRunUpAt = now;   // RC203
                     if (Forward >= bestForward + JumpPolicy.ProgressEpsilon) { bestForward = Forward; lastProgressAt = now; }
                     if (now - lastProgressAt > (blockedByBody ? DropPolicy.BlockedNoProgressSeconds : JumpPolicy.EntryNoProgressSeconds))
                         return Fail("jumpEntryNotAcquired", "runUpStalled:" + block);

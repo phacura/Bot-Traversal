@@ -51,6 +51,7 @@ namespace BotTraversal.CoreV2.Follow
             internal int Leaks;
             internal string HandBackPending;   // BT's route ended while the agent held the bot: given back once it is idle
             internal float LastHandBackAt = -1f;
+            internal float IntendedStopAt = -1f;   // RC203: a nearLeader Stop beside a standing player (PitFollowerPolicy.IntendedStop)
             internal int PendingTries;
             internal float PendingSince;       // RC181: when the step became owed to the agent
             internal bool OwnAiWaiting;        // RC181: the agent refuses it while the own AI drives; it stays owed
@@ -70,6 +71,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int LivenessKicks, LivenessTeleports;
         internal static int HandBacks, HandBackStops, HandBacksFailed, CombatRoutes, CombatSpells, FollowerLeaks, AssignRefusals, OwnPathScopes;   // RC172b2
         internal static int NearLeaderRoutes, NearLeaderRoutesFailed;   // RC202: nearLeader hand-backs with the player 4 - 5 m away and moving
+        internal static int IntendedStops;   // RC203: nearLeader Stops beside a standing player (not a brake in the hand-over)
         internal static int Rescues, LivenessNearestNavMesh;   // RC172b3
         internal static readonly Dictionary<string, int> HoldReasons = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static readonly Dictionary<string, int> CombatReasons = new Dictionary<string, int>(StringComparer.Ordinal);   // RC172b2
@@ -86,6 +88,7 @@ namespace BotTraversal.CoreV2.Follow
             LivenessKicks = LivenessTeleports = 0;
             HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
             NearLeaderRoutes = NearLeaderRoutesFailed = 0;   // RC202
+            IntendedStops = 0;   // RC203
             Rescues = LivenessNearestNavMesh = 0;   // RC172b3
             Medicals.Clear(); MedicalStaleHolds = 0;   // RC180
             OwnAiWaits = 0;   // RC181
@@ -415,10 +418,14 @@ namespace BotTraversal.CoreV2.Follow
                 try { using (TestBotMotionGuard.Issue()) bot.Mover?.Stop(); MoverStops++; HandBackStops++; } catch { status = "stopException"; }
             }
             else if (mode == HandBackMode.Route) HandBacks++;
+            bool intendedStop = r.Combat == null && PitFollowerPolicy.IntendedStop(why, mode, leaderSpeed);   // RC203
+            r.IntendedStopAt = intendedStop ? now : -1f;
+            if (intendedStop) IntendedStops++;
             V2Log.Event("v2.pit.handback", bot, new
             {
                 why, mode = mode.ToString(), leader = Math.Round(planar, 1), status, combat = r.Combat, agent = AgentHost.StateOf(bot),
-                leaderSpeed = Math.Round(leaderSpeed, 2), nearRoute   // RC202
+                leaderSpeed = Math.Round(leaderSpeed, 2), nearRoute,   // RC202
+                intendedStop   // RC203
             });
         }
 
@@ -456,6 +463,10 @@ namespace BotTraversal.CoreV2.Follow
         /// route, never BT's old one). A crossing on the bot's own route with no BT route behind it (a fight) is not ours:
         /// false, the agent re-issues the bot's own destination.
         /// </summary>
+        /// <summary>RC203: this bot's last hand-back was an intended stop beside a standing player, within the window.</summary>
+        internal static bool StoppedBesideStillLeader(BotOwner bot, float now)
+            => bot?.ProfileId != null && Runs.TryGetValue(bot.ProfileId, out Run r) && PitFollowerPolicy.WithinIntendedStop(r.IntendedStopAt, now);
+
         internal static bool Reissue(BotOwner bot, bool planned)
         {
             if (bot?.ProfileId == null || !Runs.TryGetValue(bot.ProfileId, out Run r)) return false;
@@ -753,6 +764,7 @@ namespace BotTraversal.CoreV2.Follow
                 combatSpells = CombatSpells, combatReasons = CombatReasons, followerLeaks = FollowerLeaks, assignRefusals = AssignRefusals,
                 ownPathScopes = OwnPathScopes,
                 nearLeaderRoutes = NearLeaderRoutes, nearLeaderRoutesFailed = NearLeaderRoutesFailed,   // RC202
+                intendedStops = IntendedStops,   // RC203
                 rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3
                 patrolStops = PatrolStopGuard.Summary(),   // RC173d
                 medicalStale = MedicalStaleHolds,   // RC180
