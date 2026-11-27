@@ -23,6 +23,7 @@ TARGETS = [
     ('noAttemptPer10Min', 'no-attempt /10m'),
     ('teleportsPer4BotsPer10Min', 'teleports /4 bots /10m'),
     ('stuckOver8s', 'stuck > 8 s'),
+    ('stillBeyondFollowPct', 'still % (beyond follow distance)'),   # RC201: the target; the two below are references
     ('stillExcludingLinesPct', 'still % (not in a line)'),   # RC197: the handoff 1.2 target; the raw % below is a reference
     ('stillWhilePlayerMovesPct', 'still % raw'),
     ('rejoinP90', 'rejoin p90 s'),
@@ -77,7 +78,9 @@ def collect(paths, reanalyze):
             # RC176: a report from before the cell said which core drove the PIT followers is analyzed again too
             stale = data is not None and 'pitCore' not in ((data.get('matrix') or {}).get('cell') or {})
             # RC197: and one from before the reference rows (the gate is the hand-over gap and the still % not in a line)
-            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc197')
+            # RC201: and one from before the still % beyond the follow distance
+            # RC201 migration: reports from before RC201's gate are analyzed again (was: stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc197'))
+            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc201')
             if (data is None or 'matrix' not in data or stale or reanalyze) and os.path.exists(jsonl):
                 report = analyze(jsonl) or report
                 data = load(report)

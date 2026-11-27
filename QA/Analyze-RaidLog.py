@@ -139,6 +139,15 @@ def legacy_kpi(events):
     def in_line(bot, t):
         return any(s0 - 0.5 <= t <= s1 + 0.5 for s0, s1 in lines.get(bot, ()))
 
+    # RC201: the matrix counts a still second only when the bot stands beyond the follow distance (the mod's moving-leader
+    # follow distance from the session header, 5 m by default): a follower standing inside it while the player walks on is
+    # where it should be, not left behind
+    header = next((e.get('payload') or {} for e in events if e.get('eventType') == 'session.header'), None) or {}
+    try:
+        follow = float((header.get('options') or {}).get('movingFollowDistance', 5.0))
+    except (TypeError, ValueError):
+        follow = 5.0
+
     per_bot = collections.defaultdict(list)
     for e in events:
         if e.get('eventType') == 'followerSnapshot':
@@ -149,6 +158,7 @@ def legacy_kpi(events):
         moving_still = 0
         teleport_still = 0   # RC177: of those, the player's own teleport (over 15 m in one second; no run is that fast)
         queue_still = 0      # RC197: of the others, in a crossing's line or crossing
+        beyond_still = 0     # RC201: of the rest, beyond the follow distance
         for t, lead, disp, combat in snaps:
             if disp < 0.15 and lead > 3:
                 a, b = player_pos(t - 1), player_pos(t)
@@ -158,6 +168,8 @@ def legacy_kpi(events):
                         teleport_still += 1
                     elif in_line(bot, t):
                         queue_still += 1
+                    elif lead > follow:
+                        beyond_still += 1
         windows, cur = [], None
         moving_windows, mcur = [], None
         for t, lead, disp, combat in snaps:
@@ -189,6 +201,9 @@ def legacy_kpi(events):
             'playerMovingBotStillPercentNoTeleport': round(100.0 * (moving_still - teleport_still) / len(snaps), 1) if snaps else 0,
             'playerMovingBotStillInLineSnapshots': queue_still,
             'playerMovingBotStillPercentNoLine': round(100.0 * (moving_still - teleport_still - queue_still) / len(snaps), 1) if snaps else 0,
+            'followDistance': follow,   # RC201
+            'playerMovingBotStillBeyondFollowSnapshots': beyond_still,
+            'playerMovingBotStillPercentBeyondFollow': round(100.0 * beyond_still / len(snaps), 1) if snaps else 0,
             'stillWindowsOver1p5s': len(windows),
             'stillWindowSeconds': round(sum(w[1] - w[0] for w in windows), 1),
             'longestStillWindow': max(windows, key=lambda w: w[1] - w[0]) if windows else None,
@@ -282,6 +297,10 @@ def analyze(parts, source):
     if any(k.get('playerMovingBotStillInLineSnapshots') for k in kpi.values()):   # RC197
         w('- Without the player\'s teleports and the seconds in a crossing\'s line or crossing (handoff 1.2, the matrix target): ' + ', '.join(
             '%s %s %% (%d in line)' % (bot, k['playerMovingBotStillPercentNoLine'], k['playerMovingBotStillInLineSnapshots']) for bot, k in kpi.items()))
+    if kpi:   # RC201: the matrix target
+        w('- Of those, beyond the follow distance (the matrix target, RC201): ' + ', '.join(
+            '%s %s %% (%d snapshots beyond %s m)' % (bot, k['playerMovingBotStillPercentBeyondFollow'], k['playerMovingBotStillBeyondFollowSnapshots'],
+                                                    k['followDistance']) for bot, k in kpi.items()))
     w('')
 
     # RC164 eight-second guarantee, link probe, performance
@@ -341,6 +360,7 @@ def analyze(parts, source):
     rc198_section(events, w, out)  # RC198: move-ups sent back out of a lead-in; test-tool targets held while on a link; failures after a test-tool move
     rc199_section(events, w, out)  # RC199: Drop landings that stopped on the far side; Drops started 'inside' off their path
     rc200_section(events, w, out)  # RC200: owed steps out of reach approached along the player's breadcrumbs, not chased
+    rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2928,6 +2948,65 @@ LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalk
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
 
 
+def rc201_section(events, w, out):
+    """RC201 (Interchange raid 20261127-094913, PIT, 1 follower): the player went back down WalkThrough #33 (0.69 m long,
+    episode 17, the recorder's knownWay reverse). A link shorter than the 1.5 m match radius also matched with its ends
+    swapped, so the trail took #33 (one way up) for the step: its staging point lay on the player's new side (RC200's
+    approach lane carried Ghost down, the chain walked #33 up again), Ghost stood above the next DropDown out of reach and
+    the watchdog teleported him. RC200's raid (20261126-231248, episode 19) was the same link the same way. Lists, for any
+    build, the demonstrations the recorder saw crossing a known link backwards and whether the trail then used that link
+    (target 0), and the published links passed over as reversed (v2.trail.reversed, RC201+)."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    def who(e):
+        b = e.get('bot')
+        return b.get('nickname') if isinstance(b, dict) else b
+    backwards = {}   # episode -> (time, kind, known link)
+    used = []        # (time, bot, episode, kind, link, how)
+    used_keys = set()
+    reversed_rows = []
+    results = {}
+    summ = None
+    for e in events:
+        et, b, t, p = e.get('eventType'), who(e), e.get('raidTime') or 0, e.get('payload') or {}
+        if et == 'v2.capture.episode' and p.get('knownWay') == 'reverse' and p.get('known') is not None:
+            backwards[p.get('episode')] = (t, p.get('kind'), p.get('known'))
+        elif et in ('v2.trail.cross', 'v2.trail.chain', 'v2.trail.approachLane'):
+            ep = p.get('next') if et == 'v2.trail.chain' else p.get('episode')
+            link = p.get('stepEdgeId') if et == 'v2.trail.approachLane' else p.get('edgeId')
+            if ep in backwards and link == backwards[ep][2] and (b, ep) not in used_keys:
+                used_keys.add((b, ep))
+                used.append((t, b, ep, backwards[ep][1], link, et.split('.')[-1]))
+        elif et == 'v2.trail.decision' and p.get('owed') in backwards and p.get('refused') == 'stagingUnreachable' and (b, p.get('owed')) not in used_keys:
+            # before RC201 the matched link's staging point lay on the player's new side: refused as out of reach
+            used_keys.add((b, p.get('owed')))
+            used.append((t, b, p.get('owed'), backwards[p['owed']][1], backwards[p['owed']][2], 'stagingUnreachable'))
+        elif et == 'v2.trail.reversed':
+            reversed_rows.append((t, b, p.get('episode'), p.get('kind'), p.get('edgeId')))
+        elif et == 'v2.trail.result' and p.get('episode') in backwards:
+            results.setdefault((b, p.get('episode')), p.get('outcome'))
+        elif et == 'v2.trail.summary':
+            summ = p.get('reversed') or summ
+    if rc < 201 and not backwards:
+        return
+    w('')
+    w('## RC201 Steps crossed backwards over a short published link')
+    w('- Demonstrations crossing a known link backwards (recorder knownWay reverse): %d%s' % (
+        len(backwards), (' (' + ', '.join('episode %s %s #%s at %.1f s' % (ep, v[1], v[2], v[0]) for ep, v in sorted(backwards.items())[:8]) + ')') if backwards else ''))
+    w('- Of them taken by the trail as that link, the other way (target 0): %d%s' % (
+        len(used), (' (' + ', '.join('%.1f s %s episode %s %s #%s by %s' % x for x in used[:8]) + ')') if used else ''))
+    if rc >= 201 or reversed_rows:
+        w('- Published links passed over as reversed: %d%s' % (
+            len(reversed_rows), (' (' + ', '.join('%.1f s %s episode %s %s #%s' % x for x in reversed_rows[:8]) + ')') if reversed_rows else ''))
+        res = collections.Counter(results.values())
+        w('- Those steps then: %s' % (', '.join('%s %d' % kv for kv in sorted(res.items())) or '-'))
+        w('- Summary: %s' % (summ or '-'))
+    out['rc201'] = {'backwardsDemonstrations': len(backwards), 'takenAsTheLinkTheOtherWay': len(used),
+                    'reversedPassedOver': len(reversed_rows), 'stepResults': dict(collections.Counter(results.values()))}
+    w('')
+
+
 def rc200_section(events, w, out):
     """RC200 (Interchange raid 20261126-231248, PIT, 1 follower): the player ran down a rubble slope the plain NavMesh does
     not join and dropped off its end (DropDown episode 20). Its staging point was unreachable from Ghost's side of the gap
@@ -4332,7 +4411,11 @@ MATRIX_TARGETS = [
     ('stuckOver8s', 'stuck or wrong way > 8 s', '0', lambda v: v == 0),
     # RC197: the handoff's 1.2 target leaves out reasonable queue waits: the gate is the % without the player's teleports and
     # the seconds in a crossing's line; the raw % (RC175-RC196's gate) stays as a reference row, comparable with old raids
-    ('stillExcludingLinesPct', 'still while the player moves, not in a line (worst bot)', '<= 3 %', lambda v: v <= 3.0),
+    # RC201: and only beyond the follow distance (a follower inside it is where it should be); the % out of lines (RC197-RC200's
+    # gate) stays as a reference row
+    # RC201 migration: the gate is the still % beyond the follow distance (was: ('stillExcludingLinesPct', 'still while the player moves, not in a line (worst bot)', '<= 3 %', lambda v: v <= 3.0),)
+    ('stillBeyondFollowPct', 'still while the player moves, beyond the follow distance, not in a line (worst bot)', '<= 3 %', lambda v: v <= 3.0),
+    ('stillExcludingLinesPct', 'still while the player moves, not in a line (worst bot)', 'reference', None),
     ('stillWhilePlayerMovesPct', 'still while the player moves, raw (worst bot)', 'reference', None),
     ('rejoinP90', 'action end -> moving again p90', '<= 0.3 s', lambda v: v <= 0.3),
     # RC197: the roadmap's RC169b gate is the hand-over gap (link freed -> the next bot granted); the line wait holds every
@@ -4376,6 +4459,7 @@ def matrix_section(events, w, out, t0, t1):
     if kpi:
         v['stillWhilePlayerMovesPct'] = max((b.get('playerMovingBotStillPercent') or 0) for b in kpi.values())
         v['stillExcludingLinesPct'] = max((b.get('playerMovingBotStillPercentNoLine', b.get('playerMovingBotStillPercent')) or 0) for b in kpi.values())
+        v['stillBeyondFollowPct'] = max((b.get('playerMovingBotStillPercentBeyondFollow') or 0) for b in kpi.values())   # RC201
     if agents.get('rejoinP90') is not None:
         v['rejoinP90'] = round(agents['rejoinP90'], 3)
     if (out.get('rc169') or {}).get('waitP90') is not None:
@@ -4411,7 +4495,7 @@ def matrix_section(events, w, out, t0, t1):
         'naturalFailures': dict(natural), 'crossings': total, 'automaticTeleports': teleports,
         'pitCore': opts.get('pitFollowersCore'), 'pitCoreIs': opts.get('pitFollowersCoreIs')   # RC176: which core drove the PIT followers
     }
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc197'}
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc201'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
     w('- %s, %s, %.1f min, %d followers, PassThrough %s, zombie mode %s, Fika host %s; test bots %s; targets %s'

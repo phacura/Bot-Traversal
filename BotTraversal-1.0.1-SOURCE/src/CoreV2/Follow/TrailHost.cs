@@ -64,6 +64,7 @@ namespace BotTraversal.CoreV2.Follow
         private static readonly Dictionary<int, Dictionary<string, object>> Sources = new Dictionary<int, Dictionary<string, object>>();
         private static readonly List<TraversalEdge> Published = new List<TraversalEdge>();
         private static readonly HashSet<int> SameWayLogged = new HashSet<int>();   // RC173h
+        private static readonly HashSet<int> ReversedLogged = new HashSet<int>();   // RC201
         private static readonly List<V3> Scratch = new List<V3>(32);
         private static readonly NavMeshPath PlainPath = new NavMeshPath();
         private static int snapshotFrame = -1, laneIds;
@@ -81,6 +82,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int DropRunIns, DropCrouchesDeferred;   // RC195: temporary Drops on the player's run-in; crouched ones down where the player went down
         internal static int LanesFromWalked, RepeatFailures;   // RC196: lanes back from the walked point (past a retired step); failures not counted twice
         internal static int ApproachLanes, ApproachLaneMisses, ApproachLaneRepeats, ApproachChained;   // RC200: approach lanes over a NavMesh gap into an unreachable step
+        internal static int ReversedSkipped, ReversedSteps;   // RC201: published links passed over because the step crossed them the other way
         internal const string ApproachSource = "approachLane";   // RC200
         private static readonly List<V3> ApproachScratch = new List<V3>(48);   // RC200
         private static readonly HashSet<long> HeadGaveWayLogged = new HashSet<long>();   // RC194: once per follower and step
@@ -101,6 +103,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             Followers.Clear(); Points.Clear(); Episodes.Clear(); Temporary.Clear(); Refused.Clear(); Sources.Clear();
             SameWayLogged.Clear();   // RC173h
+            ReversedLogged.Clear();   // RC201
             snapshotFrame = -1; laneIds = 0; nextSummaryAt = 0f;
             Decisions = Crosses = CrossesPublished = CrossesTemporary = Skips = Chases = Stops = Follows = 0;
             PlainChecks = PlainPartialChases = 0;
@@ -114,6 +117,7 @@ namespace BotTraversal.CoreV2.Follow
             DropRunIns = DropCrouchesDeferred = 0;   // RC195
             LanesFromWalked = RepeatFailures = 0;   // RC196
             ApproachLanes = ApproachLaneMisses = ApproachLaneRepeats = ApproachChained = 0;   // RC200
+            ReversedSkipped = ReversedSteps = 0;   // RC201
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
             TeammateChaseHolds = 0;   // RC173y
@@ -733,7 +737,11 @@ namespace BotTraversal.CoreV2.Follow
             PrivateLinkPublisher.All(Published);
             foreach (TraversalEdge p in Published)
             {
-                if (!TrailEdges.SameCrossing(p.Class, p.Entry, p.Exit, cls, entry, exit)) continue;
+                if (!TrailEdges.SameCrossing(p.Class, p.Entry, p.Exit, cls, entry, exit))
+                {
+                    if (TrailEdges.SamePlaceReversed(p.Class, p.Entry, p.Exit, cls, entry, exit)) NoteReversed(bot, ep, p, entry, exit);   // RC201
+                    continue;
+                }
                 if (p.Crouch && AgentHost.CrouchOffAreas != 0) continue;
                 if (crouchDrop && p.Class == EdgeClass.Drop && !p.Crouch) { StandingDropsPassed++; continue; }   // RC193a: the crouched temporary edge instead
                 source = "published";
@@ -790,6 +798,23 @@ namespace BotTraversal.CoreV2.Follow
                 vault = e.Vault != null, jump = e.Jump != null, staging = Vec(e.StagingIn), settle = Vec(e.SettleOut), entry = Vec(e.Entry), exit = Vec(e.Exit)
             });
             return e;
+        }
+
+        /// <summary>
+        /// RC201: a published link at the step's place that runs the other way (TrailEdges.SameCrossing) is passed over: the
+        /// step is crossed the way the player went (another published link that way, else its own temporary edge). Logged
+        /// once per step (v2.trail.reversed).
+        /// </summary>
+        private static void NoteReversed(BotOwner bot, TrailEpisode ep, TraversalEdge p, V3 entry, V3 exit)
+        {
+            ReversedSkipped++;
+            if (!ReversedLogged.Add(ep.EpisodeId)) return;
+            ReversedSteps++;
+            V2Log.Event("v2.trail.reversed", bot, new
+            {
+                episode = ep.EpisodeId, kind = ep.Kind, edgeId = p.Id, cls = p.Class.ToString(),
+                entry = Vec(entry), exit = Vec(exit), linkEntry = Vec(p.Entry), linkExit = Vec(p.Exit)
+            });
         }
 
         /// <summary>
@@ -1218,6 +1243,7 @@ namespace BotTraversal.CoreV2.Follow
                 dropRunIns = DropRunIns, dropCrouchesDeferred = DropCrouchesDeferred,   // RC195
                 lanesFromWalked = LanesFromWalked, repeatFailures = RepeatFailures,   // RC196
                 approach = new { lanes = ApproachLanes, misses = ApproachLaneMisses, repeats = ApproachLaneRepeats, chained = ApproachChained },   // RC200
+                reversed = new { skipped = ReversedSkipped, steps = ReversedSteps },   // RC201
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 teammateChaseHolds = TeammateChaseHolds,   // RC173y rule 2
                 held = new { crossed = HeldCrossings, refused = HeldRefusals },   // RC173f

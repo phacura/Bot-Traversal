@@ -1078,6 +1078,21 @@
 | 實機要確認 | 1. 分析報告開頭是 1.0.1+RC200.SPT416。 2. RC200 一節：「followed by a watchdog teleport of the same bot within 20 s」是 0；如果有走不到的下一步，「Approach lanes」有次數，結果是 crossed，之後那一步也是 crossed。 3. 同樣的地方（從斜坡跑下去再跳下）隊友會跟著走下斜坡再跳。 4. 自動傳送回到每 4 隻每 10 分鐘 1 次以下。 |
 | 下一步 | RC201：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標；不用 Sandbox）。同時看不動比例：如果仍主要是 PIT 在 5 m 內的停頓，再決定是讓 Bot Traversal 在你開始走時更早接手，還是讓驗收矩陣只算離你超過跟隨距離的不動。 |
 
+## RC201：反方向走過一條很短的已發佈 link，不再被當成那條 link；驗收矩陣的不動只算離你超過跟隨距離的
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者（2026-11-27）附上 RC200 的 Interchange 20261127-094913（16.2 分鐘，1 隻 PIT 隊友 Ghost）的 log 與資料檔，說第一次 Ghost 仍然沒有跟著跳下去，而是卡住後被傳送；並要求驗收矩陣只算離玩家超過跟隨距離的不動。 |
+| 分析 | 跨越 21 次、1 次 Attempted 失敗（4.76 %）、1 次自動傳送（2.47 / 4 隻 / 10 分鐘）、1 次卡住超過 8 秒、交棒煞車 3 次（14.29 %）、每幀 0.13 ms。舊的不動比例（排除排隊）3.8 %；改成只算超過跟隨距離（5 m）後是 1.1 %，達標。 |
+| 原因（1665 – 1680 s） | 你從上層走下一條很短的已發佈 WalkThrough #33（0.69 m 長、高差 0.31 m；錄製器記成第 17 段，knownWay reverse）。`TrailEdges.SameCrossing` 只看兩端是否都在 1.5 m / 0.6 m 內，比 1.5 m 還短的 link 兩端對調也一樣成立，所以 trail 把「往上的 #33」當成這一步。#33 的起點在你走下去的那一側，Ghost 走不到（stagingUnreachable），RC200 的 approach lane 沿你的足跡把 Ghost 帶下去，接著 chain 又照 #33 往上走回去。Ghost 回到上層，下一步的 DropDown（第 18 段）下方沒有它走得到的足跡（noReachableBreadcrumb，10 次檢查），追你的路線 PathPartial 停在 NavMesh 邊緣，8 秒後被看門狗傳送。所有舊 log 中，RC200 那一局（20261126-231248）的第 7 段與第 19 段也是同一個錯誤（同一條 link、同一個方向，被判成 stagingUnreachable）；RC200 當時看到的是結果（走不到），不是原因。 |
+| 修正 RC201 | `TrailEdges.SameCrossing` 加上方向：兩端對調後更吻合（平面 + 高差的距離和，差距超過 0.3 m，`Reversed`）就不是同一個跨越。兩端幾乎在同一點的 link 兩個方向一樣吻合，照舊；NaN 照舊。trail（`Resolve`）、路線抵扣（`NoteRouteCrossed`）、同路替代（`SameWay` / `StandIn`）與當下示範（`LiveDemonstrations`）都經過這個規則。已發佈的 link 本來就是單向（`bidirectional = false`），所以反方向的那一次會照你走的方向用自己的暫時 edge，當下示範也會把反方向記成新的一條。trail 在同一個位置跳過反方向的 link 時記一次 `v2.trail.reversed`（`SamePlaceReversed`），摘要多了 `reversed`（skipped、steps）。 |
+| 驗收矩陣 | 使用者要求：不動只算 Bot 離你超過跟隨距離（session header 的 `movingFollowDistance`，預設 5 m）。分析器的 Follow KPI 多了 `playerMovingBotStillPercentBeyondFollow`（仍排除你的傳送與排隊），矩陣的門檻改成 `stillBeyondFollowPct` ≤ 3 %；排除排隊的比例（RC197 – RC200 的門檻）改為參考列。`gates` 改成 rc201，舊報告會重新分析。 |
+| 其他項目（這版未改） | 失敗 1 次：1552 s 廂型車內的蹲姿 WalkThrough #16（6.23 m，學習稽核標為 body blocked along the lane），第 1 次從靜止開始蹲下後 1.6 秒沒有前進（noProgress），第 2 次從起點重來就過去了（在 8 秒保證內）。煞車 3 次全部是過完後在你 3.4 / 4.5 / 4.8 m 內交還為 Stop（nearLeader），都在跟隨距離內。 |
+| 分析器 | 新增「RC201」一節：錄製器看到反方向走過已知 link 的示範數、其中被 trail 當成那條 link（含舊版被判 stagingUnreachable）的次數（目標 0）、跳過的反方向 link 與那一步的結果。 |
+| 測試 | RC169 測試第 112 節：這局 #33 的兩端與第 15 段（往上）、第 17 段（往下）；兩端幾乎同點、NaN、偏 0.5 m 同方向、幾乎對調；同路替代；程式碼位置、事件、摘要、分析器、矩陣、roadmap 的釘選；新規則不含地圖、位置、物件或 Bot 名稱。RC197 的兩個釘選改為 RC201 migration。 |
+| 實機要確認 | 1. 分析報告開頭是 1.0.1+RC201.SPT416。 2. RC201 一節：「taken by the trail as that link, the other way」是 0；如果你反方向走過短的已知 link，「passed over as reversed」有次數、那一步是 crossed。 3. Interchange 同一個地方（走下短的 WalkThrough、跑下斜坡再跳下），Ghost 第一次就跟著下來，不被傳送。 4. 驗收矩陣的 still % (beyond follow distance) ≤ 3 %。 |
+| 下一步 | RC202：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標；不用 Sandbox）。煞車：交還時若你在 4 – 5 m 而且還在走，是否改成短路線而不是 Stop，或煞車只算跟隨距離外的；廂型車內蹲姿通道第一次從靜止開始的 noProgress。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

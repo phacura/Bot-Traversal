@@ -970,11 +970,42 @@ namespace BotTraversal.CoreV2.Follow
             return (settled - raw).PlanarLength <= SettledNearRawMetres && Math.Abs(settled.Y - raw.Y) <= 1f ? settled : raw;
         }
 
-        /// <summary>Does a published edge cross the same place in the same direction (entry and exit within 1.5 m / 0.6 m)?</summary>
+        /// <summary>
+        /// Does a published edge cross the same place in the same direction (entry and exit within 1.5 m / 0.6 m)?
+        /// RC201: and not the other way: a link shorter than the match radius also matches with its ends swapped. Raid
+        /// 20261127-094913, 1665 s: the player went back down WalkThrough #33 (0.69 m, 0.31 m up; episode 17, the recorder's
+        /// knownWay reverse); #33 one way up matched, its staging point lay on the player's new side, the approach lane carried
+        /// Ghost down and the chain walked #33 up again; Ghost stood above the next DropDown (episode 18), out of reach, and was
+        /// teleported. Raid 20261126-231248 (RC200's), episode 19: the same link the same way, chased as stagingUnreachable.
+        /// Links are one way (PrivateLinkPublisher: not bidirectional): the way back is a demonstration of its own.
+        /// </summary>
         internal static bool SameCrossing(EdgeClass publishedClass, V3 publishedEntry, V3 publishedExit, EdgeClass cls, V3 entry, V3 exit)
+            => SamePlace(publishedClass, publishedEntry, publishedExit, cls, entry, exit) && !Reversed(publishedEntry, publishedExit, entry, exit);
+
+        /// <summary>RC201: the ends match within 1.5 m / 0.6 m (RC172a's SameCrossing, either direction for a short link).</summary>
+        internal static bool SamePlace(EdgeClass publishedClass, V3 publishedEntry, V3 publishedExit, EdgeClass cls, V3 entry, V3 exit)
             => publishedClass == cls &&
                (publishedEntry - entry).PlanarLength <= PublishedMatchMetres && Math.Abs(publishedEntry.Y - entry.Y) <= PublishedMatchVertical &&
                (publishedExit - exit).PlanarLength <= PublishedMatchMetres && Math.Abs(publishedExit.Y - exit.Y) <= PublishedMatchVertical;
+
+        /// <summary>RC201: the same place, the other way (a published link the demonstration crossed backwards).</summary>
+        internal static bool SamePlaceReversed(EdgeClass publishedClass, V3 publishedEntry, V3 publishedExit, EdgeClass cls, V3 entry, V3 exit)
+            => SamePlace(publishedClass, publishedEntry, publishedExit, cls, entry, exit) && Reversed(publishedEntry, publishedExit, entry, exit);
+
+        internal const float ReversedMarginMetres = 0.3f;
+
+        /// <summary>
+        /// RC201: the ends fit better swapped (entry to exit, exit to entry) than as given, by over 0.3 m (planar plus vertical
+        /// gaps). A link whose ends lie together fits both ways alike and is not reversed; a NaN end is not reversed.
+        /// </summary>
+        internal static bool Reversed(V3 publishedEntry, V3 publishedExit, V3 entry, V3 exit)
+        {
+            float same = EndGap(publishedEntry, entry) + EndGap(publishedExit, exit);
+            float swapped = EndGap(publishedEntry, exit) + EndGap(publishedExit, entry);
+            return swapped + ReversedMarginMetres < same;
+        }
+
+        private static float EndGap(V3 a, V3 b) => (a - b).PlanarLength + Math.Abs(a.Y - b.Y);
 
         /// <summary>
         /// RC173h: a published link of another physical class (Drop / Vault-Climb / Jump, never Walk) across the same way: entry
