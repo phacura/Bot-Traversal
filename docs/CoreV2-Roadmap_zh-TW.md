@@ -1093,6 +1093,18 @@
 | 實機要確認 | 1. 分析報告開頭是 1.0.1+RC201.SPT416。 2. RC201 一節：「taken by the trail as that link, the other way」是 0；如果你反方向走過短的已知 link，「passed over as reversed」有次數、那一步是 crossed。 3. Interchange 同一個地方（走下短的 WalkThrough、跑下斜坡再跳下），Ghost 第一次就跟著下來，不被傳送。 4. 驗收矩陣的 still % (beyond follow distance) ≤ 3 %。 |
 | 下一步 | RC202：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標；不用 Sandbox）。煞車：交還時若你在 4 – 5 m 而且還在走，是否改成短路線而不是 Stop，或煞車只算跟隨距離外的；廂型車內蹲姿通道第一次從靜止開始的 noProgress。 |
 
+## RC202：跨越後交還時，你在 4 – 5 m 而且還在走，改成一條短路線，不再原地停下
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC201 的分析：Interchange 20261127-094913 的交棒煞車 3 / 21（14.29 %，目標 5 %），三次都是跨越後以 nearLeader 交還為 Stop（你在 3.4 / 4.5 / 4.8 m）。使用者（2026-11-27）選擇：你在 4 – 5 m 而且還在走時，交還改成一條短路線。 |
+| 修正 RC202 | `PitFollowerPolicy.AfterRoute(why, planar, combat, leaderSpeed)`：nearLeader、沒有在戰鬥、你在 4 m（`HandBackStopMetres`）以外、速度至少 1 m/s（`MovingLeaderFollowPolicy.LeaderMovingSpeed`，`NearLeaderRoutes`）時是 Route，也就是到你前方 2.5 m 的 plain 路線（`HandBackRoute`）；plain 路線不完整時照舊 Stop。4 m 以內、你站著、戰鬥中或不知道時照舊 Stop；其他原因不變。你的速度來自 `MovingLeaderFollow.LeaderSpeed`（每幀平滑過的平面速度）。 |
+| 計數 | `v2.pit.handback` 多了 `leaderSpeed`、`nearRoute`；`v2.pit.summary` 多了 `nearLeaderRoutes`、`nearLeaderRoutesFailed`。分析器新增「RC202」一節：nearLeader 交還的方式、其中你在 4 – 5 m 且在走的次數與方式（舊版用足跡算你的速度）、Stop 之後 1 秒內的煞車。 |
+| 預期 | 這一局三次裡，只有 1715.7 s（4.8 m、2.3 m/s）符合；那一次之後的判斷是 plainPartial，plain 路線可能不完整，會照舊 Stop。1615.4 s 你正在爬上去（平面速度低於 1 m/s），1547.4 s 是 3.4 m。bigmap 20261125-150550 有 3 次符合（Leon 4.8 / 4.1 / 4.8 m）。少量跨越的局，1 次煞車就是 4 – 5 %。 |
+| 測試 | RC169 測試第 113 節：4.8 m / 2.3 m/s 是 Route；站著、3.4 m、戰鬥、NaN、無限遠是 Stop；邊界 4 m 與 1 m/s；其他原因不變；程式碼位置、計數、事件、分析器、roadmap 的釘選；新規則不含地圖、位置、物件或 Bot 名稱。 |
+| 實機要確認 | 1. 分析報告開頭是 1.0.1+RC202.SPT416。 2. RC202 一節：「4 - 5 m away and moving」的次數大多是 Route；「Brakes within 1 s after a nearLeader Stop」變少。 3. 隊友過完 link 後，你還在走時不會先停一下再追。 |
+| 下一步 | RC203：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標；不用 Sandbox）。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

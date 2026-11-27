@@ -69,6 +69,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int Begun, Issues, StagingIssues, ChaseIssues, Releases, MoverStops, GuardRefused, PolicyHolds, RoutesEndedByHold;
         internal static int LivenessKicks, LivenessTeleports;
         internal static int HandBacks, HandBackStops, HandBacksFailed, CombatRoutes, CombatSpells, FollowerLeaks, AssignRefusals, OwnPathScopes;   // RC172b2
+        internal static int NearLeaderRoutes, NearLeaderRoutesFailed;   // RC202: nearLeader hand-backs with the player 4 - 5 m away and moving
         internal static int Rescues, LivenessNearestNavMesh;   // RC172b3
         internal static readonly Dictionary<string, int> HoldReasons = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static readonly Dictionary<string, int> CombatReasons = new Dictionary<string, int>(StringComparer.Ordinal);   // RC172b2
@@ -84,6 +85,7 @@ namespace BotTraversal.CoreV2.Follow
             Begun = Issues = StagingIssues = ChaseIssues = Releases = MoverStops = GuardRefused = PolicyHolds = RoutesEndedByHold = 0;
             LivenessKicks = LivenessTeleports = 0;
             HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
+            NearLeaderRoutes = NearLeaderRoutesFailed = 0;   // RC202
             Rescues = LivenessNearestNavMesh = 0;   // RC172b3
             Medicals.Clear(); MedicalStaleHolds = 0;   // RC180
             OwnAiWaits = 0;   // RC181
@@ -398,9 +400,16 @@ namespace BotTraversal.CoreV2.Follow
             if (bot == null || bot.IsDead) return;
             Player leader = Comfort.Common.Singleton<GameWorld>.Instance?.MainPlayer;
             float planar = leader != null ? Planar(bot.Position, leader.Position) : float.PositiveInfinity;
-            HandBackMode mode = PitFollowerPolicy.AfterRoute(why, planar, r.Combat != null);
+            float leaderSpeed = MovingLeaderFollow.LeaderSpeed;   // RC202
+            HandBackMode mode = PitFollowerPolicy.AfterRoute(why, planar, r.Combat != null, leaderSpeed);
+            bool nearRoute = mode == HandBackMode.Route && PitFollowerPolicy.AfterRoute(why, planar, r.Combat != null) == HandBackMode.Stop;   // RC202
             string status = null;
-            if (mode == HandBackMode.Route && !HandBackRoute(r, leader, out status)) { mode = HandBackMode.Stop; HandBacksFailed++; }
+            if (mode == HandBackMode.Route && !HandBackRoute(r, leader, out status))
+            {
+                mode = HandBackMode.Stop; HandBacksFailed++;
+                if (nearRoute) NearLeaderRoutesFailed++;   // RC202
+            }
+            else if (nearRoute) NearLeaderRoutes++;   // RC202
             if (mode == HandBackMode.Stop)
             {
                 try { using (TestBotMotionGuard.Issue()) bot.Mover?.Stop(); MoverStops++; HandBackStops++; } catch { status = "stopException"; }
@@ -408,7 +417,8 @@ namespace BotTraversal.CoreV2.Follow
             else if (mode == HandBackMode.Route) HandBacks++;
             V2Log.Event("v2.pit.handback", bot, new
             {
-                why, mode = mode.ToString(), leader = Math.Round(planar, 1), status, combat = r.Combat, agent = AgentHost.StateOf(bot)
+                why, mode = mode.ToString(), leader = Math.Round(planar, 1), status, combat = r.Combat, agent = AgentHost.StateOf(bot),
+                leaderSpeed = Math.Round(leaderSpeed, 2), nearRoute   // RC202
             });
         }
 
@@ -742,6 +752,7 @@ namespace BotTraversal.CoreV2.Follow
                 handBacks = HandBacks, handBackStops = HandBackStops, handBacksFailed = HandBacksFailed, combatRoutes = CombatRoutes,
                 combatSpells = CombatSpells, combatReasons = CombatReasons, followerLeaks = FollowerLeaks, assignRefusals = AssignRefusals,
                 ownPathScopes = OwnPathScopes,
+                nearLeaderRoutes = NearLeaderRoutes, nearLeaderRoutesFailed = NearLeaderRoutesFailed,   // RC202
                 rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3
                 patrolStops = PatrolStopGuard.Summary(),   // RC173d
                 medicalStale = MedicalStaleHolds,   // RC180

@@ -197,6 +197,24 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static HandBackMode AfterRoute(string why, float leaderPlanar) => AfterRoute(why, leaderPlanar, false);
 
+        /// <summary>
+        /// RC202 (raid 20261127-094913: 3 of 21 crossings braked, all three a nearLeader hand-back to Stop with the player
+        /// 3.4 / 4.5 / 4.8 m away and still running; the bot stopped dead and was sent after the player again 0.3 - 3 s later).
+        /// The user chose (2026-11-27): with the player 4 - 5 m away and moving, the hand-back is a short plain route to 2.5 m
+        /// short of the player (PitTrailDriver.HandBackRoute; it falls back to Stop when the plain path is not complete).
+        /// Within 4 m, or with the player standing, it stops as before. Every other reason as AfterRoute.
+        /// </summary>
+        internal static HandBackMode AfterRoute(string why, float leaderPlanar, bool combat, float leaderSpeed)
+        {
+            if (!combat && Head(why) == "nearLeader" && NearLeaderRoutes(leaderPlanar, leaderSpeed)) return HandBackMode.Route;
+            return AfterRoute(why, leaderPlanar, combat);
+        }
+
+        /// <summary>RC202: the player beyond 4 m (HandBackStopMetres) and moving (MovingLeaderFollowPolicy.LeaderMovingSpeed, 1 m/s).</summary>
+        internal static bool NearLeaderRoutes(float leaderPlanar, float leaderSpeed)
+            => !float.IsNaN(leaderPlanar) && !float.IsInfinity(leaderPlanar) && leaderPlanar > HandBackStopMetres &&
+               !float.IsNaN(leaderSpeed) && leaderSpeed >= MovingLeaderFollowPolicy.LeaderMovingSpeed;
+
         private static string Head(string reason)
         {
             if (string.IsNullOrEmpty(reason)) return string.Empty;

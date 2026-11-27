@@ -361,6 +361,7 @@ def analyze(parts, source):
     rc199_section(events, w, out)  # RC199: Drop landings that stopped on the far side; Drops started 'inside' off their path
     rc200_section(events, w, out)  # RC200: owed steps out of reach approached along the player's breadcrumbs, not chased
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
+    rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -2946,6 +2947,68 @@ def rc188_group(r):
 LEGACY_EVENT_RE = re.compile(r'^(learningV|capability|playerTraversal|playerWalkThrough|playerNatural|playerVault|playerJump|'
                              r'privateWalkThrough|movementWriter|movementPhysical|traversalLowValue|traversalEdgeQuarantined|'
                              r'traversalPerfSpike|walkThroughPrecision|walkThroughCandidate|learning\.intake\.)|^playerState$')
+
+
+def rc202_section(events, w, out):
+    """RC202 (Interchange raid 20261127-094913, PIT, 1 follower): 3 of 21 crossings braked, all three a nearLeader hand-back
+    to Stop with the player 3.4 / 4.5 / 4.8 m away and still running. The user chose (2026-11-27): with the player 4 - 5 m
+    away and moving, the hand-back is a short plain route to 2.5 m short of the player (Stop when the plain path is not
+    complete). Lists, for any build, the nearLeader hand-backs by mode, those at 4 - 5 m with the player moving (the
+    player's speed from the breadcrumbs, or the event's own leaderSpeed from RC202), and the brakes right after a Stop."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    def who(e):
+        b = e.get('bot')
+        return b.get('nickname') if isinstance(b, dict) else b
+    crumbs = [(e.get('raidTime') or 0, (e.get('payload') or {}).get('position')) for e in events if e.get('eventType') == 'playerBreadcrumb']
+    crumbs = [c for c in crumbs if isinstance(c[1], dict)]
+    times = [c[0] for c in crumbs]
+
+    def speed_at(t):
+        if len(crumbs) < 2:
+            return None
+        i = bisect.bisect_left(times, t - 0.5)
+        j = bisect.bisect_left(times, t + 0.5)
+        i, j = min(max(i, 0), len(crumbs) - 1), min(max(j, 0), len(crumbs) - 1)
+        if j <= i or crumbs[j][0] - crumbs[i][0] <= 0.05:
+            return None
+        a, b = crumbs[i][1], crumbs[j][1]
+        return math.hypot(b['x'] - a['x'], b['z'] - a['z']) / (crumbs[j][0] - crumbs[i][0])
+
+    hands, brakes = [], []
+    for e in events:
+        et, b, t, p = e.get('eventType'), who(e), e.get('raidTime') or 0, e.get('payload') or {}
+        if et == 'v2.pit.handback' and str(p.get('why') or '').split(':')[0] == 'nearLeader':
+            spd = p.get('leaderSpeed')
+            if not isinstance(spd, (int, float)):
+                spd = speed_at(t)
+            hands.append((t, b, p.get('mode'), p.get('leader'), spd, p.get('status'), bool(p.get('nearRoute'))))
+        elif et == 'v2.agent.result' and ((p.get('rejoin') or {}).get('brake')):
+            brakes.append((t, b))
+    modes = collections.Counter(h[2] for h in hands)
+    band = [h for h in hands if isinstance(h[3], (int, float)) and h[3] > 4.0 and isinstance(h[4], (int, float)) and h[4] >= 1.0]
+    band_modes = collections.Counter(h[2] for h in band)
+    stops = [h for h in hands if h[2] == 'Stop']
+    after = []
+    for t, b in brakes:
+        for h in stops:
+            if h[1] == b and 0 <= t - h[0] <= 1.0:
+                after.append((t, b, h[3], h[4]))
+                break
+    if rc < 202 and not band:
+        return
+    w('')
+    w('## RC202 Hand-back near a moving player: a short route at 4 - 5 m, not a stop')
+    w('- nearLeader hand-backs: %d (%s)' % (len(hands), ', '.join('%s %d' % kv for kv in sorted(modes.items())) or 'none'))
+    w('- Of them with the player 4 - 5 m away and moving (>= 1 m/s): %d (%s)%s' % (
+        len(band), ', '.join('%s %d' % kv for kv in sorted(band_modes.items())) or 'none',
+        (' - ' + ', '.join('%.1f s %s %s m %.1f m/s %s%s' % (h[0], h[1], h[3], h[4], h[2], (' (' + h[5] + ')') if h[5] else '') for h in band[:8])) if band else ''))
+    w('- Brakes within 1 s after a nearLeader Stop: %d of %d brakes%s' % (
+        len(after), len(brakes), (' (' + ', '.join('%.1f s %s at %s m' % x[:3] for x in after[:8]) + ')') if after else ''))
+    out['rc202'] = {'nearLeaderHandBacks': len(hands), 'byMode': dict(modes), 'movingBand': len(band), 'movingBandByMode': dict(band_modes),
+                    'brakesAfterNearLeaderStop': len(after), 'brakes': len(brakes)}
+    w('')
 
 
 def rc201_section(events, w, out):
