@@ -1,0 +1,8 @@
+queue retry projection gate ShouldSuppressNativeNavMeshBodyRelink
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (queue retry pro...vMeshBodyRelink:String) [], RuntimeException
+    + FullyQualifiedErrorId : queue retry projection gate ShouldSuppressNativeNavMeshBodyRelink
+ 
+

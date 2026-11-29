@@ -1,0 +1,8 @@
+complete ready Jump consumes same sample without extra stability latency
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (complete ready ...ability latency:String) [], RuntimeException
+    + FullyQualifiedErrorId : complete ready Jump consumes same sample without extra stability latency
+ 
+

@@ -1,0 +1,8 @@
+same recorded corridor refresh CorridorExtension
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (same recorded c...rridorExtension:String) [], RuntimeException
+    + FullyQualifiedErrorId : same recorded corridor refresh CorridorExtension
+ 
+

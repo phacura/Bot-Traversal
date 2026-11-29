@@ -1,0 +1,8 @@
+returned pending WT can use same local ground resource before unavailable NavMesh
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (returned pendin...ailable NavMesh:String) [], RuntimeException
+    + FullyQualifiedErrorId : returned pending WT can use same local ground resource before unavailable NavMesh
+ 
+

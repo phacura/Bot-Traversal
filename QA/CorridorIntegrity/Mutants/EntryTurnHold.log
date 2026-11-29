@@ -1,0 +1,8 @@
+grounded WT lead chooses hold before physical publication
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (grounded WT lea...cal publication:String) [], RuntimeException
+    + FullyQualifiedErrorId : grounded WT lead chooses hold before physical publication
+ 
+

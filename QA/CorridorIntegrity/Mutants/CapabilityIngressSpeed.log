@@ -1,0 +1,8 @@
+speed setter uses distinct approach/retry policy
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (speed setter us...ch/retry policy:String) [], RuntimeException
+    + FullyQualifiedErrorId : speed setter uses distinct approach/retry policy
+ 
+

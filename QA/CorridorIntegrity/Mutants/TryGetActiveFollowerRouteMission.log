@@ -1,0 +1,8 @@
+retired probe and route cannot retain crouch ownership
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (retired probe a...rouch ownership:String) [], RuntimeException
+    + FullyQualifiedErrorId : retired probe and route cannot retain crouch ownership
+ 
+

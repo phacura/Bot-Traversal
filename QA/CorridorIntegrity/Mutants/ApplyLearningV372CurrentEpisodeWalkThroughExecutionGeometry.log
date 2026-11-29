@@ -1,0 +1,9 @@
+both finalized recorded WT branches publish current physical lane before alias selects old parent geometry
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (both finalized ...parent geometry:String) [], RuntimeException
+    + FullyQualifiedErrorId : both finalized recorded WT branches publish current physical lane before alias selects o 
+   ld parent geometry
+ 
+

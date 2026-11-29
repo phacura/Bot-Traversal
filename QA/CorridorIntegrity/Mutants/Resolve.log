@@ -1,0 +1,8 @@
+one posture resolver uses existing active origin
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (one posture res...g active origin:String) [], RuntimeException
+    + FullyQualifiedErrorId : one posture resolver uses existing active origin
+ 
+

@@ -1,0 +1,8 @@
+immediate Jump retains exact admission JumpDispatch
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (immediate Jump ...on JumpDispatch:String) [], RuntimeException
+    + FullyQualifiedErrorId : immediate Jump retains exact admission JumpDispatch
+ 
+

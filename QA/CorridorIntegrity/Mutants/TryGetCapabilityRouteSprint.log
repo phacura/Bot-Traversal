@@ -1,0 +1,8 @@
+existing physical input uses Sprint plan before delivery selection
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (existing physic...ivery selection:String) [], RuntimeException
+    + FullyQualifiedErrorId : existing physical input uses Sprint plan before delivery selection
+ 
+

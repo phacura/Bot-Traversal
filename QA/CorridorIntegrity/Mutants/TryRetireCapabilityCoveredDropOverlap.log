@@ -1,0 +1,8 @@
+covered debt cleared before ordinary ingress TickCapabilityFullRouteRetry
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (covered debt cl...yFullRouteRetry:String) [], RuntimeException
+    + FullyQualifiedErrorId : covered debt cleared before ordinary ingress TickCapabilityFullRouteRetry
+ 
+

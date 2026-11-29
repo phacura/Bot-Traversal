@@ -1,0 +1,8 @@
+reserved dispatch requires live transaction and exact selected HOW
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (reserved dispat...ct selected HOW:String) [], RuntimeException
+    + FullyQualifiedErrorId : reserved dispatch requires live transaction and exact selected HOW
+ 
+

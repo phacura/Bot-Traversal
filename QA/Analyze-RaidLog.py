@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc207_section(events, w, out)  # RC207: Drop landings on the player's way on, short hops through a published WalkThrough
     rc206_section(events, w, out)  # RC206: chases held before a crossing still in progress, plain-walked known steps, staging detours
     rc204_section(events, w, out)  # RC204: Walk falls off the lane, alternates on another floor, the step before an owed step
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
@@ -3015,6 +3016,45 @@ def rc203_intended_stops(events):
     return out
 
 
+def rc207_section(events, w, out):
+    """RC207 (raid 20261129-192123 bigmap; RC206, PIT). The double plank going down: the player ran off the upper floor onto
+    the plank 1.4 m down and on down it; every follower walked the temporary drop down the slope past its settle point to the
+    plank's foot (where the player had run), "landingInvalid" 2 m under the settle window, and was walked 2.5 m back up the
+    plank (UnstickToNearestEnd) before the lane took it down again. The small door: the player hopped through it 0.11 m lower;
+    that matched an imported DropDown of the same place before the door's published WalkThrough, the followers' temporary
+    drop ran its straight line across the doorway into the wall beside it (fellShort, teleports). Lists Drop landings
+    accepted on the player's own breadcrumbs, the trail going on from there, Drop landingInvalid failures, short hops
+    registered as a published WalkThrough's crossing, and the RC207 counters."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    walked = [e for e in events if e.get('eventType') == 'v2.trail.walkedOn']
+    trail = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.summary']
+    demo = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.demo.summary']
+    t = trail[-1] if trail else {}
+    capture = ((demo[-1].get('capture') if demo else None) or {})
+    hops = capture.get('knownHops')
+    drops = [e for e in events if e.get('eventType') == 'v2.agent.result' and (e.get('payload') or {}).get('cls') == 'Drop']
+    lower = [e for e in drops if (e.get('payload') or {}).get('completion') == 'lowerFloor']
+    invalid = [e for e in events if e.get('eventType') == 'v2.agent.failure' and (e.get('payload') or {}).get('cls') == 'Drop' and
+               (e.get('payload') or {}).get('reason') == 'landingInvalid']
+    if rc < 207 and not walked and 'walkedOn' not in t and hops is None:
+        return
+    w('')
+    w("## RC207 Drop landings on the player's way on, short hops through a published WalkThrough")
+    w("- The trail went on from the player's breadcrumb the body stood at after a crossing: %d%s" % (
+        len(walked), (' (' + ', '.join('%.1f s %s %s -> %s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('cursorFrom'),
+                                       (e.get('payload') or {}).get('cursorTo')) for e in walked[:8]) + ')') if walked else ''))
+    w('- Drop crossings completed on the floor below the settle point (lowerFloor): %d of %d Drop results' % (len(lower), len(drops)))
+    w('- Drop landingInvalid failures (target 0 where the player walked on): %d%s' % (
+        len(invalid), (' (' + ', '.join('%.1f s %s #%s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('edgeId'))
+                                        for e in invalid[:8]) + ')') if invalid else ''))
+    w("- Short hops registered as a published WalkThrough's crossing (before an imported drop): %s" % (hops if hops is not None else '-'))
+    w('- Counters: walked on %s' % t.get('walkedOn', '-'))
+    out['rc207'] = {'walkedOn': len(walked), 'lowerFloor': len(lower), 'landingInvalid': len(invalid), 'knownHops': hops, 'walkedOnCounter': t.get('walkedOn')}
+    w('')
+
+
 def rc206_section(events, w, out):
     """RC206 (raids 20261129-165216 Interchange, -170302 bigmap, -171030 factory4_day; RC205, PIT). bigmap: two followers took
     the long way. At 1084.1 s a chase retired the trail to the newest breadcrumb 0.1 s before the walk through the small door
@@ -4782,7 +4822,8 @@ def matrix_section(events, w, out, t0, t1):
     # RC204 migration: reports carry the RC204 section; older ones are analyzed again (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc203'})
     # RC205 migration: the cell drops the old spawn-mode column and records the suppression; older reports are analyzed again (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc204'})
     # RC206 migration: the gates moved to rc206 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc205'})
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc206'}
+    # RC207 migration: the gates moved to rc207 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc206'})
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc207'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
     w('- %s, %s, %.1f min, %d followers, PassThrough %s, spawns suppressed %s, Fika host %s; test bots %s; targets %s'

@@ -1,0 +1,8 @@
+explicit and failed PIT command reads both use guarded ownership policy
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (explicit and fa...wnership policy:String) [], RuntimeException
+    + FullyQualifiedErrorId : explicit and failed PIT command reads both use guarded ownership policy
+ 
+

@@ -1,0 +1,8 @@
+RC171b: the GoToByWay guard is installed
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (RC171b: the GoToByWay guard is installed:String) [], RuntimeException
+    + FullyQualifiedErrorId : RC171b: the GoToByWay guard is installed
+ 
+

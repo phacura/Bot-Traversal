@@ -1,0 +1,8 @@
+changed entry invalidates old ticket before lost-ingress failure can fire
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (changed entry i...ailure can fire:String) [], RuntimeException
+    + FullyQualifiedErrorId : changed entry invalidates old ticket before lost-ingress failure can fire
+ 
+

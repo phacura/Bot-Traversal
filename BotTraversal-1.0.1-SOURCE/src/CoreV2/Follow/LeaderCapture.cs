@@ -206,6 +206,7 @@ namespace BotTraversal.CoreV2.Follow
             parity = new { matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly, covered = Covered, legacyBackfill = LegacyBackfill },
             known = LeaderRecorder.KnownCrossings,   // RC186: crossings of Core v2's own published Walk links
             knownWalkedPlain = LeaderRecorder.KnownWalkedPlain,   // RC206: link-shaped steps the plain NavMesh walks (not crossings)
+            knownHops = LeaderRecorder.KnownHops,   // RC207: short landings through a published WalkThrough (its crossing)
             kept = new { smallDrops = LeaderRecorder.SmallDrops, shortWalks = LeaderRecorder.ShortWalks, longDrops = LeaderRecorder.LongDrops },   // RC188
             knownShort = LeaderRecorder.KnownShorts, legacyOnlyBy = new Dictionary<string, int>(LegacyOnlyBy), legacyGaps = LegacyGaps,   // RC189
             errors = LeaderRecorder.Errors

@@ -74,6 +74,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int Decisions, Crosses, CrossesPublished, CrossesTemporary, Skips, Chases, Stops, Follows;
         internal static int PlainChecks, PlainPartialChases;   // RC172b2
         internal static int RetiresHeldOpen, StagingDetours;   // RC206
+        internal static int WalkedOnSkips;   // RC207
         internal static int ViaStepChecks, ViaStepShorter;     // RC180: trail ways measured over the owed step, and how often that was shorter
         internal static int StagingRefusals;   // RC172b3: owed steps chased because their staging point was unreachable
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
@@ -113,6 +114,7 @@ namespace BotTraversal.CoreV2.Follow
             ViaStepChecks = ViaStepShorter = 0;   // RC180
             StagingRefusals = 0;   // RC172b3
             RetiresHeldOpen = StagingDetours = 0;   // RC206
+            WalkedOnSkips = 0;   // RC207
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             LanePointsDropped = 0;   // RC172c3
             Futiles = RouteCredits = 0;
@@ -580,7 +582,25 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (!TryActive(bot, edgeId, out Follower f) || f.ActiveEpisode <= 0) return false;
             Refresh();
-            return TrailPolicy.ChainLandedAt(Episodes, IndexOf(f.ActiveEpisode), V(body)) >= 0;
+            if (TrailPolicy.ChainLandedAt(Episodes, IndexOf(f.ActiveEpisode), V(body)) >= 0) return true;
+            // RC207: or on the player's own way on after the step (below its settle point, where the player walked on)
+            return TrailPolicy.WalkedOnAt(Points, f.ActiveEndSeq, TrailPolicy.NextStartAfter(Episodes, f.ActiveEndSeq), V(body)) >= 0;
+        }
+
+        /// <summary>
+        /// RC207: right after a crossing the body stands on the player's breadcrumbs past the cursor (TrailPolicy.WalkedOnAt):
+        /// the trail goes on from that breadcrumb - nothing behind it is walked again. True when the cursor moved.
+        /// </summary>
+        private static bool SkipWalkedOn(BotOwner bot, Follower f, Vector3 body, float now)
+        {
+            int stop = TrailPolicy.NextStartAfter(Episodes, f.Cursor);
+            int at = TrailPolicy.WalkedOnAt(Points, f.Cursor, stop, V(body));
+            if (at <= f.Cursor) return false;
+            int from = f.Cursor;
+            f.Cursor = at;
+            WalkedOnSkips++;
+            V2Log.Event("v2.trail.walkedOn", bot, new { cursorFrom = from, cursorTo = at, nextStart = stop, body = Vec(V(body)), after = f.LastCrossedEpisode });
+            return true;
         }
 
         private static int IndexOf(int episodeId)
@@ -669,6 +689,7 @@ namespace BotTraversal.CoreV2.Follow
             f.WalkedTo = -1;
             int beforeSkip = f.Cursor;
             SkipLandedSteps(bot, f, body, now);   // RC173e: landed past steps of the chain - they are done
+            SkipWalkedOn(bot, f, body, now);   // RC207: landed on the player's own way on - go on from there
             if (f.Cursor != beforeSkip) walked = f.Cursor;   // RC196: the body landed at that step's end
             int previousEpisode = f.LastCrossedEpisode;
             int ni = TrailPolicy.NextOwedAfter(Episodes, f.Cursor, leaderSeq, previousEpisode);
@@ -1285,7 +1306,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 followers = Followers.Count, decisions = Decisions,
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
-                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, viaStepChecks = ViaStepChecks, viaStepShorter = ViaStepShorter, stagingRefusals = StagingRefusals, stagingDetours = StagingDetours, retiresHeldOpen = RetiresHeldOpen,
+                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, viaStepChecks = ViaStepChecks, viaStepShorter = ViaStepShorter, stagingRefusals = StagingRefusals, stagingDetours = StagingDetours, retiresHeldOpen = RetiresHeldOpen, walkedOn = WalkedOnSkips,
                 results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, lanePointsDropped = LanePointsDropped, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },

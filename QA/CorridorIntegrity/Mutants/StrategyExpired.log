@@ -1,0 +1,8 @@
+strategy gait precedes approach; only measured progress extends no-progress budget
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (strategy gait p...progress budget:String) [], RuntimeException
+    + FullyQualifiedErrorId : strategy gait precedes approach; only measured progress extends no-progress budget
+ 
+

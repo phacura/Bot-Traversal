@@ -1161,6 +1161,19 @@
 | 驗證 | 測試新增第 117 節（`RetireTo` 真值表、小門的重播：舊的游標 1080 誰也不欠，新的 1076 欠 WalkThrough 與 DropDown；`KnownWalkedShort` 與 `StagingDetour` 的邊界、接線 pin、F12 預設 pin、分析器與矩陣、不含地圖或角色名稱）；遷移 StagingUnreachable 呼叫、游標退休、07b 預設、07 說明與 6 個矩陣 gate pin。 |
 | 下一步 | RC207：實機驗收 RC206（小門與崎嶇 WalkThrough 不再繞遠路、`heldOpen` / `knownWalkedPlain` / `stagingDetours` 的數字合理），再看蹲姿臨時 Drop 的 executeTimeout 與 factory 門的 DoorInteraction。 |
 
+## RC207：Drop 落在你之後走過的足跡上算落地完成；短跳穿過已發佈的 WalkThrough 記成它的跨越
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC206 的一局（PIT）：bigmap 20261129-192123。BT 自己的抑制生成正常。使用者回報雙木板 WalkThrough 第一次所有隊友都往後回頭幾步才繼續走，小門 WalkThrough 有一次隊友撞牆找不到入口。RC206 的 heldOpen 在 337 s 的 #198 Cross 正常作用。 |
+| 雙木板（310 - 327 s） | 你從上層衝下木板，第 6 個示範是 DropDown，臨時 edge #1000006：staging (352.52, 4.29, -111.09)，settle (351.82, 2.87, -108.62) 在斜坡中間，出口不在 NavMesh 上。四名隊友都沒有離地，沿斜坡走過 settle 到木板底 (350.9, 0.85, -104.73)，離你的足跡 617 只有 0.25 m。`DropPolicy` 看到比 settle 低 2 m（超過 1.5 m 的 settle 窗）、`LowerLandingAccepted` 的兩個條件都不成立（不是 chain 後面一步的終點、0.35 m 內沒有 NavMesh），判 landingInvalid；arbiter 的 UnstickToNearestEnd 把每個人送回 2.5 m 上面的 settle，laneBack #2000001 再帶下來。分析器的 back-step 在 314.5 / 318.9 / 323.0 / 327.1 s 都對得上。 |
+| 修正 A | `TrailPolicy.WalkedOnAt(points, fromSeq, stopSeq, body)`：這一步之後（Seq > fromSeq）、你下一個示範之前（`NextStartAfter`）、12 m 足跡以內，平面 0.6 m 內、身體比足跡高不超過 0.5 m、低不超過 0.4 m 的最新足跡，沒有時 -1。`TrailHost.LandedAhead`（`AgentRecovery.LowerLandingOk` 用它當 chain-end 條件）在 `ChainLandedAt` 之後也問 `WalkedOnAt`：落在你自己走過的路上就是落地完成（LandedBelow）。`TrailHost.NextStep` 在 `SkipLandedSteps` 之後呼叫 `SkipWalkedOn`：游標移到那個足跡，lane back 從那裡開始，不再走回 settle。記 `v2.trail.walkedOn`，`v2.trail.summary` 多了 `walkedOn`。 |
+| 小門（594 s） | 第 29 個示範是 DropDown：(-208.33, 0.19, -29.82) → (-209.55, 0.08, -28.6)，dy -0.11，配到匯入的 DropDown #311（同一位置，沒有發佈）。隊友拿到臨時 Drop #1000029，staging (-208.3, 0.14, -29.9)、settle (-210.91, -0.13, -28.4)，直線斜著約 30° 穿過門口：Chris、Leon、Ghost 都 fellShort（側向 0.6 - 0.85，Fence_concrete），Chris 再走 AlternateTemplate #800018 noProgress，之後傳送；Leon、Ghost 直接傳送。已發佈的 WalkThrough #171：entry (-208.223, 0.158, -30.038) → exit (-208.7, 0.133, -29.072)。你的起點離 entry 0.24 m，終點離 exit 0.97 m 而且在 exit 之後（沿 link 1.878 / 長 1.077、側向 0.55），RC190 的 0.85 m 兩端規則不收。 |
+| 修正 B | `LeaderRecorder.UpdateDrop`：短落地（`KnownDropCandidate` 或 `SmallDrop`）先試 `KnownHop`：plain NavMesh 從起點到終點不完整或是捷徑（`CapturePolicy.Shortcut`）時，問 `KnownShort`（已發佈的 WalkThrough），配到就記成那條 link 的跨越，並抑制接著的 walk 記錄；再輪到 `KnownDrop`（匯入的 DropDown）。`v2.demo.summary` 的 capture 多了 `knownHops`。 |
+| 修正 C | `CapturePolicy.KnownShortCrossing`：終點在 exit 的 0.85 m 內，或在 link 出口之後（沿 link 超過長度）而且在那個方向原本的走路半徑內（正向 1.85、反向 1.55）。起點仍要在 entry 0.85 m 內，側向、高度規則不變，從 link 中間開始或在中間結束仍不算（RC190）。 |
+| 驗證 | 測試新增第 118 節（`WalkedOnAt` / `NextStartAfter` 的木板重播與界限、`DropPolicy` 沿斜坡的模擬：舊 landingInvalid、新 LandedBelow 完成；小門 #171 的重播：新的是正向跨越、反向不是；RC190 的回歸：中間開始、短 1.3 m、超出 2 m、側向 1.3 m、高 1 m 都不算；接線 pin、分析器與矩陣、不含地圖或角色名稱）。版本 pin 與矩陣 gate 遷移到 RC207。 |
+| 下一步 | RC208：實機驗收 RC207（雙木板不再回頭、小門走 #171、`walkedOn` / `knownHops` 的數字合理、Drop landingInvalid 接近 0），再看蹲姿臨時 Drop 的 executeTimeout 與 factory 門的 DoorInteraction。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

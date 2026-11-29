@@ -1,0 +1,8 @@
+actual native Follow result receipt RecordFollowPathResult
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (actual native F...ollowPathResult:String) [], RuntimeException
+    + FullyQualifiedErrorId : actual native Follow result receipt RecordFollowPathResult
+ 
+

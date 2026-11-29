@@ -1,0 +1,9 @@
+final consumer requires scoped atomic receipt for one-frame forecast; exact successor reservation retained
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (final consumer ...vation retained:String) [], RuntimeException
+    + FullyQualifiedErrorId : final consumer requires scoped atomic receipt for one-frame forecast; exact successor re 
+   servation retained
+ 
+

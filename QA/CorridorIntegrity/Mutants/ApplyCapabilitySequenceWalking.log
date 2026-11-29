@@ -1,0 +1,8 @@
+inherited Sprint is neutralized before route processing
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (inherited Sprin...oute processing:String) [], RuntimeException
+    + FullyQualifiedErrorId : inherited Sprint is neutralized before route processing
+ 
+

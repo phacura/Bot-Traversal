@@ -1,0 +1,8 @@
+verified PIT ordinary Follow completion invokes idle input closure
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (verified PIT or...e input closure:String) [], RuntimeException
+    + FullyQualifiedErrorId : verified PIT ordinary Follow completion invokes idle input closure
+ 
+

@@ -86,7 +86,8 @@ def collect(paths, reanalyze):
             # RC204: and one from before the RC204 section
             # RC204 migration: reports from before RC204's gate are analyzed again (was: stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc203'))
             # RC205 migration: the stale check moved to rc205 (was: != 'rc204'); RC206 migration: the stale check moved to rc206 (was: != 'rc205')
-            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc206')
+            # RC207 migration: the stale check moved to rc207 (was: != 'rc206')
+            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc207')
             if (data is None or 'matrix' not in data or stale or reanalyze) and os.path.exists(jsonl):
                 report = analyze(jsonl) or report
                 data = load(report)

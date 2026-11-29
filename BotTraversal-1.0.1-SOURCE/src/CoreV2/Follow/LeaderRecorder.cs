@@ -100,6 +100,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int KnownCrossings;   // RC186
         internal static int SmallDrops, ShortWalks, LongDrops;   // RC188: a drop under 0.55 m of its own, a needed walk under 0.85 m, a drop over the legacy 3 m
         internal static int KnownWalkedPlain;   // RC206: link-shaped steps the plain NavMesh walks short (not a crossing of the link)
+        internal static int KnownHops;   // RC207: short landings through a published WalkThrough registered as its crossing
         internal static int KnownShorts;   // RC189: short demonstrations registered as a crossing of a published WalkThrough
 
         private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
@@ -114,6 +115,7 @@ namespace BotTraversal.CoreV2.Follow
             SmallDrops = ShortWalks = LongDrops = 0;   // RC188
             KnownShorts = 0;   // RC189
             KnownWalkedPlain = 0;   // RC206
+            KnownHops = 0;   // RC207
             events = 0;
         }
 
@@ -373,6 +375,24 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>
+        /// RC207 (raid 20261129-192123, 594 s): the player sprinted through the small door with a hop, 0.11 m lower on the far
+        /// side and 1 m past the door. That matched an imported DropDown of the same place (#311, not published) before the
+        /// door's published WalkThrough (#171) was asked, so the followers got a temporary drop: its straight line ran from the
+        /// staging point 30 degrees across the doorway into the wall beside it ("fellShort", then teleports). A short landing
+        /// (a known drop's 0.08 m or more, under the drop minimum) through a published WalkThrough, the same way round, is that
+        /// link's crossing first (<see cref="KnownShort"/>; only where the plain NavMesh does not walk it). True when consumed.
+        /// </summary>
+        private static bool KnownHop(Vector3 end, float seconds, float now)
+        {
+            StrictPath(dropStart, end, out bool complete, out float length);
+            if (!CapturePolicy.Shortcut(complete, length, Vector3.Distance(dropStart, end))) return false;
+            if (!KnownShort(dropStart, end, dropSeq, seq, seconds, dropSpeed, dropMode, null, now)) return false;
+            KnownHops++;
+            walkSuppressUntil = Math.Max(walkSuppressUntil, now + CapturePolicy.SuppressAfterDropSeconds);
+            return true;
+        }
+
+        /// <summary>
         /// RC189 (raid 20261124-222449, the small door 0.23 m lower): a short demonstration RC188 keeps (smallDrop, shortWalk)
         /// whose ends are those of a published WalkThrough link, the same way round (<see cref="CapturePolicy.KnownShortCrossing"/>;
         /// the link's ends, then its raw demonstrated ends; either direction, the closest), is registered as a crossing of
@@ -572,10 +592,13 @@ namespace BotTraversal.CoreV2.Follow
             bool small = false;
             if (refusal != null)
             {
-                // RC187: a landing just short of a drop of its own, at a known drop link, is a crossing of that link
-                if (CapturePolicy.KnownDropCandidate(seconds, planar, dy) && KnownDrop(end, seconds, now)) return;
-                // RC188: else a short drop (0.15 - 0.55 m) is a drop of its own where the plain NavMesh does not walk it
+                bool knownCandidate = CapturePolicy.KnownDropCandidate(seconds, planar, dy);
                 small = CapturePolicy.SmallDrop(seconds, seconds, planar, dy);
+                // RC207: a short hop through a published WalkThrough is that link's crossing - before an imported drop
+                if ((knownCandidate || small) && KnownHop(end, seconds, now)) return;
+                // RC187: a landing just short of a drop of its own, at a known drop link, is a crossing of that link
+                if (knownCandidate && KnownDrop(end, seconds, now)) return;
+                // RC188: else a short drop (0.15 - 0.55 m) is a drop of its own where the plain NavMesh does not walk it
                 if (!small)
                 {
                     // rough ground leaves the ground for a frame or two: only a real fall is worth a line

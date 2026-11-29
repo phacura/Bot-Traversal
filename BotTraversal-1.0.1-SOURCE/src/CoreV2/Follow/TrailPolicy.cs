@@ -964,6 +964,56 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool StagingDetour(bool pathComplete, float pathLength, float straight, float trail)
             => pathComplete && !float.IsInfinity(pathLength) && pathLength > Math.Max(straight, trail) * StagingDetourRatio + StagingDetourExtra;
 
+        // ---------------- RC207: a landing on the player's own way on ----------------
+        // Raid 20261129-192123 (bigmap, 310 - 332 s, the double plank going down): the player ran off the upper floor onto the
+        // plank 1.4 m down (0.5 s in the air, a DropDown of its own, temporary #1000006, its settle point on the slope) and ran
+        // on down the plank. Every follower walked the drop down the slope - never in the air - past the settle point to the
+        // plank's foot, where the player had run 0.6 s later (0.25 m from his breadcrumbs). That was 2 m under the settle
+        // window and 0.55 m from the NavMesh: "landingInvalid", the guarantee walked each one 2.5 m back up the plank to the
+        // settle point (UnstickToNearestEnd) and the lane back took it down again. A body standing on the player's own
+        // breadcrumbs after the step's end - the way he went on, at most 12 m of it and before his next demonstration - is
+        // where the player went: the landing counts there and the trail goes on from that breadcrumb.
+        internal const float WalkedOnMetres = 0.6f, WalkedOnAbove = 0.5f, WalkedOnBelow = 0.4f, WalkedOnMaxTrailMetres = 12f;
+
+        /// <summary>
+        /// RC207: the newest breadcrumb after <paramref name="fromSeq"/> (and before <paramref name="stopSeq"/> when it is above
+        /// 0; at most 12 m of trail on) that the body stands at: within 0.6 m planar, at most 0.5 m above and 0.4 m below it.
+        /// -1 when none.
+        /// </summary>
+        internal static int WalkedOnAt(IList<TrailPoint> points, int fromSeq, int stopSeq, V3 body)
+        {
+            if (points == null || !Finite(body.X) || !Finite(body.Y) || !Finite(body.Z)) return -1;
+            int best = -1;
+            float walked = 0f;
+            bool have = false;
+            V3 last = default(V3);
+            for (int i = 0; i < points.Count; i++)
+            {
+                TrailPoint p = points[i];
+                if (p.Seq <= fromSeq) continue;
+                if (stopSeq > 0 && p.Seq >= stopSeq) break;
+                if (have)
+                {
+                    V3 d = p.Pos - last;
+                    walked += (float)Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z);
+                    if (walked > WalkedOnMaxTrailMetres) break;
+                }
+                last = p.Pos; have = true;
+                if (Planar(p.Pos, body) <= WalkedOnMetres && body.Y - p.Pos.Y <= WalkedOnAbove && p.Pos.Y - body.Y <= WalkedOnBelow) best = p.Seq;
+            }
+            return best;
+        }
+
+        /// <summary>RC207: the first demonstration starting after <paramref name="seq"/> (its start sequence; 0 when none).</summary>
+        internal static int NextStartAfter(IList<TrailEpisode> episodes, int seq)
+        {
+            int next = 0;
+            if (episodes == null) return 0;
+            foreach (TrailEpisode e in episodes)
+                if (e != null && e.StartSeq > seq && (next == 0 || e.StartSeq < next)) next = e.StartSeq;
+            return next;
+        }
+
         /// <summary>
         /// RC194 (raid 20261125-161451, 772.9 s): an owed step whose entry is off the NavMesh starts from the head of its chain
         /// (RC172a2), but a head the bot cannot use - no edge, or its staging point unreachable from where the body stands -

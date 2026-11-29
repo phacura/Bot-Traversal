@@ -331,11 +331,15 @@ namespace BotTraversal.CoreV2.Follow
         /// The demonstration start -> end is the link a -> b: the start within the entry radius (at most 0.85 m, RC190) and
         /// 0.85 m height of a, the end within the exit radius (at most 0.85 m) and 0.85 m height of b, both within 1.25 m of the
         /// link's line and the end further along it than the start (the link's way). Unlike <see cref="KnownCrossing"/> the
-        /// end need not be past b: a short demonstration ends where the player landed or stopped walking.
+        /// end need not be past b: a short demonstration ends where the player landed or stopped walking. RC207 (raid
+        /// 20261129-192123, the small door): an end past b along the link within the walk's own exit radius (1.85 m forward,
+        /// 1.55 m reverse) is the link's end too - the player hopped the door and landed 1 m on (0.97 m from b). A piece of a
+        /// longer link (RC190: a start or an end inside the link) is still not its crossing.
         /// </summary>
         internal static bool KnownShortCrossing(V3 a, V3 b, V3 start, V3 end, float entryRadius, float exitRadius, out float score)
         {
             score = float.MaxValue;
+            float pastExitRadius = exitRadius;   // RC207: an end past b keeps the walk's own exit radius
             entryRadius = Math.Min(entryRadius, KnownShortEndRadius);   // RC190: the ends of a short demonstration are the link's
             exitRadius = Math.Min(exitRadius, KnownShortEndRadius);
             float ax = b.X - a.X, az = b.Z - a.Z;
@@ -343,9 +347,11 @@ namespace BotTraversal.CoreV2.Follow
             if (!(span >= KnownMinSpan)) return false;
             float ux = ax / span, uz = az / span;
             float sp = PlanarDist(start, a), ep = PlanarDist(end, b);
-            if (!(sp <= entryRadius) || !(ep <= exitRadius) || !(Math.Abs(start.Y - a.Y) <= KnownMaxDy) || !(Math.Abs(end.Y - b.Y) <= KnownMaxDy)) return false;
             Along(a, ux, uz, start, out float s, out float sl);
             Along(a, ux, uz, end, out float e, out float el);
+            // RC207: or the end is past b along the link (a crossing that ran on, KnownCrossing's exit radius), the start still at a
+            bool endAt = ep <= exitRadius || (ep <= pastExitRadius && e >= span);
+            if (!(sp <= entryRadius) || !endAt || !(Math.Abs(start.Y - a.Y) <= KnownMaxDy) || !(Math.Abs(end.Y - b.Y) <= KnownMaxDy)) return false;
             if (!(sl <= KnownMaxLateral) || !(el <= KnownMaxLateral) || !(e > s)) return false;
             score = sp + ep;
             return true;

@@ -1,0 +1,8 @@
+無法編制 Null 陣列的索引。
+位於 D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:633 字元:48
++ ... outeMotion';Check ((C $f 'GetCapabilityWalkingPosture')[0].Offset -lt ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : InvalidOperation: (:) []，RuntimeException
+    + FullyQualifiedErrorId : NullArray
+ 
+

@@ -1,0 +1,8 @@
+off-lane walking input uses exact correction rather than inherited forward frame
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (off-lane walkin...d forward frame:String) [], RuntimeException
+    + FullyQualifiedErrorId : off-lane walking input uses exact correction rather than inherited forward frame
+ 
+

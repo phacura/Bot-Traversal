@@ -1,0 +1,8 @@
+queue hold suspends existing upper witness rather than deleting its physical epoch
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (queue hold susp... physical epoch:String) [], RuntimeException
+    + FullyQualifiedErrorId : queue hold suspends existing upper witness rather than deleting its physical epoch
+ 
+

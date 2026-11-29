@@ -1,0 +1,8 @@
+typed current DropDown selects native world input before legacy forward hold
+¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
++ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
++                                                ~~~~~~~~
+    + CategoryInfo          : OperationStopped: (typed current D...cy forward hold:String) [], RuntimeException
+    + FullyQualifiedErrorId : typed current DropDown selects native world input before legacy forward hold
+ 
+
