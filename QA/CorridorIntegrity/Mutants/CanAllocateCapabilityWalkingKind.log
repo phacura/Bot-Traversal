@@ -1,8 +1,0 @@
-all allocation sources reject non-WT before native/sequence/legacy branch selection
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (all allocation ...ranch selection:String) [], RuntimeException
-    + FullyQualifiedErrorId : all allocation sources reject non-WT before native/sequence/legacy branch selection
- 
-

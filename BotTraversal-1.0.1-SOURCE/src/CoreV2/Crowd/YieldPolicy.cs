@@ -1,4 +1,4 @@
-#nullable disable
+﻿#nullable disable
 using System;
 
 namespace BotTraversal.CoreV2.Crowd
@@ -86,6 +86,38 @@ namespace BotTraversal.CoreV2.Crowd
 
             public Candidate Get(int i) => i == 0 ? First : i == 1 ? Second : Third;
         }
+
+        // ---------------- RC208: two followers running after the player together ----------------
+        // Raid 20261129-202507 (Interchange), 1086.9 - 1096.8 s: the player sprinted away (4 - 5 m/s); Ghost gave way to Knight
+        // and Chris four times in 8 s ("contact", both Moving, 1.3 - 1.7 s each, every one starting with a BotMover.Stop). The
+        // player was 24 m ahead at the watchdog's first stage and Ghost was teleported at the second (27 m). Two followers that
+        // run the same way after a player who moves away part by themselves; stopping one to step aside only drops it behind.
+
+        /// <summary>RC208: the player moves at least this fast (planar m/s) for a chase together (a walking leader, MovingLeaderFollowPolicy).</summary>
+        internal const float ChaseLeaderSpeed = 1.0f;
+        /// <summary>RC208: the follower is at least this far from the player (planar) - it chases, it is not settling beside him.</summary>
+        internal const float ChaseMinLeaderMetres = 3f;
+        /// <summary>RC208: both run within 60 degrees of one direction.</summary>
+        internal const float ChaseSameWayCos = 0.5f;
+
+        /// <summary>
+        /// RC208: a moving follower touching a moving teammate while the player moves away from it (at least 1 m/s, at least 3 m
+        /// ahead, his travel not toward the follower) and both running the same way (within 60 degrees, each at least the moving
+        /// speed): no yield - the two go on after the player. A teammate that stands, comes the other way, or a player close by
+        /// or coming back is unchanged.
+        /// </summary>
+        internal static bool ChaseTogether(in Body self, in Body other, in Body player)
+        {
+            if (self.Priority != YieldPriority.Moving || other.IsPlayer || other.Priority != YieldPriority.Moving || !player.IsPlayer) return false;
+            float ps = Planar(player.VX, player.VZ), ss = Planar(self.VX, self.VZ), os = Planar(other.VX, other.VZ);
+            if (!(ps >= ChaseLeaderSpeed) || !(ss >= MovingSpeed) || !(os >= MovingSpeed)) return false;
+            if (!((self.VX * other.VX + self.VZ * other.VZ) / (ss * os) >= ChaseSameWayCos)) return false;
+            float dx = player.X - self.X, dz = player.Z - self.Z, d = Planar(dx, dz);
+            if (!(d >= ChaseMinLeaderMetres)) return false;
+            return (player.VX * dx + player.VZ * dz) / (ps * d) > 0f;   // the player's travel goes away from the follower
+        }
+
+        private static float Planar(float x, float z) => (float)Math.Sqrt(x * x + z * z);
 
         internal const float LaneHalfWidth = 0.9f, LaneBehindEntry = 2.5f, LanePastExit = 1.0f, LaneVertical = 1.5f, LaneNoAxisRadius = 1.5f;
 

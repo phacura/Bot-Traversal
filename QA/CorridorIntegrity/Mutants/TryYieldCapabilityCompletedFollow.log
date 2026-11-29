@@ -1,8 +1,0 @@
-clean current leader outranks old completed breadcrumbs in existing Follow delivery
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (clean current l...Follow delivery:String) [], RuntimeException
-    + FullyQualifiedErrorId : clean current leader outranks old completed breadcrumbs in existing Follow delivery
- 
-

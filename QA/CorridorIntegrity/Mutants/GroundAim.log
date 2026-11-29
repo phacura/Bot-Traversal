@@ -1,8 +1,0 @@
-bounded slope approach has real terrain sensor GroundAim
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (bounded slope a...ensor GroundAim:String) [], RuntimeException
-    + FullyQualifiedErrorId : bounded slope approach has real terrain sensor GroundAim
- 
-

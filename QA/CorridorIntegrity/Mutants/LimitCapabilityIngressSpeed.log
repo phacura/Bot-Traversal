@@ -1,8 +1,0 @@
-native speed write cannot rearm chase speed PatchBotMoverIngressSpeed
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (native speed wr...verIngressSpeed:String) [], RuntimeException
-    + FullyQualifiedErrorId : native speed write cannot rearm chase speed PatchBotMoverIngressSpeed
- 
-

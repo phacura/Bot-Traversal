@@ -36,8 +36,9 @@ Check(outside.Active && !outside.Force && outside.Reason == R.PitChasesNatively,
 // Path refresh rules.
 Check(P.Decide(In(path: true, stale: 1f)).Reason == R.PathFresh, "fresh path to leader is not recomputed");
 Check(P.Decide(In(path: true, due: true)).Reason == R.ForceDecisionDue, "PIT cadence due: force chase instead of settle/StopMove");
-Check(P.Decide(In(path: true, stale: 4f, since: 0.6f)).Reason == R.ForceStaleTarget, "stale destination refreshed");
-Check(P.Decide(In(path: true, stale: 4f, since: 0.4f)).Reason == R.PathFresh, "stale refresh limited to every 0.5 s");
+// RC208 migration: a stale path is refreshed at most every 1.5 s (was: since 0.6f -> ForceStaleTarget, since 0.4f -> PathFresh, "every 0.5 s")
+Check(P.Decide(In(path: true, stale: 4f, since: 1.6f)).Reason == R.ForceStaleTarget, "stale destination refreshed");
+Check(P.Decide(In(path: true, stale: 4f, since: 1.4f)).Reason == R.PathFresh, "stale refresh limited to every 1.5 s");
 Check(P.Decide(In(path: false, since: 0.1f)).Reason == R.PathFresh, "minimum 0.25 s between forced decisions");
 
 // Hysteresis.

@@ -1,4 +1,4 @@
-#nullable disable
+﻿#nullable disable
 using System;
 using System.Collections.Generic;
 using EFT;
@@ -31,6 +31,8 @@ namespace BotTraversal.CoreV2.Agent
         internal string Completion;
         /// <summary>RC199: the landing completed where the body stopped on the far side (DropPolicy.StalledLanding).</summary>
         internal bool StalledLanding;
+        /// <summary>RC208: completed with nothing to fall, on the settle floor (DropPolicy.LevelArrival).</summary>
+        internal bool Level;
 
         internal float Length => length;
         internal float Fraction => length > 1e-3f ? Mathf.Clamp01(Along / length) : 1f;
@@ -81,6 +83,7 @@ namespace BotTraversal.CoreV2.Agent
             Fall = 0f; AirborneSeconds = 0f;
             Completion = null;
             StalledLanding = false;   // RC199
+            Level = false;   // RC208
             LandedStopFrames = SprintReleases = 0;   // RC173l
             verticalSpeed.Reset();   // RC173j
         }
@@ -127,7 +130,7 @@ namespace BotTraversal.CoreV2.Agent
             Fall = start.y - state.LowestY;
             if (state.AirborneSince >= 0f) AirborneSeconds = now - state.AirborneSince;
             if (r.Status == ExecutorStatus.Failed) { FailureReason = r.Failure; return r.Status; }
-            if (r.Status == ExecutorStatus.Completed) { if (r.LandedBelow) Completion = "lowerFloor"; if (r.StalledLanding) StalledLanding = true; return r.Status; }
+            if (r.Status == ExecutorStatus.Completed) { if (r.LandedBelow) Completion = "lowerFloor"; if (r.StalledLanding) StalledLanding = true; if (r.Level) Level = true; return r.Status; }
 
             if (!grounded && axis.sqrMagnitude > 0f) { direction = axis; return ExecutorStatus.Running; }
             // RC173l: landed more than 0.5 m past the settle point: stand while the landing settles (DropDown #1000017 ran off the next ledge)

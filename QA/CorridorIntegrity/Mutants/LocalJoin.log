@@ -1,8 +1,0 @@
-off-trail head requires strict local join before original support and collision checks
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (off-trail head ...ollision checks:String) [], RuntimeException
-    + FullyQualifiedErrorId : off-trail head requires strict local join before original support and collision checks
- 
-

@@ -1,8 +1,0 @@
-only entry precision can force Run; in-passage Sprint intent survives bends
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (only entry prec... survives bends:String) [], RuntimeException
-    + FullyQualifiedErrorId : only entry precision can force Run; in-passage Sprint intent survives bends
- 
-

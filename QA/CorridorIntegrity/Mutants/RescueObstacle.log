@@ -1,8 +1,0 @@
-live physical rescue evidence RescueObstacle
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (live physical r... RescueObstacle:String) [], RuntimeException
-    + FullyQualifiedErrorId : live physical rescue evidence RescueObstacle
- 
-

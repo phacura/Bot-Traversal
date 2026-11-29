@@ -1,4 +1,4 @@
-#nullable disable
+﻿#nullable disable
 using System;
 namespace BotTraversal.CoreV2.Follow
 {
@@ -21,7 +21,13 @@ namespace BotTraversal.CoreV2.Follow
         internal const float MovingReleaseMeters = 2.5f;
         internal const float LeaderStopGraceSeconds = 0.75f;
         internal const float StaleTargetMeters = 3.0f;
-        internal const float StaleRefreshSeconds = 0.5f;
+        // RC208 (was 0.5 s). Raids 20261129-203803 (factory, 1619 - 1628 s) and 20261129-202507 (Interchange): with the player
+        // running at 4 - 5 m/s the mover's destination was 3 m stale every half second, so PIT's Follow was forced every 0.45 s
+        // (Ghost 20 forced decisions in 8.9 s, Leon 17 in 8.5 s). Every forced call gave the body a new path: about 0.2 s Idle,
+        // then a turn toward the new first corner - Ghost turned 479 degrees in 3 s, moved 0.2 - 0.3 m a second and both were
+        // teleported by the watchdog. A path that is at most 1.5 s old is followed; PIT's own cadence (ForceDecisionDue) and a
+        // pathless mover (ForceIdleMover) still force at once.
+        internal const float StaleRefreshSeconds = 1.5f;
         internal const float MinForceIntervalSeconds = 0.25f;
         internal const float LeaderSprintSpeed = 4.5f;
         internal const float RunMargin = 0.25f;

@@ -18,7 +18,7 @@
     "fresh path to leader is not recomputed",
     "PIT cadence due: force chase instead of settle/StopMove",
     "stale destination refreshed",
-    "stale refresh limited to every 0.5 s",
+    "stale refresh limited to every 1.5 s",
     "minimum 0.25 s between forced decisions",
     "active state holds until 1 m inside setting",
     "RC162: moving leader keeps chase below setting - 1 m",

@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc208_section(events, w, out)  # RC208: level Drops, followers running after the player together, stale-path refreshes, animatorFrozen on screen
     rc207_section(events, w, out)  # RC207: Drop landings on the player's way on, short hops through a published WalkThrough
     rc206_section(events, w, out)  # RC206: chases held before a crossing still in progress, plain-walked known steps, staging detours
     rc204_section(events, w, out)  # RC204: Walk falls off the lane, alternates on another floor, the step before an owed step
@@ -3016,6 +3017,42 @@ def rc203_intended_stops(events):
     return out
 
 
+def rc208_section(events, w, out):
+    """RC208 (raids 20261129-201415 bigmap, -202507 Interchange, -203803 factory4_day; RC207, PIT). Interchange: the trial
+    DropDown #800005 resolved its staging point on the settle floor (both at y 27.11); Chris and Ghost walked to and past the
+    settle point and never fell (noProgress, fellShort), one teleport, one detour. Interchange 1086.9 - 1096.8 s: Ghost gave
+    way to a moving teammate four times in 8 s while the player sprinted away and was teleported 27 m behind. factory
+    1619 - 1628 s: with the player running, PIT's Follow was forced every 0.45 s (stale target), every call a new path, 0.2 s
+    Idle and a turn; two followers were teleported. animatorFrozen covered 55 - 85 % of the windows, mostly off screen.
+    Lists Drops completed level, contacts between followers running after the player together, the stale-target refresh
+    interval, and the motion windows that are frozen on screen."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc208') if summaries else None) or {}
+    drops = [e for e in events if e.get('eventType') == 'v2.agent.result' and (e.get('payload') or {}).get('cls') == 'Drop']
+    level = [e for e in drops if ((e.get('payload') or {}).get('drop') or {}).get('level')]
+    windows = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.motion.quality']
+    frozen = [p for p in windows if p.get('verdict') == 'animatorFrozen']
+    seen = [p for p in windows if 'animatorFrozenOnScreen' in p]
+    if rc < 208 and not s and not level and not seen:
+        return
+    w('')
+    w('## RC208 Level Drops, followers running after the player together, stale-path refreshes, animatorFrozen on screen')
+    w('- Drop crossings completed level (staging point on the settle floor): %d of %d Drop results%s' % (
+        len(level), len(drops), (' (' + ', '.join('%.1f s %s #%s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('edgeId'))
+                                                  for e in level[:8]) + ')') if level else ''))
+    w('- Contacts between two followers running after the player together, no yield: %s' % s.get('chaseContactsSkipped', '-'))
+    w('- Stale-target refresh of the moving-leader chase: every %s s' % s.get('staleRefreshSeconds', '-'))
+    w('- Motion windows animatorFrozen (on screen only): %d of %d%s' % (
+        len(frozen), len(windows), (' (frozen on screen %.1f s of %.1f s seen)' % (
+            sum(p.get('animatorFrozenOnScreen') or 0 for p in seen), sum(p.get('onScreen') or 0 for p in seen))) if seen else ''))
+    out['rc208'] = {'dropLevel': len(level), 'drops': len(drops), 'chaseContactsSkipped': s.get('chaseContactsSkipped'),
+                    'staleRefreshSeconds': s.get('staleRefreshSeconds'), 'frozenWindows': len(frozen), 'windows': len(windows)}
+    w('')
+
+
 def rc207_section(events, w, out):
     """RC207 (raid 20261129-192123 bigmap; RC206, PIT). The double plank going down: the player ran off the upper floor onto
     the plank 1.4 m down and on down it; every follower walked the temporary drop down the slope past its settle point to the
@@ -4823,7 +4860,8 @@ def matrix_section(events, w, out, t0, t1):
     # RC205 migration: the cell drops the old spawn-mode column and records the suppression; older reports are analyzed again (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc204'})
     # RC206 migration: the gates moved to rc206 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc205'})
     # RC207 migration: the gates moved to rc207 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc206'})
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc207'}
+    # RC208 migration: the gates moved to rc208 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc207'})
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc208'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
     w('- %s, %s, %.1f min, %d followers, PassThrough %s, spawns suppressed %s, Fika host %s; test bots %s; targets %s'

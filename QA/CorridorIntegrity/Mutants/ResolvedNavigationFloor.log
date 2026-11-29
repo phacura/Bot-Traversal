@@ -1,8 +1,0 @@
-completed prefix clamps navigation and retires delivery
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (completed prefi...etires delivery:String) [], RuntimeException
-    + FullyQualifiedErrorId : completed prefix clamps navigation and retires delivery
- 
-

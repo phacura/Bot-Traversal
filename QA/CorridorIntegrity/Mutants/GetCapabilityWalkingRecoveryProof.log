@@ -1,8 +1,0 @@
-WT-only classification cannot lose its native walking proof consumer
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (WT-only classif... proof consumer:String) [], RuntimeException
-    + FullyQualifiedErrorId : WT-only classification cannot lose its native walking proof consumer
- 
-

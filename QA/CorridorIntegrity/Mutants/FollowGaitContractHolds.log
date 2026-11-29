@@ -1,8 +1,0 @@
-ordinary follow handoff admits the verified PIT FollowAction contract (any version)
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (ordinary follow...t (any version):String) [], RuntimeException
-    + FullyQualifiedErrorId : ordinary follow handoff admits the verified PIT FollowAction contract (any version)
- 
-

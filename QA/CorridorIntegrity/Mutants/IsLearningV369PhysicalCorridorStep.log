@@ -1,8 +1,0 @@
-typed low step owns same unfinished corridor IsLearningV369PhysicalCorridorStep
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (typed low step ...calCorridorStep:String) [], RuntimeException
-    + FullyQualifiedErrorId : typed low step owns same unfinished corridor IsLearningV369PhysicalCorridorStep
- 
-

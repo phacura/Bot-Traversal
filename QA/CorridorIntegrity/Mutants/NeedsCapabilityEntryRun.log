@@ -1,8 +1,0 @@
-Run is scoped to actual entry correction
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (Run is scoped to actual entry correction:String) [], RuntimeException
-    + FullyQualifiedErrorId : Run is scoped to actual entry correction
- 
-

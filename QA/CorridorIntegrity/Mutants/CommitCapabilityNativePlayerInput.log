@@ -1,8 +1,0 @@
-probe producer stamps current forward intent
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (probe producer ... forward intent:String) [], RuntimeException
-    + FullyQualifiedErrorId : probe producer stamps current forward intent
- 
-

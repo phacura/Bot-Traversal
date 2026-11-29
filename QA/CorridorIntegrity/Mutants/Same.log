@@ -1,8 +1,0 @@
-fresh and proven matching keep posture identities distinct
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (fresh and prove...tities distinct:String) [], RuntimeException
-    + FullyQualifiedErrorId : fresh and proven matching keep posture identities distinct
- 
-

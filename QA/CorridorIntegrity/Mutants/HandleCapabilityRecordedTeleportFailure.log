@@ -1,8 +1,0 @@
-recorded legacy fallback enters common ladder before teleport transaction
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (recorded legacy...ort transaction:String) [], RuntimeException
-    + FullyQualifiedErrorId : recorded legacy fallback enters common ladder before teleport transaction
- 
-

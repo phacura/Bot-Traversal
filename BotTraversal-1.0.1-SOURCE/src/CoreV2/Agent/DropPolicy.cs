@@ -1,4 +1,4 @@
-#nullable disable
+﻿#nullable disable
 using System;
 
 namespace BotTraversal.CoreV2.Agent
@@ -66,6 +66,8 @@ namespace BotTraversal.CoreV2.Agent
             public bool LandedBelow;
             /// <summary>RC199: completed where the landed body stopped on the far side (StalledLanding).</summary>
             public bool StalledLanding;
+            /// <summary>RC208: completed with nothing to fall - the staging point resolved on the settle floor (LevelArrival).</summary>
+            public bool Level;
         }
 
         internal static State Begin(float along, float bodyY, float now)
@@ -166,6 +168,8 @@ namespace BotTraversal.CoreV2.Agent
 
             r.Phase = DropPhase.WalkOff;
             if (Math.Abs(i.Lateral) > WalkPolicy.MaxLateralMetres) { r.Status = ExecutorStatus.Failed; r.Failure = "lateralDrift"; return r; }
+            // RC208: nothing to fall (the staging point resolved on the settle floor): on the far side on that floor is the arrival
+            if (LevelArrival(i.StagingY, i.SettleY, i.BodyY, i.Along, i.Length, i.Lateral)) { r.Status = ExecutorStatus.Completed; r.Level = true; return r; }
             // Walked past the far end without ever dropping: the edge is not where the link says.
             if (i.Length > 1e-3f && i.Along > i.Length + 1.0f) { r.Status = ExecutorStatus.Failed; r.Failure = "fellShort"; return r; }
             if (i.Now - s.LastAdvanceAt > NoProgress(i.BlockedByBody)) { r.Status = ExecutorStatus.Failed; r.Failure = "noProgress"; }
@@ -272,6 +276,30 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         internal static bool LowerOnTheWay(bool onPlainNavMesh, float belowSettle, bool wayOnFromThere)
             => onPlainNavMesh && wayOnFromThere && !float.IsNaN(belowSettle) && belowSettle > 0f && belowSettle <= LowerFloorMaxMetres;
+
+        // ---------------- RC208: a Drop with nothing left to fall ----------------
+        // Raid 20261129-202507 (Interchange), trial DropDown #800005 (a 0.66 m drop, its entry 0.66 m above the nearest NavMesh):
+        // the staging point resolved on the NavMesh below, on the settle floor (staging and settle both at y 27.11). Chris and
+        // Ghost started there, walked to and past the settle point on that floor and never fell (fall 0.0 m), so the Drop read
+        // as noProgress (along 0.77 of 0.65) and fellShort (along 1.85, walked past the end): one teleport, one detour, the
+        // link failed twice. With the staging point on the settle floor there is no fall to wait for: the far side reached on
+        // that floor is the arrival, as a Walk would finish it.
+
+        /// <summary>RC208: the body stands this close (above) to the settle point to be on its floor (the minimum descent).</summary>
+        internal const float LevelFloorMetres = MinDescentMetres;
+
+        /// <summary>
+        /// RC208: the staging point is less than the minimum descent (0.14 m) above the settle point - nothing to fall - and the
+        /// body is on the far side (along >= 58 %), on the settle floor (at most 0.14 m above it, at most 1.5 m below it) and
+        /// inside the landing corridor: the crossing is done. A real drop (staging above the settle point) never reads level.
+        /// </summary>
+        internal static bool LevelArrival(float stagingY, float settleY, float bodyY, float along, float length, float lateral)
+        {
+            if (float.IsNaN(stagingY) || float.IsNaN(settleY) || float.IsNaN(bodyY) || float.IsNaN(along) || float.IsNaN(length) || float.IsNaN(lateral)) return false;
+            if (length <= 1e-3f || stagingY - settleY >= MinDescentMetres) return false;
+            if (along < FarSideRatio * length) return false;
+            return bodyY <= settleY + LevelFloorMetres && bodyY >= settleY - BelowSettleMetres && Math.Abs(lateral) <= LandingLateral(length);
+        }
 
         private static bool Advanced(float best, float along) => along >= best + WalkPolicy.ProgressStepMetres;
     }

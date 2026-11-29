@@ -1,8 +1,0 @@
-same-chain validator gets upper landing before lower-layer route bridge fallback
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (same-chain vali...bridge fallback:String) [], RuntimeException
-    + FullyQualifiedErrorId : same-chain validator gets upper landing before lower-layer route bridge fallback
- 
-

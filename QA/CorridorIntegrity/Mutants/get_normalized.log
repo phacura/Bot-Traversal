@@ -1,8 +1,0 @@
-Climb native progress uses full 3D authored axis
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (Climb native pr...D authored axis:String) [], RuntimeException
-    + FullyQualifiedErrorId : Climb native progress uses full 3D authored axis
- 
-

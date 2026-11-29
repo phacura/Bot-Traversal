@@ -1,8 +1,0 @@
-same existing selector dispatches Jump DropDown and WT before ingress scan can overshoot
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (same existing s...n can overshoot:String) [], RuntimeException
-    + FullyQualifiedErrorId : same existing selector dispatches Jump DropDown and WT before ingress scan can overshoot
- 
-

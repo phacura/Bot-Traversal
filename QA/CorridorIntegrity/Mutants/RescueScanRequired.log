@@ -1,8 +1,0 @@
-alternate template does not inherit generalized rescue ray gate
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (alternate templ...rescue ray gate:String) [], RuntimeException
-    + FullyQualifiedErrorId : alternate template does not inherit generalized rescue ray gate
- 
-

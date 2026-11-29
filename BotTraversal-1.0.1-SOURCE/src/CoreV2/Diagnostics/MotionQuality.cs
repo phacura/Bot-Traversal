@@ -1,4 +1,4 @@
-#nullable disable
+﻿#nullable disable
 using System;
 using System.Collections.Generic;
 using EFT;
@@ -70,6 +70,17 @@ namespace BotTraversal.CoreV2.Diagnostics
         /// <summary>The animator played no time while the body moved (off, throttled or culled).</summary>
         internal static bool Frozen(bool enabled, float normalizedTime, float previousNormalizedTime)
             => !enabled || !float.IsNaN(previousNormalizedTime) && Math.Abs(normalizedTime - previousNormalizedTime) < 1e-6f;
+
+        // RC208: the three RC207 raids called 288 / 509 / 308 windows "animatorFrozen" (55 - 85 % of them), and the verdict, checked
+        // first, hid every other sign (factory, Ghost 1621 - 1627 s: turned 479 degrees, read "animatorFrozen"). Off screen the
+        // frozen share was 34 - 61 %, on screen 15 - 31 %: EFT throttles the animator of a bot nobody looks at. A window is frozen
+        // only for what was seen: at least 0.5 s on screen, frozen for more than a quarter of that time.
+        internal const float FrozenMinOnScreenSeconds = 0.5f;
+        internal const float FrozenShare = 0.25f;
+
+        /// <summary>RC208: the animator froze on screen (at least 0.5 s seen, frozen for more than 25 % of it).</summary>
+        internal static bool FrozenVerdict(float frozenOnScreenSeconds, float onScreenSeconds)
+            => onScreenSeconds >= FrozenMinOnScreenSeconds && frozenOnScreenSeconds > FrozenShare * onScreenSeconds;
 
         internal static float PlanarAngle(float ax, float az, float bx, float bz)
         {
@@ -153,6 +164,8 @@ namespace BotTraversal.CoreV2.Diagnostics
             internal float Seconds, Distance, SprintSeconds, RunSeconds, WalkSeconds, SprintSlowSeconds, SideInputSeconds, LookOffSeconds;
             internal float OnScreenSeconds, AnimatorOffSeconds, FrozenSeconds, NearBodySeconds, AnimatorSpeedSum, CameraDistanceSum;
             internal int Frames, InputFlips, FrameJumps, Reversals, BounceFrames, FrozenFrames, OnScreenFrames;
+            /// <summary>RC208: frozen frames while the body was on screen (off screen EFT throttles a bot's animator by itself).</summary>
+            internal float FrozenOnScreenSeconds;
             internal float MaxStep;
             internal int Teleports;                                   // RC173j: frame steps over 2 m (not distance, not jumps)
             internal readonly TurnMeter Turn = new TurnMeter();       // RC173j: how far the movement turned one way
@@ -175,7 +188,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 if (lookOff) LookOffSeconds += dt;
                 if (onScreen) { OnScreenSeconds += dt; OnScreenFrames++; CameraDistanceSum += cameraDistance; }
                 if (!animatorEnabled) AnimatorOffSeconds += dt; else AnimatorSpeedSum += animatorSpeed * dt;
-                if (frozen) { FrozenSeconds += dt; FrozenFrames++; }
+                if (frozen) { FrozenSeconds += dt; FrozenFrames++; if (onScreen) FrozenOnScreenSeconds += dt; }
                 if (nearBody) NearBodySeconds += dt;
             }
 
@@ -186,7 +199,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             internal string Verdict()
             {
                 if (Seconds <= 0f) return "empty";
-                if (FrozenSeconds > 0.25f * Seconds) return "animatorFrozen";
+                if (MotionQualityPolicy.FrozenVerdict(FrozenOnScreenSeconds, OnScreenSeconds)) return "animatorFrozen";   // RC208: on screen only (was: FrozenSeconds > 25 % of the window)
                 if (FrameJumps >= 3) return "frameJumps";
                 if (SprintSlowSeconds > 0.3f * Seconds) return SideInputSeconds > 0.3f * Seconds ? "sprintSideways" : NearBodySeconds > 0.3f * Seconds ? "sprintBlocked" : "sprintSlow";
                 if (Circled(Turn.MaxAbs) && Distance < 2f * WindowSeconds) return "circling";   // RC173j: round and round, not along
@@ -200,6 +213,7 @@ namespace BotTraversal.CoreV2.Diagnostics
             {
                 Seconds = Distance = SprintSeconds = RunSeconds = WalkSeconds = SprintSlowSeconds = SideInputSeconds = LookOffSeconds = 0f;
                 OnScreenSeconds = AnimatorOffSeconds = FrozenSeconds = NearBodySeconds = AnimatorSpeedSum = CameraDistanceSum = MaxStep = 0f;
+                FrozenOnScreenSeconds = 0f;   // RC208
                 Frames = InputFlips = FrameJumps = Reversals = BounceFrames = FrozenFrames = OnScreenFrames = 0;
                 Teleports = 0; Turn.Reset();   // RC173j
             }
@@ -399,7 +413,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                 bounce = w.BounceFrames, lookOff = R(w.LookOffSeconds), nearBody = R(w.NearBodySeconds),
                 teleports = w.Teleports, turned = R(w.Turn.MaxAbs), turnNet = R(w.Turn.Net),   // RC173j: bounce = measured vertical reversals
                 onScreen = R(w.OnScreenSeconds), cameraDistance = w.OnScreenFrames > 0 ? R(w.CameraDistanceSum / w.OnScreenFrames) : -1,
-                animatorOff = R(w.AnimatorOffSeconds), animatorFrozen = R(w.FrozenSeconds), frozenFrames = w.FrozenFrames,
+                animatorOff = R(w.AnimatorOffSeconds), animatorFrozen = R(w.FrozenSeconds), frozenFrames = w.FrozenFrames, animatorFrozenOnScreen = R(w.FrozenOnScreenSeconds),   // RC208
                 animatorSpeed = R(w.AnimatorSpeedSum / sec), animator = s.Animator != null,
                 runFacing = new { redirected = s.Redirected, offWrites = s.OffWrites },
                 logic = global::BotTraversal.CoreV2.Follow.OwnLogic.Of(bot), agent = global::BotTraversal.CoreV2.Agent.AgentHost.StateOf(bot),   // RC173v: who drove the window

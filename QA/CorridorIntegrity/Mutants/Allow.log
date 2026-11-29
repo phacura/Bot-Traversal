@@ -1,9 +1,0 @@
-RC171b: PIT 1.1.2 Follow paths through BotPathController.GoToByWay pass the follower writer guard
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (RC171b: PIT 1.1...er writer guard:String) [], RuntimeException
-    + FullyQualifiedErrorId : RC171b: PIT 1.1.2 Follow paths through BotPathController.GoToByWay pass the follower wri 
-   ter guard
- 
-

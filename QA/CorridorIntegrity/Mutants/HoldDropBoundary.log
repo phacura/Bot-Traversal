@@ -1,8 +1,0 @@
-pending floor flicker keeps the existing episode until drop disposition
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (pending floor f...rop disposition:String) [], RuntimeException
-    + FullyQualifiedErrorId : pending floor flicker keeps the existing episode until drop disposition
- 
-

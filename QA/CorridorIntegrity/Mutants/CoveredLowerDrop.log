@@ -1,8 +1,0 @@
-only exact physical predecessor covers lower drop CoveredLowerDrop
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (only exact phys...overedLowerDrop:String) [], RuntimeException
-    + FullyQualifiedErrorId : only exact physical predecessor covers lower drop CoveredLowerDrop
- 
-

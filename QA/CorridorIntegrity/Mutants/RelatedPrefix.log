@@ -1,8 +1,0 @@
-foreign reverse demonstration cannot provide current prefix authority
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (foreign reverse...refix authority:String) [], RuntimeException
-    + FullyQualifiedErrorId : foreign reverse demonstration cannot provide current prefix authority
- 
-

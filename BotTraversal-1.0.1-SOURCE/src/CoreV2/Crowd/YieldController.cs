@@ -1,4 +1,4 @@
-#nullable disable
+﻿#nullable disable
 using System;
 using System.Collections.Generic;
 using EFT;
@@ -237,6 +237,7 @@ namespace BotTraversal.CoreV2.Crowd
 
         internal static int CoreV2CrowdRefusals, RestThroughPlayerRefusals;   // RC173w rule 3
         internal static int GroupOverlapMoves;   // RC173x rule 2: followers that walked off a teammate they started on top of
+        internal static int ChaseContactsSkipped;   // RC208: contacts between two followers running after the player together (no yield)
 
         /// <summary>RC166f diagnostics: a BT follow path toward the player while resting (not refused yet).</summary>
         internal static void NoteScopedFollowWhileResting(BotOwner bot, Vector3 destination)
@@ -260,6 +261,7 @@ namespace BotTraversal.CoreV2.Crowd
             Yielding.Clear();
             CoreV2CrowdRefusals = RestThroughPlayerRefusals = 0;   // RC173w
             GroupOverlapMoves = 0;   // RC173x
+            ChaseContactsSkipped = 0;   // RC208
             Memories.Clear();
             Bodies.Clear();
             Contacts.Clear();
@@ -425,6 +427,8 @@ namespace BotTraversal.CoreV2.Crowd
                     // RC166c: a moving follower gives way to a teammate only when the two actually touch
                     // (RC166b raid: 4 moving+moving pushes); its catch-up path is not stopped otherwise.
                     if (self.Body.Priority == YieldPriority.Moving && !other.Body.IsPlayer && !BodiesTouch(self.Body, other.Body)) continue;
+                    // RC208: two followers running after a player who moves away part by themselves (YieldPolicy.ChaseTogether)
+                    if (!other.Body.IsPlayer && YieldPolicy.ChaseTogether(self.Body, other.Body, Bodies[0].Body)) { ChaseContactsSkipped++; continue; }
                     if (Mathf.Abs(other.Position.y - self.Position.y) > 1.5f) continue;
                     var decision = YieldPolicy.Decide(new YieldPolicy.Input
                     {

@@ -1,8 +1,0 @@
-return failure processes terminal recovery in same callback
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (return failure ...n same callback:String) [], RuntimeException
-    + FullyQualifiedErrorId : return failure processes terminal recovery in same callback
- 
-

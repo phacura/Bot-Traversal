@@ -1,9 +1,0 @@
-current typed approach cannot bypass failure ladder by abandoning floor for reachable leader
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (current typed a...eachable leader:String) [], RuntimeException
-    + FullyQualifiedErrorId : current typed approach cannot bypass failure ladder by abandoning floor for reachable le 
-   ader
- 
-

@@ -1,4 +1,4 @@
-# Bot Traversal Core v2：RC 路線圖
+﻿# Bot Traversal Core v2：RC 路線圖
 
 > 對應 `CoreV2-Architecture_zh-TW.md` 與 `CoreV2-Interfaces.md`。基準：RC163。
 > 每個 RC 的共同規則：
@@ -1173,6 +1173,22 @@
 | 修正 C | `CapturePolicy.KnownShortCrossing`：終點在 exit 的 0.85 m 內，或在 link 出口之後（沿 link 超過長度）而且在那個方向原本的走路半徑內（正向 1.85、反向 1.55）。起點仍要在 entry 0.85 m 內，側向、高度規則不變，從 link 中間開始或在中間結束仍不算（RC190）。 |
 | 驗證 | 測試新增第 118 節（`WalkedOnAt` / `NextStartAfter` 的木板重播與界限、`DropPolicy` 沿斜坡的模擬：舊 landingInvalid、新 LandedBelow 完成；小門 #171 的重播：新的是正向跨越、反向不是；RC190 的回歸：中間開始、短 1.3 m、超出 2 m、側向 1.3 m、高 1 m 都不算；接線 pin、分析器與矩陣、不含地圖或角色名稱）。版本 pin 與矩陣 gate 遷移到 RC207。 |
 | 下一步 | RC208：實機驗收 RC207（雙木板不再回頭、小門走 #171、`walkedOn` / `knownHops` 的數字合理、Drop landingInvalid 接近 0），再看蹲姿臨時 Drop 的 executeTimeout 與 factory 門的 DoorInteraction。 |
+
+## RC208：沒有落差的 Drop 走到對面就完成；一起追你的隊友不互相讓路；過時路線最快 1.5 s 重算；animatorFrozen 只看畫面上的
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC207 的三局（PIT 1.1.3、4 名隊友、Fika host、PassThrough 關、抑制生成）：bigmap 20261129-201415（7.8 min）、Interchange 20261129-202507（10.2 min）、factory4_day 20261129-203803（4.6 min）。使用者回報測試沒看到問題，要求英文 API 文件與釋出評估。RC207 的修正有作用：walkedOn 58 / 25 / 7、Drop landingInvalid 0。LogOutput 沒有 BT 例外。 |
+| 試用 DropDown（Interchange 886 - 902 s） | 試用 link #800005 `v2place:DropDown:-1383,278,1678>-1395,271,1691`：示範落差 0.66 m，入口離最近的 NavMesh 0.89 m（dy -0.66，entryOffNavMesh）。agent 的 staging (-140.09, 27.11, 169.41) 與 settle (-140.32, 27.11, 170.02) 都在下層，長 0.65 m。Chris 從 staging 出發沿著走，fall 0.0、along 0.77 → noProgress → RestartFromStart → ReturnAndRouteAround → Teleport；Ghost 走到 along 1.85（超過終點 1 m）→ fellShort → 繞路。`DropPolicy` 的 HasDescended 要 staging 以下至少 0.14 m，永遠成立不了。 |
+| 修正 A | `DropPolicy.LevelArrival(stagingY, settleY, bodyY, along, length, lateral)`：staging 比 settle 高不到 `MinDescentMetres`（0.14 m）、along ≥ 58 %、身體在 settle 上方 0.14 m 內／下方 1.5 m 內、側向在落地範圍內 → 完成（`Result.Level`）。在 walk-off 階段、走過終點的 fellShort 之前判斷。真的有落差的 Drop 不會被判成 level（下降過的身體走 Landed 規則）。`DropExecutor.Level`、結果的 `drop.level`、`AgentHost.DropLevelArrivals`。 |
+| 衝刺時讓路（Interchange 1086.9 - 1096.8 s） | 你以 4 - 5 m/s 衝刺離開；Ghost 在 1086.9、1090.3、1092.8、1094.4 s 為 Knight／Chris 讓路（reason contact、雙方都是 Moving，每次 1.3 - 1.7 s，都從 `YieldController.StartYield` 的 BotMover.Stop 開始）。看門狗第一階段時你已在 24 m 外（nothingHeld），第二階段 27 m 傳送。 |
+| 修正 B | `YieldPolicy.ChaseTogether(self, other, player)`：雙方都是 Moving、都至少 `MovingSpeed`、方向在 60° 內（`ChaseSameWayCos` 0.5），你至少 1 m/s（`ChaseLeaderSpeed` = `MovingLeaderFollowPolicy.LeaderMovingSpeed`）、離 self 至少 3 m、行進方向離開 self → 不讓路。`YieldController.EvaluateNew` 在 `YieldPolicy.Decide` 之前判斷，計數 `ChaseContactsSkipped`。 |
+| 原地打轉（factory 1619 - 1628 s） | 你從二樓跑下樓梯（4.5 - 5 m/s）；Ghost、Leon（還有 Chris）留在二樓的房間，mover 有路線、狀態 Run，但每秒只前進 0.2 - 0.3 m。`MovingLeaderFollowPolicy` 的 ForceStaleTarget 每 0.45 s 強制 PIT Follow 一次（Ghost 8.9 s 20 次、Leon 8.5 s 17 次）；樣本裡每次之後約 0.2 s Idle，輸入方向轉一圈，3 s 轉 479°。讓路在 1618.75 s 就結束了。看門狗第一階段 nothingHeld，第二階段兩人都傳送到樓下。 |
+| 修正 C | `MovingLeaderFollowPolicy.StaleRefreshSeconds` 0.5 → 1.5 s：目標過時（>3 m）的路線最快 1.5 s 才再強制重算。沒有路線（ForceIdleMover）、PIT 自己的節奏（ForceDecisionDue）仍然立刻強制，最短間隔 0.25 s 不變。 |
+| 診斷 | RC207 三局的 motion 視窗有 288 / 509 / 308 個 animatorFrozen（55 - 85 %）；畫面外的凍結比例 34 - 61 %、畫面上 15 - 31 %（RC203 - RC206 的局在畫面上是 0.2 - 13 %）。RC207 沒有改動畫相關的程式。這個判斷排在最前面，蓋掉了 circling 等其他訊號。`MotionQualityPolicy.FrozenVerdict(frozenOnScreen, onScreen)`：至少看到 0.5 s、凍結超過四分之一才是 animatorFrozen；視窗多記 `animatorFrozenOnScreen`。 |
+| 其他 | 英文 API 文件 `docs/Api-ForModAuthors_en.md`（ApiVersion 3：查詢、事件、Suppress、簡易／完整移動模組登記、OpenPathScope、v3 寫入守衛、Fika 的 `VaultInjected`、版本歷史）。RC207 的 commit 誤收的 `QA/CorridorIntegrity/Mutants/`（906 個檔）移出版本控制並加進 `.gitignore`。 |
+| 驗證 | 測試新增第 119 節（#800005 的 level 重播、`LevelArrival` 的界限、真正的 Drop 不受影響；`ChaseTogether` 的正例與 10 個反例；1.5 s 的重算間隔與仍會立刻強制的兩種情況；畫面外凍結不算、畫面上凍結算；接線 pin、summary 的 rc208、分析器與矩陣、文件、不含地圖或角色名稱）。RC160 的重算間隔 pin、第 5 節「從沒掉下去」的 pin、第 118 節 START_HERE pin 遷移；矩陣 gate 遷移到 RC208。 |
+| 下一步 | RC209：實機驗收 RC208（衝刺與下樓時看門狗傳送變少、`chaseContactsSkipped` 合理、`level` 的 Drop 沒有失敗、animatorFrozen 變少），再看 Jump #88／#20 起跳失敗、Climb #31 走不到起點，以及戰鬥、Sandbox、單一隊友、沒裝 PIT 的一般 Bot 這些還沒測過的情境。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

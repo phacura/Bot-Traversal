@@ -1,9 +1,0 @@
-existing exact locomotion request only for idle current drop ingress RequestCapabilityLocomotionResume
-¦ì©ó D:\Games\SIT_DIR\mod or addon builds\Claude\Bot-Traversal\QA\CorridorIntegrity\Test-Ingress.ps1:21 ¦r¤¸:48
-+ function Check($v,$n){$script:checks++;if(!$v){throw $n}}
-+                                                ~~~~~~~~
-    + CategoryInfo          : OperationStopped: (existing exact ...ocomotionResume:String) [], RuntimeException
-    + FullyQualifiedErrorId : existing exact locomotion request only for idle current drop ingress RequestCapabilityLo 
-   comotionResume
- 
-
