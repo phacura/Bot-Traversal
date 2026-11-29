@@ -1,5 +1,5 @@
 {
-  "dllSha256": "F3450A98EA25B29E116666AB05A07CBAB5C69B114EE5BFD34CDEE60BAECA05A4",
+  "dllSha256": "136D6C159F49CB385636B221B05EBEDBFD52E8DD2D98831A45365886D2046BC1",
   "methods": {
     "\u003Cabandoned\u003Ej__TPar anon[crossed,failed,abandoned]\u00603::get_abandoned()": {
       "hash": "3C0473DA140A62B0CC56D76F5221EAE2D6F95AC8326550BDE40B0DCADE3F5A1A",
@@ -13,20 +13,14 @@
       "strings": [],
       "il": null
     },
-    "\u003Cabps\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_abps()": {
-      "hash": "99B8665648D1A4D8597C36B99CC9FE8B4BDC618B3B173E1E7037B098585A62C6",
+    "\u003Cabps\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_abps()": {
+      "hash": "7EFCB75A4C558E709929FB4D5E6F087C5887E9B5DF5D00E1C306CE2B022A1F54",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CabpsDespawnGuard\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_abpsDespawnGuard()": {
-      "hash": "01CCC1A4D38001AF73B2E4AB2CCD414DCC75BB4D70BBFBB47F523F01367DEAF2",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "\u003CabpsExemptionApi\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_abpsExemptionApi()": {
-      "hash": "2751A025C9E659746C7B773E9D5F5555AAF72DC774AEB050D5479AF6FA8BF676",
+    "\u003CabpsDespawnGuard\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_abpsDespawnGuard()": {
+      "hash": "4D430C3CD8D3A07866F96AE4737AED3D95BA46CC36828B3B06DCEBE46BB28A2E",
       "calls": null,
       "strings": [],
       "il": null
@@ -1327,8 +1321,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CbotTraversal\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_botTraversal()": {
-      "hash": "11B8364405F1851E5B24A422AC2BA3869C213CAB401F93EFAE29CD6F9EA4FEA4",
+    "\u003CbotTraversal\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_botTraversal()": {
+      "hash": "9F6823BE7F718B83B8EE66A1398E7C9EE03D1645A3B79EABAEE0E5229E197F7B",
       "calls": null,
       "strings": [],
       "il": null
@@ -2299,8 +2293,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CcorePointId\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_corePointId()": {
-      "hash": "6830E9A10D35F73704DDB340B66CB8AF89D56844DD6A50BAFABF8A7214BA5EA0",
+    "\u003CcorePointId\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_corePointId()": {
+      "hash": "54856F59990411152A96E598A25021861493EE489789DCAE574015135D1D790A",
       "calls": null,
       "strings": [],
       "il": null
@@ -2509,8 +2503,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ccount\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_count()": {
-      "hash": "7575DAE928036CA1F35A0F3B0EECF8DC2F791C556CB8B64045581FFCC29DE520",
+    "\u003Ccount\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_count()": {
+      "hash": "BF89BCF445BFC1DB09770F297FFF56DE8BD1D1D28A0915A3695A67D07ED62C59",
       "calls": null,
       "strings": [],
       "il": null
@@ -2791,8 +2785,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CcullingExemption\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_cullingExemption()": {
-      "hash": "E107567866A7B3F448726A64FDBEAB129BE2BB7CE7CE6B469F9E0CD373F3A22A",
+    "\u003CcullingExemption\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_cullingExemption()": {
+      "hash": "EF7D1F27BF6D8F0356CB3EFA56AFAEE9DC34A3D2F08F602716A67D840E88EA69",
       "calls": null,
       "strings": [],
       "il": null
@@ -5143,6 +5137,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cfailures\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::get_failures()": {
+      "hash": "6526075EC15B2417F550F8102A670108567ECE58CFCF2C5145EED9B6EAAFD72B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CfailuresBefore\u003Ej__TPar anon[edgeId,kind,outcome,general,withdrawn,proofsBefore,minimum,failuresBefore]\u00608::get_failuresBefore()": {
       "hash": "6632E260512BA7C54173FF2A444C47F1BC3C9CEA71D93D232CAC26C38F99F420",
       "calls": null,
@@ -5233,8 +5233,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cfika\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_fika()": {
-      "hash": "94715B74CB7ABDC478805DA12FCA1FF8430D1EBB9FD0F8DFCFFE29E71BCE7489",
+    "\u003Cfika\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_fika()": {
+      "hash": "EE4F0E61E98C037C53376F395143A9BB88C14F4D16A3F21333F4588B3C4BCA20",
       "calls": null,
       "strings": [],
       "il": null
@@ -5905,8 +5905,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cgame\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_game()": {
-      "hash": "2629641A14422FE4B1DFAC15F7B7A2C88AFDA150ED50778C7E66DB4F5D27D009",
+    "\u003Cgame\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_game()": {
+      "hash": "A4E6C819F2AA67075E2B6E1B7938436ACE56B21C7C02FA8CAFB9D5CB7F97E7DF",
       "calls": null,
       "strings": [],
       "il": null
@@ -6703,6 +6703,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Chooked\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::get_hooked()": {
+      "hash": "BD12C9E073902EB7B32124B546D43D58DAB039C86FE54DD23EE394082511F962",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Chooks\u003Ej__TPar anon[when,sain,orbit,hooks,driversReady]\u00605::get_hooks()": {
       "hash": "CB0A519B5ED43C4956522A8F894EF3B6069E039A89511676503A65CD2397057D",
       "calls": null,
@@ -7135,8 +7141,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cinstalled\u003Ej__TPar anon[installed,version,zombieSurvival]\u00603::get_installed()": {
-      "hash": "83D18AFBEB41201AC591010CF5380A296E5ABC9C3566C450305CB080380D8F7E",
+    "\u003Cinstalled\u003Ej__TPar anon[installed,version]\u00602::get_installed()": {
+      "hash": "BBF1AA07788159AA3C6933E5E41565AF6C03C05AC180D003ABEEBD39F0B3C358",
       "calls": null,
       "strings": [],
       "il": null
@@ -8253,6 +8259,12 @@
     },
     "\u003ClastCrossed\u003Ej__TPar anon[head,headKind,episode,kind,edgeId,cls,crouch,cursor,lastCrossed,staging]\u006010::get_lastCrossed()": {
       "hash": "3B2EF68B1E1003609197C9D6EE39336AFE9E54FD7D4D22956146C1FDF4E4F470",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003ClastError\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::get_lastError()": {
+      "hash": "E6A3A6B8121512D6C12603D86B7E4336DE3FD32D38F7714D45C4C7B1F4D06C6D",
       "calls": null,
       "strings": [],
       "il": null
@@ -9649,8 +9661,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cmap\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_map()": {
-      "hash": "8A5D884FAF9F3DEF5FE15390529BB8FB57BA731F6C8DCC353E7F076E3313F55E",
+    "\u003Cmap\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_map()": {
+      "hash": "FEEFE42185A3A5543F8C3E6DAB8C6AAF8A0589AD3294D677967A076226225E88",
       "calls": null,
       "strings": [],
       "il": null
@@ -10705,8 +10717,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cnickname\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_nickname()": {
-      "hash": "0E7A9E2D35F84A167B09C76EE52B66E1EB120A9884EACEB81C64A62246588B8C",
+    "\u003Cnickname\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_nickname()": {
+      "hash": "FF1BFBF232B1D17C851FBEA57C9ABABDD9BD6931C2DA8D7C8483427A67CD0AB8",
       "calls": null,
       "strings": [],
       "il": null
@@ -10903,8 +10915,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cok\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_ok()": {
-      "hash": "8F7E9B913A4517A0CC9A960E93F0D104F8F73410FBCD477F5C6ACC12240C5540",
+    "\u003Cok\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_ok()": {
+      "hash": "A395041C15A1B24D46FBEB9F0E94B51F3CC5786B69EDB1135FA425FA7826E732",
       "calls": null,
       "strings": [],
       "il": null
@@ -11005,8 +11017,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Coptions\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_options()": {
-      "hash": "8F48660674B9FD804B83C4E2E3B9BD308811A6331DDA8FBE1B55CBA2935DC534",
+    "\u003Coptions\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_options()": {
+      "hash": "E8F37D84AFF27AEFB5CFE7CB355F47951ABC8F7BB0A59A3517EC6661F20AD82F",
       "calls": null,
       "strings": [],
       "il": null
@@ -11035,14 +11047,14 @@
       "strings": [],
       "il": null
     },
-    "\u003CorbitAgent\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_orbitAgent()": {
-      "hash": "A0EE1CAAAE14777308B56B92178B6EB1F71478D1D0CB49DEB463F573A46F2F5B",
+    "\u003CorbitAgent\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_orbitAgent()": {
+      "hash": "AFC41E700B6E490D8E0BE58D72B3192AA2C6A6CECD363CBDD9CC07E3CA1AD453",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CorbitControl\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_orbitControl()": {
-      "hash": "623AD686012B937D54D46C740FE76C2DBA428C3D7CC382F753B32453B0C87CE1",
+    "\u003CorbitControl\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_orbitControl()": {
+      "hash": "B9790A0CC0A033660A1E6B1E27DE40790B695CA539E25E436FBD20579191AE5D",
       "calls": null,
       "strings": [],
       "il": null
@@ -11071,8 +11083,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CorbitExclusion\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_orbitExclusion()": {
-      "hash": "9F6488CE258CE200D6D1708C344DA45E993292C2FC42E332671BF986850FB040",
+    "\u003CorbitExclusion\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_orbitExclusion()": {
+      "hash": "033AF4A00C0D84907060C99B1E7574AA3A0679D5B4AFEC480969450096BD50FB",
       "calls": null,
       "strings": [],
       "il": null
@@ -11125,8 +11137,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CorbitSleep\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_orbitSleep()": {
-      "hash": "F517A37998E1DFC4F29103A64A73096D6F766367E9F17C09F95BF10E2F877C42",
+    "\u003CorbitSleep\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_orbitSleep()": {
+      "hash": "21B65471351B32E1A414301AC71EC10881C2A842D3F53F982C07A2C5402D12CE",
       "calls": null,
       "strings": [],
       "il": null
@@ -11959,8 +11971,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cpit\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_pit()": {
-      "hash": "84411BDB5E3396C8596CAC71D22E93173531053CF02F1F7E1FFAC83CE9CD956C",
+    "\u003Cpit\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_pit()": {
+      "hash": "0990AF35C1C3E16D67EDB9474508F312CCBDB815C409689BFE03D0B491A8C143",
       "calls": null,
       "strings": [],
       "il": null
@@ -12271,14 +12283,14 @@
       "strings": [],
       "il": null
     },
-    "\u003Cplugins\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_plugins()": {
-      "hash": "D306EB341AEEBE3DF6D6D4B178175190F48F9EA857E0F9165538A123B085419E",
+    "\u003Cplugins\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_plugins()": {
+      "hash": "893E15724FFB060A968628AD236551B1F7897AF4F44DE1AE09381E76F8B3F699",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003Cpoint\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_point()": {
-      "hash": "AAA4C8E5E5CD8DFB4D7FB3FBF9BFF4FCCE788FE807AF7B27D022D4A7C6A49141",
+    "\u003Cpoint\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_point()": {
+      "hash": "5E09B3F1D79B193AB06DA55188E11775CAA78DF0FA4D45940733E4B60632892D",
       "calls": null,
       "strings": [],
       "il": null
@@ -12829,8 +12841,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CraidGeneration\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_raidGeneration()": {
-      "hash": "9AB17723A8E5A78CC8A3C969C7EFDD7A589EFF2FB07F075A84253049F9A76490",
+    "\u003CraidGeneration\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_raidGeneration()": {
+      "hash": "448678118E0E77CB7E3C3C121430402AFA57FFFEFB83A1EE62518FAE53C47FF9",
       "calls": null,
       "strings": [],
       "il": null
@@ -14017,6 +14029,12 @@
       "strings": [],
       "il": null
     },
+    "\u003CremovedConditions\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::get_removedConditions()": {
+      "hash": "04DE6CE91006A41B21666F0ACEA891BF43CFEB120B54AC2C9110246F8AA20807",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Crepaths\u003Ej__TPar anon[id,kind,status,fault,takeovers,suspends,writesRefused,writeViolations,resumes,resumesAt,resumesAtRefused,resumesToDestination,repaths,routes,planFailures,pathChanges,scopes]\u006017::get_repaths()": {
       "hash": "CF906ECB5229AB4AEC47CA1BBDEDCC967335773735C0A0CF9249FCF7E15465D8",
       "calls": null,
@@ -14311,8 +14329,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Crole\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_role()": {
-      "hash": "05906975DD3D14340C24BBB4FFA4A6A81B7AD129AF0494370BFB1F6554569E81",
+    "\u003Crole\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_role()": {
+      "hash": "D9213C80DDF7CFB9D0188A2624E03898E7574B9F73D4D942825EB37B676AD857",
       "calls": null,
       "strings": [],
       "il": null
@@ -15133,8 +15151,20 @@
       "strings": [],
       "il": null
     },
+    "\u003Cserver\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::get_server()": {
+      "hash": "E21F604ADC988103442C45A307840514DD067D3D5C49BDD375B026FC07D81543",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CsessionId\u003Ej__TPar anon[reason,sessionId,locationId,raidGeneration,snapshotInterval]\u00605::get_sessionId()": {
       "hash": "4E4716D4882216AA271907053DE753B78A705D0D1ED66A96E090EDAA42F64E5D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Csetting\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::get_setting()": {
+      "hash": "CDAE2B1C6E157F572BEC77CCA0340D06BA8490A22B093716C0201ED202EBF8B0",
       "calls": null,
       "strings": [],
       "il": null
@@ -15553,8 +15583,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Csource\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_source()": {
-      "hash": "62C73623BAEA8EA94BD96747BDC3B1BFAA804DC74FDCA556195C1F6B5F68385C",
+    "\u003Csource\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_source()": {
+      "hash": "9AE115924B42A5ABF49C12340B644BE11FCBC0F04CB5F46077DEC5212D748F0A",
       "calls": null,
       "strings": [],
       "il": null
@@ -15667,8 +15697,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CspawnedAt\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_spawnedAt()": {
-      "hash": "10AF95F1975F3FCC1380B53CF77F0C8A336D9015CC72547F61CF3CE9AACC3508",
+    "\u003CspawnedAt\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_spawnedAt()": {
+      "hash": "C7C77FE70CEF7DB44825FC8F57E7896F2D36F37C9EC882834A76C6308A2AA730",
       "calls": null,
       "strings": [],
       "il": null
@@ -15705,6 +15735,12 @@
     },
     "\u003CspawnStages\u003Ej__TPar anon[spawnStages]\u00601::get_spawnStages()": {
       "hash": "982BE5AEBB95F682EDA40EB459AB3E61619D0720C9D0533C0FD9C242A9A8E081",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CspawnSuppression\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_spawnSuppression()": {
+      "hash": "27CAF18551DC7C283239ACA61033DEB1E97B8BFDCECB96220D7D8C8C57C50A77",
       "calls": null,
       "strings": [],
       "il": null
@@ -16189,8 +16225,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CstandByOff\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_standByOff()": {
-      "hash": "E960FBC3D9B7C46038E7FE1112370AD3C2D81EB4AB024940486AC560597AD9F5",
+    "\u003CstandByOff\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_standByOff()": {
+      "hash": "E588EE11AD41C0B761F3C67A65F52CB869A0F04FFD5979D2317F535E1844FECF",
       "calls": null,
       "strings": [],
       "il": null
@@ -17203,8 +17239,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CtelemetrySchema\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::get_telemetrySchema()": {
-      "hash": "FF695010771AD71B560D02CB3639080A4BCB5525F7B32F1649F282C4130E5A50",
+    "\u003CtelemetrySchema\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_telemetrySchema()": {
+      "hash": "00313C34D6F3B046D03D0389AD878B1CA48B0E99D1F69DC5C27B3D4BCAA400FF",
       "calls": null,
       "strings": [],
       "il": null
@@ -18121,8 +18157,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cversion\u003Ej__TPar anon[installed,version,zombieSurvival]\u00603::get_version()": {
-      "hash": "26BA4C92CD2BAF47C5D7AF47E1B9F328FD727FE4FF4EEB097BD92A6F698E267A",
+    "\u003Cversion\u003Ej__TPar anon[installed,version]\u00602::get_version()": {
+      "hash": "3FDB662CEE9C607ED57303B6EF5136A940CE9D6ADB7E3F0F231A4880A5DE1A8A",
       "calls": null,
       "strings": [],
       "il": null
@@ -18823,14 +18859,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CzombieSurvival\u003Ej__TPar anon[installed,version,zombieSurvival]\u00603::get_zombieSurvival()": {
-      "hash": "724C65321767CC386C58D4C3C177504677DE6F98E5C1A55FEC66ED067551BCF3",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "\u003Czone\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_zone()": {
-      "hash": "C3D951D397A4AE3AE49AAFD0ABA43CD967C62C26D4B1E46C16E03574930A48A2",
+    "\u003Czone\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_zone()": {
+      "hash": "46A6DA9434922A3C8FA1CCCC569A1A261704DE94E3236EACDE9CA2445A5014FD",
       "calls": null,
       "strings": [],
       "il": null
@@ -18841,14 +18871,14 @@
       "strings": [],
       "il": null
     },
-    "\u003CzoneDistance\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::get_zoneDistance()": {
-      "hash": "70A22D859224C8D9F1DFBD25500CAA54D7E9FE7494AA4841B89F12842734526F",
+    "\u003CzoneDistance\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::get_zoneDistance()": {
+      "hash": "28690E9105672229C26D47AADEC33E7761316DF78785819BBD63AC4F852C276A",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "BepInEx.Configuration.ConfigDescription BotTraversal.BotTraversalPlugin::F12(System.String,System.String,System.Int32)": {
-      "hash": "D3B87996F34109C7FC2EF31837EE558792F1CB2C4EFD42AB667C5665A5D6CEFE",
+    "BepInEx.Configuration.ConfigDescription BotTraversal.BotTraversalPlugin::F12(System.String,System.String,System.Int32,System.Boolean)": {
+      "hash": "D9F238D514EA316F26FFE178C6BA6E7AD9415AED798900379290048768B51547",
       "calls": null,
       "strings": [],
       "il": null
@@ -18873,6 +18903,12 @@
     },
     "BotTraversal.Api.ExternalMovers/Registration BotTraversal.Api.ExternalMovers::DriverOf(EFT.BotOwner)": {
       "hash": "CD33E0EFAE0CF926B3CEB41073E70B47DF651F9EA33E7EFEC8ED769B4C30A9FD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "BotTraversal.ConfigurationManagerAttributes BotTraversal.BotTraversalPlugin::Shown(System.String,System.Int32,System.Boolean)": {
+      "hash": "378D466D12687830F270029991B62A6F505C2B055CFFB467E3606EB8D4D89E88",
       "calls": null,
       "strings": [],
       "il": null
@@ -21073,8 +21109,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[installed,version,zombieSurvival]\u00603::Equals(System.Object)": {
-      "hash": "C848EC9CA16A5FD8E7DC00DDD300F2E338344726106A365CAE18795D92D3B7C7",
+    "System.Boolean anon[installed,version]\u00602::Equals(System.Object)": {
+      "hash": "3ED0D0FC0198444142141AA2A13DD0DA921E6DF9A0C87A5872ED895931B4E129",
       "calls": null,
       "strings": [],
       "il": null
@@ -21565,8 +21601,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::Equals(System.Object)": {
-      "hash": "3145B69897DAD9A599D5ED299BCD4639C0971B8EE6D3A96BBD57A15E05FFEA57",
+    "System.Boolean anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::Equals(System.Object)": {
+      "hash": "6099988696F7E41EC65701EF1A2281A1E5F42E5D5ECF9B19CB071CFEEF163673",
       "calls": null,
       "strings": [],
       "il": null
@@ -22117,6 +22153,12 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::Equals(System.Object)": {
+      "hash": "EFF4D7735E5EB7CE014FF7A88A4A2E4B0F9260D377D92FF9EDD7DCD3FEC30C48",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean anon[sides,higher,topSpread,bodyRays,rays,centre]\u00606::Equals(System.Object)": {
       "hash": "07C6807B8F56833C21A74F82708EF4CAE8A4CBFE7AC304C5A4955EEEB4C12F76",
       "calls": null,
@@ -22273,8 +22315,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::Equals(System.Object)": {
-      "hash": "A45895FDD087A3A2369FC91B85C881905C0D56517A331D36F57218F9BEA10651",
+    "System.Boolean anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::Equals(System.Object)": {
+      "hash": "A7D5853A7D79CD6B50EB03875B86A91DF7EE8A332F67A7924BB9F5337B284E1B",
       "calls": null,
       "strings": [],
       "il": null
@@ -27731,6 +27773,24 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.TestTools.SpawnSuppressionPolicy::ShouldSend(System.Boolean,System.Nullable\u00601\u003CSystem.Boolean\u003E,System.Boolean,System.Int32,System.Single,System.Single,System.Boolean)": {
+      "hash": "12152C9B4B37DEF552D8ECA02D9FA8185C7454C60137F8E1ABF3D4B381C7BBA2",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::get_Suppress()": {
+      "hash": "DB3E43B71420C09D195405E6AE1A8FF3E8E0C92026DB698DB40675E8B64A6611",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.TestTools.SpawnSuppressionRequest::get_Suppress()": {
+      "hash": "ACC20F7A7163C59E711E67793BE3142A4C6AC804396C11D0800401FBE35646FD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBodySpacing::Free(EFT.BotOwner,UnityEngine.Vector3,System.Single,System.Single)": {
       "hash": "B75C6FE52AA9C3E558D490906AC6D104BB12E79929CAE014B5994A1F96E9F37C",
       "calls": null,
@@ -27847,12 +27907,6 @@
     },
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotMotionGuard::StopMovePrefix(EFT.BotOwner)": {
       "hash": "0BBF0E6060FA45112FD62E4E2F0CBCD0587219AC27ED383A91C3A7A56143BD26",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotRoster::get_AbpsApiPresent()": {
-      "hash": "BF63A52BB32A1E62F9BBD987D93220FE6035F8DF249C801863A45E90F6BCB2EB",
       "calls": null,
       "strings": [],
       "il": null
@@ -29786,8 +29840,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[installed,version,zombieSurvival]\u00603::GetHashCode()": {
-      "hash": "C9A6622C30E3C7924364B0AB8F5CF08E2D8FEB81787FABD08630FD5368338984",
+    "System.Int32 anon[installed,version]\u00602::GetHashCode()": {
+      "hash": "33E4CA83E59D64FC4C9BB92FED7C96106DEA653CD585740BD118046EE827ACF9",
       "calls": null,
       "strings": [],
       "il": null
@@ -30278,8 +30332,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::GetHashCode()": {
-      "hash": "8F7D58ADC2701383E48283B96FDB4FCAC580E7CBD8F13B9ED6A7886A82560FE2",
+    "System.Int32 anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::GetHashCode()": {
+      "hash": "F193B39F405E4749E218F702514ECBDCB6B93A45A84580B646447E525B8E081D",
       "calls": null,
       "strings": [],
       "il": null
@@ -30830,6 +30884,12 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::GetHashCode()": {
+      "hash": "6967718028BED0C1DBC0FAFBE007AF89AF0DBA5C018EE59461630FD459AB84E1",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 anon[sides,higher,topSpread,bodyRays,rays,centre]\u00606::GetHashCode()": {
       "hash": "238A0E9C9B4F0F7653B342A8BA2D817869CD2945FE0AC33FAC60D27301781F69",
       "calls": null,
@@ -30986,8 +31046,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::GetHashCode()": {
-      "hash": "3E3339D060324828178C48D6692DF14882EBD66E71C1155DE4E90D08256DBBE9",
+    "System.Int32 anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::GetHashCode()": {
+      "hash": "5CF75D8207B6911FEC143F35326EEDFA08D11579ED17196AE7169FB79BC1B37E",
       "calls": null,
       "strings": [],
       "il": null
@@ -32079,6 +32139,18 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::get_Hooked()": {
+      "hash": "9E0E5168E2669844AFA23F792238ECF1790853259E4FD1906FA5A482EF9E367D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::get_Removed()": {
+      "hash": "B447A0EDA561F6531A00800D56CBB89E9D6141EE0FAC948A5EAAA153B72C62FC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 BotTraversal.CoreV2.TestTools.TestBotGenerateRequest::get_Count()": {
       "hash": "82AEE6DAA1A257EB411185A2E1F3CFD1870295CE817122F914004B91AF771F14",
       "calls": null,
@@ -32600,12 +32672,6 @@
       "strings": [],
       "il": null
     },
-    "System.Object BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReadAbpsZombieMode()": {
-      "hash": "0D335017656C9B50A03F4310A129AC8D55CCADF02D5D79C1C0C2E83451429266",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
     "System.Object BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReadConfigValue(System.String,System.String)": {
       "hash": "E2F02E103313B9A967637E323990FA2CFACB1F4DFC492B4DEE1BBA535C7C24EA",
       "calls": null,
@@ -32884,6 +32950,12 @@
     },
     "System.Object BotTraversal.CoreV2.TestTools.DiscoveryScanner::Summary()": {
       "hash": "AA3A043EBCD9786519F186747CE5726249C1FB01C668EEFD48831CF12514A648",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Object BotTraversal.CoreV2.TestTools.SpawnSuppression::Summary()": {
+      "hash": "3BC8955751C98C7488E9018C168D984B59D5448A653519BE678299462A7584E6",
       "calls": null,
       "strings": [],
       "il": null
@@ -35456,8 +35528,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[installed,version,zombieSurvival]\u00603::ToString()": {
-      "hash": "1063B544B880C8ADF65120A093D38A81AD74A3D6973DF10BBB1CD53BF3A9FE44",
+    "System.String anon[installed,version]\u00602::ToString()": {
+      "hash": "8FC677BDBBEED546FF9E88AD44185C4150598D871BF231C6045672E9277692A8",
       "calls": null,
       "strings": [],
       "il": null
@@ -35948,8 +36020,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::ToString()": {
-      "hash": "AAE2D6BB8AE730D5630494CB71AB3C0C8CB43A1625CDB47C0966BC721F6F7156",
+    "System.String anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::ToString()": {
+      "hash": "42FF96E71D3356E02E5AABB8BAC46EFAEEE915F9AA71316563C3BBE4C192EC66",
       "calls": null,
       "strings": [],
       "il": null
@@ -36500,6 +36572,12 @@
       "strings": [],
       "il": null
     },
+    "System.String anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::ToString()": {
+      "hash": "3C9ACBD850B6AED113CCFCCFC5307904614770C16B565DAAE8023DAEF81AAFF5",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String anon[sides,higher,topSpread,bodyRays,rays,centre]\u00606::ToString()": {
       "hash": "ED29F8501A6A1E1843A4191711E31397207B3149FC234A3FEF15E824E98A68BC",
       "calls": null,
@@ -36656,8 +36734,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::ToString()": {
-      "hash": "EE57FB4E0C99FAA324E9E9D6FDE07E3BFBCF9BC743D539235BF384057BB93F07",
+    "System.String anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::ToString()": {
+      "hash": "A350BD3E31252E9BBE7AE147B55F7E328CAF4FAC8C289AB1569360CABE35C9DE",
       "calls": null,
       "strings": [],
       "il": null
@@ -37369,7 +37447,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "4121804EC5F20B2E3ED2A5A9BEC7D1325D14B3F19FE5BF28EE4831C346A7769C",
+      "hash": "A3FE6537C60AFF3F1616EE62A16682F08D54AB9334F58FDF899FB0BEF6627955",
       "calls": null,
       "strings": [],
       "il": null
@@ -37453,7 +37531,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "4121804EC5F20B2E3ED2A5A9BEC7D1325D14B3F19FE5BF28EE4831C346A7769C",
+      "hash": "A3FE6537C60AFF3F1616EE62A16682F08D54AB9334F58FDF899FB0BEF6627955",
       "calls": null,
       "strings": [],
       "il": null
@@ -37844,6 +37922,12 @@
     },
     "System.String BotTraversal.CoreV2.TestTools.OrbitBridge::MoveTo(EFT.BotOwner,UnityEngine.Vector3)": {
       "hash": "4B3013FBD9B3A3352B88DCBFC30D5F3CEB55C54606CFF322F1B39097DCD0D066",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String BotTraversal.CoreV2.TestTools.SpawnSuppressionPolicy::Describe(System.Boolean,System.Boolean,System.Int32)": {
+      "hash": "603D2CD7489006C3F532B11950F1A0CE943EE2813BA7ED3B3EF93973F8562EC3",
       "calls": null,
       "strings": [],
       "il": null
@@ -39072,8 +39156,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[installed,version,zombieSurvival]\u00603::.ctor(\u003Cinstalled\u003Ej__TPar,\u003Cversion\u003Ej__TPar,\u003CzombieSurvival\u003Ej__TPar)": {
-      "hash": "3A00A58337201CD3986EC5082BCA656A8D8292C4C4684F6E20D7DF2166DAB40B",
+    "System.Void anon[installed,version]\u00602::.ctor(\u003Cinstalled\u003Ej__TPar,\u003Cversion\u003Ej__TPar)": {
+      "hash": "62A1B6E33AE930907CFA197EB6F6EC0B68C4566BC361C57E7A9B758A22C1E1E1",
       "calls": null,
       "strings": [],
       "il": null
@@ -39564,8 +39648,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::.ctor(\u003Cok\u003Ej__TPar,\u003Crole\u003Ej__TPar,\u003Csource\u003Ej__TPar,\u003CabpsExemptionApi\u003Ej__TPar,\u003CabpsDespawnGuard\u003Ej__TPar,\u003CorbitExclusion\u003Ej__TPar,\u003CcullingExemption\u003Ej__TPar,\u003CorbitSleep\u003Ej__TPar,\u003CorbitControl\u003Ej__TPar,\u003CcorePointId\u003Ej__TPar,\u003CstandByOff\u003Ej__TPar,\u003CorbitAgent\u003Ej__TPar,\u003Czone\u003Ej__TPar,\u003CzoneDistance\u003Ej__TPar,\u003Cpoint\u003Ej__TPar,\u003CspawnedAt\u003Ej__TPar,\u003Cnickname\u003Ej__TPar,\u003Ccount\u003Ej__TPar)": {
-      "hash": "D7625E9071B4D2C1C2BCDB630F614FAE98B234C33CA0F80C6D216053323E7F36",
+    "System.Void anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::.ctor(\u003Cok\u003Ej__TPar,\u003Crole\u003Ej__TPar,\u003Csource\u003Ej__TPar,\u003CabpsDespawnGuard\u003Ej__TPar,\u003CorbitExclusion\u003Ej__TPar,\u003CcullingExemption\u003Ej__TPar,\u003CorbitSleep\u003Ej__TPar,\u003CorbitControl\u003Ej__TPar,\u003CcorePointId\u003Ej__TPar,\u003CstandByOff\u003Ej__TPar,\u003CorbitAgent\u003Ej__TPar,\u003Czone\u003Ej__TPar,\u003CzoneDistance\u003Ej__TPar,\u003Cpoint\u003Ej__TPar,\u003CspawnedAt\u003Ej__TPar,\u003Cnickname\u003Ej__TPar,\u003Ccount\u003Ej__TPar)": {
+      "hash": "DD5CF54C6DDEAF8FCC760AD4E674148626C8560DC7CEA3D2880ABFA554FFB219",
       "calls": null,
       "strings": [],
       "il": null
@@ -40116,6 +40200,12 @@
       "strings": [],
       "il": null
     },
+    "System.Void anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::.ctor(\u003Csetting\u003Ej__TPar,\u003Cserver\u003Ej__TPar,\u003Chooked\u003Ej__TPar,\u003CremovedConditions\u003Ej__TPar,\u003Cfailures\u003Ej__TPar,\u003ClastError\u003Ej__TPar)": {
+      "hash": "52020896A92DE03147B7E6EE5C083C7B95B1F1809798C68FCAAE457FD8CD74E2",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void anon[sides,higher,topSpread,bodyRays,rays,centre]\u00606::.ctor(\u003Csides\u003Ej__TPar,\u003Chigher\u003Ej__TPar,\u003CtopSpread\u003Ej__TPar,\u003CbodyRays\u003Ej__TPar,\u003Crays\u003Ej__TPar,\u003Ccentre\u003Ej__TPar)": {
       "hash": "D7E6B37A5C17691794F580F283F88A910C307351EBBF93E0D18B35970B5FD39C",
       "calls": null,
@@ -40272,8 +40362,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::.ctor(\u003CtelemetrySchema\u003Ej__TPar,\u003CbotTraversal\u003Ej__TPar,\u003Coptions\u003Ej__TPar,\u003Cgame\u003Ej__TPar,\u003Cmap\u003Ej__TPar,\u003CraidGeneration\u003Ej__TPar,\u003Cpit\u003Ej__TPar,\u003Cfika\u003Ej__TPar,\u003Cabps\u003Ej__TPar,\u003Cplugins\u003Ej__TPar)": {
-      "hash": "C03A164349EEBB8EB81890B5548657942E078AB9298BE321E4F4E6859C7FDA4F",
+    "System.Void anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::.ctor(\u003CtelemetrySchema\u003Ej__TPar,\u003CbotTraversal\u003Ej__TPar,\u003Coptions\u003Ej__TPar,\u003Cgame\u003Ej__TPar,\u003Cmap\u003Ej__TPar,\u003CraidGeneration\u003Ej__TPar,\u003Cpit\u003Ej__TPar,\u003Cfika\u003Ej__TPar,\u003Cabps\u003Ej__TPar,\u003CspawnSuppression\u003Ej__TPar,\u003Cplugins\u003Ej__TPar)": {
+      "hash": "3CA37B7C24640A3A17C04E9C3CCC5B2FB8643FB7928D66961ECF764589BBC317",
       "calls": null,
       "strings": [],
       "il": null
@@ -40742,7 +40832,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::BindTestTools()": {
-      "hash": "7BF8765F854CB1272491A7DBC95EA04050B832AD053ADF62441CBBB295C69564",
+      "hash": "EEA45C2DD7555C8061819BD253BED75D976B2C2E0BE7F0EB95536BED38BFF7FC",
       "calls": null,
       "strings": [],
       "il": null
@@ -40772,13 +40862,13 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
-      "hash": "518E25E3386CF84B00CF324072744DC3EC6AC9ABBE5A1F62992BBDDD8C6D9F19",
+      "hash": "CD21E643B8C6779768C4D057E4873C403F05344763BC638C5A0BBD96BA4EFEF3",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Update()": {
-      "hash": "97AE7AFE2566381320F8A44159438C3364DD9EF50005665169017F0F61CDFAFC",
+      "hash": "8B706676947EFD06FB2A72ECDCA4693A20B86E6EBC84842D52C8EC335D4A6B91",
       "calls": null,
       "strings": [],
       "il": null
@@ -40797,6 +40887,12 @@
     },
     "System.Void BotTraversal.BotTraversalPlugin/\u003C\u003Ec::.ctor()": {
       "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003CBindTestTools\u003Eb__owner_0(System.Object,System.EventArgs)": {
+      "hash": "8A1EB8C386FC9CEFF7E0BE2601C880A05715D03C75EA58D7E322AF2A18B3D8FF",
       "calls": null,
       "strings": [],
       "il": null
@@ -42505,7 +42601,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "D91F4865BAE40089470D239DCABE4ED51BAB674AB8F25B3BFC8D1F314F2D7D84",
+      "hash": "F817C3280CE8EF41F3330C51CC6AD72080BCA3E3A5CE75123C934ECB74A62C25",
       "calls": null,
       "strings": [],
       "il": null
@@ -44788,7 +44884,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "FEE187436B4576AD573D607FB4F528AFA267E918B53D670D849473CA41621878",
+      "hash": "DB5B70B99651FD8C15F3AB667DBD66FDF9DAECA624A58F7F8B662810794FC6EF",
       "calls": null,
       "strings": [],
       "il": null
@@ -45249,6 +45345,72 @@
       "strings": [],
       "il": null
     },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppression::.cctor()": {
+      "hash": "0B035110BC25D242D6A88FF7F568E154504BB6CEEBB29D8AE240CCB1EC900044",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppression::Finish(System.Boolean)": {
+      "hash": "BBBEBC36E4CCC4340482716C239CFE0D1FF40CAB9A57A3A93E10FD7170565816",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppression::Send(System.Boolean)": {
+      "hash": "8E86C0B4E7843193DE5439FE197263DFF250D562A1FDD33B9FFD47145383A908",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppression::SettingChanged()": {
+      "hash": "1BD7A877CD263EB57A7D8694E9B305227CB7A864B70BE781CE2A7E6A52F65BE8",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppression::Tick(System.Boolean)": {
+      "hash": "32217C016048E49C01DD97EC8B6D6D0C33854A863DB63FB9A886FDB1D94F25B7",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::set_Hooked(System.Int32)": {
+      "hash": "202497DA45A7D4E790485344028DD4DD74FCD8A61B177832E9A3DA17925F4335",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::set_Removed(System.Int32)": {
+      "hash": "F42297E9C0C7E3ED4552883A3186744923200CA8219E585E71A065F7E8DCC3A8",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::set_Suppress(System.Boolean)": {
+      "hash": "4B2444CF7D8FA68B662850FABDAC32E3B1BCF5D513E5F77800A2989D8E1CA3AD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppressionRequest::.ctor()": {
+      "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.TestTools.SpawnSuppressionRequest::set_Suppress(System.Boolean)": {
+      "hash": "6C836FFCA30931E7EDD53579CFFA9316E33F4B0AB7742B0B996D3A1EE1EAB6E3",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void BotTraversal.CoreV2.TestTools.TestBodySpacing::.cctor()": {
       "hash": "650D577FE5A103FDE6CC63AA3FDC5EF8BFD59F6AF2F3E3C770F1F9C5FBEFBB6E",
       "calls": null,
@@ -45376,7 +45538,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestBotRoster::Attach(EFT.BotOwner)": {
-      "hash": "24E3CBB38AB80F918A3BB085962417BCF512B882D9F3014804A3DC6411621101",
+      "hash": "C7DA45C8885871279B19C60DDB2125B7A65594FDE442C598D49CBFA8C9B35532",
       "calls": null,
       "strings": [],
       "il": null
@@ -45407,12 +45569,6 @@
     },
     "System.Void BotTraversal.CoreV2.TestTools.TestBotRoster::Snapshot(System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E)": {
       "hash": "1B0ABC38FCFCA813284B9F6EB78362F6363D3A3F6EC58E6DDEC9E003E75033B2",
-      "calls": null,
-      "strings": [],
-      "il": null
-    },
-    "System.Void BotTraversal.CoreV2.TestTools.TestBotRoster::TryRegisterAbpsExemption(System.String)": {
-      "hash": "9EF8A0F1B35D2AE4D3045264B37EBEE9C1615215B0AE72DCAD9B0A8715A094E4",
       "calls": null,
       "strings": [],
       "il": null
@@ -46378,7 +46534,7 @@
       "il": null
     },
     "System.Void closure[Spawn|waiting:BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting,role:System.String,source:System.String,zone:BotZone,zoneDistance:System.Single,point:UnityEngine.Vector3]::\u003CSpawn\u003Eb__0(EFT.BotOwner)": {
-      "hash": "3D159ECFFEDFA3E0EEC37440E624C7667439D86A30CBF78627FB642DBDC57CE9",
+      "hash": "CFDAEDB026ACDDE4C235CD91468AB2CEF699695B371415F4FC67C9D980DE0E64",
       "calls": null,
       "strings": [],
       "il": null
@@ -46638,9 +46794,8 @@
   "fields": {
     "\u003Cabandoned\u003Ej__TPar anon[crossed,failed,abandoned]\u00603::\u003Cabandoned\u003Ei__Field": "Private, InitOnly|",
     "\u003Cabove\u003Ej__TPar anon[phase,edgeId,level,pose,above,along,refusals,bypass]\u00608::\u003Cabove\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cabps\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Cabps\u003Ei__Field": "Private, InitOnly|",
-    "\u003CabpsDespawnGuard\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CabpsDespawnGuard\u003Ei__Field": "Private, InitOnly|",
-    "\u003CabpsExemptionApi\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CabpsExemptionApi\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cabps\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Cabps\u003Ei__Field": "Private, InitOnly|",
+    "\u003CabpsDespawnGuard\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CabpsDespawnGuard\u003Ei__Field": "Private, InitOnly|",
     "\u003Caction\u003Ej__TPar anon[action,reason,order,cursor,leaderSeq,owed,kind,refused,leader,leaderDy,fromAgent,standIn]\u006012::\u003Caction\u003Ei__Field": "Private, InitOnly|",
     "\u003Caction\u003Ej__TPar anon[distance,pitFollowDistance,movingFollowDistance,leaderSpeed,postTraversal,action]\u00606::\u003Caction\u003Ei__Field": "Private, InitOnly|",
     "\u003Caction\u003Ej__TPar anon[edgeId,cls,action,state,distance,waited,held,swing,door,fromLink,stateAtOpen,interactState,keptOpen,interaction]\u006014::\u003Caction\u003Ei__Field": "Private, InitOnly|",
@@ -46857,7 +47012,7 @@
     "\u003Cbots\u003Ej__TPar anon[scope,frames,avgMs,p50Ms,p99Ms,maxMs,bots,subsystems,worst,gcFrames,hostsTop]\u006011::\u003Cbots\u003Ei__Field": "Private, InitOnly|",
     "\u003CbotState\u003Ej__TPar anon[activateTask,playerFound,botOwner,botState,key,spawnProfileData,position]\u00607::\u003CbotState\u003Ei__Field": "Private, InitOnly|",
     "\u003CbotState\u003Ej__TPar anon[role,botState,weaponReady,firearm,spawnProfileData,seconds,position]\u00607::\u003CbotState\u003Ei__Field": "Private, InitOnly|",
-    "\u003CbotTraversal\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003CbotTraversal\u003Ei__Field": "Private, InitOnly|",
+    "\u003CbotTraversal\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003CbotTraversal\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbounce\u003Ej__TPar anon[verdict,seconds,frames,speed,maxStep,sprint,run,walk,sprintSlow,sideInput,inputFlips,frameJumps,reversals,bounce,lookOff,nearBody,teleports,turned,turnNet,onScreen,cameraDistance,animatorOff,animatorFrozen,frozenFrames,animatorSpeed,animator,runFacing,logic,agent,crowd,at]\u006031::\u003Cbounce\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbrake\u003Ej__TPar anon[reason,strategies,latency,speedBefore,minSpeed,brake,intendedStop]\u00607::\u003Cbrake\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbrakes\u003Ej__TPar anon[attemptId,edgeId,kind,success,failureStage,reason,elapsed,preProbeApproachSeconds,stageOrder,stageSeconds,zeroInputSeconds,brakes,stalls,exitSpeed,leaderDistance,leaderSpeed,ownerAtEnd]\u006017::\u003Cbrakes\u003Ei__Field": "Private, InitOnly|",
@@ -47019,7 +47174,7 @@
     "\u003CcoreOnly\u003Ej__TPar anon[matched,coreOnly,legacyOnly,covered,legacyBackfill]\u00605::\u003CcoreOnly\u003Ei__Field": "Private, InitOnly|",
     "\u003CcoreOnly\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill,verdict,link,linkReason,nearOwn,gaps]\u006020::\u003CcoreOnly\u003Ei__Field": "Private, InitOnly|",
     "\u003CcoreOnly\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill]\u006015::\u003CcoreOnly\u003Ei__Field": "Private, InitOnly|",
-    "\u003CcorePointId\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CcorePointId\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcorePointId\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CcorePointId\u003Ei__Field": "Private, InitOnly|",
     "\u003CcoreV2\u003Ej__TPar anon[corners,coreV2]\u00602::\u003CcoreV2\u003Ei__Field": "Private, InitOnly|",
     "\u003CcoreV2\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,force,straight,orbitAgent,orbitExcludedNow,coreV2,linkAreas,routeLinks]\u006013::\u003CcoreV2\u003Ei__Field": "Private, InitOnly|",
     "\u003CcoreV2\u003Ej__TPar anon[mode,ok,from,to,straight,coreV2,trailNewest,orbitAgent,orbitExcludedNow]\u00609::\u003CcoreV2\u003Ei__Field": "Private, InitOnly|",
@@ -47054,7 +47209,7 @@
     "\u003CcostTo\u003Ej__TPar anon[seqFrom,seqTo,from,to,onNavMeshFrom,onNavMeshTo,straight,complete,length,areaFrom,areaTo,costFrom,costTo]\u006013::\u003CcostTo\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccount\u003Ej__TPar anon[count,strippedBtAreas,names,agentPrefixes]\u00604::\u003Ccount\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccount\u003Ej__TPar anon[map,count,edges]\u00603::\u003Ccount\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ccount\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003Ccount\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccount\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Ccount\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccount\u003Ej__TPar anon[writer,count]\u00602::\u003Ccount\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccounted\u003Ej__TPar anon[candidates,created,counted,ignored,writes,writeErrors,placeKeys,demonstrations,merged]\u00609::\u003Ccounted\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccounted\u003Ej__TPar anon[id,cls,verdict,crossed,partial,failed,notUsed,unrouted,counted,rate,giveUp,seconds,reasons]\u006013::\u003Ccounted\u003Ei__Field": "Private, InitOnly|",
@@ -47101,7 +47256,7 @@
     "\u003Cculling\u003Ej__TPar anon[mover,moving,ownsMover,legacySkip,leased,agent,navLinks,path,player,ground,navMesh,culling]\u006012::\u003Cculling\u003Ei__Field": "Private, InitOnly|",
     "\u003Cculling\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u006098::\u003Cculling\u003Ei__Field": "Private, InitOnly|",
     "\u003Cculling\u003Ej__TPar anon[strategy,phase,injected,sawState,state,stateSeconds,corrections,entryBlock,blocks,forward,lateral,heading,entry,landForward,toSettle,injectError,completion,dismounted,landRise,landing,facing,doorHeld,doorAfter,culling,start]\u006025::\u003Cculling\u003Ei__Field": "Private, InitOnly|",
-    "\u003CcullingExemption\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CcullingExemption\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcullingExemption\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CcullingExemption\u003Ei__Field": "Private, InitOnly|",
     "\u003CcurrentCorner\u003Ej__TPar anon[hasPath,hasPathAndNoComplete,blocked,isMoving,pause,sprinting,realDestination,currentCorner,target,remainingDistance,waypoints]\u006011::\u003CcurrentCorner\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccursor\u003Ej__TPar anon[action,reason,order,cursor,leaderSeq,owed,kind,refused,leader,leaderDy,fromAgent,standIn]\u006012::\u003Ccursor\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccursor\u003Ej__TPar anon[episode,edgeId,source,outcome,seconds,sinceDemo,chainStep,cursor]\u00608::\u003Ccursor\u003Ei__Field": "Private, InitOnly|",
@@ -47493,6 +47648,7 @@
     "\u003Cfailure\u003Ej__TPar anon[phase,edgeId,kind,failure,detail,ok,refused,strategy,template,score,estimate,similarity,feasibility,measure,body,origin,reach,fromBody,rescueFirst]\u006019::\u003Cfailure\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailures\u003Ej__TPar anon[episode,edgeId,source,outcome,reason,seconds,failures,givesUp,chainStep,repeat]\u006010::\u003Cfailures\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailures\u003Ej__TPar anon[map,published,byClass,failures,sameWay,trial,areas,crouch,gateMask,mode,visibleToBots]\u006011::\u003Cfailures\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfailures\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::\u003Cfailures\u003Ei__Field": "Private, InitOnly|",
     "\u003CfailuresBefore\u003Ej__TPar anon[edgeId,kind,outcome,general,withdrawn,proofsBefore,minimum,failuresBefore]\u00608::\u003CfailuresBefore\u003Ei__Field": "Private, InitOnly|",
     "\u003CfailureStage\u003Ej__TPar anon[attemptId,edgeId,kind,success,failureStage,reason,elapsed,preProbeApproachSeconds,stageOrder,stageSeconds,zeroInputSeconds,brakes,stalls,exitSpeed,leaderDistance,leaderSpeed,ownerAtEnd]\u006017::\u003CfailureStage\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfall\u003Ej__TPar anon[fall,airborne,sprintReleases,landedStopFrames,runIn,crouchDue,stalledLanding]\u00607::\u003Cfall\u003Ei__Field": "Private, InitOnly|",
@@ -47508,7 +47664,7 @@
     "\u003CfellOffRoutedOn\u003Ej__TPar anon[alternatesOffFloor,fellOffLane,fellOffRoutedOn,fellOffTeleported,stepBeforeOwed]\u00605::\u003CfellOffRoutedOn\u003Ei__Field": "Private, InitOnly|",
     "\u003CfellOffTeleported\u003Ej__TPar anon[alternatesOffFloor,fellOffLane,fellOffRoutedOn,fellOffTeleported,stepBeforeOwed]\u00605::\u003CfellOffTeleported\u003Ei__Field": "Private, InitOnly|",
     "\u003CfellShort\u003Ej__TPar anon[crossed,takeoffs,entryFailures,noState,fellShort,calls,refusals,sprintRequests]\u00608::\u003CfellShort\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cfika\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Cfika\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfika\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Cfika\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfile\u003Ej__TPar anon[map,action,candidates,read,matchedKey,matchedPlace,imported,refused,file,learningFilesWritten]\u006010::\u003Cfile\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfile\u003Ej__TPar anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly]\u006013::\u003Cfile\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfile\u003Ej__TPar anon[map,file,found]\u00603::\u003Cfile\u003Ei__Field": "Private, InitOnly|",
@@ -47620,7 +47776,7 @@
     "\u003Cgait\u003Ej__TPar anon[gait,demonstratedSpeed,phase,refused,rawStart,rawEnd,span,forward,lateral,runUp,runUpShortened,speedAlong,rolling,runUpLane,outOfRange,standIn]\u006016::\u003Cgait\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgait\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff,takeoffSkipped,missedFrom,missedTick]\u006038::\u003Cgait\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgait\u003Ej__TPar anon[name,installed,version,status,originalFollowBridge,standaloneVersion,contract,manualRegroup,gait,movingFollowDistance,movingFollow]\u006011::\u003Cgait\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cgame\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Cgame\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cgame\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Cgame\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgap\u003Ej__TPar anon[ok,gap]\u00602::\u003Cgap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgap\u003Ej__TPar anon[plain,trail,cursor,leaderSeq,points,onNavMesh,pairsChecked,gap]\u00608::\u003Cgap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgap\u003Ej__TPar anon[reason,action,outcome,from,to,gap,dy,agent,btRoute]\u00609::\u003Cgap\u003Ei__Field": "Private, InitOnly|",
@@ -47753,6 +47909,7 @@
     "\u003Cholds\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003Cholds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cholds\u003Ej__TPar anon[source,legacyLearner,points,episodes,rejected,holds,settled,unsettled,chained,teleports,parity,known,kept,knownShort,legacyOnlyBy,legacyGaps,errors]\u006017::\u003Cholds\u003Ei__Field": "Private, InitOnly|",
     "\u003Chooked\u003Ej__TPar anon[hooked,teleports,own,bodyJumps,relinks,settleRelinks,pullBacks,restored,respotted,respotMisses,agentsEnded,spotProblems]\u006012::\u003Chooked\u003Ei__Field": "Private, InitOnly|",
+    "\u003Chooked\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::\u003Chooked\u003Ei__Field": "Private, InitOnly|",
     "\u003Chooks\u003Ej__TPar anon[when,sain,orbit,hooks,driversReady]\u00605::\u003Chooks\u003Ei__Field": "Private, InitOnly|",
     "\u003ChostPart\u003Ej__TPar anon[ms,top,topMs,unmeasuredMs,gc,hostPart,hostPartMs,ago]\u00608::\u003ChostPart\u003Ei__Field": "Private, InitOnly|",
     "\u003ChostPartMs\u003Ej__TPar anon[ms,top,topMs,unmeasuredMs,gc,hostPart,hostPartMs,ago]\u00608::\u003ChostPartMs\u003Ei__Field": "Private, InitOnly|",
@@ -47825,7 +47982,7 @@
     "\u003Cinstalled\u003Ej__TPar anon[installed,version,followDistance,followDistanceNote]\u00604::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
     "\u003Cinstalled\u003Ej__TPar anon[installed,version,status,move,look,error]\u00606::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
     "\u003Cinstalled\u003Ej__TPar anon[installed,version,status,move,route,error]\u00606::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cinstalled\u003Ej__TPar anon[installed,version,zombieSurvival]\u00603::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cinstalled\u003Ej__TPar anon[installed,version]\u00602::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
     "\u003Cinstalled\u003Ej__TPar anon[name,installed,status,generalBotsReady]\u00604::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
     "\u003Cinstalled\u003Ej__TPar anon[name,installed,version,status,offlineStubs]\u00605::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
     "\u003Cinstalled\u003Ej__TPar anon[name,installed,version,status,originalFollowBridge,standaloneVersion,contract,manualRegroup,gait,movingFollowDistance,movingFollow]\u006011::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
@@ -48012,6 +48169,7 @@
     "\u003Clast\u003Ej__TPar anon[map,phase,fingerprint,last,changed,forced,baseline,downgraded,reproven,stillDowngraded,ms,error]\u006012::\u003Clast\u003Ei__Field": "Private, InitOnly|",
     "\u003ClastAgo\u003Ej__TPar anon[installed,ai,cull,visible,lastAgo]\u00605::\u003ClastAgo\u003Ei__Field": "Private, InitOnly|",
     "\u003ClastCrossed\u003Ej__TPar anon[head,headKind,episode,kind,edgeId,cls,crouch,cursor,lastCrossed,staging]\u006010::\u003ClastCrossed\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClastError\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::\u003ClastError\u003Ei__Field": "Private, InitOnly|",
     "\u003ClastFault\u003Ej__TPar anon[registered,refused,faults,lastFault,suspendedNow,scopeRefusals,movers,moveGuard]\u00608::\u003ClastFault\u003Ei__Field": "Private, InitOnly|",
     "\u003ClastFault\u003Ej__TPar anon[version,startedSubscribers,endedSubscribers,started,ended,subscriberFaults,lastFault,suppressionsOpen,suppressionsOpened,suppressionsClosed,refusals]\u006011::\u003ClastFault\u003Ei__Field": "Private, InitOnly|",
     "\u003ClastForceReason\u003Ej__TPar anon[distance,leaderSpeed,activeSeconds,forcedDecisions,lastForceReason,endReason]\u00606::\u003ClastForceReason\u003Ei__Field": "Private, InitOnly|",
@@ -48244,7 +48402,7 @@
     "\u003Cmap\u003Ej__TPar anon[map,published,byClass,failures,sameWay,trial,areas,crouch,gateMask,mode,visibleToBots]\u006011::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,reason,live,trial,candidates,capture]\u00606::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,totalMs,top,topMs,unmeasuredMs,parts]\u00606::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cmap\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cmap\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmaps\u003Ej__TPar anon[library,mapTemplates,maps,priorsFound,written,error,ms]\u00607::\u003Cmaps\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmaps\u003Ej__TPar anon[map,action,mapTemplates,library,maps,priorsFound,priors,error,ms,learningFilesWritten]\u006010::\u003Cmaps\u003Ei__Field": "Private, InitOnly|",
     "\u003CmapTemplates\u003Ej__TPar anon[library,mapTemplates,maps,priorsFound,written,error,ms]\u00607::\u003CmapTemplates\u003Ei__Field": "Private, InitOnly|",
@@ -48420,7 +48578,7 @@
     "\u003CnextDistance\u003Ej__TPar anon[step,after,next,kind,edgeId,source,refused,gap,bodyOnNavMesh,nextDistance,nextDy,lane,laneDropped,laneFrom,approach,chainSteps,cursor]\u006017::\u003CnextDistance\u003Ei__Field": "Private, InitOnly|",
     "\u003CnextDy\u003Ej__TPar anon[step,after,next,kind,edgeId,source,refused,gap,bodyOnNavMesh,nextDistance,nextDy,lane,laneDropped,laneFrom,approach,chainSteps,cursor]\u006017::\u003CnextDy\u003Ei__Field": "Private, InitOnly|",
     "\u003CnextGate\u003Ej__TPar anon[points,segment,gatesPassed,nextGate,entryPending,entryGate,entryDistance]\u00607::\u003CnextGate\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cnickname\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003Cnickname\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cnickname\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Cnickname\u003Ei__Field": "Private, InitOnly|",
     "\u003CnoAttempt\u003Ej__TPar anon[type,cause,noAttempt,pending,armed]\u00605::\u003CnoAttempt\u003Ei__Field": "Private, InitOnly|",
     "\u003CnoProgressSeconds\u003Ej__TPar anon[breadcrumbSequence,botPosition,leaderPosition,leaderDistance,displacement,distanceProgress,noProgressSeconds,playerState,grounded,inputDirection,activeCommand,combat,strict,mover,door]\u006015::\u003CnoProgressSeconds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cnormal\u003Ej__TPar anon[point,normal,collider]\u00603::\u003Cnormal\u003Ei__Field": "Private, InitOnly|",
@@ -48453,7 +48611,7 @@
     "\u003Cok\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,force,straight,orbitAgent,orbitExcludedNow,coreV2,linkAreas,routeLinks]\u006013::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003Cok\u003Ej__TPar anon[mode,ok,from,to,straight,coreV2,trailNewest,orbitAgent,orbitExcludedNow]\u00609::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003Cok\u003Ej__TPar anon[ok,gap]\u00602::\u003Cok\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cok\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003Cok\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cok\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003Cok\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003Cok\u003Ej__TPar anon[ok,role,source,error,profileId,point,stopped]\u00607::\u003Cok\u003Ei__Field": "Private, InitOnly|",
     "\u003Cok\u003Ej__TPar anon[phase,edgeId,kind,failure,detail,ok,refused,strategy,template,score,estimate,similarity,feasibility,measure,body,origin,reach,fromBody,rescueFirst]\u006019::\u003Cok\u003Ei__Field": "Private, InitOnly|",
@@ -48470,18 +48628,18 @@
     "\u003Coperation\u003Ej__TPar anon[site,partnerSite,operation,stack,startedAt,durationSeconds,frames,owner,generation,stage,edgeId,leaderDistance,leaderSpeed]\u006013::\u003Coperation\u003Ei__Field": "Private, InitOnly|",
     "\u003Coptions\u003Ej__TPar anon[conflicts,movers,withoutSpot,madeWay,overlapStarts,rounds,options,activeKept,activeRegrouped,activeStopped]\u006010::\u003Coptions\u003Ei__Field": "Private, InitOnly|",
     "\u003Coptions\u003Ej__TPar anon[other,reason,lastRejection,rejected,options,planner,distance]\u00607::\u003Coptions\u003Ei__Field": "Private, InitOnly|",
-    "\u003Coptions\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Coptions\u003Ei__Field": "Private, InitOnly|",
+    "\u003Coptions\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Coptions\u003Ei__Field": "Private, InitOnly|",
     "\u003Corbit\u003Ej__TPar anon[checkedHooks,driversReady,sain,orbit,sainMoveSkips,sainLookSkips,orbitMoveSkips,resolveFailures,orbitRoutes,external]\u006010::\u003Corbit\u003Ei__Field": "Private, InitOnly|",
     "\u003Corbit\u003Ej__TPar anon[when,sain,orbit,hooks,driversReady]\u00605::\u003Corbit\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitAgent\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,force,straight,orbitAgent,orbitExcludedNow,coreV2,linkAreas,routeLinks]\u006013::\u003CorbitAgent\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitAgent\u003Ej__TPar anon[mode,ok,from,to,straight,coreV2,trailNewest,orbitAgent,orbitExcludedNow]\u00609::\u003CorbitAgent\u003Ei__Field": "Private, InitOnly|",
-    "\u003CorbitAgent\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CorbitAgent\u003Ei__Field": "Private, InitOnly|",
-    "\u003CorbitControl\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CorbitControl\u003Ei__Field": "Private, InitOnly|",
+    "\u003CorbitAgent\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CorbitAgent\u003Ei__Field": "Private, InitOnly|",
+    "\u003CorbitControl\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CorbitControl\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitControl\u003Ej__TPar anon[ownAiRunDriven,orbitControl,spawnReadiness]\u00603::\u003CorbitControl\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitDriven\u003Ej__TPar anon[scheduleHooks,routeState,orbitDriven,jobsRecorded,jobsMatched,jobsGivenLinks,jobsExpired,cornerAdvances,cornerAdvanceMisses,reissuesLeftToOrbit,error]\u006011::\u003CorbitDriven\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitExcludedNow\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,force,straight,orbitAgent,orbitExcludedNow,coreV2,linkAreas,routeLinks]\u006013::\u003CorbitExcludedNow\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitExcludedNow\u003Ej__TPar anon[mode,ok,from,to,straight,coreV2,trailNewest,orbitAgent,orbitExcludedNow]\u00609::\u003CorbitExcludedNow\u003Ei__Field": "Private, InitOnly|",
-    "\u003CorbitExclusion\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CorbitExclusion\u003Ei__Field": "Private, InitOnly|",
+    "\u003CorbitExclusion\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CorbitExclusion\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitJobQueries\u003Ej__TPar anon[general,candidates,lookGuard,drivers,inCombat,linksVisibleNow,linksLive,orbitJobQueries,orbitRoutes,orbitRouteTakeovers,adapters]\u006011::\u003CorbitJobQueries\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitMoveSkips\u003Ej__TPar anon[checkedHooks,driversReady,sain,orbit,sainMoveSkips,sainLookSkips,orbitMoveSkips,resolveFailures,orbitRoutes,external]\u006010::\u003CorbitMoveSkips\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitReissues\u003Ej__TPar anon[orbitReissues,pacedEdges,crouchPace]\u00603::\u003CorbitReissues\u003Ei__Field": "Private, InitOnly|",
@@ -48490,7 +48648,7 @@
     "\u003CorbitRoutes\u003Ej__TPar anon[general,candidates,lookGuard,drivers,inCombat,linksVisibleNow,linksLive,orbitJobQueries,orbitRoutes,orbitRouteTakeovers,adapters]\u006011::\u003CorbitRoutes\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitRouteTakeovers\u003Ej__TPar anon[general,candidates,lookGuard,drivers,inCombat,linksVisibleNow,linksLive,orbitJobQueries,orbitRoutes,orbitRouteTakeovers,adapters]\u006011::\u003CorbitRouteTakeovers\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitRouteTakeovers\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u006098::\u003CorbitRouteTakeovers\u003Ei__Field": "Private, InitOnly|",
-    "\u003CorbitSleep\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CorbitSleep\u003Ei__Field": "Private, InitOnly|",
+    "\u003CorbitSleep\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CorbitSleep\u003Ei__Field": "Private, InitOnly|",
     "\u003CorbitSleep\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u006098::\u003CorbitSleep\u003Ei__Field": "Private, InitOnly|",
     "\u003Corder\u003Ej__TPar anon[action,reason,order,cursor,leaderSeq,owed,kind,refused,leader,leaderDy,fromAgent,standIn]\u006012::\u003Corder\u003Ei__Field": "Private, InitOnly|",
     "\u003Cordinal\u003Ej__TPar anon[owner,mode,coreV2On,ordinal,role,reason,from,seenAt,note]\u00609::\u003Cordinal\u003Ei__Field": "Private, InitOnly|",
@@ -48629,7 +48787,7 @@
     "\u003Cphase\u003Ej__TPar anon[strategy,phase,injected,sawState,state,stateSeconds,corrections,entryBlock,blocks,forward,lateral,heading,entry,landForward,toSettle,injectError,completion,dismounted,landRise,landing,facing,doorHeld,doorAfter,culling,start]\u006025::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cphase\u003Ej__TPar anon[strategy,phase,refused,rawStart,forward,lateral,heading,lateralTolerance,approachMode,obstacle,door,start]\u006012::\u003Cphase\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpicked\u003Ej__TPar anon[ai,picked,cutBeyondNearest,rejected]\u00604::\u003Cpicked\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cpit\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Cpit\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpit\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Cpit\u003Ei__Field": "Private, InitOnly|",
     "\u003CpitContract\u003Ej__TPar anon[yieldOwn,yieldLegacyAsked,pitContract,pitF4]\u00604::\u003CpitContract\u003Ei__Field": "Private, InitOnly|",
     "\u003CpitF4\u003Ej__TPar anon[source,own,from,to,length,relinked,relinkGap,agentEnded,pitF4]\u00609::\u003CpitF4\u003Ei__Field": "Private, InitOnly|",
     "\u003CpitF4\u003Ej__TPar anon[yieldOwn,yieldLegacyAsked,pitContract,pitF4]\u00604::\u003CpitF4\u003Ei__Field": "Private, InitOnly|",
@@ -48681,8 +48839,8 @@
     "\u003CplayerSpeedAtEnd\u003Ej__TPar anon[other,endReason,seconds,frames,waitFrames,moved,remaining,pathLength,cornerReached,side,speedRaised,playerSpeedAtEnd,stateAtEnd,inputAtEnd,canWalkAtEnd]\u006015::\u003CplayerSpeedAtEnd\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerSpeedMax\u003Ej__TPar anon[seconds,minDistance,followerState,followerPriority,yieldedDuringContact,playerSpeedMax]\u00606::\u003CplayerSpeedMax\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerState\u003Ej__TPar anon[breadcrumbSequence,botPosition,leaderPosition,leaderDistance,displacement,distanceProgress,noProgressSeconds,playerState,grounded,inputDirection,activeCommand,combat,strict,mover,door]\u006015::\u003CplayerState\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cplugins\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003Cplugins\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cpoint\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cplugins\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Cplugins\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpoint\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpoint\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpoint\u003Ej__TPar anon[ok,role,source,error,profileId,point,stopped]\u00607::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpoint\u003Ej__TPar anon[point,normal,collider]\u00603::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
@@ -48795,7 +48953,7 @@
     "\u003CqueuePathChanged\u003Ej__TPar anon[queued,granted,waitP90,waitSamples,gapP90,gapSamples,queuePathChanged,waitStops,waitsInPlace,sharedLineJoins,waitsOutOfRunIn,teleportScansExempt,grantsYielded,approachesYielded,waitsOutOfOtherLane,waitSprintReleases,cleared,dropped,waitSpots,waitSpotsRefused,waitSpotsArrival,waitSpotsAxis,waitSpotsUnreachable,waitSpotsLeadIn,waitsOutOfOwnLeadIn,routesNavMesh,routesStraight]\u006027::\u003CqueuePathChanged\u003Ei__Field": "Private, InitOnly|",
     "\u003Cradius\u003Ej__TPar anon[sampled,radius]\u00602::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
     "\u003CraidGeneration\u003Ej__TPar anon[reason,sessionId,locationId,raidGeneration,snapshotInterval]\u00605::\u003CraidGeneration\u003Ei__Field": "Private, InitOnly|",
-    "\u003CraidGeneration\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003CraidGeneration\u003Ei__Field": "Private, InitOnly|",
+    "\u003CraidGeneration\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003CraidGeneration\u003Ei__Field": "Private, InitOnly|",
     "\u003CraisedLanding\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff,takeoffSkipped,missedFrom,missedTick]\u006038::\u003CraisedLanding\u003Ei__Field": "Private, InitOnly|",
     "\u003Crate\u003Ej__TPar anon[id,cls,verdict,crossed,partial,failed,notUsed,unrouted,counted,rate,giveUp,seconds,reasons]\u006013::\u003Crate\u003Ei__Field": "Private, InitOnly|",
     "\u003Craw\u003Ej__TPar anon[id,kind,distance,reason,detail,native,raw,chain,filtered]\u00609::\u003Craw\u003Ei__Field": "Private, InitOnly|",
@@ -48993,6 +49151,7 @@
     "\u003Cremaining\u003Ej__TPar anon[other,endReason,seconds,frames,waitFrames,moved,remaining,pathLength,cornerReached,side,speedRaised,playerSpeedAtEnd,stateAtEnd,inputAtEnd,canWalkAtEnd]\u006015::\u003Cremaining\u003Ei__Field": "Private, InitOnly|",
     "\u003CremainingDistance\u003Ej__TPar anon[hasPath,hasPathAndNoComplete,blocked,isMoving,pause,sprinting,realDestination,currentCorner,target,remainingDistance,waypoints]\u006011::\u003CremainingDistance\u003Ei__Field": "Private, InitOnly|",
     "\u003Cremoved\u003Ej__TPar anon[removed,listed]\u00602::\u003Cremoved\u003Ei__Field": "Private, InitOnly|",
+    "\u003CremovedConditions\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::\u003CremovedConditions\u003Ei__Field": "Private, InitOnly|",
     "\u003Crepaths\u003Ej__TPar anon[id,kind,status,fault,takeovers,suspends,writesRefused,writeViolations,resumes,resumesAt,resumesAtRefused,resumesToDestination,repaths,routes,planFailures,pathChanges,scopes]\u006017::\u003Crepaths\u003Ei__Field": "Private, InitOnly|",
     "\u003Crepeat\u003Ej__TPar anon[episode,edgeId,source,outcome,reason,seconds,failures,givesUp,chainStep,repeat]\u006010::\u003Crepeat\u003Ei__Field": "Private, InitOnly|",
     "\u003Crepeated\u003Ej__TPar anon[map,action,found,known,kept,added,unkeyed,repeated,moved,highest,written,error]\u006012::\u003Crepeated\u003Ei__Field": "Private, InitOnly|",
@@ -49042,7 +49201,7 @@
     "\u003Crise\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003Crise\u003Ei__Field": "Private, InitOnly|",
     "\u003Crise\u003Ej__TPar anon[lateral,maxLateral,slides,left,right,outwardRefused,headOn,overlapsIgnored,hit,exitSidePath,climbs,rise,lane]\u006013::\u003Crise\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[edgeId,kind,detail,bodyOffNavMesh,role,quarantinedForGeneralBots]\u00606::\u003Crole\u003Ei__Field": "Private, InitOnly|",
-    "\u003Crole\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003Crole\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crole\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[ok,role,source,error,profileId,point,stopped]\u00607::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[owner,mode,coreV2On,ordinal,role,reason,from,seenAt,note]\u00609::\u003Crole\u003Ei__Field": "Private, InitOnly|",
@@ -49179,7 +49338,9 @@
     "\u003Cseparation\u003Ej__TPar anon[other,otherPriority,reason,side,stair,dy,latchIgnored,group,madeWay,distance,dir,pathLength,corners,threatMoving,selfMoving,stoppedMover,rejected,playerSpeed,moverDestSpeed,hold,separation,target]\u006022::\u003Cseparation\u003Ei__Field": "Private, InitOnly|",
     "\u003CseqFrom\u003Ej__TPar anon[seqFrom,seqTo,from,to,onNavMeshFrom,onNavMeshTo,straight,complete,length,areaFrom,areaTo,costFrom,costTo]\u006013::\u003CseqFrom\u003Ei__Field": "Private, InitOnly|",
     "\u003CseqTo\u003Ej__TPar anon[seqFrom,seqTo,from,to,onNavMeshFrom,onNavMeshTo,straight,complete,length,areaFrom,areaTo,costFrom,costTo]\u006013::\u003CseqTo\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cserver\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::\u003Cserver\u003Ei__Field": "Private, InitOnly|",
     "\u003CsessionId\u003Ej__TPar anon[reason,sessionId,locationId,raidGeneration,snapshotInterval]\u00605::\u003CsessionId\u003Ei__Field": "Private, InitOnly|",
+    "\u003Csetting\u003Ej__TPar anon[setting,server,hooked,removedConditions,failures,lastError]\u00606::\u003Csetting\u003Ei__Field": "Private, InitOnly|",
     "\u003Csetting\u003Ej__TPar anon[source,setting,legacyLearner]\u00603::\u003Csetting\u003Ei__Field": "Private, InitOnly|",
     "\u003Csettle\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,runIn,lane]\u006024::\u003Csettle\u003Ei__Field": "Private, InitOnly|",
     "\u003Csettle\u003Ej__TPar anon[edgeId,kind,cls,temporary,distanceToStaging,staging,settle,body]\u00608::\u003Csettle\u003Ei__Field": "Private, InitOnly|",
@@ -49249,7 +49410,7 @@
     "\u003Csource\u003Ej__TPar anon[episode,edgeId,source,outcome,reason,seconds,failures,givesUp,chainStep,repeat]\u006010::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[episode,edgeId,source,outcome,seconds,sinceDemo,chainStep,cursor]\u00608::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[episode,legacyEdge,chainId,kind,edgeId,source,cls,crouch,demoAge,cursor,leaderSeq,start,end,staging,settle,plain,fromAgent,headOf]\u006018::\u003Csource\u003Ei__Field": "Private, InitOnly|",
-    "\u003Csource\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003Csource\u003Ei__Field": "Private, InitOnly|",
+    "\u003Csource\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[ok,role,source,error,point]\u00605::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[ok,role,source,error,profileId,point,stopped]\u00607::\u003Csource\u003Ei__Field": "Private, InitOnly|",
     "\u003Csource\u003Ej__TPar anon[role,source,profileMs,spawnMs]\u00604::\u003Csource\u003Ei__Field": "Private, InitOnly|",
@@ -49268,13 +49429,14 @@
     "\u003Cspan\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff,takeoffSkipped,missedFrom,missedTick]\u006038::\u003Cspan\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspawn\u003Ej__TPar anon[legChainsStarted,legsChained,legChains,spawn]\u00604::\u003Cspawn\u003Ei__Field": "Private, InitOnly|",
     "\u003CspawnDataSet\u003Ej__TPar anon[spawnDataSet]\u00601::\u003CspawnDataSet\u003Ei__Field": "Private, InitOnly|",
-    "\u003CspawnedAt\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CspawnedAt\u003Ei__Field": "Private, InitOnly|",
+    "\u003CspawnedAt\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CspawnedAt\u003Ei__Field": "Private, InitOnly|",
     "\u003CspawnMs\u003Ej__TPar anon[role,source,profileMs,spawnMs]\u00604::\u003CspawnMs\u003Ei__Field": "Private, InitOnly|",
     "\u003CspawnMsMax\u003Ej__TPar anon[profileMsMax,spawnMsMax,deferred]\u00603::\u003CspawnMsMax\u003Ei__Field": "Private, InitOnly|",
     "\u003CspawnProfileData\u003Ej__TPar anon[activateTask,playerFound,botOwner,botState,key,spawnProfileData,position]\u00607::\u003CspawnProfileData\u003Ei__Field": "Private, InitOnly|",
     "\u003CspawnProfileData\u003Ej__TPar anon[role,botState,weaponReady,firearm,spawnProfileData,seconds,position]\u00607::\u003CspawnProfileData\u003Ei__Field": "Private, InitOnly|",
     "\u003CspawnReadiness\u003Ej__TPar anon[ownAiRunDriven,orbitControl,spawnReadiness]\u00603::\u003CspawnReadiness\u003Ei__Field": "Private, InitOnly|",
     "\u003CspawnStages\u003Ej__TPar anon[spawnStages]\u00601::\u003CspawnStages\u003Ei__Field": "Private, InitOnly|",
+    "\u003CspawnSuppression\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003CspawnSuppression\u003Ei__Field": "Private, InitOnly|",
     "\u003CspawnTimeouts\u003Ej__TPar anon[discovery,spawnTimeouts]\u00602::\u003CspawnTimeouts\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspd\u003Ej__TPar anon[origin,hz,flagLegend,t,x,y,z,spd,vy,ix,iy,leaderDist,leaderSpd,pose,flags,owner,gen,stage,state,edge]\u006020::\u003Cspd\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspeed\u003Ej__TPar anon[distance,forward,lateral,facing,heading,speed,lead,state,sprinting]\u00609::\u003Cspeed\u003Ei__Field": "Private, InitOnly|",
@@ -49355,7 +49517,7 @@
     "\u003Cstalls\u003Ej__TPar anon[mode,outcome,seconds,straight,walked,stalls,longestStall,resends,endDistance,timeoutSeconds,pathStatus,linkAreas,edges,follow,jumps,unsticks,navLinkFails,culling]\u006018::\u003Cstalls\u003Ei__Field": "Private, InitOnly|",
     "\u003CstallWindowSeconds\u003Ej__TPar anon[traversal,passThrough,debugLog,debugLogDetail,debugOverlay,movingFollowDistance,collisionYield,collisionYieldDistance,privateNavMeshLinks,pitFollowersCore,pitFollowersCoreIs,blackBoxHz,stallWindowSeconds]\u006013::\u003CstallWindowSeconds\u003Ei__Field": "Private, InitOnly|",
     "\u003CstandaloneVersion\u003Ej__TPar anon[name,installed,version,status,originalFollowBridge,standaloneVersion,contract,manualRegroup,gait,movingFollowDistance,movingFollow]\u006011::\u003CstandaloneVersion\u003Ei__Field": "Private, InitOnly|",
-    "\u003CstandByOff\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CstandByOff\u003Ei__Field": "Private, InitOnly|",
+    "\u003CstandByOff\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CstandByOff\u003Ei__Field": "Private, InitOnly|",
     "\u003CstandIn\u003Ej__TPar anon[action,reason,order,cursor,leaderSeq,owed,kind,refused,leader,leaderDy,fromAgent,standIn]\u006012::\u003CstandIn\u003Ei__Field": "Private, InitOnly|",
     "\u003CstandIn\u003Ej__TPar anon[edgeId,kind,ok,refused,gait,takeoff,corrections,blocks,runTakeoff,standIn,demonstrated,span,body]\u006013::\u003CstandIn\u003Ei__Field": "Private, InitOnly|",
     "\u003CstandIn\u003Ej__TPar anon[gait,demonstratedSpeed,phase,refused,rawStart,rawEnd,span,forward,lateral,runUp,runUpShortened,speedAlong,rolling,runUpLane,outOfRange,standIn]\u006016::\u003CstandIn\u003Ei__Field": "Private, InitOnly|",
@@ -49524,7 +49686,7 @@
     "\u003CteammateChaseHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,headsGaveWay,dropRunIns,dropCrouchesDeferred,lanesFromWalked,repeatFailures,approach,stepBeforeOwed,reversed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006039::\u003CteammateChaseHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CteammateChaseHolds\u003Ej__TPar anon[waitsBehindHolder,teammateChaseHolds]\u00602::\u003CteammateChaseHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CteammateHolds\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,headsGaveWay,dropRunIns,dropCrouchesDeferred,lanesFromWalked,repeatFailures,approach,stepBeforeOwed,reversed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006039::\u003CteammateHolds\u003Ei__Field": "Private, InitOnly|",
-    "\u003CtelemetrySchema\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,plugins]\u006010::\u003CtelemetrySchema\u003Ei__Field": "Private, InitOnly|",
+    "\u003CtelemetrySchema\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003CtelemetrySchema\u003Ei__Field": "Private, InitOnly|",
     "\u003Cteleported\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003Cteleported\u003Ei__Field": "Private, InitOnly|",
     "\u003Cteleported\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,results,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,headsGaveWay,dropRunIns,dropCrouchesDeferred,lanesFromWalked,repeatFailures,approach,stepBeforeOwed,reversed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006039::\u003Cteleported\u003Ei__Field": "Private, InitOnly|",
     "\u003CteleportedAfter\u003Ej__TPar anon[probes,planned,started,crossed,partial,failed,teleportedAfter,candidateNotes,refused]\u00609::\u003CteleportedAfter\u003Ei__Field": "Private, InitOnly|",
@@ -49677,7 +49839,7 @@
     "\u003Cversion\u003Ej__TPar anon[installed,version,followDistance,followDistanceNote]\u00604::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[installed,version,status,move,look,error]\u00606::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[installed,version,status,move,route,error]\u00606::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cversion\u003Ej__TPar anon[installed,version,zombieSurvival]\u00603::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cversion\u003Ej__TPar anon[installed,version]\u00602::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[name,installed,version,status,offlineStubs]\u00605::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[name,installed,version,status,originalFollowBridge,standaloneVersion,contract,manualRegroup,gait,movingFollowDistance,movingFollow]\u006011::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[name,installed,version,status,pauseHooks,skips,error,versionPinned,poseHold]\u00609::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
@@ -49794,10 +49956,9 @@
     "\u003CzeroInputViolations\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u006098::\u003CzeroInputViolations\u003Ei__Field": "Private, InitOnly|",
     "\u003CzeroInputWriters\u003Ej__TPar anon[attemptId,edgeId,kind,attemptSuccess,outcome,latencySeconds,minSpeed,leaderDistanceStart,leaderDistanceEnd,leaderSpeedAvg,ownerAtEnd,zeroInputWriters,stopWriters]\u006013::\u003CzeroInputWriters\u003Ei__Field": "Private, InitOnly|",
     "\u003CzeroInputWriters\u003Ej__TPar anon[episodeId,durationSeconds,endReason,zeroInputWriters,stopWriters,ownerAtEnd]\u00606::\u003CzeroInputWriters\u003Ei__Field": "Private, InitOnly|",
-    "\u003CzombieSurvival\u003Ej__TPar anon[installed,version,zombieSurvival]\u00603::\u003CzombieSurvival\u003Ei__Field": "Private, InitOnly|",
-    "\u003Czone\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003Czone\u003Ei__Field": "Private, InitOnly|",
+    "\u003Czone\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Czone\u003Ei__Field": "Private, InitOnly|",
     "\u003CzoneCandidates\u003Ej__TPar anon[unpublished,zoneCandidates]\u00602::\u003CzoneCandidates\u003Ei__Field": "Private, InitOnly|",
-    "\u003CzoneDistance\u003Ej__TPar anon[ok,role,source,abpsExemptionApi,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006018::\u003CzoneDistance\u003Ei__Field": "Private, InitOnly|",
+    "\u003CzoneDistance\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003CzoneDistance\u003Ei__Field": "Private, InitOnly|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CBepInEx.Configuration.KeyboardShortcut\u003E BotTraversal.CoreV2.Host.PitContract::teleportShortcut": "Private, Static|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CBepInEx.Configuration.KeyboardShortcut\u003E BotTraversal.CoreV2.TestTools.TestToolsOptions::ClearKey": "Assembly|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CBepInEx.Configuration.KeyboardShortcut\u003E BotTraversal.CoreV2.TestTools.TestToolsOptions::ForceFailureKey": "Assembly|",
@@ -49825,6 +49986,7 @@
     "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.Boolean\u003E BotTraversal.CoreV2.TestTools.TestToolsOptions::ForceFailureRescueFirst": "Assembly|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.Boolean\u003E BotTraversal.CoreV2.TestTools.TestToolsOptions::InfectedFriendly": "Assembly|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.Boolean\u003E BotTraversal.CoreV2.TestTools.TestToolsOptions::OrbitTakeover": "Assembly|",
+    "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.Boolean\u003E BotTraversal.CoreV2.TestTools.TestToolsOptions::SuppressSpawns": "Assembly|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.Int32\u003E BotTraversal.BotTraversalPlugin::GeneralMaxBots": "Assembly, Static|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.Int32\u003E BotTraversal.CoreV2.TestTools.TestToolsOptions::SweepAttempts": "Assembly|",
     "BepInEx.Configuration.ConfigEntry\u00601\u003CSystem.Single\u003E BotTraversal.BotTraversalPlugin::CollisionYieldDistance": "Assembly, Static|",
@@ -50715,6 +50877,10 @@
     "System.Boolean BotTraversal.CoreV2.TestTools.DiscoveryHypothesis::SavesWay": "Assembly|",
     "System.Boolean BotTraversal.CoreV2.TestTools.LinkSweepPolicy/EdgeStats::GivenUp": "Assembly|",
     "System.Boolean BotTraversal.CoreV2.TestTools.OrbitBridge::resolved": "Private, Static|",
+    "System.Boolean BotTraversal.CoreV2.TestTools.SpawnSuppression::pendingValue": "Private, Static|",
+    "System.Boolean BotTraversal.CoreV2.TestTools.SpawnSuppression::warnedUnavailable": "Private, Static|",
+    "System.Boolean BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::\u003CSuppress\u003Ek__BackingField": "Private|",
+    "System.Boolean BotTraversal.CoreV2.TestTools.SpawnSuppressionRequest::\u003CSuppress\u003Ek__BackingField": "Private|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::AbpsDespawnGuardInstalled": "Assembly, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::InfectedFriendly": "Assembly, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::installed": "Private, Static|",
@@ -50724,7 +50890,6 @@
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::PitGuardInstalled": "Assembly, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotHostility::sweepErrorLogged": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotMotionGuard::installed": "Private, Static|",
-    "System.Boolean BotTraversal.CoreV2.TestTools.TestBotRoster::abpsResolved": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotTargets/DeferredTarget::Force": "Assembly|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotTargets/Run::FollowStaging": "Assembly|",
     "System.Boolean BotTraversal.CoreV2.TestTools.TestBotTargets/Run::HasLast": "Assembly|",
@@ -51102,6 +51267,7 @@
     "System.Double BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::ProfileMs": "Assembly|",
     "System.Double[] BotTraversal.CoreV2.Diagnostics.PerfSampler::subMax": "Private, Static, InitOnly|",
     "System.Double[] BotTraversal.CoreV2.Diagnostics.PerfSampler::subSum": "Private, Static, InitOnly|",
+    "System.EventHandler BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9__BindTestTools_0": "Public, Static|",
     "System.EventHandler BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9__Startup_0": "Public, Static|",
     "System.EventHandler BotTraversal.BotTraversalPlugin/\u003C\u003Ec::\u003C\u003E9__Startup_1": "Public, Static|",
     "System.Func\u00602\u003CBotTraversal.CoreV2.Follow.TrailEpisode,System.Boolean\u003E BotTraversal.CoreV2.Follow.TrailHost/\u003C\u003EO::\u003Ccache\u003E__EntryOffNavMesh": "Public, Static|",
@@ -52139,6 +52305,11 @@
     "System.Int32 BotTraversal.CoreV2.TestTools.LinkSweepPolicy/EdgeStats::Wanted": "Assembly|",
     "System.Int32 BotTraversal.CoreV2.TestTools.LinkSweepPolicy/Filter::ClassMask": "Assembly|",
     "System.Int32 BotTraversal.CoreV2.TestTools.LinkSweepPolicy/SweepBook::cursor": "Private|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.SpawnSuppression::failures": "Private, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.SpawnSuppression::hooked": "Private, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.SpawnSuppression::removed": "Private, Static|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::\u003CHooked\u003Ek__BackingField": "Private|",
+    "System.Int32 BotTraversal.CoreV2.TestTools.SpawnSuppressionReply::\u003CRemoved\u003Ek__BackingField": "Private|",
     "System.Int32 BotTraversal.CoreV2.TestTools.SweepOutcome::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.CoreV2.TestTools.TestApplyTo::value__": "Public, SpecialName, RTSpecialName|",
     "System.Int32 BotTraversal.CoreV2.TestTools.TestBodySpacing::Moved": "Assembly, Static|",
@@ -52308,6 +52479,8 @@
     "System.Int64[] BotTraversal.CoreV2.Diagnostics.PerfSampler::worstTicks": "Private, Static, InitOnly|",
     "System.IO.StreamWriter BotTraversal.CoreV2.Diagnostics.RaidLog::writer": "Private, Static|",
     "System.Nullable\u00601\u003CBotTraversal.CoreV2.Arbitration.FailureCause\u003E BotTraversal.CoreV2.Agent.TraversalAgent::forced": "Private|",
+    "System.Nullable\u00601\u003CSystem.Boolean\u003E BotTraversal.ConfigurationManagerAttributes::IsAdvanced": "Public|",
+    "System.Nullable\u00601\u003CSystem.Boolean\u003E BotTraversal.CoreV2.TestTools.SpawnSuppression::confirmed": "Private, Static|",
     "System.Nullable\u00601\u003CSystem.Int32\u003E BotTraversal.ConfigurationManagerAttributes::Order": "Public|",
     "System.Nullable\u00601\u003CUnityEngine.Vector3\u003E BotTraversal.CoreV2.Agent.TraversalAgent::approachVia": "Private|",
     "System.Nullable\u00601\u003CUnityEngine.Vector3\u003E BotTraversal.CoreV2.Agent.TraversalAgent::destination": "Private|",
@@ -52359,7 +52532,6 @@
     "System.Reflection.MethodInfo BotTraversal.CoreV2.Host.PitContract::teleportMethod": "Private, Static|",
     "System.Reflection.MethodInfo BotTraversal.CoreV2.TestTools.OrbitBridge::getAgent": "Private, Static|",
     "System.Reflection.MethodInfo BotTraversal.CoreV2.TestTools.OrbitBridge::moveToByPath": "Private, Static|",
-    "System.Reflection.MethodInfo BotTraversal.CoreV2.TestTools.TestBotRoster::abpsRegister": "Private, Static|",
     "System.Reflection.MethodInfo closure[InstallCommandReader|lookup:System.Reflection.MethodInfo,peek:System.Reflection.MethodInfo]::lookup": "Public|",
     "System.Reflection.MethodInfo closure[InstallCommandReader|lookup:System.Reflection.MethodInfo,peek:System.Reflection.MethodInfo]::peek": "Public|",
     "System.Reflection.MethodInfo closure[ResolverFor|get:System.Reflection.MethodInfo]::get": "Public|",
@@ -53805,6 +53977,10 @@
     "System.Single BotTraversal.CoreV2.TestTools.LinkSweepPolicy::PlaceWaitSeconds": "Assembly, Static, Literal, HasDefault|0.8",
     "System.Single BotTraversal.CoreV2.TestTools.LinkSweepPolicy::RingMetres": "Assembly, Static, Literal, HasDefault|5",
     "System.Single BotTraversal.CoreV2.TestTools.LinkSweepPolicy/EdgeStats::SecondsTotal": "Assembly|",
+    "System.Single BotTraversal.CoreV2.TestTools.SpawnSuppression::lastSentAt": "Private, Static|",
+    "System.Single BotTraversal.CoreV2.TestTools.SpawnSuppressionPolicy::MinGapSeconds": "Assembly, Static, Literal, HasDefault|1",
+    "System.Single BotTraversal.CoreV2.TestTools.SpawnSuppressionPolicy::RefreshSeconds": "Assembly, Static, Literal, HasDefault|30",
+    "System.Single BotTraversal.CoreV2.TestTools.SpawnSuppressionPolicy::RetrySeconds": "Assembly, Static, Literal, HasDefault|15",
     "System.Single BotTraversal.CoreV2.TestTools.TestBodySpacing::MaxRise": "Private, Static, Literal, HasDefault|1.5",
     "System.Single BotTraversal.CoreV2.TestTools.TestBodySpacing::PendingSeconds": "Private, Static, Literal, HasDefault|12",
     "System.Single BotTraversal.CoreV2.TestTools.TestBotHostility::nextReport": "Private, Static|",
@@ -54016,9 +54192,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldReadinessPolicy::Ok": "Assembly, Static, Literal, HasDefault|ok",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC204.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|1.0.1\u002BRC205.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC204-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC205-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",
@@ -54210,6 +54386,8 @@
     "System.String BotTraversal.CoreV2.TestTools.LinkSweepPolicy/EdgeStats::GiveUpReason": "Assembly|",
     "System.String BotTraversal.CoreV2.TestTools.LinkSweepPolicy/Filter::Text": "Assembly|",
     "System.String BotTraversal.CoreV2.TestTools.OrbitBridge::Status": "Assembly, Static|",
+    "System.String BotTraversal.CoreV2.TestTools.SpawnSuppression::lastError": "Private, Static|",
+    "System.String BotTraversal.CoreV2.TestTools.SpawnSuppression::Route": "Private, Static, Literal, HasDefault|/bottraversal/spawns/suppress",
     "System.String BotTraversal.CoreV2.TestTools.TestBotGenerateRequest::\u003CDifficulty\u003Ek__BackingField": "Private|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotGenerateRequest::\u003CRole\u003Ek__BackingField": "Private|",
     "System.String BotTraversal.CoreV2.TestTools.TestBotHostility::lastPurged": "Private, Static|",
@@ -54265,6 +54443,7 @@
     "System.Threading.AutoResetEvent BotTraversal.CoreV2.Diagnostics.RaidLog::WriterSignal": "Private, Static, InitOnly|",
     "System.Threading.Tasks.Task BotTraversal.CoreV2.TestTools.TestBotSpawner/Awaiting::Activate": "Assembly|",
     "System.Threading.Tasks.Task BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Load": "Assembly|",
+    "System.Threading.Tasks.Task\u00601\u003CBotTraversal.CoreV2.TestTools.SpawnSuppressionReply\u003E BotTraversal.CoreV2.TestTools.SpawnSuppression::pending": "Private, Static|",
     "System.Threading.Tasks.Task\u00601\u003CEFT.ProfileDescriptor[]\u003E BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Task": "Assembly|",
     "System.Threading.Thread BotTraversal.CoreV2.Diagnostics.RaidLog::writerThread": "Private, Static|",
     "System.Threading.ThreadStart BotTraversal.CoreV2.Diagnostics.RaidLog/\u003C\u003EO::\u003Ccache\u003E__WriterLoop": "Public, Static|",

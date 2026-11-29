@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC204-SPT416";
-        internal const string DetailedVersion = "1.0.1+RC204.SPT416";
+        internal const string ReleaseMarker = "V2-RC205-SPT416";
+        internal const string DetailedVersion = "1.0.1+RC205.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -117,9 +117,9 @@ namespace BotTraversal.CoreV2.Diagnostics
                     abps = new
                     {
                         installed = IsInstalled("com.acidphantasm.botplacementsystem"),
-                        version = VersionOf("com.acidphantasm.botplacementsystem"),
-                        zombieSurvival = ReadAbpsZombieMode()
+                        version = VersionOf("com.acidphantasm.botplacementsystem")
                     },
+                    spawnSuppression = global::BotTraversal.CoreV2.TestTools.SpawnSuppression.Summary(),   // RC205: F12 01b
                     plugins
                 });
 
@@ -258,24 +258,6 @@ namespace BotTraversal.CoreV2.Diagnostics
                 if (property != null) return property.GetValue(null, null);
                 FieldInfo field = fikaBackendUtils.GetField("IsServer", flags);
                 return field?.GetValue(null);
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-        private static object ReadAbpsZombieMode()
-        {
-            try
-            {
-                if (!TryGetPlugin("com.acidphantasm.botplacementsystem", out PluginInfo info) || info.Instance == null) return null;
-                Type runtime = info.Instance.GetType().Assembly.GetType("BotPlacementSystemClient.Zombie.ZombieSurvivalRuntime", false);
-                if (runtime == null) return "notPresentInThisAbpsBuild";
-                object config = runtime.GetProperty("Config", BindingFlags.Public | BindingFlags.Static)?.GetValue(null, null);
-                if (config == null) return null;
-                FieldInfo enable = config.GetType().GetField("Enable");
-                return enable?.GetValue(config);
             }
             catch
             {

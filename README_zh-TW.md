@@ -34,7 +34,7 @@
 
 **RC167b：** 修正測試 Bot 產生後沒有身體、不能動：改用遊戲的「指定 profile」產生方式，並先載入 Bot 的外觀與裝備資源；產生失敗或沒有完成會在畫面和記錄中顯示。
 
-**RC167：** F12 測試工具：在準星位置產生任何 `WildSpawnType` 的測試 Bot（含 BlackDiv、RUAF、UNTAR），指定目標（原生／QuestingBots 模擬／LootingBots 模擬／ORBIT），一鍵清除。測試 Bot 與玩家、隊友、一般 Bot 互不敵對，不被 ABPS 清掉。需要新的 BT server 元件（`BotTraversalServer`，繞過 ABPS 殭屍模式的產生過濾）；ABPS R5 提供豁免 API（選用）。只在 Fika host 啟用，預設關閉，沒有改變任何 Bot 的行為。
+**RC167：** F12 測試工具：在準星位置產生任何 `WildSpawnType` 的測試 Bot（含 BlackDiv、RUAF、UNTAR），指定目標（原生／QuestingBots 模擬／LootingBots 模擬／ORBIT），一鍵清除。測試 Bot 與玩家、隊友、一般 Bot 互不敵對，不被 ABPS 清掉。需要新的 BT server 元件（`BotTraversalServer`，不受其他模組的生成過濾影響）。只在 Fika host 啟用，預設關閉，沒有改變任何 Bot 的行為。
 
 **RC166f：** 團體讓位改成整體同時規劃：狹窄處整排隊友會同時往後退，不用互相等；還在讓位中的隊友也一起重新規劃。讓位後隊友會停在原地，不會被 PIT 的跟隨位置拉回你身邊，等你移動超過 2m 才恢復一般跟隨。
 
@@ -75,7 +75,7 @@
 - 每隻隊友 20Hz 的記憶體黑盒子。偵測到急煞，或玩家移動中隊友卻站著時，寫出前 4 秒、後 2 秒的資料，並附上歸因：最後寫入零輸入或停止的是誰（呼叫點與方法堆疊）、當時的移動擁有者、交接紀錄、Probe 階段、路線步驟。
 - 每次動作的分段計時（`traversal.timeline`），以及動作結束到重新移動的延遲（`traversal.rejoin`）。
 - 擁有權交接前後的速度（`motion.handoff`）、零輸入寫入者統計（`motion.zeroInput*`）。
-- 每局標頭（`session.header`）：版本、DLL 雜湊、全部設定、已載入模組、PIT 跟隨距離、Fika host、ABPS 殭屍模式；以及轉接器狀態（`adapter.status`）。
+- 每局標頭（`session.header`）：版本、DLL 雜湊、全部設定、已載入模組、PIT 跟隨距離、Fika host、ABPS 版本、F12 抑制所有 Bot 生成；以及轉接器狀態（`adapter.status`）。
 - F12「04 Debug Log 詳細度」：Summary / Decision（預設）/ Trace。超過 48MB 自動分成 `-partN.jsonl`。
 - F12「05 除錯疊加層」：在隊友頭上顯示擁有者、階段、速度、與玩家距離、正在寫零輸入的呼叫點，並標出目的地和入口／出口。
 - `QA/Analyze-RaidLog.py`：每局自動產出報告（停頓排行與歸因、重新跟上延遲、交接、零輸入寫入者、舊版計數），新舊格式都能讀。

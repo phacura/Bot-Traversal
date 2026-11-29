@@ -885,7 +885,7 @@ namespace BotTraversal.Api
 | `EFT.Player.Move(Vector2)` | prefix | `MotionDriver` | 租約期間只接受 `MotionDriver` 的寫入 |
 | SAIN `BotPathDataManual` 的路徑建立與轉角事件 | 反射訂閱或 postfix | SAIN 轉接器 | 找不到成員就停用轉接器 |
 | ORBIT `MovementSystem.AssignPath`、`UpdateMovement(Agent)` | postfix、prefix | ORBIT 轉接器 | 找不到成員就停用轉接器 |
-| ABPS `AbpsExternalExemptions`（不是 patch，是呼叫） | — | TestTools | 找不到就退回 Harmony 修補 despawn 與上限 |
+| ABPS `AttemptToDespawnBot` | prefix | TestTools | 測試 Bot 不被清掉 |
 | `BotsGroup.IsPlayerEnemy`、`AddEnemy`、`CheckAndAddEnemy` | prefix（`Priority.First`） | TestTools | 測試 Bot 的友好關係 |
 | `BotOwner.SetPose(float)`、`BotMover.SetPose(float)`、`BotMover.TargetPose` setter、`BotLay.TryLay()` | prefix（`Priority.First`） | `PoseGuard`（RC171h） | 只在 Core v2 Agent 持有蹲姿時擋下其他寫入者，值留到恢復時寫回；沒有持有時只做一次字典計數 |
 

@@ -15,7 +15,7 @@ namespace BotTraversal.CoreV2.Host
     /// with a path and full input (raid 20261113-204049: hasPath, not moving, IdlePlayerState, 2.9 - 17 m from the
     /// player) and kept its heading, so a Vault entry was only acquired when the player happened to look at it.
     ///
-    /// The exemption follows ABPS' own (its Horde infected): postfixes on the three decisions ABC makes per bot -
+    /// The exemption: postfixes on the three decisions ABC makes per bot -
     ///   ShouldSuppressAi(Player)          -> false   (brain, BotOwner manual / fixed update, mover)
     ///   IsPlayerCulled(Player)            -> false   (periodic look sensing)
     ///   IsPlayerEffectivelyVisible(Player)-> true    (animator / presentation / audio)

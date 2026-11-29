@@ -12,7 +12,7 @@ namespace BotTraversal.CoreV2.TestTools
     /// RC167: test bots are friendly-neutral. Prefixes (Priority.First, ahead of ABPS' hostility overrides) on
     /// BotsGroup.IsPlayerEnemy, AddEnemy and CheckAndAddEnemy report "not an enemy" and add nothing when either
     /// side is a test bot. The rule is TestToolsPolicy.ForceFriendly. A second prefix keeps ABPS from
-    /// despawning test bots when the installed ABPS has no exemption API.
+    /// despawning test bots.
     ///
     /// RC168b: PIT followers shot test bots 2-6 s after they spawned (raid 20261112-150329 bigmap). PIT's
     /// pitTeam.Utils.Enemy.MakeEnemy does not stop when BotsGroup.AddEnemy refuses: it builds the group record

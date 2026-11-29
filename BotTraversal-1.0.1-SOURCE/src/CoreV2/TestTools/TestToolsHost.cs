@@ -31,6 +31,7 @@ namespace BotTraversal.CoreV2.TestTools
         internal ConfigEntry<bool> CrouchWalk;                      // RC171h
         internal ConfigEntry<bool> ForceFailureRescueFirst;         // RC174a
         internal ConfigEntry<bool> Discovery;                       // RC175
+        internal ConfigEntry<bool> SuppressSpawns;                  // RC205: F12 01b
     }
 
     /// <summary>

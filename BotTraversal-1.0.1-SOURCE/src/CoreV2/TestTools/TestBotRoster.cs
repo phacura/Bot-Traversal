@@ -46,7 +46,6 @@ namespace BotTraversal.CoreV2.TestTools
             if (!Bots.ContainsKey(bot.ProfileId)) Order.Add(bot.ProfileId);
             Bots[bot.ProfileId] = bot;
             LastSpawnedId = bot.ProfileId;
-            TryRegisterAbpsExemption(bot.ProfileId);
         }
 
         internal static BotOwner Get(string profileId) => profileId != null && Bots.TryGetValue(profileId, out BotOwner b) ? b : null;
@@ -77,27 +76,5 @@ namespace BotTraversal.CoreV2.TestTools
             Ids.Clear(); Bots.Clear(); Order.Clear(); OrbitAllowed.Clear();
             LastSpawnedId = null;
         }
-
-        // ---- ABPS exemption (R5 API when present; BotTraversal's own despawn patch otherwise) ----
-
-        private static System.Reflection.MethodInfo abpsRegister;
-        private static bool abpsResolved;
-
-        private static void TryRegisterAbpsExemption(string profileId)
-        {
-            try
-            {
-                if (!abpsResolved)
-                {
-                    abpsResolved = true;
-                    Type api = global::BotTraversal.CoreV2.Host.TypeLookup.Find("BotPlacementSystemClient.AbpsExternalExemptions");   // RC173w rule 1: no type scan
-                    abpsRegister = api?.GetMethod("Register", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static, null, new[] { typeof(string) }, null);
-                }
-                abpsRegister?.Invoke(null, new object[] { profileId });
-            }
-            catch { /* exemption is best effort; the despawn patch below is the fallback */ }
-        }
-
-        internal static bool AbpsApiPresent => abpsRegister != null;
     }
 }

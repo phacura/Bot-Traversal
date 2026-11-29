@@ -96,7 +96,7 @@
 | RC190 | 已實作（2026-11-25；raid 20261125-103438 bigmap，RC189，4 隻 PIT 隊友：使用者回報崎嶇 WalkThrough 第一次回頭轉圈；Core v2 跨越 131 次（失敗 0、partial 1）、卡住 0、自動傳送 0；gap 0）：RC189 的 knownShort 把坡中間 0.31 m 的小落差記成 3.3 m 的 #159 反向跨越（舊學習器「走過出口」的半徑 1.55／1.85 m），隊友被送過頭、下一段又往回 1.85 m，Chris 轉 438°、Ghost 381°；短的示範兩端都要在 link 兩端 0.85 m 內才算它的跨越（`CapturePolicy.KnownShortEndRadius`，同 RC187 已知 DropDown）；分析器 RC190 一節計算往回的起點。擷取退步，舊核心移除順延到 RC191 | Opus 5.5／high |
 | RC191 | 已實作（2026-11-25；raid 20261125-113318 bigmap，RC190，4 隻 PIT 隊友：使用者沒有看到問題；卡住 0、轉 300° 以上 0、跨越全部成功（Drop 27、Jump 4、Vault／Climb 17、Walk 67）；gap 0、往回的起點 0，移除條件符合）：舊核心不再執行。Core v2 還從它拿的先搬過來：這一局的 JSONL 記錄（`RaidLog`）、每秒的黑盒子（`FollowerSnapshots`）與玩家的 `playerBreadcrumb`、PIT 自己移動指令的人群規則（`CrowdWriteGuard`）、移動中玩家的追趕掛勾（`PitFollowHook`，不看 PIT 版本）。F12「11」「13」拿掉，`Data/Learning` 不再寫入。程式碼刪除在 RC192 | Opus 5.5／high |
 | RC174 | 自救與泛化 v2 | 失敗時更常自己解決，少傳送 | Opus 5.5／high |
-| RC175 | 自動發現（實驗）、殭屍模式情境、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
+| RC175 | 自動發現（實驗）、完整驗收 | 不必逐一示範的候選 edge | Opus 5.5／high |
 | RC176 | 預設改用 Core v2、舊核心退役計畫 | 全部 | Opus 5.5／high |
 
 **三個決策點：**
@@ -180,14 +180,14 @@
 |---|---|
 | 產生 Bot（3a） | F12「Test Tools」：Bot 種類下拉（執行時列出所有 `WildSpawnType`，包含 BlackDiv、RUAF、UNTAR 的自訂值，附易讀名稱）、控制來源下拉（原生／ORBIT 接管）、可自訂快捷鍵。位置：滑鼠射線 → 物理命中點 → 2m 內的 NavMesh 點。用 `BotCreationData.Create` 與 `BotSpawner.SpawnBotsInZoneOnPositions` 以明確點位產生。 |
 | 友好中立 | 測試 Bot 名冊（ProfileId）。對玩家、PIT 隊友、其他測試 Bot、一般 Bot 預設互不敵對（雙向）；不加入 PIT 小隊。以 `Priority.First` 修補 `BotsGroup.IsPlayerEnemy`、`AddEnemy`、`CheckAndAddEnemy`，優先於 ABPS 的敵對覆寫。對感染者預設互不列為敵人（F12 可改）。 |
-| 殭屍模式 | BT server 元件（SPT 4.1.6 C# server mod）提供 `/bottraversal/testbot/generate`，直接呼叫 SPT 的 Bot 產生服務，不經過被 ABPS 過濾的 `BotController.Generate`。ABPS R4 新增 `AbpsExternalExemptions.Register(profileId)`，讓 despawn 與上限跳過測試 Bot；BT 找不到這個 API 時退回 Harmony 修補。ABPS 的修改以獨立的原始碼包交付，由使用者自行安裝。 |
+| 產生 | BT server 元件（SPT 4.1.6 C# server mod）提供 `/bottraversal/testbot/generate`，直接呼叫 SPT 的 Bot 產生服務，不經過 `BotController.Generate`（其他模組可能在那裡過濾生成請求）。ABPS 的 despawn 由 BT 自己的 prefix 擋下測試 Bot。 |
 | 指定目標（3b） | 目標模式下拉：原生 `GoToPoint`／QB 模擬／LB 模擬／ORBIT（已安裝時呼叫真正的 `MoveToByPath`）。套用對象下拉：準星最近的 Bot／最後產生的 Bot／全部測試 Bot。快捷鍵把滑鼠指向的位置設為目標。另有「清除全部測試 Bot」快捷鍵。 |
 | 限制 | 只在 Fika host 或單機啟用；client 端選項顯示為灰色並標明原因。 |
 | 觀測 | `test.spawn`、`test.target`、`test.result`（是否抵達、耗時、停頓、經過的 edge）；8 秒保證也追蹤有目標的測試 Bot。 |
 | 需要先確認 | SPT 4.1.6 server 的 Bot 產生服務實際的類別與方法名稱（這次設計沒有讀 server 原始碼）；SAIN 的敵人判斷是否需要額外處理（實機確認）。 |
 
 **驗收：**
-- 殭屍模式開與關，都能產生原生、BlackDiv、RUAF、UNTAR 各至少一種。
+- 都能產生原生、BlackDiv、RUAF、UNTAR 各至少一種。
 - 測試 Bot 10 分鐘內沒有攻擊玩家或 PIT 隊友，也沒有被它們攻擊；遠距離時沒有被 ABPS 清掉。
 - 四種目標模式都能讓測試 Bot 走到 100m 外的目標（這一版還不會用捷徑）。
 - client 端無法使用這些工具。
@@ -196,11 +196,11 @@
 
 **實作備註（RC167 完成後補記）：**
 
-- server 讀過原始碼後確認：`BotController.Generate` 只是 `GetPmcProfile` 加上受保護的 `GenerateBotWaves`；ABPS 殭屍模式的濾網只攔 `Generate`。BT server 元件（`BotTraversalServer/`，路由 `/bottraversal/testbot/generate`）以反射直接呼叫 `GenerateBotWaves`，不需要修改 ABPS server。
+- server 讀過原始碼後確認：`BotController.Generate` 只是 `GetPmcProfile` 加上受保護的 `GenerateBotWaves`；其他模組的生成過濾只攔得到 `Generate`。BT server 元件（`BotTraversalServer/`，路由 `/bottraversal/testbot/generate`）以反射直接呼叫 `GenerateBotWaves`，不需要修改 ABPS server。
 - 客戶端（RC167b 修正）：RC167 用 `BotCreationData.AddProfile` + `SpawnBotsInZoneOnPositions`，實機證實 `ActivateBot(BotCreationData)` 會忽略加進去的 profile（從共用池挑或向 backend 另外要），Bot 沒有身體。改為先 `ObjectsFactory.LoadBundlesAndCreatePools` 載入該 profile 的資源，再用 `IBotCreator.ActivateBot(profile, PositionNote, zone, ...)` 加上 `BotSpawner.ActivateBotCallback`。profile 由 `ClientBackendSession.Send<ProfileDescriptor[]>` 取得，在主執行緒輪詢，不跨執行緒碰 Unity；三個階段都有逾時並回報 `test.spawn`。
 - 自訂角色（BlackDiv 848420～、RUAF 848400～、UNTAR 1170～）是 SPT prepatcher 加進 `WildSpawnType` 的具名值，下拉直接用 `Enum.GetValues`。
 - 「控制來源：ORBIT 接管」無法強制 ORBIT 接管，只能記錄 ORBIT 有沒有該 Bot 的 agent（由 ORBIT 的角色設定決定）；目標模式 Orbit 以反射呼叫 `OrbitManager.MovementSystem.MoveToByPath`。
-- ABPS：只有 R5 新增 `AbpsExternalExemptions`（客戶端）；BT 找不到時改用自己的 prefix 擋 `AttemptToDespawnBot`。
+- ABPS：BT 用自己的 prefix 擋 `AttemptToDespawnBot`，不清掉測試 Bot。
 - 8 秒保證與傳送救援沒有套用到測試 Bot（只記錄停頓）；RC168 讓測試 Bot 使用 link 時再評估。
 - 沒有豁免機制的已知風險：Adaptive Bot Culling 可能在遠距離停用測試 Bot 的 AI。
 
@@ -693,12 +693,12 @@
 
 ---
 
-## RC175：自動發現（實驗）、殭屍模式情境、完整驗收
+## RC175：自動發現（實驗）、完整驗收
 
 | 項目 | 內容 |
 |---|---|
 | 新增 | 掃描器（F12「自動發現（實驗）」，預設關閉）：在玩家周圍尋找符合強樣板的障礙物，記為假設並顯示在疊加層；只由 PIT 隊友在自救或明顯省路時嘗試。 |
-| 驗收矩陣 | 地圖：bigmap、Interchange、Sandbox。情境：1 隻與 4 隻 Bot、PassThrough 開與關、正向與反向、中途停下再走、戰鬥中斷、F4 重新集合、殭屍模式開與關、Fika host。來源：原生、ORBIT、QB 模擬、LB 模擬、BlackDiv、RUAF、UNTAR，各一條 > 100m 且經過至少 2 條 edge 的路線。 |
+| 驗收矩陣 | 地圖：bigmap、Interchange、Sandbox。情境：1 隻與 4 隻 Bot、PassThrough 開與關、正向與反向、中途停下再走、戰鬥中斷、F4 重新集合、Fika host。來源：原生、ORBIT、QB 模擬、LB 模擬、BlackDiv、RUAF、UNTAR，各一條 > 100m 且經過至少 2 條 edge 的路線。 |
 | 工具 | 驗收矩陣的批次分析腳本（多局報告彙整成一張表）。這一部分可用 Sonnet 5.5／medium。 |
 
 **驗收：** 交接文件 1.2 節的全部指標在矩陣的每一格都達標，未達標的列出原因與對策。
@@ -1028,7 +1028,7 @@
 | 驗證 | QA 第 108 節（MoveUp 的真值表：只有排第一、同一條、Walk／Drop、持有者 1.2 m 以上、等待者夠遠且不在助跑裡；MoveUpSpot 的幾何；放行到起步的計時只算等過的隊友一次，和交接間隔分開；接線、計數、事件、分析器與矩陣的釘選；新規則沒有名稱）。 |
 | 預期 | 這局的走法，第 2～4 隻每次交接約省 0.3～0.5 s（Walk／Drop），第 4 隻的總等待約少 1～1.5 s。Vault／Climb、Jump 不變。 |
 | 沒有處理 | WT 接 Jump 的連續 hold（RC173n 的助跑區規則）；Jump #89 落地偏短、要再走約 4.5 m 到 settle，跨越 2.7～4.45 s。 |
-| 釋出評估 | 這局交接文件 1.2 的指標全部達標（新的量法）。Logs 裡 5 局（RC192～RC196，都是 bigmap、4 隻 PIT 隊友、殭屍模式、Fika host）只有這一局全部達標，前 4 局主要是嘗試失敗率與傳送，RC193～RC196 已處理。還沒有涵蓋：Interchange／Sandbox（最近沒有跑；RC176 曾有 Interchange 全部達標的一局）、1 隻隊友、PassThrough 開、殭屍模式關、戰鬥中斷、沒有 PIT 的一般 Bot 與各來源（ORBIT、QB、LB、BlackDiv 等）。RC176 的切換條件要連續 3 局、2 張地圖以上。 |
+| 釋出評估 | 這局交接文件 1.2 的指標全部達標（新的量法）。Logs 裡 5 局（RC192～RC196，都是 bigmap、4 隻 PIT 隊友、Fika host）只有這一局全部達標，前 4 局主要是嘗試失敗率與傳送，RC193～RC196 已處理。還沒有涵蓋：Interchange／Sandbox（最近沒有跑；RC176 曾有 Interchange 全部達標的一局）、1 隻隊友、PassThrough 開、戰鬥中斷、沒有 PIT 的一般 Bot 與各來源（ORBIT、QB、LB、BlackDiv 等）。RC176 的切換條件要連續 3 局、2 張地圖以上。 |
 | 進度 | 下一步：RC198 驗收（另一張地圖，PIT 與沒有 PIT 各一局），依結果修正。 |
 
 
@@ -1045,16 +1045,16 @@
 | 記錄 | `test.target` 加 `deferred`（agentOnLink）；`v2.agent.summary` 加 `rc198`（targetsDeferred、deferredSent）；`v2.agent.moveUp` 的 holderAlong 改為所有持有者裡最少的進度。 |
 | 分析器 | RC198 一節（任何版本）：前進之後 3 秒內被送出進場路線的次數（目標 0）、同一隻 Bot 傳送後 2 秒內的失敗、保留的測試目標。RC196 一節的「Trail failures」改為「Trail results（failed n）」：`v2.trail.result` 也包含成功。 |
 | 驗證 | QA 第 109 節（持有者進度的門檻：1.2 m 或較短走道的盡頭；#1000001：一隻 pending 就不前進、只剩 Knight 時前進；#1000004：出口區的持有者算在 1.42 m 的盡頭；空的或不一致的清單不前進；`OtherHolders` 的 pending／crossing／exit；測試目標在 link 上保留、15 秒上限；接線、計數、分析器、沒有名稱）。 |
-| 其他觀察（不改） | 沒有 PIT 的局裡測試 Bot 卡住 20 次（測試工具自己的解卡，2 次傳送）：兩隻 Bot 從幾乎同一點出發、身體互相卡住，是測試工具的 Native 移動，不是 link。Interchange 的新示範 6 次都是貨箱頂上（入口或出口不在 NavMesh），按規則不發佈為 link，隊友照足跡走過去。沒有一般 Bot（只有測試 Bot，殭屍模式下地圖上沒有其他 AI）。 |
-| 釋出評估 | 驗收矩陣：bigmap（RC196）與 Interchange 的 PIT 局全部達標；沒有 PIT 的局只差測試工具造成的那一次失敗（修正後不會再發生）。還沒涵蓋：Sandbox、1 隻隊友、PassThrough 開、殭屍模式關、戰鬥、一般 Bot 與各來源（ORBIT、QB、LB、BlackDiv 等）；RC176 的切換條件要連續 3 局、每局 3 分鐘以上、2 張地圖。 |
-| 進度 | 下一步：RC199 驗收（Interchange 或 Sandbox 3 分鐘以上的 PIT 局；殭屍模式關、有一般 Bot 的一局）。 |
+| 其他觀察（不改） | 沒有 PIT 的局裡測試 Bot 卡住 20 次（測試工具自己的解卡，2 次傳送）：兩隻 Bot 從幾乎同一點出發、身體互相卡住，是測試工具的 Native 移動，不是 link。Interchange 的新示範 6 次都是貨箱頂上（入口或出口不在 NavMesh），按規則不發佈為 link，隊友照足跡走過去。沒有一般 Bot（只有測試 Bot，那局地圖上沒有其他 AI）。 |
+| 釋出評估 | 驗收矩陣：bigmap（RC196）與 Interchange 的 PIT 局全部達標；沒有 PIT 的局只差測試工具造成的那一次失敗（修正後不會再發生）。還沒涵蓋：Sandbox、1 隻隊友、PassThrough 開、戰鬥、一般 Bot 與各來源（ORBIT、QB、LB、BlackDiv 等）；RC176 的切換條件要連續 3 局、每局 3 分鐘以上、2 張地圖。 |
+| 進度 | 下一步：RC199 驗收（Interchange 或 Sandbox 3 分鐘以上的 PIT 局；地圖上有一般 Bot 的一局）。 |
 
 
 ## RC199：跳下後停在終點前就算落地完成、「已經在 Drop 裡」要在 Drop 自己的路線上
 
 | 項目 | 內容 |
 |---|---|
-| 起因 | 使用者（2026-11-26）附上 Interchange 的 raid 20261126-220839（RC198，4 隻 PIT 隊友，6.2 分鐘，PassThrough 開，殭屍模式關，地圖上有一般 Bot）與資料檔，要求完整分析後繼續做 RC199。使用者也說明：Sandbox 是藏身處，不是一般的遊玩地圖，驗收不用它。 |
+| 起因 | 使用者（2026-11-26）附上 Interchange 的 raid 20261126-220839（RC198，4 隻 PIT 隊友，6.2 分鐘，PassThrough 開，地圖上有一般 Bot）與資料檔，要求完整分析後繼續做 RC199。使用者也說明：Sandbox 是藏身處，不是一般的遊玩地圖，驗收不用它。 |
 | 分析 | 跨越 52 次，失敗 4 次，嘗試失敗率 7.69 %（目標 2 %），四次全部在同一條臨時 DropDown #1000001（起點在貨箱邊，沿你的路線走過貨箱頂 5.19 m，再跳下 0.45 m）。其他指標都達標：交接間隔 p90 0.71 s、排除排隊後的不動比例最差 2.5 %、自動傳送 1（就是這條 Drop 的一次）、卡住 0、外洩 0、主執行緒 0.277 ms。RC198 的兩個檢查都是 0（前進被送回、傳送後的失敗）。一般 Bot 這局沒有走到 link（沒有需要）。 |
 | 原因 1（Knight 220.2 s、Leon 228.4 s、Ghost 242.7 s） | 三隻都從貨箱頂跳下、落在對面（along 4.56–4.64 / 5.19，高度就是終點的高度），但離終點還差 0.55 m 就被東西擋住。身體一直往前頂，`DropPolicy` 從來沒有讀到 0.3 s 的「站穩」，所以每次都跑滿 5 s 才 executeTimeout，再由仲裁器當作 partial 結束。其實它們早就落地在你走過的地方。 |
 | 原因 2（Chris 229.5 s） | Chris 在貨箱旁邊的地面等，離起點 2.41 m、離 Drop 的直線 2.4 m，比起點低 0.46 m。RC173j 的 `InsideDrop` 只看「沿線多遠」與「比起點低多少」，把它當成「已經滑過邊緣、在 Drop 裡」，放行後直接從那裡開始；它一開始就算「落地」，又走不到貨箱另一邊的終點，fellShort，最後被傳送到對面。 |
@@ -1062,13 +1062,13 @@
 | 計數 | 摘要 `rc199`：`dropStalledLandings`、`dropInsideOffLine`。分析器新增「RC199」一節：後半段落地後的 Drop executeTimeout（目標 0）、從 Drop 裡開始的跨越與結果、停住即完成的落地次數。 |
 | 測試 | RC169 測試第 110 節：`StalledLanding` 的邊界（58 %、1.2 s／3 s、高度、橫向、NaN）；模擬落地後被擋住、垂直速度一直抖動的身體在停下後約 1.2 s 完成（不是跑到 Execute 時限）；穩定落地仍由原本的規則完成；停在前半段仍是 fellShort；`InsideDrop` 四個參數版用這局 Chris 的數字（along 0.33 / 4.02、低 0.46 m、離路線 2.3 m）是 false、RC173j 的滑過邊緣仍是 true；程式碼位置、計數、摘要、分析器、roadmap 的釘選；新規則不含地圖、位置、物件或 Bot 名稱。 |
 | 實機要確認 | 1. 分析報告開頭是 1.0.1+RC199.SPT416。 2. RC199 一節：「Drop executeTimeouts after a landing on the far side」是 0；同一類 Drop 的「Landings completed where the body stopped」有次數。 3. 「Drop crossings that started inside the drop」裡沒有離起點 2 m 以上、結果是 failed 的。 4. 驗收矩陣的嘗試失敗率回到 2 % 以下。 |
-| 下一步 | RC200：驗收。RC176 的切換條件要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標。建議 Interchange 一局、bigmap（Customs）或其他一般地圖一局（不用 Sandbox，它是藏身處），各 5 分鐘以上，其中至少一局殭屍模式關、地圖上有一般 Bot。 |
+| 下一步 | RC200：驗收。RC176 的切換條件要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標。建議 Interchange 一局、bigmap（Customs）或其他一般地圖一局（不用 Sandbox，它是藏身處），各 5 分鐘以上，其中至少一局地圖上有一般 Bot。 |
 
 ## RC200：走不到的下一步，沿著你走過的路（麵包屑）走過去，不再改成追你
 
 | 項目 | 內容 |
 |---|---|
-| 起因 | 使用者（2026-11-26）附上三局 RC199 的 log 與資料檔：bigmap 20261126-223825（8.2 分鐘）、bigmap 20261126-225916（10.2 分鐘）、Interchange 20261126-231248（12.8 分鐘），都是 1 隻 PIT 隊友（Ghost）、PassThrough 開、殭屍模式關。使用者說 Interchange 那局 Ghost 有一次沒有跟著跳下去，而是卡住後被傳送，要求完整分析後繼續做 RC200。 |
+| 起因 | 使用者（2026-11-26）附上三局 RC199 的 log 與資料檔：bigmap 20261126-223825（8.2 分鐘）、bigmap 20261126-225916（10.2 分鐘）、Interchange 20261126-231248（12.8 分鐘），都是 1 隻 PIT 隊友（Ghost）、PassThrough 開。使用者說 Interchange 那局 Ghost 有一次沒有跟著跳下去，而是卡住後被傳送，要求完整分析後繼續做 RC200。 |
 | 分析 | 兩局 bigmap：跨越 15 + 19 次，0 失敗、0 自動傳送，驗收矩陣全部達標。Interchange：跨越 17 次、0 失敗，但 1 次自動傳送（換算 3.12 / 4 隻 / 10 分鐘，目標 1）、排除排隊後的不動比例 4.5 %（目標 3 %）。RC199 的兩個檢查都是 0（後半段落地的 executeTimeout、從 Drop 裡開始）。RC176 切換條件：最新一局沒有達標，連續達標局數歸零。 |
 | 原因（2581 – 2596 s） | 你從一個平台往下跑過一段碎石斜坡（中間兩次很短的騰空，錄製器不當成跳下，也不當成步行），再從斜坡尾端跳下 2.4 m（DropDown 第 20 段）。這段斜坡在 NavMesh 上和上方不相連。Ghost 在斜坡上方，`StagingUnreachable` 判斷走不到這個 Drop 的起點，就改成「追你」；追的路線是 PathPartial，只能走到斷開的邊緣就停下（2588 s 起不動），4 秒後看門狗先放掉路線，8 秒後把 Ghost 傳送到你旁邊。之前的反向 WalkThrough（第 19 段）也同樣被判走不到起點、改成追你。 |
 | 修正 RC200 | 下一步的起點走不到時，先不追你，而是沿著你自己的麵包屑走過去：`TrailPolicy.ApproachLane` 從這一步的起點往回找（最多 15 m、麵包屑之間不超過 3 m、不越過前一段示範的終點），每 0.75 m 用 NavMesh 檢查一次（最多 10 次）身體能不能走到那個麵包屑；第一個走得到的，就從那裡沿著麵包屑到這一步的起點，當成一條 lane（Walk 執行器走，蹲的地方照蹲）。`TrailHost` 用 `ActivateApproach` 把這條 lane 當作目前的一步（沒有自己的示範，失敗時這一步仍然欠著），lane 走完後 `NextStep` 直接接這一步（`ApproachEpisode`，即使游標已經在這一步的起點之後）。每一步最多一條 lane；找不到走得到的麵包屑就照舊追你。 |
@@ -1132,6 +1132,19 @@
 | 測試 | RC169 測試第 115 節：LaneLow；FellOffLane（這局的掉落、在空中、走向 lane 起點、不到 0.8 m、往下的 lane、起點一樣低、NaN）；梯子（短路 → RouteAround、長路 → Teleport / 釋放、RouteAround 失敗 → 最後一步、絕不 Restart / Alternate / 續走）；ShortWayOn；AlternateOnFoot（這局的 4 個 staging、同層保留）；StepBefore（這局的兩步、你中途離開、太遠、另一層）；程式碼位置、計數、事件、分析器、矩陣、roadmap 的釘選；新規則不含地圖、位置、物件或 Bot 名稱。第 114 節的 gate 釘選依規則遷移到 rc204。 |
 | 實機要確認 | 1. 分析報告開頭是 1.0.1+RC204.SPT416。 2. RC204 一節：Walk falls off the lane 與後續（routedAround / teleported）、alternates 接近卡住應該是 0、steps before。 3. 立交橋那個高台：隊友不再走回上面再 teleport，排隊的隊友不再繞一大圈。 |
 | 下一步 | RC205：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標）。Sandbox 是中心區（Ground Zero），可以用來測試。 |
+
+## RC205：釋出準備：F12 改寫給一般玩家、測試工具改為進階設定、BT 自己的「抑制所有 Bot 生成」
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC204 的三局（PIT）：Interchange 20261129-152349、bigmap 20261129-153948、bigmap 20261129-154716。Interchange 與第二局 bigmap 全部達標；第一局 bigmap 未達標，原因是一條試用 DropDown（玩家示範，證據少於 Drop 的 2 次門檻，以試用 link 發佈）：隊友執行逾時 → 從起點重來 → noProgress → teleport。使用者準備釋出模組，要求 F12 改成適合一般玩家閱讀的格式、測試工具只在進階設定顯示、加入抑制所有 Bot 生成。 |
+| 失敗的試用 link 會怎樣 | 失敗當下 `TrialLinkPolicy.Withdraws` 就把它從 NavMesh 撤下（v2.trial withdrawn），這局之後沒有 Bot 再用它；它在前一局已失敗 1 次，合計 2 次，下一局（bigmap 20261129-154716）發佈時被 `trialFailedTwice` 擋下。它沒有被刪除，仍留在候選裡；只有 Bot 成功穿越或原生成功累積到門檻才會再變成正式 link。排在它後面的兩名隊友那局各等了 20 - 24 秒（卡住超過 8 秒 2 次），之後不會再發生。 |
+| F12 改寫 | `ConfigurationManagerAttributes` 新增 `IsAdvanced`（ConfigurationManager 勾選「Advanced settings」才顯示）。「Bot Traversal Test Tools」整段 20 個設定全部是進階設定。主區段：01 Traversal、02 友軍互相穿透、03 Debug Log、06 移動中跟隨距離、07 / 07b - 07d 其他 Bot、09 / 10 碰撞讓位維持顯示；04 Log 詳細度、05 除錯疊加層、08 私有 NavMesh Link、12 視為 NavMesh 已改變改為進階。所有說明改寫成玩家看得懂的句子，不再出現 RC 版號、事件名稱或程式呼叫。設定的鍵名不變，玩家原本的設定值保留。 |
+| 抑制所有 Bot 生成 | F12 Test Tools「01b 抑制所有Bot生成」（預設關，不需要開 01）。BT server 元件新增 `/bottraversal/spawns/suppress` 與一個 prefix：`BotController` 上所有公開、接收 `GenerateBotsRequestData` 的方法（依形狀找，不寫方法名稱、不寫版本；SPT 4.1.6 只找到 `Generate`），開啟時清空請求的條件，server 回傳沒有 Bot。設定依遊戲 session 保存，只影響發出請求的 session（Fika host 或單機），Fika client 的設定不會改到 host 的 raid。F12 測試 Bot 走 `/bottraversal/testbot/generate`（直接呼叫受保護的 `GenerateBotWaves`），PIT 隊友走 PIT 自己的路由（`BotGenerator`），兩者都不受影響。客戶端（`SpawnSuppression` / `SpawnSuppressionPolicy`）：設定改變時立刻送出；失敗後每 15 秒重送；開啟時在 raid 外每 30 秒重送一次（server 重啟後也會知道）；關閉而且 server 從沒回應過（沒有安裝 server 元件）就不再送。session header 記錄 `spawnSuppression`（設定、server 狀態、hook 數）；找不到生成呼叫時 log 會說明這個 SPT 版本無法抑制。 |
+| 釋出清理 | 移除所有對其他模組非公開版本的參照：原始碼、註解、session header 欄位、分析器與驗收矩陣的欄位、QA 證據 log 的相關行（同時更新各 overview / contract 釘住的 SHA-256）、文件；刪除只供非公開版本使用的豁免資料夾與它的反射呼叫。測試 Bot 不被 ABPS 清掉改為只靠 BT 自己的 `AttemptToDespawnBot` prefix。驗收矩陣的那一欄改成「no spawns」（這局是否抑制生成），不列入必須涵蓋的格子。 |
+| 驗證 | 測試新增第 116 節（送出規則的真值表、server 依形狀 hook 與依 session 套用、20 個測試工具設定全為進階、34 段 F12 說明沒有開發用字、全部原始碼 / server / QA 腳本 / 證據 log / 文件的清理掃描、不含地圖或角色名稱）；遷移 4 個矩陣 gate pin 與 2 個 F12 說明 pin。 |
+| 注意 | git 歷史（先前的 commit）仍保有被移除的內容。公開原始碼時請用不含 `.git` 的匯出，或另開新的 repository。BT server 元件這版有更新，需要重新安裝 `BotTraversalServer/dist/BotTraversalServer`。 |
+| 下一步 | RC206：釋出前驗收。確認 F12 一般 / 進階顯示、01b 開啟後只有測試 Bot 與 PIT 隊友出現、關閉後恢復；再跑 RC176 的連續 3 局達標。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

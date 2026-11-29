@@ -36,8 +36,11 @@ namespace BotTraversal
         private bool active;
         private float nextScan;
         private List<BotOwner> followers = new List<BotOwner>();
-        private static ConfigDescription F12(string description, string label, int order) =>
-            new ConfigDescription(description, null, new ConfigurationManagerAttributes { DispName = label, Order = order });
+        private static ConfigDescription F12(string description, string label, int order, bool advanced = false) =>
+            new ConfigDescription(description, null, Shown(label, order, advanced));
+        /// <summary>RC205: the F12 display of a setting; advanced = only with ConfigurationManager's "Advanced settings" ticked.</summary>
+        private static ConfigurationManagerAttributes Shown(string label, int order, bool advanced = false) =>
+            new ConfigurationManagerAttributes { DispName = label, Order = order, IsAdvanced = advanced };
         /// <summary>
         /// RC173e1: RC173e's F12 key "07c ... 0 = ..." held '=', which BepInEx refuses in a config key (ConfigDefinition:
         /// = \n \t \\ " ' [ ]). Config.Bind threw in Awake and BepInEx logged nothing: the rest of the start-up (07d - 11,
@@ -53,39 +56,40 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC204-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC205-SPT416");
+            // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
-                F12("Enable full Traversal, including learned routes, off-NavMesh movement, Vault, Jump, Climb, WalkThrough and DropDown.", "01 Traversal", -1));
+                F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
             PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
-                F12("Allow registered friendly bots to pass through the player and one another. Friendly mover repulsion is disabled. Stationary overlaps gently push the local player away. When off, shared traversal entries are queued.", "02 Friendly Pass-Through", -2));
+                F12("Your followers walk through you and through each other, so nobody blocks a doorway or a narrow path. Off: they take turns at shared spots, and idle followers step aside when bumped (09 / 10).", "02 Friendly Pass-Through", -2));
             DebugLogEnabled = Config.Bind("Bot Traversal", "03 Debug Log寫入", false,
-                F12("Write detailed JSONL Traversal diagnostics. This can generate large log files.", "03 Debug Logging", -3));
+                F12("Writes a detailed log of every traversal for bug reports (BepInEx/plugins/BotTraversal/Data/Logs). Leave off for normal play: the files get large.", "03 Debug Logging", -3));
             DebugLogDetail = Config.Bind("Bot Traversal", "04 Debug Log詳細度", DiagnosticDetail.Decision,
-                F12("JSONL detail level. Summary: outcomes, stalls and KPI only. Decision (default): all decisions except high-volume per-frame confirmations. Trace: everything plus a 20Hz motion trace (large files).", "04 Debug Log Detail", -4));
+                F12("How much 03 writes. Summary: results only. Decision (default): every decision. Trace: everything plus a 20 Hz movement trace (very large files).", "04 Debug Log Detail", -4, true));
             DebugOverlayEnabled = Config.Bind("Bot Traversal", "05 除錯疊加層", false,
-                F12("Draw an on-screen overlay above each follower: movement owner, traversal stage, speed, leader distance, active zero-input writer, mover destination and current entry/exit.", "05 Debug Overlay", -5));
+                F12("Draws a label above each follower: who moves it, its traversal stage, speed, distance to you and where it is heading.", "05 Debug Overlay", -5, true));
             MovingFollowDistance = Config.Bind("Bot Traversal", "06 移動中跟隨距離", 5f,
-                new ConfigDescription("While you keep moving, followers inside PIT's follow radius keep chasing until they are this close (metres), instead of stopping. Also removes the stop right after a traversal action. 0 = original PIT behaviour.",
-                    new AcceptableValueRange<float>(0f, 12f), new ConfigurationManagerAttributes { DispName = "06 Moving Follow Distance", Order = -6 }));
+                new ConfigDescription("With PIT Fireteam: while you keep moving, followers keep closing in until they are this close (metres) instead of stopping at PIT's follow radius, and they do not pause after a traversal. 0 = PIT's own behaviour.",
+                    new AcceptableValueRange<float>(0f, 12f), Shown("06 Moving Follow Distance", -6)));
             CollisionYield = Config.Bind("Bot Traversal", "09 碰撞讓位", global::BotTraversal.CoreV2.Crowd.YieldMode.PlayerAndFollowers,
-                F12("Only when 02 Friendly Pass-Through is off. An idle follower that you (or another follower) bump into, or are about to walk into, steps 0.8-1.5 m aside or back. Off / PlayerOnly / PlayerAndFollowers. Followers that are traversing, queued, recovering, in combat or under a command other than Hold never step aside.", "09 Collision Yield", -9));
+                F12("Only when 02 is off. An idle follower that you (PlayerOnly) or you and other followers (PlayerAndFollowers) bump into, or are about to walk into, steps aside. Followers that are crossing, waiting their turn, recovering, fighting or under a command other than Hold never step aside.", "09 Collision Yield", -9));
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
-                F12("Core v2 private NavMesh links (RC166 observation mode): learned traversal edges are published as NavMesh links that no bot can see; BT only measures how follower paths would change and watches for leaks. Turning this off removes every link at once.", "08 Private NavMesh Links", -8));
+                F12("Developer option. The learned places are published as private navigation links that only Bot Traversal's own movement uses (other bots never path over them unless 07 lets them). Turning this off removes every link at once, for troubleshooting.", "08 Private NavMesh Links", -8, true));
             CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.TestBotsOnly,
-                F12("Which bots Core v2 drives (RC168). Off: none (links stay in observation mode). TestBotsOnly: F12 test bots driven by BotMover may use the learned Walk links (WalkThrough, PhysicalCorridor) and, RC169, Drop links (DropDown) and, RC170, Vault/Climb links (VaultClimb) - their agent crosses the link, queues when another bot holds it, and hands the bot back. ORBIT-driven bots and all other bots are never affected; PIT followers only through 11 PIT Followers Core (RC172b). RC173 AllNonPit: also every other bot that is not a PIT follower, within 07c (RC173e: the whole map by default), the nearest 07d (40 by default) - its own BotMover moves (EFT, QuestingBots, LootingBots, ORBIT native mover) may plan over the links and its agent crosses them; SAIN / ORBIT movement pauses while BT holds the body; never teleported (a stranded bot is released and that link is avoided by these bots for the raid); not in a fight unless 07b is on. If SAIN or ORBIT is installed and its pause hook is not found, no general bot sees a link.", "07 Core v2 Scope", -7));
+                F12("Which bots besides your PIT followers (who always do) use the learned places - every published Walk, Drop and Vault/Climb route. Off: none. TestBotsOnly (default): only the F12 test bots. AllNonPit: every other bot within 07c, at most 07d at once, on its own moves; it is never teleported (a bot that gets stuck is released and that place is avoided for the raid) and not in a fight unless 07b is on. If SAIN or ORBIT is installed and its pause hook is not found, no other bot uses them.", "07 Bots Using Learned Routes", -7));
             GeneralCombatLinks = Config.Bind("Bot Traversal", "07b 一般 Bot 戰鬥中使用 link", false,
-                F12("RC173, with 07 = AllNonPit: general bots in a fight may plan their own moves over the links too. Off (default): a bot with an enemy plans on the plain NavMesh (SAIN combat movement never sees a link either way).", "07b General Bots In Combat", -7));
+                F12("With 07 = AllNonPit: bots in a fight may use the learned places too. Off (default): a bot with an enemy moves on the normal navigation mesh.", "07b Other Bots In Combat", -7));
             GeneralRange = Config.Bind("Bot Traversal", "07c 一般 Bot 範圍（公尺，0 為整張地圖）", global::BotTraversal.CoreV2.Host.GeneralBotPolicy.DefaultRangeMetres,
-                new ConfigDescription("RC173e, with 07 = AllNonPit: only general bots within this distance of you get a Core v2 agent. 0 (default) = every bot on the map. RC173 - RC173d used 150.",
-                    new AcceptableValueRange<float>(0f, global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MaxRangeSettingMetres), new ConfigurationManagerAttributes { DispName = "07c General Bots Range", Order = -7 }));
+                new ConfigDescription("With 07 = AllNonPit: only bots within this distance of you (metres) use the learned places. 0 (default) = the whole map.",
+                    new AcceptableValueRange<float>(0f, global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MaxRangeSettingMetres), Shown("07c Other Bots Range", -7)));
             GeneralMaxBots = Config.Bind("Bot Traversal", "07d 一般 Bot 同時上限", global::BotTraversal.CoreV2.Host.GeneralBotPolicy.DefaultMaxBots,
-                new ConfigDescription("RC173e, with 07 = AllNonPit: at most this many general bots have a Core v2 agent at once, the nearest first (8 - 64, default 40; RC173 - RC173d used 16).",
-                    new AcceptableValueRange<int>(global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MinMaxBots, global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MaxMaxBots), new ConfigurationManagerAttributes { DispName = "07d General Bots Limit", Order = -7 }));
+                new ConfigDescription("With 07 = AllNonPit: at most this many bots use the learned places at once, the nearest first (8 - 64, default 40). Lower it if the game slows down.",
+                    new AcceptableValueRange<int>(global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MinMaxBots, global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MaxMaxBots), Shown("07d Other Bots Limit", -7)));
             CollisionYieldDistance = Config.Bind("Bot Traversal", "10 讓位距離", 1.0f,
-                new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command it moves at most 0.5 m.",
-                    new AcceptableValueRange<float>(0.8f, 1.5f), new ConfigurationManagerAttributes { DispName = "10 Collision Yield Distance", Order = -10 }));
+                new ConfigDescription("How far an idle follower steps aside (metres). Under a Hold command at most 0.5 m.",
+                    new AcceptableValueRange<float>(0.8f, 1.5f), Shown("10 Collision Yield Distance", -10)));
             DebugNavMeshChanged = Config.Bind("Bot Traversal", "12 除錯：視為 NavMesh 已改變", false,
-                F12("RC174 test option (default off): at the next raid start Core v2 treats the map's NavMesh as changed - every edge's ends are compared with where they stood last raid (moved up to 0.15 m kept, up to 0.5 m realigned and downgraded to a candidate until crossed again, further quarantined for the raid). With an unchanged NavMesh every edge is kept. Logged as v2.navmesh.", "12 Debug: NavMesh Changed", -12));
+                F12("Developer test (default off): at the next raid start every learned place is checked again as if the map's navigation mesh had changed - places that moved a little are realigned, places that moved more are set aside for the raid.", "12 Debug: NavMesh Changed", -12, true));
             BindTestTools();
             Config.Remove(new ConfigDefinition("Bot Traversal", "04 Legacy PIT Compatibility"));
             // RC191 (retirement plan section 4): the legacy core no longer runs - F12 "11 PIT Followers Core" (every PIT follower
@@ -113,7 +117,7 @@ namespace BotTraversal
                 global::BotTraversal.CoreV2.Topology.NavQueryObserver.Install(new HarmonyLib.Harmony("bottraversal.navquery"));
                 // RC166: leak check on every BotMover path (no bot may receive a path over a BT link).
                 global::BotTraversal.CoreV2.Host.CoreV2Host.InstallLeakPatch(new HarmonyLib.Harmony("bottraversal.linkleak"));
-                // RC167: friendly-neutral test bots (BotsGroup enemy checks) and the ABPS despawn guard.
+                // RC167: friendly-neutral test bots (BotsGroup enemy checks) and the despawn guard.
                 global::BotTraversal.CoreV2.TestTools.TestBotHostility.Install(new HarmonyLib.Harmony("bottraversal.testbots"));
                 // RC171h: the pose guard (refuses other pose writers only while a Core v2 agent holds a crouch)
                 global::BotTraversal.CoreV2.Agent.PoseGuard.Install(new HarmonyLib.Harmony("bottraversal.poseguard"));
@@ -143,47 +147,52 @@ namespace BotTraversal
         {
             const string section = "Bot Traversal Test Tools";
             var t = TestTools;
+            // RC205: the whole section is a test tool - shown only with "Advanced settings" ticked
+            const bool Adv = true;
             t.Enabled = Config.Bind(section, "01 啟用測試工具", false,
-                F12("Enable the test hotkeys below (Fika host or single player only; nothing runs while this is off). Test bots are friendly-neutral to you, PIT followers and other bots, are not PIT followers, and are skipped by ABPS despawning.", "01 Enable Test Tools", -1));
+                F12("Turns on the test hotkeys below (single player or Fika host only; nothing runs while this is off). Test bots are neutral to you, your followers and other bots, are not PIT followers and are not despawned by ABPS.", "01 Enable Test Tools", -1, Adv));
+            t.SuppressSpawns = Config.Bind(section, "01b 抑制所有Bot生成", false,
+                F12("No bot spawns in your raids: scavs, PMCs, bosses, waves and the bots of spawn mods that use the game's spawner. F12 test bots and PIT Fireteam followers still spawn. Needs the Bot Traversal server component (user/mods/BotTraversalServer). Turn it on in the menu before the raid; bots that already spawned stay. Works without 01.", "01b Suppress All Bot Spawns", -1, Adv));
             var labels = global::BotTraversal.CoreV2.TestTools.TestToolsHost.RoleLabels();
             t.Role = Config.Bind(section, "02 測試Bot種類", global::BotTraversal.CoreV2.TestTools.TestToolsHost.DefaultRoleLabel(),
-                new ConfigDescription("WildSpawnType of the test bot, including the custom roles of BlackDiv, RUAF and UNTAR when installed.",
-                    new AcceptableValueList<string>(labels.ToArray()), new ConfigurationManagerAttributes { DispName = "02 Test Bot Role", Order = -2 }));
+                new ConfigDescription("Which kind of bot the 05 hotkey spawns, including the roles of BlackDiv, RUAF and UNTAR when they are installed.",
+                    new AcceptableValueList<string>(labels.ToArray()), Shown("02 Test Bot Role", -2, Adv)));
             t.Difficulty = Config.Bind(section, "03 測試Bot難度", BotDifficulty.normal,
-                F12("Difficulty of the generated profile.", "03 Test Bot Difficulty", -3));
+                F12("Difficulty of the spawned test bot.", "03 Test Bot Difficulty", -3, Adv));
             t.OrbitTakeover = Config.Bind(section, "04 ORBIT接管", false,
-                F12("Control source of the spawned bot. Off: the bot is left to the vanilla brain. On: the spawn is logged as an ORBIT test and reports whether ORBIT took over the bot (ORBIT decides by its own role settings).", "04 ORBIT Takeover", -4));
+                F12("Off: the test bot uses the game's own AI. On: ORBIT may take control of it (ORBIT decides by its own role settings) and the log records whether it did.", "04 ORBIT Takeover", -4, Adv));
             t.SpawnKey = Config.Bind(section, "05 產生快捷鍵", new KeyboardShortcut(KeyCode.Keypad7),
-                F12("Spawns one test bot at the NavMesh point under the crosshair.", "05 Spawn Hotkey", -5));
+                F12("Spawns one test bot where you are aiming.", "05 Spawn Hotkey", -5, Adv));
             t.TargetMode = Config.Bind(section, "06 目標模式", global::BotTraversal.CoreV2.TestTools.TestTargetMode.Native,
-                F12("How the test bot is sent to the target. Native: BotOwner.GoToPoint. QuestingBotsSim: CalculatePath + Mover.GoToByWay (QuestingBots' call, simulated - QuestingBots is not installed). LootingBotsSim: GoToPoint(dest, true, -1, false, false) (LootingBots' call, simulated). Orbit: ORBIT's MoveToByPath (only when ORBIT controls the bot). RC172a FollowPlayer: the 08 hotkey makes the selected test bots follow you along your trail (Core v2: your demonstrations of this raid are crossed in order, a stretch the plain NavMesh walks is skipped, they stop within 5 m of you); RC180: works with or without PIT Fireteam (the raid, the recorder and the links no longer wait for a PIT follower); RC181: a link with too few proofs is published as a trial link and taken off for the raid if a bot fails it; RC182: your demonstration is published in the same raid (a trial link) once it passes the validator. RC183: a climb onto a top you cannot walk on and the drop down from it are published together as one link. RC184: a drop the learner disabled (its top off the NavMesh) still joins such a link; Core v2 answers the yield and PIT checks itself.", "06 Target Mode", -6));
+                F12("How the 08 hotkey sends the test bots. Native: the game's own move order. QuestingBotsSim / LootingBotsSim: the calls those mods make (simulated; the mods need not be installed). Orbit: ORBIT's move (only for a bot ORBIT controls). FollowPlayer: the bots follow you along the way you walked and cross the same obstacles you did, stopping within 5 m of you - works with or without PIT Fireteam.", "06 Target Mode", -6, Adv));
             t.ApplyTo = Config.Bind(section, "07 套用對象", global::BotTraversal.CoreV2.TestTools.TestApplyTo.NearestToCrosshair,
-                F12("Which test bots the target hotkey sends: the one nearest to the crosshair, the last spawned one, or all test bots.", "07 Apply To", -7));
+                F12("Which test bots the 08 hotkey sends: the one nearest your crosshair, the last one spawned, or all of them.", "07 Apply To", -7, Adv));
             t.TargetKey = Config.Bind(section, "08 目標快捷鍵", new KeyboardShortcut(KeyCode.Keypad8),
-                F12("Sets the point under the crosshair as the target of the selected test bots, and shows which links the route uses (Walk and, RC169, Drop; or why links are off). RC168f: the 11 hint is no longer needed first.", "08 Target Hotkey", -8));
+                F12("Sends the selected test bots to where you are aiming and shows which learned places their path uses (or why it uses none).", "08 Target Hotkey", -8, Adv));
             t.ClearKey = Config.Bind(section, "09 清除快捷鍵", new KeyboardShortcut(KeyCode.Keypad9),
-                F12("Removes every test bot.", "09 Clear Hotkey", -9));
+                F12("Removes every test bot.", "09 Clear Hotkey", -9, Adv));
             t.InfectedFriendly = Config.Bind(section, "10 對感染者友好", true,
-                F12("Test bots and ABPS infected (Zombie Survival) do not treat each other as enemies. Turn off to let infected attack test bots.", "10 Friendly To Infected", -10));
+                F12("Test bots and infected (the game's seasonal-event bots) do not attack each other. Off: infected may attack test bots.", "10 Friendly To Infected", -10, Adv));
             t.LinkKey = Config.Bind(section, "11 Walk Link提示快捷鍵", new KeyboardShortcut(KeyCode.Keypad5),
-                F12("Optional (08 already reports the route's links). Shows the three published links a test bot can use (Walk: WalkThrough, PhysicalCorridor; RC169 Drop: DropDown) nearest to you: distance, direction relative to your view, height and which way each link runs. Spawn a test bot a few metres before the start and target a point past the end.", "11 Walk Link Hint Hotkey", -11));
+                F12("Shows the three nearest Walk and Drop places a test bot can use: distance, direction, height and which way each one runs. Optional - 08 already reports the places on the path.", "11 Walk Link Hint Hotkey", -11, Adv));
             t.ForceFailureType = Config.Bind(section, "12 強制失敗類型", global::BotTraversal.CoreV2.TestTools.ForcedFailureType.Cycle,
-                F12("RC169: the failure the 13 hotkey arms. Cycle walks through every type. Attempted types (ExecuteStalled, EngineRejected, OffCourse, FellShort, LandingInvalid) fire during the crossing; no-attempt types (ApproachStalled, QueueTimeout, BodyBlocked) fire at the takeover. The failure arbiter then handles it like a real failure (v2.arbiter.decision / v2.arbiter.result).", "12 Forced Failure Type", -12));
+                F12("Which failure the 13 hotkey injects; Cycle goes through every type in turn. Used to check that each kind of failure recovers within 8 s.", "12 Forced Failure Type", -12, Adv));
             t.ForceFailureKey = Config.Bind(section, "13 強制失敗快捷鍵", new KeyboardShortcut(KeyCode.Keypad4),
-                F12("RC169: each press arms one forced failure (12) for the next Core v2 test-bot attempt. Used to check that every failure reaches a definite result within 8 s.", "13 Forced Failure Hotkey", -13));
+                F12("Each press arms one forced failure (12) for the next test-bot crossing.", "13 Forced Failure Hotkey", -13, Adv));
             t.SweepKey = Config.Bind(section, "14 逐條Link測試快捷鍵", new KeyboardShortcut(KeyCode.Keypad6),
-                F12("RC169h: starts (or stops) the per-link sweep: the test bot picked by 07 is placed on the entry side of every published Walk, Drop and (RC170) Vault/Climb link in turn (nearest first), sent past the end with the Native target call, and the result of each link is counted on its own (test.sweep.* events, analyzer 'Link sweep'). Teleports the test bot only. Jump links have no executor yet and are listed as not testable.", "14 Link Sweep Hotkey", -14));
+                F12("Starts or stops the link sweep: the test bot picked by 07 is placed before each published place in turn (nearest first) and sent across it, and each result is logged. Only the test bot is teleported. Jump places cannot be swept yet.", "14 Link Sweep Hotkey", -14, Adv));
             t.SweepAttempts = Config.Bind(section, "15 逐條Link測試次數", 3,
-                new ConfigDescription("RC169h: attempts per link in the sweep (the G1 gate needs at least 3).", new AcceptableValueRange<int>(1, 10),
-                    new ConfigurationManagerAttributes { DispName = "15 Link Sweep Attempts", Order = -15 }));
+                new ConfigDescription("How many times the sweep crosses each place.", new AcceptableValueRange<int>(1, 10),
+                    Shown("15 Link Sweep Attempts", -15, Adv)));
             t.SweepEdges = Config.Bind(section, "16 逐條Link測試範圍", "",
-                F12("RC169h: which links the sweep tests. Empty or 'all': every published Walk, Drop and Vault/Climb link. Otherwise ids ('153,159'), ranges ('150-160') and class names (walk, drop, vault/climb), separated by commas.", "16 Link Sweep Links", -16));
+                F12("Which places the sweep tests. Empty or 'all': every published Walk, Drop and Vault/Climb place. Otherwise ids ('153,159'), ranges ('150-160') or class names (walk, drop, vault/climb), separated by commas.", "16 Link Sweep Links", -16, Adv));
             t.CrouchWalk = Config.Bind(section, "17 以蹲姿走Walk Link", false,
-                F12("RC171h: test bots crouch-walk every Walk link (the posture gait of the crouch passages: crouch before the lane, wait at most 1.5 s for the body to go down, at most 0.8 speed, no sprint, stand again past the exit). Off: only the learned crouch passages are walked crouched.", "17 Crouch-Walk Walk Links", -17));
+                F12("Test bots crouch through every Walk place. Off: only the places learned as crouch passages are crouched.", "17 Crouch-Walk Walk Links", -17, Adv));
             t.ForceFailureRescueFirst = Config.Bind(section, "18 強制失敗後直接自救", false,
-                F12("RC174a: a forced failure (12 / 13) of a test bot goes to the zero-shot rescue first - ZeroShotRescue when the crossing was attempted and the body is still on the entry side, RescueSearch when there was no attempt - instead of the retry steps. For the RC174 acceptance (20+ rescues, v2.rescue). Off: the normal failure ladder.", "18 Forced Failure Rescue First", -18));
+                F12("A forced failure (12 / 13) goes straight to the rescue step instead of the normal retries.", "18 Forced Failure Rescue First", -18, Adv));
             t.Discovery = Config.Bind(section, "19 自動發現（實驗）", false,
-                F12("RC175 (experimental): looks around you for obstacles that a strong learned template would vault or climb (one probe every 0.5 s, 8 directions, 1 m and 3.5 m out) and keeps them as hypotheses for this raid: written as v2.discovery, counted in the summary, drawn by the debug overlay (05) as '? Vault 0.65 m'. Nothing is published, saved or walked. Needs 01.", "19 Automatic Discovery (Experimental)", -19));
+                F12("Experimental: looks around you for obstacles a learned move could vault or climb and marks them with '?' in the debug overlay (05). Nothing is saved and no bot uses them. Needs 01.", "19 Automatic Discovery (Experimental)", -19, Adv));
+            t.SuppressSpawns.SettingChanged += (s, e) => global::BotTraversal.CoreV2.TestTools.SpawnSuppression.SettingChanged();   // RC205
             global::BotTraversal.CoreV2.TestTools.TestToolsHost.Options = t;
         }
         private void SettingsChanged(object sender,EventArgs e)
@@ -223,6 +232,7 @@ namespace BotTraversal
                 }
                 global::BotTraversal.CoreV2.Host.PitContract.DiagnosePhysicalF4();
                 var world=Singleton<GameWorld>.Instance;
+                global::BotTraversal.CoreV2.TestTools.SpawnSuppression.Tick(world?.MainPlayer!=null);   // RC205: F12 01b, told to the server component
                 // RC167: F12 test tools run with or without followers (inert until "01 Enable" is on).
                 if(world?.MainPlayer?.HealthController?.IsAlive==true)
                 using(PerfSampler.Measure(PerfSampler.Hosts)) // RC173x rule 3

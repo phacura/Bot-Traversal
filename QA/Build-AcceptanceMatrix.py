@@ -85,7 +85,8 @@ def collect(paths, reanalyze):
             # RC203 migration: reports from before RC203's gate are analyzed again (was: stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc201'))
             # RC204: and one from before the RC204 section
             # RC204 migration: reports from before RC204's gate are analyzed again (was: stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc203'))
-            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc204')
+            # RC205 migration: the stale check moved to rc205 (was: != 'rc204')
+            stale = stale or (data is not None and (data.get('matrix') or {}).get('gates') != 'rc205')
             if (data is None or 'matrix' not in data or stale or reanalyze) and os.path.exists(jsonl):
                 report = analyze(jsonl) or report
                 data = load(report)
@@ -114,7 +115,7 @@ def mark(t):
 
 def build(reports):
     md = ['# Acceptance matrix (RC175)', '', '%d raids. X marks a value that misses the handoff document 1.2 target.' % len(reports), '']
-    md.append('| raid | version | map | min | bots | core | PassThrough | zombie | Fika host | sources | ' + ' | '.join(l for _, l in TARGETS) + ' | met |')
+    md.append('| raid | version | map | min | bots | core | PassThrough | no spawns | Fika host | sources | ' + ' | '.join(l for _, l in TARGETS) + ' | met |')
     md.append('|' + '---|' * (10 + len(TARGETS) + 1))
     rows = []
     for path, data in reports:
@@ -125,7 +126,7 @@ def build(reports):
         rows.append((path, c, t, met, m.get('failing') or []))
         name = os.path.basename(path).replace('.report.json', '')
         md.append('| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |' % (
-            name, c.get('version'), c.get('map'), c.get('minutes'), c.get('followers'), core_of(c) or '?', on(c.get('passThrough')), on(c.get('zombie')),
+            name, c.get('version'), c.get('map'), c.get('minutes'), c.get('followers'), core_of(c) or '?', on(c.get('passThrough')), on(c.get('noSpawns')),
             on(c.get('fikaHost')), ', '.join(sources) or '-', ' | '.join(mark(t.get(k)) for k, _ in TARGETS), 'yes' if met else 'no'))
     md += ['', '## Coverage', '', '| dimension | value | raids | raids that met every target |', '|---|---|---:|---:|']
     missing = []
@@ -143,7 +144,6 @@ def build(reports):
     cover('followers', '4', lambda c: (c.get('followers') or 0) >= 4)
     for value in (True, False):
         cover('PassThrough', on(value), lambda c, v=value: bool(c.get('passThrough')) == v)
-        cover('zombie mode', on(value), lambda c, v=value: bool(c.get('zombie')) == v)
     cover('Fika host', 'on', lambda c: bool(c.get('fikaHost')))
     cover('F4 regroup', 'player teleports > 0', lambda c: (c.get('playerTeleports') or 0) > 0)
     cover('combat', 'fights > 0', lambda c: (c.get('fights') or 0) > 0)

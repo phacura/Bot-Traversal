@@ -570,15 +570,6 @@
 [Info   :ModulePatch] Enabled patch TryToSpawnInZonePatch
 [Info   :ModulePatch] Enabled patch IsPlayerEnemyPatch
 [Info   :ModulePatch] Enabled patch BotsControllerInitPatch
-[Info   :ModulePatch] Enabled patch ZombieGunshotPatch
-[Info   :ModulePatch] Enabled patch ZombieBeingHitPatch
-[Info   :ModulePatch] Enabled patch ZombieGameworldOnStartedPatch
-[Info   :ModulePatch] Enabled patch ZombiePatrolTimingPatch
-[Info   :ModulePatch] Enabled patch ZombieHordeSearchRadiusPatch
-[Info   :ModulePatch] Enabled patch ZombieShootingHordeDecisionPatch
-[Info   :ModulePatch] Enabled patch ZombieShootingRunNodeSprintPatch
-[Info   :ModulePatch] Enabled patch ZombieMeleeAttackReliabilityPatch
-[Info   :ModulePatch] Enabled patch ZombieMeleeHandInputStatePatch
 [Info   :acidphantasm-botplacementsystem] [ABPS] 已套用派系顯示修正：KillFeed FactionClassifier.Resolve(WildSpawnType)
 [Info   :acidphantasm-botplacementsystem] [ABPS] 已套用派系顯示修正：KillFeed TextureBank.Faction(string)
 [Info   :acidphantasm-botplacementsystem] [ABPS] 已套用派系顯示修正：LootNet FactionClassifier.Resolve(EPlayerSide, WildSpawnType, int)
@@ -7707,7 +7698,6 @@
 [Info   :DragonDen.Hitmarker] Audio preload -> Kill slot 1: 'Kill' state=Loaded, len=1.409s, samples=62158, channels=2, freq=44100.
 [Info   :DragonDen.Hitmarker] Audio preload complete: mode=UnityFallback, Hit=5, Armor=5, Helmet=4, Headshot=5, Kill=1
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /singleplayer/pitfireteam/recovery-notice
-[Info   :acidphantasm-botplacementsystem] [ABPS][Zombie Survival] Adaptive Bot Culling compatibility active: exempted active living Horde infected from 2 AI suppression method(s); visual/body culling left native.
 [Info   :RequestHandler] [REQUEST]: /singleplayer/pitfireteam/lang
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /singleplayer/pitfireteam/lang
 [Message:ModulePatch] SAIN detected, initializing SAIN interop for MoreBotsAPI.
@@ -7908,12 +7898,9 @@
 [Info   :DynamicMaps] Precaching sprite: Maps/Woods_TarkovData/Layers/Woods-Second_Floor.svg
 [Info   :No Barrel Shadow] [NBS] Catalogued 29 flashlight-type item(s) for range/intensity adjustment.
 [Info   :RequestHandler] [REQUEST]: /botplacementsystem/load
-[Info   :RequestHandler] [REQUEST]: /botplacementsystem/zombie-config
 [Info   :RequestHandler] [REQUEST]: /stattrack/load
 [Info   :RequestHandler] [REQUEST]: /weaponcustomizer/load
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /botplacementsystem/load
-[Info   :RequestHandler] [REQUEST SUCCESSFUL] /botplacementsystem/zombie-config
-[Info   :acidphantasm-botplacementsystem] [Zombie Survival] Runtime config loaded. cap=50, pistol=10%, spawnNear=True/30-80m, patrol=8-20s/60m, meleeMode=normal.
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /stattrack/load
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /weaponcustomizer/load
 [Info   :  SPT.Core] 1216480
@@ -8016,7 +8003,6 @@
 [Info   :RequestHandler] [REQUEST]: /singleplayer/settings/bot/maxCap/bigmap
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /singleplayer/settings/bot/maxCap/bigmap
 [Info   :ModulePatch] Set max bot cap for: bigmap from: 36 to: 31
-[Info   :RequestHandler] [REQUEST]: /botplacementsystem/zombie-config
 [Info   : Fika.Core] [CoreSettings]: Retrieving Core settings
 [Info   :MoreBotsAPI] BotsController initialized, initializing Managers...
 [Info   :RequestHandler] [REQUEST]: /morebotsapi/getfactions
@@ -8042,12 +8028,9 @@
 [Info   :Better Night Skies] Applied night sky material 'NightSkyMaterial'.
 [Info   :  CloudSix] Cloud prefab instantiated.
 [Info   :  CloudSix] Cloud composite material loaded.
-[Info   :RequestHandler] [REQUEST SUCCESSFUL] /botplacementsystem/zombie-config
-[Info   :acidphantasm-botplacementsystem] [Zombie Survival] Runtime config loaded. cap=50, pistol=10%, spawnNear=True/30-80m, patrol=8-20s/60m, meleeMode=normal.
 [Info   :  CloudSix] shadowShader loaded: name='CloudSix/CloudShadowMap', isSupported=True
 [Info   :  CloudSix] Shadow material created. Material's shader: 'CloudSix/CloudShadowMap', passes=1
 [Info   :  CloudSix] Shadow RT created: True
-[Info   :acidphantasm-botplacementsystem] [ABPS][Zombie Survival] Using dedicated alive-bot cap 50 on bigmap (normal ABPS map cap bypassed).
 [Info   :Better Night Skies] Loaded background star cubemap 'BackgroundStars'.
 [Info   :Better Night Skies] Loaded night sky texture 'Ringed Brown Dwarf'.
 [Info   :Better Night Skies] Loaded night sky material 'NightSkyMaterial'.
@@ -8364,15 +8347,12 @@
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /singleplayer/pitfireteam/teammates
 [Info   :ZoneDebugComponent] ZoneDebugComponent enabled
 [Info   :LootNet-custom] [LootNet] PIT Fireteam detected - fireteam stats enabled.
-[Info   :RequestHandler] [REQUEST]: /botplacementsystem/zombie-config
 [Info   :RequestHandler] [REQUEST]: /wttcommonlib/zones/get
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /wttcommonlib/zones/get
 [Info   :Visceral Combat] [Perf3822] raid=1 reset configuredMaxGroundDecals=2048 mode=DiagnosticOnly
 [Info   :Visceral Combat] Visceral Combat: effect container attached at raid start.
 [Info   :DragonDen.Hitmarker] Audio raid transition queued: preloadComplete=True, Hit=5, Armor=5, Helmet=4, Headshot=5, Kill=1, oldGeneration=5, listenerPause=False, listenerVolume=1.00
 [Info   :tarkin.ladders.bep] Successfully loaded ladders scene Custom_Ladders
-[Info   :RequestHandler] [REQUEST SUCCESSFUL] /botplacementsystem/zombie-config
-[Info   :acidphantasm-botplacementsystem] [Zombie Survival] Runtime config loaded. cap=50, pistol=10%, spawnNear=True/30-80m, patrol=8-20s/60m, meleeMode=normal.
 [Info   :WTT-Armory] [Primary Arm IK v28] Bound Primary1. Weapon=5b0bbe4e5acfc40dc528a72d, Renderer=Main_PlayerSuperior(Clone)/Player/Mesh/Hands_usec_Beltstaff.skin/Hands_USEC_Beltstaff [SkinnedMeshRenderer], Upperarm=Main_PlayerSuperior(Clone)/Player/Root_Joint/Base HumanPelvis/Base HumanSpine1/Base HumanSpine2/Base HumanSpine3/Base HumanRibcage/Base HumanLCollarbone/Base HumanLUpperarm, Forearm1=Main_PlayerSuperior(Clone)/Player/Root_Joint/Base HumanPelvis/Base HumanSpine1/Base HumanSpine2/Base HumanSpine3/Base HumanRibcage/Base HumanLCollarbone/Base HumanLUpperarm/Base HumanLForearm1, Forearm2=Main_PlayerSuperior(Clone)/Player/Root_Joint/Base HumanPelvis/Base HumanSpine1/Base HumanSpine2/Base HumanSpine3/Base HumanRibcage/Base HumanLCollarbone/Base HumanLUpperarm/Base HumanLForearm1/Base HumanLForearm2, Forearm3=Main_PlayerSuperior(Clone)/Player/Root_Joint/Base HumanPelvis/Base HumanSpine1/Base HumanSpine2/Base HumanSpine3/Base HumanRibcage/Base HumanLCollarbone/Base HumanLUpperarm/Base HumanLForearm1/Base HumanLForearm2/Base HumanLForearm3, Palm=Main_PlayerSuperior(Clone)/Player/Root_Joint/Base HumanPelvis/Base HumanSpine1/Base HumanSpine2/Base HumanSpine3/Base HumanRibcage/Base HumanLCollarbone/Base HumanLUpperarm/Base HumanLForearm1/Base HumanLForearm2/Base HumanLForearm3/Base HumanLPalm
 [Info   :RequestHandler] [REQUEST]: /singleplayer/settings/bot/getBotBehaviours/
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /singleplayer/settings/bot/getBotBehaviours/
@@ -9131,14 +9111,11 @@
 [Info   :DragonDen.Hitmarker] Audio source rebuild: reason=watchdog-repair, generation=9, mode=UnityFallback, rootId=-2202238, rootScene='MenuUIScene', active=True, mixer0='<default>', listenerPause=False, listenerVolume=1.00.
 [Info   :DragonDen.Hitmarker] Audio source warmup complete: reason=watchdog-repair, generation=9, rootScene='MenuUIScene'.
 [Info   :RequestHandler] [REQUEST]: /botplacementsystem/load
-[Info   :RequestHandler] [REQUEST]: /botplacementsystem/zombie-config
 [Info   :RequestHandler] [REQUEST]: /stattrack/load
 [Info   :RequestHandler] [REQUEST]: /weaponcustomizer/load
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /botplacementsystem/load
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /stattrack/load
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /weaponcustomizer/load
-[Info   :RequestHandler] [REQUEST SUCCESSFUL] /botplacementsystem/zombie-config
-[Info   :acidphantasm-botplacementsystem] [Zombie Survival] Runtime config loaded. cap=50, pistol=10%, spawnNear=True/30-80m, patrol=8-20s/60m, meleeMode=normal.
 [Info   :RequestHandler] [REQUEST]: /singleplayer/pitfireteam/teammates
 [Info   :RequestHandler] [REQUEST SUCCESSFUL] /singleplayer/pitfireteam/teammates
 [Info   :RequestHandler] [REQUEST]: /hip/load

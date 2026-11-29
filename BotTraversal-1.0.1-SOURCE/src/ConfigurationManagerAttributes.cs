@@ -6,5 +6,7 @@
     {
         public string DispName;
         public int? Order;
+        // RC205: shown only with ConfigurationManager's "Advanced settings" ticked (test tools and developer options)
+        public bool? IsAdvanced;
     }
 }

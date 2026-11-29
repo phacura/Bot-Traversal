@@ -244,7 +244,9 @@ def analyze(parts, source):
         w('- PIT %s, followDistance %s' % (pit.get('version'), pit.get('followDistance')))
         w('- Fika installed %s, isServer %s' % (header.get('fika', {}).get('installed'), header.get('fika', {}).get('isServer')))
         abps = header.get('abps', {})
-        w('- ABPS %s, zombie survival %s' % (abps.get('version'), abps.get('zombieSurvival')))
+        w('- ABPS %s' % abps.get('version'))
+        sup = header.get('spawnSuppression') or {}   # RC205: F12 Test Tools 01b
+        w('- Suppress All Bot Spawns: setting %s, server %s, generation calls hooked %s' % (sup.get('setting'), sup.get('server'), sup.get('hooked')))
     else:
         w('- Legacy log (no `session.header`; RC158 or older). KPI below is reconstructed from snapshots.')
     adapters = next((e['payload'] for e in events if e.get('eventType') == 'adapter.status'), None)
@@ -3317,7 +3319,7 @@ def rc200_section(events, w, out):
 
 
 def rc199_section(events, w, out):
-    """RC199 (Interchange raid 20261126-220839, PIT, PassThrough on, zombie mode off): temporary DropDown #1000001 failed 4
+    """RC199 (Interchange raid 20261126-220839, PIT, PassThrough on): temporary DropDown #1000001 failed 4
     of 4 - (1) three bodies landed on the far side (along 4.56 - 4.64 of 5.19) and stopped 0.55 m short of the settle point;
     the landing never read as steady while they pressed on, so each ran 5 s to executeTimeout and the arbiter settled it
     (partialSettled). A landing that stopped on the far side now completes there (summary rc199 dropStalledLandings);
@@ -4673,7 +4675,7 @@ MATRIX_TARGETS = [
 
 def matrix_section(events, w, out, t0, t1):
     """RC175: the handoff document's 1.2 targets for this raid, and the matrix dimensions it covers (map, followers,
-    PassThrough, zombie mode, Fika host, the test bots' sources). QA/Build-AcceptanceMatrix.py joins the reports."""
+    PassThrough, Fika host, the test bots' sources; RC205: whether bot spawns were suppressed). QA/Build-AcceptanceMatrix.py joins the reports."""
     header = out.get('header') or {}
     minutes = max(0.0, (t1 - t0) / 60.0)
     opts = header.get('options') or {}
@@ -4736,10 +4738,10 @@ def matrix_section(events, w, out, t0, t1):
             roles[str((e.get('payload') or {}).get('role'))] += 1
     modes = collections.Counter(str((e.get('payload') or {}).get('mode')) for e in events if e.get('eventType') == 'test.target')
     fika = header.get('fika') or {}
-    abps = header.get('abps') or {}
+    sup = header.get('spawnSuppression') or {}
     cell = {
         'map': header.get('map'), 'version': (header.get('botTraversal') or {}).get('marker'), 'minutes': round(minutes, 1),
-        'followers': followers, 'passThrough': opts.get('passThrough'), 'zombie': abps.get('zombieSurvival'),
+        'followers': followers, 'passThrough': opts.get('passThrough'), 'noSpawns': bool(sup.get('server')),
         'fikaHost': bool(fika.get('installed')) and bool(fika.get('isServer')), 'roles': dict(roles), 'targetModes': dict(modes),
         'playerTeleports': (out.get('rc173h') or {}).get('teleports', 0), 'fights': sum(((out.get('rc172b2') or {}).get('fights') or {}).values()),
         'naturalFailures': dict(natural), 'naturalFailureSteps': dict(natural_steps), 'crossings': total, 'automaticTeleports': teleports,
@@ -4747,11 +4749,12 @@ def matrix_section(events, w, out, t0, t1):
     }
     # RC203 migration: the gate counts failure episodes and leaves out intended stops (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc201'})
     # RC204 migration: reports carry the RC204 section; older ones are analyzed again (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc203'})
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc204'}
+    # RC205 migration: the cell drops the old spawn-mode column and records the suppression; older reports are analyzed again (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc204'})
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc205'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
-    w('- %s, %s, %.1f min, %d followers, PassThrough %s, zombie mode %s, Fika host %s; test bots %s; targets %s'
-      % (cell['map'], cell['version'], minutes, followers, cell['passThrough'], cell['zombie'], cell['fikaHost'],
+    w('- %s, %s, %.1f min, %d followers, PassThrough %s, spawns suppressed %s, Fika host %s; test bots %s; targets %s'
+      % (cell['map'], cell['version'], minutes, followers, cell['passThrough'], cell['noSpawns'], cell['fikaHost'],
          dict(roles) or '-', dict(modes) or '-'))
     w('| target | value | goal | |')
     w('|---|---:|---|---|')

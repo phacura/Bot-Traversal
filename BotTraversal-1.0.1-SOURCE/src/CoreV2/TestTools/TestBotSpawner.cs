@@ -51,7 +51,8 @@ namespace BotTraversal.CoreV2.TestTools
 
     /// <summary>
     /// RC167: spawns a test bot at an explicit point. The profile comes from the BotTraversal server route (which
-    /// bypasses BotController.Generate, so ABPS Zombie Survival cannot filter the role out); the bot is created with
+    /// bypasses BotController.Generate, so a mod that filters bot generation - or BT's own F12 spawn suppression -
+    /// cannot remove the role); the bot is created with
     /// BotCreationData.CreateWithoutProfile + AddProfile and BotSpawner.SpawnBotsInZoneOnPositions. The request is
     /// a Task that is polled from the main thread, so Unity APIs are only touched on the main thread.
     /// </summary>
@@ -361,7 +362,7 @@ namespace BotTraversal.CoreV2.TestTools
             WaitingForCallback.Add(waiting);
             // RC167c: BotSpawner.SpawnBotsInZoneOnPositions -> IBotCreator.ActivateBot(BotCreationData) ignores a profile added
             // to the creation data: it takes one from the client's shared profile pool or asks the backend for a new one (which
-            // ABPS Zombie Survival filters). The profile overload creates exactly the bot of the given profile, so the
+            // a generation filter may drop). The profile overload creates exactly the bot of the given profile, so the
             // bundles are preloaded above and the spawner's own bookkeeping (ActivateBotCallback) is called by hand.
             Action<BotOwner> userCallback = bot =>
             {
@@ -376,7 +377,7 @@ namespace BotTraversal.CoreV2.TestTools
                     try { bot.StandBy.CanDoStandBy = false; bot.StandBy.Activate(); standByOff = true; } catch { }
                     V2Log.Event("test.spawn", bot, new
                     {
-                        ok = true, role, source, abpsExemptionApi = TestBotRoster.AbpsApiPresent,
+                        ok = true, role, source,
                         abpsDespawnGuard = TestBotHostility.AbpsDespawnGuardInstalled, orbitExclusion = TestBotHostility.OrbitExclusionInstalled,   // RC170b
                         cullingExemption = global::BotTraversal.CoreV2.Host.CullingExemption.Summary(),                                             // RC170b
                         orbitSleep = global::BotTraversal.CoreV2.Host.OrbitSleepGuard.Summary(),                                                    // RC170c

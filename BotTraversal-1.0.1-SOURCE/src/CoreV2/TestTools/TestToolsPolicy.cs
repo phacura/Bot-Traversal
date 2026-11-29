@@ -32,7 +32,7 @@ namespace BotTraversal.CoreV2.TestTools
         /// <summary>
         /// Is the relation between two parties forced to "not enemies"? Applies when at least one side is a
         /// test bot: test bots are friendly-neutral to the player, PIT followers, other test bots and ordinary
-        /// bots in both directions. Infected (ABPS Zombie Survival) are excluded unless
+        /// bots in both directions. Infected (the game's seasonal-event roles) are excluded unless
         /// <paramref name="infectedFriendly"/> is on.
         /// </summary>
         internal static bool ForceFriendly(bool aIsTest, bool bIsTest, bool aIsInfected, bool bIsInfected, bool infectedFriendly)
@@ -43,7 +43,7 @@ namespace BotTraversal.CoreV2.TestTools
             return !otherInfected || infectedFriendly;
         }
 
-        /// <summary>Roles whose name starts with "infected" are ABPS / seasonal zombies.</summary>
+        /// <summary>Roles whose name starts with "infected" are the game's seasonal-event infected.</summary>
         internal static bool IsInfectedRole(string roleName)
             => !string.IsNullOrEmpty(roleName) && roleName.StartsWith("infected", StringComparison.OrdinalIgnoreCase);
 

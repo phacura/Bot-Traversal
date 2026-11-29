@@ -1,6 +1,24 @@
-# Bot Traversal 1.0.1 / RC204：從 lane 掉到下層時不再退後重來、備用連結只用同一層的（含 RC203：在站著的你身旁停下不算煞車、往上爬的 Walk 不再被當成卡住（含 RC202：跨越後你還在走時隊友不再原地停一下（含 RC201：反方向走過很短的已知 link 不再被當成那條 link、不動只算跟隨距離外（含 RC200：走不到的下一步，沿著你走過的路走過去（含 RC199：跳下後停在終點前就算落地完成、「已經在 Drop 裡」要在自己的路線上（含 RC198：前進要等前面每一隻都過去、測試 Bot 在 link 上時目標先等（含 RC197：排第一的隊友先走到起點後面等，驗收矩陣用文件裡的指標（含 RC196：卡在中途的隊友先從起點再走一次，最後才傳送，而且傳到對面（含 RC195：跳下的助跑沿你的路線走，在你蹲下的地方才蹲（含 RC194：蹲著跳下那段失敗的隊友會再試（含 RC193：蹲著過去再跳下的地方隊友也蹲；小坑爬得出來（含 RC192：小門第一次也跟過去——跑過門檻時在空中的時間不算進 0.7 秒；舊核心的程式碼刪除（含 RC191：舊核心不再執行——Core v2 還在用的記錄、黑盒子、人群規則與追趕掛勾搬過來，F12「11」「13」拿掉（含 RC190：崎嶇 WalkThrough 不再回頭轉圈——短的示範兩端都要是 link 的兩端（含 RC189：小門那一步記成已發佈 WalkThrough 的跨越；舊學習器有、Core v2 沒有的逐筆說明原因（含 RC188：玩家示範成功的都學——用在空中的時間判斷，不用大小的窗；水管不再往後跳下（含 RC187：橋旁「踩到平台再跳下」的隊友跟隨修正——踩下一小步到已知的 DropDown 也算示範，跳下的上限 3.5 m（含 RC186：小門與雙木板的隊友跟隨修正——你走過已知的 WalkThrough 也算示範，走開過就不再當成同一串（含 RC185：你的示範改由 Core v2 自己記錄，舊核心的學習器不再需要（含 RC184：學習器停用的跳下也能當下接成 link；Core v2 自己的讓路判斷與 PIT 相容層（不看 PIT 版本）（含 RC183：示範的「爬上去再跳下」當下合成一條 link 發佈、RC182：示範的當下就以試用 link 發佈給一般 Bot；Core v2 自己記下你的示範；每局多出的 30 秒 JSONL 修正（含 RC181：開局等遊戲開始、NavMesh 穩定才驗證 link（修 RC180 的 0 條 link）；補血後不再放棄 link 繞遠路；試用 link——證明不夠的新 link 先給 Bot 試走（含 RC180：PIT Fireteam 改成非必要——沒裝 PIT 時這一局照樣開始，學習、發佈與一般 Bot 的 link 照常；隊友繞遠路去追一步 Climb、治療卡住後所有 Traversal 都不執行兩個問題修正（含 RC179：治療中的隊友不再沿 BT 已放掉的路線走過 link；舊核心退役第三步——移動寫入權限與防拉回 patch 改由 Core v2 擁有（含 RC178：舊核心退役第二步——傳送位置、PIT 環境、Fika 同步與每幀分派改由 Core v2 擁有、RC177：舊核心退役第一步——Core v2 改用自己的輸出、隊友名單與純規則；撤回只為 FumsCustoms 做的 link agent type、RC176a：同方向重複的示範不再當成來回、玩家走在 NavMesh 上但隊友繞遠路時記下斷在哪裡、RC176：PIT 隊友預設改用 Core v2（舊核心保留可切回）、舊核心退役計畫、驗收矩陣的切換條件（含 RC175f 自動發現改成只要同動作有夠強的模板就收下、Climb 比對時不看頂端深度、太高改照遊戲自己的攀爬高度、RC175e Vault 還是 Climb 改照遊戲自己的限制判斷、已經學過的 link 也標出來、落地點多找幾個位置、RC175d 自動發現在障礙物邊緣與接縫也量得到、被拒一次不再封住整個障礙物、斜著探到時改成正對著量、RC175c 自動發現順著找到的障礙物往另一面與兩旁補探、兩面都標而且標得快，開了 ORBIT Takeover 的測試 Bot 也照 BT 指令走，link 成本改看 Bot 自己過的時間、隊友會從廂型車另一邊穿過車內、RC175b 自動發現兩個方向都標、一排障礙物每一個都標，沒有槍的測試 Bot 會換一個設定檔，測試 Scav 不再被 ORBIT 帶走，Boss 測試 Bot 跟隨時不再卡在 link 前，Climb + Climb + DropDown 每一段各自把關、RC175a 自動發現不再標在不能翻的東西上、所有種類的測試 Bot 都生得出來、隊友會走 Climb + Climb + DropDown、RC175 自動發現（實驗）、驗收矩陣彙整、Boss 測試 Bot 生不出來時記下卡在哪裡、RC174c 開局預熱會轉向找到障礙物，第一次自救那一個 tick 分段計時，測試 Bot 不再在同一幀讀設定檔又生出來、RC174b 薄鐵板這類很薄的障礙物量得出真正的高度，同一個自救方法在同一條 link 失敗兩次就不再用、RC174a 自救改從失敗那條 link 的入口量障礙物，沒有障礙物就不自救，F12 測試工具可以讓強制失敗直接自救、RC174 通過失敗時隊友先量前面的障礙物、照學過的樣板自己想辦法過去，NavMesh 改變時舊的 link 自動重新驗證、RC173z1 存檔卡頓移到背景執行緒、第一次翻越結束的卡頓在開局前先編譯好、RC173z 兩隻隊友在同一個入口互相讓來讓去、誰都不過的情況不會再發生，第一次翻越的卡頓移到開局、RC173y 排隊的隊友不再先退一步才往前，排最後的隊友跟著大家走同一條路，第一次翻越與開局的卡頓拆成更細的段落記錄、RC173x 衝刺煞車時走過轉角不再被當成卡住，開局四隻疊在一起時能各自讓開，開局與第一次翻越的卡頓會記錄是哪一段、RC173w 開局不再卡 1.4 秒，隊友自己的 AI 在動時不再被當成過不去而傳送，讓路後不再被 PIT 拉回玩家身上繞圈、RC173v 看門狗不再把剛打完仗、還在自己 AI 裡的隊友傳送走，遠處一般 Bot 靠近 link 時照樣每 0.1 秒掃路線、RC173u 把剩下的項目做完——一般 Bot 的分級更新與每幀預算、公開 API v3（`IsPostureHeld`、暫停中仍寫移動的模組會被停用）、QuestingBots／LootingBots 呼叫的離線驗證（含 RC173t Walk 路線不再往回折，WalkThrough 交棒給 Jump／Vault 時不再先放手、RC173s Jump 只往前跑、不再回頭助跑，跳不了就立刻改走旁邊的 Vault，DropDown／Jump 從原地開始，同一個通道只排一條隊、RC173r 已經過了起點的隊友不再讓給後面的人、出口有隊友在等時在入口等、別的模組不能在煞車時把隊友切回衝刺、RC173q 擋住隊伍第一個的隊友先走、隊伍有在動時看門狗不傳送、RC173p 通道交給 Jump 時用衝刺跑完、交給 Vault／Climb 時先減速、RC173o 退回隊伍的隊友交出通過權、前面在等時後面不算卡住、跳下去的隊友不再被傳送回上面、RC173n 排隊的隊友讓出 Jump 的助跑空間、通道出口是助跑區時在入口等、跳不過去改用 Vault／Climb、RC173m 已經走進通道的隊友不再被帶回起點、重試排到隊伍就算結束、等別人通過的時間不算排隊超時、RC173l Dropdown 落地後不再衝下一層、落在更低處就地完成、玩家撤離後隊友停下、移動模組登記 API、RC173k 已經站在下一步起點時不再回頭補走、Climb 動畫不再算成轉圈、公開 TraversalApi v1、RC173j Climb 後立刻接 Dropdown、不再回頭轉一圈（含崎嶇 WalkThrough）、DropDown 不再繞圈逾時、RC173i 爬上箱子立刻跳下、排隊不再同時衝、不擋住正要過的隊友、少繞遠路、記錄隊友跑步的實際狀態、RC173h F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢、RC173g 箱子鏈不再跳過還沒爬的那一步、斜坡跑上來直接跳過去或翻過去、RC173f 翻越與跳躍不再回頭轉一圈、隊友第一次就跟著跳下橋邊、RC173e1 修正 RC173e 無法啟動、RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb）））））））））））））））））））））））））
+# Bot Traversal 1.0.1 / RC205：F12 改寫給一般玩家、測試工具改為進階設定、抑制所有 Bot 生成（含 RC204：從 lane 掉到下層時不再退後重來、備用連結只用同一層的（含 RC203：在站著的你身旁停下不算煞車、往上爬的 Walk 不再被當成卡住（含 RC202：跨越後你還在走時隊友不再原地停一下（含 RC201：反方向走過很短的已知 link 不再被當成那條 link、不動只算跟隨距離外（含 RC200：走不到的下一步，沿著你走過的路走過去（含 RC199：跳下後停在終點前就算落地完成、「已經在 Drop 裡」要在自己的路線上（含 RC198：前進要等前面每一隻都過去、測試 Bot 在 link 上時目標先等（含 RC197：排第一的隊友先走到起點後面等，驗收矩陣用文件裡的指標（含 RC196：卡在中途的隊友先從起點再走一次，最後才傳送，而且傳到對面（含 RC195：跳下的助跑沿你的路線走，在你蹲下的地方才蹲（含 RC194：蹲著跳下那段失敗的隊友會再試（含 RC193：蹲著過去再跳下的地方隊友也蹲；小坑爬得出來（含 RC192：小門第一次也跟過去——跑過門檻時在空中的時間不算進 0.7 秒；舊核心的程式碼刪除（含 RC191：舊核心不再執行——Core v2 還在用的記錄、黑盒子、人群規則與追趕掛勾搬過來，F12「11」「13」拿掉（含 RC190：崎嶇 WalkThrough 不再回頭轉圈——短的示範兩端都要是 link 的兩端（含 RC189：小門那一步記成已發佈 WalkThrough 的跨越；舊學習器有、Core v2 沒有的逐筆說明原因（含 RC188：玩家示範成功的都學——用在空中的時間判斷，不用大小的窗；水管不再往後跳下（含 RC187：橋旁「踩到平台再跳下」的隊友跟隨修正——踩下一小步到已知的 DropDown 也算示範，跳下的上限 3.5 m（含 RC186：小門與雙木板的隊友跟隨修正——你走過已知的 WalkThrough 也算示範，走開過就不再當成同一串（含 RC185：你的示範改由 Core v2 自己記錄，舊核心的學習器不再需要（含 RC184：學習器停用的跳下也能當下接成 link；Core v2 自己的讓路判斷與 PIT 相容層（不看 PIT 版本）（含 RC183：示範的「爬上去再跳下」當下合成一條 link 發佈、RC182：示範的當下就以試用 link 發佈給一般 Bot；Core v2 自己記下你的示範；每局多出的 30 秒 JSONL 修正（含 RC181：開局等遊戲開始、NavMesh 穩定才驗證 link（修 RC180 的 0 條 link）；補血後不再放棄 link 繞遠路；試用 link——證明不夠的新 link 先給 Bot 試走（含 RC180：PIT Fireteam 改成非必要——沒裝 PIT 時這一局照樣開始，學習、發佈與一般 Bot 的 link 照常；隊友繞遠路去追一步 Climb、治療卡住後所有 Traversal 都不執行兩個問題修正（含 RC179：治療中的隊友不再沿 BT 已放掉的路線走過 link；舊核心退役第三步——移動寫入權限與防拉回 patch 改由 Core v2 擁有（含 RC178：舊核心退役第二步——傳送位置、PIT 環境、Fika 同步與每幀分派改由 Core v2 擁有、RC177：舊核心退役第一步——Core v2 改用自己的輸出、隊友名單與純規則；撤回只為 FumsCustoms 做的 link agent type、RC176a：同方向重複的示範不再當成來回、玩家走在 NavMesh 上但隊友繞遠路時記下斷在哪裡、RC176：PIT 隊友預設改用 Core v2（舊核心保留可切回）、舊核心退役計畫、驗收矩陣的切換條件（含 RC175f 自動發現改成只要同動作有夠強的模板就收下、Climb 比對時不看頂端深度、太高改照遊戲自己的攀爬高度、RC175e Vault 還是 Climb 改照遊戲自己的限制判斷、已經學過的 link 也標出來、落地點多找幾個位置、RC175d 自動發現在障礙物邊緣與接縫也量得到、被拒一次不再封住整個障礙物、斜著探到時改成正對著量、RC175c 自動發現順著找到的障礙物往另一面與兩旁補探、兩面都標而且標得快，開了 ORBIT Takeover 的測試 Bot 也照 BT 指令走，link 成本改看 Bot 自己過的時間、隊友會從廂型車另一邊穿過車內、RC175b 自動發現兩個方向都標、一排障礙物每一個都標，沒有槍的測試 Bot 會換一個設定檔，測試 Scav 不再被 ORBIT 帶走，Boss 測試 Bot 跟隨時不再卡在 link 前，Climb + Climb + DropDown 每一段各自把關、RC175a 自動發現不再標在不能翻的東西上、所有種類的測試 Bot 都生得出來、隊友會走 Climb + Climb + DropDown、RC175 自動發現（實驗）、驗收矩陣彙整、Boss 測試 Bot 生不出來時記下卡在哪裡、RC174c 開局預熱會轉向找到障礙物，第一次自救那一個 tick 分段計時，測試 Bot 不再在同一幀讀設定檔又生出來、RC174b 薄鐵板這類很薄的障礙物量得出真正的高度，同一個自救方法在同一條 link 失敗兩次就不再用、RC174a 自救改從失敗那條 link 的入口量障礙物，沒有障礙物就不自救，F12 測試工具可以讓強制失敗直接自救、RC174 通過失敗時隊友先量前面的障礙物、照學過的樣板自己想辦法過去，NavMesh 改變時舊的 link 自動重新驗證、RC173z1 存檔卡頓移到背景執行緒、第一次翻越結束的卡頓在開局前先編譯好、RC173z 兩隻隊友在同一個入口互相讓來讓去、誰都不過的情況不會再發生，第一次翻越的卡頓移到開局、RC173y 排隊的隊友不再先退一步才往前，排最後的隊友跟著大家走同一條路，第一次翻越與開局的卡頓拆成更細的段落記錄、RC173x 衝刺煞車時走過轉角不再被當成卡住，開局四隻疊在一起時能各自讓開，開局與第一次翻越的卡頓會記錄是哪一段、RC173w 開局不再卡 1.4 秒，隊友自己的 AI 在動時不再被當成過不去而傳送，讓路後不再被 PIT 拉回玩家身上繞圈、RC173v 看門狗不再把剛打完仗、還在自己 AI 裡的隊友傳送走，遠處一般 Bot 靠近 link 時照樣每 0.1 秒掃路線、RC173u 把剩下的項目做完——一般 Bot 的分級更新與每幀預算、公開 API v3（`IsPostureHeld`、暫停中仍寫移動的模組會被停用）、QuestingBots／LootingBots 呼叫的離線驗證（含 RC173t Walk 路線不再往回折，WalkThrough 交棒給 Jump／Vault 時不再先放手、RC173s Jump 只往前跑、不再回頭助跑，跳不了就立刻改走旁邊的 Vault，DropDown／Jump 從原地開始，同一個通道只排一條隊、RC173r 已經過了起點的隊友不再讓給後面的人、出口有隊友在等時在入口等、別的模組不能在煞車時把隊友切回衝刺、RC173q 擋住隊伍第一個的隊友先走、隊伍有在動時看門狗不傳送、RC173p 通道交給 Jump 時用衝刺跑完、交給 Vault／Climb 時先減速、RC173o 退回隊伍的隊友交出通過權、前面在等時後面不算卡住、跳下去的隊友不再被傳送回上面、RC173n 排隊的隊友讓出 Jump 的助跑空間、通道出口是助跑區時在入口等、跳不過去改用 Vault／Climb、RC173m 已經走進通道的隊友不再被帶回起點、重試排到隊伍就算結束、等別人通過的時間不算排隊超時、RC173l Dropdown 落地後不再衝下一層、落在更低處就地完成、玩家撤離後隊友停下、移動模組登記 API、RC173k 已經站在下一步起點時不再回頭補走、Climb 動畫不再算成轉圈、公開 TraversalApi v1、RC173j Climb 後立刻接 Dropdown、不再回頭轉一圈（含崎嶇 WalkThrough）、DropDown 不再繞圈逾時、RC173i 爬上箱子立刻跳下、排隊不再同時衝、不擋住正要過的隊友、少繞遠路、記錄隊友跑步的實際狀態、RC173h F4 傳送不再被拉回、隊友走同一條路、跳躍提前助跑不回頭、隊友不再被 Bot 剔除拖慢、RC173g 箱子鏈不再跳過還沒爬的那一步、斜坡跑上來直接跳過去或翻過去、RC173f 翻越與跳躍不再回頭轉一圈、隊友第一次就跟著跳下橋邊、RC173e1 修正 RC173e 無法啟動、RC173e 一般 Bot 整張地圖都能用 link、隊友跳下橋邊不再被傳送回去、RC173d 隊友會走雙木板、跟隨時不再被巡邏狀態急停、RC173c 一般 Bot 翻越時不再被 ORBIT 轉頭、記錄一般 Bot 為何不合格、RC173b ORBIT 帶的一般 Bot 也看得到捷徑、一般 Bot 也會蹲姿通過、RC173 一般 Bot 也會用捷徑、SAIN／ORBIT 轉接器、RC172c6 離入口近的先走、RC172c5 同一個位置的 link 共用一條隊伍、不在別人的起跑線上等候、RC172c4 走向起跑點不再衝過頭、等候時面向 link、RC172c3 第二個箱子不再回頭、車頂不再急停、Vault 隊友緊跟著翻、RC172c2 爬箱子與車頂不再原地轉圈、沒有 key 的示範也會保留、RC172c Core v2 自己的學習存檔、RC172b3 沒有冷卻、出問題放回最近的 NavMesh 繼續跟、走箱型車與爬箱子不再回頭或急停、RC172b2 leak 不再關掉整局 link、過完不再被拉回、戰鬥中也照樣跟過去、RC172b PIT 隊友切換到 Core v2（實驗開關，混合模式）、RC172a3 白做的示範不跟、箱型車反向不再繞車頂、RC172a2 箱子鏈原地起爬、跟隨目標不再落到地面或車頂、RC172a Core v2 沿玩家足跡跟隨（F12 測試 Bot「跟隨玩家」）、RC171i 舊版隊友的蹲姿由姿勢守衛保住、Climb 承諾接上本局示範、RC171h Core v2 測試 Bot 的蹲姿步態、RC171g 只有站著真的過不去才算蹲姿通道、RC171f 蹲姿檢查沿實際路線、RC171e 樓梯 DropDown 本局擱置、RC171d 學習資料把關與自動清理、RC171c 隊友讓路與斜坡助跑、RC171b PIT 契約與樓梯讓路、RC171 Jump 執行器、RC170j 開門直接補手部動作、RC170i 開門前關衝刺、RC170h 逐條測試放置後不再滑走、RC170g link 編號每局固定、RC170f 逐條測試隱藏同一道牆的鄰居與碎石堆落地、RC170e 學習資料自動清理與門保持開著、RC170d 逐條測試重算路、RC170c 主動轉身、RC170b ABC 豁免、RC170 Vault／Climb））））））））））））））））））））））））））
 
 適用 SPT AKI 4.1.6、PIT Fireteam 1.1.2 與 1.1.3（RC180 起 PIT 不是必要的，RC181 起證明不夠的 link 以試用 link 發佈，RC182 起示範的當下就發佈，RC183 起「爬上去再跳下」也當下合成一條，RC184 起 PIT 改由 Core v2 用 plugin id 與成員名稱找、不看版本，RC185 起你的示範由 Core v2 自己記錄，RC186 起走過已知的 WalkThrough 也算示範，RC187 起踩下一小步到已知的 DropDown 也算，RC188 起示範只看成功與需要、不看大小，RC189 起短的示範是已發佈的 WalkThrough 就記成它的跨越（RC190 起兩端都要在 link 兩端 0.85 m 內），RC191 起舊核心不再執行、移動中追趕的 Follow 掛勾由 Core v2 用型別全名與成員找；以及之後 BT 需要的成員沒變的版本；見 `docs/PIT-Compatibility_zh-TW.md`）、ORBIT 3.1.1 以後（RC173i 確認 3.2.0、RC173j～RC176 確認 3.2.1 的成員都還在）。包含 RC159～RC186 的全部內容（RC168 Agent 與 Walk 執行器、RC167 測試工具、RC166 以前的碰撞讓位與私有 NavMesh Link 說明保留在本檔後半）。
+
+## RC205：F12 改寫給一般玩家、測試工具改為進階設定、新增「抑制所有 Bot 生成」
+
+**這版做了什麼**
+- 你問的試用 link（bigmap 斜坡那條 DropDown）：失敗當下就撤下，下一局因為累計失敗 2 次（`trialFailedTwice`）不再發佈，Bot 不會再選它。
+- F12：所有說明改寫成一般玩家看得懂的句子；「Bot Traversal Test Tools」整段和開發用的選項（04、05、08、12）只有勾選 ConfigurationManager 的「Advanced settings」才看得到。設定值不會重置。
+- 新增 F12 Test Tools「01b 抑制所有Bot生成」：開啟後 raid 不生成任何 Bot（Scav、PMC、Boss、波次、其他生成模組），F12 測試 Bot 和 PIT 隊友照常。要在選單裡開，進 raid 前生效；已經生成的 Bot 不會消失。
+- 釋出清理：移除對其他模組非公開版本的所有參照（程式、註解、log 欄位、QA 證據、文件、資料夾）。
+
+**安裝**
+1. 客戶端：`BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll`。
+2. **server 元件這版也要更新**：把 `BotTraversalServer/dist/BotTraversalServer` 整個資料夾複製到 `SPT_Runtime/user/mods/`，重新啟動 SPT server。啟動時 server log 會有 `Spawn suppression ready: /bottraversal/spawns/suppress (1 generation call(s) hooked)`。
+
+**實機要確認的事**
+1. 分析報告開頭是 1.0.1+RC205.SPT416；header 有一行 `Suppress All Bot Spawns: setting ..., server ..., generation calls hooked 1`。
+2. F12：沒勾 Advanced settings 時看不到 Test Tools 與 04 / 05 / 08 / 12；勾了才出現。
+3. 01b 開啟、在選單等幾秒再進 raid：地圖上沒有一般 Bot；測試 Bot（小鍵盤 7）與 PIT 隊友照常出現。關閉後下一局恢復。
+4. 注意：先前的 git commit 仍有被移除的內容；公開原始碼時請用不含 `.git` 的匯出或新的 repository。
 
 ## RC204：從 lane 掉到下層時不再退後重來，備用連結只用同一層的，搆不到的步驟改從前一步走過去
 
@@ -107,7 +125,7 @@
 1. 分析報告開頭是 1.0.1+RC199.SPT416。
 2. RC199 一節：「Drop executeTimeouts after a landing on the far side」是 0。
 3. 驗收矩陣的嘗試失敗率在 2 % 以下。
-4. 驗收：Sandbox 是藏身處，不用它。請跑 Interchange 與另一張一般地圖（例如 Customs），各 5 分鐘以上，其中一局殭屍模式關、地圖上有一般 Bot。
+4. 驗收：Sandbox 是藏身處，不用它。請跑 Interchange 與另一張一般地圖（例如 Customs），各 5 分鐘以上，其中一局地圖上有一般 Bot。
 
 ## RC198：前進要等前面每一隻都過去、短的 link 到出口就算、測試 Bot 在 link 上時目標先等
 
@@ -131,7 +149,7 @@
 2. RC198 一節：「Move-ups sent back out of the lead-in」是 0；RC197 一節的「Moved up」在短的走道也有次數。
 3. 同樣的地方（貨箱上的蹲姿走道）隊友排隊比這局順，不會站到別人的路上又走回去。
 4. 測試 Bot 正在過 link 時按 F12 下目標：它先過完再走，「Failures within 2 s of a teleport」是 0。
-5. 驗收矩陣：建議跑一局 3 分鐘以上的 PIT 局（Interchange 或 Sandbox），再跑一局殭屍模式關、地圖上有一般 Bot 的局。
+5. 驗收矩陣：建議跑一局 3 分鐘以上的 PIT 局（Interchange 或 Sandbox），再跑一局地圖上有一般 Bot 的局。
 
 ## RC197：排第一的隊友先走到起點後面等，驗收矩陣用文件裡的指標
 
@@ -1309,7 +1327,7 @@ python -I QA/Build-AcceptanceMatrix.py "D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\p
 
 **2. 驗收矩陣（`QA/Build-AcceptanceMatrix.py`，分析器的「RC175 Acceptance matrix cell」）**
 - 分析器每局多寫一段「Acceptance matrix cell」：
-  - 這局在矩陣的哪一格：地圖、隊友數、PassThrough、殭屍模式、Fika host、測試 Bot 的種類與目標模式；
+  - 這局在矩陣的哪一格：地圖、隊友數、PassThrough、Fika host、測試 Bot 的種類與目標模式；
   - 交接文件 1.2 節 9 項指標各自的數值，以及有沒有達標。
 - 指標怎麼算：
   - 失敗只算真的失敗，不算 F12 強制失敗；
@@ -1322,7 +1340,7 @@ python -I QA/Build-AcceptanceMatrix.py "D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\p
 - 用最近三局試跑的結果：
   - RC174 那局（20261121-201741）有兩項沒有達標：沒嘗試就失敗每 10 分鐘 1.35 次，排隊等待 p90 3.43 s；
   - RC174b、RC174c 兩局全部達標；
-  - 還沒有涵蓋的格子：Interchange、Sandbox、1 隻 Bot、PassThrough 開、殭屍模式關、戰鬥中斷，以及 ORBIT／QB／LB 目標模式和 BlackDiv／RUAF／UNTAR 測試 Bot。
+  - 還沒有涵蓋的格子：Interchange、Sandbox、1 隻 Bot、PassThrough 開、戰鬥中斷，以及 ORBIT／QB／LB 目標模式和 BlackDiv／RUAF／UNTAR 測試 Bot。
 
 **3. Boss 測試 Bot 生不出來時記下卡在哪裡**
 - RC174 那局（20261121-201741）有 4 個角色在 25 秒內都沒有回報生成完成：bossTagilla、bossPartisan、bossKnight、blackDivLead。
@@ -1363,7 +1381,6 @@ python -I QA/Build-AcceptanceMatrix.py "D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\p
    - 換地圖：Interchange、Sandbox；
    - 只帶 1 隻 Bot；
    - PassThrough 開；
-   - 殭屍模式關；
    - 測試 Bot 用 ORBIT／QB 模擬／LB 模擬目標模式，或 BlackDiv／RUAF／UNTAR 種類。
 
    全部的 log 放在同一個資料夾，跑：
@@ -1445,7 +1462,7 @@ python -I QA/Build-AcceptanceMatrix.py "D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\p
 6. F12 07 維持 AllNonPit。
 7. 把 `.jsonl`、`LogOutput.log`，以及 `Data/CoreV2` 的 `bigmap.v2outcomes／candidates／learningaudit／linkids／navmesh.json`、`global.templates.v2.json` 一起給我。
 
-**還沒做**：RC175（自動發現（實驗）、殭屍模式情境、完整驗收；Boss 測試 Bot 生不出來的問題）。
+**還沒做**：RC175（自動發現（實驗）、完整驗收；Boss 測試 Bot 生不出來的問題）。
 
 ## RC174b：薄障礙物的高度、失敗兩次的自救不再重複、局結束的最後一筆統計
 
@@ -1517,7 +1534,7 @@ python -I QA/Build-AcceptanceMatrix.py "D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\p
 6. F12 07 維持 AllNonPit。
 7. 把 `.jsonl`、`LogOutput.log`，以及 `Data/CoreV2` 的 `bigmap.v2outcomes／candidates／learningaudit／linkids／navmesh.json`、`global.templates.v2.json` 一起給我。
 
-**還沒做**：RC175（自動發現（實驗）、殭屍模式情境、完整驗收；Boss 測試 Bot 生不出來的問題）。
+**還沒做**：RC175（自動發現（實驗）、完整驗收；Boss 測試 Bot 生不出來的問題）。
 
 ## RC174a：自救從 link 入口量障礙物、沒有障礙物不自救、強制失敗直接自救
 
@@ -1597,7 +1614,7 @@ python -I QA/Build-AcceptanceMatrix.py "D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\p
 7. F12 07 維持 AllNonPit。
 8. 把 `.jsonl`、`LogOutput.log`，以及 `Data/CoreV2` 的 `bigmap.v2outcomes／candidates／learningaudit／linkids／navmesh.json`、`global.templates.v2.json` 一起給我。
 
-**還沒做**：RC175（自動發現（實驗）、殭屍模式情境、完整驗收；Boss 測試 Bot 生不出來的問題）。
+**還沒做**：RC175（自動發現（實驗）、完整驗收；Boss 測試 Bot 生不出來的問題）。
 
 ## RC174：自救與泛化 v2（零樣本自救、樣板庫、edge 信心、NavMesh 改變偵測）
 
@@ -1699,7 +1716,7 @@ python -I QA/Build-AcceptanceMatrix.py "D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\p
 6. F12 07 維持 AllNonPit。
 7. 把 `.jsonl`、`LogOutput.log`，以及 `Data/CoreV2` 的 `bigmap.v2outcomes／candidates／learningaudit／linkids／navmesh.json`、`global.templates.v2.json` 一起給我。
 
-**還沒做**：RC175（自動發現（實驗）、殭屍模式情境、完整驗收）。
+**還沒做**：RC175（自動發現（實驗）、完整驗收）。
 
 ## RC173z1：存檔改在背景寫、第一次翻越結束不再卡、JIT 預熱重新啟用
 
@@ -5675,7 +5692,7 @@ python -I QA/Build-AcceptanceMatrix.py "D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\p
 - 另外發現：ABC、ABPS、ORBIT 都比 Bot Traversal 晚載入（LogOutput 第 747 行 Bot Traversal，805 ABC，807 ABPS，850 ORBIT）。所以 RC167／RC168 的「ABPS 清除保護」和「ORBIT 不接管測試 Bot」在 Awake 時找不到目標，**從來沒有生效**。
 
 **修正**
-- 新增 `CullingExemption`，比照 ABPS 對自家感染者的做法，對 ABC 的三個判斷加 postfix：
+- 新增 `CullingExemption`，對 ABC 的三個判斷加 postfix：
   - `ShouldSuppressAi` → 不抑制（大腦、mover、轉向）；
   - `IsPlayerCulled` → 不算被剔除（定期視線感知）；
   - `IsPlayerEffectivelyVisible` → 算可見（動畫器、呈現、聲音）。
@@ -6273,7 +6290,7 @@ EFT 的 `GoToPoint` 只在「目標不同」或「強制（force）」時才重�
 
 **log 顯示：** 兩次「Requesting test bot」都送出了，但沒有任何「Test bot spawned」，也沒有失敗訊息：產生流程在中途就消失了，而且沒有被偵測到。
 
-**原因：** 遊戲的 `BotSpawner.SpawnBotsInZoneOnPositions` 最後會呼叫 `IBotCreator.ActivateBot(BotCreationData, ...)`，它會**忽略**我放進 `BotCreationData` 的 profile：它從客戶端共用的 profile 池挑一個，池裡沒有就向 backend 另外要（殭屍模式下正好被 ABPS 濾掉）。我的 profile 沒有被使用，也沒有載入它的外觀與裝備資源，Bot 就產生不完整。
+**原因：** 遊戲的 `BotSpawner.SpawnBotsInZoneOnPositions` 最後會呼叫 `IBotCreator.ActivateBot(BotCreationData, ...)`，它會**忽略**我放進 `BotCreationData` 的 profile：它從客戶端共用的 profile 池挑一個，池裡沒有就向 backend 另外要（可能被其他模組的生成過濾擋掉）。我的 profile 沒有被使用，也沒有載入它的外觀與裝備資源，Bot 就產生不完整。
 
 **修正：**
 
@@ -6305,11 +6322,10 @@ EFT 的 `GoToPoint` 只在「目標不同」或「強制（force）」時才重�
 
 **目的：** 讓不是 PIT 隊友的 Bot 可以在可控的情況下測試。之後 RC168 起的每一個 Traversal 動作都要靠它驗收。這一版**沒有改變任何 Bot 的行為**，所有工具預設關閉。
 
-### 安裝（三個東西，後兩個選用）
+### 安裝（兩個東西）
 
 1. **客戶端：** 關閉遊戲，用 `BotTraversal-1.0.1-SOURCE/bin/Release/net472/BotTraversal.dll` 覆蓋 `BepInEx/plugins/BotTraversal/BotTraversal.dll`。
 2. **BT server 元件（產生測試 Bot 需要）：** 把整個 `BotTraversalServer/dist/BotTraversalServer` 資料夾複製到 `SPT_Runtime/user/mods/`，重新啟動 SPT server。啟動時 server 視窗會出現 `[Bot Traversal] Test bot route ready: /bottraversal/testbot/generate`。沒有看到這一行，產生測試 Bot 會失敗並顯示原因。
-3. **ABPS R5（選用）：** 用 `ABPS-2.1.0-SPT4.1.6-Source-Port-R5-BAT.zip` 重新建置並安裝 ABPS 客戶端。只新增一個公開的豁免 API，其他和 R4 相同；沒有安裝也可以用（見下方）。
 
 ### F12「Bot Traversal Test Tools」
 
@@ -6324,16 +6340,16 @@ EFT 的 `GoToPoint` 只在「目標不同」或「強制（force）」時才重�
 | 07 套用對象 | 準星最近的 | 準星最近的測試 Bot／最後產生的／全部測試 Bot。 |
 | 08 目標快捷鍵 | 小鍵盤 8 | 把準星所指的地面設為選定測試 Bot 的目標。 |
 | 09 清除快捷鍵 | 小鍵盤 9 | 移除全部測試 Bot。 |
-| 10 對感染者友好 | 開 | 測試 Bot 和 ABPS 殭屍（infected）互不視為敵人；關閉後殭屍會攻擊測試 Bot。 |
+| 10 對感染者友好 | 開 | 測試 Bot 和感染者（infected，季節活動角色）互不視為敵人；關閉後感染者會攻擊測試 Bot。 |
 
 - 只在 Fika host（或沒有 Fika 的單機）啟用。Fika client 按快捷鍵只會看到一則提示。
 - 每個失敗都會顯示畫面通知，並寫成事件，不會靜默失敗。
 
 ### 測試 Bot 怎麼產生（為什麼要 server 元件）
 
-- ABPS 殭屍模式在 server 端攔截 `BotController.Generate`，只留下 infected 角色；一般的產生請求會被濾掉。
+- 其他模組可能在 server 端攔截 `BotController.Generate`，濾掉部分產生請求。
 - BT server 元件另外提供 `/bottraversal/testbot/generate`，直接呼叫 `BotController.GenerateBotWaves`（`Generate` 裡真正產生 Bot 的那個受保護方法），ABPS 的攔截碰不到它。回傳格式和 `/client/game/bot/generate` 相同。
-- 客戶端先載入這個 profile 的外觀與裝備資源，再用 `IBotCreator.ActivateBot(profile, position, zone, ...)` 在你指定的點位產生（RC167 用的 `SpawnBotsInZoneOnPositions` 會忽略指定的 profile，RC167b 起不再使用）。所以殭屍模式開或關都一樣。
+- 客戶端先載入這個 profile 的外觀與裝備資源，再用 `IBotCreator.ActivateBot(profile, position, zone, ...)` 在你指定的點位產生（RC167 用的 `SpawnBotsInZoneOnPositions` 會忽略指定的 profile，RC167b 起不再使用）。所以不受那類過濾影響。
 - 這個產生路徑直接指定點位，不經過 ABPS 的 `TryToSpawnInZone` 上限判斷；遊戲本身的 Bot 總數上限是否還會擋住，要實機確認。
 - `test.spawn` 的失敗原因：`serverError`、`timeout`、`serverReturnedNoBot`、`bundleLoadTimeout`、`bundleLoadFailed`、`noBotSpawner`、`noBotZone`、`noBotCreator`、`activateException`、`spawnCallbackTimeout`。
 
@@ -6346,9 +6362,7 @@ EFT 的 `GoToPoint` 只在「目標不同」或「強制（force）」時才重�
 ### 防止被 ABPS 清掉
 
 - ABPS 的「遠距離清除」（Enable Despawning）會清掉距離玩家太遠的 Scav／PMC。
-- 有 R5：BT 呼叫 `AbpsExternalExemptions.Register(profileId)`（反射，沒有建置時相依）。
-- 沒有 R5：BT 自己在 ABPS 的 `AttemptToDespawnBot` 前加一個 prefix，同樣不清掉測試 Bot。
-- `test.spawn` 事件的 `abpsExemptionApi` 欄位記錄是哪一種。
+- BT 自己在 ABPS 的 `AttemptToDespawnBot` 前加一個 prefix，不清掉測試 Bot。
 
 ### 觀測事件
 
@@ -6369,7 +6383,6 @@ EFT 的 `GoToPoint` 只在「目標不同」或「強制（force）」時才重�
 - 正式程式 0 錯誤。
 - 新增 `QA/RC167/Tests`，共 38 項：敵我規則的真值表（含感染者開關）、生成點接受條件、準星選取（射線距離、背後與過遠的排除、平手）、角色名稱（含自訂角色）、抵達／逾時／停頓的追蹤。
 - BT server 元件 `BotTraversalServer` 在這台機器上用 SPT 4.1.6 的 server DLL 編譯通過（0 錯誤）。
-- ABPS R5 客戶端用 SPT 4.1.6 的遊戲 DLL 編譯通過（0 錯誤）。
 - 完整 `QA/Run-CorridorQA.ps1` 的結果見提交訊息。
 - **沒有在遊戲或 server 中執行。**
 
@@ -6384,7 +6397,7 @@ EFT 的 `GoToPoint` 只在「目標不同」或「強制（force）」時才重�
 ### 實機驗收
 
 1. 啟用後，在準星對準的地面按小鍵盤 7：畫面出現「Test bot spawned」，並有 `test.spawn ok=true`。
-2. 殭屍模式開與關，都能產生原生角色、BlackDiv、RUAF、UNTAR 各至少一種。
+2. 都能產生原生角色、BlackDiv、RUAF、UNTAR 各至少一種。
 3. 測試 Bot 10 分鐘內沒有攻擊你或隊友，也沒有被攻擊；離你很遠時沒有被 ABPS 清掉。
 4. 四種目標模式（Native、QuestingBotsSim、LootingBotsSim、Orbit）都能讓測試 Bot 走到 100m 外的目標（`test.result outcome=arrived`）。Orbit 需要 ORBIT 接管的 Bot，否則 `test.target` 會記錄 `orbitNoAgentForBot`。
 5. Fika client 按快捷鍵只會看到提示，沒有任何動作。
@@ -6619,7 +6632,7 @@ EFT 的 `GoToPoint` 只在「目標不同」或「強制（force）」時才重�
   - 一般 NavMesh 走不到你 34 次，其中有 29 次加上 link 就走得到（85%）。
   - 加上 link 路徑變短 84 次，總共省下 4,958m。
   - 加上 link 反而變差：0 次。
-- **NavMeshAgent 共 7 個：** Bot1～4、殭屍 `PlayerZombie_Superior` 兩個、玩家模型上一個。全部已移除 BT area。
+- **NavMeshAgent 共 7 個：** Bot1～4、其他 Bot 兩個、玩家模型上一個。全部已移除 BT area。
 - **耗時：** Core v2 每幀平均 0.004ms。
 
 **不能發布的主要原因：** 原生成功次數不足（67 條）。之後隊友成功越多次，可發布的就越多。

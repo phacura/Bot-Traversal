@@ -34,7 +34,7 @@
 - **F12 測試工具：**
   - 下拉選單加可自訂快捷鍵：選擇原生或模組 Bot 種類，在滑鼠指向的位置產生。
     - 產生的 Bot 是「友好的中立 Bot」：對玩家、PIT 隊友、其他測試 Bot、一般 Bot 預設都不敵對；不加入 PIT 小隊；PIT 也對它友好。
-    - 不能被 ABPS R4 的殭屍模式擋住（詳見第 3 節）。
+    - 不能被其他模組的生成過濾擋住（詳見第 3 節）。
   - 下拉選單加快捷鍵：以原生，或模擬 QuestingBots／ORBIT／LootingBots 的目標路徑，在滑鼠指向的位置設定目標，用來測試遠距離路徑上的 Traversal。
   - 只在 Fika host 端啟用。
   - QB 與 LootingBots 沒有安裝，只需要做到「確認轉接成功（離線簽名驗證）」加上「用模擬測試」；ORBIT 有安裝，要實機測試。
@@ -77,10 +77,10 @@
 ---
 
 ## 3. 環境與硬性限制
-- **遊戲與模組：** SPT AKI 4.1.6、PIT Fireteam 1.1.1（含 SAIN addon、Going Rogue）、SAIN 4.5.1、BigBrain 1.5.0、DrakiaXYZ-Waypoints 1.9.0（**會修改 NavMesh**）、ORBIT 3.1.1（Ghost Mode：遠距 Bot 不跑物理）、Fika 2.4.6（只做 host）、ABPS 2.1.0 SPT4.1.6 Port R4（使用者自行維護，含殭屍模式）、BlackDiv 1.3.1、RUAFComeHome 1.2.1、TacticalToaster UNTARGH 3.2.1、LootNet。QuestingBots 與 LootingBots **沒有安裝**。
-- **ABPS R4 殭屍模式：**
-  - server 端的 `ZombieSurvivalBotGenerateFilter_Patch`（`BotController.Generate` 的 prefix，`Priority.First`）會刪掉所有非 `infected*` 的生成請求；client 端有 despawn 和上限守衛。
-  - 已和使用者確認：在 ABPS R4 新增小型豁免 API（`AbpsExternalExemptions.Register(profileId)`），讓 despawn 和上限跳過測試 Bot；生成則走 BT 自己的 server 路由（直接呼叫 SPT bot 產生服務，不經過 `BotController.Generate`）。
+- **遊戲與模組：** SPT AKI 4.1.6、PIT Fireteam 1.1.1（含 SAIN addon、Going Rogue）、SAIN 4.5.1、BigBrain 1.5.0、DrakiaXYZ-Waypoints 1.9.0（**會修改 NavMesh**）、ORBIT 3.1.1（Ghost Mode：遠距 Bot 不跑物理）、Fika 2.4.6（只做 host）、ABPS 2.1.0、BlackDiv 1.3.1、RUAFComeHome 1.2.1、TacticalToaster UNTARGH 3.2.1、LootNet。QuestingBots 與 LootingBots **沒有安裝**。
+- **ABPS：**
+  - client 端的 despawn 會清掉離玩家太遠的 Bot；BT 以自己的 prefix 擋下測試 Bot。
+  - 測試 Bot 的生成走 BT 自己的 server 路由（直接呼叫 SPT bot 產生服務，不經過 `BotController.Generate`）。
 - **技術：** net472、C#（LangVersion latest）、Harmony、BepInEx 5。原始碼在 `BotTraversal-1.0.1-SOURCE/src`；`src/CoreV2/` 已有 Diagnostics、Follow、Traversal 三個子資料夾（RC159～RC163 的新元件）。
 - **QA：** `QA/Run-CorridorQA.ps1`（行為套件、7,185 項回放、852 項 DLL 接線、545 項 IL 故障偵測、921 個控制呼叫點 catalog），每版都必須全部通過。結構檢查若因設計改變而失敗，要**明確遷移**，不能刪除。
 - **控制呼叫點：** 所有原生移動寫入都必須經過 `FollowerControlBackend`（site ID 加 catalog）與 `FollowerMovementWriterAuthority`（擁有者／世代）。
@@ -174,7 +174,7 @@
   - `QA/Analyze-RaidLog.py`：每局報告；`python -I QA/Analyze-RaidLog.py <log.jsonl>`
   - `src/CoreV2/`：MotionTelemetry、DiagnosticLevels、DiagnosticsSession、DebugOverlay、MovingLeaderFollow(Policy)、LocomotionCarry、TraversalRecoveryPolicy
 - **原始總體規劃：** `D:\Games\SIT_DIR\mod or addon builds\Claude\BotTraversal-RC159-分析與總體規劃_zh-TW.md`（第 6 節是修訂版；請審核並更新）
-- **第三方原始碼（zip）：** `D:\Games\SIT_DIR\mod or addon builds\Claude\`：`Assembly.zip`（Assembly-CSharp 反編譯碼）、`SPT-PitFireTeam-1.1.1.zip`、`ORBIT-3.1.1.zip`、`SPTQuestingBots-1.2.0.zip`、`SPT-LootingBots-1.8.0-spt-4.1.zip`、`botplacementsystem-csharp-2.1.0.zip`、`BlackDiv-1.3.1.zip`、`RUAFComeHome-1.2.1.zip`、`TacticalToasterUNTARGH-3.2.1.zip`、`spt-reflection.zip`；ABPS R4：`D:\Games\SIT_DIR\mod or addon builds\原檔\ABPS-2.1.0-SPT4.1.6-Source-Port-R4-BAT.zip`。解壓到暫存資料夾後再讀，不要在 repo 內解壓。
+- **第三方原始碼（zip）：** `D:\Games\SIT_DIR\mod or addon builds\Claude\`：`Assembly.zip`（Assembly-CSharp 反編譯碼）、`SPT-PitFireTeam-1.1.1.zip`、`ORBIT-3.1.1.zip`、`SPTQuestingBots-1.2.0.zip`、`SPT-LootingBots-1.8.0-spt-4.1.zip`、`botplacementsystem-csharp-2.1.0.zip`、`BlackDiv-1.3.1.zip`、`RUAFComeHome-1.2.1.zip`、`TacticalToasterUNTARGH-3.2.1.zip`、`spt-reflection.zip`。解壓到暫存資料夾後再讀，不要在 repo 內解壓。
 - **實機 log：** `D:\Games\SIT_DIR\SPT AKI 4.1.6\BepInEx\plugins\BotTraversal\Data\Logs\`（RC163 局：`20261110-161227-926-bigmap-g2.jsonl`），以及 `BepInEx\LogOutput.log`
 - **學習資料：** 同資料夾下的 `Data\Learning\`（`bigmap.nativeproven.json` 等）
 
@@ -190,7 +190,7 @@
 2. **`docs/CoreV2-Interfaces.md`**：主要 C# 介面與資料結構（命名空間 `BotTraversal.CoreV2.*`），以及和舊核心的唯讀橋接點。
 3. **`docs/CoreV2-Roadmap_zh-TW.md`**：
    - RC 序列，每個 RC 都要可以獨立實機測試，並寫明驗收 KPI；
-   - 涵蓋碰撞讓位、Core v2 執行、NavMesh Link（如果採用）、轉接器、F12 測試工具（含 BT server 元件與 ABPS 豁免 API）；
+   - 涵蓋碰撞讓位、Core v2 執行、NavMesh Link（如果採用）、轉接器、F12 測試工具（含 BT server 元件）；
    - 每個 RC 建議的模型與 effort。
 4. **原始總體規劃的審核意見：** 哪些保留、修改或刪除，以及理由。
 5. **風險清單與待使用者確認的問題**（盡量少，只列真的需要使用者決定的事）。

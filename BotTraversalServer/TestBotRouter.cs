@@ -25,8 +25,8 @@ public record TestBotGenerateRequest : IRequestData
 /// <summary>
 /// Generates bot profiles for the Bot Traversal F12 test tools. It calls BotController.GenerateBotWaves
 /// directly (the protected method that /client/game/bot/generate reaches through BotController.Generate)
-/// so a mod that filters or rewrites BotController.Generate - ABPS Zombie Survival keeps only infected
-/// roles there - cannot remove the requested role. The response has the same shape as
+/// so a mod that filters or rewrites BotController.Generate - and Bot Traversal's own F12 spawn suppression,
+/// which empties the requests there - cannot remove the requested role. The response has the same shape as
 /// /client/game/bot/generate, so the client reads it like any other bot generation.
 /// </summary>
 [Injectable(TypePriority = OnLoadOrder.Routers + 20)]
