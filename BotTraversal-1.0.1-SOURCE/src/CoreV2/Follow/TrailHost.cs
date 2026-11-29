@@ -73,6 +73,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int Decisions, Crosses, CrossesPublished, CrossesTemporary, Skips, Chases, Stops, Follows;
         internal static int PlainChecks, PlainPartialChases;   // RC172b2
+        internal static int RetiresHeldOpen, StagingDetours;   // RC206
         internal static int ViaStepChecks, ViaStepShorter;     // RC180: trail ways measured over the owed step, and how often that was shorter
         internal static int StagingRefusals;   // RC172b3: owed steps chased because their staging point was unreachable
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
@@ -111,6 +112,7 @@ namespace BotTraversal.CoreV2.Follow
             PlainChecks = PlainPartialChases = 0;
             ViaStepChecks = ViaStepShorter = 0;   // RC180
             StagingRefusals = 0;   // RC172b3
+            RetiresHeldOpen = StagingDetours = 0;   // RC206
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             LanePointsDropped = 0;   // RC172c3
             Futiles = RouteCredits = 0;
@@ -229,7 +231,7 @@ namespace BotTraversal.CoreV2.Follow
                     // RC172b3 (raid 20261117-202849, 359 s): a DropDown staged on the box top was issued to a follower on the
                     // ground (no plain path up); Tracking waited 13 s, the step was issued again and the watchdog teleported
                     // the follower near the player. A step whose staging point the body cannot walk to is chased instead.
-                    if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn)))
+                    if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn), TrailTo(body, f.Cursor, owed.StartSeq)))
                     {
                         refused = "stagingUnreachable"; unreachable = edge; edge = null;
                         StagingRefusals++;
@@ -243,7 +245,7 @@ namespace BotTraversal.CoreV2.Follow
                         owed = Episodes[oi]; headOf = -1;
                         unreachable = null;   // RC200: the owed step's own edge from here
                         edge = Resolve(bot, f, owed, null, plainComplete, plainLength, trailLength, out source, out refused);
-                        if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn)))
+                        if (edge != null && StagingUnreachable(body, PrivateLinkPublisher.U(edge.StagingIn), TrailTo(body, f.Cursor, owed.StartSeq)))
                         {
                             refused = "stagingUnreachable"; unreachable = edge; edge = null;
                             StagingRefusals++;
@@ -330,15 +332,18 @@ namespace BotTraversal.CoreV2.Follow
                 case TrailAction.Chase:
                     if (d.Action == TrailAction.Skip) Skips++; else Chases++;
                     if (owed == null) PlainPartialChases++;   // RC172b2: nothing owed, no plain way to the player
+                    // RC206: not past a demonstration the player is still in (it is registered after this decision and owed then)
+                    int retireTo = TrailPolicy.RetireTo(leaderSeq, LeaderCapture.OpenFromSequence);
+                    if (retireTo < leaderSeq) RetiresHeldOpen++;
                     V2Log.Event(d.Action == TrailAction.Skip ? "v2.trail.skip" : "v2.trail.chase", bot, new
                     {
                         episode = owed?.EpisodeId, legacyEdge = owed?.EdgeId, kind = owed?.Kind, reason = d.Action == TrailAction.Skip ? d.Reason : refused ?? d.Reason,
-                        demoAge = owed != null ? Math.Round(now - owed.At, 2) : (double?)null, cursorFrom = f.Cursor, cursorTo = leaderSeq,
+                        demoAge = owed != null ? Math.Round(now - owed.At, 2) : (double?)null, cursorFrom = f.Cursor, cursorTo = Math.Max(f.Cursor, retireTo), heldOpen = retireTo < leaderSeq ? (int?)(leaderSeq - retireTo) : null,
                         plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) },
                         owedAfter = CountOwed(leaderSeq, leaderSeq)
                     });
                     if (d.Action == TrailAction.Chase && owed != null) f.ChasedEpisodes.Add(owed.EpisodeId);   // RC173y rule 2: the team's way
-                    f.Cursor = Math.Max(f.Cursor, leaderSeq);   // the owed stretch is retired: the plain NavMesh (Skip) or the links (Chase) take the bot on
+                    f.Cursor = Math.Max(f.Cursor, retireTo);   // the owed stretch is retired: the plain NavMesh (Skip) or the links (Chase) take the bot on
                     order = LeaderOrder(body, target, d.Action == TrailAction.Skip ? "skipped" : "chase", standIn);
                     break;
                 case TrailAction.StopNearLeader:
@@ -1071,19 +1076,45 @@ namespace BotTraversal.CoreV2.Follow
             });
         }
 
-        private static bool StagingUnreachable(Vector3 body, Vector3 staging)
+        private static bool StagingUnreachable(Vector3 body, Vector3 staging) => StagingUnreachable(body, staging, float.NaN);
+
+        /// <summary>
+        /// RC206: with the trail's own way from the body to the step (trail, metres; NaN: not judged), a staging point the
+        /// plain NavMesh reaches only by a long detour (TrailPolicy.StagingDetour) is out of reach too, and the RC200 approach
+        /// lane / RC204 step before / chase take it on.
+        /// </summary>
+        private static bool StagingUnreachable(Vector3 body, Vector3 staging, float trail)
         {
             try
             {
                 bool a = NavMesh.SamplePosition(body, out NavMeshHit ha, 1.5f, PlainAreas);
                 bool b = NavMesh.SamplePosition(staging, out NavMeshHit hb, 1.0f, PlainAreas) && TrailPolicy.Reaches(Planar(hb.position, staging), hb.position.y - staging.y);
                 bool complete = false;
+                float length = float.PositiveInfinity;
                 if (a && b)
                     using (NavQueryObserver.Scope(0))
+                    {
                         complete = NavMesh.CalculatePath(ha.position, hb.position, PlainAreas, PlainPath) && PlainPath.status == NavMeshPathStatus.PathComplete;
-                return TrailPolicy.StagingUnreachable(a, b, complete);
+                        if (complete)
+                        {
+                            Vector3[] c = PlainPath.corners;
+                            length = 0f;
+                            for (int i = 1; i < c.Length; i++) length += Vector3.Distance(c[i - 1], c[i]);
+                        }
+                    }
+                if (TrailPolicy.StagingUnreachable(a, b, complete)) return true;
+                if (!float.IsNaN(trail) && TrailPolicy.StagingDetour(complete, length, Vector3.Distance(body, staging), trail)) { StagingDetours++; return true; }
+                return false;
             }
             catch { return false; }
+        }
+
+        /// <summary>RC206: the trail's way from the body to a breadcrumb: to the first trail point at the cursor, then along the trail.</summary>
+        private static float TrailTo(Vector3 body, int cursor, int toSeq)
+        {
+            foreach (TrailPoint p in Points)
+                if (p.Seq >= cursor) return Vector3.Distance(body, PrivateLinkPublisher.U(p.Pos)) + TrailPolicy.TrailLength(Points, cursor, toSeq);
+            return 0f;
         }
 
         /// <summary>
@@ -1254,7 +1285,7 @@ namespace BotTraversal.CoreV2.Follow
             {
                 followers = Followers.Count, decisions = Decisions,
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
-                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, viaStepChecks = ViaStepChecks, viaStepShorter = ViaStepShorter, stagingRefusals = StagingRefusals,
+                skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, viaStepChecks = ViaStepChecks, viaStepShorter = ViaStepShorter, stagingRefusals = StagingRefusals, stagingDetours = StagingDetours, retiresHeldOpen = RetiresHeldOpen,
                 results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, lanePointsDropped = LanePointsDropped, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },

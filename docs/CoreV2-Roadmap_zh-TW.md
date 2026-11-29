@@ -1146,6 +1146,21 @@
 | 注意 | git 歷史（先前的 commit）仍保有被移除的內容。公開原始碼時請用不含 `.git` 的匯出，或另開新的 repository。BT server 元件這版有更新，需要重新安裝 `BotTraversalServer/dist/BotTraversalServer`。 |
 | 下一步 | RC206：釋出前驗收。確認 F12 一般 / 進階顯示、01b 開啟後只有測試 Bot 與 PIT 隊友出現、關閉後恢復；再跑 RC176 的連續 3 局達標。 |
 
+## RC206：追趕不再越過你還在走的那一步、已知 link 旁邊走一步不再當成跨越、要繞遠路才到得了的起點當成搆不到；F12 預設改成一般遊玩用
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC205 的三局（PIT）：Interchange 20261129-165216、bigmap 20261129-170302、factory4_day 20261129-171030。BT 自己的抑制生成正常。使用者回報海關的小門 WalkThrough 與崎嶇 WalkThrough 都有隊友繞遠路，並要求 F12 預設符合一般遊玩：測試工具全關，BT、隊友讓位、全 Bot 使用 link 預設開啟。 |
+| 小門（bigmap 1084.1 s） | 一名隊友在沒有欠的步驟、沒有 plain 路可到你身邊時做了 Chase（plainPartial），游標從 921 直接退休到最新足跡 1080。這時你正在穿過小門：門的 WalkThrough（足跡 1077 - 1078）和門後的 DropDown（1078 - 1080）在這個決定之後 0.0 - 0.1 s 才登記，兩段的終點都已經不大於游標，所以誰也不欠它們。看門狗放掉追趕後，下一個決定是在 plain NavMesh 上跟你（onMeshDetour：plain 220.6 m，足跡 50.9 m），隊友繞了遠路。另外三名隊友都走了臨時 edge 1000019 / 1000018。 |
+| 修正 A | `LeaderRecorder.OpenFromSequence`：你還在進行中的示範（WalkThrough 的 walk run、DropDown、Jump、Vault / Climb，還沒登記）最早的足跡編號，沒有時是 int.MaxValue；經 `LeaderCapture.OpenFromSequence` 讀取（讀舊學習器時是 int.MaxValue）。`TrailPolicy.RetireTo(leaderSeq, openFrom)`：Skip / Chase 只把游標退休到最新足跡，或進行中示範的前一個足跡。那一段登記後就會被欠。`v2.trail.skip` / `chase` 的 `cursorTo` 是實際值，多了 `heldOpen`（少退休幾個足跡）；`v2.trail.summary` 多了 `retiresHeldOpen`。只改退休，`AdvanceCursor` 不變（身體還是依足跡前進）。 |
+| 崎嶇 WalkThrough（bigmap 1084 - 1134 s） | 你站在已發佈 WalkThrough #164 的出口那一側，從 (-208.13, -30.26) 走了 1 m 到 (-208.0, -31.25)。`KnownWalk` 把它配對成 #164 的正向跨越：較舊的足跡離 link 起點 1.32 m，在 1.55 m 的半徑內。三名隊友直接 Skip（plain NavMesh 就走得到）；Knight 之後決定 Cross #164，staging 在 link 起點（下方那一側），直線 7.6 m，plain NavMesh 卻要繞約 100 m。它跑完那一圈，1134.4 s 以 trackingTimeout 放掉。 |
+| 修正 B | `KnownWalk` 找到入口足跡之後，若 link 不是蹲姿 link，先查 plain NavMesh 從入口足跡到這個足跡的路：`CapturePolicy.KnownWalkedShort(complete, length, direct)`（完整而且不是捷徑，`Shortcut` 的 1.6 倍 / +3 m）就不算跨越，記 `KnownWalkedPlain`，看下一條 link。蹲姿 link 例外，因為它存在的原因就是姿勢。`v2.demo.summary` 的 capture 多了 `knownWalkedPlain`。 |
+| 修正 C（保險） | 要繞遠路才到得了的 staging 也算搆不到：`TrailPolicy.StagingDetour(complete, pathLength, straight, trail)`：plain 路比直線與足跡路線兩者較長者的 3 倍再加 10 m 還長。`TrailHost.StagingUnreachable` 新的三參數版本用 `PlainPath.corners` 算長度，足跡路線由 `TrailTo(body, cursor, owed.StartSeq)` 算；只用在被欠那一步的兩個檢查（含 chain head 讓位後的那一步），RC204 的前一步維持原本規則。被拒之後交給 RC200 的 approach lane、RC204 的前一步或 Chase。`v2.trail.summary` 多了 `stagingDetours`。 |
+| F12 預設 | 02 友軍互相穿透：開 → **關**（09 碰撞讓位與 10 才會作用，排隊與讓路是正常遊玩的行為）。07 Core v2 範圍：TestBotsOnly → **AllNonPit**（所有 Bot 都用學到的 link，07c 0 = 整張地圖、07d 最多 40 隻）。07b 一般 Bot 戰鬥中使用 link：關 → **開**。01 Traversal 原本就開。Test Tools 全部原本就關（01、01b、04、17、18、19）；10 對感染者友好維持開：它是保護，01 關閉時不做任何事。說明文字的「(default)」一起改。BepInEx 只在建立新設定檔時套用預設值：已經有設定檔的玩家保留自己的值，要用新預設請在 F12 手動改，或刪掉 `BepInEx/config` 裡 Bot Traversal 的設定檔。 |
+| 觀察，未修 | Interchange：蹲姿臨時 Drop 1000001 executeTimeout 兩次（姿勢沒到），Chris 在隊伍裡等了 15 - 21 s；Climb 1000010 queueStalled 2 次、approachStalled 1 次。factory：PIT 自己的跟隨中，隊友多次卡在 EFT 的 DoorInteraction（BT 這邊是 nothingHeld），看門狗傳送 2 次。bigmap：無嘗試失敗 4 次 / 10 分鐘（#88 jumpTakeoffMissed 2 次、approachStalled、vaultEntryNotAcquired）。 |
+| 驗證 | 測試新增第 117 節（`RetireTo` 真值表、小門的重播：舊的游標 1080 誰也不欠，新的 1076 欠 WalkThrough 與 DropDown；`KnownWalkedShort` 與 `StagingDetour` 的邊界、接線 pin、F12 預設 pin、分析器與矩陣、不含地圖或角色名稱）；遷移 StagingUnreachable 呼叫、游標退休、07b 預設、07 說明與 6 個矩陣 gate pin。 |
+| 下一步 | RC207：實機驗收 RC206（小門與崎嶇 WalkThrough 不再繞遠路、`heldOpen` / `knownWalkedPlain` / `stagingDetours` 的數字合理），再看蹲姿臨時 Drop 的 executeTimeout 與 factory 門的 DoorInteraction。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

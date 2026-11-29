@@ -156,6 +156,14 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>The cursor may not pass the start of the first owed episode (a breadcrumb on the far side of a wall is near).</summary>
+        /// <summary>
+        /// RC206 (raid 20261129-170302, 1084.1 s): where a Skip / Chase retires the trail - the newest breadcrumb, or just before
+        /// the first breadcrumb of a demonstration the player is still in (openFrom; int.MaxValue: none), so that stretch is owed
+        /// once it is registered. A chase retired the cursor 0.1 s before the walk through the small door and the drop behind
+        /// it were registered; neither was owed and the follower walked the plain NavMesh's 220 m way round.
+        /// </summary>
+        internal static int RetireTo(int leaderSeq, int openFrom) => openFrom > 0 && openFrom <= leaderSeq ? Math.Max(0, openFrom - 1) : leaderSeq;
+
         internal static int CursorCap(IList<TrailEpisode> episodes, int cursor, int leaderSeq)
         {
             int i = FirstOwed(episodes, cursor, leaderSeq);
@@ -945,6 +953,16 @@ namespace BotTraversal.CoreV2.Follow
 
         /// <summary>RC172b3: both ends sampled on the plain NavMesh and no complete path between them (unknown is not unreachable).</summary>
         internal static bool StagingUnreachable(bool bodySampled, bool stagingSampled, bool pathComplete) => bodySampled && stagingSampled && !pathComplete;
+
+        internal const float StagingDetourRatio = 3f, StagingDetourExtra = 10f;
+
+        /// <summary>
+        /// RC206 (raid 20261129-170302, 1100 s - 1134 s): the rugged walk's staging was 7.6 m away in a straight line and on the
+        /// trail, 100 m round by the plain NavMesh; the follower ran the loop and the step timed out. A staging point whose plain
+        /// path is longer than three times the longer of the straight line and the trail's own way, plus 10 m, is out of reach.
+        /// </summary>
+        internal static bool StagingDetour(bool pathComplete, float pathLength, float straight, float trail)
+            => pathComplete && !float.IsInfinity(pathLength) && pathLength > Math.Max(straight, trail) * StagingDetourRatio + StagingDetourExtra;
 
         /// <summary>
         /// RC194 (raid 20261125-161451, 772.9 s): an owed step whose entry is off the NavMesh starts from the head of its chain

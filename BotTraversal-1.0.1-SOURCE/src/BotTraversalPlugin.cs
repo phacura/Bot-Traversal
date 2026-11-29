@@ -56,12 +56,12 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC205-SPT416");
+            Logger.LogInfo("Bot Traversal 1.0.1 loaded: V2-RC206-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
-            PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", true,
-                F12("Your followers walk through you and through each other, so nobody blocks a doorway or a narrow path. Off: they take turns at shared spots, and idle followers step aside when bumped (09 / 10).", "02 Friendly Pass-Through", -2));
+            PassThroughEnabled = Config.Bind("Bot Traversal", "02 友軍互相穿透", false,
+                F12("On: your followers walk through you and through each other, so nobody blocks a doorway or a narrow path. Off (default): they take turns at shared spots, and idle followers step aside when bumped (09 / 10).", "02 Friendly Pass-Through", -2));
             DebugLogEnabled = Config.Bind("Bot Traversal", "03 Debug Log寫入", false,
                 F12("Writes a detailed log of every traversal for bug reports (BepInEx/plugins/BotTraversal/Data/Logs). Leave off for normal play: the files get large.", "03 Debug Logging", -3));
             DebugLogDetail = Config.Bind("Bot Traversal", "04 Debug Log詳細度", DiagnosticDetail.Decision,
@@ -72,13 +72,13 @@ namespace BotTraversal
                 new ConfigDescription("With PIT Fireteam: while you keep moving, followers keep closing in until they are this close (metres) instead of stopping at PIT's follow radius, and they do not pause after a traversal. 0 = PIT's own behaviour.",
                     new AcceptableValueRange<float>(0f, 12f), Shown("06 Moving Follow Distance", -6)));
             CollisionYield = Config.Bind("Bot Traversal", "09 碰撞讓位", global::BotTraversal.CoreV2.Crowd.YieldMode.PlayerAndFollowers,
-                F12("Only when 02 is off. An idle follower that you (PlayerOnly) or you and other followers (PlayerAndFollowers) bump into, or are about to walk into, steps aside. Followers that are crossing, waiting their turn, recovering, fighting or under a command other than Hold never step aside.", "09 Collision Yield", -9));
+                F12("Only when 02 is off (the default). An idle follower that you (PlayerOnly) or you and other followers (PlayerAndFollowers) bump into, or are about to walk into, steps aside. Followers that are crossing, waiting their turn, recovering, fighting or under a command other than Hold never step aside.", "09 Collision Yield", -9));
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
                 F12("Developer option. The learned places are published as private navigation links that only Bot Traversal's own movement uses (other bots never path over them unless 07 lets them). Turning this off removes every link at once, for troubleshooting.", "08 Private NavMesh Links", -8, true));
-            CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.TestBotsOnly,
-                F12("Which bots besides your PIT followers (who always do) use the learned places - every published Walk, Drop and Vault/Climb route. Off: none. TestBotsOnly (default): only the F12 test bots. AllNonPit: every other bot within 07c, at most 07d at once, on its own moves; it is never teleported (a bot that gets stuck is released and that place is avoided for the raid) and not in a fight unless 07b is on. If SAIN or ORBIT is installed and its pause hook is not found, no other bot uses them.", "07 Bots Using Learned Routes", -7));
-            GeneralCombatLinks = Config.Bind("Bot Traversal", "07b 一般 Bot 戰鬥中使用 link", false,
-                F12("With 07 = AllNonPit: bots in a fight may use the learned places too. Off (default): a bot with an enemy moves on the normal navigation mesh.", "07b Other Bots In Combat", -7));
+            CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.AllNonPit,
+                F12("Which bots besides your PIT followers (who always do) use the learned places - every published Walk, Drop and Vault/Climb route. Off: none. TestBotsOnly: only the F12 test bots. AllNonPit (default): every other bot within 07c, at most 07d at once, on its own moves; it is never teleported (a bot that gets stuck is released and that place is avoided for the raid) and not in a fight unless 07b is on. If SAIN or ORBIT is installed and its pause hook is not found, no other bot uses them.", "07 Bots Using Learned Routes", -7));
+            GeneralCombatLinks = Config.Bind("Bot Traversal", "07b 一般 Bot 戰鬥中使用 link", true,
+                F12("With 07 = AllNonPit: bots in a fight may use the learned places too (on, the default). Off: a bot with an enemy moves on the normal navigation mesh.", "07b Other Bots In Combat", -7));
             GeneralRange = Config.Bind("Bot Traversal", "07c 一般 Bot 範圍（公尺，0 為整張地圖）", global::BotTraversal.CoreV2.Host.GeneralBotPolicy.DefaultRangeMetres,
                 new ConfigDescription("With 07 = AllNonPit: only bots within this distance of you (metres) use the learned places. 0 (default) = the whole map.",
                     new AcceptableValueRange<float>(0f, global::BotTraversal.CoreV2.Host.GeneralBotPolicy.MaxRangeSettingMetres), Shown("07c Other Bots Range", -7)));

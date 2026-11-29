@@ -129,7 +129,7 @@ namespace BotTraversal.CoreV2.Host
         internal static bool Any => Eligible.Count > 0;
         internal static int Count => Eligible.Count;
 
-        /// <summary>F12 "07b": general bots in a fight may plan over the links too (default off).</summary>
+        /// <summary>F12 "07b": general bots in a fight may plan over the links too (default on since RC206).</summary>
         internal static bool CombatLinks => BotTraversalPlugin.GeneralCombatLinks != null && BotTraversalPlugin.GeneralCombatLinks.Value;
 
         /// <summary>RC173e: F12 "07c" range in metres (0 = the whole map).</summary>

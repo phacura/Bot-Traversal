@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc206_section(events, w, out)  # RC206: chases held before a crossing still in progress, plain-walked known steps, staging detours
     rc204_section(events, w, out)  # RC204: Walk falls off the lane, alternates on another floor, the step before an owed step
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
@@ -3014,6 +3015,36 @@ def rc203_intended_stops(events):
     return out
 
 
+def rc206_section(events, w, out):
+    """RC206 (raids 20261129-165216 Interchange, -170302 bigmap, -171030 factory4_day; RC205, PIT). bigmap: two followers took
+    the long way. At 1084.1 s a chase retired the trail to the newest breadcrumb 0.1 s before the walk through the small door
+    and the drop behind it were registered; neither was owed and the follower walked the plain NavMesh's 220 m way round.
+    At the rugged walk a 1 m step on the link's far side matched the published link (the older breadcrumb 1.3 m from its
+    start); a follower was sent to the link's start, 7.6 m away in a straight line and 100 m round, and the step timed out.
+    Lists Skip / Chase decisions held before a demonstration still in progress, known-link matches the plain NavMesh walks
+    short (not registered), staging points refused as a long detour, and the RC206 counters."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    held = [e for e in events if e.get('eventType') in ('v2.trail.skip', 'v2.trail.chase') and (e.get('payload') or {}).get('heldOpen')]
+    trail = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.trail.summary']
+    demo = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.demo.summary']
+    t = trail[-1] if trail else {}
+    capture = ((demo[-1].get('capture') if demo else None) or {})
+    plain = capture.get('knownWalkedPlain')
+    if rc < 206 and not held and 'stagingDetours' not in t and plain is None:
+        return
+    w('')
+    w('## RC206 Chases held before a crossing in progress, plain-walked known steps, staging detours')
+    w('- Skip / Chase held before a demonstration still in progress: %d%s' % (
+        len(held), (' (' + ', '.join('%.1f s %s %s held %s' % (e.get('raidTime') or 0, _rc203_who(e), e.get('eventType')[9:],
+                                      (e.get('payload') or {}).get('heldOpen')) for e in held[:8]) + ')') if held else ''))
+    w('- Known-link matches the plain NavMesh walks short (not registered): %s' % (plain if plain is not None else '-'))
+    w('- Staging points refused as a long detour: %s; retires held open (counter): %s' % (t.get('stagingDetours', '-'), t.get('retiresHeldOpen', '-')))
+    out['rc206'] = {'heldOpen': len(held), 'knownWalkedPlain': plain, 'stagingDetours': t.get('stagingDetours'), 'retiresHeldOpen': t.get('retiresHeldOpen')}
+    w('')
+
+
 def rc204_section(events, w, out):
     """RC204 (raids 20261129-134933 Interchange, -141214 bigmap; RC203, PIT). Interchange: every failure at one place. A trail
     chain went from a Jump onto a narrow ledge into a Walk back across it; the body slid off onto the ground 1.1 m below and the
@@ -4750,7 +4781,8 @@ def matrix_section(events, w, out, t0, t1):
     # RC203 migration: the gate counts failure episodes and leaves out intended stops (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc201'})
     # RC204 migration: reports carry the RC204 section; older ones are analyzed again (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc203'})
     # RC205 migration: the cell drops the old spawn-mode column and records the suppression; older reports are analyzed again (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc204'})
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc205'}
+    # RC206 migration: the gates moved to rc206 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc205'})
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc206'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
     w('- %s, %s, %.1f min, %d followers, PassThrough %s, spawns suppressed %s, Fika host %s; test bots %s; targets %s'

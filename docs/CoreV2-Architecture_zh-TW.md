@@ -372,7 +372,7 @@ Prefix(sourcePosition, ref areaMask):
 |---|---|---|
 | PIT 隊友 | 所有種類加候選 edge；戰鬥中暫停 | 戰鬥中是否允許 |
 | 測試 Bot | 所有種類 | — |
-| 一般 Bot（原生、SAIN、ORBIT、BlackDiv、RUAF、UNTAR） | Walk、Drop、Vault、Climb、Jump、Crouch（RC173 起；SAIN、ORBIT 驅動中的 Bot 要先通過姿勢檢查，見路線圖 RC171h）；不含候選 edge；戰鬥中暫停 | 各種類個別開關；戰鬥中是否允許；整類開關 |
+| 一般 Bot（原生、SAIN、ORBIT、BlackDiv、RUAF、UNTAR） | Walk、Drop、Vault、Climb、Jump、Crouch（RC173 起；SAIN、ORBIT 驅動中的 Bot 要先通過姿勢檢查，見路線圖 RC171h）；不含候選 edge；戰鬥中也使用（RC206 起預設：F12 07 = AllNonPit、07b 開） | 各種類個別開關；戰鬥中是否允許；整類開關 |
 | 感染者（季節活動角色） | 不使用 | 可開啟 |
 | ORBIT Ghost、休眠 Bot、LOD 範圍外 | 不使用（看不到 link） | — |
 

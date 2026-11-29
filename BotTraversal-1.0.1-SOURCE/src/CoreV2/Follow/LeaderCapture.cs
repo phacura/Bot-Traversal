@@ -77,6 +77,9 @@ namespace BotTraversal.CoreV2.Follow
         // ---------------- what the consumers read ----------------
         internal static int NewestSequence => ReadsLegacy ? legacy.NewestSequence : LeaderRecorder.NewestSequence;
 
+        /// <summary>RC206: the first breadcrumb of a demonstration still in progress (int.MaxValue: none; the legacy learner: unknown).</summary>
+        internal static int OpenFromSequence => ReadsLegacy ? int.MaxValue : LeaderRecorder.OpenFromSequence;
+
         internal static void SnapshotTrail(List<TrailPoint> into)
         {
             if (ReadsLegacy) legacy.SnapshotTrail(into);
@@ -202,6 +205,7 @@ namespace BotTraversal.CoreV2.Follow
             settled = LeaderRecorder.SettledEnds, unsettled = LeaderRecorder.UnsettledEnds, chained = LeaderRecorder.Chained, teleports = LeaderRecorder.Teleports,
             parity = new { matched = Matched, coreOnly = CoreOnly, legacyOnly = LegacyOnly, covered = Covered, legacyBackfill = LegacyBackfill },
             known = LeaderRecorder.KnownCrossings,   // RC186: crossings of Core v2's own published Walk links
+            knownWalkedPlain = LeaderRecorder.KnownWalkedPlain,   // RC206: link-shaped steps the plain NavMesh walks (not crossings)
             kept = new { smallDrops = LeaderRecorder.SmallDrops, shortWalks = LeaderRecorder.ShortWalks, longDrops = LeaderRecorder.LongDrops },   // RC188
             knownShort = LeaderRecorder.KnownShorts, legacyOnlyBy = new Dictionary<string, int>(LegacyOnlyBy), legacyGaps = LegacyGaps,   // RC189
             errors = LeaderRecorder.Errors

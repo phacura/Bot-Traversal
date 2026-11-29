@@ -99,6 +99,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int PointsRecorded, SettledEnds, UnsettledEnds, Chained, Teleports, Errors;
         internal static int KnownCrossings;   // RC186
         internal static int SmallDrops, ShortWalks, LongDrops;   // RC188: a drop under 0.55 m of its own, a needed walk under 0.85 m, a drop over the legacy 3 m
+        internal static int KnownWalkedPlain;   // RC206: link-shaped steps the plain NavMesh walks short (not a crossing of the link)
         internal static int KnownShorts;   // RC189: short demonstrations registered as a crossing of a published WalkThrough
 
         private static int PlainAreas => NavMesh.AllAreas & ~LinkRules.AllAreasMask;
@@ -112,6 +113,7 @@ namespace BotTraversal.CoreV2.Follow
             KnownCrossings = 0;
             SmallDrops = ShortWalks = LongDrops = 0;   // RC188
             KnownShorts = 0;   // RC189
+            KnownWalkedPlain = 0;   // RC206
             events = 0;
         }
 
@@ -131,6 +133,26 @@ namespace BotTraversal.CoreV2.Follow
 
         // ---------------- what LeaderCapture reads ----------------
         internal static int NewestSequence => Crumbs.Count > 0 ? Crumbs[Crumbs.Count - 1].P.Seq : 0;
+
+        /// <summary>
+        /// RC206 (raid 20261129-170302, 1084.1 s, the small door): the first breadcrumb of a demonstration the player is still
+        /// in (a walk run, a drop, a jump or a vault / climb not yet registered); int.MaxValue when none. A follower's chase
+        /// retired the trail to the newest breadcrumb 0.1 s before the walk through the door and the drop behind it were
+        /// registered - both began before that breadcrumb, so neither was owed and the follower took the plain NavMesh's 220 m
+        /// way round. The trail keeps the cursor before this breadcrumb (TrailPolicy.RetireTo).
+        /// </summary>
+        internal static int OpenFromSequence
+        {
+            get
+            {
+                int open = int.MaxValue;
+                if (walk != null && walk.StartSeq > 0) open = Math.Min(open, walk.StartSeq);
+                if (dropActive && dropSeq > 0) open = Math.Min(open, dropSeq);
+                if (jumpActive && jumpSeq > 0) open = Math.Min(open, jumpSeq);
+                if (vaultActive && vaultSeq > 0) open = Math.Min(open, vaultSeq);
+                return open;
+            }
+        }
 
         internal static void SnapshotTrail(List<TrailPoint> into)
         {
@@ -293,6 +315,11 @@ namespace BotTraversal.CoreV2.Follow
                     V3 s = way < 2 ? link.Entry : link.RawStart, e = way < 2 ? link.Exit : link.RawEnd;
                     Crumb entry = KnownEntry(node, forward ? s : e, forward ? e : s, forward);
                     if (entry == null) continue;
+                    // RC206 (raid 20261129-170302, 1084 s - 1134 s, the rugged walk): a 1 m step on the link's far side matched it
+                    // (the older breadcrumb 1.3 m from its start) and a follower was sent round 100 m of plain NavMesh to the
+                    // link's start. A step the plain NavMesh walks short is not a crossing of the link (crouch links excepted:
+                    // the pose is the reason for them).
+                    if (!link.Crouch && KnownWalkedShort(entry.Pos, node.Pos)) { KnownWalkedPlain++; continue; }
                     foreach (Demo d in Demos) if (d.Ep.EndSeq > entry.P.Seq) return;   // already registered there
                     // registered at the link's own ends either way, so the trail finds the published link
                     RegisterKnown(link, forward, forward ? link.Entry : link.Exit, forward ? link.Exit : link.Entry, entry, node, now);
@@ -927,6 +954,13 @@ namespace BotTraversal.CoreV2.Follow
                 for (int i = 1; i < c.Length; i++) l += Vector3.Distance(c[i - 1], c[i]);
                 complete = true; length = l;
             }
+        }
+
+        /// <summary>RC206: the plain NavMesh walks between the two breadcrumbs without a detour (CapturePolicy.KnownWalkedShort).</summary>
+        private static bool KnownWalkedShort(Vector3 from, Vector3 to)
+        {
+            StrictPath(from, to, out bool complete, out float length);
+            return CapturePolicy.KnownWalkedShort(complete, length, Vector3.Distance(from, to));
         }
 
         /// <summary>A cheap local way round the step (the legacy cheap-bypass suppression): 1 m snaps, at most 1.25 m longer.</summary>

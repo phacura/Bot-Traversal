@@ -148,6 +148,12 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool Shortcut(bool plainComplete, float plainLength, float direct)
             => !plainComplete || plainLength >= Math.Max(direct * ShortcutRatio, direct + ShortcutExtra);
 
+        /// <summary>
+        /// RC206: a link-shaped pair of breadcrumbs the plain NavMesh walks short (complete, not a shortcut) is not a crossing
+        /// of the known link (raid 20261129-170302: a 1 m step on the rugged walk's far side matched it).
+        /// </summary>
+        internal static bool KnownWalkedShort(bool complete, float length, float direct) => complete && !Shortcut(complete, length, direct);
+
         // ---------------- WalkThrough ----------------
         internal const float WalkMinStep = 0.35f, WalkMaxStep = 1.75f, WalkMaxStepDy = 0.85f;
         internal const float WalkMaxGapSeconds = 0.7f, WalkMaxTurnDegrees = 68f, WalkMaxDirect = 24f, WalkCloseSeconds = 0.36f, WalkMinDirect = 0.85f;
