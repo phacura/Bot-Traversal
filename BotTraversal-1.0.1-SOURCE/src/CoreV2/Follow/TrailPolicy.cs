@@ -680,6 +680,29 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>
+        /// RC204 (Interchange raid 20261129-134933, 810 s): a chase moved the cursor to the player's newest breadcrumb 60 ms
+        /// before the step there (a short walk onto a ledge) was captured, so that step lay behind the cursor and the next one
+        /// (a drop staged on the ledge) was owed; its staging point was out of reach from the ground and the follower ran the
+        /// 188 m plain way round. The step that leads into an owed one - ending at its entry (2 m, 1.5 m height), at most 2
+        /// breadcrumbs after it starts, with the player staying between them (LeftBetween) - is that step's way in; -1 for none.
+        /// </summary>
+        internal static int StepBefore(IList<TrailEpisode> episodes, int index, IList<TrailPoint> points)
+        {
+            if (episodes == null || index < 0 || index >= episodes.Count) return -1;
+            TrailEpisode e = episodes[index];
+            int best = -1;
+            for (int j = 0; j < episodes.Count; j++)
+            {
+                TrailEpisode p = episodes[j];
+                if (j == index || p == null || p.StartSeq >= e.StartSeq || p.EndSeq > e.StartSeq + ChainOverlapBreadcrumbs) continue;
+                if (Planar(p.Exit, e.Entry) > ChainNextMetres || Math.Abs(p.Exit.Y - e.Entry.Y) > ChainNextVertical) continue;
+                if (LeftBetween(points, p, e)) continue;
+                if (best < 0 || p.EndSeq > episodes[best].EndSeq) best = j;
+            }
+            return best;
+        }
+
+        /// <summary>
         /// RC186: the player left between an earlier step and this one - a breadcrumb between them (more than 2 apart) is on
         /// the plain NavMesh, grounded, and over 2 m from both the earlier step's exit and this one's entry; or the stretch
         /// between them is no longer kept (older than the footprint). On a box top between two Climbs the player stays off

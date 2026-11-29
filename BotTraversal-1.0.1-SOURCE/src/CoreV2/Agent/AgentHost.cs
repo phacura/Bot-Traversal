@@ -71,6 +71,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int MoveUps, MoveUpsRefused;   // RC197: the first in line walked up to the staging point behind a Walk / Drop holder
         internal static int DropStalledLandings, DropInsideOffLine;   // RC199: Drop landings completed where the body stopped; bodies below the lip off the drop's path
         internal static int IntendedStops, WalkClimbs, JumpTakeoffsSkipped;   // RC203: stops beside a standing player; Walk climb progress; takeoff windows passed between two ticks
+        internal static int AlternatesOffFloor, WalkFellOff, FellOffRoutedOn, FellOffTeleported;   // RC204: alternates refused off the body's floor; Walks that fell off the lane and how they went on
         internal static int PassageSprints, RunInBrakes;   // RC173p: passages run at a sprint into a Sprint jump / braked into a Vault or Climb
         internal static int QueueTurnsGiven, WatchdogLineHoldTicks;   // RC173q: turns given to a blocking teammate / watchdog ticks that left a moving line to the agent
         internal static int BehindBodiesIgnored, ExitHolds;   // RC173r: crossings that did not wait for a body behind them / links held while a teammate waited on the exit
@@ -637,6 +638,7 @@ namespace BotTraversal.CoreV2.Agent
             DropStalledLandings = DropInsideOffLine = 0;   // RC199
             PassageSprints = RunInBrakes = 0;   // RC173p
             IntendedStops = WalkClimbs = JumpTakeoffsSkipped = 0;   // RC203
+            AlternatesOffFloor = WalkFellOff = FellOffRoutedOn = FellOffTeleported = 0;   // RC204
             QueueTurnsGiven = WatchdogLineHoldTicks = 0;   // RC173q
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
@@ -788,6 +790,8 @@ namespace BotTraversal.CoreV2.Agent
                 rc173q = new { turnsGiven = QueueTurnsGiven, admissionTurnsGiven = PortalAdmission.TurnsGiven, watchdogLineHoldTicks = WatchdogLineHoldTicks },   // RC173q
                 rc173p = new { passageSprints = PassageSprints, runInBrakes = RunInBrakes },   // RC173p
                 rc203 = new { intendedStops = IntendedStops, walkClimbs = WalkClimbs, jumpTakeoffsSkipped = JumpTakeoffsSkipped },   // RC203
+                rc204 = new { alternatesOffFloor = AlternatesOffFloor, fellOffLane = WalkFellOff, fellOffRoutedOn = FellOffRoutedOn, fellOffTeleported = FellOffTeleported,
+                              stepBeforeOwed = global::BotTraversal.CoreV2.Follow.TrailHost.StepBeforeOwed },   // RC204
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
                 rc173n = new { runUpHolds = RunUpHolds, runUpWaitsOut = RunUpWaitsOut, runUpRetreats = RunUpRetreats, retreatsRefused = WaitSpotPlanner.RetreatsRefused, runUpStandIns = RunUpStandIns, lineSplits = LineSplits, trailStandIns = global::BotTraversal.CoreV2.Follow.TrailHost.StandIns },   // RC173n
                 rc173m = new { walksStartedInside = WalksStartedInside, recoveryRequeues = RecoveryRequeues, queueCrossingWaitSeconds = Math.Round(QueueCrossingWaitSeconds, 1) },   // RC173m

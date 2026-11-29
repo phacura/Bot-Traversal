@@ -27,6 +27,7 @@ namespace BotTraversal.CoreV2.Agent
         private readonly LaneFollower follower = new LaneFollower();   // RC169f: entry and gates (pure)
         private float bestAlong, lastAdvanceAt, length;
         private float bestY, laneTop;          // RC203: the best height so far and the lane's top (WalkPolicy.Climbed)
+        private float laneLow;                 // RC204: the lane's lowest point (WalkPolicy.FellOffLane)
         internal int Climbs;                   // RC203: no-progress clock restarts by a climb
         internal float StartY, MaxY;           // RC203 trace: the body's height at Begin and the highest seen
         internal int Slides, OverlapsIgnored, WallClips;
@@ -117,6 +118,7 @@ namespace BotTraversal.CoreV2.Agent
             bestAlong = follower.Progress(position.x, position.z, p0.Arc);
             lastAdvanceAt = now;
             bestY = StartY = MaxY = position.y; laneTop = WalkPolicy.LaneTop(lane.Y); Climbs = 0;   // RC203
+            laneLow = WalkPolicy.LaneLow(lane.Y);   // RC204
             Slides = OverlapsIgnored = WallClips = 0;
             FailureReason = null;
             HitDoor = null;
@@ -261,7 +263,10 @@ namespace BotTraversal.CoreV2.Agent
             else if (WalkPolicy.Climbed(bestY, pos.y, laneTop)) { bestY = pos.y; lastAdvanceAt = now; Climbs++; AgentHost.WalkClimbs++; }   // RC203
             if (pos.y > MaxY) MaxY = pos.y;   // RC203 trace
             LanePolicy.PointAt(lane, Mathf.Clamp(along, 0f, length), out _, out float corridorY, out _);
-            string failure = WalkPolicy.Failure(now, lastAdvanceAt, absLateral, corridorY - pos.y,
+            bool grounded = player.MovementContext != null && player.MovementContext.IsGrounded;   // RC204
+            bool fellOff = WalkPolicy.FellOffLane(grounded, follower.EntryPending, corridorY - pos.y, laneLow, StartY, pos.y);
+            if (fellOff) AgentHost.WalkFellOff++;   // RC204
+            string failure = fellOff ? WalkPolicy.FellOffLaneReason : WalkPolicy.Failure(now, lastAdvanceAt, absLateral, corridorY - pos.y,
                 BlockedByBody ? WalkPolicy.BlockedNoProgressSeconds : WalkPolicy.NoProgressSeconds);
             if (failure != null && WalkPolicy.ExitSideCandidate(failure) && OnExitSide(pos, along, toEnd))
             { Completion = "exitSide"; return ExecutorStatus.Completed; }   // RC169e

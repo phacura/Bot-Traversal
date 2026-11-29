@@ -53,6 +53,7 @@ namespace BotTraversal.CoreV2.Follow
             internal readonly HashSet<int> ChasedEpisodes = new HashSet<int>();   // RC173y rule 2: owed demonstrations it chased over the links
             internal int ApproachEpisode;   // RC200: the step the active approach lane leads into (NextStep goes on to it)
             internal readonly HashSet<int> ApproachTried = new HashSet<int>();   // RC200: one approach lane per owed step
+            internal readonly HashSet<int> StepBeforeTried = new HashSet<int>();   // RC204: one step-before per owed step
         }
 
         private static readonly Dictionary<string, Follower> Followers = new Dictionary<string, Follower>(StringComparer.Ordinal);
@@ -82,6 +83,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int DropRunIns, DropCrouchesDeferred;   // RC195: temporary Drops on the player's run-in; crouched ones down where the player went down
         internal static int LanesFromWalked, RepeatFailures;   // RC196: lanes back from the walked point (past a retired step); failures not counted twice
         internal static int ApproachLanes, ApproachLaneMisses, ApproachLaneRepeats, ApproachChained;   // RC200: approach lanes over a NavMesh gap into an unreachable step
+        internal static int StepBeforeOwed;   // RC204: an unreachable owed step's way in (the step before it) owed instead
         internal static int ReversedSkipped, ReversedSteps;   // RC201: published links passed over because the step crossed them the other way
         internal const string ApproachSource = "approachLane";   // RC200
         private static readonly List<V3> ApproachScratch = new List<V3>(48);   // RC200
@@ -117,6 +119,7 @@ namespace BotTraversal.CoreV2.Follow
             DropRunIns = DropCrouchesDeferred = 0;   // RC195
             LanesFromWalked = RepeatFailures = 0;   // RC196
             ApproachLanes = ApproachLaneMisses = ApproachLaneRepeats = ApproachChained = 0;   // RC200
+            StepBeforeOwed = 0;   // RC204
             ReversedSkipped = ReversedSteps = 0;   // RC201
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
@@ -252,6 +255,24 @@ namespace BotTraversal.CoreV2.Follow
                     {
                         TraversalEdge lane = ApproachLane(bot, f, owed, unreachable, body, out approachFrom);
                         if (lane != null) { edge = lane; source = ApproachSource; refused = null; }
+                    }
+                    // RC204: else the step that leads into it (behind the cursor), once per owed step, where the body reaches it
+                    if (edge == null && unreachable != null && refused == "stagingUnreachable" && f.StepBeforeTried.Add(owed.EpisodeId))
+                    {
+                        int before = TrailPolicy.StepBefore(Episodes, Episodes.IndexOf(owed), Points);
+                        TrailEpisode prev = before >= 0 ? Episodes[before] : null;
+                        string prevSource = null;
+                        TraversalEdge prevEdge = prev == null ? null : Resolve(bot, f, prev, null, plainComplete, plainLength, trailLength, out prevSource, out _);
+                        if (prevEdge != null && !StagingUnreachable(body, PrivateLinkPublisher.U(prevEdge.StagingIn)))
+                        {
+                            V2Log.Event("v2.trail.stepBefore", bot, new
+                            {
+                                owed = owed.EpisodeId, owedKind = owed.Kind, before = prev.EpisodeId, kind = prev.Kind, edgeId = prevEdge.Id,
+                                cursor = f.Cursor, start = prev.StartSeq, end = prev.EndSeq, staging = Vec(prevEdge.StagingIn), unreachable = unreachable.Id
+                            });
+                            StepBeforeOwed++;
+                            owed = prev; edge = prevEdge; source = prevSource; refused = null; unreachable = null;
+                        }
                     }
                 }
             }
@@ -1243,6 +1264,7 @@ namespace BotTraversal.CoreV2.Follow
                 dropRunIns = DropRunIns, dropCrouchesDeferred = DropCrouchesDeferred,   // RC195
                 lanesFromWalked = LanesFromWalked, repeatFailures = RepeatFailures,   // RC196
                 approach = new { lanes = ApproachLanes, misses = ApproachLaneMisses, repeats = ApproachLaneRepeats, chained = ApproachChained },   // RC200
+                stepBeforeOwed = StepBeforeOwed,   // RC204
                 reversed = new { skipped = ReversedSkipped, steps = ReversedSteps },   // RC201
                 teleported = Teleported, teammateHolds = TeammateHolds, sameWayMatches = SameWayMatches,   // RC173h
                 teammateChaseHolds = TeammateChaseHolds,   // RC173y rule 2

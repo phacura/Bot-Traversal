@@ -1119,6 +1119,20 @@
 | 實機要確認 | 1. 分析報告開頭是 1.0.1+RC203.SPT416。 2. RC203 一節：intended stops 與 brakes left；Walk climb progress 的次數；Walk noProgress stalls 的 rise / climbs；Jump 的 takeoffSkipped。 3. 蹲著爬上車斗那種 WalkThrough，第一次就過。 |
 | 下一步 | RC204：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標；不用 Sandbox）。 |
 
+## RC204：從 Walk lane 掉到下層時，從所在的那層繼續走；備用連結只用同一層的；搆不到的步驟改從前一步走過去
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC203 的兩局（PIT、4 名隊友）：Interchange 20261129-134933（19 分鐘）嘗試失敗 5.68 %、未嘗試 5.8 / 10 分鐘、teleport 6.33、卡住超過 8 秒 3 次，未達標；bigmap 20261129-141214（8 分鐘）只有卡住超過 8 秒 1 次未達標。Interchange 的失敗全在同一處（一個高台，旁邊有窄邊；西側地面要 Climb 或 Jump 上去，從西側走 NavMesh 到東側要繞 188 - 196 m）。 |
+| 退後重來（6 次） | 軌跡鏈從 Jump（地面 → 窄邊，落點在窄邊邊緣）直接接一段折返的 Walk（窄邊 → 台面）。身體帶著 Jump 的 2.5 - 2.7 m/s 滑出窄邊，落回下方地面（比 lane 低 1.08 - 1.11 m）。原本的「掉出走廊」門檻是 1.5 m，所以沒有觸發；Walk 對著上方的面推了約 2.5 秒才 noProgress，梯子接著 RestartFromStart：走回在窄邊上的 staging（approachStalled），換同樣在上面的備用連結，最後 teleport。這就是你看到的「執行到一半退後重新執行」。修正：`WalkPolicy.FellOffLane`：身體著地、比所在處的 lane 低 0.8 m 以上（`FellOffBelowCorridorMetres`），而且比 lane 最低點和自己的起點都低 0.5 m 以上（`FellOffBelowLaneMetres`），立即判定 `fellOffLane`（原因 LandingInvalid）。梯子的第一個決定（在 lane 內續走與身體側別之前）：從身體到你（一般 Bot 是到目的地）的 NavMesh 路徑短（`FailureLadder.ShortWayOn`：不超過直線 × 2.5 + 10 m），就 RouteAround 從所在的那層繼續；否則直接最後一步（隊友 teleport 到遠端，一般 Bot 釋放）。絕不 RestartFromStart、AlternateTemplate、RetryTransient、Restage、Unstick。 |
+| 排隊的隊友繞遠路（8 次） | 梯子的 AlternateTemplate 和 Jump 的替代連結（jumpStandIn `outOfRange`）選到 staging 在上一層的 WalkThrough（高 0.64 - 1.21 m，NavMesh 要繞 190 m）。結果是接近卡住後 teleport，或真的去走那 196 m。修正：`FailureLadder.AlternateOnFoot(plainPath, planar, dy)`：備用連結的 staging 必須走得到。有 NavMesh 路徑時，長度不超過直線 × 2 + 8 m（`AlternateDetourScale` / `AlternateDetourSlackMetres`）；身體不在 NavMesh 上（在連結裡）時，要在高低差 0.5 m、距離 4 m 以內（`AlternateLevelDy` / `AlternateNearMetres`）。`FindAlternate` 與 `FindRunUpStandIn` 都套用，拒絕的次數計入 `alternatesOffFloor`。 |
+| 游標跳過剛記下的步驟（1 次，188 m） | 隊友 Chase（plainPartial）把游標移到你最新的麵包屑（2100）；60 ms 後才記下那一步（WalkThrough 2099 - 2100，台面 → 窄邊），所以它在游標後面。被欠的是下一步（從窄邊 DropDown），staging 在窄邊上，搆不到，於是 Chase，走 NavMesh 繞了 188 m。修正：`TrailPolicy.StepBefore`：被欠的步驟 staging 搆不到，而且 RC200 的接近 lane 也不成時，找通往它的那一步（終點離它的入口 2 m、高差 1.5 m 以內，最多晚 2 個麵包屑開始，中間你沒有離開，`LeftBetween`）。那一步的 staging 走得到，就先欠那一步（每個被欠步驟只試一次，記 `v2.trail.stepBefore`）。 |
+| 計數 | `v2.agent.summary` 多了 `rc204 { alternatesOffFloor, fellOffLane, fellOffRoutedOn, fellOffTeleported, stepBeforeOwed }`；`v2.trail.summary` 多了 `stepBeforeOwed`；新事件 `v2.trail.stepBefore`。分析器新增「RC204」一節（掉出 lane 與後續、備用連結 4 秒內接近卡住、改欠前一步）；矩陣 gate 改成 rc204，舊報告會重新分析。 |
+| 預期（誠實說） | 這三種情況以後不會再退後重來，也不會再去繞 190 m，但 teleport 不一定會變少：掉下去而你在另一側時，最後一步仍是 teleport（只是 0.1 秒就決定，不再先繞 5 - 8 秒）。滑出窄邊本身（EFT 的慣性）這版沒有處理；要看實機的 `fellOffLane` 次數，決定下一版要不要在 Jump 接 Walk 時先煞車。bigmap 那一次卡住超過 8 秒不在這版範圍。 |
+| 測試 | RC169 測試第 115 節：LaneLow；FellOffLane（這局的掉落、在空中、走向 lane 起點、不到 0.8 m、往下的 lane、起點一樣低、NaN）；梯子（短路 → RouteAround、長路 → Teleport / 釋放、RouteAround 失敗 → 最後一步、絕不 Restart / Alternate / 續走）；ShortWayOn；AlternateOnFoot（這局的 4 個 staging、同層保留）；StepBefore（這局的兩步、你中途離開、太遠、另一層）；程式碼位置、計數、事件、分析器、矩陣、roadmap 的釘選；新規則不含地圖、位置、物件或 Bot 名稱。第 114 節的 gate 釘選依規則遷移到 rc204。 |
+| 實機要確認 | 1. 分析報告開頭是 1.0.1+RC204.SPT416。 2. RC204 一節：Walk falls off the lane 與後續（routedAround / teleported）、alternates 接近卡住應該是 0、steps before。 3. 立交橋那個高台：隊友不再走回上面再 teleport，排隊的隊友不再繞一大圈。 |
+| 下一步 | RC205：驗收（RC176 要連續 3 局、每局 3 分鐘以上、跨 2 張以上地圖都達標）。Sandbox 是中心區（Ground Zero），可以用來測試。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

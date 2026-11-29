@@ -219,6 +219,7 @@ namespace BotTraversal.CoreV2.Agent
                 case RecoveryStep.RouteAround:
                 {
                     bool routed = Detour("routeAround:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.RouteAround));
+                    if (routed && FailureLadder.FellOffLane(edgeClass, ticket.Failure.Detail)) AgentHost.FellOffRoutedOn++;   // RC204
                     if (routed) FinishTicket("routedAround", now); else StepOutcome(false, "reissueFailed", now);
                     return;
                 }
@@ -258,6 +259,7 @@ namespace BotTraversal.CoreV2.Agent
                     bool moved = TeleportToNearerEnd(out Vector3 to, out string end);
                     LastTeleportAt = now;   // RC172c5
                     AgentHost.Teleports++;
+                    if (FailureLadder.FellOffLane(edgeClass, ticket.Failure.Detail)) AgentHost.FellOffTeleported++;   // RC204
                     if (moved && end == TeleportPolicy.FarEnd) AgentHost.TrailTeleportsAcross++;   // RC196
                     V2Log.Event("v2.agent.teleport", Bot, new { edgeId = EdgeId, moved, to = moved ? V(to) : null, end });   // RC196: end
                     Detour("teleport:" + ticket.Failure.Detail, now, FailureLadder.CooldownSeconds(RecoveryStep.Teleport));
@@ -365,6 +367,9 @@ namespace BotTraversal.CoreV2.Agent
             pre.LandedLowerOnWay = edgeClass == EdgeClass.Drop && report.Side == BodySide.ExitSide && alive &&
                                    DropPolicy.LowerOnTheWay(OnPlainNavMesh(body, 0.35f, 0.4f), settle.y - body.y, WayOnFrom(body, pre.IsFollower, pre.PathExistsWithoutEdge));
             if (pre.LandedLowerOnWay && !pre.SettleReachableOnNavMesh) AgentHost.LowerLandingsOnWay++;
+            // RC204: a Walk that fell off its lane goes on from the floor it landed on (FailureLadder.FellOffLane / ShortWayOn)
+            pre.FellOffLane = FailureLadder.FellOffLane(edgeClass, report.Detail);
+            pre.WayOnShort = pre.FellOffLane && alive && ShortWayOnFrom(body, pre.IsFollower);
             return pre;
         }
 
@@ -416,6 +421,31 @@ namespace BotTraversal.CoreV2.Agent
             catch { return false; }
         }
 
+        /// <summary>
+        /// RC204: a short plain way on from where the body stands: a follower - to the player's newest point on the NavMesh;
+        /// any other bot - to its destination (FailureLadder.ShortWayOn).
+        /// </summary>
+        private bool ShortWayOnFrom(Vector3 body, bool follower)
+        {
+            Vector3 to;
+            if (follower) { if (!global::BotTraversal.CoreV2.Follow.TrailHost.LeaderGround(out to)) return false; }
+            else if (destination.HasValue) to = destination.Value;
+            else return false;
+            return FailureLadder.ShortWayOn(WaitSpotPlanner.PlainPathLength(body, to), Planar(body, to));
+        }
+
+        /// <summary>RC204: the alternate link's staging point is reached on foot from the body (FailureLadder.AlternateOnFoot).</summary>
+        private bool AlternateOnFoot(TraversalEdge e)
+        {
+            if (e == null || !AgentHost.Alive(Bot) || !BotMoverAdapter.TryPosition(Bot, out Vector3 body)) return true;
+            Vector3 s = PrivateLinkPublisher.U(e.StagingIn);
+            float planar = Planar(body, s);
+            float path = planar <= 0.6f ? planar : WaitSpotPlanner.PlainPathLength(body, s);
+            if (FailureLadder.AlternateOnFoot(path, planar, s.y - body.y)) return true;
+            AgentHost.AlternatesOffFloor++;
+            return false;
+        }
+
         /// <summary>A plain-NavMesh route from the body to the destination (the link not used).</summary>
         private bool PathWithoutLinks(Vector3 body)
         {
@@ -439,6 +469,7 @@ namespace BotTraversal.CoreV2.Agent
                 TraversalEdge e = kv.Value;
                 if (e.Id == EdgeId || kv.Key > AlternateMetres) continue;
                 if (Planar(PrivateLinkPublisher.U(e.SettleOut), settle) > AlternateMetres) continue;
+                if (!AlternateOnFoot(e)) continue;   // RC204
                 return e;
             }
             return null;
@@ -474,7 +505,7 @@ namespace BotTraversal.CoreV2.Agent
                         float path = WaitSpotPlanner.PlainPathLength(es, jumpSettle);
                         if (NavRoute.Reachable(path, settleGap)) walkOn = path;
                     }
-                    if (RunUpPolicy.AlternateFits(entryGap, settleGap, dy, walkOn)) return e;
+                    if (RunUpPolicy.AlternateFits(entryGap, settleGap, dy, walkOn) && AlternateOnFoot(e)) return e;   // RC204
                 }
             }
             catch { }

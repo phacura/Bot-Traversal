@@ -273,6 +273,34 @@ namespace BotTraversal.CoreV2.Agent
         // can be restarted only (top - start) / ClimbStepMetres times, so a body that stops rising still fails as before.
         internal const float ClimbStepMetres = 0.04f, ClimbBelowTopMetres = 0.1f;
 
+        // RC204 (Interchange raid 20261129-134933, 834 - 1053 s, six times): a trail chain went straight from a Jump onto a
+        // narrow ledge into a Walk that turned back across it. The body kept the Jump's 2.5 m/s, slid off the ledge and landed
+        // 1.1 m below the lane on the ground beside it; the Walk pushed into the face above for 2.5 s (noProgress), then the
+        // ladder walked it back to a staging point up on the ledge (approachStalled), took another link up there and teleported
+        // it. The fall was under MaxDropBelowMetres (1.5 m), so the walk never said it fell. A grounded body more than
+        // FellOffBelowCorridorMetres under the lane where it is, and more than FellOffBelowLaneMetres under both the lane's
+        // lowest point and its own start, is off the lane on a floor below: "fellOffLane", at once.
+        internal const float FellOffBelowCorridorMetres = 0.8f, FellOffBelowLaneMetres = 0.5f;
+        internal const string FellOffLaneReason = "fellOffLane";
+
+        /// <summary>RC204: the lowest lane point, or NaN for no lane.</summary>
+        internal static float LaneLow(float[] ys)
+        {
+            if (ys == null || ys.Length == 0) return float.NaN;
+            float low = float.PositiveInfinity;
+            foreach (float y in ys) if (!float.IsNaN(y) && y < low) low = y;
+            return float.IsPositiveInfinity(low) ? float.NaN : low;
+        }
+
+        /// <summary>RC204: a grounded body on a floor below the whole lane and below where it started (not while walking to the lane's start).</summary>
+        internal static bool FellOffLane(bool grounded, bool entryPending, float belowCorridor, float laneLow, float startY, float y)
+        {
+            if (!grounded || entryPending) return false;
+            if (float.IsNaN(belowCorridor) || float.IsNaN(laneLow) || float.IsNaN(startY) || float.IsNaN(y) ||
+                float.IsInfinity(belowCorridor) || float.IsInfinity(laneLow) || float.IsInfinity(startY) || float.IsInfinity(y)) return false;
+            return belowCorridor > FellOffBelowCorridorMetres && laneLow - y > FellOffBelowLaneMetres && startY - y > FellOffBelowLaneMetres;
+        }
+
         /// <summary>RC203: the highest lane point (the lane's top), or NaN for no lane.</summary>
         internal static float LaneTop(float[] ys)
         {

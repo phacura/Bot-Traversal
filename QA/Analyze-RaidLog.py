@@ -363,6 +363,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc204_section(events, w, out)  # RC204: Walk falls off the lane, alternates on another floor, the step before an owed step
     rc183_section(events, w, out)  # RC183: live leg chains of the raid's demonstrations, the legacy store full, a build older than RC182
     rc182_section(events, w, out)  # RC182: demonstrations published in the same raid, Core v2's own record of them
     rc181_section(events, w, out)  # RC181: game-started raid, settled NavMesh, own-AI waits on an owed step, trial links
@@ -3011,6 +3012,66 @@ def rc203_intended_stops(events):
     return out
 
 
+def rc204_section(events, w, out):
+    """RC204 (raids 20261129-134933 Interchange, -141214 bigmap; RC203, PIT). Interchange: every failure at one place. A trail
+    chain went from a Jump onto a narrow ledge into a Walk back across it; the body slid off onto the ground 1.1 m below and the
+    ladder walked it back to a staging point up on the ledge, took another link up there and teleported it (six times). The
+    ladder's alternates and the Jump's stand-ins were links staged on the floor above the body (approach stalled, teleport, or
+    the 196 m way round). A chase moved the cursor past a step captured 60 ms later; the next step was out of reach and the
+    follower ran 188 m round. Lists Walk falls off the lane and how they went on, alternates whose approach stalled at once,
+    the steps before an owed step owed instead, and the agent's RC204 counters."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    fails = [e for e in events if e.get('eventType') == 'v2.agent.failure' and not str((e.get('payload') or {}).get('reason') or '').startswith('forced:')]
+    falls = [e for e in fails if (e.get('payload') or {}).get('reason') == 'fellOffLane']
+    results = [e for e in events if e.get('eventType') == 'v2.arbiter.result']
+
+    def ended(e):
+        p = e.get('payload') or {}
+        t = e.get('raidTime') or 0
+        for r in results:
+            rp = r.get('payload') or {}
+            if _rc203_who(r) == _rc203_who(e) and rp.get('edgeId') == p.get('edgeId') and 0 <= (r.get('raidTime') or 0) - t <= 10:
+                return rp.get('outcome')
+        return '?'
+    alts = [e for e in events if e.get('eventType') == 'v2.agent.alternate']   # a Jump's stand-in logs v2.agent.jumpStandIn as well
+    stalled = []
+    for a in alts:
+        t = a.get('raidTime') or 0
+        to = (a.get('payload') or {}).get('to')
+        for f in fails:
+            fp = f.get('payload') or {}
+            if _rc203_who(f) == _rc203_who(a) and fp.get('edgeId') == to and 0 <= (f.get('raidTime') or 0) - t <= 4 and \
+                    fp.get('reason') in ('approachStalled', 'approachTimeout'):
+                stalled.append((a, f))
+                break
+    befores = [e for e in events if e.get('eventType') == 'v2.trail.stepBefore']
+    restarts = [e for e in events if e.get('eventType') == 'v2.agent.restart']
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    counters = (summaries[-1].get('rc204') if summaries else None) or {}
+    if rc < 204 and not falls and not stalled and not befores and not counters:
+        return
+    w('')
+    w('## RC204 Falls off a Walk lane, alternates on another floor, the step before an owed step')
+    w('- Walk falls off the lane: %d%s; restarts from the start %d' % (
+        len(falls), (' (' + ', '.join('%.1f s %s #%s -> %s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('edgeId'), ended(e))
+                                      for e in falls[:8]) + ')') if falls else '', len(restarts)))
+    w('- Alternates / stand-ins: %d; approach stalled within 4 s: %d%s' % (
+        len(alts), len(stalled), (' (' + ', '.join('%.1f s %s #%s -> #%s %s' % (a.get('raidTime') or 0, _rc203_who(a), (a.get('payload') or {}).get('from'),
+                                  (a.get('payload') or {}).get('to'), (f.get('payload') or {}).get('reason')) for a, f in stalled[:8]) + ')') if stalled else ''))
+    w('- Steps before an owed step owed instead: %d%s' % (
+        len(befores), (' (' + ', '.join('%.1f s %s episode %s for %s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('before'),
+                                        (e.get('payload') or {}).get('owed')) for e in befores[:8]) + ')') if befores else ''))
+    if counters:
+        w('- Agent counters: alternates off the floor %s, fell off %s (routed on %s, teleported %s), step before owed %s' % (
+            counters.get('alternatesOffFloor', 0), counters.get('fellOffLane', 0), counters.get('fellOffRoutedOn', 0),
+            counters.get('fellOffTeleported', 0), counters.get('stepBeforeOwed', 0)))
+    out['rc204'] = {'fellOffLane': len(falls), 'fellOffEnded': collections.Counter(ended(e) for e in falls), 'restarts': len(restarts),
+                    'alternates': len(alts), 'alternatesStalled': len(stalled), 'stepBefore': len(befores), 'counters': counters}
+    w('')
+
+
 def rc203_section(events, w, out):
     """RC203 (raids 20261127-112122 Interchange, -113512 bigmap, -114828 factory4_day; RC202, PIT, 1 follower). factory: hand-over
     brakes 2 of 5 (40 %), both a nearLeader Stop beside a standing player - the hand-back's own result, now an intended stop.
@@ -4685,7 +4746,8 @@ def matrix_section(events, w, out, t0, t1):
         'pitCore': opts.get('pitFollowersCore'), 'pitCoreIs': opts.get('pitFollowersCoreIs')   # RC176: which core drove the PIT followers
     }
     # RC203 migration: the gate counts failure episodes and leaves out intended stops (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc201'})
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc203'}
+    # RC204 migration: reports carry the RC204 section; older ones are analyzed again (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc203'})
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc204'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
     w('- %s, %s, %.1f min, %d followers, PassThrough %s, zombie mode %s, Fika host %s; test bots %s; targets %s'

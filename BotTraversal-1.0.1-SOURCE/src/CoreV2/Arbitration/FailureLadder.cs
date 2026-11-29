@@ -81,6 +81,8 @@ namespace BotTraversal.CoreV2.Arbitration
             public bool RescueFirst;                // RC174a: F12 test tools 18 - a test bot's test-forced failure (RescueProbePolicy.RescueFirst)
             public bool StalledBeforeFar;           // RC196: StalledBeforeFar (a Walk / Drop stall that never reached the far side)
             public bool AlreadyRestarted;           // RC196: RestartFromStart ran in this failure episode
+            public bool FellOffLane;                // RC204: a Walk body on a floor below its lane (WalkPolicy.FellOffLane)
+            public bool WayOnShort;                 // RC204: the plain way on from the body is short (ShortWayOn)
         }
 
         internal struct Decision
@@ -108,6 +110,14 @@ namespace BotTraversal.CoreV2.Arbitration
             string skipped = null;
             if (i.Failure.Class == FailureClass.Attempted)
             {
+                // RC204: a body that fell off its lane onto a floor below never walks back to a staging point up there, nor
+                // takes another link up there: on along a short plain way (RouteAround), else the last step at once
+                if (i.FellOffLane)
+                {
+                    if (i.Previous != RecoveryStep.None) return Last(i, i.Previous + ":failed");
+                    if (i.WayOnShort) return Step(RecoveryStep.RouteAround, left, skipped);
+                    return Last(i, Add(skipped, RecoveryStep.RouteAround, "wayOnLong"));
+                }
                 // RC172b3: a Walk body inside its lane resumes forward from where it is (one RetryTransient) before any step
                 // that walks it back to the entry (AlternateTemplate's staging, UnstickToNearestEnd toward the entry).
                 if (i.Previous == RecoveryStep.None && ResumeFirst(i)) return Step(RecoveryStep.RetryTransient, left, skipped);
@@ -317,6 +327,7 @@ namespace BotTraversal.CoreV2.Arbitration
                 case "motionRejected": return FailureCause.EngineRejected;
                 case "lateralDrift": return FailureCause.OffCourse;
                 case "fellBelowCorridor":
+                case "fellOffLane":   // RC204
                 case "landingInvalid":
                 case "airborneTimeout": return FailureCause.LandingInvalid;
                 case "fellShort": return FailureCause.FellShort;
@@ -389,6 +400,38 @@ namespace BotTraversal.CoreV2.Arbitration
         /// <summary>Causes worth one more try with the same action (blocked, engine refused the input).</summary>
         internal static bool IsTransient(FailureCause c, bool blockedByBody)
             => c == FailureCause.BodyBlocked || c == FailureCause.EngineRejected || (c == FailureCause.ExecuteStalled && blockedByBody);
+
+        // RC204 (Interchange raid 20261129-134933): from the ground the fallen body stood on, the plain way to the player ran
+        // 188 - 196 m round the block for a player 15 - 20 m away. A way on is short within ShortWayOnScale x the straight
+        // distance + ShortWayOnSlackMetres.
+        internal const float ShortWayOnScale = 2.5f, ShortWayOnSlackMetres = 10f;
+
+        /// <summary>RC204: the failure is a Walk that fell off its lane (WalkPolicy.FellOffLane).</summary>
+        internal static bool FellOffLane(EdgeClass c, string detail) => c == EdgeClass.Walk && detail == "fellOffLane";
+
+        /// <summary>RC204: a complete plain path no longer than ShortWayOnScale x the straight distance + ShortWayOnSlackMetres.</summary>
+        internal static bool ShortWayOn(float pathLength, float straight)
+        {
+            if (float.IsNaN(pathLength) || float.IsNaN(straight) || float.IsInfinity(pathLength) || pathLength < 0f || straight < 0f) return false;
+            return pathLength <= straight * ShortWayOnScale + ShortWayOnSlackMetres;
+        }
+
+        // RC204 (Interchange raid 20261129-134933, eight times): the ladder's alternate and a Jump's stand-in were links whose
+        // staging point stood on the floor above the body (0.6 - 1.2 m up) and the plain way there ran 190 m round; the
+        // approach stalled and the follower was teleported, or walked the 196 m. An alternate is taken only where its staging
+        // point is reached on foot: a plain path no longer than AlternateDetourScale x the straight distance +
+        // AlternateDetourSlackMetres, or - without a plain path from the body (inside a link) - within AlternateLevelDy and
+        // AlternateNearMetres of it.
+        internal const float AlternateDetourScale = 2f, AlternateDetourSlackMetres = 8f, AlternateLevelDy = 0.5f, AlternateNearMetres = 4f;
+
+        /// <summary>RC204: the alternate's staging point is reached on foot from the body (on the same floor).</summary>
+        internal static bool AlternateOnFoot(float plainPath, float planar, float dy)
+        {
+            if (float.IsNaN(planar) || float.IsInfinity(planar) || planar < 0f) return false;
+            if (!float.IsNaN(plainPath) && !float.IsInfinity(plainPath) && plainPath >= 0f)
+                return plainPath <= planar * AlternateDetourScale + AlternateDetourSlackMetres;
+            return !float.IsNaN(dy) && Math.Abs(dy) <= AlternateLevelDy && planar <= AlternateNearMetres;
+        }
 
         private static Decision Step(RecoveryStep s, float left, string skipped)
             => new Decision { Step = s, BudgetSeconds = Math.Min(StepBudget(s), left), SkippedBecause = skipped };
