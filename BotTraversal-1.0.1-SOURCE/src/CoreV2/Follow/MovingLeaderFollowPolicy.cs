@@ -44,7 +44,8 @@ namespace BotTraversal.CoreV2.Follow
             PathFresh,
             ForceIdleMover,
             ForceDecisionDue,
-            ForceStaleTarget
+            ForceStaleTarget,
+            Airborne            // RC209: off the ground for a moment - the chase state is kept, nothing forced
         }
 
         internal readonly struct Input
@@ -63,12 +64,14 @@ namespace BotTraversal.CoreV2.Follow
             internal readonly float TargetStaleness;        // mover destination to leader (m); < 0 unknown
             internal readonly float SinceLastForce;         // seconds; large when never forced
             internal readonly bool TraversalWorkAhead;      // RC161: unconsumed leader traversal / BT route delivery owns approach
+            internal readonly bool Airborne;                // RC209: the body is off the ground (Eligible then ignores the ground)
 
             internal Input(float movingFollowDistance, bool eligible, bool pitAlreadyForcing, float distance,
                 float pitFollowDistance, float leaderSpeed, float leaderStoppedSeconds, bool postTraversalRecent,
                 bool wasActive, bool decisionDue, bool moverHasPath, float targetStaleness, float sinceLastForce,
-                bool traversalWorkAhead = false)
+                bool traversalWorkAhead = false, bool airborne = false)
             {
+                Airborne = airborne;
                 MovingFollowDistance = movingFollowDistance; Eligible = eligible; PitAlreadyForcing = pitAlreadyForcing;
                 Distance = distance; PitFollowDistance = pitFollowDistance; LeaderSpeed = leaderSpeed;
                 LeaderStoppedSeconds = leaderStoppedSeconds; PostTraversalRecent = postTraversalRecent;
@@ -97,6 +100,12 @@ namespace BotTraversal.CoreV2.Follow
                 return new Output(false, false, 0f, Reason.Disabled);
             if (!input.Eligible || float.IsNaN(input.Distance) || float.IsInfinity(input.Distance) || input.PitFollowDistance <= 0f)
                 return new Output(false, false, 0f, Reason.Ineligible);
+            // RC209 (raid 20261129-220202, factory, Ghost 1080 - 1092 s): a body bumping over a low obstacle left the ground
+            // every second or so; each time the chase ended as Ineligible and started again 0.1 - 0.5 s later (9 start/end pairs
+            // in 11 s), and every new start could force PIT's Follow again. Off the ground the chase keeps its state and forces
+            // nothing; eligibility itself no longer depends on the ground.
+            if (input.Airborne)
+                return new Output(input.WasActive, false, 0f, Reason.Airborne);
             // RC161: while the leader has a recorded traversal this follower has not consumed (or BT is
             // delivering a route/portal approach), BT's breadcrumb route owns the approach and run-up.
             // A direct PIT path to the leader would carry the follower onto the entry without run-up.

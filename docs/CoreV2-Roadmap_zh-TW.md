@@ -1190,6 +1190,24 @@
 | 驗證 | 測試新增第 119 節（#800005 的 level 重播、`LevelArrival` 的界限、真正的 Drop 不受影響；`ChaseTogether` 的正例與 10 個反例；1.5 s 的重算間隔與仍會立刻強制的兩種情況；畫面外凍結不算、畫面上凍結算；接線 pin、summary 的 rc208、分析器與矩陣、文件、不含地圖或角色名稱）。RC160 的重算間隔 pin、第 5 節「從沒掉下去」的 pin、第 118 節 START_HERE pin 遷移；矩陣 gate 遷移到 RC208。 |
 | 下一步 | RC209：實機驗收 RC208（衝刺與下樓時看門狗傳送變少、`chaseContactsSkipped` 合理、`level` 的 Drop 沒有失敗、animatorFrozen 變少），再看 Jump #88／#20 起跳失敗、Climb #31 走不到起點，以及戰鬥、Sandbox、單一隊友、沒裝 PIT 的一般 Bot 這些還沒測過的情境。 |
 
+## RC209（2.0.0）：已接通的 leg chain 不發佈；chain 中途保留通道；NavMesh 外不退後；起點下方不重試；一起追趕不讓路；空中不中斷追趕；隊友的門
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC208 的兩局（PIT、4 名隊友）：Interchange 20261129-214646、factory4_day 20261129-220202。使用者回報：Interchange 隊友執行後沒跟上、回退、繞遠路；工廠隊友有時卡住、緩慢移動、亂傳送，而使用者只走在 NavMesh 到得了的地方。要求檢查是否學到錯誤資料、找出沒提到的問題，並把版本升到 2.0.0。 |
+| leg chain（Interchange） | 當局合成的 #700007 = DropDown #46（落到不在 NavMesh 上的貨車平台）+ Climb #43（再爬上去），兩端已由 #50 接通。隊友依序跳到平台上；第二個為讓出 #43 的通道，`WaitSpotPlanner.TryRetreat` 給了平台旁低 0.66 m 的凹處（769.8 s），從那裡 plain 路線長 194 m；Ghost／Leon 在 763.96／773.5 s 的 NoAttempt 失敗走 RetrySame 撞進台階，再 RouteAround 194 m（你只在 20 m 外）。最後一步的傳送會傳回 NavMesh 外的 staging。 |
+| 修正 A0 | `LegChainPolicy.AlreadyJoined(isChain, pathComplete, pathLength, straight)`：`PrivateLinkPublisher.TryPublish` 在 `NavMesh.AddLink` 之前，在 `NavQueryObserver.Scope(LinkRules.AllAreasMask)` 內用已發佈的 link 算兩端的路；完整且 ≤ 直線 × 1.25 + 1 m → 不發佈（`linksAlreadyConnect`），計數 `ChainsAlreadyJoined`（`link.publish` 與 summary）。chain 在所有單一 link 之後發佈，所以這時單一 link 都已經在 NavMesh 上。 |
+| 修正 A1 | chain 中途保留：`AgentTrail.ContinueLeg` 在 `LeavePortal("legChain")` 之前記下這一段的 line；身體不在 plain NavMesh（0.5 m）上時 `PortalAdmission.HoldMiddle(line, id, now)`（`PortalAdmissionPolicy.HoldsMiddle`），8 s（`MiddleHoldSeconds`）內別的 bot 的 `RequestCrossing` 被授予時改成 WaitForExitClear（`MiddleWaits`）。`EndLegChain` 與 `LeaveAll` 會 `ReleaseMiddle`。事件 `v2.trail.middleHold`。 |
+| 修正 A2 | `RunUpPolicy.MayRetreat(bodyOnPlainNavMesh)`：身體 0.5 m 內沒有 plain NavMesh 就不退後（`bodyOffNavMesh`，`RetreatsOffNavMesh`）。 |
+| 修正 A3 | `FailureLadder.BelowStagingPoint(above, planar, walkable)`：NoAttempt 失敗、身體比 staging 低 0.4 m 以上、2.5 m 內、staging 不在 plain NavMesh 上或沒有短路線 → `Input.BelowStaging`。第一步跳過 Restage／RetrySame（`bodyBelowStaging`），way on 短就 RouteAround，否則直接最後一步（`RouteAround:wayOnLong`）。`TeleportPolicy.ToFarEnd(pit, trailStep, stagingOffNavMesh)`：PIT 隊友的 staging 不在 NavMesh 上時傳到遠端。 |
+| 修正 A4 | 互相讓路（615 - 627 s）：Ghost 與 Chris 在 12 - 16 m 外追走得慢（0.6 - 1.2 m/s）的你，7 s 內互讓 4 次，626 - 627 s 都被傳送。`YieldPolicy.ChaseTogether` 新增追趕分支：雙方都離你至少 `CatchUpLeaderMetres`（8 m）、行進方向朝你（60° 內）→ 不讓路，不看你的速度。 |
+| 修正 F1（factory） | 追你的跟隨在每次跳躍時 Ineligible（`IsGrounded` 為 false）→ end → 重新開始。`PitTrailDriver.MovingFollowEligible(bot, groundAgnostic: true)`；空中時 `MovingLeaderFollowPolicy.Reason.Airborne` 維持原狀態、不強制（`AirborneHolds`）。Ineligible 的 end 事件記 `MovingFollowIneligibleWhy`。 |
+| 修正 D1／D2 | `FollowerDoors`（PIT 自己的跟隨下門由 EFT 的 `BotDoorOpener` 處理）：D1 隊友 `_currentDoorLink` 的門開著且 `MidClose` 在 4 m 內 → 每 5 s 由 `DoorLinkIndex.StampOpen` 蓋上 `LastOpenByBotTime`（EFT 的 15 s ForcedNotClose），隊伍經過時門不被關、不會因 `NearDoor` 被壓到 0.5 m/s（Knight 1080 - 1088 s）。D2 看門狗第一階段沒有 BT 的東西可放（`nothingHeld`）時，門關著、可操作、沒在互動、`MidOpen` 在 2.5 m 內 → `BotDoorOpener.Interact(door, Open)`（Ghost 1076 - 1096 s）。只讀 EFT 自己的開門程式，不寫死 SAIN／PIT 版本。 |
+| 學到的資料 | 沒有壞掉的紀錄；失敗兩次的 DropDown 沒有發佈。問題在當局的 chain 合成方式。 |
+| 其他 | 版本 2.0.0（`AssemblyVersion`、`BepInPlugin`、`DiagnosticsSession`、csproj）；server 仍是 1.0.1。跟隨快照的門多記 `operatable`、`nearDoor`、`moverState`。 |
+| 驗證 | 測試新增第 120 節（`AlreadyJoined` 的界限與 TryPublish 的順序；`MayRetreat`；middle hold 的模擬：保留、釋放、8 s 到期；BelowStaging 的三種決定與 `BelowStagingPoint` 的界限；`ToFarEnd` 三參數；`ChaseTogether` 追趕的正反例；Airborne；`FollowerDoorPolicy` 的界限與接線；summary 的 rc209、版本 2.0.0、分析器與矩陣、文件、不含地圖或角色名稱）。RC208 的兩個慢速／回頭玩家反例改到 6 m（追趕範圍內），RC204 的 WayOnShort pin、版本 pin、gate pin 依規則遷移。 |
+| 下一步 | RC210：實機驗收 RC209 / 2.0.0（Interchange 同一處 `chainsAlreadyJoined`、沒有凹處與 194 m 遠路；`middleHold` 時下一個在入口等；工廠 `doorsKeptOpen`／`doorAssist`、門前不再慢走、看門狗傳送變少；`airborneHolds`），再看戰鬥、Sandbox、單一隊友、沒裝 PIT 的一般 Bot。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

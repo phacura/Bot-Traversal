@@ -36,6 +36,22 @@ namespace BotTraversal.CoreV2.Topology
         internal static int Count => Links.Count;
         internal static int SelfCheckFailures { get; private set; }
         internal static int SameWaySkipped { get; private set; }   // RC176: not published, another published link is the same way
+        internal static int ChainsAlreadyJoined { get; private set; }   // RC209: leg chains whose ends published links already join
+
+        /// <summary>RC209: the path length from <paramref name="start"/> to <paramref name="end"/> with BT's published links visible; NaN without a path.</summary>
+        private static float LinkedPathLength(Vector3 start, Vector3 end, out bool complete)
+        {
+            complete = false;
+            bool calculated;
+            using (NavQueryObserver.Scope(LinkRules.AllAreasMask))
+                calculated = NavMesh.CalculatePath(start, end, NavMesh.AllAreas, CheckPath);
+            if (!calculated || CheckPath.status != NavMeshPathStatus.PathComplete) return float.NaN;
+            complete = true;
+            Vector3[] c = CheckPath.corners;
+            float total = 0f;
+            for (int i = 1; i < c.Length; i++) total += Vector3.Distance(c[i - 1], c[i]);
+            return total;
+        }
         // RC170f: links held off the NavMesh while the F12 sweep tests a neighbour of the same crossing
         private static readonly List<int> HeldIds = new List<int>();
         internal static int HeldCount => HeldIds.Count;
@@ -48,6 +64,7 @@ namespace BotTraversal.CoreV2.Topology
             DisabledReason = string.Empty;
             SelfCheckFailures = 0;
             SameWaySkipped = 0;   // RC176
+            ChainsAlreadyJoined = 0;   // RC209
             Holds = HoldReleases = HoldReaddFailures = 0;
         }
 
@@ -63,6 +80,19 @@ namespace BotTraversal.CoreV2.Topology
             int area = LinkRules.AreaOf(e.Class, e.Crouch);   // RC171h: crouch passages in their own area
             Vector3 start = U(e.StagingIn), end = U(e.SettleOut);
             float length = Vector3.Distance(start, end);
+            // RC209: a leg chain whose ends BT's published links already join is not published (LegChainPolicy.AlreadyJoined)
+            if (e.Legs != null && e.Legs.Count >= 2)
+            {
+                float joined = LinkedPathLength(start, end, out bool joinedComplete);
+                if (LegChainPolicy.AlreadyJoined(true, joinedComplete, joined, length))
+                {
+                    ChainsAlreadyJoined++;
+                    reason = LegChainPolicy.AlreadyJoinedReason;
+                    e.ReasonDetail = "path with published links " + joined.ToString("0.0") + " m <= " +
+                        (length * LegChainPolicy.JoinedDetourFactor + LegChainPolicy.JoinedDetourMetres).ToString("0.0") + " m";
+                    return false;
+                }
+            }
             // RC175c: by the bots' own crossing time (BotPacePolicy), not the player's alone
             float costMetres = PublishPolicy.CostMetres(e.Class, e.Crouch, e.LearnedDuration, (e.Exit - e.Entry).PlanarLength, e.NativeSuccesses, e.Failures, e.Pace);
             costMetres *= EdgeConfidencePolicy.CostFactor(EdgeConfidencePolicy.Of(e));   // RC174: a trusted link costs 15 % less

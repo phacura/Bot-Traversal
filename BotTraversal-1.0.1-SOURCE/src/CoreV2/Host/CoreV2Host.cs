@@ -448,6 +448,7 @@ namespace BotTraversal.CoreV2.Host
             {
                 map, published = PrivateLinkPublisher.Count, byClass, failures,
                 sameWay = PrivateLinkPublisher.SameWaySkipped,   // RC176: left out, another published link is the same way
+                chainsAlreadyJoined = PrivateLinkPublisher.ChainsAlreadyJoined,   // RC209: leg chains whose ends published links join
                 trial = TrialLinks.Summary(),   // RC181: published below the class minimum of proofs
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump, crouch = LinkRules.AreaCrouch },
                 crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone },   // RC171h

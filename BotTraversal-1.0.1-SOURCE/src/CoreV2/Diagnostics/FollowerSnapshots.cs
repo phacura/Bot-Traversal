@@ -132,7 +132,10 @@ namespace BotTraversal.CoreV2.Diagnostics
                         interacting = bot.DoorOpener?.Interacting == true,
                         haveDoorToOpen = bot.DoorOpener?.HaveDoorToOpen == true,
                         linkId = currentDoorLink?.Id,
-                        state = currentDoorLink?.Door?.DoorState.ToString()
+                        state = currentDoorLink?.Door?.DoorState.ToString(),
+                        operatable = currentDoorLink?.Door != null ? (bool?)currentDoorLink.Door.Operatable : null,   // RC209
+                        nearDoor = bot.DoorOpener?.NearDoor == true,                                                    // RC209: BotMover walks at 0.5 m/s
+                        moverState = bot.Mover != null ? bot.Mover.CurrentState.ToString() : null                       // RC209: NearDoor = walking to the door's point
                     }
                 });
                 Written++;

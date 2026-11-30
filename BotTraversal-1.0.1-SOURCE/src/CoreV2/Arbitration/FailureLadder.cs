@@ -83,6 +83,7 @@ namespace BotTraversal.CoreV2.Arbitration
             public bool AlreadyRestarted;           // RC196: RestartFromStart ran in this failure episode
             public bool FellOffLane;                // RC204: a Walk body on a floor below its lane (WalkPolicy.FellOffLane)
             public bool WayOnShort;                 // RC204: the plain way on from the body is short (ShortWayOn)
+            public bool BelowStaging;               // RC209: the body stands below a staging point it cannot walk to (BelowStagingPoint)
         }
 
         internal struct Decision
@@ -148,6 +149,16 @@ namespace BotTraversal.CoreV2.Arbitration
                     skipped = Add(skipped, RecoveryStep.ZeroShotRescue, first);
                 }
                 return Walk(i, AttemptedOrder, left, skipped);
+            }
+            // RC209 (raid 20261129-214646, Interchange, 763.96 / 773.5 s): Ghost and Leon stood 0.6 m below leg 2's staging point
+            // (an off-NavMesh trailer bed) in the pocket beside it; RetrySame walked into the step again and RouteAround then
+            // walked a 194 m plain path for a player 20 m away. A body below a staging point it cannot walk to neither walks
+            // there again (Restage, RetrySame) nor takes a long way round: on along a short plain way, else the last step.
+            if (i.Previous == RecoveryStep.None && i.BelowStaging)
+            {
+                skipped = Add(Add(skipped, RecoveryStep.Restage, BelowStagingReason), RecoveryStep.RetrySame, BelowStagingReason);
+                if (i.WayOnShort && Precondition(i, RecoveryStep.RouteAround) == null) return Step(RecoveryStep.RouteAround, left, skipped);
+                return Last(i, Add(skipped, RecoveryStep.RouteAround, "wayOnLong"));
             }
             // RC174a: the same for a failure without an attempt (RescueSearch is the last step of its order)
             if (i.Previous == RecoveryStep.None && i.RescueFirst)
@@ -405,6 +416,18 @@ namespace BotTraversal.CoreV2.Arbitration
         // 188 - 196 m round the block for a player 15 - 20 m away. A way on is short within ShortWayOnScale x the straight
         // distance + ShortWayOnSlackMetres.
         internal const float ShortWayOnScale = 2.5f, ShortWayOnSlackMetres = 10f;
+
+        /// <summary>
+        /// RC209: the body stands more than <see cref="BelowStagingMetres"/> below the staging point, within
+        /// <see cref="BelowStagingPlanarMetres"/> of it, and the staging point cannot be walked to from there (off the plain
+        /// NavMesh, or no short plain path - ShortWayOn).
+        /// </summary>
+        internal const float BelowStagingMetres = 0.4f, BelowStagingPlanarMetres = 2.5f;
+        internal const string BelowStagingReason = "bodyBelowStaging";
+
+        internal static bool BelowStagingPoint(float stagingAboveBody, float planarToStaging, bool stagingWalkable)
+            => !float.IsNaN(stagingAboveBody) && !float.IsNaN(planarToStaging) &&
+               stagingAboveBody > BelowStagingMetres && planarToStaging <= BelowStagingPlanarMetres && !stagingWalkable;
 
         /// <summary>RC204: the failure is a Walk that fell off its lane (WalkPolicy.FellOffLane).</summary>
         internal static bool FellOffLane(EdgeClass c, string detail) => c == EdgeClass.Walk && detail == "fellOffLane";

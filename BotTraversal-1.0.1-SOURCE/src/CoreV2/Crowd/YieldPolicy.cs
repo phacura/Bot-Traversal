@@ -110,11 +110,27 @@ namespace BotTraversal.CoreV2.Crowd
         {
             if (self.Priority != YieldPriority.Moving || other.IsPlayer || other.Priority != YieldPriority.Moving || !player.IsPlayer) return false;
             float ps = Planar(player.VX, player.VZ), ss = Planar(self.VX, self.VZ), os = Planar(other.VX, other.VZ);
-            if (!(ps >= ChaseLeaderSpeed) || !(ss >= MovingSpeed) || !(os >= MovingSpeed)) return false;
+            if (!(ss >= MovingSpeed) || !(os >= MovingSpeed)) return false;
             if (!((self.VX * other.VX + self.VZ * other.VZ) / (ss * os) >= ChaseSameWayCos)) return false;
             float dx = player.X - self.X, dz = player.Z - self.Z, d = Planar(dx, dz);
             if (!(d >= ChaseMinLeaderMetres)) return false;
+            // RC209: two followers far behind and both heading for the player catch up together, however slowly he moves
+            if (!float.IsNaN(ps) && CatchingUp(self, ss, player, d) && CatchingUp(other, os, player, Planar(player.X - other.X, player.Z - other.Z))) return true;
+            if (!(ps >= ChaseLeaderSpeed)) return false;
             return (player.VX * dx + player.VZ * dz) / (ps * d) > 0f;   // the player's travel goes away from the follower
+        }
+
+        // RC209 (raid 20261129-214646, Interchange, 615 - 627 s): Ghost and Chris, 12 - 16 m behind a player walking slowly
+        // (0.6 - 1.2 m/s, below ChaseLeaderSpeed), gave way to each other four times in 7 s and both were teleported by the
+        // watchdog at 626 - 627 s. A follower at least CatchUpLeaderMetres from the player whose travel heads for him (within
+        // 60 degrees) is catching up: two of them touching go on together.
+        /// <summary>RC209: a follower this far (planar) from the player catches up (ChaseTogether's catch-up branch).</summary>
+        internal const float CatchUpLeaderMetres = 8f;
+
+        private static bool CatchingUp(in Body b, float speed, in Body player, float d)
+        {
+            if (!(d >= CatchUpLeaderMetres) || !(speed > 0f)) return false;
+            return (b.VX * (player.X - b.X) + b.VZ * (player.Z - b.Z)) / (speed * d) >= ChaseSameWayCos;
         }
 
         private static float Planar(float x, float z) => (float)Math.Sqrt(x * x + z * z);

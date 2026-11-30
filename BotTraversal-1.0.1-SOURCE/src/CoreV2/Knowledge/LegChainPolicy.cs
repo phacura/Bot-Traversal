@@ -28,6 +28,23 @@ namespace BotTraversal.CoreV2.Knowledge
 
         internal static bool IsLegChain(int id) => id > IdBase && id < IdBase + 100000;
 
+        /// <summary>
+        /// RC209 (raid 20261129-214646): chain #700007 = DropDown #46 (top surface 28.23 m down onto an off-NavMesh
+        /// bed at 27.77 m) + Climb #43 (the bed back up onto the neighbouring top at 28.37 m) joined two surfaces that the
+        /// published WalkThrough #50 already joins in one 0.6 m step (its ends 0.2 m from the chain's). The validator's
+        /// "nativeAlreadyConnected" test sees only the plain NavMesh, where the two tops are apart, so the chain was published
+        /// and the followers' paths took the down-and-up loop: on the narrow bed one slid into the pocket below, one queued
+        /// on it, one stalled at the climb, then RouteAround walked a 194 m plain path. A chain is published after every single
+        /// link (it joins the edges last), so a path that may use BT's published links tells whether its ends are already
+        /// joined: complete and at most the validator's own detour (straight x 1.25 + 1 m) means the chain is not published.
+        /// </summary>
+        internal const string AlreadyJoinedReason = "linksAlreadyConnect";
+        internal const float JoinedDetourFactor = 1.25f, JoinedDetourMetres = 1f;
+
+        internal static bool AlreadyJoined(bool isChain, bool pathComplete, float pathLength, float straight)
+            => isChain && pathComplete && !float.IsNaN(pathLength) && !float.IsInfinity(pathLength) &&
+               pathLength <= straight * JoinedDetourFactor + JoinedDetourMetres;
+
         /// <summary>One record's exit and the next record's entry are the same place.</summary>
         internal static bool Joins(V3 exit, V3 entry)
             => (exit - entry).PlanarLength <= JoinPlanar && Math.Abs(exit.Y - entry.Y) <= JoinVertical;

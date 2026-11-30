@@ -39,6 +39,7 @@ namespace BotTraversal.CoreV2.Follow
         private static float leaderStoppedSince = -1f;
 
         internal static float LeaderSpeed => leaderSpeed;
+        internal static int AirborneHolds;   // RC209: Follow calls with the body off the ground (chase state kept, nothing forced)
 
         internal static float MovingFollowDistance =>
             BotTraversalPlugin.MovingFollowDistance != null ? BotTraversalPlugin.MovingFollowDistance.Value : 0f;
@@ -46,6 +47,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static void Reset()
         {
             States.Clear();
+            AirborneHolds = 0;   // RC209
             leaderLastAt = -1f;
             leaderSpeed = 0f;
             leaderStoppedSince = -1f;
@@ -104,7 +106,8 @@ namespace BotTraversal.CoreV2.Follow
                 float now = Time.time;
                 BotState state = Get(bot.ProfileId);
                 bool v2 = global::BotTraversal.CoreV2.Host.FollowerOwnership.IsV2(bot);   // RC172b: Core v2's PIT follower
-                bool eligible = v2 && PitTrailDriver.MovingFollowEligible(bot);   // RC191: a follower Core v2 does not drive is PIT's own
+                bool eligible = v2 && PitTrailDriver.MovingFollowEligible(bot, true);   // RC191: a follower Core v2 does not drive is PIT's own; RC209: the ground apart
+                bool airborne = eligible && bot.GetPlayer?.MovementContext?.IsGrounded != true;   // RC209
                 float distance = Vector3.Distance(bot.Position, leaderPosition);
                 BotMover mover = bot.Mover;
                 bool moverHasPath = mover != null && mover.HasPathAndNoComplete;
@@ -114,7 +117,8 @@ namespace BotTraversal.CoreV2.Follow
                     leaderStoppedSince < 0f ? 0f : now - leaderStoppedSince,
                     now - state.LastAttemptAt <= PostTraversalWindowSeconds,
                     state.Active, IsDecisionDue(followAction, now), moverHasPath, staleness, now - state.LastForceAt,
-                    eligible && PitTrailDriver.WorkAhead(bot));
+                    eligible && PitTrailDriver.WorkAhead(bot), airborne);
+                if (airborne) AirborneHolds++;   // RC209
                 MovingLeaderFollowPolicy.Output output = MovingLeaderFollowPolicy.Decide(input);
 
                 if (output.Active != state.Active)
@@ -161,7 +165,8 @@ namespace BotTraversal.CoreV2.Follow
                     activeSeconds = Math.Round(now - state.ActivatedAt, 2),
                     forcedDecisions = state.Forces,
                     lastForceReason = state.LastReason.ToString(),
-                    endReason = output.Reason.ToString()
+                    endReason = output.Reason.ToString(),
+                    ineligible = output.Reason == MovingLeaderFollowPolicy.Reason.Ineligible ? PitTrailDriver.MovingFollowIneligibleWhy(bot) : null   // RC209
                 });
                 state.Active = false;
             }

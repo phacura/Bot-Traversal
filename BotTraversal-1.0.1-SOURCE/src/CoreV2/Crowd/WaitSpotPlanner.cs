@@ -99,6 +99,7 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         internal static int Retreats, RetreatsRefused;   // RC173n
+        internal static int RetreatsOffNavMesh;   // RC209: refused, the body stood off the plain NavMesh
         private static readonly List<Vector3> RetreatCandidates = new List<Vector3>();
 
         /// <summary>
@@ -116,6 +117,11 @@ namespace BotTraversal.CoreV2.Crowd
             float back = avoid[2].X;
             float dx = e.X - o.X, dz = e.Z - o.Z, len = (float)Math.Sqrt(dx * dx + dz * dz);
             if (!(len >= 1e-3f)) { refused = "degenerate"; RetreatsRefused++; return false; }
+            // RC209: a body off the plain NavMesh (a ledge, a bed between two legs of a chain) waits where it is
+            int plainAreas = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+            bool bodyOn = NavMesh.SamplePosition(body, out NavMeshHit own, RunUpPolicy.RetreatBodyFloorMetres, plainAreas) &&
+                          Mathf.Abs(own.position.y - body.y) <= RunUpPolicy.RetreatBodyFloorMetres;
+            if (!RunUpPolicy.MayRetreat(bodyOn)) { refused = "bodyOffNavMesh"; RetreatsRefused++; RetreatsOffNavMesh++; return false; }
             float ux = dx / len, uz = dz / len, lx = -uz, lz = ux;
             float along = (body.x - o.X) * ux + (body.z - o.Z) * uz;
             RetreatCandidates.Clear();
@@ -211,6 +217,6 @@ namespace BotTraversal.CoreV2.Crowd
             return false;
         }
 
-        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; LeadInRefused = 0; Retreats = 0; RetreatsRefused = 0; MoveUpsPlanned = 0; MoveUpsRefused = 0; }   // RC173n: retreats; RC197: move-ups
+        internal static void ResetRaid() { Planned = 0; Refused = 0; FromArrival = 0; FromAxis = 0; Unreachable = 0; LeadInRefused = 0; Retreats = 0; RetreatsRefused = 0; RetreatsOffNavMesh = 0; MoveUpsPlanned = 0; MoveUpsRefused = 0; }   // RC173n: retreats; RC197: move-ups
     }
 }

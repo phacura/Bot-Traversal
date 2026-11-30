@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc209_section(events, w, out)  # RC209: leg chains whose links already connect, the middle of a chain held, retreats off the NavMesh, bodies below the staging point, follower doors
     rc208_section(events, w, out)  # RC208: level Drops, followers running after the player together, stale-path refreshes, animatorFrozen on screen
     rc207_section(events, w, out)  # RC207: Drop landings on the player's way on, short hops through a published WalkThrough
     rc206_section(events, w, out)  # RC206: chases held before a crossing still in progress, plain-walked known steps, staging detours
@@ -3017,6 +3018,43 @@ def rc203_intended_stops(events):
     return out
 
 
+def rc209_section(events, w, out):
+    """RC209 (raids 20261129-214646 Interchange, -220202 factory4_day; RC208, PIT). Interchange: the chain #700007 (DropDown
+    #46 down onto a trailer bed off the NavMesh, Climb #43 back up) joined two points the published links already joined
+    (#50); the followers dropped one after another onto the bed, one retreated into the ground pocket beside it, RetrySame
+    walked it into the step and RouteAround went 194 m round. 615 - 627 s: two followers catching up with a standing player
+    gave way to each other. factory: the moving-leader chase flapped (ineligible while airborne), EFT's door opener closed
+    open doors on the followers' way and walked them at 0.5 m/s, a shut door was never opened and the watchdog teleported.
+    Lists leg chains not published because the links already connect, middles held, retreats refused off the NavMesh,
+    bodies below an unwalkable staging point, airborne chase holds and follower doors kept open or opened."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc209') if summaries else None) or {}
+    holds = [e for e in events if e.get('eventType') == 'v2.trail.middleHold']
+    doors = [e for e in events if e.get('eventType') == 'v2.follow.doorAssist']
+    joined = max([(e.get('payload') or {}).get('chainsAlreadyJoined') or 0 for e in events if e.get('eventType') == 'link.publish'] or [0])
+    if rc < 209 and not s and not holds and not doors:
+        return
+    w('')
+    w('## RC209 Leg chains whose links already connect, the middle of a chain held, retreats off the NavMesh, bodies below the staging point, follower doors')
+    w('- Leg chains not published (the published links already connect their ends): %s' % s.get('chainsAlreadyJoined', joined))
+    w('- Middles of a leg chain held (the next leg starts off the NavMesh): %d%s; entries held back for a held middle: %s' % (
+        len(holds), (' (' + ', '.join('%.1f s %s line #%s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('line'))
+                                      for e in holds[:8]) + ')') if holds else '', s.get('middleWaits', '-')))
+    w('- Retreats refused, the body off the NavMesh: %s' % s.get('retreatsOffNavMesh', '-'))
+    w('- Failures below an unwalkable staging point (RouteAround or the last step, no RetrySame): %s' % s.get('belowStaging', '-'))
+    w('- Moving-leader chase held while airborne: %s' % s.get('airborneHolds', '-'))
+    w('- Follower doors kept open: %s; opened by the watchdog: %d%s; refused: %s' % (
+        s.get('doorsKeptOpen', '-'), len(doors), (' (' + ', '.join('%.1f s %s' % (e.get('raidTime') or 0, _rc203_who(e)) for e in doors[:8]) + ')') if doors else '',
+        s.get('doorAssistsRefused', '-')))
+    out['rc209'] = {'chainsAlreadyJoined': s.get('chainsAlreadyJoined', joined), 'middleHolds': len(holds), 'middleWaits': s.get('middleWaits'),
+                    'retreatsOffNavMesh': s.get('retreatsOffNavMesh'), 'belowStaging': s.get('belowStaging'), 'airborneHolds': s.get('airborneHolds'),
+                    'doorsKeptOpen': s.get('doorsKeptOpen'), 'doorsAssisted': len(doors), 'doorAssistsRefused': s.get('doorAssistsRefused')}
+    w('')
+
+
 def rc208_section(events, w, out):
     """RC208 (raids 20261129-201415 bigmap, -202507 Interchange, -203803 factory4_day; RC207, PIT). Interchange: the trial
     DropDown #800005 resolved its staging point on the settle floor (both at y 27.11); Chris and Ghost walked to and past the
@@ -4861,7 +4899,8 @@ def matrix_section(events, w, out, t0, t1):
     # RC206 migration: the gates moved to rc206 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc205'})
     # RC207 migration: the gates moved to rc207 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc206'})
     # RC208 migration: the gates moved to rc208 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc207'})
-    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc208'}
+    # RC209 migration: the gates moved to rc209 (was: out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc208'})
+    out['matrix'] = {'cell': cell, 'targets': targets, 'failing': failing, 'gates': 'rc209'}
     w('')
     w('## RC175 Acceptance matrix cell (handoff 1.2)')
     w('- %s, %s, %.1f min, %d followers, PassThrough %s, spawns suppressed %s, Fika host %s; test bots %s; targets %s'

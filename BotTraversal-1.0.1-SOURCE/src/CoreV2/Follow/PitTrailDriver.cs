@@ -92,6 +92,7 @@ namespace BotTraversal.CoreV2.Follow
             Rescues = LivenessNearestNavMesh = 0;   // RC172b3
             Medicals.Clear(); MedicalStaleHolds = 0;   // RC180
             OwnAiWaits = 0;   // RC181
+            FollowerDoors.ResetRaid();   // RC209
         }
 
         /// <summary>This Core v2 follower is driven here (its trail and BT route).</summary>
@@ -161,6 +162,7 @@ namespace BotTraversal.CoreV2.Follow
                     if (!Runs.TryGetValue(bot.ProfileId, out Run r)) r = Begin(bot, now);
                     // design review 5 risk 4 (legacy work on a Core v2 follower handed it back): RC191, the legacy core no longer runs
                     TickRun(r, leader, now);
+                    FollowerDoors.Tick(bot, now);   // RC209: the open door at its hand stays open (EFT's door opener would close it)
                 }
                 Summary(now);
                 TrailHost.Summary(now);   // RC172c4: the trail summary for PIT followers too (only the F12 test bots wrote it)
@@ -627,13 +629,32 @@ namespace BotTraversal.CoreV2.Follow
 
         // ---------------- RC160 moving-leader chase and RC164 eight-second guarantee for Core v2 followers ----------------
 
-        internal static bool MovingFollowEligible(BotOwner bot)
+        internal static bool MovingFollowEligible(BotOwner bot) => MovingFollowEligible(bot, false);
+
+        /// <summary>RC209: <paramref name="groundAgnostic"/> - the ground is the caller's (MovingLeaderFollowPolicy.Input.Airborne).</summary>
+        internal static bool MovingFollowEligible(BotOwner bot, bool groundAgnostic)
         {
             if (!Tracks(bot)) return false;
             Runs.TryGetValue(bot.ProfileId, out Run r);
-            bool grounded = bot.GetPlayer?.MovementContext?.IsGrounded == true;
+            bool grounded = groundAgnostic || bot.GetPlayer?.MovementContext?.IsGrounded == true;
             PitFollowerState st = Read(bot);
             return PitFollowerPolicy.MovingFollowEligible(PitFollowerPolicy.HoldReason(st, false), PitFollowerPolicy.CombatReason(st), r?.Hold != null, AgentHost.IsBusy(bot), grounded);
+        }
+
+        /// <summary>RC209: why a follower is not eligible for the moving-leader chase (the first factor), for the log; null when it is.</summary>
+        internal static string MovingFollowIneligibleWhy(BotOwner bot)
+        {
+            if (bot == null) return "noBot";
+            if (!Tracks(bot)) return "notTracked";
+            Runs.TryGetValue(bot.ProfileId, out Run r);
+            PitFollowerState st = Read(bot);
+            string hold = PitFollowerPolicy.HoldReason(st, false);
+            if (hold != null) return "hold:" + hold;
+            string combat = PitFollowerPolicy.CombatReason(st);
+            if (combat != null) return "combat:" + combat;
+            if (r?.Hold != null) return "btRoute";
+            if (AgentHost.IsBusy(bot)) return "agent:" + AgentHost.StateOf(bot);
+            return null;
         }
 
         /// <summary>
@@ -698,6 +719,7 @@ namespace BotTraversal.CoreV2.Follow
             if (busy) AgentHost.EndFor(bot, "livenessKick");
             bool held = Holds(bot);
             if (held && Runs.TryGetValue(bot.ProfileId, out Run r)) Release(r, "livenessKick", Time.time);
+            if (!busy && !held) return FollowerDoors.Assist(bot) ?? "nothingHeld";   // RC209: under PIT's own follow, the shut door at its hand is opened
             return busy ? (held ? "agentEndedRouteReleased" : "agentEnded") : held ? "routeReleased" : "nothingHeld";
         }
 

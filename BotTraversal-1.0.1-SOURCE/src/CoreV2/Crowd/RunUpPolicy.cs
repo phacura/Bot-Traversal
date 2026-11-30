@@ -51,6 +51,17 @@ namespace BotTraversal.CoreV2.Crowd
         internal static bool MayWaitHere(bool inZone, int queueIndex, bool otherRunningIn)
             => !inZone || (queueIndex <= 0 && !otherRunningIn);
 
+        /// <summary>
+        /// RC209 (raid 20261129-214646, Interchange, 769.8 s): leg 2 of chain #700007 (Climb #43) starts on a trailer bed
+        /// that is off the NavMesh. The bot that landed there from leg 1 and had to leave the other leg's lane got a "retreat"
+        /// spot 0.66 m below, in a ground pocket beside the bed (the plain path from there leads 194 m round), walked off the
+        /// bed into it and the trail then went the long way. A body that does not stand on the plain NavMesh (no plain NavMesh
+        /// within <see cref="RetreatBodyFloorMetres"/> of its feet) has no floor to step back along: it waits where it is.
+        /// </summary>
+        internal const float RetreatBodyFloorMetres = 0.5f;
+
+        internal static bool MayRetreat(bool bodyOnPlainNavMesh) => bodyOnPlainNavMesh;
+
         /// <summary>Rule 2: the k-th retreat distance behind the takeoff point (past the zone, 1 m apart).</summary>
         internal static float RetreatBack(float zoneBack, int k) => zoneBack + RetreatPastZoneMetres + RetreatStepMetres * Math.Max(0, k);
 

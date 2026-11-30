@@ -369,7 +369,10 @@ namespace BotTraversal.CoreV2.Agent
             if (pre.LandedLowerOnWay && !pre.SettleReachableOnNavMesh) AgentHost.LowerLandingsOnWay++;
             // RC204: a Walk that fell off its lane goes on from the floor it landed on (FailureLadder.FellOffLane / ShortWayOn)
             pre.FellOffLane = FailureLadder.FellOffLane(edgeClass, report.Detail);
-            pre.WayOnShort = pre.FellOffLane && alive && ShortWayOnFrom(body, pre.IsFollower);
+            // RC209: a body below a staging point it cannot walk to (FailureLadder.BelowStagingPoint) - NoAttempt failures only
+            pre.BelowStaging = report.Class == FailureClass.NoAttempt && alive && edge != null && BelowUnwalkableStaging(body);
+            if (pre.BelowStaging) AgentHost.BelowStagingFailures++;
+            pre.WayOnShort = (pre.FellOffLane || pre.BelowStaging) && alive && ShortWayOnFrom(body, pre.IsFollower);
             return pre;
         }
 
@@ -419,6 +422,16 @@ namespace BotTraversal.CoreV2.Agent
                 return NavMesh.CalculatePath(from, leader, PlainAreas, ScratchPath) && ScratchPath.status == NavMeshPathStatus.PathComplete;
             }
             catch { return false; }
+        }
+
+        /// <summary>RC209: the staging point stands above the body, near it, and is not walked to from there (FailureLadder.BelowStagingPoint).</summary>
+        private bool BelowUnwalkableStaging(Vector3 body)
+        {
+            float planar = Planar(body, staging);
+            float above = staging.y - body.y;
+            if (!(above > FailureLadder.BelowStagingMetres) || planar > FailureLadder.BelowStagingPlanarMetres) return false;
+            bool walkable = OnPlainNavMesh(staging, 0.35f, 0.4f) && FailureLadder.ShortWayOn(WaitSpotPlanner.PlainPathLength(body, staging), planar);
+            return FailureLadder.BelowStagingPoint(above, planar, walkable);
         }
 
         /// <summary>
@@ -582,7 +595,7 @@ namespace BotTraversal.CoreV2.Agent
             endName = null;
             try
             {
-                bool far = TeleportPolicy.ToFarEnd(PitFollowers.IsPit(Bot), Planned);   // RC196
+                bool far = TeleportPolicy.ToFarEnd(PitFollowers.IsPit(Bot), Planned, !OnPlainNavMesh(staging, 0.35f, 0.4f));   // RC196; RC209: a staging point off the NavMesh
                 bool toSettle = far || NearerEndIsSettle();
                 endName = far ? TeleportPolicy.FarEnd : toSettle ? "settle" : "staging";
                 Vector3 end = toSettle ? settle : staging;

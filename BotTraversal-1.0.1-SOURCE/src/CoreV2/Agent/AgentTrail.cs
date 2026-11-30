@@ -145,7 +145,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentHost.LegChainsStarted++;
         }
 
-        private void EndLegChain() { chainLink = null; ChainLinkId = -1; chainLeg = -1; }
+        private void EndLegChain() { chainLink = null; ChainLinkId = -1; chainLeg = -1; PortalAdmission.ReleaseMiddle(Id); }   // RC209: its middle holds end
 
         /// <summary>
         /// RC175a: at the Exit -> Rejoin boundary of a leg that is not the chain's last, the next leg starts at once from the body
@@ -161,7 +161,14 @@ namespace BotTraversal.CoreV2.Agent
             float gap = State == AgentState.Exit ? now - StateEnteredAt : 0f;
             TraversalEdge next = chainLink.Legs[chainLeg + 1];
             ChainCrossed(now, "leg" + (chainLeg + 1), gap);
+            int legLine = portalEdge >= 0 ? portalLine : Line;   // RC209: the line of the leg just crossed
             LeavePortal("legChain");
+            // RC209: a leg that ended off the plain NavMesh keeps its line held while this bot stands on its end (no next bot drops onto it)
+            if (PortalAdmissionPolicy.HoldsMiddle(true, OnPlainNavMesh(body, RunUpPolicy.RetreatBodyFloorMetres, RunUpPolicy.RetreatBodyFloorMetres)))
+            {
+                PortalAdmission.HoldMiddle(legLine, Id, now);
+                V2Log.Event("v2.trail.middleHold", Bot, new { line = legLine, leg = chainLeg + 1, chainLink = ChainLinkId, seconds = PortalAdmissionPolicy.MiddleHoldSeconds, body = new[] { Math.Round(body.x, 2), Math.Round(body.y, 2), Math.Round(body.z, 2) } });
+            }
             chainLeg++;
             EdgeId = next.Id; edge = next; edgeClass = next.Class;
             staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);

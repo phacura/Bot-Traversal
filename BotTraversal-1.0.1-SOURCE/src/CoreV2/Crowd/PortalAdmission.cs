@@ -120,6 +120,21 @@ namespace BotTraversal.CoreV2.Crowd
         internal const int MaxGrantTransfers = 4;   // RC173z rule 2
 
         /// <summary>
+        /// RC209 (raid 20261129-214646, Interchange, 760 - 775 s): a leg chain hands on to its next leg where the last one
+        /// ended (AgentTrail.ContinueLeg) and the bot leaves the first leg's line there. Chain #700007's first leg (DropDown
+        /// #46) ended on a narrow trailer bed off the NavMesh; Ghost, Leon and Chris dropped onto it one after another while
+        /// the first was still on it (the line was free), Ghost slid off into the pocket below and Leon queued for leg 2 on the
+        /// bed. A leg that ends off the plain NavMesh with more legs to come keeps its line held for the bot standing there
+        /// (a middle hold) until its chain ends, it leaves every line, or <see cref="MiddleHoldSeconds"/> pass: no other bot
+        /// begins that leg meanwhile.
+        /// </summary>
+        internal const float MiddleHoldSeconds = 8f;
+
+        internal static bool HoldsMiddle(bool nextLegFollows, bool bodyOnPlainNavMesh) => nextLegFollows && !bodyOnPlainNavMesh;
+
+        internal static bool MiddleBlocks(bool heldByOther, float now, float until) => heldByOther && now < until;
+
+        /// <summary>
         /// RC173z rule 2 (raid 20261121-163411, Climb #1000009, 254 - 283 s): the grant went between Ghost and Knight 35 times
         /// in 30 s (18 yields, 17 given back) and neither climbed (the player teleported them with PIT F4). A line whose grant changed hands
         /// MaxGrantTransfers times (a yield or a grant given back) without a crossing beginning gives no more grants up to a
@@ -260,6 +275,30 @@ namespace BotTraversal.CoreV2.Crowd
         private static float clock;
         private static readonly Dictionary<int, int> Transfers = new Dictionary<int, int>();   // RC173z rule 2: line -> hand-overs since a crossing began
         internal static int TurnsCarried, FlipHolds, MaxTransfers;   // RC173z rules 1 / 2
+        private sealed class MiddleHold { internal string BotId; internal float Until; }
+        private static readonly Dictionary<int, MiddleHold> Middles = new Dictionary<int, MiddleHold>();   // RC209: line -> the bot on its off-NavMesh end
+        private static readonly List<int> MiddleScratch = new List<int>(4);
+        internal static int MiddleHolds, MiddleWaits;   // RC209
+
+        /// <summary>RC209: the line of a leg that ended off the plain NavMesh stays held for this bot (PortalAdmissionPolicy.HoldsMiddle).</summary>
+        internal static void HoldMiddle(int edgeId, string botId, float now)
+        {
+            Middles[edgeId] = new MiddleHold { BotId = botId, Until = now + PortalAdmissionPolicy.MiddleHoldSeconds };
+            MiddleHolds++;
+        }
+
+        /// <summary>RC209: every middle hold of this bot ends (its chain ended, it left every line).</summary>
+        internal static void ReleaseMiddle(string botId)
+        {
+            if (Middles.Count == 0) return;
+            MiddleScratch.Clear();
+            foreach (var kv in Middles) if (kv.Value.BotId == botId) MiddleScratch.Add(kv.Key);
+            foreach (int id in MiddleScratch) Middles.Remove(id);
+        }
+
+        /// <summary>RC209: another bot stands on this line's off-NavMesh end and still holds it.</summary>
+        internal static bool MiddleHeldByOther(int edgeId, string botId, float now)
+            => Middles.TryGetValue(edgeId, out MiddleHold m) && PortalAdmissionPolicy.MiddleBlocks(m.BotId != botId, now, m.Until);
 
         private static int TransfersOf(int edgeId) => Transfers.TryGetValue(edgeId, out int n) ? n : 0;
 
@@ -274,6 +313,7 @@ namespace BotTraversal.CoreV2.Crowd
         {
             Lines.Clear();
             Transfers.Clear(); TurnsCarried = FlipHolds = MaxTransfers = 0;   // RC173z
+            Middles.Clear(); MiddleHolds = MiddleWaits = 0;   // RC209
             order = 0;
             Granted = Waits = Dropped = 0;
             VaultFollowGrants = 0;   // RC172c3
@@ -318,6 +358,7 @@ namespace BotTraversal.CoreV2.Crowd
             Holder h = Join(edgeId, botId, now);
             if (!float.IsNaN(distanceToStaging)) h.Distance = distanceToStaging;
             var r = Decide(edgeId, botId, true, blockingBodyMetres, edgeClass, followSpacing, followAlongMetres, out queueIndex);
+            if (r == AdmissionResult.Granted && MiddleHeldByOther(edgeId, botId, now)) { r = AdmissionResult.WaitForExitClear; MiddleWaits++; }   // RC209
             if (r != AdmissionResult.Granted && TransfersOf(edgeId) >= PortalAdmissionPolicy.MaxGrantTransfers && Lines.TryGetValue(edgeId, out var flipped))
                 foreach (Holder o in flipped)   // RC173z rule 2: a yield the hand-over limit refused
                     if (o != h && o.Zone == PortalZone.Crossing && PortalAdmissionPolicy.YieldsGrant(o.Pending, o.ByYield, o.Distance, h.Distance)) { FlipHolds++; break; }
@@ -386,6 +427,7 @@ namespace BotTraversal.CoreV2.Crowd
         /// <summary>Leave every line this bot is in (agent reset, bot gone).</summary>
         internal static void LeaveAll(string botId)
         {
+            ReleaseMiddle(botId);   // RC209
             if (Lines.Count == 0) return;
             Empty.Clear();
             foreach (var kv in Lines) { kv.Value.RemoveAll(h => h.BotId == botId); if (kv.Value.Count == 0) Empty.Add(kv.Key); }

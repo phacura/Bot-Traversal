@@ -35,6 +35,13 @@ namespace BotTraversal.CoreV2.Agent
 
         /// <summary>RC196: the last step of a PIT follower's trail step teleports to the step's far end, not the nearer one.</summary>
         internal static bool ToFarEnd(bool pitFollower, bool trailStep) => pitFollower && trailStep;
+
+        /// <summary>
+        /// RC209: and when the staging point itself stands off the NavMesh (a later leg of a leg chain starts where the previous
+        /// leg ended - raid 20261129-214646, leg 2 of #700007 on a trailer bed): the nearer end would put the follower back off
+        /// the NavMesh, the settle point is on it.
+        /// </summary>
+        internal static bool ToFarEnd(bool pitFollower, bool trailStep, bool stagingOffNavMesh) => pitFollower && (trailStep || stagingOffNavMesh);
         internal const float BodyJumpMetres = 6f;          // one tick: no bot runs 6 m in a frame
         internal const float BodyJumpMaxSeconds = 0.5f;    // ... between two ticks at most this far apart
         internal const float SettleSeconds = 3f;           // the window in which BotMover's link is watched

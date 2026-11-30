@@ -70,6 +70,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int Restarts, TrailTeleportsAcross;   // RC196: stalls walked again from the start; followers' trail-step teleports to the far end
         internal static int MoveUps, MoveUpsRefused;   // RC197: the first in line walked up to the staging point behind a Walk / Drop holder
         internal static int DropLevelArrivals;   // RC208: Drop crossings finished on the settle floor with nothing to fall
+        internal static int BelowStagingFailures;   // RC209: failures with the body below a staging point it cannot walk to
         internal static int DropStalledLandings, DropInsideOffLine;   // RC199: Drop landings completed where the body stopped; bodies below the lip off the drop's path
         internal static int IntendedStops, WalkClimbs, JumpTakeoffsSkipped;   // RC203: stops beside a standing player; Walk climb progress; takeoff windows passed between two ticks
         internal static int AlternatesOffFloor, WalkFellOff, FellOffRoutedOn, FellOffTeleported;   // RC204: alternates refused off the body's floor; Walks that fell off the lane and how they went on
@@ -638,6 +639,7 @@ namespace BotTraversal.CoreV2.Agent
             MoveUps = MoveUpsRefused = 0;   // RC197
             DropStalledLandings = DropInsideOffLine = 0;   // RC199
             DropLevelArrivals = 0;   // RC208
+            BelowStagingFailures = 0;   // RC209
             PassageSprints = RunInBrakes = 0;   // RC173p
             IntendedStops = WalkClimbs = JumpTakeoffsSkipped = 0;   // RC203
             AlternatesOffFloor = WalkFellOff = FellOffRoutedOn = FellOffTeleported = 0;   // RC204
@@ -794,10 +796,15 @@ namespace BotTraversal.CoreV2.Agent
                 rc203 = new { intendedStops = IntendedStops, walkClimbs = WalkClimbs, jumpTakeoffsSkipped = JumpTakeoffsSkipped },   // RC203
                 rc208 = new { dropLevelArrivals = DropLevelArrivals, chaseContactsSkipped = YieldController.ChaseContactsSkipped,
                               staleRefreshSeconds = global::BotTraversal.CoreV2.Follow.MovingLeaderFollowPolicy.StaleRefreshSeconds },   // RC208
+                rc209 = new { chainsAlreadyJoined = PrivateLinkPublisher.ChainsAlreadyJoined, middleHolds = PortalAdmission.MiddleHolds, middleWaits = PortalAdmission.MiddleWaits,
+                              retreatsOffNavMesh = WaitSpotPlanner.RetreatsOffNavMesh, belowStaging = BelowStagingFailures,
+                              airborneHolds = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.AirborneHolds,
+                              doorsKeptOpen = global::BotTraversal.CoreV2.Follow.FollowerDoors.KeptOpen, doorsAssisted = global::BotTraversal.CoreV2.Follow.FollowerDoors.Assisted,
+                              doorAssistsRefused = global::BotTraversal.CoreV2.Follow.FollowerDoors.AssistRefused },   // RC209
                 rc204 = new { alternatesOffFloor = AlternatesOffFloor, fellOffLane = WalkFellOff, fellOffRoutedOn = FellOffRoutedOn, fellOffTeleported = FellOffTeleported,
                               stepBeforeOwed = global::BotTraversal.CoreV2.Follow.TrailHost.StepBeforeOwed },   // RC204
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
-                rc173n = new { runUpHolds = RunUpHolds, runUpWaitsOut = RunUpWaitsOut, runUpRetreats = RunUpRetreats, retreatsRefused = WaitSpotPlanner.RetreatsRefused, runUpStandIns = RunUpStandIns, lineSplits = LineSplits, trailStandIns = global::BotTraversal.CoreV2.Follow.TrailHost.StandIns },   // RC173n
+                rc173n = new { runUpHolds = RunUpHolds, runUpWaitsOut = RunUpWaitsOut, runUpRetreats = RunUpRetreats, retreatsRefused = WaitSpotPlanner.RetreatsRefused, retreatsOffNavMesh = WaitSpotPlanner.RetreatsOffNavMesh, runUpStandIns = RunUpStandIns, lineSplits = LineSplits, trailStandIns = global::BotTraversal.CoreV2.Follow.TrailHost.StandIns },   // RC173n
                 rc173m = new { walksStartedInside = WalksStartedInside, recoveryRequeues = RecoveryRequeues, queueCrossingWaitSeconds = Math.Round(QueueCrossingWaitSeconds, 1) },   // RC173m
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
