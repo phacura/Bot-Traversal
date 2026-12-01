@@ -360,6 +360,22 @@ namespace BotTraversal.CoreV2.Agent
             return removed > 0 ? kept : points;
         }
 
+        /// <summary>
+        /// RC213 (raid 20261201-130037, a leg chain's walk gap; RC212): the Climb before the gap left the body 0.5 m short of
+        /// the point the gap was tested from, 0.3 m lower and 0.25 m to the side; the walk went straight from there to the gap's
+        /// end, across ground nobody had tested, and the body sank into a crack in front of a 0.3 m face (5 of the gap's 8
+        /// crossings ended in a teleport; each body that began on the tested line crossed). A lane of the body, the tested line, then the settle point: its first tested
+        /// point (vertex 1) is a gate - the body reaches it before it turns onto the tested line, whatever the turn there. Not
+        /// when the body already stands at it (within GateReachMetres) or stood in the line past it (points skipped behind).
+        /// </summary>
+        internal static bool GateStart(Lane lane, int skippedBehind)
+        {
+            if (lane == null || lane.Count < 3 || skippedBehind > 0) return false;
+            if (!Finite(lane.Arc[1]) || lane.Arc[1] <= GateReachMetres) return false;
+            lane.Gate[1] = true;
+            return true;
+        }
+
         /// <summary>At takeover: must the body first walk to the lane's start? Not when it already stands in the lane mouth.</summary>
         internal static bool EntryGateNeeded(float arc, float absLateral, float distanceToStart)
         {

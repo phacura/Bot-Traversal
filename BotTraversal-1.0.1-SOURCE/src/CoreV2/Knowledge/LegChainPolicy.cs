@@ -99,6 +99,34 @@ namespace BotTraversal.CoreV2.Knowledge
         private const string IslandNoNext = "islandNoNext";
         internal static bool IsGapLeg(TraversalEdge e) => e != null && IsGapLeg(e.Id);
 
+        /// <summary>
+        /// RC213 (raid 20261201-130037, F12 test bots; RC212): the line a gap leg is walked along - the line the host tested
+        /// (its lane, or its entry and exit when the gap is straight), not the straight line from wherever the leg before it
+        /// left the body. The Walk executor's lane is the body, this line, then the settle point, and the line's first point
+        /// (where the test began) is a gate the body reaches before it walks on (LanePolicy.GateStart). Any other Walk edge: its
+        /// learned lane, as before.
+        /// </summary>
+        internal static List<V3> WalkLine(TraversalEdge e)
+        {
+            if (e == null) return null;
+            if (!IsGapLeg(e)) return e.Lane;
+            if (e.Lane != null && e.Lane.Count >= 2) return e.Lane;
+            if (float.IsNaN(e.Entry.X) || float.IsNaN(e.Exit.X)) return null;
+            return new List<V3> { e.Entry, e.Exit };
+        }
+
+        /// <summary>
+        /// RC213: where a crouched gap leg goes down - the first sample of its tested line where a standing body hits (the
+        /// samples in walking order); -1 when there is none. Before it the body walks standing, as the player and the followers
+        /// do over a crack (RC195); the crouch of the whole leg made the body creep into the crack it should have stepped over.
+        /// </summary>
+        internal static int CrouchFromIndex(IList<bool> standingHits)
+        {
+            if (standingHits == null) return -1;
+            for (int i = 0; i < standingHits.Count; i++) if (standingHits[i]) return i;
+            return -1;
+        }
+
         /// <summary>RC210: one leg's exit and the next leg's entry are a short walk apart (more than a join, at most a gap).</summary>
         internal static bool Bridges(V3 exit, V3 entry)
         {

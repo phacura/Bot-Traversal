@@ -76,17 +76,20 @@ namespace BotTraversal.CoreV2.Agent
             // RC195: a crouched Drop's run-in goes down where the player went down on it (standing before, over what the
             // player stepped over standing); once down it stays down for the crossing
             if (postureBeganAt < 0f && DropCrouchDeferred()) return;
+            if (postureBeganAt < 0f && WalkCrouchDeferred()) return;   // RC213: a gap walk goes down near its crouch point, standing before
             if (!MotionDriver.HoldPose(lease, postureRequired)) return;
             if (postureBeganAt < 0f)
             {
                 postureBeganAt = now; postureReachFrom = now;
                 AgentHost.PostureHolds++;
+                if (WalkCrouchLate()) AgentHost.GapCrouchLate++;   // RC213
                 if (postureForced) AgentHost.PostureForcedHolds++;
                 V2Log.Event("v2.agent.pose", Bot, new
                 {
                     phase = "hold", edgeId = EdgeId, kind = edge?.Kind.ToString(), pose = Math.Round(postureRequired, 2), forced = postureForced,
                     edgeCrouch = postureEdgeCrouch, state = State.ToString(), level = Math.Round(MotionDriver.PoseLevel(Bot), 2),
-                    distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), crouchDetail = edge?.CrouchDetail
+                    distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2), crouchDetail = edge?.CrouchDetail,
+                    crouchAlong = WalkCrouchLate() ? (double?)Math.Round(exec.Along, 2) : null   // RC213: where the gap walk went down
                 });
             }
             MotionDriver.ReleaseSprint(lease);
@@ -99,6 +102,20 @@ namespace BotTraversal.CoreV2.Agent
             if (State != AgentState.Execute) return true;
             return !drop.CrouchDue;
         }
+
+        /// <summary>
+        /// RC213: the crouch hold of a walk with a crouch point (a gap leg, LegChainPolicy.CrouchFromIndex) waits for the body
+        /// to near it on the lane (WalkExecutor.CrouchDue; standing on the way to the staging point and across what lies before
+        /// it); once down it stays down for the crossing. The gate then stops the body where it is until it is down.
+        /// </summary>
+        private bool WalkCrouchDeferred()
+        {
+            if (!WalkCrouchLate()) return false;
+            if (State != AgentState.Execute) return true;
+            return !exec.CrouchDue;
+        }
+
+        private bool WalkCrouchLate() => edgeClass == EdgeClass.Walk && edge != null && edge.HasCrouchFrom;
 
         /// <summary>The Execute budget input: a crouch walk is slower and may wait at the gate.</summary>
         private float PostureBudget(float corridorLength) => PostureHolds && !postureDone ? PosturePolicy.BudgetLength(corridorLength) : corridorLength;

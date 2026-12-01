@@ -46,6 +46,10 @@ namespace BotTraversal.CoreV2.Knowledge
         public List<V3> RunIn;
         public bool HasRunInCrouch;
         public V3 RunInCrouchAt;
+        // RC213: a leg chain's walk gap goes down where a standing body first stops fitting on its tested line (CrouchFrom, when
+        // HasCrouchFrom), standing before it - across a crack it steps over as the player did, not crouched from its start.
+        public bool HasCrouchFrom;
+        public V3 CrouchFrom;
         public VaultData Vault;     // RC170: VaultClimb class: what the native action needs (null when the record has none)
         public JumpData Jump;       // RC171: Jump class: the takeoff and landing points and the demonstrated gait (null when the record has none)
         // RC171d learning audit inputs (LearningIntakePolicy): the demonstrated pose (WalkThrough only, 1 = standing),

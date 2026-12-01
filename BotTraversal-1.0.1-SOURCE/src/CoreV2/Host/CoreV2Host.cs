@@ -307,6 +307,9 @@ namespace BotTraversal.CoreV2.Host
         // RC212: walkable gap lanes whose end had no ground under the host's ray but is a point the player stood on
         internal static int GapEndsStood;
 
+        // RC213: crouched gap legs that go down where a standing body first hits (standing before it)
+        internal static int CrouchFromLegs;
+
         /// <summary>
         /// RC175a (LegChainPolicy): records refused only for an end off the NavMesh, joined end to start into one link. The
         /// link is validated like any edge; its legs get their own staging and settle points (EdgeValidator.PrepareTrail, each
@@ -319,6 +322,7 @@ namespace BotTraversal.CoreV2.Host
             GapsTested = GapsWalkable = GapsBodyBlocked = GapsNoGround = GapChains = IslandChains = CrouchLegs = 0;   // RC210
             GapsBent = GapStrides = TailChains = GapTestsLogged = 0;   // RC211
             GapEndsStood = 0;   // RC212
+            CrouchFromLegs = 0;   // RC213
             LegChainRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
             List<TraversalEdge> chains;
             try { chains = LegChainPolicy.BuildLanes(edges, EntryOnNavMesh, ExitOnNavMesh, GapLane, out LegChainRefusals); }   // RC175b: legs by their ends; RC210: walk gaps; RC211: the gap's lane
@@ -543,6 +547,8 @@ namespace BotTraversal.CoreV2.Host
                     line.Add(PrivateLinkPublisher.U(!float.IsNaN(leg.RawEnd.X) && leg.Class == EdgeClass.Drop ? leg.RawEnd : leg.Exit));
                 }
                 bool standing = false, crouched = false;
+                var samples = new List<Vector3>();   // RC213: every sample in walking order, and whether a standing body hits there
+                var standingHits = new List<bool>();
                 for (int s = 1; s < line.Count; s++)
                 {
                     Vector3 a = line[s - 1], b = line[s];
@@ -550,8 +556,10 @@ namespace BotTraversal.CoreV2.Host
                     for (int i = 0; i < n; i++)
                     {
                         Vector3 p = Vector3.Lerp(a, b, i / (float)(n - 1));
-                        standing |= BodyHits(p, LearningIntakePolicy.BodyTop, mask);
+                        bool hits = BodyHits(p, LearningIntakePolicy.BodyTop, mask);
+                        standing |= hits;
                         crouched |= BodyHits(p, LegChainPolicy.CrouchBodyTop, mask);
+                        samples.Add(p); standingHits.Add(hits);
                     }
                 }
                 if (!LegChainPolicy.LegCrouches(standing, crouched)) continue;
@@ -559,6 +567,15 @@ namespace BotTraversal.CoreV2.Host
                 leg.RequiredPose = LegChainPolicy.CrouchPose;
                 leg.CrouchDetail = "chain #" + c.Id + ": a standing body hits, a crouched one fits";
                 CrouchLegs++;
+                // RC213: a gap leg goes down where a standing body first hits, standing before it
+                int from = LegChainPolicy.IsGapLeg(leg) ? LegChainPolicy.CrouchFromIndex(standingHits) : -1;
+                if (from >= 0)
+                {
+                    leg.HasCrouchFrom = true;
+                    leg.CrouchFrom = new V3(samples[from].x, samples[from].y, samples[from].z);
+                    leg.CrouchDetail += "; from " + Vector3.Distance(samples[0], samples[from]).ToString("0.00") + " m";
+                    CrouchFromLegs++;
+                }
             }
         }
 

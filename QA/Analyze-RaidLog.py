@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc213_section(events, w, out)  # RC213: gap walks from the tested line's start, crouched only near where a standing body hits
     rc212_section(events, w, out)  # RC212: the gap test's layers, ends the player stood on, island-top chains taken
     rc211_section(events, w, out)  # RC211: every gap test (where it failed, what it hit), bent lanes, cracks stepped over, chains from an island's top
     rc210_section(events, w, out)  # RC210: leg chains over a walk gap or from a first leg on the NavMesh, crouched legs, gap legs crossed
@@ -3019,6 +3020,72 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc213_section(events, w, out):
+    """RC213 (raid 20261201-130037 bigmap; RC212, F12 test bots). The chain's walk gap was used, but from where the Climb
+    before it left the body (0.5 m short of the gap's tested start, lower and to the side) the walk went straight to the
+    gap's end over untested ground, crouched from its start, and the body stuck in a crack (5 of 8 crossings ended in a
+    teleport) while the followers stepped over it standing. Lists every walk-gap crossing (lane points, whether the tested
+    start was a gate, the crouch arc), where the pose went down, the failures with where the body stood, and the summary."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc213') if summaries else None) or {}
+
+    def gap(d):
+        try:
+            return int(d.get('edgeId')) > 800000000
+        except (TypeError, ValueError):
+            return False
+
+    starts, holds, fails, results = [], [], [], {}
+    for e in events:
+        et = e.get('eventType')
+        d = e.get('payload') or {}
+        if not gap(d):
+            continue
+        if et == 'v2.agent.crossing':
+            starts.append(d)
+        elif et == 'v2.agent.pose' and d.get('phase') == 'hold':
+            holds.append(d)
+        elif et == 'v2.agent.failure':
+            fails.append(d)
+        elif et == 'v2.agent.result':
+            k = (d.get('edgeId'), d.get('outcome'), d.get('reason'))
+            results[k] = results.get(k, 0) + 1
+    if rc < 213 and not s and not starts:
+        return
+    w('')
+    w('## RC213 Walk gaps from the tested start, crouched near where a standing body hits')
+    w('- Summary: start gates %s, gone down at the crouch point %s, gap legs with a crouch point %s' % (
+        s.get('startGates', '-'), s.get('crouchLate', '-'), s.get('crouchFromLegs', '-')))
+    w('- Walk-gap crossings begun: %d' % len(starts))
+    for d in starts[:30]:
+        lane = d.get('lane') or {}
+        w('  - #%s attempt %s (%s): lane %s pts, start gate %s, crouch arc %s, staging %s' % (
+            d.get('edgeId'), d.get('attempt'), d.get('trigger'), lane.get('points'), lane.get('startGate', '-'),
+            lane.get('crouchArc', '-'), d.get('staging')))
+    late = [h for h in holds if h.get('crouchAlong') is not None]
+    w('- Crouch holds on walk gaps: %d (went down along the lane: %d)' % (len(holds), len(late)))
+    for h in late[:20]:
+        w('  - #%s down at %s m (%s)' % (h.get('edgeId'), h.get('crouchAlong'), h.get('crouchDetail') or '-'))
+    w('- Walk-gap failures: %d' % len(fails))
+    for d in fails[:20]:
+        walk = d.get('walk') or {}
+        w('  - #%s %s at %s/%s m, body %s, climbs %s' % (d.get('edgeId'), d.get('reason'), d.get('along'), d.get('corridor'),
+                                                         d.get('body'), walk.get('climbs')))
+    if results:
+        w('- Walk-gap results: ' + ', '.join('#%s %s%s x%d' % (k[0], k[1], (' ' + str(k[2])) if k[2] else '', n)
+                                            for k, n in sorted(results.items(), key=lambda kv: str(kv[0]))))
+    else:
+        w('- Walk-gap results: none')
+    out['rc213'] = {'summary': s, 'crossings': len(starts),
+                    'startGates': sum(1 for d in starts if (d.get('lane') or {}).get('startGate')),
+                    'crouchAlong': [h.get('crouchAlong') for h in late][:20], 'failures': len(fails),
+                    'results': [{'id': k[0], 'outcome': k[1], 'reason': k[2], 'count': n} for k, n in results.items()]}
+    w('')
 
 
 def rc212_section(events, w, out):

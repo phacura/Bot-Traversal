@@ -1250,6 +1250,18 @@
 | 驗證 | 測試新增第 123 節（GapSamples 的站過端點、中間的縫、端點身體、舊 overload；GapMasks 的聯集與退回；host 與 Agent summary 的接線；沒有寫死的層；分析器；文件；不含地圖、物件或角色名稱）。RC210／RC211 的 GapSegment 簽名、GapSamples 呼叫、身體 mask、summary、legChains 事件、START_HERE pin 與版本 pin 依規則遷移。 |
 | 下一步 | RC213：實機驗收 RC212（#330 → #318 walkable／bent、tail chain published、測試 Bot 爬水管進窗台）；若仍失敗，照 `gapTest` 的 at／hit（含層名）或 chain 的拒絕原因修。 |
 
+## RC213（2.0.0）：gap 腿沿測試過的線走（起點是 gate）；蹲下只從站著會撞到的點開始
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | bigmap 20261201-130037（RC212，F12 測試 Bot）。使用者回報：這次有用上，但 Tagilla 很容易卡在縫隙裡，不像隊友一次就成功。 |
+| 原因 | chain #700024（#317 Climb + gap #800000010 + #318 DropDown）的 gap：8 次中 5 次 `failed teleport:noProgress`，卡在 along ≈ 1.18／2.48 m，身體在水管頂下 0.2 m，rescue 量到前面一個 0.31 m 高的面。(1) 直線 gap 的 `Lane` 是 null，`ContinueLeg` 讓 staging = 身體位置，Walk 走「身體 → settle」的直線（`lane points 2, learned 0`）。Climb 的 settle 完成點比 gap 測試的起點短 0.5 m、低 0.34 m、偏 0.25 m，所以走的是沒測試過的線。從測試線上起步（z ≈ −21.67）的都成功；chain #700026 的 gap 5／5 成功。(2) `ChainLegPostures` 讓整條 gap 腿從起點就蹲（`gateAlong 0.7`、reached at 0.3 m）。隊友（RC195）站著跨縫，之後才蹲。 |
+| 修正 S1 | `LegChainPolicy.WalkLine(e)`：gap 腿回傳測試過的線（有 lane 用 lane，直線用 Entry→Exit）；其他 edge 回傳原本的 `Lane`。`WalkExecutor.Begin(..., gateStart, hasCrouch, crouchAt, ...)`：lane = 身體、測試線、settle；`LanePolicy.GateStart(lane, skippedBehind)` 在 follower 讀 gate 之前把 vertex 1（測試起點）設成 gate。身體在 `GateReachMetres` 內、或 SkipBehind 已略過（身體已在線上）時不設。原本的 6 參數 overload 等於不設 gate、不延後蹲下。 |
+| 修正 S2 | `ChainLegPostures` 記錄每個樣本的站姿碰撞；gap 腿用 `LegChainPolicy.CrouchFromIndex` 取第一個站著會撞到的點，寫入 `TraversalEdge.HasCrouchFrom／CrouchFrom`，`CrouchDetail` 加「from x m」。`WalkExecutor` 把它投影到 lane（`DropRunInPolicy.CrouchArc`），往前 `PosturePolicy.GateMetres`（`PosturePolicy.CrouchLeadArc`），到了才 `CrouchDue`。`TraversalAgent.WalkCrouchDeferred` 在那之前不開始 pose hold（Approach 一律站著）；hold 開始後由原本的 posture gate 停下等蹲好，之後整段保持。 |
+| 診斷 | `v2.agent.crossing` lane 多 `startGate`、`crouchArc`；`v2.agent.pose` hold 多 `crouchAlong`；summary `rc213`（`startGates`、`crouchLate`、`crouchFromLegs`）；分析器 `rc213_section`（每次 gap 起步、gate、蹲下位置、失敗位置與身體、結果統計）。 |
+| 驗證 | 測試新增第 124 節（GateStart：轉角太小時照樣設 gate、先指向起點、到了才往前；已在線上／已在起點／沒有測試線時不設；WalkLine；CrouchFromIndex；CrouchLeadArc；縫上不蹲、接近才蹲；host、executor、agent 的接線；分析器；文件；不含地圖、物件或角色名稱）。RC169f 的 `exec.Begin` pin、RC212 的 START_HERE pin 與版本 pin 依規則遷移。 |
+| 下一步 | RC214：實機驗收 RC213（#800000010 每次 `startGate`、蹲下位置在縫之後、noProgress 傳送大幅減少）；若仍卡住，照「Walk-gap failures」的位置與 climbs 修。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

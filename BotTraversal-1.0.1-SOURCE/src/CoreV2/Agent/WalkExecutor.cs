@@ -99,6 +99,18 @@ namespace BotTraversal.CoreV2.Agent
 
         /// <summary>RC169f: laneOfEdge is the edge's learned lane (entry .. exit), or null for a straight walk.</summary>
         internal void Begin(Vector3 staging, Vector3 settle, List<V3> laneOfEdge, Vector3 position, float now, Player player)
+            => Begin(staging, settle, laneOfEdge, false, false, default(V3), position, now, player);
+
+        // RC213: a gap leg's walk (LegChainPolicy.WalkLine): the tested line's first point is a gate, and a crouched gap goes down
+        // near where a standing body first hits (CrouchDue), standing before
+        internal bool StartGate;
+        private float crouchArc = float.NaN;
+        internal float CrouchArc => crouchArc;
+        internal bool CrouchDue = true;
+
+        /// <param name="gateStart">RC213: laneOfEdge is a tested line whose first point the body must reach (LanePolicy.GateStart).</param>
+        /// <param name="hasCrouch">RC213: the walk goes down near <paramref name="crouchAt"/> (PosturePolicy.CrouchLeadArc), standing before.</param>
+        internal void Begin(Vector3 staging, Vector3 settle, List<V3> laneOfEdge, bool gateStart, bool hasCrouch, V3 crouchAt, Vector3 position, float now, Player player)
         {
             start = staging; end = settle;
             var points = new List<float[]> { new[] { staging.x, staging.y, staging.z } };
@@ -113,8 +125,12 @@ namespace BotTraversal.CoreV2.Agent
             HairpinsRemoved = hairpins;
             if (hairpins > 0) AgentHost.LaneHairpinsRemoved += hairpins;
             lane = LanePolicy.Create(points);
+            StartGate = gateStart && LanePolicy.GateStart(lane, skipped);   // RC213: before the follower reads the gates
+            if (StartGate) AgentHost.GapStartGates++;
             length = lane.Total;
             LanePolicy.Projection p0 = follower.Begin(lane, position.x, position.z);
+            crouchArc = hasCrouch ? PosturePolicy.CrouchLeadArc(DropRunInPolicy.CrouchArc(lane, crouchAt.X, crouchAt.Z)) : float.NaN;   // RC213
+            CrouchDue = !hasCrouch || DropRunInPolicy.CrouchDue(follower.EntryPending, p0.Arc, crouchArc);
             bestAlong = follower.Progress(position.x, position.z, p0.Arc);
             lastAdvanceAt = now;
             bestY = StartY = MaxY = position.y; laneTop = WalkPolicy.LaneTop(lane.Y); Climbs = 0;   // RC203
@@ -243,6 +259,7 @@ namespace BotTraversal.CoreV2.Agent
             LanePolicy.Projection proj = follower.Locate(pos.x, pos.z);
             float along = proj.Arc, lateral = proj.Lateral;
             Along = along; Lateral = lateral; LaneSegment = proj.Segment;
+            if (!CrouchDue && DropRunInPolicy.CrouchDue(follower.EntryPending, along, crouchArc)) CrouchDue = true;   // RC213
             axis = new Vector3(proj.AxisX, 0f, proj.AxisZ);
             float absLateral = follower.EntryPending ? 0f : Mathf.Abs(lateral);   // off the lane on purpose while walking to its start
             if (absLateral > MaxLateral) MaxLateral = absLateral;

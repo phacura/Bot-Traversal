@@ -92,6 +92,12 @@ namespace BotTraversal.CoreV2.Agent
             return Finite(waitedSeconds) && waitedSeconds >= ReachTimeoutSeconds ? PostureGate.NotReached : PostureGate.Wait;
         }
 
+        /// <summary>
+        /// RC213: lane arc where a walk with a crouch point goes down - GateMetres before the point (the stop at the gate gives
+        /// the body the time to get down); NaN (no point): at once.
+        /// </summary>
+        internal static float CrouchLeadArc(float crouchArc) => Finite(crouchArc) ? Math.Max(0f, crouchArc - GateMetres) : float.NaN;
+
         internal const int RegateLimit = 2;   // RC172b3
 
         /// <summary>RC172b3: a pose that rose while walking is taken down again in place this many times per crossing.</summary>

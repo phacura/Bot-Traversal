@@ -86,6 +86,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int LaneBacktracksDropped, RouteChained, RouteChainsRefused;
         internal static int LegChainsStarted, LegsChained;   // RC175a
         internal static int GapLegsCrossed;   // RC210: a chain's walk gaps crossed
+        internal static int GapStartGates, GapCrouchLate;   // RC213: gap walks gated at the tested line's start / gone down at their crouch point
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
@@ -650,6 +651,7 @@ namespace BotTraversal.CoreV2.Agent
             LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
             LegChainsStarted = LegsChained = 0;   // RC175a
             GapLegsCrossed = 0;   // RC210
+            GapStartGates = GapCrouchLate = 0;   // RC213
             AgentScheduler.ResetRaid();   // RC173u
             OwnLogic.ResetRaid();   // RC173v
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
@@ -806,6 +808,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc210 = new { gaps = global::BotTraversal.CoreV2.Host.CoreV2Host.GapSummary(), gapLegsCrossed = GapLegsCrossed },   // RC210
                 rc211 = new { bent = global::BotTraversal.CoreV2.Host.CoreV2Host.GapsBent, strides = global::BotTraversal.CoreV2.Host.CoreV2Host.GapStrides, tailChains = global::BotTraversal.CoreV2.Host.CoreV2Host.TailChains },   // RC211
                 rc212 = new { endsStood = global::BotTraversal.CoreV2.Host.CoreV2Host.GapEndsStood },   // RC212
+                rc213 = new { startGates = GapStartGates, crouchLate = GapCrouchLate, crouchFromLegs = global::BotTraversal.CoreV2.Host.CoreV2Host.CrouchFromLegs },   // RC213
                 rc204 = new { alternatesOffFloor = AlternatesOffFloor, fellOffLane = WalkFellOff, fellOffRoutedOn = FellOffRoutedOn, fellOffTeleported = FellOffTeleported,
                               stepBeforeOwed = global::BotTraversal.CoreV2.Follow.TrailHost.StepBeforeOwed },   // RC204
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
@@ -1528,7 +1531,8 @@ namespace BotTraversal.CoreV2.Agent
                     {
                         if (postureEdge != EdgeId) ChoosePosture(now);                              // RC171h
                         exec.Pose = PostureHolds && !postureDone ? postureRequired : PosturePolicy.Standing;   // RC171h: the crouch capsule
-                        exec.Begin(staging, settle, edge?.Lane, Bot.Position, now, Bot.GetPlayer);   // RC169f: the learned lane
+                        exec.Begin(staging, settle, LegChainPolicy.WalkLine(edge), LegChainPolicy.IsGapLeg(edge), edge != null && edge.HasCrouchFrom,
+                                   edge != null ? edge.CrouchFrom : default(V3), Bot.Position, now, Bot.GetPlayer);   // RC169f: the learned lane; RC213: a gap leg's tested line
                         handoffScanAt = now + 0.25f; ArmRunUpHandoff();                              // RC173g
                         BeginPostureGate();                                                         // RC171h
                         exec.SpeedAtBegin = speed; exec.SprintAtBegin = MotionDriver.IsSprinting(Bot);   // RC170
@@ -1563,7 +1567,8 @@ namespace BotTraversal.CoreV2.Agent
                             hairpinsRemoved = exec.HairpinsRemoved,   // RC173j
                             backtracksDropped = exec.BacktracksDropped,   // RC173t rule 1
                             entryGate = exec.EntryGateAtBegin, entryDistance = Math.Round(exec.EntryDistanceAtBegin, 2), firstGate = exec.GateVertex,
-                            blockedSegment = exec.LaneBlockedSegment, blockedAt = Math.Round(exec.LaneBlockedAt, 2), blocker = exec.LaneBlocker
+                            blockedSegment = exec.LaneBlockedSegment, blockedAt = Math.Round(exec.LaneBlockedAt, 2), blocker = exec.LaneBlocker,
+                            startGate = exec.StartGate, crouchArc = float.IsNaN(exec.CrouchArc) ? (double?)null : Math.Round(exec.CrouchArc, 2)   // RC213
                         }
                     });
                     AgentScheduler.Section("enter.event");   // RC173y rule 3: the v2.agent.crossing payload
