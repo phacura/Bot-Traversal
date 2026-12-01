@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc211_section(events, w, out)  # RC211: every gap test (where it failed, what it hit), bent lanes, cracks stepped over, chains from an island's top
     rc210_section(events, w, out)  # RC210: leg chains over a walk gap or from a first leg on the NavMesh, crouched legs, gap legs crossed
     rc209_section(events, w, out)  # RC209: leg chains whose links already connect, the middle of a chain held, retreats off the NavMesh, bodies below the staging point, follower doors
     rc208_section(events, w, out)  # RC208: level Drops, followers running after the player together, stale-path refreshes, animatorFrozen on screen
@@ -3017,6 +3018,42 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc211_section(events, w, out):
+    """RC211 (raid 20261201-113546 bigmap; RC210, F12 test bots). Climb #330 was published and a test bot climbed it; the
+    gap to DropDown #318 failed the host's test (no record said where), so there was no chain and the bot stood on the top
+    until the test tool moved it. Lists every gap test (link.gapTest: the legs, the straight line's verdict, the metres along
+    to the failing point and what the body hit, the waypoint a bent lane went through, the crack stepped over), the chains
+    that start on an island's top (tail) and the summary counters."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    tests = [e.get('payload') or {} for e in events if e.get('eventType') == 'link.gapTest']
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc211') if summaries else None) or {}
+    lc = [e.get('payload') or {} for e in events if e.get('eventType') == 'link.legChains']
+    chains = (lc[-1].get('chains') if lc else None) or []
+    tails = [c for c in chains if c.get('tail')]
+    if rc < 211 and not tests and not s:
+        return
+    w('')
+    w('## RC211 Gap tests, bent lanes, cracks stepped over, chains from an island top')
+    from collections import Counter
+    res = Counter(t.get('result') for t in tests)
+    w('- Gap tests logged: %d (%s); summary bent %s, strides %s, tail chains %s' % (
+        len(tests), ', '.join('%s %d' % kv for kv in sorted(res.items(), key=lambda kv: str(kv[0]))) or '-',
+        s.get('bent', '-'), s.get('strides', '-'), s.get('tailChains', '-')))
+    for t in tests[:40]:
+        w('  - #%s -> #%s %s m dy %s: %s (straight %s at %s m%s)%s%s' % (
+            t.get('from'), t.get('to'), t.get('planar'), t.get('dy'), t.get('result'), t.get('straight'), t.get('at'),
+            (' hit %s' % t.get('hit')) if t.get('hit') else '', (' via %s' % t.get('via')) if t.get('via') else '',
+            (' crack %s m' % t.get('stride')) if t.get('stride') else ''))
+    w('- Chains from an island top: %d%s' % (len(tails), (' (' + ', '.join('#%s %s %s' % (c.get('id'), c.get('legs'), c.get('reason')) for c in tails[:10]) + ')') if tails else ''))
+    out['rc211'] = {'tests': len(tests), 'results': dict(res), 'summary': s, 'tails': [c.get('id') for c in tails],
+                    'failed': [{'from': t.get('from'), 'to': t.get('to'), 'result': t.get('result'), 'at': t.get('at'), 'hit': t.get('hit')}
+                               for t in tests if t.get('result') not in ('walkable', 'bent')][:40]}
+    w('')
 
 
 def rc210_section(events, w, out):

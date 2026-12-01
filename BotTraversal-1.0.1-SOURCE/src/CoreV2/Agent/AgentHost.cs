@@ -804,6 +804,7 @@ namespace BotTraversal.CoreV2.Agent
                               doorsKeptOpen = global::BotTraversal.CoreV2.Follow.FollowerDoors.KeptOpen, doorsAssisted = global::BotTraversal.CoreV2.Follow.FollowerDoors.Assisted,
                               doorAssistsRefused = global::BotTraversal.CoreV2.Follow.FollowerDoors.AssistRefused },   // RC209
                 rc210 = new { gaps = global::BotTraversal.CoreV2.Host.CoreV2Host.GapSummary(), gapLegsCrossed = GapLegsCrossed },   // RC210
+                rc211 = new { bent = global::BotTraversal.CoreV2.Host.CoreV2Host.GapsBent, strides = global::BotTraversal.CoreV2.Host.CoreV2Host.GapStrides, tailChains = global::BotTraversal.CoreV2.Host.CoreV2Host.TailChains },   // RC211
                 rc204 = new { alternatesOffFloor = AlternatesOffFloor, fellOffLane = WalkFellOff, fellOffRoutedOn = FellOffRoutedOn, fellOffTeleported = FellOffTeleported,
                               stepBeforeOwed = global::BotTraversal.CoreV2.Follow.TrailHost.StepBeforeOwed },   // RC204
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o

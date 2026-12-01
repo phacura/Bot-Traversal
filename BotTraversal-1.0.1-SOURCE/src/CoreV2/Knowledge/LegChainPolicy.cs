@@ -110,11 +110,101 @@ namespace BotTraversal.CoreV2.Knowledge
         /// <summary>RC210: a first leg that ends on the NavMesh (a chain only when the next leg starts off it).</summary>
         internal static bool IslandStart(TraversalEdge e, bool entryOn, bool exitOn) => Usable(e) && entryOn && exitOn;
 
+        // ---------------- RC211 the gap's lane ----------------
+
+        /// <summary>
+        /// RC211 (raid 20261201-113546; RC210, F12 test bots): Climb #330 was published and a test bot climbed it, but the gap
+        /// to DropDown #318 failed the host's test, so no chain; the bot stood on the top (a NavMesh patch whose only way is
+        /// the climb) until the test tool moved it. The player crosses there along one line: from the top over a narrow crack
+        /// onto the sill (RC195: 0.15 - 0.3 m) where the straight line from the climb's exit to the drop's entry need not go.
+        /// The host now stands the body on the ground under each point (not on the straight line), lets a body step over a
+        /// crack of up to <see cref="GapStride"/> with ground on both sides, and when the straight line is not clean, bends
+        /// the lane through a point the player stood on (another record's end, <see cref="Waypoints"/>). A gap leg follows
+        /// its lane. Every gap test is logged (link.gapTest: the first point that failed and what it hit).
+        /// </summary>
+        internal const float GapStride = 0.6f;       // a crack a walking body steps over (ground before and after it)
+        internal const float GapBend = 1.0f;         // what a bent lane may add over the straight gap
+        internal const float WaypointMinMetres = 0.3f;
+        internal const int MaxWaypoints = 6;
+        internal const string GapBodyBlocked = "bodyBlocked", GapNoGround = "noGround";
+
+        /// <summary>
+        /// RC211: the verdict of one straight segment sampled every <paramref name="step"/> metres: null when a body walks it;
+        /// <see cref="GapBodyBlocked"/> at the first sample a standing and a crouched body both hit; <see cref="GapNoGround"/>
+        /// when the first or last sample has no ground or a run of samples without ground is longer than a stride.
+        /// <paramref name="at"/> is the failing sample, <paramref name="stride"/> the longest crack stepped over (metres).
+        /// </summary>
+        internal static string GapSamples(IList<bool> ground, IList<bool> blocked, float step, out int at, out float stride)
+        {
+            at = -1; stride = 0f;
+            if (ground == null || blocked == null || ground.Count == 0 || ground.Count != blocked.Count || !(step > 0f)) { at = 0; return GapNoGround; }
+            int run = 0;
+            for (int i = 0; i < ground.Count; i++)
+            {
+                if (blocked[i]) { at = i; return GapBodyBlocked; }
+                if (ground[i]) { run = 0; continue; }
+                if (i == 0 || i == ground.Count - 1) { at = i; return GapNoGround; }
+                run++;
+                if (run * step > GapStride + 1e-4f) { at = i; return GapNoGround; }
+                if (run * step > stride) stride = run * step;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// RC211: points the player stood on that a gap's lane may bend through, best first: within <see cref="GapVertical"/>
+        /// of both ends, at least <see cref="WaypointMinMetres"/> from each, adding at most <see cref="GapBend"/> to the
+        /// straight gap; nearer than 0.2 m to a better one is the same point. At most <see cref="MaxWaypoints"/>.
+        /// </summary>
+        internal static List<V3> Waypoints(V3 a, V3 b, IEnumerable<V3> points)
+        {
+            var found = new List<KeyValuePair<float, V3>>();
+            float straight = (b - a).PlanarLength;
+            if (points == null || float.IsNaN(straight)) return new List<V3>();
+            foreach (V3 w in points)
+            {
+                if (float.IsNaN(w.X) || float.IsNaN(w.Y) || float.IsNaN(w.Z)) continue;
+                float da = (w - a).PlanarLength, db = (b - w).PlanarLength;
+                if (da < WaypointMinMetres || db < WaypointMinMetres) continue;
+                if (Math.Abs(w.Y - a.Y) > GapVertical || Math.Abs(w.Y - b.Y) > GapVertical) continue;
+                float added = da + db - straight;
+                if (added > GapBend) continue;
+                found.Add(new KeyValuePair<float, V3>(added, w));
+            }
+            found.Sort((x, y) => x.Key.CompareTo(y.Key));
+            var result = new List<V3>();
+            foreach (var kv in found)
+            {
+                bool same = false;
+                foreach (V3 r in result) if ((r - kv.Value).PlanarLength < 0.2f && Math.Abs(r.Y - kv.Value.Y) < 0.2f) { same = true; break; }
+                if (same) continue;
+                result.Add(kv.Value);
+                if (result.Count >= MaxWaypoints) break;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// RC211: which lane a gap takes. A clean lane (no crack) before one that steps over a crack; then the shorter.
+        /// Not walkable: never.
+        /// </summary>
+        internal static float RouteRank(bool walkable, float stride, float added)
+            => !walkable ? float.PositiveInfinity : (stride > 0f ? 1000f : 0f) + Math.Max(0f, added);
+
+        /// <summary>RC211: an island chain over a gap starts at the island's exit when the island leg is a link of its own.</summary>
+        internal static bool TailOnly(TraversalEdge island) => island != null && island.Publishable;
+
         /// <summary>RC210: the straight walk from one leg's exit to the next leg's entry, crossed by the Walk executor.</summary>
-        internal static TraversalEdge GapLeg(TraversalEdge from, TraversalEdge to, int id)
+        internal static TraversalEdge GapLeg(TraversalEdge from, TraversalEdge to, int id) => GapLeg(from, to, id, null);
+
+        /// <summary>
+        /// RC211: a gap leg along <paramref name="lane"/> (from one leg's exit, through the points the player stood on, to the
+        /// next leg's entry; WalkLane's entry - points - exit). Two points or none: the straight line (no lane).
+        /// </summary>
+        internal static TraversalEdge GapLeg(TraversalEdge from, TraversalEdge to, int id, List<V3> lane)
         {
             V3 d = to.Entry - from.Exit;
-            float planar = d.PlanarLength;
+            float planar = WalkLane.HasShape(lane) ? WalkLane.PlanarLength(lane) : d.PlanarLength;
             int proofs = Math.Min(PublishPolicy.Proofs(from), PublishPolicy.Proofs(to));
             return new TraversalEdge
             {
@@ -124,19 +214,35 @@ namespace BotTraversal.CoreV2.Knowledge
                 Class = EdgeClass.Walk,
                 Entry = from.Exit,
                 Exit = to.Entry,
-                Axis = planar >= 0.5f ? d.PlanarUnit : to.Axis,
+                Axis = d.PlanarLength >= 0.5f ? d.PlanarUnit : to.Axis,
                 LearnedDuration = Math.Max(0.5f, planar / GapWalkSpeed),
                 NativeSuccesses = Math.Max(0, proofs),
                 PlayerValidated = true,
                 FromCandidate = from.FromCandidate || to.FromCandidate,
                 RawEndpoints = true,
                 Validated = true,
+                Lane = WalkLane.HasShape(lane) ? new List<V3>(lane) : null,   // RC211
                 Reason = "gapLeg"
             };
         }
 
         internal static List<TraversalEdge> Build(List<TraversalEdge> edges, Func<TraversalEdge, bool> entryOnNavMesh, Func<TraversalEdge, bool> exitOnNavMesh,
                                                   Func<V3, V3, bool> gapWalkable, out Dictionary<string, int> refused)
+        {
+            Func<TraversalEdge, TraversalEdge, List<V3>> lanes = null;   // RC211: a straight gap only
+            if (gapWalkable != null) lanes = (f, t) => gapWalkable(f.Exit, t.Entry) ? new List<V3> { f.Exit, t.Entry } : null;
+            return BuildLanes(edges, entryOnNavMesh, exitOnNavMesh, lanes, out refused);
+        }
+
+        /// <summary>
+        /// RC211 (raid 20261201-113546; RC210, F12 test bots): the gap test is the host's <paramref name="gapLane"/>, which
+        /// returns the lane a body walks from one leg's exit to the next leg's entry (null: no way). A chain whose first leg
+        /// ends on the NavMesh and is a link of its own (an island start, validated publishable) starts at that leg's exit with
+        /// the gap leg (<see cref="TailOnly"/>): the island's own link brings a bot up, the chain takes it on, and a bot that
+        /// already stands on the top has a way on too.
+        /// </summary>
+        internal static List<TraversalEdge> BuildLanes(List<TraversalEdge> edges, Func<TraversalEdge, bool> entryOnNavMesh, Func<TraversalEdge, bool> exitOnNavMesh,
+                                                       Func<TraversalEdge, TraversalEdge, List<V3>> gapLane, out Dictionary<string, int> refused)
         {
             refused = new Dictionary<string, int>(StringComparer.Ordinal);
             var chains = new List<TraversalEdge>();
@@ -154,7 +260,7 @@ namespace BotTraversal.CoreV2.Knowledge
                 if (!StartLeg(first, EntryOn(first), ExitOn(first)))
                 {
                     // RC210: a first leg ending on the NavMesh starts a chain only with the gap test (IslandStart)
-                    if (gapWalkable == null || !IslandStart(first, EntryOn(first), ExitOn(first))) continue;
+                    if (gapLane == null || !IslandStart(first, EntryOn(first), ExitOn(first))) continue;
                     island = true;
                 }
                 string why = LegGate(first);
@@ -170,6 +276,7 @@ namespace BotTraversal.CoreV2.Knowledge
                     TraversalEdge next = null, gated = null;
                     string gatedWhy = null;
                     bool viaGap = false;
+                    List<V3> lane = null;   // RC211: the gap's lane
                     foreach (TraversalEdge n in edges)
                     {
                         if (!Usable(n) || legs.Contains(n)) continue;
@@ -184,7 +291,7 @@ namespace BotTraversal.CoreV2.Knowledge
                         }
                         if (next == null || PublishPolicy.Proofs(n) > PublishPolicy.Proofs(next)) next = n;
                     }
-                    if (next == null && gapWalkable != null && legs.Count + 1 < MaxLegs)
+                    if (next == null && gapLane != null && legs.Count + 1 < MaxLegs)
                     {
                         // RC210: no leg starts where this one ends: one that starts a short walk away, a gap leg first
                         foreach (TraversalEdge n in edges)
@@ -194,8 +301,9 @@ namespace BotTraversal.CoreV2.Knowledge
                             if (Joins(n.Exit, cur.Entry) || Bridges(n.Exit, cur.Entry)) continue;   // the way back
                             if (!NextLeg(n, EntryOn(n)) || LegGate(n) != null) continue;
                             if (next != null && PublishPolicy.Proofs(n) <= PublishPolicy.Proofs(next)) continue;
-                            if (!gapWalkable(cur.Exit, n.Entry)) continue;
-                            next = n;
+                            List<V3> l = gapLane(cur, n);
+                            if (l == null) continue;
+                            next = n; lane = l;
                         }
                         viaGap = next != null;
                     }
@@ -204,13 +312,14 @@ namespace BotTraversal.CoreV2.Knowledge
                         if (island && legs.Count == 1) { why = IslandNoNext; break; }
                         why = gated != null ? LegRefusedPrefix + gatedWhy : "noNextLeg"; break;
                     }
-                    if (viaGap) legs.Add(GapLeg(cur, next, GapIdBase + (++gapIds)));
+                    if (viaGap) legs.Add(GapLeg(cur, next, GapIdBase + (++gapIds), lane));
                     legs.Add(next);
                     if (ExitOn(next)) break;
                     if (legs.Count >= MaxLegs) { why = "tooManyLegs"; break; }
                 }
                 if (why == IslandNoNext) continue;   // RC210: the island leg is a link of its own; nothing to report
                 if (why != null) { refused.TryGetValue(why, out int r); refused[why] = r + 1; continue; }
+                if (island && legs.Count >= 3 && IsGapLeg(legs[1]) && TailOnly(first)) legs.RemoveAt(0);   // RC211
                 TraversalEdge chain = Compose(legs, IdBase + chains.Count + 1);
                 if (!seen.Add(chain.Key)) continue;
                 chains.Add(chain);

@@ -1224,6 +1224,20 @@
 | 驗證 | 測試新增第 121 節（Bridges 的界限；IslandStart 與 StartLeg；GapLeg 欄位；LegCrouches 真值表；Build：舊版 0 條、gap 可走 = Climb + WalkThrough + DropDown 且只測一次、gap 不可走 0 條且沒有 refusal、StartLeg 仍是 noNextLeg、超過 3 m、直接 Join 優先、往回走、閘門沒過的不測；chain 的 Eligibility；host／Agent／LiveDemonstrations 的接線；分析器；文件；不含地圖、物件或角色名稱）。RC175a／RC175b 的 Build 呼叫 pin、RC209 的 START_HERE pin 與版本 pin 依規則遷移。 |
 | 下一步 | RC211：實機驗收 RC210（同一處 `gaps.walkable`、`legs:Climb+WalkThrough+DropDown` 發佈、測試 Bot 走水管進窗台、`gapLegsCrossed`、蹲姿段），再看其他地圖上 gap chain 有沒有接錯（`gapChains` 的每一條實際走一次）。 |
 
+## RC211（2.0.0）：gap 測試照實際地面、跨窄縫、沿示範點彎過去；island chain 從頂上開始；每次 gap 測試的紀錄
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | bigmap 20261201-113546（RC210，F12 測試 Bot）。使用者回報：Tagilla 一樣完全不走水管 Climb + 窗台蹲下 DropDown。 |
+| 原因 | #330 已發佈，166.8 s 測試 Bot 爬上去；#330 → #318（2.64 m、dy -0.08）的 `GapWalkable` 沒過，沒有 chain（`gaps`：測 17、可走 7、bodyBlocked 6、noGround 4，沒有逐段紀錄）。測試 Bot 停在水管頂上的 NavMesh 小塊（只有 #330 一條路上去），174.7 / 177.7 s `test.stuck`，傳送到房間。RC195：水管與窗台之間有 0.15 - 0.3 m 的縫，玩家沿一條線跨過；RC210 的直線測試每 0.25 m 從 0.4 m 上往下 1.0 m 找地面，掉進縫就 noGround；capsule 放在直線高度，不是地面上。 |
+| 修正 S1 | `LegChainPolicy.GapSamples(ground, blocked, step, out at, out stride)`：第一個 standing 與 crouched 都撞到的點 → `bodyBlocked`；頭尾沒地面，或連續沒地面超過 `GapStride` 0.6 m → `noGround`；其餘可走，`stride` 是跨過的最長縫。`CoreV2Host.GapSegment` 每點先 Raycast 地面，capsule 站在 `g.point`（沒地面時在直線上），失敗時用 `OverlapCapsuleNonAlloc` 記撞到的 collider。 |
+| 修正 S2 | `LegChainPolicy.Waypoints(a, b, points)`：玩家站過的點（`GapPoints`：每筆紀錄的 Entry、Exit、RawStart、RawEnd，gap 自己的兩段除外），離兩端各 ≥ 0.3 m、高低差 ≤ 0.6 m、多走 ≤ `GapBend` 1.0 m，0.2 m 內算同一點，最多 6 個。`CoreV2Host.GapLane(from, to)`：直線不乾淨（失敗或要跨縫）時逐一試 a → w → b，`LegChainPolicy.RouteRank(walkable, stride, added)` 取最好的（不跨縫優先，再比多走的距離）。`GapLeg(from, to, id, lane)` 帶 `Lane`（WalkLane 的 entry - 點 - exit），Walk 執行器沿它走；`LearnedDuration` 用 lane 長度。 |
+| 修正 S3 | `LegChainPolicy.BuildLanes(edges, entryOn, exitOn, gapLane, out refused)`（gap 測試回傳 lane）；RC210 的 `Build(..., Func<V3, V3, bool>, ...)` 包成直線 lane 呼叫它。island 的第一段本身可發佈（`TailOnly`）、第二段是 gap 時，chain 去掉第一段，從 island 的終點（NavMesh 上）開始：gap + 後面各段（tail，`legs:WalkThrough+DropDown`）。一般 Bot 走 island 自己的 link 上去，再走 tail；已經站在頂上的 Bot 也有路。 |
+| 修正 S4 | `ChainLegPostures` 沿 gap 的 lane 掃身體。`ReadyLegChain` 計 `TailChains`。 |
+| 診斷 | `link.gapTest`（每次 gap 測試：from、to、result = walkable／bent／bodyBlocked／noGround、直線的結果、`at` 公尺、`hit` collider、`stride`、`via`、試過幾個點、兩端、平面距離、dy；每局最多 `GapTestsLogMax` 60 筆）；`link.legChains` 每條 chain 的 `tail`、`gapLanes`；`gaps` 多 `bent`、`strides`、`tailChains`；summary `rc211`；分析器 `rc211_section`。 |
+| 驗證 | 測試新增第 122 節（GapSamples 的縫寬、頭尾、身體；Waypoints 的範圍、排序、去重；RouteRank；GapLeg 的 lane；BuildLanes：island 可發佈 → tail `legs:WalkThrough+DropDown` 從頂上開始且通過 Eligibility、不可發佈 → 整條、lane 為 null → 沒有 chain；host、LiveDemonstrations、Agent summary 的接線；分析器；文件；不含地圖、物件或角色名稱）。RC175a／RC175b／RC183 的 Build 呼叫 pin、RC210 的 GapWalkable 內容 pin、START_HERE pin 與版本 pin 依規則遷移。 |
+| 下一步 | RC212：實機驗收 RC211（`link.gapTest` 裡 #330 → #318 是 walkable 或 bent、tail chain 發佈、測試 Bot 爬水管進窗台；若仍失敗，照 `at`／`hit` 修）。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

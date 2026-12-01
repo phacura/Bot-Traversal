@@ -127,7 +127,7 @@ namespace BotTraversal.CoreV2.Host
         {
             if (Legs.Count < 2) return;
             List<TraversalEdge> chains;
-            try { chains = LegChainPolicy.Build(Legs, CoreV2Host.EntryOnNavMesh, CoreV2Host.ExitOnNavMesh, CoreV2Host.GapWalkable, out _); }
+            try { chains = LegChainPolicy.BuildLanes(Legs, CoreV2Host.EntryOnNavMesh, CoreV2Host.ExitOnNavMesh, CoreV2Host.GapLane, out _); }   // RC211: the gap's lane
             catch (Exception ex) { V2Log.Warning("[BT] live leg chains: " + ex.Message); return; }
             foreach (TraversalEdge c in chains)
             {

@@ -296,7 +296,12 @@ namespace BotTraversal.CoreV2.Host
         internal static int GapsTested, GapsWalkable, GapsBodyBlocked, GapsNoGround, GapChains, IslandChains, CrouchLegs;
 
         internal static object GapSummary() => new { tested = GapsTested, walkable = GapsWalkable, bodyBlocked = GapsBodyBlocked, noGround = GapsNoGround,
-                                                    gapChains = GapChains, islandChains = IslandChains, crouchLegs = CrouchLegs };
+                                                    gapChains = GapChains, islandChains = IslandChains, crouchLegs = CrouchLegs,
+                                                    bent = GapsBent, strides = GapStrides, tailChains = TailChains };   // RC211
+
+        // RC211: lanes bent through a point the player stood on, lanes over a crack, chains starting on an island's top
+        internal static int GapsBent, GapStrides, TailChains, GapTestsLogged;
+        internal const int GapTestsLogMax = 60;
 
         /// <summary>
         /// RC175a (LegChainPolicy): records refused only for an end off the NavMesh, joined end to start into one link. The
@@ -308,9 +313,10 @@ namespace BotTraversal.CoreV2.Host
         {
             LegChainsBuilt = LegChainsPublishable = 0;
             GapsTested = GapsWalkable = GapsBodyBlocked = GapsNoGround = GapChains = IslandChains = CrouchLegs = 0;   // RC210
+            GapsBent = GapStrides = TailChains = GapTestsLogged = 0;   // RC211
             LegChainRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
             List<TraversalEdge> chains;
-            try { chains = LegChainPolicy.Build(edges, EntryOnNavMesh, ExitOnNavMesh, GapWalkable, out LegChainRefusals); }   // RC175b: legs by their ends; RC210: walk gaps
+            try { chains = LegChainPolicy.BuildLanes(edges, EntryOnNavMesh, ExitOnNavMesh, GapLane, out LegChainRefusals); }   // RC175b: legs by their ends; RC210: walk gaps; RC211: the gap's lane
             catch (Exception ex) { V2Log.Warning("[BT] leg chains: " + ex.Message); return; }
             var list = new List<object>(chains.Count);
             foreach (TraversalEdge c in chains)
@@ -322,7 +328,8 @@ namespace BotTraversal.CoreV2.Host
                 var ids = new List<int>(c.Legs.Count);
                 foreach (TraversalEdge leg in c.Legs) ids.Add(leg.Id);
                 list.Add(new { id = c.Id, chain = c.Chain, legs = ids, proofs = PublishPolicy.Proofs(c), reason = c.Reason, detail = c.ReasonDetail,
-                               island = c.Legs[0].Publishable && !LegChainPolicy.IsGapLeg(c.Legs[0]), crouchLegs = CrouchLegIds(c) });   // RC210
+                               island = c.Legs[0].Publishable && !LegChainPolicy.IsGapLeg(c.Legs[0]), crouchLegs = CrouchLegIds(c),   // RC210
+                               tail = LegChainPolicy.IsGapLeg(c.Legs[0]), gapLanes = GapLaneSizes(c) });   // RC211: starts on the island's top; lane points per gap
             }
             V2Log.Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list, gaps = GapSummary() });   // RC210: gaps
         }
@@ -371,29 +378,114 @@ namespace BotTraversal.CoreV2.Host
             }
             if (c.Publishable && gapChain) GapChains++;
             if (c.Publishable && c.Legs[0].Publishable) IslandChains++;
+            if (c.Publishable && LegChainPolicy.IsGapLeg(c.Legs[0])) TailChains++;   // RC211
         }
 
         /// <summary>
-        /// RC210: the walk gaps of a leg chain (LegChainPolicy.Bridges): a standing or a crouched body clear at every 0.25 m of
-        /// the straight line (as the learning audit sweeps a body) and ground under each point within 0.6 m. Main thread.
+        /// RC211: the lane of a leg chain's walk gap (LegChainPolicy.Bridges), null when a body cannot walk it. The straight
+        /// line first; when it is not clean (a crack stepped over or a failure), through each point the player stood on
+        /// (LegChainPolicy.Waypoints over every record's ends); the best by LegChainPolicy.RouteRank. Logged (link.gapTest).
+        /// Main thread.
         /// </summary>
-        internal static bool GapWalkable(V3 a, V3 b)
+        internal static List<V3> GapLane(TraversalEdge from, TraversalEdge to)
         {
             GapsTested++;
+            V3 a = from.Exit, b = to.Entry;
+            string why = GapSegment(a, b, out float at, out float stride, out string hit);
+            List<V3> best = why == null ? new List<V3> { a, b } : null;
+            float bestRank = LegChainPolicy.RouteRank(why == null, stride, 0f), bestStride = stride;
+            int tried = 0;
+            V3? via = null;
+            if (why != null || stride > 0f)
+            {
+                float straight = (b - a).PlanarLength;
+                foreach (V3 w in LegChainPolicy.Waypoints(a, b, GapPoints(from, to)))
+                {
+                    tried++;
+                    string w1 = GapSegment(a, w, out _, out float s1, out _);
+                    float s2 = 0f;
+                    string w2 = w1 == null ? GapSegment(w, b, out _, out s2, out _) : "-";
+                    float rank = LegChainPolicy.RouteRank(w1 == null && w2 == null, Math.Max(s1, s2), (w - a).PlanarLength + (b - w).PlanarLength - straight);
+                    if (rank >= bestRank) continue;
+                    best = new List<V3> { a, w, b }; bestRank = rank; bestStride = Math.Max(s1, s2); via = w;
+                }
+            }
+            string result;
+            if (best == null) { if (why == LegChainPolicy.GapBodyBlocked) GapsBodyBlocked++; else GapsNoGround++; result = why; }
+            else { GapsWalkable++; if (via.HasValue) GapsBent++; if (bestStride > 0f) GapStrides++; result = via.HasValue ? "bent" : "walkable"; }
+            if (GapTestsLogged++ < GapTestsLogMax)
+                V2Log.Event("link.gapTest", null, new
+                {
+                    from = from.Id, to = to.Id, result, straight = why ?? "walkable", at = Math.Round(at, 2), hit,
+                    stride = Math.Round(bestStride, 2), waypointsTried = tried,
+                    via = via.HasValue ? new[] { Math.Round(via.Value.X, 2), Math.Round(via.Value.Y, 2), Math.Round(via.Value.Z, 2) } : null,
+                    a = new[] { Math.Round(a.X, 2), Math.Round(a.Y, 2), Math.Round(a.Z, 2) }, b = new[] { Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Z, 2) },
+                    planar = Math.Round((b - a).PlanarLength, 2), dy = Math.Round(b.Y - a.Y, 2)
+                });
+            return best;
+        }
+
+        /// <summary>RC210 (RC211: a straight gap of GapLane, for callers that only ask yes or no).</summary>
+        internal static bool GapWalkable(V3 a, V3 b) => GapSegment(a, b, out _, out _, out _) == null;
+
+        /// <summary>
+        /// RC211: one straight segment of a gap's lane, every LearningIntakePolicy.BodyStep: the ground under the point (from
+        /// GroundProbeUp above, down to GapVertical below), the standing and the crouched body stood on that ground (on the line
+        /// where there is none), then LegChainPolicy.GapSamples. <paramref name="at"/>: metres along to the failing point;
+        /// <paramref name="hit"/>: the collider the body hit there (null for no ground).
+        /// </summary>
+        private static string GapSegment(V3 a, V3 b, out float at, out float stride, out string hit)
+        {
+            at = 0f; stride = 0f; hit = null;
             Vector3 pa = PrivateLinkPublisher.U(a), pb = PrivateLinkPublisher.U(b);
             float length = Vector3.Distance(pa, pb);
-            if (float.IsNaN(length)) return false;
+            if (float.IsNaN(length)) return LegChainPolicy.GapNoGround;
             int n = Math.Max(2, Mathf.CeilToInt(length / LearningIntakePolicy.BodyStep) + 1);
+            float step = length / (n - 1);
             int mask = LayersMaskController.HighPolyWithTerrainMask;
+            var ground = new bool[n];
+            var blocked = new bool[n];
+            var stand = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
                 Vector3 p = Vector3.Lerp(pa, pb, i / (float)(n - 1));
-                if (BodyHits(p, LearningIntakePolicy.BodyTop, mask) && BodyHits(p, LegChainPolicy.CrouchBodyTop, mask)) { GapsBodyBlocked++; return false; }
-                if (!Physics.Raycast(p + Vector3.up * LegChainPolicy.GroundProbeUp, Vector3.down, out RaycastHit _, LegChainPolicy.GroundProbeUp + LegChainPolicy.GapVertical, mask, QueryTriggerInteraction.Ignore))
-                { GapsNoGround++; return false; }
+                ground[i] = Physics.Raycast(p + Vector3.up * LegChainPolicy.GroundProbeUp, Vector3.down, out RaycastHit g, LegChainPolicy.GroundProbeUp + LegChainPolicy.GapVertical, mask, QueryTriggerInteraction.Ignore);
+                stand[i] = ground[i] ? g.point : p;
+                blocked[i] = BodyHits(stand[i], LearningIntakePolicy.BodyTop, mask) && BodyHits(stand[i], LegChainPolicy.CrouchBodyTop, mask);
             }
-            GapsWalkable++;
-            return true;
+            string why = LegChainPolicy.GapSamples(ground, blocked, step, out int idx, out stride);
+            if (why == null) return null;
+            at = Math.Max(0, idx) * step;
+            if (why == LegChainPolicy.GapBodyBlocked) hit = BodyHitName(stand[Math.Max(0, idx)], mask);
+            return why;
+        }
+
+        private static readonly Collider[] GapHits = new Collider[4];
+
+        private static string BodyHitName(Vector3 p, int mask)
+        {
+            int k = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * LearningIntakePolicy.BodyBottom, p + Vector3.up * LegChainPolicy.CrouchBodyTop, LearningIntakePolicy.BodyRadius, GapHits, mask, QueryTriggerInteraction.Ignore);
+            return k > 0 && GapHits[0] != null ? GapHits[0].name : null;
+        }
+
+        /// <summary>RC211: the points the player stood on (every record's ends and raw ends), the gap's own legs left out.</summary>
+        private static IEnumerable<V3> GapPoints(TraversalEdge from, TraversalEdge to)
+        {
+            foreach (TraversalEdge e in edges)
+            {
+                if (e == null || e.Legs != null || LegChainPolicy.IsGapLeg(e) || ReferenceEquals(e, from) || ReferenceEquals(e, to)) continue;
+                yield return e.Entry;
+                yield return e.Exit;
+                if (!float.IsNaN(e.RawStart.X)) yield return e.RawStart;
+                if (!float.IsNaN(e.RawEnd.X)) yield return e.RawEnd;
+            }
+        }
+
+        private static List<int> GapLaneSizes(TraversalEdge c)
+        {
+            var sizes = new List<int>();
+            foreach (TraversalEdge leg in c.Legs) if (LegChainPolicy.IsGapLeg(leg)) sizes.Add(leg.Lane != null ? leg.Lane.Count : 2);
+            return sizes;
         }
 
         private static bool BodyHits(Vector3 p, float top, int mask)
@@ -416,15 +508,24 @@ namespace BotTraversal.CoreV2.Host
             foreach (TraversalEdge leg in c.Legs)
             {
                 if (leg.Crouch || (leg.Class != EdgeClass.Walk && leg.Class != EdgeClass.Drop)) continue;
-                Vector3 a = PrivateLinkPublisher.U(leg.Entry);
-                Vector3 b = PrivateLinkPublisher.U(!float.IsNaN(leg.RawEnd.X) && leg.Class == EdgeClass.Drop ? leg.RawEnd : leg.Exit);
-                int n = Math.Max(2, Mathf.CeilToInt(Vector3.Distance(a, b) / LearningIntakePolicy.BodyStep) + 1);
-                bool standing = false, crouched = false;
-                for (int i = 0; i < n; i++)
+                var line = new List<Vector3>();   // RC211: a gap leg along its lane
+                if (leg.Lane != null && leg.Lane.Count >= 2) foreach (V3 q in leg.Lane) line.Add(PrivateLinkPublisher.U(q));
+                else
                 {
-                    Vector3 p = Vector3.Lerp(a, b, i / (float)(n - 1));
-                    standing |= BodyHits(p, LearningIntakePolicy.BodyTop, mask);
-                    crouched |= BodyHits(p, LegChainPolicy.CrouchBodyTop, mask);
+                    line.Add(PrivateLinkPublisher.U(leg.Entry));
+                    line.Add(PrivateLinkPublisher.U(!float.IsNaN(leg.RawEnd.X) && leg.Class == EdgeClass.Drop ? leg.RawEnd : leg.Exit));
+                }
+                bool standing = false, crouched = false;
+                for (int s = 1; s < line.Count; s++)
+                {
+                    Vector3 a = line[s - 1], b = line[s];
+                    int n = Math.Max(2, Mathf.CeilToInt(Vector3.Distance(a, b) / LearningIntakePolicy.BodyStep) + 1);
+                    for (int i = 0; i < n; i++)
+                    {
+                        Vector3 p = Vector3.Lerp(a, b, i / (float)(n - 1));
+                        standing |= BodyHits(p, LearningIntakePolicy.BodyTop, mask);
+                        crouched |= BodyHits(p, LegChainPolicy.CrouchBodyTop, mask);
+                    }
                 }
                 if (!LegChainPolicy.LegCrouches(standing, crouched)) continue;
                 leg.Crouch = true;
