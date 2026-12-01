@@ -292,6 +292,12 @@ namespace BotTraversal.CoreV2.Host
 
         internal static object LegChainSummary() => new { built = LegChainsBuilt, publishable = LegChainsPublishable, refused = new Dictionary<string, int>(LegChainRefusals) };
 
+        // RC210: the gap tests (LegChainPolicy.Bridges), the chains with a gap leg or an on-NavMesh first leg, crouched legs
+        internal static int GapsTested, GapsWalkable, GapsBodyBlocked, GapsNoGround, GapChains, IslandChains, CrouchLegs;
+
+        internal static object GapSummary() => new { tested = GapsTested, walkable = GapsWalkable, bodyBlocked = GapsBodyBlocked, noGround = GapsNoGround,
+                                                    gapChains = GapChains, islandChains = IslandChains, crouchLegs = CrouchLegs };
+
         /// <summary>
         /// RC175a (LegChainPolicy): records refused only for an end off the NavMesh, joined end to start into one link. The
         /// link is validated like any edge; its legs get their own staging and settle points (EdgeValidator.PrepareTrail, each
@@ -301,9 +307,10 @@ namespace BotTraversal.CoreV2.Host
         private static void BuildLegChains()
         {
             LegChainsBuilt = LegChainsPublishable = 0;
+            GapsTested = GapsWalkable = GapsBodyBlocked = GapsNoGround = GapChains = IslandChains = CrouchLegs = 0;   // RC210
             LegChainRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
             List<TraversalEdge> chains;
-            try { chains = LegChainPolicy.Build(edges, EntryOnNavMesh, ExitOnNavMesh, out LegChainRefusals); }   // RC175b: legs by their ends
+            try { chains = LegChainPolicy.Build(edges, EntryOnNavMesh, ExitOnNavMesh, GapWalkable, out LegChainRefusals); }   // RC175b: legs by their ends; RC210: walk gaps
             catch (Exception ex) { V2Log.Warning("[BT] leg chains: " + ex.Message); return; }
             var list = new List<object>(chains.Count);
             foreach (TraversalEdge c in chains)
@@ -314,9 +321,10 @@ namespace BotTraversal.CoreV2.Host
                 edges.Add(c);
                 var ids = new List<int>(c.Legs.Count);
                 foreach (TraversalEdge leg in c.Legs) ids.Add(leg.Id);
-                list.Add(new { id = c.Id, chain = c.Chain, legs = ids, proofs = PublishPolicy.Proofs(c), reason = c.Reason, detail = c.ReasonDetail });
+                list.Add(new { id = c.Id, chain = c.Chain, legs = ids, proofs = PublishPolicy.Proofs(c), reason = c.Reason, detail = c.ReasonDetail,
+                               island = c.Legs[0].Publishable && !LegChainPolicy.IsGapLeg(c.Legs[0]), crouchLegs = CrouchLegIds(c) });   // RC210
             }
-            V2Log.Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list });
+            V2Log.Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list, gaps = GapSummary() });   // RC210: gaps
         }
 
         /// <summary>
@@ -330,6 +338,12 @@ namespace BotTraversal.CoreV2.Host
             string legsWhy = null;
             var reasons = new List<KeyValuePair<string, string>>(c.Legs.Count);   // a chain that is not published leaves its legs' reasons
             foreach (TraversalEdge leg in c.Legs) reasons.Add(new KeyValuePair<string, string>(leg.Reason, leg.ReasonDetail));
+            // RC210: a first leg on the NavMesh at both ends is a link of its own too: its own reason, staging and settle points stay
+            var ownStaging = new V3[c.Legs.Count];
+            var ownSettle = new V3[c.Legs.Count];
+            for (int i = 0; i < c.Legs.Count; i++) { ownStaging[i] = c.Legs[i].StagingIn; ownSettle[i] = c.Legs[i].SettleOut; }
+            bool gapChain = false;
+            foreach (TraversalEdge leg in c.Legs) gapChain |= LegChainPolicy.IsGapLeg(leg);
             if (c.Publishable)
             {
                 Vector3? approach = null;
@@ -341,10 +355,83 @@ namespace BotTraversal.CoreV2.Host
                 }
                 if (legsWhy != null) { c.Publishable = false; c.Reason = "legNotReady"; c.ReasonDetail = legsWhy; }
             }
-            if (c.Publishable)
-                for (int i = 0; i < c.Legs.Count; i++) { c.Legs[i].Reason = "chainLeg"; c.Legs[i].ReasonDetail = "leg " + (i + 1) + "/" + c.Legs.Count + " of #" + c.Id; }
-            else
-                for (int i = 0; i < c.Legs.Count; i++) { c.Legs[i].Reason = reasons[i].Key; c.Legs[i].ReasonDetail = reasons[i].Value; }
+            if (c.Publishable && gapChain) ChainLegPostures(c);   // RC210
+            for (int i = 0; i < c.Legs.Count; i++)
+            {
+                TraversalEdge leg = c.Legs[i];
+                if (leg.Publishable && !LegChainPolicy.IsGapLeg(leg))
+                {
+                    // RC210: an island first leg stays the link it was validated as (its reason, staging and settle points)
+                    leg.Reason = reasons[i].Key; leg.ReasonDetail = reasons[i].Value;
+                    leg.StagingIn = ownStaging[i]; leg.SettleOut = ownSettle[i];
+                    continue;
+                }
+                if (c.Publishable) { leg.Reason = "chainLeg"; leg.ReasonDetail = "leg " + (i + 1) + "/" + c.Legs.Count + " of #" + c.Id; }
+                else { leg.Reason = reasons[i].Key; leg.ReasonDetail = reasons[i].Value; }
+            }
+            if (c.Publishable && gapChain) GapChains++;
+            if (c.Publishable && c.Legs[0].Publishable) IslandChains++;
+        }
+
+        /// <summary>
+        /// RC210: the walk gaps of a leg chain (LegChainPolicy.Bridges): a standing or a crouched body clear at every 0.25 m of
+        /// the straight line (as the learning audit sweeps a body) and ground under each point within 0.6 m. Main thread.
+        /// </summary>
+        internal static bool GapWalkable(V3 a, V3 b)
+        {
+            GapsTested++;
+            Vector3 pa = PrivateLinkPublisher.U(a), pb = PrivateLinkPublisher.U(b);
+            float length = Vector3.Distance(pa, pb);
+            if (float.IsNaN(length)) return false;
+            int n = Math.Max(2, Mathf.CeilToInt(length / LearningIntakePolicy.BodyStep) + 1);
+            int mask = LayersMaskController.HighPolyWithTerrainMask;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 p = Vector3.Lerp(pa, pb, i / (float)(n - 1));
+                if (BodyHits(p, LearningIntakePolicy.BodyTop, mask) && BodyHits(p, LegChainPolicy.CrouchBodyTop, mask)) { GapsBodyBlocked++; return false; }
+                if (!Physics.Raycast(p + Vector3.up * LegChainPolicy.GroundProbeUp, Vector3.down, out RaycastHit _, LegChainPolicy.GroundProbeUp + LegChainPolicy.GapVertical, mask, QueryTriggerInteraction.Ignore))
+                { GapsNoGround++; return false; }
+            }
+            GapsWalkable++;
+            return true;
+        }
+
+        private static bool BodyHits(Vector3 p, float top, int mask)
+            => Physics.CheckCapsule(p + Vector3.up * LearningIntakePolicy.BodyBottom, p + Vector3.up * top, LearningIntakePolicy.BodyRadius, mask, QueryTriggerInteraction.Ignore);
+
+        /// <summary>
+        /// RC210: the Walk and Drop legs of a chain with a walk gap crouch where a standing body does not fit and a crouched one
+        /// does (LegChainPolicy.LegCrouches), along the leg from its entry to its raw end (the exit when there is none).
+        /// </summary>
+        private static List<int> CrouchLegIds(TraversalEdge c)
+        {
+            var ids = new List<int>();
+            foreach (TraversalEdge leg in c.Legs) if (leg.Crouch) ids.Add(leg.Id);
+            return ids;
+        }
+
+        private static void ChainLegPostures(TraversalEdge c)
+        {
+            int mask = LayersMaskController.HighPolyWithTerrainMask;
+            foreach (TraversalEdge leg in c.Legs)
+            {
+                if (leg.Crouch || (leg.Class != EdgeClass.Walk && leg.Class != EdgeClass.Drop)) continue;
+                Vector3 a = PrivateLinkPublisher.U(leg.Entry);
+                Vector3 b = PrivateLinkPublisher.U(!float.IsNaN(leg.RawEnd.X) && leg.Class == EdgeClass.Drop ? leg.RawEnd : leg.Exit);
+                int n = Math.Max(2, Mathf.CeilToInt(Vector3.Distance(a, b) / LearningIntakePolicy.BodyStep) + 1);
+                bool standing = false, crouched = false;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 p = Vector3.Lerp(a, b, i / (float)(n - 1));
+                    standing |= BodyHits(p, LearningIntakePolicy.BodyTop, mask);
+                    crouched |= BodyHits(p, LegChainPolicy.CrouchBodyTop, mask);
+                }
+                if (!LegChainPolicy.LegCrouches(standing, crouched)) continue;
+                leg.Crouch = true;
+                leg.RequiredPose = LegChainPolicy.CrouchPose;
+                leg.CrouchDetail = "chain #" + c.Id + ": a standing body hits, a crouched one fits";
+                CrouchLegs++;
+            }
         }
 
         /// <summary>The record's exit stands on the NavMesh (the validator's own end test). RC183: internal (LiveDemonstrations).</summary>

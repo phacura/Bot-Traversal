@@ -85,6 +85,7 @@ namespace BotTraversal.CoreV2.Agent
         // published run-up link / hand-overs that rejoined instead (rule 2)
         internal static int LaneBacktracksDropped, RouteChained, RouteChainsRefused;
         internal static int LegChainsStarted, LegsChained;   // RC175a
+        internal static int GapLegsCrossed;   // RC210: a chain's walk gaps crossed
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
@@ -648,6 +649,7 @@ namespace BotTraversal.CoreV2.Agent
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
             LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
             LegChainsStarted = LegsChained = 0;   // RC175a
+            GapLegsCrossed = 0;   // RC210
             AgentScheduler.ResetRaid();   // RC173u
             OwnLogic.ResetRaid();   // RC173v
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
@@ -801,6 +803,7 @@ namespace BotTraversal.CoreV2.Agent
                               airborneHolds = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.AirborneHolds,
                               doorsKeptOpen = global::BotTraversal.CoreV2.Follow.FollowerDoors.KeptOpen, doorsAssisted = global::BotTraversal.CoreV2.Follow.FollowerDoors.Assisted,
                               doorAssistsRefused = global::BotTraversal.CoreV2.Follow.FollowerDoors.AssistRefused },   // RC209
+                rc210 = new { gaps = global::BotTraversal.CoreV2.Host.CoreV2Host.GapSummary(), gapLegsCrossed = GapLegsCrossed },   // RC210
                 rc204 = new { alternatesOffFloor = AlternatesOffFloor, fellOffLane = WalkFellOff, fellOffRoutedOn = FellOffRoutedOn, fellOffTeleported = FellOffTeleported,
                               stepBeforeOwed = global::BotTraversal.CoreV2.Follow.TrailHost.StepBeforeOwed },   // RC204
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
@@ -1685,6 +1688,7 @@ namespace BotTraversal.CoreV2.Agent
             if (RescueEdges.IsRescue(edge.Id)) { NoteRescueCandidate(outcome); return; }   // RC174: its own record, one success a candidate
             // RC172a: a temporary trail edge has no link key across raids; RC172c: Core v2's learning store keeps it instead
             if (TrailEdges.IsTrail(edge.Id)) { TrailHost.NoteCandidate(Bot, edge, outcome); return; }
+            if (LegChainPolicy.IsGapLeg(edge.Id)) return;   // RC210: a chain's walk gap has no record of its own
             global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome, seconds);
             global::BotTraversal.CoreV2.Host.TrialLinks.NoteOutcome(edge, Bot, outcome, General);   // RC181: a trial link's proof, or off for the raid
         }

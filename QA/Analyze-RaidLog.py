@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc210_section(events, w, out)  # RC210: leg chains over a walk gap or from a first leg on the NavMesh, crouched legs, gap legs crossed
     rc209_section(events, w, out)  # RC209: leg chains whose links already connect, the middle of a chain held, retreats off the NavMesh, bodies below the staging point, follower doors
     rc208_section(events, w, out)  # RC208: level Drops, followers running after the player together, stale-path refreshes, animatorFrozen on screen
     rc207_section(events, w, out)  # RC207: Drop landings on the player's way on, short hops through a published WalkThrough
@@ -3016,6 +3017,54 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc210_section(events, w, out):
+    """RC210 (raid 20261201-104641 bigmap; RC209, F12 test bots). The player climbed onto a narrow top (Climb #330, its exit on a
+    small NavMesh patch there), walked 2.6 m along it off the NavMesh and dropped through an opening (DropDown #318, entry off
+    the NavMesh, 30 proofs). The followers replayed the trail; the test bots took the long plain way round: #318 was refused
+    ("entryOffNavMesh") and no leg chain held it (legs had to join within 1 m, the first leg had to end off the NavMesh).
+    Lists the gap tests, the leg chains with a walk gap (a Walk leg of at most 3 m) or a first leg on the NavMesh (island),
+    whether each was published, the legs that crouch, and the gap legs the bots crossed."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc210') if summaries else None) or {}
+    lc = [e.get('payload') or {} for e in events if e.get('eventType') == 'link.legChains']
+    gaps = (lc[-1].get('gaps') if lc else None) or s.get('gaps') or {}
+    gap_base = 800000000
+    chains = [c for c in ((lc[-1].get('chains') if lc else None) or [])
+              if any(isinstance(l, int) and l > gap_base for l in (c.get('legs') or [])) or c.get('island')]
+    edges = {}
+    for e in events:
+        if e.get('eventType') == 'link.edges':
+            for d in (e.get('payload') or {}).get('edges') or []:
+                edges[d.get('id')] = d
+    crossed = [e for e in events if e.get('eventType') == 'v2.agent.result' and isinstance((e.get('payload') or {}).get('edgeId'), int)
+               and (e.get('payload') or {}).get('edgeId') > gap_base]
+    if rc < 210 and not s and not gaps and not chains:
+        return
+    w('')
+    w('## RC210 Leg chains over a walk gap or from a first leg on the NavMesh')
+    w('- Gap tests: %s tested, %s walkable, %s body blocked, %s no ground under' % (
+        gaps.get('tested', '-'), gaps.get('walkable', '-'), gaps.get('bodyBlocked', '-'), gaps.get('noGround', '-')))
+    w('- Published chains with a gap leg: %s; with an island first leg: %s; legs that crouch: %s' % (
+        gaps.get('gapChains', '-'), gaps.get('islandChains', '-'), gaps.get('crouchLegs', '-')))
+    for c in chains[:20]:
+        d = edges.get(c.get('id')) or {}
+        legs = ['gap' if isinstance(l, int) and l > gap_base else '#%s' % l for l in (c.get('legs') or [])]
+        w('  - #%s %s [%s]%s%s: %s%s' % (c.get('id'), c.get('chain'), ' + '.join(legs), ' island' if c.get('island') else '',
+                                       (' crouch %s' % c.get('crouchLegs')) if c.get('crouchLegs') else '',
+                                       'published' if d.get('published') else (d.get('reason') or c.get('reason') or '-'),
+                                       (' (%s)' % d.get('detail')) if d.get('detail') and not d.get('published') else ''))
+    w('- Gap legs crossed by the bots: %d%s' % (
+        len(crossed), (' (' + ', '.join('%.1f s %s chain #%s' % (e.get('raidTime') or 0, _rc203_who(e), (e.get('payload') or {}).get('chainLink'))
+                                      for e in crossed[:8]) + ')') if crossed else ''))
+    out['rc210'] = {'gaps': gaps, 'chains': [{'id': c.get('id'), 'chain': c.get('chain'), 'legs': c.get('legs'), 'island': c.get('island'),
+                                              'published': bool((edges.get(c.get('id')) or {}).get('published'))} for c in chains],
+                    'gapLegsCrossed': len(crossed), 'summaryGapLegsCrossed': s.get('gapLegsCrossed')}
+    w('')
 
 
 def rc209_section(events, w, out):

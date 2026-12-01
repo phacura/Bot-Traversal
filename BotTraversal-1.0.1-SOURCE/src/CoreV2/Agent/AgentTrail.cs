@@ -206,6 +206,7 @@ namespace BotTraversal.CoreV2.Agent
             if (edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g
             if (postureBeganAt >= 0f) { AgentHost.PostureCrossed++; if (postureForced) AgentHost.PostureForcedCrossed++; }
             LastCrossedEdge = EdgeId; LastCrossedChain = ChainLinkId; LastCrossedAt = now;
+            if (LegChainPolicy.IsGapLeg(EdgeId)) AgentHost.GapLegsCrossed++;   // RC210
             V2Log.Event("v2.agent.result", Bot, new
             {
                 edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), outcome = "crossed", attempts,

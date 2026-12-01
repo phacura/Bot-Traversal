@@ -69,6 +69,74 @@ namespace BotTraversal.CoreV2.Knowledge
         /// the gate of the one with the most proofs.
         /// </summary>
         internal static List<TraversalEdge> Build(List<TraversalEdge> edges, Func<TraversalEdge, bool> entryOnNavMesh, Func<TraversalEdge, bool> exitOnNavMesh, out Dictionary<string, int> refused)
+            => Build(edges, entryOnNavMesh, exitOnNavMesh, null, out refused);
+
+        // ---------------- RC210 walk gaps and on-NavMesh first legs ----------------
+
+        /// <summary>
+        /// RC210 (raid 20261201-104641; RC209, F12 test bots): the player climbed onto a narrow top (Climb #330, its exit on a
+        /// small NavMesh patch there), walked 2.6 m along the top off the NavMesh and dropped through an opening (DropDown #318,
+        /// its entry off the NavMesh, 30 proofs). The followers replayed the trail; the test bots took the long plain way round:
+        /// #318 was refused ("entryOffNavMesh") and no chain held it, for a chain needed every leg to start within 1 m of the
+        /// last one's end and its first leg to end off the NavMesh. With the host's gap test (<paramref name="gapWalkable"/>:
+        /// a standing body clear along the straight line, ground under it) a chain now walks a short gap between two legs (a gap
+        /// leg: Walk class, at most <see cref="GapPlanar"/> across and <see cref="GapVertical"/> up or down), and its first leg
+        /// may end on the NavMesh when the next leg starts off it (an island start: without a next leg it is no chain and no
+        /// refusal, the leg is a link of its own). A direct join still comes first. Without the gap test nothing changes.
+        /// </summary>
+        internal const float GapPlanar = 3.0f, GapVertical = 0.6f;
+        internal const float GapWalkSpeed = 1.2f;    // the gap leg's learned duration: across at a walk
+        internal const int GapIdBase = 800000000;    // gap legs: never a link of their own, never an id of the link registry
+        internal const string GapKeyPrefix = "gap:";
+
+        internal static bool IsGapLeg(int id) => id > GapIdBase;
+        // RC210: the host's body and ground tests of a gap (LearningIntakePolicy's standing body; a crouched one up to 0.95 m)
+        internal const float CrouchBodyTop = 0.95f, GroundProbeUp = 0.4f;
+        internal const float CrouchPose = 0f;   // a learned crouch record's pose (PosturePolicy.ForcedPose)
+
+        /// <summary>RC210: a Walk or Drop leg of a gap chain crouches where a standing body hits and a crouched one does not.</summary>
+        internal static bool LegCrouches(bool standingHits, bool crouchedHits) => standingHits && !crouchedHits;
+        private const string IslandNoNext = "islandNoNext";
+        internal static bool IsGapLeg(TraversalEdge e) => e != null && IsGapLeg(e.Id);
+
+        /// <summary>RC210: one leg's exit and the next leg's entry are a short walk apart (more than a join, at most a gap).</summary>
+        internal static bool Bridges(V3 exit, V3 entry)
+        {
+            V3 d = entry - exit;
+            float planar = d.PlanarLength;
+            return !Joins(exit, entry) && !float.IsNaN(planar) && planar <= GapPlanar && Math.Abs(d.Y) <= GapVertical;
+        }
+
+        /// <summary>RC210: a first leg that ends on the NavMesh (a chain only when the next leg starts off it).</summary>
+        internal static bool IslandStart(TraversalEdge e, bool entryOn, bool exitOn) => Usable(e) && entryOn && exitOn;
+
+        /// <summary>RC210: the straight walk from one leg's exit to the next leg's entry, crossed by the Walk executor.</summary>
+        internal static TraversalEdge GapLeg(TraversalEdge from, TraversalEdge to, int id)
+        {
+            V3 d = to.Entry - from.Exit;
+            float planar = d.PlanarLength;
+            int proofs = Math.Min(PublishPolicy.Proofs(from), PublishPolicy.Proofs(to));
+            return new TraversalEdge
+            {
+                Id = id,
+                Key = GapKeyPrefix + (from.Key ?? ("#" + from.Id)) + ">" + (to.Key ?? ("#" + to.Id)),
+                Kind = EdgeKind.WalkThrough,
+                Class = EdgeClass.Walk,
+                Entry = from.Exit,
+                Exit = to.Entry,
+                Axis = planar >= 0.5f ? d.PlanarUnit : to.Axis,
+                LearnedDuration = Math.Max(0.5f, planar / GapWalkSpeed),
+                NativeSuccesses = Math.Max(0, proofs),
+                PlayerValidated = true,
+                FromCandidate = from.FromCandidate || to.FromCandidate,
+                RawEndpoints = true,
+                Validated = true,
+                Reason = "gapLeg"
+            };
+        }
+
+        internal static List<TraversalEdge> Build(List<TraversalEdge> edges, Func<TraversalEdge, bool> entryOnNavMesh, Func<TraversalEdge, bool> exitOnNavMesh,
+                                                  Func<V3, V3, bool> gapWalkable, out Dictionary<string, int> refused)
         {
             refused = new Dictionary<string, int>(StringComparer.Ordinal);
             var chains = new List<TraversalEdge>();
@@ -78,17 +146,30 @@ namespace BotTraversal.CoreV2.Knowledge
             bool EntryOn(TraversalEdge e) { if (!entryOn.TryGetValue(e, out bool v)) entryOn[e] = v = entryOnNavMesh == null || entryOnNavMesh(e); return v; }
             bool ExitOn(TraversalEdge e) { if (!exitOn.TryGetValue(e, out bool v)) exitOn[e] = v = exitOnNavMesh == null || exitOnNavMesh(e); return v; }
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            int gapIds = 0;
             foreach (TraversalEdge first in edges)
             {
-                if (!Usable(first) || !StartLeg(first, EntryOn(first), ExitOn(first))) continue;
+                if (!Usable(first)) continue;
+                bool island = false;
+                if (!StartLeg(first, EntryOn(first), ExitOn(first)))
+                {
+                    // RC210: a first leg ending on the NavMesh starts a chain only with the gap test (IslandStart)
+                    if (gapWalkable == null || !IslandStart(first, EntryOn(first), ExitOn(first))) continue;
+                    island = true;
+                }
                 string why = LegGate(first);
-                if (why != null) { why = LegRefusedPrefix + why; refused.TryGetValue(why, out int r0); refused[why] = r0 + 1; continue; }
+                if (why != null)
+                {
+                    if (island) continue;   // RC210: a link of its own or not, never a chain refusal
+                    why = LegRefusedPrefix + why; refused.TryGetValue(why, out int r0); refused[why] = r0 + 1; continue;
+                }
                 var legs = new List<TraversalEdge> { first };
                 while (true)
                 {
                     TraversalEdge cur = legs[legs.Count - 1];
                     TraversalEdge next = null, gated = null;
                     string gatedWhy = null;
+                    bool viaGap = false;
                     foreach (TraversalEdge n in edges)
                     {
                         if (!Usable(n) || legs.Contains(n)) continue;
@@ -103,11 +184,32 @@ namespace BotTraversal.CoreV2.Knowledge
                         }
                         if (next == null || PublishPolicy.Proofs(n) > PublishPolicy.Proofs(next)) next = n;
                     }
-                    if (next == null) { why = gated != null ? LegRefusedPrefix + gatedWhy : "noNextLeg"; break; }
+                    if (next == null && gapWalkable != null && legs.Count + 1 < MaxLegs)
+                    {
+                        // RC210: no leg starts where this one ends: one that starts a short walk away, a gap leg first
+                        foreach (TraversalEdge n in edges)
+                        {
+                            if (!Usable(n) || legs.Contains(n)) continue;
+                            if (!Bridges(cur.Exit, n.Entry)) continue;
+                            if (Joins(n.Exit, cur.Entry) || Bridges(n.Exit, cur.Entry)) continue;   // the way back
+                            if (!NextLeg(n, EntryOn(n)) || LegGate(n) != null) continue;
+                            if (next != null && PublishPolicy.Proofs(n) <= PublishPolicy.Proofs(next)) continue;
+                            if (!gapWalkable(cur.Exit, n.Entry)) continue;
+                            next = n;
+                        }
+                        viaGap = next != null;
+                    }
+                    if (next == null)
+                    {
+                        if (island && legs.Count == 1) { why = IslandNoNext; break; }
+                        why = gated != null ? LegRefusedPrefix + gatedWhy : "noNextLeg"; break;
+                    }
+                    if (viaGap) legs.Add(GapLeg(cur, next, GapIdBase + (++gapIds)));
                     legs.Add(next);
                     if (ExitOn(next)) break;
                     if (legs.Count >= MaxLegs) { why = "tooManyLegs"; break; }
                 }
+                if (why == IslandNoNext) continue;   // RC210: the island leg is a link of its own; nothing to report
                 if (why != null) { refused.TryGetValue(why, out int r); refused[why] = r + 1; continue; }
                 TraversalEdge chain = Compose(legs, IdBase + chains.Count + 1);
                 if (!seen.Add(chain.Key)) continue;

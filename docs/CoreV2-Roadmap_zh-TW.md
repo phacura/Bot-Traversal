@@ -1208,6 +1208,22 @@
 | 驗證 | 測試新增第 120 節（`AlreadyJoined` 的界限與 TryPublish 的順序；`MayRetreat`；middle hold 的模擬：保留、釋放、8 s 到期；BelowStaging 的三種決定與 `BelowStagingPoint` 的界限；`ToFarEnd` 三參數；`ChaseTogether` 追趕的正反例；Airborne；`FollowerDoorPolicy` 的界限與接線；summary 的 rc209、版本 2.0.0、分析器與矩陣、文件、不含地圖或角色名稱）。RC208 的兩個慢速／回頭玩家反例改到 6 m（追趕範圍內），RC204 的 WayOnShort pin、版本 pin、gate pin 依規則遷移。 |
 | 下一步 | RC210：實機驗收 RC209 / 2.0.0（Interchange 同一處 `chainsAlreadyJoined`、沒有凹處與 194 m 遠路；`middleHold` 時下一個在入口等；工廠 `doorsKeptOpen`／`doorAssist`、門前不再慢走、看門狗傳送變少；`airborneHolds`），再看戰鬥、Sandbox、單一隊友、沒裝 PIT 的一般 Bot。 |
 
+## RC210（2.0.0）：leg chain 跨過一段短走路（gap leg）、第一段可以結束在 NavMesh 上（island）、gap chain 的蹲姿段
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | bigmap 20261201-104641（RC209，F12 測試 Bot）。使用者回報：Tagilla 測試 Bot 不會走「水管 Climb + 窗台蹲下 DropDown」，而隊友走得過去。要求列出隊友能走但一般 Bot 不會用的 link，盡量都給一般 Bot 用，版本維持 2.0.0。 |
+| 原因 | Climb #330 的終點在水管頂上一小塊 NavMesh 上；DropDown #318（30 次示範）的起點在 2.6 m 外、不在 NavMesh 上（`entryOffNavMesh`）。`LegChainPolicy.Build` 要求 `Joins`（1.0 m／0.5 m）且第一段 `StartLeg`（起點在、終點不在 NavMesh 上），兩個都不符合，所以沒有 chain。隊友用 TrailHost 的足跡重播不需要發佈的 link，一般 Bot 只走 `PrivateLinkPublisher` 發佈的 link。 |
+| 修正 G1 | `LegChainPolicy.Bridges(exit, entry)`：不是 Join、平面 ≤ `GapPlanar` 3.0 m、高低差 ≤ `GapVertical` 0.6 m。`Build` 新增五參數版本（`Func<V3, V3, bool> gapWalkable`）：直接 Join 的下一段優先；沒有時找 Bridges、不往回走（Join 或 Bridges 回到這一段起點的都不算）、`NextLeg` 且 `LegGate == null`、證明最多的一段，只對這些候選呼叫 `gapWalkable`；接上時先插入 `GapLeg(cur, next, GapIdBase + n)`（WalkThrough／Walk，起點 = 前一段終點、終點 = 下一段起點，`LearnedDuration = max(0.5, 距離 / 1.2)`，證明取兩段較少的，Key `gap:前>後`，Reason `gapLeg`）。四參數版本傳 null，行為與 RC209 相同。 |
+| 修正 G2 | `IslandStart(e, entryOn, exitOn)`：有 gap 測試時，兩端都在 NavMesh 上的第一段也可以開始 chain；沒有下一段時不是 chain、也不算 refusal（`islandNoNext`），閘門沒過也不算 chain 的 refusal。 |
+| 修正 G3 | `CoreV2Host.GapWalkable(a, b)`：沿直線每 `LearningIntakePolicy.BodyStep`（0.25 m）一點，站姿（`BodyTop` 1.45 m）與蹲姿（`CrouchBodyTop` 0.95 m）的 capsule 都撞到 → `bodyBlocked`；從 0.4 m 上往下 1.0 m 沒打到地面 → `noGround`；mask 是 `HighPolyWithTerrainMask`。`LiveDemonstrations` 的當局合成也用同一個測試。 |
+| 修正 G4 | `ReadyLegChain`：island 第一段保留自己的 reason、`StagingIn`、`SettleOut`（它本身也是單獨發佈的 link）；gap chain 在 `PrepareTrail` 之後跑 `ChainLegPostures`：Walk／Drop 段從起點到 RawEnd（沒有就到終點）掃一次，`LegChainPolicy.LegCrouches(standingHits, crouchedHits)`（站著撞、蹲著不撞）→ `Crouch = true`、`RequiredPose = CrouchPose`（0）。 |
+| 修正 G5 | Agent：`NoteOutcome` 遇到 gap leg 直接返回（gap 沒有自己的記錄）；`AgentTrail.ChainCrossed` 計 `GapLegsCrossed`。 |
+| 隊友能走、一般 Bot 不走的類別 | (1) 起點或終點不在 NavMesh 上、前後隔幾步有別的 link → RC210 接成 chain。(2) NavMesh 本來就走得通（`nativeAlreadyConnected`、學習稽核）→ 刻意不發佈。(3) 已發佈 link 已接通的 chain（`linksAlreadyConnect`）→ 刻意不發佈。(4) 失敗率太高、試用失敗兩次、從沒成功、舊核心多半失敗、隔離 → 安全閘門，不發佈。(5) 前後沒有 link 可接、`stagingBlocked`／`settleBlocked` 的單獨記錄 → 仍只有隊友能走（足跡重播）。 |
+| 診斷 | `link.legChains.gaps`（tested、walkable、bodyBlocked、noGround、gapChains、islandChains、crouchLegs）；每條 chain 的 `island`、`crouchLegs`；summary `rc210`（`gaps`、`gapLegsCrossed`）；分析器 `rc210_section`。 |
+| 驗證 | 測試新增第 121 節（Bridges 的界限；IslandStart 與 StartLeg；GapLeg 欄位；LegCrouches 真值表；Build：舊版 0 條、gap 可走 = Climb + WalkThrough + DropDown 且只測一次、gap 不可走 0 條且沒有 refusal、StartLeg 仍是 noNextLeg、超過 3 m、直接 Join 優先、往回走、閘門沒過的不測；chain 的 Eligibility；host／Agent／LiveDemonstrations 的接線；分析器；文件；不含地圖、物件或角色名稱）。RC175a／RC175b 的 Build 呼叫 pin、RC209 的 START_HERE pin 與版本 pin 依規則遷移。 |
+| 下一步 | RC211：實機驗收 RC210（同一處 `gaps.walkable`、`legs:Climb+WalkThrough+DropDown` 發佈、測試 Bot 走水管進窗台、`gapLegsCrossed`、蹲姿段），再看其他地圖上 gap chain 有沒有接錯（`gapChains` 的每一條實際走一次）。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：
