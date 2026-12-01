@@ -297,11 +297,15 @@ namespace BotTraversal.CoreV2.Host
 
         internal static object GapSummary() => new { tested = GapsTested, walkable = GapsWalkable, bodyBlocked = GapsBodyBlocked, noGround = GapsNoGround,
                                                     gapChains = GapChains, islandChains = IslandChains, crouchLegs = CrouchLegs,
-                                                    bent = GapsBent, strides = GapStrides, tailChains = TailChains };   // RC211
+                                                    bent = GapsBent, strides = GapStrides, tailChains = TailChains,   // RC211
+                                                    endsStood = GapEndsStood };   // RC212
 
         // RC211: lanes bent through a point the player stood on, lanes over a crack, chains starting on an island's top
         internal static int GapsBent, GapStrides, TailChains, GapTestsLogged;
         internal const int GapTestsLogMax = 60;
+
+        // RC212: walkable gap lanes whose end had no ground under the host's ray but is a point the player stood on
+        internal static int GapEndsStood;
 
         /// <summary>
         /// RC175a (LegChainPolicy): records refused only for an end off the NavMesh, joined end to start into one link. The
@@ -314,6 +318,7 @@ namespace BotTraversal.CoreV2.Host
             LegChainsBuilt = LegChainsPublishable = 0;
             GapsTested = GapsWalkable = GapsBodyBlocked = GapsNoGround = GapChains = IslandChains = CrouchLegs = 0;   // RC210
             GapsBent = GapStrides = TailChains = GapTestsLogged = 0;   // RC211
+            GapEndsStood = 0;   // RC212
             LegChainRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
             List<TraversalEdge> chains;
             try { chains = LegChainPolicy.BuildLanes(edges, EntryOnNavMesh, ExitOnNavMesh, GapLane, out LegChainRefusals); }   // RC175b: legs by their ends; RC210: walk gaps; RC211: the gap's lane
@@ -331,7 +336,8 @@ namespace BotTraversal.CoreV2.Host
                                island = c.Legs[0].Publishable && !LegChainPolicy.IsGapLeg(c.Legs[0]), crouchLegs = CrouchLegIds(c),   // RC210
                                tail = LegChainPolicy.IsGapLeg(c.Legs[0]), gapLanes = GapLaneSizes(c) });   // RC211: starts on the island's top; lane points per gap
             }
-            V2Log.Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list, gaps = GapSummary() });   // RC210: gaps
+            V2Log.Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list, gaps = GapSummary(),   // RC210: gaps
+                                                      gapMasks = GapMaskNames() });   // RC212: the layers of the gap's ground and body tests
         }
 
         /// <summary>
@@ -391,9 +397,10 @@ namespace BotTraversal.CoreV2.Host
         {
             GapsTested++;
             V3 a = from.Exit, b = to.Entry;
-            string why = GapSegment(a, b, out float at, out float stride, out string hit);
+            string why = GapSegment(a, b, out float at, out float stride, out string hit, out bool stood);
             List<V3> best = why == null ? new List<V3> { a, b } : null;
             float bestRank = LegChainPolicy.RouteRank(why == null, stride, 0f), bestStride = stride;
+            bool bestStood = why == null && stood;   // RC212
             int tried = 0;
             V3? via = null;
             if (why != null || stride > 0f)
@@ -402,22 +409,23 @@ namespace BotTraversal.CoreV2.Host
                 foreach (V3 w in LegChainPolicy.Waypoints(a, b, GapPoints(from, to)))
                 {
                     tried++;
-                    string w1 = GapSegment(a, w, out _, out float s1, out _);
+                    string w1 = GapSegment(a, w, out _, out float s1, out _, out bool t1);
                     float s2 = 0f;
-                    string w2 = w1 == null ? GapSegment(w, b, out _, out s2, out _) : "-";
+                    bool t2 = false;
+                    string w2 = w1 == null ? GapSegment(w, b, out _, out s2, out _, out t2) : "-";
                     float rank = LegChainPolicy.RouteRank(w1 == null && w2 == null, Math.Max(s1, s2), (w - a).PlanarLength + (b - w).PlanarLength - straight);
                     if (rank >= bestRank) continue;
-                    best = new List<V3> { a, w, b }; bestRank = rank; bestStride = Math.Max(s1, s2); via = w;
+                    best = new List<V3> { a, w, b }; bestRank = rank; bestStride = Math.Max(s1, s2); via = w; bestStood = t1 || t2;
                 }
             }
             string result;
             if (best == null) { if (why == LegChainPolicy.GapBodyBlocked) GapsBodyBlocked++; else GapsNoGround++; result = why; }
-            else { GapsWalkable++; if (via.HasValue) GapsBent++; if (bestStride > 0f) GapStrides++; result = via.HasValue ? "bent" : "walkable"; }
+            else { GapsWalkable++; if (via.HasValue) GapsBent++; if (bestStride > 0f) GapStrides++; if (bestStood) GapEndsStood++; result = via.HasValue ? "bent" : "walkable"; }
             if (GapTestsLogged++ < GapTestsLogMax)
                 V2Log.Event("link.gapTest", null, new
                 {
                     from = from.Id, to = to.Id, result, straight = why ?? "walkable", at = Math.Round(at, 2), hit,
-                    stride = Math.Round(bestStride, 2), waypointsTried = tried,
+                    stride = Math.Round(bestStride, 2), waypointsTried = tried, endsStood = best != null && bestStood,   // RC212
                     via = via.HasValue ? new[] { Math.Round(via.Value.X, 2), Math.Round(via.Value.Y, 2), Math.Round(via.Value.Z, 2) } : null,
                     a = new[] { Math.Round(a.X, 2), Math.Round(a.Y, 2), Math.Round(a.Z, 2) }, b = new[] { Math.Round(b.X, 2), Math.Round(b.Y, 2), Math.Round(b.Z, 2) },
                     planar = Math.Round((b - a).PlanarLength, 2), dy = Math.Round(b.Y - a.Y, 2)
@@ -426,23 +434,27 @@ namespace BotTraversal.CoreV2.Host
         }
 
         /// <summary>RC210 (RC211: a straight gap of GapLane, for callers that only ask yes or no).</summary>
-        internal static bool GapWalkable(V3 a, V3 b) => GapSegment(a, b, out _, out _, out _) == null;
+        internal static bool GapWalkable(V3 a, V3 b) => GapSegment(a, b, out _, out _, out _, out _) == null;
 
         /// <summary>
         /// RC211: one straight segment of a gap's lane, every LearningIntakePolicy.BodyStep: the ground under the point (from
         /// GroundProbeUp above, down to GapVertical below), the standing and the crouched body stood on that ground (on the line
         /// where there is none), then LegChainPolicy.GapSamples. <paramref name="at"/>: metres along to the failing point;
         /// <paramref name="hit"/>: the collider the body hit there (null for no ground).
+        /// RC212: the ground is found on the bullet layers or the player's collision layers, the body tested against the
+        /// player's collision layers (LegChainPolicy.GapMasks); both ends are points the player stood on (a record's
+        /// settled end or a waypoint), so they have ground by the demonstration (<paramref name="endStood"/>: one had no ray
+        /// ground); <paramref name="hit"/> names the collider and its layer.
         /// </summary>
-        private static string GapSegment(V3 a, V3 b, out float at, out float stride, out string hit)
+        private static string GapSegment(V3 a, V3 b, out float at, out float stride, out string hit, out bool endStood)
         {
-            at = 0f; stride = 0f; hit = null;
+            at = 0f; stride = 0f; hit = null; endStood = false;
             Vector3 pa = PrivateLinkPublisher.U(a), pb = PrivateLinkPublisher.U(b);
             float length = Vector3.Distance(pa, pb);
             if (float.IsNaN(length)) return LegChainPolicy.GapNoGround;
             int n = Math.Max(2, Mathf.CeilToInt(length / LearningIntakePolicy.BodyStep) + 1);
             float step = length / (n - 1);
-            int mask = LayersMaskController.HighPolyWithTerrainMask;
+            int mask = LegChainPolicy.GapMasks(LayersMaskController.HighPolyWithTerrainMask, LayersMaskController.PlayerStaticCollisionsMask, out int body);   // RC212
             var ground = new bool[n];
             var blocked = new bool[n];
             var stand = new Vector3[n];
@@ -451,12 +463,13 @@ namespace BotTraversal.CoreV2.Host
                 Vector3 p = Vector3.Lerp(pa, pb, i / (float)(n - 1));
                 ground[i] = Physics.Raycast(p + Vector3.up * LegChainPolicy.GroundProbeUp, Vector3.down, out RaycastHit g, LegChainPolicy.GroundProbeUp + LegChainPolicy.GapVertical, mask, QueryTriggerInteraction.Ignore);
                 stand[i] = ground[i] ? g.point : p;
-                blocked[i] = BodyHits(stand[i], LearningIntakePolicy.BodyTop, mask) && BodyHits(stand[i], LegChainPolicy.CrouchBodyTop, mask);
+                blocked[i] = BodyHits(stand[i], LearningIntakePolicy.BodyTop, body) && BodyHits(stand[i], LegChainPolicy.CrouchBodyTop, body);
             }
-            string why = LegChainPolicy.GapSamples(ground, blocked, step, out int idx, out stride);
+            endStood = !ground[0] || !ground[n - 1];
+            string why = LegChainPolicy.GapSamples(ground, blocked, step, true, out int idx, out stride);   // RC212: ends stood on
             if (why == null) return null;
             at = Math.Max(0, idx) * step;
-            if (why == LegChainPolicy.GapBodyBlocked) hit = BodyHitName(stand[Math.Max(0, idx)], mask);
+            if (why == LegChainPolicy.GapBodyBlocked) hit = BodyHitName(stand[Math.Max(0, idx)], body);
             return why;
         }
 
@@ -465,7 +478,21 @@ namespace BotTraversal.CoreV2.Host
         private static string BodyHitName(Vector3 p, int mask)
         {
             int k = Physics.OverlapCapsuleNonAlloc(p + Vector3.up * LearningIntakePolicy.BodyBottom, p + Vector3.up * LegChainPolicy.CrouchBodyTop, LearningIntakePolicy.BodyRadius, GapHits, mask, QueryTriggerInteraction.Ignore);
-            return k > 0 && GapHits[0] != null ? GapHits[0].name : null;
+            return k > 0 && GapHits[0] != null ? GapHits[0].name + "@" + LayerMask.LayerToName(GapHits[0].gameObject.layer) : null;   // RC212: and its layer
+        }
+
+        /// <summary>RC212: the layer names of the gap test's ground and body masks (link.legChains), read from the game.</summary>
+        private static object GapMaskNames()
+        {
+            int ground = LegChainPolicy.GapMasks(LayersMaskController.HighPolyWithTerrainMask, LayersMaskController.PlayerStaticCollisionsMask, out int body);
+            return new { ground = LayerNames(ground), body = LayerNames(body) };
+        }
+
+        private static List<string> LayerNames(int mask)
+        {
+            var names = new List<string>();
+            for (int i = 0; i < 32; i++) if ((mask & (1 << i)) != 0) { string n = LayerMask.LayerToName(i); names.Add(string.IsNullOrEmpty(n) ? i.ToString() : n); }
+            return names;
         }
 
         /// <summary>RC211: the points the player stood on (every record's ends and raw ends), the gap's own legs left out.</summary>
@@ -504,7 +531,7 @@ namespace BotTraversal.CoreV2.Host
 
         private static void ChainLegPostures(TraversalEdge c)
         {
-            int mask = LayersMaskController.HighPolyWithTerrainMask;
+            LegChainPolicy.GapMasks(LayersMaskController.HighPolyWithTerrainMask, LayersMaskController.PlayerStaticCollisionsMask, out int mask);   // RC212: the player's collision layers
             foreach (TraversalEdge leg in c.Legs)
             {
                 if (leg.Crouch || (leg.Class != EdgeClass.Walk && leg.Class != EdgeClass.Drop)) continue;

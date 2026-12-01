@@ -1238,6 +1238,18 @@
 | 驗證 | 測試新增第 122 節（GapSamples 的縫寬、頭尾、身體；Waypoints 的範圍、排序、去重；RouteRank；GapLeg 的 lane；BuildLanes：island 可發佈 → tail `legs:WalkThrough+DropDown` 從頂上開始且通過 Eligibility、不可發佈 → 整條、lane 為 null → 沒有 chain；host、LiveDemonstrations、Agent summary 的接線；分析器；文件；不含地圖、物件或角色名稱）。RC175a／RC175b／RC183 的 Build 呼叫 pin、RC210 的 GapWalkable 內容 pin、START_HERE pin 與版本 pin 依規則遷移。 |
 | 下一步 | RC212：實機驗收 RC211（`link.gapTest` 裡 #330 → #318 是 walkable 或 bent、tail chain 發佈、測試 Bot 爬水管進窗台；若仍失敗，照 `at`／`hit` 修）。 |
 
+## RC212（2.0.0）：gap 測試的地面與身體用玩家碰撞層；gap 兩端是玩家站過的點
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | bigmap 20261201-120243（RC211，F12 測試 Bot）。使用者回報：Tagilla 一樣完全不走水管 Climb + 窗台蹲下 DropDown。 |
+| 原因 | RC211 的 `link.gapTest`：#330 → #318 直線 bodyBlocked at 1.48 m，hit 窗戶玻璃的 ballistic collider，彎路 4 點都失敗；#317 → #318、#329 → #318 都是 noGround at 最後一點（#318 的 entry，玩家蹲在窗台上的位置）。每條路的終點都沒有地面，所以沒有 chain。gap 測試的 Raycast／CheckCapsule 用 `LayersMaskController.HighPolyWithTerrainMask`（子彈層 + 地形），不是角色站立與碰撞的層。 |
+| 修正 S1 | `LegChainPolicy.GapMasks(highPolyWithTerrain, playerStatic, out body)`：地面 = 兩組的聯集；身體 = `PlayerStaticCollisionsMask`（遊戲依物理碰撞矩陣算出的玩家碰撞層，去掉玩家自己），為 0 時才用子彈層。`CoreV2Host.GapSegment` 與 `ChainLegPostures` 都用它；兩個 mask 都在執行時從遊戲讀，沒有層編號或名稱。 |
+| 修正 S2 | `LegChainPolicy.GapSamples(ground, blocked, step, endsStood, out at, out stride)`：`endsStood` 時第一點與最後一點算有地面（紀錄的落點、waypoint 都是玩家站過的位置）；中間點照舊要地面、縫最多 `GapStride`；端點的身體碰撞照舊擋。RC211 的 overload 等於 `endsStood = false`。`GapSegment` 一律以 `true` 呼叫，並回報 `endStood`（某一端射線沒找到地面）。 |
+| 診斷 | `link.gapTest` 多 `endsStood`；`hit` 變成 `collider@層名`；`link.legChains` 多 `gapMasks`（ground／body 的層名）；`gaps` 多 `endsStood`；summary `rc212`；分析器 `rc212_section`（層、靠站過端點的測試、island 頂上 chain 的結果、Bot 走了哪條）。 |
+| 驗證 | 測試新增第 123 節（GapSamples 的站過端點、中間的縫、端點身體、舊 overload；GapMasks 的聯集與退回；host 與 Agent summary 的接線；沒有寫死的層；分析器；文件；不含地圖、物件或角色名稱）。RC210／RC211 的 GapSegment 簽名、GapSamples 呼叫、身體 mask、summary、legChains 事件、START_HERE pin 與版本 pin 依規則遷移。 |
+| 下一步 | RC213：實機驗收 RC212（#330 → #318 walkable／bent、tail chain published、測試 Bot 爬水管進窗台）；若仍失敗，照 `gapTest` 的 at／hit（含層名）或 chain 的拒絕原因修。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

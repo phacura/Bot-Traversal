@@ -128,6 +128,22 @@ namespace BotTraversal.CoreV2.Knowledge
         internal const int MaxWaypoints = 6;
         internal const string GapBodyBlocked = "bodyBlocked", GapNoGround = "noGround";
 
+        // ---------------- RC212 the layers a body stands on and is stopped by ----------------
+
+        /// <summary>
+        /// RC212 (raid 20261201-120243; RC211, F12 test bots): the gap tests from Climb #330's top to DropDown #318 failed:
+        /// no ground under the drop's entry (the ledge the player crouched on) and, on the straight line, a pane's
+        /// ballistic collider. The host's rays used the bullet layers (high-poly colliders and terrain), which need not be
+        /// what a character stands on or is stopped by. The ground is now either (the bullet layers or the layers the game's
+        /// own player collides with), the body is tested against the player's collision layers (the bullet layers when the
+        /// game gives none). Both masks are read from the game at run time.
+        /// </summary>
+        internal static int GapMasks(int highPolyWithTerrain, int playerStatic, out int body)
+        {
+            body = playerStatic != 0 ? playerStatic : highPolyWithTerrain;
+            return highPolyWithTerrain | playerStatic;
+        }
+
         /// <summary>
         /// RC211: the verdict of one straight segment sampled every <paramref name="step"/> metres: null when a body walks it;
         /// <see cref="GapBodyBlocked"/> at the first sample a standing and a crouched body both hit; <see cref="GapNoGround"/>
@@ -135,6 +151,14 @@ namespace BotTraversal.CoreV2.Knowledge
         /// <paramref name="at"/> is the failing sample, <paramref name="stride"/> the longest crack stepped over (metres).
         /// </summary>
         internal static string GapSamples(IList<bool> ground, IList<bool> blocked, float step, out int at, out float stride)
+            => GapSamples(ground, blocked, step, false, out at, out stride);
+
+        /// <summary>
+        /// RC212: <see cref="GapSamples(IList{bool}, IList{bool}, float, out int, out float)"/> where both ends of the segment
+        /// are points the player stood on (a record's settled end, a waypoint): with <paramref name="endsStood"/> an end has
+        /// ground by the demonstration even where the host's ray finds none; the samples between still need it.
+        /// </summary>
+        internal static string GapSamples(IList<bool> ground, IList<bool> blocked, float step, bool endsStood, out int at, out float stride)
         {
             at = -1; stride = 0f;
             if (ground == null || blocked == null || ground.Count == 0 || ground.Count != blocked.Count || !(step > 0f)) { at = 0; return GapNoGround; }
@@ -142,8 +166,9 @@ namespace BotTraversal.CoreV2.Knowledge
             for (int i = 0; i < ground.Count; i++)
             {
                 if (blocked[i]) { at = i; return GapBodyBlocked; }
-                if (ground[i]) { run = 0; continue; }
-                if (i == 0 || i == ground.Count - 1) { at = i; return GapNoGround; }
+                bool end = i == 0 || i == ground.Count - 1;
+                if (ground[i] || (end && endsStood)) { run = 0; continue; }   // RC212: an end the player stood on
+                if (end) { at = i; return GapNoGround; }
                 run++;
                 if (run * step > GapStride + 1e-4f) { at = i; return GapNoGround; }
                 if (run * step > stride) stride = run * step;

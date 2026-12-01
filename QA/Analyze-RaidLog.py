@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc212_section(events, w, out)  # RC212: the gap test's layers, ends the player stood on, island-top chains taken
     rc211_section(events, w, out)  # RC211: every gap test (where it failed, what it hit), bent lanes, cracks stepped over, chains from an island's top
     rc210_section(events, w, out)  # RC210: leg chains over a walk gap or from a first leg on the NavMesh, crouched legs, gap legs crossed
     rc209_section(events, w, out)  # RC209: leg chains whose links already connect, the middle of a chain held, retreats off the NavMesh, bodies below the staging point, follower doors
@@ -3018,6 +3019,54 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc212_section(events, w, out):
+    """RC212 (raid 20261201-120243 bigmap; RC211, F12 test bots). The gap tests from Climb #330's top to DropDown #318 failed:
+    no ground under the drop's entry (the sill the player crouched on) and, on the straight line, a window pane's ballistic
+    collider. The host's rays used the bullet layers. Lists the layers the gap test now uses (ground: bullet or player
+    collision layers; body: the player's collision layers), the gap tests that relied on an end the player stood on, the
+    chains from an island top with their verdicts, and the bots that crossed them."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    tests = [e.get('payload') or {} for e in events if e.get('eventType') == 'link.gapTest']
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc212') if summaries else None) or {}
+    lc = [e.get('payload') or {} for e in events if e.get('eventType') == 'link.legChains']
+    masks = (lc[-1].get('gapMasks') if lc else None) or {}
+    if rc < 212 and not masks and not s:
+        return
+    chains = (lc[-1].get('chains') if lc else None) or []
+    tails = [c for c in chains if c.get('tail')]
+    tail_ids = set(c.get('id') for c in tails)
+    crossed = {}
+    for e in events:
+        if e.get('eventType') != 'v2.agent.result':
+            continue
+        d = e.get('payload') or {}
+        if d.get('edgeId') in tail_ids:
+            k = (d.get('edgeId'), d.get('outcome') or d.get('result'))
+            crossed[k] = crossed.get(k, 0) + 1
+    w('')
+    w('## RC212 Gap tests on the layers a body stands on, ends the player stood on')
+    w('- Ground layers: %s' % (', '.join(str(x) for x in masks.get('ground') or []) or '-'))
+    w('- Body layers: %s' % (', '.join(str(x) for x in masks.get('body') or []) or '-'))
+    stood = [t for t in tests if t.get('endsStood')]
+    w('- Gap tests walkable only by an end the player stood on: %d (summary %s)' % (len(stood), s.get('endsStood', '-')))
+    for t in stood[:20]:
+        w('  - #%s -> #%s: %s%s' % (t.get('from'), t.get('to'), t.get('result'), (' via %s' % t.get('via')) if t.get('via') else ''))
+    w('- Chains from an island top: %d' % len(tails))
+    for c in tails[:20]:
+        w('  - #%s legs %s: %s%s' % (c.get('id'), c.get('legs'), c.get('reason'), (' (%s)' % c.get('detail')) if c.get('detail') else ''))
+    if crossed:
+        w('- Island-top chains the bots took: ' + ', '.join('#%s %s x%d' % (k[0], k[1], n) for k, n in sorted(crossed.items(), key=lambda kv: str(kv[0]))))
+    else:
+        w('- Island-top chains the bots took: none')
+    out['rc212'] = {'masks': masks, 'summary': s, 'endsStood': [(t.get('from'), t.get('to')) for t in stood][:20],
+                    'tails': [{'id': c.get('id'), 'legs': c.get('legs'), 'reason': c.get('reason')} for c in tails][:20],
+                    'crossed': [{'id': k[0], 'outcome': k[1], 'count': n} for k, n in crossed.items()]}
+    w('')
 
 
 def rc211_section(events, w, out):
