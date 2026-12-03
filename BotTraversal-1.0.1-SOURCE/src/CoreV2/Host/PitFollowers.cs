@@ -21,7 +21,8 @@ namespace BotTraversal.CoreV2.Host
 
         /// <summary>
         /// Any PIT follower of the player, whichever core manages it. RC214: only while the player is alive - a follower whose
-        /// leader is down is not led, so it is a general bot (<see cref="LeaderPresencePolicy.Led"/>).
+        /// leader is down is not led, so it is a general bot (<see cref="LeaderPresencePolicy.Led"/>). RC215: only the local player
+        /// who plays leads (FikaRolePolicy.FollowerLeader): another player's follower on a Fika host is a general bot here.
         /// </summary>
         internal static bool IsPit(BotOwner bot)
         {
@@ -29,6 +30,7 @@ namespace BotTraversal.CoreV2.Host
             if (local == null || bot == null || bot.IsDead || bot.GetPlayer == null || bot.BotFollower == null ||
                 !bot.BotFollower.HaveBoss || bot.BotFollower.BossToFollow == null) return false;
             if (!LeaderPresencePolicy.Led(true, true, LeaderPresence.Alive(local))) return false;   // RC214
+            if (!FikaRole.LocalPlays) return false;   // RC215: nobody plays a headless host's MainPlayer - it leads no follower
             try { return PitContractPolicy.MayClaim(EmbedsOwnTraversal(bot), PitContract.EmbeddedHandoffAttached) && bot.BotFollower.BossToFollow.IsMe(local); }   // RC184 (item 13 C)
             catch { return false; }
         }

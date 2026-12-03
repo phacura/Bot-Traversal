@@ -137,6 +137,92 @@ namespace BotTraversal.CoreV2.Knowledge
             return double.Parse(s.Substring(start, i - start), NumberStyles.Float, CultureInfo.InvariantCulture);
         }
 
+        // ---- RC215: the writer (a demonstration a Fika client sends to the host is written with it and read with Parse) ----
+        /// <summary>
+        /// RC215: compact JSON of what <see cref="Parse"/> reads back: objects (string keys), arrays, strings, bools, null and
+        /// numbers (a number that is not finite is written as null). Pure C#, like the reader.
+        /// </summary>
+        internal static string Write(object value)
+        {
+            var sb = new StringBuilder();
+            WriteValue(sb, value, 0);
+            return sb.ToString();
+        }
+
+        private const int MaxDepth = 32;
+
+        private static void WriteValue(StringBuilder sb, object v, int depth)
+        {
+            if (depth > MaxDepth) throw new FormatException("too deep");
+            switch (v)
+            {
+                case null: sb.Append("null"); return;
+                case string s: WriteString(sb, s); return;
+                case bool b: sb.Append(b ? "true" : "false"); return;
+                case double d: WriteNumber(sb, d); return;
+                case float f: WriteNumber(sb, f); return;
+                case int n: sb.Append(n.ToString(CultureInfo.InvariantCulture)); return;
+                case long l: sb.Append(l.ToString(CultureInfo.InvariantCulture)); return;
+                case System.Collections.IDictionary map:
+                    sb.Append('{');
+                    bool first = true;
+                    foreach (System.Collections.DictionaryEntry e in map)
+                    {
+                        if (!first) sb.Append(',');
+                        first = false;
+                        WriteString(sb, Convert.ToString(e.Key, CultureInfo.InvariantCulture));
+                        sb.Append(':');
+                        WriteValue(sb, e.Value, depth + 1);
+                    }
+                    sb.Append('}');
+                    return;
+                case System.Collections.IEnumerable list:
+                    sb.Append('[');
+                    bool firstItem = true;
+                    foreach (object item in list)
+                    {
+                        if (!firstItem) sb.Append(',');
+                        firstItem = false;
+                        WriteValue(sb, item, depth + 1);
+                    }
+                    sb.Append(']');
+                    return;
+                case IConvertible c:
+                    WriteNumber(sb, c.ToDouble(CultureInfo.InvariantCulture));
+                    return;
+                default: WriteString(sb, v.ToString()); return;
+            }
+        }
+
+        private static void WriteNumber(StringBuilder sb, double d)
+        {
+            if (double.IsNaN(d) || double.IsInfinity(d)) { sb.Append("null"); return; }
+            sb.Append(d.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        private static void WriteString(StringBuilder sb, string s)
+        {
+            sb.Append('"');
+            foreach (char c in s)
+            {
+                switch (c)
+                {
+                    case '"': sb.Append("\\\""); break;
+                    case '\\': sb.Append("\\\\"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    case '\b': sb.Append("\\b"); break;
+                    case '\f': sb.Append("\\f"); break;
+                    default:
+                        if (c < 0x20) sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                        else sb.Append(c);
+                        break;
+                }
+            }
+            sb.Append('"');
+        }
+
         // ---- typed accessors ----
         internal static Dictionary<string, object> Obj(object o, string key) =>
             o is Dictionary<string, object> d && d.TryGetValue(key, out object v) ? v as Dictionary<string, object> : null;

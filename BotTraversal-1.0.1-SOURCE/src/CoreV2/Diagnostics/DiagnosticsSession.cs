@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC214-SPT416";
-        internal const string DetailedVersion = "2.0.0+RC214.SPT416";
+        internal const string ReleaseMarker = "V2-RC215-SPT416";
+        internal const string DetailedVersion = "2.0.0+RC215.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -113,7 +113,8 @@ namespace BotTraversal.CoreV2.Diagnostics
                         followDistance = ReadConfigValue("xyz.pit.fireteam", "02 FollowDistance"),
                         followDistanceNote = "PIT FollowAction treats distance < followDistance (same level) as in range and settles/stops"
                     },
-                    fika = new { installed = IsInstalled("com.fika.core"), isServer = ReadFikaIsServer() },
+                    fika = new { installed = IsInstalled("com.fika.core"), isServer = ReadFikaIsServer(), isHeadless = ReadFikaFlag("IsHeadless"),   // RC215
+                                 role = global::BotTraversal.CoreV2.Host.FikaRole.Current.ToString(), transport = global::BotTraversal.Api.LearningNetworkBridge.Transport },
                     abps = new
                     {
                         installed = IsInstalled("com.acidphantasm.botplacementsystem"),
@@ -228,7 +229,13 @@ namespace BotTraversal.CoreV2.Diagnostics
         /// <summary>RC167: Fika's IsServer (null when Fika is not installed or not resolvable).</summary>
         internal static object FikaIsServer() => ReadFikaIsServer();
 
-        private static object ReadFikaIsServer()
+        /// <summary>RC215: Fika's IsHeadless - this game is a headless host (null when Fika is not installed or not resolvable).</summary>
+        internal static object FikaIsHeadless() => ReadFikaFlag("IsHeadless");
+
+        private static object ReadFikaIsServer() => ReadFikaFlag("IsServer");
+
+        /// <summary>RC215: a static flag of Fika's FikaBackendUtils, found by type and member name (no version).</summary>
+        private static object ReadFikaFlag(string name)
         {
             try
             {
@@ -254,9 +261,9 @@ namespace BotTraversal.CoreV2.Diagnostics
                 }
                 if (fikaBackendUtils == null) return null;
                 const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
-                PropertyInfo property = fikaBackendUtils.GetProperty("IsServer", flags);
+                PropertyInfo property = fikaBackendUtils.GetProperty(name, flags);
                 if (property != null) return property.GetValue(null, null);
-                FieldInfo field = fikaBackendUtils.GetField("IsServer", flags);
+                FieldInfo field = fikaBackendUtils.GetField(name, flags);
                 return field?.GetValue(null);
             }
             catch

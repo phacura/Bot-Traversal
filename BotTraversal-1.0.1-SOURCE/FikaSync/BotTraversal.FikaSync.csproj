@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <!--
+      RC215: Bot Traversal's Fika transport. Bot Traversal itself never references Fika: this addon carries the demonstrations a
+      Fika client records to the host (BotTraversal.Api.LearningNetworkBridge). BepInEx loads it only when both Bot Traversal and
+      Fika are installed (hard dependencies). References are read from the game install, never copied.
+    -->
+    <PropertyGroup>
+        <TargetFramework>netstandard2.1</TargetFramework>
+        <OutputType>Library</OutputType>
+        <RootNamespace>BotTraversal.FikaSync</RootNamespace>
+        <AssemblyName>BotTraversal.FikaSync</AssemblyName>
+        <Version>2.0.0</Version>
+        <LangVersion>latest</LangVersion>
+        <Nullable>disable</Nullable>
+        <Deterministic>true</Deterministic>
+        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+        <AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>
+    </PropertyGroup>
+
+    <!-- Fika.Core is netstandard2.1 (as Unity's runtime is); Bot Traversal (net472) is referenced as its built assembly. Build it first. -->
+    <ItemGroup>
+        <Reference Include="BotTraversal">
+            <HintPath>..\bin\Release\net472\BotTraversal.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Reference Include="Fika.Core">
+            <HintPath>$(SptBepInExPluginsDir)\Fika\Fika.Core.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="BepInEx">
+            <HintPath>$(SptBepInExCoreDir)\BepInEx.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Assembly-CSharp">
+            <HintPath>$(SptManagedDir)\Assembly-CSharp.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Comfort">
+            <HintPath>$(SptManagedDir)\Comfort.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine">
+            <HintPath>$(SptManagedDir)\UnityEngine.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.CoreModule">
+            <HintPath>$(SptManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+</Project>

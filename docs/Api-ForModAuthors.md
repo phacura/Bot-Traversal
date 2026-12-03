@@ -173,3 +173,16 @@ IDisposable reg = TraversalApi.RegisterMover(new MyMoverAdapter());
 - 每局開始時，各登記的計數歸零，登記本身保留。
 - v3（RC173u）：從 `Suspend` 到 `Resume` 之間，BT 會擋掉來自你模組組件（assembly）的 `Player.Move` 寫入。`Suspend` 之後 0.25 秒內還在途中的寫入只擋不算；之後再寫第 10 次，這個登記就停用（`v2.api.moverWrites`，原因 `movedWhileSuspended`）。被停用的登記，它的 Bot 會一直被擋到 BT 放手為止。判斷只看組件名稱，不寫死任何模組或版本。
 - 記錄：`v2.api.moverSuspend`、`v2.api.moverResume`（`how`：`resume`／`resumeAt`／`toDestination`／`repath`）、`v2.api.moverDisabled`；`v2.agent.summary` 的 `rc173l.movers` 列出每個登記的狀態與次數。
+
+## 多人學習的傳輸（RC215）
+
+`BotTraversal.Api.LearningNetworkBridge`（自己的 `Version = 1`；`TraversalApi.ApiVersion` 不變）讓網路模組把玩家的示範送到 host。所有 Bot 都在 host 上跑，所以只有 host 發佈 link；每位玩家在自己的遊戲錄製。
+
+- 傳輸模組在這局網路建立時呼叫 `AttachTransport(name)`，網路結束時呼叫 `DetachTransport(name)`。Fika client 只在有傳輸模組時才錄製自己的玩家。
+- client：每完成一個示範就觸發 `DemonstrationReady`（`Action<string>`），內容是最多 `MaxPayloadBytes`（60000）UTF-8 bytes 的 JSON 文字。原封不動、可靠且依序送到 host。
+- host：把每一筆交給 `Submit(sender, payload)`。`sender` 是 client 玩家的 profile id；log 只顯示 `p1`、`p2`……（依 host 第一次收到的順序）。這台不是 host、內容是空的或太大、等待的太多時回傳 false。
+- host 會先用自己的學習稽核與 Bot 身體測試檢查每一筆，才發佈，跟自己玩家的示範一樣。
+- 隨時可以讀 `Transport`、`HasTransport` 與 `Role`（`"Single"`、`"Host"`、`"Headless"`、`"Client"`）。
+- 訂閱者丟出例外只會記在 log，其他訂閱者照樣收到。
+
+BT 附帶自己的 Fika 傳輸模組 `BotTraversal.FikaSync.dll`（GUID `bottraversal.fikasync`），只用 Fika 公開的 modding API（`FikaNetworkManagerCreatedEvent`、`RegisterPacket`、`SendData`）。

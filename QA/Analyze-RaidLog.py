@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc215_section(events, w, out)  # RC215: Fika multiplayer learning - the role, demonstrations sent, received, read and refused, by source; the players' followers
     rc214_section(events, w, out)  # RC214: the leader down - followers handed to the general bots, their crossings after it
     rc213_section(events, w, out)  # RC213: gap walks from the tested line's start, crouched only near where a standing body hits
     rc212_section(events, w, out)  # RC212: the gap test's layers, ends the player stood on, island-top chains taken
@@ -3021,6 +3022,82 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc215_section(events, w, out):
+    """RC215. Fika multiplayer learning. Every bot runs on the Fika host, so only the host publishes links; every player records
+    on their own game and a client sends each finished demonstration to the host (Bot Traversal's Fika addon), which checks it
+    with its own learning audit and bot-body tests before publishing it. A headless host's player is nobody's: it is never
+    recorded, never a range origin, and it leads no follower; the followers of the other players are general bots on the host.
+    Lists the role, what a client sent (and why not), what the host received, read and refused, the live demonstrations by
+    source, and the players' followers counted by their leader."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    fika = header.get('fika') or {}
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc215') if summaries else None) or {}
+    roles, sent, remote, census, client = [], [], [], [], []
+    live = {}
+    for e in events:
+        et = e.get('eventType')
+        d = e.get('payload') or {}
+        if et == 'v2.fika.role':
+            roles.append(d)
+        elif et == 'v2.demo.sent':
+            sent.append(d)
+        elif et == 'v2.demo.remote':
+            remote.append(d)
+        elif et == 'v2.fika.followers':
+            census.append((e.get('raidTime'), d))
+        elif et == 'v2.fika.summary':
+            client.append(d.get('rc215') or {})
+        elif et == 'v2.demo.live':
+            src = d.get('source') or 'local'
+            k = d.get('outcome') or '-'
+            live.setdefault(src, {})
+            live[src][k] = live[src].get(k, 0) + 1
+    if not s and client:
+        s = client[-1]
+    if rc < 215 and not s and not roles and not sent and not remote:
+        return
+    w('')
+    w('## RC215 Fika multiplayer learning')
+    w('- Session: Fika installed %s, isServer %s, isHeadless %s, role %s, transport %s' % (
+        fika.get('installed', '-'), fika.get('isServer', '-'), fika.get('isHeadless', '-'), fika.get('role', '-'), fika.get('transport', '-')))
+    for d in roles[:5]:
+        f = d.get('fika') or {}
+        w('  - role %s (%s), transport %s, players %s' % (f.get('role'), d.get('mode'), d.get('transport'), d.get('players', '-')))
+    c = s.get('client') or {}
+    h = s.get('host') or {}
+    ok = [d for d in sent if d.get('outcome') == 'sent']
+    notsent = {}
+    for d in sent:
+        if d.get('outcome') != 'sent':
+            notsent[d.get('outcome')] = notsent.get(d.get('outcome'), 0) + 1
+    w('- Client: sent %d (summary %s), not sent %s, largest %s bytes' % (
+        len(ok), c.get('sent', '-'), ', '.join('%s x%d' % kv for kv in sorted(notsent.items(), key=lambda kv: str(kv[0]))) or '-', c.get('maxBytes', '-')))
+    for d in ok[:10]:
+        w('  - episode %s %s: %s bytes, %s points (hold %s)' % (d.get('episode'), d.get('kind'), d.get('bytes'), d.get('points'), d.get('hold')))
+    refused = {}
+    for d in remote:
+        refused[(d.get('source'), d.get('outcome'))] = refused.get((d.get('source'), d.get('outcome')), 0) + 1
+    w('- Host: received %s, read %s, queued %s, senders %s, read by sender %s' % (
+        h.get('received', '-'), h.get('read', '-'), h.get('queued', '-'), h.get('senders', '-'), h.get('readFrom', '-')))
+    if refused:
+        w('  - refused: ' + ', '.join('%s %s x%d' % (k[0], k[1], n) for k, n in sorted(refused.items(), key=lambda kv: str(kv[0]))))
+    if live:
+        w('- Live demonstrations by source:')
+        for src in sorted(live):
+            w('  - %s: %s' % (src, ', '.join('%s x%d' % kv for kv in sorted(live[src].items()))))
+    w('- Followers of the players by their leader (changes): %d' % len(census))
+    for t, d in census[:10]:
+        w('  - at %s: %s (players %s, others %s)' % (t, d.get('followers'), d.get('players'), d.get('others')))
+    out['rc215'] = {'summary': s, 'session': {k: fika.get(k) for k in ('installed', 'isServer', 'isHeadless', 'role', 'transport')},
+                    'sent': len(ok), 'notSent': [{'why': k, 'count': n} for k, n in notsent.items()],
+                    'refused': [{'source': k[0], 'why': k[1], 'count': n} for k, n in refused.items()],
+                    'bySource': live, 'census': [{'at': t, 'followers': d.get('followers')} for t, d in census]}
+    w('')
 
 
 def rc214_section(events, w, out):

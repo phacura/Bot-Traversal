@@ -159,9 +159,9 @@ namespace BotTraversal.CoreV2.Host
             Bots.Clear();
             Scratch.Clear();
             LastRejected.Clear(); LastAi = LastPicked = LastCut = 0;   // RC173c
-            Player main = world?.MainPlayer;
-            if (main == null || world.AllAlivePlayersList == null) return;
-            Vector3 me = main.Position;
+            // RC215: the range from the nearest player who plays (a headless host's own MainPlayer is nobody's; RC214: the local
+            // player also while down), so on a Fika host each client's player has the general bots around it
+            if (world?.MainPlayer == null || world.AllAlivePlayersList == null || HumanPlayers.Count == 0) return;
             float range = RangeMetres;   // RC173e
             int limit = BotLimit;
             foreach (Player p in world.AllAlivePlayersList)
@@ -171,7 +171,7 @@ namespace BotTraversal.CoreV2.Host
                 if (b == null || string.IsNullOrEmpty(b.ProfileId)) continue;
                 bool alive = !b.IsDead && p.HealthController != null && p.HealthController.IsAlive;
                 bool infected = TestToolsPolicy.IsInfectedRole(b.Profile?.Info?.Settings?.Role.ToString());
-                float d = Vector3.Distance(me, b.Position);
+                float d = HumanPlayers.NearestDistance(b.Position);   // RC215
                 LastAi++;
                 string why = GeneralBotPolicy.Rejection(alive, b.BotState == EBotState.Active, PitFollowers.IsPit(b), TestBotRoster.IsTest(b),
                                                         infected, MoverAdapters.IsDormant(b), d, range);

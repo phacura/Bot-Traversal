@@ -228,6 +228,25 @@ BotTraversal.Core.FollowerNativeVaultNetworkBridge.VaultInjected += e =>
 };
 ```
 
+## Multiplayer transports: learning bridge (RC215)
+
+`BotTraversal.Api.LearningNetworkBridge` (its own `Version = 1`; `TraversalApi.ApiVersion` is unchanged) lets a network mod carry the players' demonstrations to the host. Every bot runs on the host, so only the host publishes links; every player records on their own game.
+
+- A transport calls `AttachTransport(name)` when its network is up for the raid and `DetachTransport(name)` when it goes down. A Fika client records its player only while a transport is attached.
+- Client: `DemonstrationReady` (an `Action<string>`) is raised with each finished demonstration, a JSON text of at most `MaxPayloadBytes` (60000) UTF-8 bytes. Send it to the host unchanged, reliably and in order.
+- Host: hand each one to `Submit(sender, payload)`; `sender` names the client (its player's profile id; the logs show only `p1`, `p2`, ... by the order the host first heard from it). It returns false when this game is not the host, the text is empty or too large, or too many wait.
+- The host checks every demonstration with its own learning audit and bot-body tests before publishing it, as for its own player's.
+- `Transport`, `HasTransport` and `Role` (`"Single"`, `"Host"`, `"Headless"` or `"Client"`) can be read at any time.
+- A subscriber that throws is logged; the others still get the demonstration.
+
+Bot Traversal ships its own Fika transport, `BotTraversal.FikaSync.dll` (GUID `bottraversal.fikasync`). It uses Fika's public modding API only (`FikaNetworkManagerCreatedEvent`, `RegisterPacket`, `SendData`).
+
+```csharp
+LearningNetworkBridge.AttachTransport("MyNet");
+LearningNetworkBridge.DemonstrationReady += payload => myNet.SendToHost(payload);        // client
+myNet.OnFromClient += (sender, payload) => LearningNetworkBridge.Submit(sender, payload);  // host
+```
+
 ## Version history
 
 | ApiVersion | Release | Added |

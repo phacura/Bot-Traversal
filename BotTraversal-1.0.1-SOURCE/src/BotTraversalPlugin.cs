@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.0.0 loaded: V2-RC214-SPT416");
+            Logger.LogInfo("Bot Traversal 2.0.0 loaded: V2-RC215-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -278,11 +278,14 @@ namespace BotTraversal
                     // RC167: test bots belong to the raid, not to the follower session; only a gone world clears them.
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();
                     global::BotTraversal.CoreV2.Host.LeaderPresence.ResetRaid();   // RC214
+                    global::BotTraversal.CoreV2.Host.RemoteLearning.ResetRaid("worldGone");   // RC215: a Fika client's recording, the host's queue
                     FollowerSnapshots.ResetRaid();return;   // RC191
                 }
                 // RC214: the player while alive, else none - a follower whose leader is down is a general bot, the recorder pauses
-                global::BotTraversal.CoreV2.Host.LeaderPresence.Tick(world.MainPlayer,followers,Time.time);
-                Player leader=global::BotTraversal.CoreV2.Host.LeaderPresence.Leader(world.MainPlayer);
+                // RC215: nobody plays a headless host's MainPlayer - it is never recorded, leads no follower and never yields
+                Player local=global::BotTraversal.CoreV2.Host.FikaRole.LocalHuman(world.MainPlayer);
+                global::BotTraversal.CoreV2.Host.LeaderPresence.Tick(local,followers,Time.time);
+                Player leader=global::BotTraversal.CoreV2.Host.LeaderPresence.Leader(local);
                 if(leader==null&&followers.Count>0)nextScan=0f;   // RC214: the followers are re-read now (none is led while the leader is down)
                 if(Time.unscaledTime>=nextScan)
                 using(PerfSampler.Measure(PerfSampler.Scan)) // RC173x rule 3
@@ -303,6 +306,7 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.Agent.AgentHost.TickDetached(Time.time); // RC168b: finish a held crossing
                     string ends=global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.EndReason(active,true,TraversalEnabled.Value,hostOrSingle);
                     if(ends!=null){RaidLog.EndRaid(ends);global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown(ends);active=false;}
+                    global::BotTraversal.CoreV2.Host.RemoteLearning.ClientTick(world,local,TraversalEnabled.Value,Time.time);   // RC215: a Fika client records its player for the host
                     return;
                 }
                 if(global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.Starts(true,active,map,world.LocationId,global::BotTraversal.CoreV2.Host.RaidLifecycle.GameStarted()))   // RC181: once the game itself has started
@@ -319,12 +323,14 @@ namespace BotTraversal
                     RaidStartSplit.Mark("coreV2.rest");
                     RaidStartSplit.End(map);
                     active=true;
+                    global::BotTraversal.CoreV2.Host.RemoteLearning.HostRaidStarted();   // RC215: the role, once a raid
                 }
                 using(PerfSampler.Measure(PerfSampler.Legacy))
                 {
                     // RC191 (retirement plan section 4): the legacy runtime no longer runs. The raid log follows F12 "03" every
                     // frame and every PIT follower keeps its one-second black box snapshot (Core v2's own, as before for Core v2's).
                     RaidLog.Tick();
+                    global::BotTraversal.CoreV2.Host.RemoteLearning.CensusTick(world,Time.time);   // RC215: the players' followers by their leader
                     global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.TickLeader(leader);   // RC214: none while the leader is down
                     foreach(BotOwner bot in followers)
                         if(global::BotTraversal.CoreV2.Host.PitFollowers.IsPit(bot))
@@ -336,7 +342,7 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Tick(followers,world.MainPlayer);
                 // RC165: idle followers step aside when bumped (PassThrough OFF only).
                 using(PerfSampler.Measure(PerfSampler.Yield))
-                    global::BotTraversal.CoreV2.Crowd.YieldController.Tick(followers,world.MainPlayer,CollisionYield.Value,
+                    global::BotTraversal.CoreV2.Crowd.YieldController.Tick(followers,local,CollisionYield.Value,   // RC215: local (none on a headless host)
                         CollisionYieldDistance.Value,PassThroughEnabled.Value);
                 // RC164: one-frame private NavMesh link feasibility probe (once per raid, observation only).
                 // RC166: Core v2 skeleton (observation mode: links hidden from every bot).
@@ -344,7 +350,7 @@ namespace BotTraversal
                 {
                     // RC185: Core v2's own recording of the player's footprint and demonstrations (before the trail and live links read it)
                     if(active)global::BotTraversal.CoreV2.Follow.LeaderCapture.Tick(leader,Time.time);   // RC214: paused while the leader is down
-                    global::BotTraversal.CoreV2.Host.CoreV2Host.Tick(followers,world.MainPlayer);
+                    global::BotTraversal.CoreV2.Host.CoreV2Host.Tick(followers,global::BotTraversal.CoreV2.Host.HumanPlayers.Anchor);   // RC215: the leak scan from a player who plays
                     // RC173h: a teleported follower keeps where it was put (BotMover re-anchored, pull-back undone, spot checked)
                     global::BotTraversal.CoreV2.Agent.TeleportGuard.Tick(followers,world.MainPlayer,Time.time);
                     // RC172b: Core v2's PIT followers follow the player's trail (before their agents tick)

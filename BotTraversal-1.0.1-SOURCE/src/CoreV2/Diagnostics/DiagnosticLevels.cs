@@ -62,7 +62,9 @@ namespace BotTraversal.CoreV2.Diagnostics
             // RC196: a stall before the far side walked again from the staging point (one line per restart)
             "v2.agent.restart",
             // RC197: the first in line walked up to the staging point behind a Walk / Drop holder (one line per stretch in line)
-            "v2.agent.moveUp"
+            "v2.agent.moveUp",
+            // RC215: Fika multiplayer learning (the role once a raid, a client's demonstrations sent, the host's refusals, the census)
+            "v2.fika.role", "v2.fika.summary", "v2.fika.followers", "v2.demo.sent", "v2.demo.remote"
         };
 
         // Measured in RC158 raids (bigmap g5 / Interchange g2) as the highest-volume

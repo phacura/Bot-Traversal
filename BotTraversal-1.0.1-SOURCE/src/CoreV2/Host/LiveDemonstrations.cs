@@ -23,6 +23,11 @@ namespace BotTraversal.CoreV2.Host
     /// joins them into one leg-chain link (LegChainPolicy) only in the next raid. The raid's own refused demonstrations are now
     /// kept as legs, and after each one the chains among them are built, readied (CoreV2Host.ReadyLegChain, as at the raid
     /// start) and published at once.
+    ///
+    /// RC215 (Fika multiplayer learning): the demonstrations a Fika client sent (RemoteLearning) are read here too, after the
+    /// local player's, each player's apart: the host's own learning audit holds them as it holds the local player's, then the
+    /// same importer, validator and publish gate (the host's own bot-body tests). Each is logged and counted under its source
+    /// ("local", or the client's label "p1", "p2", ...).
     /// </summary>
     internal static class LiveDemonstrations
     {
@@ -37,12 +42,16 @@ namespace BotTraversal.CoreV2.Host
         private static readonly HashSet<string> ChainKeys = new HashSet<string>(StringComparer.Ordinal);
         private static float nextAt;
         private static int ids;
+        private static readonly List<RemoteDemo> Remote = new List<RemoteDemo>();   // RC215
+        private static readonly Dictionary<string, Dictionary<string, int>> BySource = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);   // RC215
+        private static string currentSource = RemoteLearningPolicy.LocalSource;   // RC215: whose demonstration is being read
 
         internal static int Read, Published, Trials, Known, Stored, NotPublished, Chains;
 
         internal static void ResetRaid()
         {
             Episodes.Clear(); Points.Clear(); PublishedScratch.Clear(); Done.Clear(); Reasons.Clear(); Legs.Clear(); ChainKeys.Clear();
+            Remote.Clear(); BySource.Clear(); currentSource = RemoteLearningPolicy.LocalSource;   // RC215
             nextAt = 0f; ids = 0;
             Read = Published = Trials = Known = Stored = NotPublished = Chains = LegOnlyKept = 0;
             currentHold = null;
@@ -54,6 +63,12 @@ namespace BotTraversal.CoreV2.Host
             if (now < nextAt) return;
             nextAt = now + TickSeconds;
             if (PrivateLinkPublisher.Disabled || CoreSelector.Scope == CoreScope.Off) return;
+            ReadLocal();
+            ReadRemote();   // RC215: the demonstrations the Fika clients sent, after the local player's
+        }
+
+        private static void ReadLocal()
+        {
             LeaderCapture.SnapshotEpisodes(Episodes, LiveDemoPolicy.KeepSeconds);   // RC185: Core v2's own recorder (F12 "13")
             bool pointsTaken = false;
             foreach (TrailEpisode ep in Episodes)
@@ -68,25 +83,63 @@ namespace BotTraversal.CoreV2.Host
                 Done.Add(ep.EpisodeId);
                 Read++;
                 currentHold = hold;
+                currentSource = RemoteLearningPolicy.LocalSource;   // RC215
+                Count("read");
                 try
                 {
                     if (ready != null) { Finish(ep, null, ready, null); continue; }
                     if (!pointsTaken) { LeaderCapture.SnapshotTrail(Points); pointsTaken = true; }
-                    Handle(ep, record, LiveDemoPolicy.LegOnly(hold));
+                    var crossing = new List<V3>();
+                    foreach (TrailPoint p in Points) if (p.Seq >= ep.StartSeq && p.Seq <= ep.EndSeq) crossing.Add(p.Pos);
+                    Handle(ep, record, crossing, TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq), LiveDemoPolicy.LegOnly(hold));
                 }
                 finally { currentHold = null; }
             }
+        }
+
+        /// <summary>
+        /// RC215: a Fika client's demonstrations, read as the local player's: the host's own learning audit first (its holds stop
+        /// it; the client's "disabled" makes it a leg only), then the importer, the validator and the publish gate.
+        /// </summary>
+        private static void ReadRemote()
+        {
+            RemoteLearning.TakeQueued(Remote, RaidLog.LocationId);
+            foreach (RemoteDemo d in Remote)
+            {
+                TrailEpisode ep = d.Episode;
+                Read++;
+                currentSource = d.Sender;
+                currentHold = LearningAudit.HoldAt(ep.Kind, ep.RawStart, ep.RawEnd) ?? d.Hold;
+                Count("read");
+                try
+                {
+                    if (LiveDemoPolicy.Blocks(currentHold)) { Finish(ep, null, LiveDemoPolicy.Held, null); continue; }
+                    if (d.Record == null) { Finish(ep, null, LiveDemoPolicy.NoRecord, null); continue; }
+                    Handle(ep, d.Record, d.Crossing ?? new List<V3>(), d.LowestPose, LiveDemoPolicy.LegOnly(currentHold));
+                }
+                catch (Exception ex) { V2Log.Warning("[BT] remote demonstration: " + ex.Message); }
+                finally { currentHold = null; currentSource = RemoteLearningPolicy.LocalSource; }
+            }
+            Remote.Clear();
+        }
+
+        /// <summary>RC215: a count of the demonstration's source (v2.demo.summary live.bySource).</summary>
+        private static void Count(string what)
+        {
+            string source = currentSource ?? RemoteLearningPolicy.LocalSource;
+            if (!BySource.TryGetValue(source, out Dictionary<string, int> counts)) BySource[source] = counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            counts.TryGetValue(what, out int n);
+            counts[what] = n + 1;
         }
 
         private static string currentHold;   // RC184: the hold of the demonstration being read (v2.demo.live "hold")
 
         internal static int LegOnlyKept;
 
-        private static void Handle(TrailEpisode ep, Dictionary<string, object> record, bool legOnly)
+        /// <summary>RC215: the crossing's breadcrumbs and lowest pose are given (the local recorder's, or what a client sent).</summary>
+        private static void Handle(TrailEpisode ep, Dictionary<string, object> record, List<V3> crossing, float lowestPose, bool legOnly)
         {
-            var crossing = new List<V3>();
-            foreach (TrailPoint p in Points) if (p.Seq >= ep.StartSeq && p.Seq <= ep.EndSeq) crossing.Add(p.Pos);
-            TraversalEdge trail = TrailEdges.FromEpisode(ep, record, crossing, TrailPolicy.LowestPose(Points, ep.StartSeq, ep.EndSeq), out string why);
+            TraversalEdge trail = TrailEdges.FromEpisode(ep, record, crossing, lowestPose, out string why);
             if (trail == null) { Finish(ep, null, "trail:" + why, null); return; }
             PrivateLinkPublisher.All(PublishedScratch);
             foreach (TraversalEdge p in PublishedScratch)
@@ -154,9 +207,12 @@ namespace BotTraversal.CoreV2.Host
             if (outcome != "published" && outcome != "alreadyPublished") NotPublished++;
             Reasons.TryGetValue(outcome, out int n);
             Reasons[outcome] = n + 1;
+            Count(outcome);   // RC215: per source
+            if (outcome == "published" && e != null && e.Trial) Count("trials");
             V2Log.Event("v2.demo.live", null, new
             {
                 episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, outcome, hold = currentHold, edgeId = e?.Id, trial = e != null && e.Trial,
+                source = currentSource,   // RC215: "local" or the Fika client's label
                 chain = e?.Legs != null ? e.Chain : null, legs = LegIds(e),   // RC183: a leg chain of the raid's demonstrations
                 detail = e?.ReasonDetail, stored, key = Short(e?.Key),
                 entry = e == null ? null : new[] { Math.Round(e.Entry.X, 2), Math.Round(e.Entry.Y, 2), Math.Round(e.Entry.Z, 2) },
@@ -180,7 +236,15 @@ namespace BotTraversal.CoreV2.Host
             read = Read, published = Published, trials = Trials, alreadyPublished = Known, stored = Stored, notPublished = NotPublished,
             chains = Chains, legsKept = Legs.Count,   // RC183
             legOnly = LegOnlyKept,                    // RC184: records the learner disabled, read as legs
-            reasons = new Dictionary<string, int>(Reasons, StringComparer.Ordinal)
+            reasons = new Dictionary<string, int>(Reasons, StringComparer.Ordinal),
+            bySource = BySourceCopy()                 // RC215: each player's demonstrations apart
         };
+
+        private static Dictionary<string, Dictionary<string, int>> BySourceCopy()
+        {
+            var copy = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
+            foreach (var kv in BySource) copy[kv.Key] = new Dictionary<string, int>(kv.Value, StringComparer.Ordinal);
+            return copy;
+        }
     }
 }

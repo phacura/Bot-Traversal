@@ -59,8 +59,6 @@ namespace BotTraversal.CoreV2.Host
         private static readonly double TicksToMs = 1000.0 / Stopwatch.Frequency;
         private static int frame = -1, scans;
         private static double idleMs;
-        private static Vector3 player;
-        private static bool hasPlayer;
 
         internal static long Ticks, IdleScans, Deferred, SlowTicks, NearLinkScans;
         internal static double TotalMs, MaxMs, MaxInjectMs;
@@ -101,19 +99,13 @@ namespace BotTraversal.CoreV2.Host
             int f = Time.frameCount;
             if (f == frame) return;
             frame = f; scans = 0; idleMs = 0.0;
-            hasPlayer = false;
-            try
-            {
-                Player p = Comfort.Common.Singleton<GameWorld>.Instance?.MainPlayer;
-                if (p != null) { player = p.Position; hasPlayer = true; }
-            }
-            catch { hasPlayer = false; }
         }
 
+        /// <summary>RC215: planar metres to the nearest player who plays (HumanPlayers; was the MainPlayer - nobody on a headless host).</summary>
         internal static float DistanceToPlayer(BotOwner bot)
         {
-            if (!hasPlayer || bot == null) return float.NaN;
-            try { Vector3 d = bot.Position - player; d.y = 0f; return d.magnitude; } catch { return float.NaN; }
+            if (bot == null) return float.NaN;
+            try { return HumanPlayers.NearestPlanar(bot.Position); } catch { return float.NaN; }
         }
 
         /// <summary>An idle scan may run now (counted when it does; the others are deferred to the next frame).</summary>

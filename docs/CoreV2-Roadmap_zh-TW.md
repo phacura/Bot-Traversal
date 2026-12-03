@@ -1274,6 +1274,20 @@
 | 驗證 | 測試新增第 125 節（WorldGone／Led／Transition／RoleChanged／OnRoleChange／Leads；plugin 的接線順序；IsPit 的條件；TickAgents 的角色檢查在 IsV2 之前；trail run 的 leaderDown；錄製丟棄與紀錄；分析器；文件；不含地圖、物件或角色名稱）。RC185 的 LeaderCapture pin、RC205 的 hosts 條件 pin、RC213 的 START_HERE pin 與版本 pin 依規則遷移。 |
 | 下一步 | RC215：Fika 多人學習（辨識 Headless、Host 依玩家分開錄、Client 只錄並送出、Fika 網路 DLL、Fika 下隊友對應自己的 leader）。RC214／RC213 的實機驗收可以一起做。 |
 
+## RC215（2.0.0）：Fika 多人學習——每位玩家各自錄製，host 驗證後發佈；Headless 的玩家不錄製、不帶隊友
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC214 的下一步。Fika 下所有 Bot 都在 host 上跑，link 只有 host 需要；但只有 host 的玩家能示範，client 玩家走過的地方學不到。Headless 的 MainPlayer 沒有人在玩，卻被當成 leader、一般 Bot 的範圍起點與碰撞讓路的對象。 |
+| 角色 S1 | `FikaRolePolicy`（純）：`Role(IsServer, IsHeadless)` → Single／Host／Headless／Client；`LocalPlays`（Headless 以外）、`TakesRemote`（Host、Headless）、`ClientRecords`（Client＋transport＋traversal＋遊戲已開始）、`FollowerLeader`（led／otherPlayer／nobodyPlays／leaderDown）、`Origin`。`FikaRole` 每 5 秒以名稱讀 Fika 的 `FikaBackendUtils`（不看版本）。`HumanPlayers`：每幀的範圍起點（本機在玩的玩家，活著或倒下；其他活著的玩家）。 |
+| 角色 S2 | plugin 以 `FikaRole.LocalHuman(MainPlayer)` 取得 leader、碰撞讓路與錄製的對象（Headless 為 null）；`PitFollowers.IsPit` 在 Headless 上不帶任何隊友；`GeneralBots` 的範圍與 `AgentScheduler` 的距離改量最近的玩家；`CoreV2Host.Tick` 的 leak 掃描從 `HumanPlayers.Anchor` 開始。 |
+| 學習 S3 | client：`RemoteLearning.ClientTick` 在 host 的 raid 不跑的分支裡錄製本機玩家（同一個 `LeaderCapture`、同樣的 hold 與 `LiveDemoPolicy.Ready`），每秒把完成的示範以 `RemoteDemoCodec`（MiniJson；episode、record、hold、最多 240 點的 crossing、lowest pose；上限 60000 bytes）交給 `LearningNetworkBridge.Raise`。host：`LearningNetworkBridge.Submit` → `RemoteLearning.Receive`（`Intake`：host、非空、大小、佇列 32）；`LiveDemonstrations.Tick` 先 `ReadLocal` 再 `ReadRemote`：`TakeQueued`（`Accept`：看得懂、版本、同地圖、不重複、每位玩家的上限），host 自己的 `LearningAudit.HoldAt` 先擋，之後同一個 `Handle`（匯入、`EdgeValidator`、發佈把關）。來源以 p1、p2…標示，不記 profile id。 |
+| 傳輸 S4 | 新專案 `FikaSync/BotTraversal.FikaSync.csproj`（netstandard2.1，GUID `bottraversal.fikasync`，硬相依 `bottraversal.standalone` 與 `com.fika.core`）：`FikaNetworkManagerCreatedEvent` → `RegisterPacket<DemonstrationPacket, NetPeer>`、`AttachTransport("Fika")`；`FikaGameEndedEvent` → `DetachTransport`；client 以 `SendData(ReliableOrdered)` 送出，host 收到後 `Submit`。BT 本體不引用 Fika，主專案不編譯 FikaSync。 |
+| 診斷 | `v2.fika.role`、`v2.demo.sent`、`v2.demo.remote`、`v2.fika.followers`、`v2.fika.summary`（皆為 Summary 等級）；`v2.demo.live` 的 `source`、summary 的 `live.bySource`；session header 的 `fika.isHeadless／role／transport`；summary `rc215`；分析器 `rc215_section`。 |
+| 驗證 | 測試新增第 126 節（角色與各規則的完整表、Intake／Accept／Thin／Label、MiniJson 寫入往返、codec 往返與拒收、bridge 的 attach／detach／Raise、plugin 接線、IsPit／GeneralBots／AgentScheduler、client 與 host 的流程、log 不含 id、FikaSync 只用 Fika 公開 API 且不寫死版本、主專案無 Fika 參照、分析器、文件、不含地圖、物件或角色名稱）。RC172b／RC180／RC182／RC184／RC185／RC214 的 pin 與版本 pin 依規則遷移。 |
+| 限制 | 別的玩家的隊友在 host 上是一般 Bot，不會沿那位玩家的足跡跟隨（需要 host 為每位玩家各記一條足跡，另開 RC）。 |
+| 下一步 | RC216：實機驗收（單人、host＋client、Headless＋client）；RC215／RC214 一起看。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：
