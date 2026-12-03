@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc214_section(events, w, out)  # RC214: the leader down - followers handed to the general bots, their crossings after it
     rc213_section(events, w, out)  # RC213: gap walks from the tested line's start, crouched only near where a standing body hits
     rc212_section(events, w, out)  # RC212: the gap test's layers, ends the player stood on, island-top chains taken
     rc211_section(events, w, out)  # RC211: every gap test (where it failed, what it hit), bent lanes, cracks stepped over, chains from an island's top
@@ -3020,6 +3021,62 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc214_section(events, w, out):
+    """RC214. Up to RC213 Bot Traversal's raid ended when the player died ("worldGone"). It now lasts as long as the game world:
+    while the leader is down its followers are general bots (F12 07, 07b - 07d), a crossing one of them held is finished first,
+    and the recording pauses. Lists the leader's changes, every follower handed over and what it did, and the crossings and
+    results of those bots after the leader went down."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc214') if summaries else None) or {}
+    changes, handed = [], []
+    for e in events:
+        et = e.get('eventType')
+        if et == 'v2.leader':
+            changes.append((e.get('raidTime'), e.get('payload') or {}))
+        elif et == 'v2.leader.follower':
+            handed.append((e.get('raidTime'), (e.get('bot') or {}), e.get('payload') or {}))
+    if rc < 214 and not s and not changes:
+        return
+    downs = [t for t, d in changes if d.get('state') == 'down']
+    down_at = downs[0] if downs else None
+    ids = set(b.get('profileId') for _, b, _ in handed if b.get('profileId'))
+    after, results = [], {}
+    if down_at is not None:
+        for e in events:
+            t = e.get('raidTime')
+            b = e.get('bot') or {}
+            if t is None or t < down_at or not isinstance(b, dict):
+                continue
+            et = e.get('eventType')
+            d = e.get('payload') or {}
+            if et == 'v2.agent.crossing':
+                after.append((t, b, d, b.get('profileId') in ids))
+            elif et == 'v2.agent.result':
+                k = ('handed' if b.get('profileId') in ids else 'other', d.get('outcome'))
+                results[k] = results.get(k, 0) + 1
+    w('')
+    w('## RC214 Leader down: followers as general bots')
+    w('- Summary: leader up %s, downs %s, followers at down %s, crossings finished %s, agents ended %s, down for %s s' % (
+        s.get('leaderUp', '-'), s.get('downs', '-'), s.get('followersAtDown', '-'), s.get('finished', '-'), s.get('ended', '-'), s.get('downFor', '-')))
+    for t, d in changes:
+        w('  - %s at %s: %s followers, general scope %s (on %s)' % (d.get('state'), t, d.get('followers'), d.get('generalScope'), d.get('generalOn')))
+    w('- Followers handed over: %d' % len(handed))
+    for t, b, d in handed[:20]:
+        w('  - %s at %s: %s (edge %s, state %s)' % (b.get('nickname') or b.get('profileId'), t, d.get('action'), d.get('edgeId'), d.get('state')))
+    w('- Crossings after the leader went down: %d (by handed-over followers: %d)' % (len(after), sum(1 for x in after if x[3])))
+    for t, b, d, h in after[:20]:
+        w('  - %s #%s %s at %s%s' % (b.get('nickname') or b.get('profileId'), d.get('edgeId'), d.get('kind'), t, ' (follower)' if h else ''))
+    if results:
+        w('- Results after it: ' + ', '.join('%s %s x%d' % (k[0], k[1], n) for k, n in sorted(results.items(), key=lambda kv: str(kv[0]))))
+    out['rc214'] = {'summary': s, 'changes': [{'at': t, 'state': d.get('state'), 'followers': d.get('followers')} for t, d in changes],
+                    'handed': len(handed), 'crossingsAfter': len(after), 'followerCrossingsAfter': sum(1 for x in after if x[3]),
+                    'results': [{'who': k[0], 'outcome': k[1], 'count': n} for k, n in results.items()]}
+    w('')
 
 
 def rc213_section(events, w, out):

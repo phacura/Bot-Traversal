@@ -508,6 +508,15 @@ namespace BotTraversal.CoreV2.Agent
                 // RC168d: one agent's exception removes that agent only (released in its own try); the rest tick on.
                 try
                 {
+                    // RC214: an agent made for a led follower whose leader is now down finishes the crossing it holds, or ends
+                    // now; the bot then gets a general agent (it is a general bot while it is not led)
+                    if (a.LedAtStart && !a.FinishOnly && Alive(a.Bot) && LeaderPresencePolicy.RoleChanged(true, PitFollowers.IsPit(a.Bot)))
+                    {
+                        string act = LeaderPresencePolicy.OnRoleChange(a.HoldsBody, a.FinishOnly);
+                        LeaderPresence.NoteRoleChange(a.Bot, act, a.EdgeId, a.State.ToString());
+                        if (act == LeaderPresencePolicy.Finish) a.BeginFinish("leaderDown", now);
+                        else { a.Reset("leaderDown", now); Gone.Add(kv.Key); continue; }
+                    }
                     // A finishing agent keeps its bot even after the scope was switched off (it is no longer "v2").
                     if (!Alive(a.Bot) || (!a.FinishOnly && !CoreSelector.IsV2(a.Bot)))
                     {
@@ -809,6 +818,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc211 = new { bent = global::BotTraversal.CoreV2.Host.CoreV2Host.GapsBent, strides = global::BotTraversal.CoreV2.Host.CoreV2Host.GapStrides, tailChains = global::BotTraversal.CoreV2.Host.CoreV2Host.TailChains },   // RC211
                 rc212 = new { endsStood = global::BotTraversal.CoreV2.Host.CoreV2Host.GapEndsStood },   // RC212
                 rc213 = new { startGates = GapStartGates, crouchLate = GapCrouchLate, crouchFromLegs = global::BotTraversal.CoreV2.Host.CoreV2Host.CrouchFromLegs },   // RC213
+                rc214 = LeaderPresence.Summary(),   // RC214: the leader's state, followers handed to the general bots
                 rc204 = new { alternatesOffFloor = AlternatesOffFloor, fellOffLane = WalkFellOff, fellOffRoutedOn = FellOffRoutedOn, fellOffTeleported = FellOffTeleported,
                               stepBeforeOwed = global::BotTraversal.CoreV2.Follow.TrailHost.StepBeforeOwed },   // RC204
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o
@@ -1092,7 +1102,10 @@ namespace BotTraversal.CoreV2.Agent
         internal void ForgetScan() { lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null; nextScanAt = 0f; }
         internal void ForgetLookBack() { lookWatchUntil = -1f; }   // RC170h
 
-        internal TraversalAgent(BotOwner bot) { Bot = bot; }
+        internal TraversalAgent(BotOwner bot) { Bot = bot; LedAtStart = PitFollowers.IsPit(bot); }
+
+        /// <summary>RC214: the agent was made for a follower the player leads (its role is fixed for the agent's life).</summary>
+        internal readonly bool LedAtStart;
 
         // RC168b: after a soft reset the agent only finishes the crossing it holds, then leaves.
         internal bool FinishOnly { get; private set; }

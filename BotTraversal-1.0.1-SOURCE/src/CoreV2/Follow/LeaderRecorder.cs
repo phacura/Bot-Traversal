@@ -784,6 +784,13 @@ namespace BotTraversal.CoreV2.Follow
             d.Record["Disabled"] = d.Disabled;
         }
 
+        /// <summary>RC214: the leader is down: a demonstration still open is dropped (the body's fall is no move to learn).</summary>
+        internal static void LeaderDown(float now)
+        {
+            try { if (haveFrame) CancelOpen("leaderDown", now); haveLast = false; walk = null; }
+            catch { }
+        }
+
         private static void CancelOpen(string reason, float now)
         {
             if (vaultActive) Reject(vaultKind, reason, vaultStart, framePos, now - vaultAt);

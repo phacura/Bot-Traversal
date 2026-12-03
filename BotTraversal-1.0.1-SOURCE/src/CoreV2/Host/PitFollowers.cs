@@ -19,12 +19,16 @@ namespace BotTraversal.CoreV2.Host
     {
         internal static Player LocalPlayer => Singleton<GameWorld>.Instance?.MainPlayer;
 
-        /// <summary>Any PIT follower of the player, whichever core manages it.</summary>
+        /// <summary>
+        /// Any PIT follower of the player, whichever core manages it. RC214: only while the player is alive - a follower whose
+        /// leader is down is not led, so it is a general bot (<see cref="LeaderPresencePolicy.Led"/>).
+        /// </summary>
         internal static bool IsPit(BotOwner bot)
         {
             Player local = LocalPlayer;
             if (local == null || bot == null || bot.IsDead || bot.GetPlayer == null || bot.BotFollower == null ||
                 !bot.BotFollower.HaveBoss || bot.BotFollower.BossToFollow == null) return false;
+            if (!LeaderPresencePolicy.Led(true, true, LeaderPresence.Alive(local))) return false;   // RC214
             try { return PitContractPolicy.MayClaim(EmbedsOwnTraversal(bot), PitContract.EmbeddedHandoffAttached) && bot.BotFollower.BossToFollow.IsMe(local); }   // RC184 (item 13 C)
             catch { return false; }
         }

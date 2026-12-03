@@ -149,11 +149,12 @@ namespace BotTraversal.CoreV2.Follow
             {
                 FollowerOwnership.Tick(now);   // RC172b2: waiting owner events, an F12 change applied in the raid
                 if (followers == null) return;
-                bool on = CoreSelector.Scope != CoreScope.Off && FollowerOwnership.AnyV2 && leader != null && leader.HealthController?.IsAlive == true;
+                bool leaderUp = LeaderPresence.Alive(leader);   // RC214: a leader that is down leads no trail
+                bool on = CoreSelector.Scope != CoreScope.Off && FollowerOwnership.AnyV2 && leaderUp;
                 Gone.Clear();
                 foreach (var kv in Runs)
                     if (!on || kv.Value.Bot == null || kv.Value.Bot.IsDead || !FollowerOwnership.IsV2(kv.Value.Bot)) Gone.Add(kv.Key);
-                foreach (string id in Gone) if (Runs.TryGetValue(id, out Run g)) Drop(g.Bot, on ? "notOwned" : "off");
+                foreach (string id in Gone) if (Runs.TryGetValue(id, out Run g)) Drop(g.Bot, on ? "notOwned" : leader != null && !leaderUp ? "leaderDown" : "off");
                 if (!on) return;
                 for (int i = 0; i < followers.Count; i++)
                 {

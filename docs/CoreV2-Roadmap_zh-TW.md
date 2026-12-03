@@ -1262,6 +1262,18 @@
 | 驗證 | 測試新增第 124 節（GateStart：轉角太小時照樣設 gate、先指向起點、到了才往前；已在線上／已在起點／沒有測試線時不設；WalkLine；CrouchFromIndex；CrouchLeadArc；縫上不蹲、接近才蹲；host、executor、agent 的接線；分析器；文件；不含地圖、物件或角色名稱）。RC169f 的 `exec.Begin` pin、RC212 的 START_HERE pin 與版本 pin 依規則遷移。 |
 | 下一步 | RC214：實機驗收 RC213（#800000010 每次 `startGate`、蹲下位置在縫之後、noProgress 傳送大幅減少）；若仍卡住，照「Walk-gap failures」的位置與 climbs 修。 |
 
+## RC214（2.0.0）：raid 跟著遊戲世界，不跟著玩家生死；leader 不在時隊友改當一般 Bot
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者要求：玩家死亡後 BT 要把隊友視為一般 Bot，讓他們繼續使用 Link。原本玩家死亡時 `BotTraversalPlugin.Update` 以 `MainPlayer.IsAlive` 為條件，直接結束 raid（`worldGone`）並重設全部狀態，所有 Bot 都失去 Link。這也是之後 Fika Headless（主機上沒有真正的玩家）的前提。 |
+| 修正 S1 | `LeaderPresencePolicy.WorldGone(world, mainPlayer)`：只有遊戲世界或本機玩家物件消失才結束 raid；hosts（一般 Bot、測試工具、adapters）在世界存在時都繼續跑。`LeaderPresence.Leader(main)`：玩家活著時是 leader，倒下時是 null，pass-through、`MovingLeaderFollow.TickLeader`、`LeaderCapture.Tick` 都拿它。 |
+| 修正 S2 | `PitFollowers.IsPit`：`LeaderPresencePolicy.Led(..., localAlive)`，玩家倒下時沒有任何 Bot 算被帶領 → `FindFollowers` 為空、`GeneralBots` 不再以 `pitFollower` 排除，照 07、07b–07d 收進一般 Bot。倒下當幀強制重掃（`nextScan = 0`）。 |
+| 修正 S3 | `TraversalAgent.LedAtStart`（建立時是否被帶領）；`AgentHost.TickAgents` 在角色檢查前：被帶領的 agent 發現 bot 已不被帶領 → `LeaderPresencePolicy.OnRoleChange`：拿著身體就 `BeginFinish("leaderDown")` 走完，否則 `Reset("leaderDown")`；之後由一般 Bot 的 agent 接手。`PitTrailDriver` 的 run 以 `leaderDown` 結束。`LeaderRecorder.LeaderDown` 丟掉還沒錄完的示範。 |
+| 診斷 | `v2.leader`（state、followers、generalScope）、`v2.leader.follower`（action finish／end、edge、state）；summary `rc214`（leaderUp、downs、followersAtDown、finished、ended、downFor）；分析器 `rc214_section`。 |
+| 驗證 | 測試新增第 125 節（WorldGone／Led／Transition／RoleChanged／OnRoleChange／Leads；plugin 的接線順序；IsPit 的條件；TickAgents 的角色檢查在 IsV2 之前；trail run 的 leaderDown；錄製丟棄與紀錄；分析器；文件；不含地圖、物件或角色名稱）。RC185 的 LeaderCapture pin、RC205 的 hosts 條件 pin、RC213 的 START_HERE pin 與版本 pin 依規則遷移。 |
+| 下一步 | RC215：Fika 多人學習（辨識 Headless、Host 依玩家分開錄、Client 只錄並送出、Fika 網路 DLL、Fika 下隊友對應自己的 leader）。RC214／RC213 的實機驗收可以一起做。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

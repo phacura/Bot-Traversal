@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.0.0 loaded: V2-RC213-SPT416");
+            Logger.LogInfo("Bot Traversal 2.0.0 loaded: V2-RC214-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -234,7 +234,9 @@ namespace BotTraversal
                 var world=Singleton<GameWorld>.Instance;
                 global::BotTraversal.CoreV2.TestTools.SpawnSuppression.Tick(world?.MainPlayer!=null);   // RC205: F12 01b, told to the server component
                 // RC167: F12 test tools run with or without followers (inert until "01 Enable" is on).
-                if(world?.MainPlayer?.HealthController?.IsAlive==true)
+                // RC214: and the hosts run for the whole game world, the player alive or down (LeaderPresence)
+                bool worldGone=global::BotTraversal.CoreV2.Host.LeaderPresencePolicy.WorldGone(world!=null,world?.MainPlayer!=null);
+                if(!worldGone)
                 using(PerfSampler.Measure(PerfSampler.Hosts)) // RC173x rule 3
                 {
                     long hostAt = System.Diagnostics.Stopwatch.GetTimestamp();   // RC174a: which host held the frame (raid 20261121-201741: 71.7 ms, unnamed)
@@ -254,7 +256,7 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Tick(world, ref hostAt);   // RC174b: its own parts
                     PerfSampler.HostPart("testTools", ref hostAt);
                 }
-                if(world?.MainPlayer?.HealthController?.IsAlive!=true)
+                if(worldGone)   // RC214: was "the player is not alive" - the raid now ends with the game world only
                 {
                     if(active) RaidLog.EndRaid("worldGone");   // RC191
                     active=false;map=null;followers.Clear();
@@ -275,8 +277,13 @@ namespace BotTraversal
                     ResetRc164RaidState();
                     // RC167: test bots belong to the raid, not to the follower session; only a gone world clears them.
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();
+                    global::BotTraversal.CoreV2.Host.LeaderPresence.ResetRaid();   // RC214
                     FollowerSnapshots.ResetRaid();return;   // RC191
                 }
+                // RC214: the player while alive, else none - a follower whose leader is down is a general bot, the recorder pauses
+                global::BotTraversal.CoreV2.Host.LeaderPresence.Tick(world.MainPlayer,followers,Time.time);
+                Player leader=global::BotTraversal.CoreV2.Host.LeaderPresence.Leader(world.MainPlayer);
+                if(leader==null&&followers.Count>0)nextScan=0f;   // RC214: the followers are re-read now (none is led while the leader is down)
                 if(Time.unscaledTime>=nextScan)
                 using(PerfSampler.Measure(PerfSampler.Scan)) // RC173x rule 3
                 {
@@ -284,7 +291,7 @@ namespace BotTraversal
                     LegacyPITCompatibility.EnforceCollisionSingleOwner();
                     LegacyPITF12English.Refresh();
                     followers=global::BotTraversal.CoreV2.Host.PitEnvironment.FindFollowers();
-                    collisions.SetParticipants(PassThroughEnabled.Value?world.MainPlayer:null,
+                    collisions.SetParticipants(PassThroughEnabled.Value?leader:null,
                         PassThroughEnabled.Value?followers:null);
                     DebugOverlay.SetFollowers(followers);
                 }
@@ -318,7 +325,7 @@ namespace BotTraversal
                     // RC191 (retirement plan section 4): the legacy runtime no longer runs. The raid log follows F12 "03" every
                     // frame and every PIT follower keeps its one-second black box snapshot (Core v2's own, as before for Core v2's).
                     RaidLog.Tick();
-                    global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.TickLeader(world.MainPlayer);
+                    global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.TickLeader(leader);   // RC214: none while the leader is down
                     foreach(BotOwner bot in followers)
                         if(global::BotTraversal.CoreV2.Host.PitFollowers.IsPit(bot))
                             FollowerSnapshots.Tick(bot);
@@ -336,7 +343,7 @@ namespace BotTraversal
                 using(PerfSampler.Measure(PerfSampler.CoreV2))
                 {
                     // RC185: Core v2's own recording of the player's footprint and demonstrations (before the trail and live links read it)
-                    if(active)global::BotTraversal.CoreV2.Follow.LeaderCapture.Tick(world.MainPlayer,Time.time);
+                    if(active)global::BotTraversal.CoreV2.Follow.LeaderCapture.Tick(leader,Time.time);   // RC214: paused while the leader is down
                     global::BotTraversal.CoreV2.Host.CoreV2Host.Tick(followers,world.MainPlayer);
                     // RC173h: a teleported follower keeps where it was put (BotMover re-anchored, pull-back undone, spot checked)
                     global::BotTraversal.CoreV2.Agent.TeleportGuard.Tick(followers,world.MainPlayer,Time.time);
