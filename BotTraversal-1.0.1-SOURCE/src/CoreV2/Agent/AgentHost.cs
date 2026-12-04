@@ -820,6 +820,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc213 = new { startGates = GapStartGates, crouchLate = GapCrouchLate, crouchFromLegs = global::BotTraversal.CoreV2.Host.CoreV2Host.CrouchFromLegs },   // RC213
                 rc214 = LeaderPresence.Summary(),   // RC214: the leader's state, followers handed to the general bots
                 rc215 = RemoteLearning.Summary(),   // RC215: Fika multiplayer learning
+                rc217 = HeldBodyGuard.Summary(),   // RC217: other mods' writes to a held body, ORBIT's support watch paused
                 rc204 = new { alternatesOffFloor = AlternatesOffFloor, fellOffLane = WalkFellOff, fellOffRoutedOn = FellOffRoutedOn, fellOffTeleported = FellOffTeleported,
                               stepBeforeOwed = global::BotTraversal.CoreV2.Follow.TrailHost.StepBeforeOwed },   // RC204
                 rc173o = new { grantsReturned = QueueGrantsReturned, admissionGrantsReturned = PortalAdmission.GrantsReturned, lineMoving = QueueLineMoving, dropAirborneExitSides = DropAirborneExitSides, dropTeleportsKeptBelow = DropTeleportsKeptBelow },   // RC173o

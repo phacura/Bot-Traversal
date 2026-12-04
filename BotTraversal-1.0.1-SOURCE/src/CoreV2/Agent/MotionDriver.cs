@@ -86,7 +86,7 @@ namespace BotTraversal.CoreV2.Agent
             if (player.Speed < minSpeed) player.ChangeSpeed(minSpeed - player.Speed);
             else if (!float.IsNaN(maxSpeed) && player.Speed > maxSpeed) player.ChangeSpeed(maxSpeed - player.Speed);
             player.CharacterController?.SetSteerDirection(dir);
-            player.Move(input);
+            using (HeldBodyGuard.Own()) player.Move(input);   // RC217: Bot Traversal's own write
             h.LastInput = input;
             h.LastSpeed = player.Speed;
             return true;
@@ -159,7 +159,7 @@ namespace BotTraversal.CoreV2.Agent
                 else if (!mc.CanJump) refused = "condition";
                 else if (!mc.IsGrounded) refused = "airborne";
                 if (refused != null) { JumpRefusals++; return false; }
-                mc.TryJump();
+                using (HeldBodyGuard.Own()) mc.TryJump();   // RC217
                 JumpCalls++;
                 return true;
             }
@@ -308,7 +308,7 @@ namespace BotTraversal.CoreV2.Agent
             }
             Player player = h.Bot?.GetPlayer;
             if (player == null) return false;
-            player.Move(Vector2.zero);
+            using (HeldBodyGuard.Own()) player.Move(Vector2.zero);   // RC217
             h.LastInput = Vector2.zero;
             return true;
         }
@@ -339,7 +339,7 @@ namespace BotTraversal.CoreV2.Agent
                 if (player?.MovementContext == null || c.Bot.IsDead || now > c.Until || Leases.ContainsKey(kv.Key)) { Ended.Add(kv.Key); continue; }
                 if (c.Bot.Mover != null && c.Bot.Mover.IsMoving) { CarriesEndedByMover++; Ended.Add(kv.Key); continue; }
                 if (!player.MovementContext.IsGrounded) { Ended.Add(kv.Key); continue; }
-                player.Move(c.Input);
+                using (HeldBodyGuard.Own()) player.Move(c.Input);   // RC217: Bot Traversal's own write (the hand-back carry)
                 c.Frames++;
                 CarryFrames++;
             }

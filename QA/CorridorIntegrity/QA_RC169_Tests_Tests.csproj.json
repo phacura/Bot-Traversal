@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 2352,
+  "checks": 2365,
   "ladderSequences": 258048,
   "ladderWorstSeconds": 8,
   "ladderWorstPath": "Attempted/EntrySide: RetryTransient\u003EAlternateTemplate\u003EReturnAndRouteAround\u003EReleaseUnreachable",
@@ -337,6 +337,7 @@
     "agents stop a body only at a wait spot or a door (DropRunInPolicy.cs)",
     "agents stop a body only at a wait spot or a door (FacingPolicy.cs)",
     "agents stop a body only at a wait spot or a door (HandoffGaitPolicy.cs)",
+    "agents stop a body only at a wait spot or a door (HeldBodyGuard.cs)",
     "agents stop a body only at a wait spot or a door (JumpExecutor.cs)",
     "agents stop a body only at a wait spot or a door (JumpForwardPolicy.cs)",
     "agents stop a body only at a wait spot or a door (JumpPolicy.cs)",
@@ -407,8 +408,7 @@
     "RC169b: a crossing holder that went silent frees the link at the drop; the handoff is measured (False Granted 0.49999976)",
     "RC169b: a new route without the link ends the wait (raid: a re-targeted bot still crossed #41)",
     "RC169b: a changed path wins over an admission",
-    "RC169b: an admitted approach ends on a new route (before Execute)",
-    "RC169b: without a path change the approach still executes"
+    "RC169b: an admitted approach ends on a new route (before Execute)"
   ],
   "physicsSimulated": false,
   "vaultEntrySimulations": 48,

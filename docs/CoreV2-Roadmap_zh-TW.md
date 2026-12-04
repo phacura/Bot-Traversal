@@ -1297,6 +1297,15 @@
 | 驗證 | 測試新增第 127 節（所有版本位置都是 2.0.1、README 內容、文件）。RC209 的 2.0.0 檢查、RC215 的 FikaSync 版本與 START_HERE pin、版本 pin 依規則遷移。 |
 | 下一步 | RC217：實機驗收（單人帶隊友死亡、PIT r9.6 一起看）；Fika／Headless 等使用者回報記錄。 |
 
+## RC217（2.0.1）：跨越中擋下其他 mod 對 Bot 身體的寫入
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | ORBIT 3.5.0 新增的身體支撐檢查（離地太久就傳送回原處）和隊伍讓位（直接 `Player.Move`）跑在 BT 暫停的 `UpdateMovement` 之外；COMET 的戰鬥戰術直接 `Player.Move(zero)`，跳躍經 SAIN 直接呼叫 `MovementContext.TryJump`。都會打斷一般 Bot 的跨越，失敗記在 link 上。 |
+| 內容 | `HeldBodyPolicy`／`HeldBodyGuard`：BT 握住身體時，呼叫者是其他 mod（看 assembly，不寫名稱或版本）的 `Player.Move`、`Player.Teleport`、`MovementContext.TryJump` 被擋下；BT 自己的寫入在 `Own()` 範圍內，遊戲自己的寫入照常；玩家帶的隊友被傳送照舊放行（RC173h）。`MoverAdapterPolicy.HookKind.OrbitSupport`：ORBIT 的 Observe…Recovery 在握住身體時暫停（不是一般 Bot 的必要掛勾）。summary `rc217`、事件 `v2.heldBody.refused`、分析器 RC217。 |
+| 驗證 | 測試第 128 節（寫入者判斷、擋下規則、60 fps 模擬跨越、ORBIT 形狀比對、沒有 mod 名稱和版本、BT 每個 Move／TryJump 都在自己的範圍內、安裝與文件）。版本 pin 依規則遷移。 |
+| 下一步 | RC218：實機驗收（ORBIT 3.5.0 一般 Bot 走高 DropDown、COMET 戰鬥中走 link、單人帶隊友死亡、PIT r9.6）。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

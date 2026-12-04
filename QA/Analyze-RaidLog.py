@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc217_section(events, w, out)  # RC217: other mods' writes to a held body refused, ORBIT's support watch paused
     rc215_section(events, w, out)  # RC215: Fika multiplayer learning - the role, demonstrations sent, received, read and refused, by source; the players' followers
     rc214_section(events, w, out)  # RC214: the leader down - followers handed to the general bots, their crossings after it
     rc213_section(events, w, out)  # RC213: gap walks from the tested line's start, crouched only near where a standing body hits
@@ -3022,6 +3023,38 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc217_section(events, w, out):
+    """RC217. While Bot Traversal holds a bot's body for a crossing it is the only one that moves it. Up to RC216 only the
+    writers it knew were paused; another mod could still write the body through the game (a combat stop, a jump, a squad
+    spacing step, a fall-recovery teleport) and break the crossing. Now such a write to a held body is refused when the code
+    that wrote it is another mod's (told apart by assembly), and ORBIT's per-bot body-support watch is paused like its
+    movement update. Lists the guard's hooks, the refused writes by kind and writer, and ORBIT's support hooks."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc217') if summaries else None) or {}
+    refused = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.heldBody.refused']
+    hooks = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.adapter.hooks']
+    orbit = ((hooks[-1].get('orbit') if hooks else None) or {})
+    if rc < 217 and not s and not refused:
+        return
+    w('')
+    w('## RC217 Held body: other mods\' writes refused')
+    w('- Guard: installed %s, hooks move %s / teleport %s / jump %s' % (s.get('installed', '-'), s.get('moveHooks', '-'), s.get('teleportHooks', '-'), s.get('jumpHooks', '-')))
+    w('- Refused: moves %s, teleports %s, jumps %s; teleports of a led follower let through %s' % (
+        s.get('movesRefused', '-'), s.get('teleportsRefused', '-'), s.get('jumpsRefused', '-'), s.get('ledTeleportsLet', '-')))
+    by = s.get('refusedBy') or {}
+    for k, n in sorted(by.items(), key=lambda kv: -kv[1])[:12]:
+        w('  - %s x%s' % (k, n))
+    w('- ORBIT body-support watch: hooks %s, paused %s (ORBIT installed %s, support hooks at start %s)' % (
+        s.get('orbitSupportHooks', '-'), s.get('orbitSupportSkips', '-'), orbit.get('installed', '-'), orbit.get('support', '-')))
+    for t, b, d in refused[:20]:
+        w('  - %s at %s: %s by %s (#%s)' % (b.get('nickname') or b.get('profileId'), t, d.get('kind'), d.get('writer'), d.get('count')))
+    out['rc217'] = {'summary': s, 'refusedEvents': len(refused), 'orbitSupport': orbit.get('support')}
+    w('')
 
 
 def rc215_section(events, w, out):

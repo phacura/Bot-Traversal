@@ -96,6 +96,7 @@ namespace BotTraversal.CoreV2.Agent
         private static void TeleportPostfix(Player __instance, KeyValuePair<Vector3, Vector3> __state)
         {
             if (acting) return;   // the guard's own restore / respot
+            if (HeldBodyGuard.TeleportRefused(__instance)) return;   // RC217: refused for a held body - nothing moved
             try
             {
                 if (__instance == null || !__instance.IsAI) return;

@@ -75,7 +75,7 @@ namespace BotTraversal.CoreV2.Host
         {
             if (player == null) return false;
             if (source != null) return source.TryCommitMove(bot, player, input);
-            player.Move(input);
+            using (global::BotTraversal.CoreV2.Agent.HeldBodyGuard.Own()) player.Move(input);   // RC217: Bot Traversal's own write
             return true;
         }
 

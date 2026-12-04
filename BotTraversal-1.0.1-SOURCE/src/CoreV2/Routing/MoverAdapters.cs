@@ -21,11 +21,17 @@ namespace BotTraversal.CoreV2.Routing
     /// </summary>
     internal static class MoverAdapterPolicy
     {
-        internal enum HookKind { SainMove, SainLook, OrbitMove }
+        internal enum HookKind { SainMove, SainLook, OrbitMove, OrbitSupport }
 
         internal static readonly string[] SainMoveNames = { "SetTargetMoveDirection" };
         internal static readonly string[] SainLookNames = { "SetTargetLookDirection" };
         internal static readonly string[] OrbitMoveNames = { "UpdateMovement" };
+        /// <summary>
+        /// RC217: ORBIT's per-bot body-support watch (ORBIT 3.5.0 MovementSystem.ObserveAwakeRecovery). It runs in ORBIT's
+        /// per-bot loop before the movement update, so pausing that update did not pause it: a bot in the air longer than
+        /// its limit (a drop of a link) was put back where it stood. Found by the words Observe ... Recovery, no version.
+        /// </summary>
+        internal static readonly string[] OrbitSupportNames = { "ObserveAwakeRecovery" };
 
         /// <summary>The declaring type is a movement type (SAIN PlayerMovementController, ORBIT MovementSystem, a renamed one).</summary>
         internal static bool MovementType(string typeName)
@@ -41,6 +47,8 @@ namespace BotTraversal.CoreV2.Routing
                     return Array.IndexOf(SainMoveNames, method) >= 0 || (method.StartsWith("Set", StringComparison.Ordinal) && Has(method, "Move") && Has(method, "Direction"));
                 case HookKind.SainLook:
                     return Array.IndexOf(SainLookNames, method) >= 0 || (method.StartsWith("Set", StringComparison.Ordinal) && Has(method, "Look") && Has(method, "Direction"));
+                case HookKind.OrbitSupport:
+                    return Array.IndexOf(OrbitSupportNames, method) >= 0 || (method.StartsWith("Observe", StringComparison.Ordinal) && Has(method, "Recovery"));
                 default:
                     return Array.IndexOf(OrbitMoveNames, method) >= 0 || (method.StartsWith("Update", StringComparison.Ordinal) && Has(method, "Movement"));
             }
@@ -48,7 +56,7 @@ namespace BotTraversal.CoreV2.Routing
 
         /// <summary>The whole shape: movement type, name, a Vector3 for SAIN's direction, a parameter that leads to the bot.</summary>
         internal static bool Matches(HookKind kind, string typeName, string method, bool isStatic, bool hasVector3, bool botResolvable)
-            => !isStatic && botResolvable && MovementType(typeName) && NameMatches(kind, method) && (kind == HookKind.OrbitMove || hasVector3);
+            => !isStatic && botResolvable && MovementType(typeName) && NameMatches(kind, method) && (kind == HookKind.OrbitMove || kind == HookKind.OrbitSupport || hasVector3);
 
         /// <summary>adapter.status: notInstalled / active / hookNotFound (the mod is there, no hook of that shape: general bots off).</summary>
         internal static string Status(bool installed, int hooks) => !installed ? "notInstalled" : hooks > 0 ? "active" : "hookNotFound";
@@ -82,10 +90,10 @@ namespace BotTraversal.CoreV2.Routing
         private static bool done;
 
         internal static bool SainInstalled, OrbitInstalled;
-        internal static int SainMoveHooks, SainLookHooks, OrbitMoveHooks;
+        internal static int SainMoveHooks, SainLookHooks, OrbitMoveHooks, OrbitSupportHooks;   // RC217: OrbitSupportHooks
         internal static string SainVersion, OrbitVersion, SainError, OrbitError;
         internal static readonly List<string> HookNames = new List<string>();
-        internal static long SainMoveSkips, SainLookSkips, OrbitMoveSkips, ResolveFailures;
+        internal static long SainMoveSkips, SainLookSkips, OrbitMoveSkips, OrbitSupportSkips, ResolveFailures;
 
         internal static bool DriversReady =>
             done && GeneralBotPolicy.DriversReady(SainInstalled, SainMoveHooks > 0, OrbitInstalled, OrbitMoveHooks > 0);
@@ -116,11 +124,14 @@ namespace BotTraversal.CoreV2.Routing
             {
                 try { OrbitMoveHooks = PatchAll(harmony, orbit, MoverAdapterPolicy.HookKind.OrbitMove); }
                 catch (Exception ex) { OrbitError = ex.GetType().Name + ": " + ex.Message; }
+                // RC217: ORBIT's body-support watch, when this ORBIT has one (none before 3.5.0: nothing to pause, not an error)
+                try { OrbitSupportHooks = PatchAll(harmony, orbit, MoverAdapterPolicy.HookKind.OrbitSupport); }
+                catch (Exception ex) { OrbitError = OrbitError ?? ex.GetType().Name + ": " + ex.Message; }
                 OrbitRoutes.Install(harmony, orbit);   // RC173b: ORBIT's own path jobs (found by shape too)
             }
             V2Log.Info("[BT][CoreV2] mover adapters: SAIN " + MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks) +
                 " (move " + SainMoveHooks + ", look " + SainLookHooks + ")" + ", ORBIT " + MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks) +
-                " (move " + OrbitMoveHooks + ", route " + OrbitRoutes.ScheduleHooks + "), general bots " + (DriversReady ? "ready" : "off (a pause hook is missing)"));
+                " (move " + OrbitMoveHooks + ", route " + OrbitRoutes.ScheduleHooks + ", support " + OrbitSupportHooks + "), general bots " + (DriversReady ? "ready" : "off (a pause hook is missing)"));
             WriteHooksEvent("installed");
         }
 
@@ -135,7 +146,7 @@ namespace BotTraversal.CoreV2.Routing
             {
                 when,
                 sain = new { installed = SainInstalled, version = SainVersion, status = MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks), move = SainMoveHooks, look = SainLookHooks, error = SainError },
-                orbit = new { installed = OrbitInstalled, version = OrbitVersion, status = MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks), move = OrbitMoveHooks, route = OrbitRoutes.ScheduleHooks, error = OrbitError ?? OrbitRoutes.Error },
+                orbit = new { installed = OrbitInstalled, version = OrbitVersion, status = MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks), move = OrbitMoveHooks, route = OrbitRoutes.ScheduleHooks, support = OrbitSupportHooks, error = OrbitError ?? OrbitRoutes.Error },
                 hooks = HookNames, driversReady = DriversReady
             });
             try { global::BotTraversal.CoreV2.Diagnostics.DiagnosticsSession.WriteAdapterStatus(); } catch { }
@@ -257,6 +268,7 @@ namespace BotTraversal.CoreV2.Routing
                 {
                     case MoverAdapterPolicy.HookKind.SainMove: SainMoveSkips++; break;
                     case MoverAdapterPolicy.HookKind.SainLook: SainLookSkips++; break;
+                    case MoverAdapterPolicy.HookKind.OrbitSupport: OrbitSupportSkips++; break;   // RC217
                     default: OrbitMoveSkips++; break;
                 }
                 return false;
@@ -271,7 +283,7 @@ namespace BotTraversal.CoreV2.Routing
         internal static void ResetRaid()
         {
             DormantById.Clear();
-            SainMoveSkips = SainLookSkips = OrbitMoveSkips = ResolveFailures = 0;
+            SainMoveSkips = SainLookSkips = OrbitMoveSkips = OrbitSupportSkips = ResolveFailures = 0;
             OrbitRoutes.ResetRaid();
         }
 
@@ -286,8 +298,8 @@ namespace BotTraversal.CoreV2.Routing
                 installed,
                 version = sain ? SainVersion : OrbitVersion,
                 status = !done ? "notYetChecked (first raid frame)" : MoverAdapterPolicy.Status(installed, move),
-                pauseHooks = sain ? new { move = SainMoveHooks, look = SainLookHooks } : (object)new { move = OrbitMoveHooks, route = OrbitRoutes.ScheduleHooks },
-                skips = sain ? new { move = SainMoveSkips, look = SainLookSkips } : (object)new { move = OrbitMoveSkips },
+                pauseHooks = sain ? new { move = SainMoveHooks, look = SainLookHooks } : (object)new { move = OrbitMoveHooks, route = OrbitRoutes.ScheduleHooks, support = OrbitSupportHooks },
+                skips = sain ? new { move = SainMoveSkips, look = SainLookSkips } : (object)new { move = OrbitMoveSkips, support = OrbitSupportSkips },
                 error = sain ? SainError : OrbitError,
                 versionPinned = false,
                 // RC173b: crouch links for general bots - the pose guard refuses BotOwner / BotMover pose writes while BT holds a
@@ -301,7 +313,7 @@ namespace BotTraversal.CoreV2.Routing
         {
             checkedHooks = done, driversReady = DriversReady, sain = MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks),
             orbit = MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks), sainMoveSkips = SainMoveSkips, sainLookSkips = SainLookSkips,
-            orbitMoveSkips = OrbitMoveSkips, resolveFailures = ResolveFailures,
+            orbitMoveSkips = OrbitMoveSkips, orbitSupportSkips = OrbitSupportSkips, resolveFailures = ResolveFailures,
             orbitRoutes = OrbitRoutes.Summary(),   // RC173b
             external = global::BotTraversal.Api.ExternalMovers.Summary()   // RC173l: movers registered through TraversalApi
         };
