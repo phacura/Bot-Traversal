@@ -94,6 +94,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
         internal static int VaultsCrossed, ClimbsCrossed, VaultNoState, VaultEntryFailures, WalkPrecisionReleases;   // RC170
         internal static int QueuePathChanged;   // RC169b
+        internal static int AsleepSuspends;   // RC219: times an agent found its body asleep (put to sleep by another mod)
         internal static int OwnAiReleases;   // RC173w rule 2: trail steps given back while the follower's own AI drove the body
         internal static int OwnAiAssignRefused;   // RC173w rule 2: trail steps not handed while it did
         internal static int OwnAiRunDriven;       // RC175b: trail steps handed to a test bot a BT run drives while its own AI ran
@@ -664,6 +665,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentScheduler.ResetRaid();   // RC173u
             OwnLogic.ResetRaid();   // RC173v
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
+            AsleepSuspends = 0;   // RC219
             OwnAiRunDriven = 0;   // RC175b
             ApproachStraightProgress = 0;   // RC173x
             WaitsBehindHolder = 0;   // RC173y
@@ -820,6 +822,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc213 = new { startGates = GapStartGates, crouchLate = GapCrouchLate, crouchFromLegs = global::BotTraversal.CoreV2.Host.CoreV2Host.CrouchFromLegs },   // RC213
                 rc214 = LeaderPresence.Summary(),   // RC214: the leader's state, followers handed to the general bots
                 rc215 = RemoteLearning.Summary(),   // RC215: Fika multiplayer learning
+                rc219 = new { outOfMap = global::BotTraversal.CoreV2.Host.OutOfMapRescue.Summary(), asleepSuspends = AsleepSuspends },   // RC219: bodies back from outside the map, sleeping bodies left alone
                 rc217 = HeldBodyGuard.Summary(),   // RC217: other mods' writes to a held body, ORBIT's support watch paused
                 rc204 = new { alternatesOffFloor = AlternatesOffFloor, fellOffLane = WalkFellOff, fellOffRoutedOn = FellOffRoutedOn, fellOffTeleported = FellOffTeleported,
                               stepBeforeOwed = global::BotTraversal.CoreV2.Follow.TrailHost.StepBeforeOwed },   // RC204
@@ -1412,9 +1415,22 @@ namespace BotTraversal.CoreV2.Agent
             try
             {
                 if (Bot.IsDead) return SuspendReason.Dead;
+                // RC219: a body put to sleep by another mod (its game object switched off) starts no crossing
+                SuspendReason why = AgentStateMachine.SuspendFor(false, BodyAwake());
+                if (why == SuspendReason.Asleep && !asleepSeen) { asleepSeen = true; AgentHost.AsleepSuspends++; }
+                else if (why != SuspendReason.Asleep) asleepSeen = false;
+                return why;
             }
             catch { }
             return SuspendReason.None;
+        }
+
+        private bool asleepSeen;
+
+        private bool BodyAwake()
+        {
+            Player p = Bot.GetPlayer;
+            return p == null || p.gameObject == null || p.gameObject.activeInHierarchy;
         }
 
         // ---------------- path ----------------

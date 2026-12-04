@@ -2,7 +2,7 @@
 
 讓 Bot 會翻越、攀爬、跳躍、跳下、鑽過窄處，跟你走同一條路。Bot Traversal 從你自己的移動學會地圖上的這些地方，把它們變成只有 Bot Traversal 看得到的導航連結（link），讓你的 PIT 隊友和其他 Bot 使用。
 
-適用 SPT 4.1.6。版本標記 `2.0.1+RC217.SPT416`（`V2-RC217-SPT416`）。
+適用 SPT 4.1.6。版本標記 `2.0.1+RC219.SPT416`（`V2-RC219-SPT416`）。
 
 ## 它會做什麼
 
@@ -21,7 +21,7 @@
 |---|---|
 | SPT | 4.1.6（必要） |
 | PIT Fireteam | 選用。用 1.1.2 到 1.1.4 測試過。Bot Traversal 用 plugin id 與成員名稱找 PIT，不看版本號 |
-| SAIN、ORBIT | 選用。偵測到時，一般 Bot 的移動會透過它們自己的路線使用學到的地方。ORBIT 用 3.4.0 實測過；3.5.0 的掛勾已確認，還沒實機測試 |
+| SAIN、ORBIT | 選用。偵測到時，一般 Bot 的移動會透過它們自己的路線使用學到的地方。ORBIT 3.4.0、3.5.0 都實測過 |
 | Fika | 支援，有沒有 Headless 都可以。見下方「Fika 多人」 |
 | Adaptive Bot Culling | 相容。你的隊友、測試 Bot、正在跨越的 Bot 不會被它停掉 AI 或動畫 |
 | Smoothie | **已知問題**，見下方 |
@@ -31,7 +31,7 @@
 1. **客戶端（必要）：** 把 `BotTraversal.dll` 放到 `BepInEx/plugins/BotTraversal/`。第一次啟動時會在同一個資料夾建立 `Data/`。
 2. **Fika 附加元件（只有用 Fika 時）：** 把 `BotTraversal.FikaSync.dll` 放在 `BotTraversal.dll` 旁邊。host、每個 client、Headless 都要放。單機遊玩不用放；放了也只會因為沒有 Fika 而不載入。
 3. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的「01b Suppress All Bot Spawns」或測試 Bot 時才需要。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.0.1 一起用。
-4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.1 loaded: V2-RC217-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.1 loaded`。
+4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.1 loaded: V2-RC219-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.1 loaded`。
 
 從舊版升級：直接覆蓋 DLL。學到的資料會保留並沿用。
 
@@ -94,6 +94,7 @@
 - **你倒下後 raid 繼續：** 隊友改當一般 Bot，正在跨越的那一步先走完；離開 raid 時才結束。
 - **Fika 多人學習：** client 的示範送到 host 驗證、發佈；支援 Headless。新增 `BotTraversal.FikaSync.dll`。
 - **跨越中不被其他 mod 打斷：** Bot 走 link 的期間，其他 mod 直接讓它移動、停下、跳躍或傳送的指令會被擋下，例如戰鬥 mod 的原地停下，以及 ORBIT 3.5.0 的隊伍讓位和「失去支撐就拉回」。你帶的隊友被你的指令傳送（例如集合）時照舊有效。
+- **掉出地圖的 Bot 拉回來：** Bot 走到地圖沒有地板的地方往下掉（在空中 1.5 秒、腳下 100 m 內都沒有地面），或掉到比最後站過的 NavMesh 低 10 m 以上、附近又沒有 NavMesh 時，BT 會把它傳送回最後站過的位置或最近的 NavMesh。其他 mod 的救援會先處理，BT 是最後一道；同一個 Bot 60 秒內最多救 3 次。被其他 mod 休眠的 Bot（例如 ORBIT 的 Ghost 模式）BT 不會接手跨越。
 - **記錄更完整：** 每次中間路段的測試結果、隊友交接與多人學習都會寫進記錄，方便回報問題。
 
 ## 2.0.0 的主要改變

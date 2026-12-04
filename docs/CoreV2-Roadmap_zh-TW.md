@@ -1306,6 +1306,22 @@
 | 驗證 | 測試第 128 節（寫入者判斷、擋下規則、60 fps 模擬跨越、ORBIT 形狀比對、沒有 mod 名稱和版本、BT 每個 Move／TryJump 都在自己的範圍內、安裝與文件）。版本 pin 依規則遷移。 |
 | 下一步 | RC218：實機驗收（ORBIT 3.5.0 一般 Bot 走高 DropDown、COMET 戰鬥中走 link、單人帶隊友死亡、PIT r9.6）。 |
 
+## RC218：實機驗收（第 1 場）
+
+| 項目 | 內容 |
+|---|---|
+| 結果 | bigmap，Fika 主機，ORBIT 3.5.0、SAIN 4.5.1、COMET 1.3.0。RC217 擋下 322 次 ORBIT 讓位移動（一次開門跨越中），ORBIT 支撐檢查暫停 2103 次；跨越全部成功（Drop 9、Vault 6、Walk 5、Jump 1）；玩家死亡後隊友交給一般 Bot 照常跨越；沒有 BT 錯誤。沒有程式變更。 |
+| 還沒看到 | COMET 的寫入被擋、被擋的傳送、ORBIT 下 2 m 以上的 DropDown。 |
+
+## RC219（2.0.1）：掉出地圖的 Bot 拉回 NavMesh、不接手休眠中的 Bot
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC218 那場一個一般 Bot 在同一個地下位置 4 次走出 NavMesh、腳下沒有地面，移動 mod 拉回 3 次後停止救援。ORBIT 的 Ghost 模式會關掉遠處 Bot 的 GameObject、直接改座標，BT 開始接手前沒檢查。 |
+| 內容 | `OutOfMapPolicy`／`OutOfMapRescue`：醒著、沒被握住的 AI Bot，在空中 1.5 秒且下方 100 m 沒有地面圖層，或低於最後好位置 10 m 達 2 秒且 3 m 內沒有 NavMesh，就傳送回最後好位置（120 秒內）或最近 NavMesh；60 秒內最多 3 次。`SuspendReason.Asleep`／`AgentStateMachine.SuspendFor`：GameObject 關掉的身體不開始跨越。summary `rc219`、事件 `v2.outOfMap.*`、分析器 RC219。 |
+| 驗證 | 測試第 129 節（監看條件、兩種判斷、次數上限、目標選擇、10 Hz 模擬下墜、睡著的暫停、沒有 mod／版本／地圖名稱、接線、文件）。版本 pin 依規則遷移。 |
+| 下一步 | RC220：實機驗收（掉出地圖的 Bot 被拉回、落地有沒有摔傷、沒有誤救；RC218 還沒看到的項目）。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

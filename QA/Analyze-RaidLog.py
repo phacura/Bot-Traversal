@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc219_section(events, w, out)  # RC219: bodies back from outside the map, sleeping bodies left alone
     rc217_section(events, w, out)  # RC217: other mods' writes to a held body refused, ORBIT's support watch paused
     rc215_section(events, w, out)  # RC215: Fika multiplayer learning - the role, demonstrations sent, received, read and refused, by source; the players' followers
     rc214_section(events, w, out)  # RC214: the leader down - followers handed to the general bots, their crossings after it
@@ -3023,6 +3024,42 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc219_section(events, w, out):
+    """RC219. A bot body that fell out of the map (in the air with no floor below, or far under the last place it stood on the
+    NavMesh with no NavMesh near) is teleported back to that place, or to the nearest NavMesh, after other mods' faster fall
+    rescues had their turn; at most 3 times in 60 s per bot. No crossing starts on a body another mod put to sleep (its game
+    object switched off). Lists the rescues, misses, give-ups and the sleeping-body suspensions."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc219') if summaries else None) or {}
+    o = s.get('outOfMap') or {}
+    rescues = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.outOfMap.rescue']
+    gave = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.outOfMap.gaveUp']
+    misses = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.outOfMap.miss']
+    if rc < 219 and not s and not rescues:
+        return
+    w('')
+    w('## RC219 Bodies back from outside the map, sleeping bodies left alone')
+    w('- Out-of-map watch: bodies watched %s, candidates %s, rescues %s (from the last good place %s, nearest NavMesh %s), misses %s, gave up %s, errors %s' % (
+        o.get('watched', '-'), o.get('candidates', '-'), o.get('rescues', '-'), o.get('fromGood', '-'), o.get('fromNear', '-'),
+        o.get('misses', '-'), o.get('gaveUps', '-'), o.get('errors', '-')))
+    w('- By cause: %s' % (o.get('byWhy') or {}))
+    w('- Crossings held off a sleeping body (target: every one, no takeover of a body asleep): %s' % s.get('asleepSuspends', '-'))
+    for t, b, d in rescues[:30]:
+        f, to = d.get('from') or {}, d.get('to') or {}
+        w('  - %s at %s: %s, %s (%.1f, %.1f, %.1f) -> (%.1f, %.1f, %.1f), airborne %s s, under the last good place %s m, #%s' % (
+            b.get('nickname') or b.get('profileId'), t, d.get('why'), d.get('source'), f.get('x', 0), f.get('y', 0), f.get('z', 0),
+            to.get('x', 0), to.get('y', 0), to.get('z', 0), d.get('airborne'), d.get('belowGood'), d.get('count')))
+    for t, b, d in gave[:10]:
+        w('  - gave up: %s at %s (%s, %s rescues)' % (b.get('nickname') or b.get('profileId'), t, d.get('why'), d.get('rescues')))
+    for t, b, d in misses[:10]:
+        w('  - no NavMesh in reach: %s at %s (%s)' % (b.get('nickname') or b.get('profileId'), t, d.get('why')))
+    out['rc219'] = {'summary': s, 'rescueEvents': len(rescues), 'gaveUpEvents': len(gave), 'missEvents': len(misses)}
+    w('')
 
 
 def rc217_section(events, w, out):

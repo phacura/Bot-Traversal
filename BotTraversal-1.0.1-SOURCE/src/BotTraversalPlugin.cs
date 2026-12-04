@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.0.1 loaded: V2-RC217-SPT416");
+            Logger.LogInfo("Bot Traversal 2.0.1 loaded: V2-RC219-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -254,6 +254,8 @@ namespace BotTraversal
                     PerfSampler.HostPart("moverAdapters", ref hostAt);
                     global::BotTraversal.CoreV2.Host.GeneralBots.Tick(world);             // RC173: the general bots (07 = AllNonPit)
                     PerfSampler.HostPart("generalBots", ref hostAt);
+                    global::BotTraversal.CoreV2.Host.OutOfMapRescue.Tick(world);          // RC219: bot bodies that fell out of the map
+                    PerfSampler.HostPart("outOfMap", ref hostAt);
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Tick(world, ref hostAt);   // RC174b: its own parts
                     PerfSampler.HostPart("testTools", ref hostAt);
                 }
@@ -384,6 +386,7 @@ namespace BotTraversal
             global::BotTraversal.CoreV2.Host.GeneralBots.ResetRaid();      // RC173
             global::BotTraversal.CoreV2.Routing.MoverAdapters.ResetRaid();  // RC173
             global::BotTraversal.CoreV2.Agent.HeldBodyGuard.ResetRaid();  // RC217
+            global::BotTraversal.CoreV2.Host.OutOfMapRescue.ResetRaid();  // RC219
             PerfSampler.ResetRaid();
         }
         // PIT's own Update has already had a chance to process this frame's

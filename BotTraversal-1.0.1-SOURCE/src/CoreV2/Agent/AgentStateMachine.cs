@@ -6,7 +6,7 @@ namespace BotTraversal.CoreV2.Agent
 {
     internal enum AgentState { Idle, Tracking, Queue, Approach, Align, Execute, Exit, Rejoin, Recover, Suspended }
 
-    internal enum SuspendReason { None, Combat, Medical, PlayerCommand, Hold, Dead, CoreDisabled }
+    internal enum SuspendReason { None, Combat, Medical, PlayerCommand, Hold, Dead, CoreDisabled, Asleep }   // RC219: Asleep (the body was put to sleep by another mod)
 
     internal enum ExecutorStatus { NotStarted, Running, Completed, Failed }
 
@@ -204,6 +204,14 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC168b: a suspension gives the bot back at once, unless that would leave it in the corridor.</summary>
         internal static bool SuspendReleasesNow(AgentState s, SuspendReason why)
             => why != SuspendReason.None && (why == SuspendReason.Dead || !HoldsBody(s));
+
+        /// <summary>
+        /// RC219: the suspension of a living bot. A body whose game object is switched off was put to sleep by another mod (an AI
+        /// limiter moves it by its position while asleep): no crossing starts on it and one not yet holding it is given back;
+        /// one holding it waits out its budget like any other suspension (the sleep guard wakes such a body).
+        /// </summary>
+        internal static SuspendReason SuspendFor(bool dead, bool bodyActive)
+            => dead ? SuspendReason.Dead : !bodyActive ? SuspendReason.Asleep : SuspendReason.None;
 
         /// <summary>Time limit of each state in seconds (offline-tested table).</summary>
         internal static float Budget(AgentState state, EdgeClass edgeClass, float learnedDuration, float corridorLength, float distance)
