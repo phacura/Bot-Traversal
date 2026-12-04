@@ -99,6 +99,7 @@ namespace BotTraversal.CoreV2.Host
         {
             if (world == null) return;
             float now = Time.time;
+            FallSpots.Tick(now);   // RC220: the start cuts and the checks after each cut
             if (now < nextTick) return;
             nextTick = now + OutOfMapPolicy.TickSeconds;
             var players = world.AllAlivePlayersList;
@@ -151,6 +152,18 @@ namespace BotTraversal.CoreV2.Host
             Rescue(bot, b, pos, why, airborne, belowGood, now);
         }
 
+        /// <summary>
+        /// RC220: the NavMesh point where the body left it: the edge met going from its last good place toward the point above
+        /// where it is now; with no edge in between (the NavMesh goes on over the hole) that point itself on the NavMesh.
+        /// </summary>
+        private static Vector3 ExitPoint(Vector3 good, Vector3 pos)
+        {
+            Vector3 target = new Vector3(pos.x, good.y, pos.z);
+            if (NavMesh.Raycast(good, target, out NavMeshHit hit, NavMesh.AllAreas)) return hit.position;
+            if (NavMesh.SamplePosition(target, out hit, 1f, NavMesh.AllAreas)) return hit.position;
+            return good;
+        }
+
         private static bool FloorBelow(MovementContext mc, Vector3 pos)
         {
             int mask = mc.GroundMask;
@@ -170,6 +183,9 @@ namespace BotTraversal.CoreV2.Host
                 }
                 return;
             }
+            // RC220: where the body left the NavMesh (from its last good place toward where it is now), before it is moved
+            bool exitKnown = OutOfMapPolicy.UseGood(b.HasGood, now - b.GoodAt);
+            Vector3 exit = exitKnown ? ExitPoint(b.Good, pos) : default;
             Vector3 to; string source;
             if (OutOfMapPolicy.UseGood(b.HasGood, now - b.GoodAt) && NavMesh.SamplePosition(b.Good, out NavMeshHit g, OutOfMapPolicy.GoodSnapMetres, PlainAreas)) { to = g.position; source = OutOfMapPolicy.FromGood; }
             else if (NavMesh.SamplePosition(pos, out NavMeshHit n, OutOfMapPolicy.NearSnapMetres, PlainAreas)) { to = n.position; source = OutOfMapPolicy.FromNear; }
@@ -186,6 +202,7 @@ namespace BotTraversal.CoreV2.Host
                 bot.Mover.Teleport(to);
             }
             BotMoverAdapter.Relink(bot, out _);
+            if (exitKnown) FallSpots.NoteExit(bot, exit, why);   // RC220: the hole is cut out of the NavMesh, so no route leads there again
             b.Rescues.Add(now); b.LastGrounded = now; b.BelowSince = float.NaN; b.GaveUpLogged = false;
             Rescues++;
             if (source == OutOfMapPolicy.FromGood) FromGood++; else FromNear++;

@@ -34,6 +34,8 @@ namespace BotTraversal.CoreV2.Host
 
         private static Phase phase = Phase.Idle;
         private static string map;
+        /// <summary>RC220: this raid's NavMesh was read, the links validated and published (fall spots are cut after it).</summary>
+        internal static bool NavMeshValidated { get; private set; }
         private static List<TraversalEdge> edges = new List<TraversalEdge>();
         private static int cursor;
         private static float nextAgentScanAt, nextShadowAt, nextShadowSummaryAt, nextPhysicalAt;
@@ -74,6 +76,8 @@ namespace BotTraversal.CoreV2.Host
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.agents");
             global::BotTraversal.CoreV2.Routing.MoverAdapters.WriteHooksEvent("raidStart");   // RC173b: in this raid's file too
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.hooks");
+            NavMeshValidated = false;   // RC220
+            FallSpots.RaidStarted(mapId);   // RC220: this map's fall spots (runs with Core v2 off too)
             LearningAudit.ResetRaid(mapId, Time.time);   // RC171d: audit the legacy records 3 s in (runs with Core v2 off too)
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.audit");
             if (Enabled)
@@ -701,6 +705,7 @@ namespace BotTraversal.CoreV2.Host
             nextShadowSummaryAt = now + ShadowSummaryInterval;
             nextPhysicalAt = now + PhysicalScanInterval;
             phase = PrivateLinkPublisher.Count > 0 ? Phase.Running : Phase.Off;
+            NavMeshValidated = true;   // RC220: the NavMesh was read and the links published; fall spots may be cut now
             if (PrivateLinkPublisher.Count == 0) NavQueryObserver.BtAreaMask = 0;
         }
 

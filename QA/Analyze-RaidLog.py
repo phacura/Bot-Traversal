@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc220_section(events, w, out)  # RC220: fall spots cut out of the NavMesh
     rc219_section(events, w, out)  # RC219: bodies back from outside the map, sleeping bodies left alone
     rc217_section(events, w, out)  # RC217: other mods' writes to a held body refused, ORBIT's support watch paused
     rc215_section(events, w, out)  # RC215: Fika multiplayer learning - the role, demonstrations sent, received, read and refused, by source; the players' followers
@@ -3024,6 +3025,52 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc220_section(events, w, out):
+    """RC220. Where a bot body left the NavMesh and fell out of the map, the place is kept per map (Data/CoreV2/{map}.fallspots.json)
+    and cut out of the NavMesh with a carving obstacle, so no route leads into the hole again. A cut is kept clear of link ends; a cut
+    that disconnected the NavMesh around it is undone and the spot refused. Spots confirmed by two exits are cut at the raid start.
+    Lists the spots read, the exits, the cuts, the checks after each cut and the refusals."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc220') if summaries else None) or {}
+    def evs(name):
+        return [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == name]
+    store, exits, carves = evs('v2.fallSpot.store'), evs('v2.fallSpot.exit'), evs('v2.fallSpot.carve')
+    checks, refused, full = evs('v2.fallSpot.verified'), evs('v2.fallSpot.refused'), evs('v2.fallSpot.full')
+    if rc < 220 and not s and not exits and not carves:
+        return
+    w('')
+    w('## RC220 Fall spots cut out of the NavMesh')
+    w('- Spots: read %s, now %s, cut now %s; exits %s (new spots %s); cuts %s (at the raid start %s, grown %s); checked %s, undone %s (target 0); too near a link end %s; full %s; writes %s, write errors %s, errors %s' % (
+        s.get('loaded', '-'), s.get('spots', '-'), s.get('cutNow', '-'), s.get('exits', '-'), s.get('newSpots', '-'), s.get('carves', '-'),
+        s.get('startCarves', '-'), s.get('recarves', '-'), s.get('verified', '-'), s.get('undone', '-'), s.get('refusedLinkEnd', '-'),
+        s.get('full', '-'), s.get('writes', '-'), s.get('writeErrors', '-'), s.get('errors', '-')))
+    for t, b, d in store[:5]:
+        w('  - file: %s at %s (%s spots, %s to cut%s)' % (d.get('action'), t, d.get('spots', '-'), d.get('toCarve', '-'),
+            ', ' + str(d.get('error')) if d.get('error') else ''))
+    for t, b, d in exits[:30]:
+        e = d.get('exit') or {}
+        w('  - exit: %s at %s -> spot %s%s (%.1f, %.1f, %.1f), %s, exits %s, raids %s, radius %s%s' % (
+            b.get('nickname') or b.get('profileId'), t, d.get('spot'), ' (new)' if d.get('isNew') else '', e.get('x', 0), e.get('y', 0), e.get('z', 0),
+            d.get('why'), d.get('exits'), d.get('raids'), d.get('radius'), ', refused' if d.get('refused') else ''))
+    for t, b, d in carves[:30]:
+        a = d.get('at') or {}
+        w('  - cut: spot %s at %s (%s) (%.1f, %.1f, %.1f) radius %s of %s m, %s exits, ring %s points' % (
+            d.get('spot'), t, d.get('origin'), a.get('x', 0), a.get('y', 0), a.get('z', 0), d.get('radius'), d.get('wanted'), d.get('exits'), d.get('ring')))
+    for t, b, d in checks[:30]:
+        w('  - check: spot %s at %s (%s): %s of %s pairs still reach each other%s' % (
+            d.get('spot'), t, d.get('origin'), d.get('pairsAfter'), d.get('pairsBefore'), ' -> UNDONE, refused' if d.get('cutsOff') else ''))
+    for t, b, d in refused[:10]:
+        w('  - not cut: spot %s at %s (%s): radius %s, %s m clear of the nearest link end' % (d.get('spot'), t, d.get('why'), d.get('radius'), d.get('cleared')))
+    for t, b, d in full[:5]:
+        w('  - full: %s spots, exit at %s not kept' % (d.get('spots'), t))
+    out['rc220'] = {'summary': s, 'exitEvents': len(exits), 'carveEvents': len(carves), 'checkEvents': len(checks),
+                    'undone': sum(1 for _, _, d in checks if d.get('cutsOff')), 'refusedEvents': len(refused)}
+    w('')
 
 
 def rc219_section(events, w, out):
