@@ -1,0 +1,64 @@
+{
+  "version": 4,
+  "targets": {
+    "net472": {}
+  },
+  "libraries": {},
+  "projectFileDependencyGroups": {
+    "net472": []
+  },
+  "packageFolders": {
+    "C:\\Users\\Phacura\\.nuget\\packages\\": {}
+  },
+  "project": {
+<<<<<<< HEAD
+    "version": "2.0.1",
+=======
+    "version": "2.0.0",
+>>>>>>> 677cf7c0ae9d67939659fa2521ee081cd1237246
+    "restore": {
+      "projectUniqueName": "D:\\Games\\SIT_DIR\\mod or addon builds\\Claude\\Bot-Traversal\\BotTraversal-1.0.1-SOURCE\\BotTraversal.csproj",
+      "projectName": "BotTraversal",
+      "projectPath": "D:\\Games\\SIT_DIR\\mod or addon builds\\Claude\\Bot-Traversal\\BotTraversal-1.0.1-SOURCE\\BotTraversal.csproj",
+      "packagesPath": "C:\\Users\\Phacura\\.nuget\\packages\\",
+      "outputPath": "D:\\Games\\SIT_DIR\\mod or addon builds\\Claude\\Bot-Traversal\\BotTraversal-1.0.1-SOURCE\\obj\\",
+      "projectStyle": "PackageReference",
+      "configFilePaths": [
+        "C:\\Users\\Phacura\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
+      ],
+      "originalTargetFrameworks": [
+        "net472"
+      ],
+      "sources": {
+        "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
+        "https://api.nuget.org/v3/index.json": {}
+      },
+      "frameworks": {
+        "net472": {
+          "framework": "net472",
+          "targetAlias": "net472",
+          "projectReferences": {}
+        }
+      },
+      "warningProperties": {
+        "warnAsError": [
+          "NU1605"
+        ]
+      },
+      "restoreAuditProperties": {
+        "enableAudit": "true",
+        "auditLevel": "low",
+        "auditMode": "direct"
+      },
+      "SdkAnalysisLevel": "10.0.400"
+    },
+    "frameworks": {
+      "net472": {
+        "framework": "net472",
+        "targetAlias": "net472",
+        "runtimeIdentifierGraphPath": "C:\\program files\\dotnet\\sdk\\10.0.403\\RuntimeIdentifierGraph.json"
+      }
+    }
+  }
+}
