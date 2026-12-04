@@ -1,35 +1,46 @@
-# Bot Traversal 2.0.0
+# Bot Traversal 2.0.1
 
 讓 Bot 會翻越、攀爬、跳躍、跳下、鑽過窄處，跟你走同一條路。Bot Traversal 從你自己的移動學會地圖上的這些地方，把它們變成只有 Bot Traversal 看得到的導航連結（link），讓你的 PIT 隊友和其他 Bot 使用。
 
-適用 SPT 4.1.6。版本標記 `2.0.0+RC209.SPT416`（`V2-RC209-SPT416`）。
+適用 SPT 4.1.6。版本標記 `2.0.1+RC216.SPT416`（`V2-RC216-SPT416`）。
 
 ## 它會做什麼
 
 - **跟著你學：** 你翻過圍欄、爬上箱子、跳下平台、從窄縫走過去，Bot Traversal 會記下來。通過檢查的動作在同一場 raid 就能用，不用等到下一場。
+- **連續動作也學得會：** 爬上去、在上面走幾步再跳下，這種中間不在 NavMesh 上的組合，會接成一條連續的 link。中間那段路只走你測試過的線，需要蹲下的地方才蹲。
 - **隊友跟上你：** PIT Fireteam 的隊友會在你走過的地方照著做，依序排隊，一個過了下一個再過，不會擠在同一處。走不過去時會換方法、繞近路，最後才傳送。
-- **其他 Bot 也會用（預設開啟）：** 你附近的一般 Bot 會在自己的移動中使用學到的地方，但不會被傳送。
+- **你倒下後隊友照樣會用：** 你死亡後 raid 還沒結束時，隊友改當一般 Bot，學到的地方照樣能用；正在跨越的那一步會先走完。
+- **其他 Bot 也會用（預設開啟）：** 一般 Bot 會在自己的移動中使用學到的地方，但不會被傳送。
 - **越用越準：** 每次跨越的成功與失敗都會記錄。試用中的 link 失敗一次，這場 raid 就不再用；累積失敗的會被隔離。
 - **不需要 PIT：** 沒裝 PIT Fireteam 時，其他 Bot 仍然會學習、發佈並使用這些地方。
+- **Fika 多人：** 每位玩家都能示範。client 的示範會送到 host，由 host 驗證後發佈給所有 Bot。
 
 ## 需求與相容性
 
 | 項目 | 說明 |
 |---|---|
 | SPT | 4.1.6（必要） |
-| PIT Fireteam | 選用。用 1.1.2 與 1.1.3 測試過。Bot Traversal 用 plugin id 與成員名稱找 PIT，不看版本號 |
+| PIT Fireteam | 選用。用 1.1.2 到 1.1.4 測試過。Bot Traversal 用 plugin id 與成員名稱找 PIT，不看版本號 |
 | SAIN、ORBIT | 選用。偵測到時，一般 Bot 的移動會透過它們自己的路線使用學到的地方 |
-| Fika | 支援。只有 host（或單機）會學習、發佈 link、驅動 Bot；client 交給 host |
+| Fika | 支援，有沒有 Headless 都可以。見下方「Fika 多人」 |
 | Adaptive Bot Culling | 相容。你的隊友、測試 Bot、正在跨越的 Bot 不會被它停掉 AI 或動畫 |
 | Smoothie | **已知問題**，見下方 |
 
 ## 安裝
 
 1. **客戶端（必要）：** 把 `BotTraversal.dll` 放到 `BepInEx/plugins/BotTraversal/`。第一次啟動時會在同一個資料夾建立 `Data/`。
-2. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的「01b Suppress All Bot Spawns」或測試 Bot 時才需要。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.0.0 一起用。
-3. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.0 loaded: V2-RC209-SPT416`。
+2. **Fika 附加元件（只有用 Fika 時）：** 把 `BotTraversal.FikaSync.dll` 放在 `BotTraversal.dll` 旁邊。host、每個 client、Headless 都要放。單機遊玩不用放；放了也只會因為沒有 Fika 而不載入。
+3. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的「01b Suppress All Bot Spawns」或測試 Bot 時才需要。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.0.1 一起用。
+4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.1 loaded: V2-RC216-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.1 loaded`。
 
 從舊版升級：直接覆蓋 DLL。學到的資料會保留並沿用。
+
+## Fika 多人
+
+- 所有 Bot 都在 host 上跑，所以 link 只由 host 驗證、發佈，存在 host 的 `Data/`。
+- 每位玩家都在自己的遊戲裡錄製示範。client 錄好的示範透過 `BotTraversal.FikaSync.dll` 送到 host，host 用自己的檢查與 Bot 身體測試驗證後才發佈。每位玩家的示範分開計算。
+- 有 Headless 時，Headless 上的角色沒有人在玩：它不錄製、不帶隊友、不參與讓路；一般 Bot 的範圍改從最近的真人玩家算起。
+- 跟著你的隊友由你帶領；跟著別的玩家的隊友，在 host 上照一般 Bot 的規則使用 link。
 
 ## F12 設定
 
@@ -43,7 +54,7 @@
 | 06 Moving Follow Distance | 5 m | 你一直移動時，PIT 隊友持續靠近到這個距離，不會停在 PIT 的跟隨半徑外。0 = PIT 原本的行為 |
 | 07 Bots Using Learned Routes | AllNonPit | 除了你的 PIT 隊友，還有哪些 Bot 使用學到的地方：Off（沒有）／TestBotsOnly（只有測試 Bot）／AllNonPit（其他所有 Bot） |
 | 07b Other Bots In Combat | 開 | 戰鬥中的 Bot 也可以使用 |
-| 07c Other Bots Range | 0（整張地圖） | 只讓你這個距離內的 Bot 使用 |
+| 07c Other Bots Range | 0（整張地圖） | 只讓玩家這個距離內的 Bot 使用（多人時從最近的玩家算） |
 | 07d Other Bots Limit | 40 | 同時使用的 Bot 上限，近的優先。遊戲變慢時調低 |
 | 09 Collision Yield／10 Distance | 你和隊友／1.0 m | 02 關閉時，閒著的隊友被碰到或快被撞到時讓開多遠 |
 
@@ -56,7 +67,7 @@
 - `Data/Logs/`：只有開啟「03 Debug Logging」才會寫入，每場 raid 一個 `.jsonl` 檔。一場 30 分鐘的 raid 可能有 20 MB 以上，記得定期清理。
 
 **回報問題時**，請開啟 03、重現問題後附上：
-- 那一場的 `Data/Logs/*.jsonl`
+- 那一場的 `Data/Logs/*.jsonl`（Fika 多人時，host 和相關 client 的都要）
 - `BepInEx/LogOutput.log`
 - 發生的大約時間與地點，以及你裝了哪些 mod
 
@@ -64,13 +75,25 @@
 
 - **Smoothie（1.1.0）會讓隊友變慢、卡住：** Smoothie 會暫停它判斷為看不到的動畫器，並改動障礙物與人群（crowd）的更新。實測裝著它時，隊友動畫凍結和看門狗介入明顯變多，工廠出現傳送；拿掉後恢復正常。建議關掉 Smoothie 裡和動畫暫停、障礙物和人群更新有關的選項，或不要一起使用。
 - **隊友會跟你跳一樣高：** 你跳下很高的地方時，隊友也會跟著跳，可能和你一樣受摔傷。
+- **Fika 多人與 Headless 還沒有實機驗證：** 規則都有離線測試，但開發端沒有實際跑過多人或 Headless。遇到問題請附上 host（或 Headless）和 client 的記錄回報。
+- **別的玩家的隊友不會沿那位玩家的足跡走：** 在 host 上它們是一般 Bot，只在自己的路線上使用 link。
 - **還沒完整測過的情境：** 戰鬥中的跨越、Sandbox（Ground Zero）、只帶一個隊友、沒裝 PIT 時一般 Bot 實際跨越。如果遇到問題，請照上面的方式回報。
 - **學習需要示範：** 地圖上沒人示範過的地方，Bot 不會自己發明走法。新地圖剛開始時，隊友可能要靠繞路或傳送跟上，你多走幾次就會改善。
 - 少數使用者回報進 raid 的讀取時間變長，以及 PIT 在主選單的選項消失。開發端沒有重現；Bot Traversal 在你出生之後才做 raid 初始化（約 0.05 - 0.3 秒，只做一次），也沒有修改任何選單或設定介面。若你遇到，請附上 `LogOutput.log` 回報。
 
 ## 給其他 mod 作者
 
-公開 API（`TraversalApi`，ApiVersion 3）：查詢 Bot 是否正在跨越、事件、暫停 Bot Traversal 對某隻 Bot 的控制、登記你自己的移動模組。說明見 `docs/Api-ForModAuthors_en.md`（英文）。
+- 公開 API（`TraversalApi`，ApiVersion 3）：查詢 Bot 是否正在跨越、事件、暫停 Bot Traversal 對某隻 Bot 的控制、登記你自己的移動模組。
+- 多人學習的傳輸（`LearningNetworkBridge`，版本 1）：讓網路模組把玩家的示範送到 host。
+- 說明見 `docs/Api-ForModAuthors_en.md`（英文）與 `docs/Api-ForModAuthors.md`（中文）。
+
+## 2.0.1 的主要改變
+
+- **連續動作接成一條 link：** 爬上去、在上面走一小段（最多 3 m，可以跨過窄縫）再跳下，會接成一條 link，隊友和一般 Bot 都會走。
+- **中間那段走得更穩：** 中間那段用角色身體真正會碰到的碰撞層檢查地面與空間，只沿測試過的線走；需要蹲的地方，接近障礙才蹲下。
+- **你倒下後 raid 繼續：** 隊友改當一般 Bot，正在跨越的那一步先走完；離開 raid 時才結束。
+- **Fika 多人學習：** client 的示範送到 host 驗證、發佈；支援 Headless。新增 `BotTraversal.FikaSync.dll`。
+- **記錄更完整：** 每次中間路段的測試結果、隊友交接與多人學習都會寫進記錄，方便回報問題。
 
 ## 2.0.0 的主要改變
 

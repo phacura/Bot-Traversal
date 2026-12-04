@@ -1288,6 +1288,15 @@
 | 限制 | 別的玩家的隊友在 host 上是一般 Bot，不會沿那位玩家的足跡跟隨（需要 host 為每位玩家各記一條足跡，另開 RC）。 |
 | 下一步 | RC216：實機驗收（單人、host＋client、Headless＋client）；RC215／RC214 一起看。 |
 
+## RC216（2.0.1）：版本 2.0.1 與 README
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者要求把版本號改成 2.0.1，並更新 `README_zh-TW.md`（原本停在 2.0.0／RC209）。 |
+| 內容 | `BotTraversal.csproj`、`AssemblyVersion.cs`（2.0.1.0、`2.0.1+RC216.SPT416`）、`BepInPlugin`、載入訊息、`DiagnosticsSession`（ReleaseMarker、DetailedVersion、session header version）；FikaSync 的 csproj 與 `BepInPlugin`。程式行為不變。README 改寫：Fika 附加元件、Fika 多人與 Headless、2.0.1 的改變（RC210～RC215）、已知問題。 |
+| 驗證 | 測試新增第 127 節（所有版本位置都是 2.0.1、README 內容、文件）。RC209 的 2.0.0 檢查、RC215 的 FikaSync 版本與 START_HERE pin、版本 pin 依規則遷移。 |
+| 下一步 | RC217：實機驗收（單人帶隊友死亡、PIT r9.6 一起看）；Fika／Headless 等使用者回報記錄。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：
