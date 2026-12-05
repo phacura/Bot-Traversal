@@ -1338,7 +1338,16 @@
 | 起因 | 工廠測試敵人從不翻窗追出來：SAIN 戰鬥時自己呼叫 `NavMesh.CalculatePath` 並沿自己的轉角走，看不到 BT 的連結。 |
 | 內容 | `SainRoutePolicy`／`SainRoutes`：掃 SAIN 的 IL 找出呼叫 `NavMesh.CalculatePath` 的方法（靜態小工具往上一層），物件能找到 Bot 的掛 prefix + finalizer，一般 Bot 在這些查詢裡看得到自己的連結；依形狀找 mover 和正在走的路線（轉角清單 + Index），`AgentRoute` 在 ORBIT 之後讀 SAIN 的路線；交還時把轉角 index 推過連結（不往回），路線換了就交給 SAIN 重算。summary `rc221`、drivers `sainRoute`、分析器 RC221。 |
 | 驗證 | 測試第 131 節（查詢的形狀、哪些呼叫者掛、編譯器產生的程式碼、第二跳只經過 SAIN 自己的類別、Index／清單／路線成員的選法、交還的 index、沒有 SAIN 版本／類別／成員名稱、接線順序、文件）。離線用真正的 SAIN.dll（4.5.1）確認找到的 mover 和路線欄位。版本 pin 依規則遷移。 |
-| 下一步 | RC222：實機驗收（工廠敵人翻窗追出來、SAIN 路線接手與交還、RC220／RC219 還沒看到的項目）。 |
+| 下一步 | RC222：實機發現接手後 SAIN 的轉身把身體轉回去、13 次接手提早結束沒有紀錄（見 RC222）。 |
+
+## RC222（2.0.1）：接手時暫停 SAIN 的轉身、記下接手提早結束的原因
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 工廠 RC221 實測：SAIN 路線上接手 14 次，只有 1 次開始翻，在翻窗入口因為 SAIN 的平滑轉向（`RotatePlayer`）每幀把身體轉回去而失敗；其餘 13 次提早結束沒有紀錄。 |
+| 內容 | `HookKind.SainTurn`：SAIN 移動類別裡以 Rotate 開頭、參數能找到 Bot 的方法，BT 抓著身體時跳過。`TakeoverEndPolicy`／`TakeoverEnds`：一般 Bot 接手在開始翻之前結束時照原因和路線計數，前 40 次寫 `v2.general.takeoverEnd`。summary `rc222`、分析器 RC222。 |
+| 驗證 | 測試第 132 節（轉身掛勾的名稱和形狀、移動／視線掛勾不變、計數條件、原因、路線、事件上限、沒有版本、接線、文件）。離線確認 SAIN 只有 `RotatePlayer` 符合。版本 pin 依規則遷移。 |
+| 下一步 | RC223：實機驗收（工廠敵人翻窗追出來；照 RC222 一節的提早結束原因決定下一步）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

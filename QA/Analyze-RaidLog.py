@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc222_section(events, w, out)  # RC222: SAIN body turn paused, takeover ends
     rc221_section(events, w, out)  # RC221: SAIN own routes over the links
     rc220_section(events, w, out)  # RC220: fall spots cut out of the NavMesh
     rc219_section(events, w, out)  # RC219: bodies back from outside the map, sleeping bodies left alone
@@ -3026,6 +3027,36 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc222_section(events, w, out):
+    """RC222. (1) SAIN's own body turn (its smooth-turn patch turns the body toward SAIN's last look target every frame) is
+    paused while BT holds the body, as its movement and look writes are: raid 20261205-140439 held a vault entry 3 s at 29.8
+    degrees while BT turned the body and SAIN turned it back. (2) A general bot's takeover that ends before its crossing starts
+    is counted by reason and by whose route it was; the first ones are written as v2.general.takeoverEnd events."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc222') if summaries else None) or {}
+    ends = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.general.takeoverEnd']
+    if rc < 222 and not s and not ends:
+        return
+    t = s.get('takeoverEnds') or {}
+    def counts(d):
+        return ', '.join('%s %s' % kv for kv in sorted((d or {}).items(), key=lambda kv: -kv[1])) or '-'
+    w('')
+    w('## RC222 SAIN body turn paused, takeovers that ended before the crossing')
+    w('- SAIN turn hooks %s, turn writes skipped while held %s' % (s.get('sainTurnHooks', '-'), s.get('sainTurnSkips', '-')))
+    w('- Takeovers ended before the crossing: %s (events %s); by reason: %s' % (t.get('ends', '-'), t.get('events', '-'), counts(t.get('byReason'))))
+    w('  - by route: %s' % counts(t.get('byRoute')))
+    w('  - on SAIN routes, by reason: %s' % counts(t.get('sainByReason')))
+    for tm, b, d in ends[:30]:
+        w('  - %s at %s: #%s %s from %s after %ss, %s m to staging, route %s (SAIN drives %s, route now %s, link still on it %s)' % (
+            b.get('nickname') or b.get('profileId'), tm, d.get('edgeId'), d.get('reason'), d.get('from'), d.get('seconds'),
+            d.get('toStaging'), d.get('route'), d.get('sainDrives'), d.get('routeNow'), d.get('linkOnRoute')))
+    out['rc222'] = {'summary': s, 'endEvents': len(ends)}
+    w('')
 
 
 def rc221_section(events, w, out):

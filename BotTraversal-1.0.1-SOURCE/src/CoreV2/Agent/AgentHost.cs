@@ -634,6 +634,7 @@ namespace BotTraversal.CoreV2.Agent
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
             OrbitRouteTakeovers = 0;   // RC173b
             SainRouteTakeovers = 0;   // RC221
+            TakeoverEnds.ResetRaid();   // RC222
             LookGuard.ResetRaid();     // RC173c
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             RunUpHandoffs = RunUpHandoffsArmed = 0;   // RC173g
@@ -835,6 +836,7 @@ namespace BotTraversal.CoreV2.Agent
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
                 sainRouteTakeovers = SainRouteTakeovers,   // RC221
                 rc221 = global::BotTraversal.CoreV2.Routing.SainRoutes.Summary(),   // RC221: SAIN's own routes
+                rc222 = new { takeoverEnds = TakeoverEnds.Summary(), sainTurnHooks = MoverAdapters.SainTurnHooks, sainTurnSkips = MoverAdapters.SainTurnSkips },   // RC222
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
                 // at the exit / crossings walked crouched) and the pose guard (restores of every hold, refusals by writer)
@@ -1463,6 +1465,24 @@ namespace BotTraversal.CoreV2.Agent
             return true;
         }
 
+        /// <summary>
+        /// RC222: a general bot's takeover ended before its crossing started (raid 20261205-140439: 13 of 14 takeovers on SAIN's
+        /// route ended so, with no trace). Counted by reason and route; the first ones of the raid are written as events.
+        /// </summary>
+        private void NoteTakeoverEnd(AgentState from, string reason, float now)
+        {
+            try
+            {
+                if (!TakeoverEndPolicy.Counts(General, executeStartedAt >= 0f, from.ToString())) return;
+                bool routeNow = AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index);
+                bool onRoute = routeNow && PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id) >= 0 && id == RouteEdgeId;
+                string kind = TakeoverEndPolicy.Route(path != null, AgentRoute.ExternalRoute(path), AgentRoute.SainRoute(path), AgentRoute.OrbitRoute(path));
+                TakeoverEnds.Note(Bot, EdgeId, from.ToString(), reason, kind, Planar(Bot.Position, staging), now - crossingStartedAt,
+                    SainRoutes.Drives(Bot), routeNow, onRoute);
+            }
+            catch { }
+        }
+
         /// <summary>The mover still follows a path over this link (re-anchors when it re-pathed over the same link).</summary>
         private bool StillOnPath(out bool pastStaging)
         {
@@ -1638,6 +1658,7 @@ namespace BotTraversal.CoreV2.Agent
                     ApplyStrategy(Planned ? ResumeStrategy.ReissueDestination : WalkPolicy.FirstResume(samePath, samePath, corners != null ? corners.Length : 0, startIndex + 1), now);
                     return;
                 case AgentState.Idle:
+                    NoteTakeoverEnd(from, d.Reason, now);   // RC222: a general takeover that ends before its crossing starts
                     if (from == AgentState.Rejoin) { Crossed(d.Reason, now); return; }
                     if (from == AgentState.Tracking && d.Reason == "pathChanged") { LeavePortal("pathChanged"); ClearCrossing(); Enter(AgentState.Idle, now, 0f); return; }
                     if ((from == AgentState.Queue || from == AgentState.Approach) && d.Reason == "pathChanged") AgentHost.QueuePathChanged++;   // RC169b
