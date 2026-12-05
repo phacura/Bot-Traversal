@@ -837,6 +837,7 @@ namespace BotTraversal.CoreV2.Agent
                 sainRouteTakeovers = SainRouteTakeovers,   // RC221
                 rc221 = global::BotTraversal.CoreV2.Routing.SainRoutes.Summary(),   // RC221: SAIN's own routes
                 rc222 = new { takeoverEnds = TakeoverEnds.Summary(), sainTurnHooks = MoverAdapters.SainTurnHooks, sainTurnSkips = MoverAdapters.SainTurnSkips },   // RC222
+                rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
                 // at the exit / crossings walked crouched) and the pose guard (restores of every hold, refusals by writer)

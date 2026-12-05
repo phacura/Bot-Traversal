@@ -69,6 +69,7 @@ namespace BotTraversal.CoreV2.Host
             LiveDemonstrations.ResetRaid();   // RC182
             global::BotTraversal.CoreV2.Follow.LeaderCapture.ResetRaid();   // RC185: Core v2's own recording of the player (F12 "13" latched for the raid)
             PhysicalTracks.Clear();
+            SleepingBodies.ResetRaid();   // RC223
             ResetShadowStats();
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.unpublish");
             AgentPaths = 0; AgentCrossings = 0; TestRunLeaks = 0; FollowerLeaks = 0;   // RC172b2
@@ -796,6 +797,7 @@ namespace BotTraversal.CoreV2.Host
                 Vector3 pos = p.Position;
                 if (!float.IsPositiveInfinity(range) && (pos - origin).sqrMagnitude > range * range) continue;   // RC173e (was PhysicalRangeMetres)
                 int key = p.Id;
+                bool asleep = SleepingBodies.Note(p, now);   // RC223: a sleeping body is moved by the mod that put it to sleep
                 if (PhysicalTracks.TryGetValue(key, out var track))
                 {
                     Scratch.Clear();
@@ -810,6 +812,12 @@ namespace BotTraversal.CoreV2.Host
                         PhysicalTracks.Remove(key);
                         if (LinkRules.IsPhysicalLeak(elapsed, straight, e.BaselinePathLength))
                         {
+                            float lastAsleep = SleepingBodies.LastAsleepAt(key);
+                            if (SleepLeakPolicy.Explains(asleep, lastAsleep, track.At))   // RC223: it slept during the move, it did not walk
+                            {
+                                SleepingBodies.NoteExplained(bot, e.Id, asleep, lastAsleep >= 0f ? now - lastAsleep : -1f, elapsed, straight, e.BaselinePathLength);
+                                continue;
+                            }
                             Leak("physical", bot, e.Id, new { elapsed, straight, baseline = e.BaselinePathLength });
                             return;
                         }

@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc223_section(events, w, out)  # RC223: sleeping bodies are not leaks
     rc222_section(events, w, out)  # RC222: SAIN body turn paused, takeover ends
     rc221_section(events, w, out)  # RC221: SAIN own routes over the links
     rc220_section(events, w, out)  # RC220: fall spots cut out of the NavMesh
@@ -3027,6 +3028,34 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc223_section(events, w, out):
+    """RC223. A body whose GameObject is off (put to sleep by another mod) is moved by that mod, not by walking: the physical
+    leak scan no longer calls such a move a leak. Raid 20261205-162505 cooled an idle bot 378 m from the player for passing a
+    Climb link's ends in 1.5 s while far bots were being put to sleep."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc223') if summaries else None) or {}
+    explained = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.leak.asleep']
+    leaks = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events
+             if e.get('eventType') == 'link.leak' and (e.get('payload') or {}).get('source') == 'physical']
+    if rc < 223 and not s and not explained:
+        return
+    w('')
+    w('## RC223 Sleeping bodies are not leaks')
+    w('- Bodies seen asleep by the leak scan %s; physical leaks a sleeping body explained %s (events %s); physical leaks still counted %d (target: none by a sleeping body)' % (
+        s.get('asleepSeen', '-'), s.get('explained', '-'), s.get('events', '-'), len(leaks)))
+    for tm, b, d in explained[:20]:
+        w('  - %s at %s: #%s asleep now %s, %ss since last seen asleep, crossed the ends in %ss (straight %s m, NavMesh %s m)' % (
+            b.get('nickname') or b.get('profileId'), tm, d.get('edgeId'), d.get('asleepNow'), d.get('sinceAsleep'), d.get('elapsed'),
+            d.get('straight'), d.get('baseline')))
+    for tm, b, d in leaks[:10]:
+        w('  - leak kept: %s at %s: #%s %s -> %s' % (b.get('nickname') or b.get('profileId'), tm, d.get('edgeId'), d.get('kind'), d.get('action')))
+    out['rc223'] = {'summary': s, 'explained': len(explained), 'leaks': len(leaks)}
+    w('')
 
 
 def rc222_section(events, w, out):
