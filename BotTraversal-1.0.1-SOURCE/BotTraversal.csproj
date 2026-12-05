@@ -4,7 +4,7 @@
         <OutputType>Library</OutputType>
         <RootNamespace>BotTraversal</RootNamespace>
         <AssemblyName>BotTraversal</AssemblyName>
-        <Version>2.0.1</Version>
+        <Version>2.0.2</Version>
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>
         <NoWarn>$(NoWarn);CS0618;CS0649;CS8600;CS8601;CS8602;CS8604;CS8618;CS8620;CS8625</NoWarn>

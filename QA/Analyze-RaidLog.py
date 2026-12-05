@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc225_section(events, w, out)  # RC225: falls another mover put back, their exits to the fall spots
     rc223_section(events, w, out)  # RC223: sleeping bodies are not leaks
     rc222_section(events, w, out)  # RC222: SAIN body turn paused, takeover ends
     rc221_section(events, w, out)  # RC221: SAIN own routes over the links
@@ -3028,6 +3029,37 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc225_section(events, w, out):
+    """RC225 (2.0.2). A faster rescue puts a falling body back within a fraction of a second, before the RC219 rescue's turn, so
+    the holes those bodies fell through never reached the fall spots (raid 20261205-170032 and every raid since RC220: no spot).
+    A fall now starts when a body goes down off the ground with no ground below; when someone puts it back (higher again, on the
+    NavMesh, within 3 s), its exit goes to the fall spots like a rescue's own. Lists the falls begun, put back, and their exits."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc225') if summaries else None) or {}
+    returned = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.outOfMap.returned']
+    exits = [(e.get('raidTime'), e.get('payload') or {}) for e in events
+             if e.get('eventType') == 'v2.fallSpot.exit' and (e.get('payload') or {}).get('why') == 'returned']
+    if rc < 225 and not s and not returned:
+        return
+    w('')
+    w('## RC225 Falls another mover put back')
+    w('- Falls begun (off the ground, going down, no ground below) %s; put back by another mover %s (events %s); exits given to the fall spots %s (fall-spot exit events from a return %d)' % (
+        s.get('fallStarts', '-'), s.get('returned', '-'), s.get('events', '-'), s.get('exits', '-'), len(exits)))
+    for t, b, d in returned[:20]:
+        f, to, x = d.get('from') or {}, d.get('to') or {}, d.get('exit')
+        w('  - %s at %s: fell at (%.1f, %.1f, %.1f), back at (%.1f, %.1f, %.1f) after %ss (rose %s m)%s' % (
+            b.get('nickname') or b.get('profileId'), t, f.get('x', 0), f.get('y', 0), f.get('z', 0), to.get('x', 0), to.get('y', 0), to.get('z', 0),
+            d.get('seconds'), d.get('rise'), ', exit (%.1f, %.1f, %.1f)' % (x.get('x', 0), x.get('y', 0), x.get('z', 0)) if x else ', no recent good place - no exit'))
+    for t, d in exits[:20]:
+        w('  - spot %s%s at %s: exits %s, raids %s, radius %s%s' % (d.get('spot'), ' (new)' if d.get('isNew') else '', t, d.get('exits'), d.get('raids'), d.get('radius'),
+            ', refused' if d.get('refused') else ''))
+    out['rc225'] = {'summary': s, 'returned': len(returned), 'exits': len(exits)}
+    w('')
 
 
 def rc223_section(events, w, out):
