@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc226_section(events, w, out)  # RC226: bodies moved out of the map are not falls; unchecked cuts; older spot files
     rc225_section(events, w, out)  # RC225: falls another mover put back, their exits to the fall spots
     rc223_section(events, w, out)  # RC223: sleeping bodies are not leaks
     rc222_section(events, w, out)  # RC222: SAIN body turn paused, takeover ends
@@ -3031,6 +3032,44 @@ def rc203_intended_stops(events):
     return out
 
 
+def rc226_section(events, w, out):
+    """RC226 (2.0.2). When the player left the raid, the squad's bodies were moved 500 m down in one frame (raid
+    20261205-210429): the out-of-map rescue took them for falls, put them back three times and cut a 3.35 m hole where they had
+    stood, kept by a check that tested no pair ("0 of 0 pairs"). A body that went farther in one tick than it can on its own, or
+    that someone else teleported, was moved: out of the map it is left to its mover (no rescue, no fall spot). A cut that cannot
+    be checked is undone; spots of an older file are dropped. Lists the moves, the bodies left to their mover, the unchecked
+    cuts and the dropped spots."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc226') if summaries else None) or {}
+    mv, fs = s.get('moved') or {}, s.get('fallSpots') or {}
+    moved = [(e.get('raidTime'), e.get('bot') or {}, e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.outOfMap.moved']
+    stale = [(e.get('raidTime'), e.get('payload') or {}) for e in events
+             if e.get('eventType') == 'v2.fallSpot.store' and (e.get('payload') or {}).get('action') == 'staleDropped']
+    unchecked = [(e.get('raidTime'), e.get('payload') or {}) for e in events
+                 if e.get('eventType') == 'v2.fallSpot.verified' and (e.get('payload') or {}).get('notChecked')]
+    rescues = [e for e in events if e.get('eventType') == 'v2.outOfMap.rescue']
+    if rc < 226 and not s and not moved:
+        return
+    w('')
+    w('## RC226 Bodies moved out of the map are not falls')
+    w('- Moves by someone: steps too long %s, teleports %s (Bot Traversal\'s own teleports %s); out of the map after a move, left to the mover %s (events %d); rescues %d' % (
+        mv.get('jumps', '-'), mv.get('teleports', '-'), mv.get('ownTeleports', '-'), mv.get('outOfMap', '-'), len(moved), len(rescues)))
+    w('- Fall spots: file format %s; spots of an older file dropped %s (events %d); cuts undone as unchecked %s (events %d)' % (
+        fs.get('format', '-'), fs.get('stale', '-'), len(stale), fs.get('notChecked', '-'), len(unchecked)))
+    for t, b, d in moved[:20]:
+        a, f = d.get('at') or {}, d.get('from') or {}
+        w('  - %s at %s: %s at (%.1f, %.1f, %.1f), %s of %s m from (%.1f, %.1f, %.1f), %ss after the move' % (
+            b.get('nickname') or b.get('profileId'), t, d.get('why'), a.get('x', 0), a.get('y', 0), a.get('z', 0), d.get('how'), d.get('length'),
+            f.get('x', 0), f.get('y', 0), f.get('z', 0), d.get('sinceMove')))
+    for t, d in unchecked[:10]:
+        w('  - unchecked: spot %s at %s (%s), ring %s points -> undone, refused' % (d.get('spot'), t, d.get('origin'), d.get('ring')))
+    out['rc226'] = {'summary': s, 'moved': len(moved), 'stale': len(stale), 'unchecked': len(unchecked)}
+    w('')
+
+
 def rc225_section(events, w, out):
     """RC225 (2.0.2). A faster rescue puts a falling body back within a fraction of a second, before the RC219 rescue's turn, so
     the holes those bodies fell through never reached the fall spots (raid 20261205-170032 and every raid since RC220: no spot).
@@ -3194,7 +3233,7 @@ def rc220_section(events, w, out):
             d.get('spot'), t, d.get('origin'), a.get('x', 0), a.get('y', 0), a.get('z', 0), d.get('radius'), d.get('wanted'), d.get('exits'), d.get('ring')))
     for t, b, d in checks[:30]:
         w('  - check: spot %s at %s (%s): %s of %s pairs still reach each other%s' % (
-            d.get('spot'), t, d.get('origin'), d.get('pairsAfter'), d.get('pairsBefore'), ' -> UNDONE, refused' if d.get('cutsOff') else ''))
+            d.get('spot'), t, d.get('origin'), d.get('pairsAfter'), d.get('pairsBefore'), ' -> UNDONE, refused' if d.get('cutsOff') else (' -> UNDONE (unchecked), refused' if d.get('notChecked') else '')))
     for t, b, d in refused[:10]:
         w('  - not cut: spot %s at %s (%s): radius %s, %s m clear of the nearest link end' % (d.get('spot'), t, d.get('why'), d.get('radius'), d.get('cleared')))
     for t, b, d in full[:5]:

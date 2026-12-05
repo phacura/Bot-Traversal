@@ -95,8 +95,9 @@ namespace BotTraversal.CoreV2.Agent
 
         private static void TeleportPostfix(Player __instance, KeyValuePair<Vector3, Vector3> __state)
         {
-            if (acting) return;   // the guard's own restore / respot
+            if (acting) { TellOutOfMapWatch(__instance, __state, true); return; }   // the guard's own restore / respot
             if (HeldBodyGuard.TeleportRefused(__instance)) return;   // RC217: refused for a held body - nothing moved
+            TellOutOfMapWatch(__instance, __state, TestBotMotionGuard.Issuing || own > 0);   // RC226: every AI body, before the filter below
             try
             {
                 if (__instance == null || !__instance.IsAI) return;
@@ -107,6 +108,24 @@ namespace BotTraversal.CoreV2.Agent
                 Vector3 to = TeleportPolicy.IsTeleport(Vector3.Distance(from, body)) ? body : __state.Value;
                 if (!TeleportPolicy.IsTeleport(Vector3.Distance(from, to))) return;
                 Noted(bot, from, to, "playerTeleport", TestBotMotionGuard.Issuing || own > 0, Time.time);
+            }
+            catch { /* observation must never break a teleport */ }
+        }
+
+        /// <summary>
+        /// RC226: the out-of-map watch hears of every AI body's teleport (a body moved out of the map by someone did not fall);
+        /// Bot Traversal's own teleports are told as its own.
+        /// </summary>
+        private static void TellOutOfMapWatch(Player player, KeyValuePair<Vector3, Vector3> state, bool isOwn)
+        {
+            try
+            {
+                if (player == null || !player.IsAI) return;
+                BotOwner bot = player.AIData?.BotOwner;
+                if (bot == null) return;
+                Vector3 from = state.Key, body = player.Position;
+                Vector3 to = TeleportPolicy.IsTeleport(Vector3.Distance(from, body)) ? body : state.Value;
+                global::BotTraversal.CoreV2.Host.OutOfMapRescue.NoteTeleport(bot, isOwn, from, Vector3.Distance(from, to), Time.time);
             }
             catch { /* observation must never break a teleport */ }
         }

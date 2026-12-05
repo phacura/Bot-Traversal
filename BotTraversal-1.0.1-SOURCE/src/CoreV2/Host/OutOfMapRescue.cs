@@ -50,6 +50,40 @@ namespace BotTraversal.CoreV2.Host
         internal const float ReturnNavMeshMetres = 1f;
         internal const int MaxReturnedEvents = 40;
 
+        // RC226: a body someone moved out of the map did not fall. When the player left the raid, the squad's bodies were moved
+        // 500 m down in one frame (raid 20261205-210429): this watch took them for falls, put them back three times against the
+        // mover and cut a hole where they had stood. A falling body only goes as far as gravity takes it; a body that covered
+        // more in one watch tick than a falling or running body can (Reach), or that someone else teleported (TeleportGuard
+        // tells every AI body's teleport), was moved: until it stands on the NavMesh again it is not rescued, its fall is not a
+        // fall and it marks no fall spot. Bot Traversal's own teleports are not someone else's.
+        internal const float Gravity = 9.81f;
+        internal const float RunSpeed = 10f;            // metres per second along the ground or in a jump, more than any body runs
+        internal const float ReachSlackSeconds = 0.5f;
+        internal const float ReachSlackMetres = 2f;
+        internal const string MovedWhy = "moved";
+        internal const string MovedByJump = "jump";
+        internal const string MovedByTeleport = "teleport";
+        internal const int MaxMovedEvents = 40;
+
+        /// <summary>
+        /// RC226: the farthest a body travels in <paramref name="dt"/> seconds on its own after <paramref name="airborne"/> seconds
+        /// off the ground: falling at the speed gravity gave it (plus a slack) and running, plus a slack.
+        /// </summary>
+        internal static float Reach(float dt, float airborne)
+        {
+            float t = Math.Max(0f, dt), a = float.IsNaN(airborne) ? 0f : Math.Max(0f, airborne);
+            return (Gravity * (a + t + ReachSlackSeconds) + RunSpeed) * t + ReachSlackMetres;
+        }
+
+        /// <summary>RC226: the body went farther between two ticks than it can on its own.</summary>
+        internal static bool Jumped(float dt, float airborne, float metres)
+            => dt > 0f && !float.IsNaN(metres) && !float.IsInfinity(metres) && metres > Reach(dt, airborne);
+
+        /// <summary>RC226: the body was moved by someone since it last stood in a good place.</summary>
+        internal static bool MovedSinceGood(float movedAt, float goodAt) => !float.IsNaN(movedAt) && movedAt >= goodAt;
+
+        internal static bool WriteMoved(int written) => written < MaxMovedEvents;
+
         /// <summary>A body is watched while it is a living bot, awake (a body put to sleep is moved by whoever put it to sleep) and not held by a crossing.</summary>
         internal static bool Watched(bool ai, bool dead, bool bodyActive, bool held) => ai && !dead && bodyActive && !held;
 
@@ -120,12 +154,20 @@ namespace BotTraversal.CoreV2.Host
             public float FallAt, FallLowY;
             public Vector3 FallFrom, FallGood;
             public bool FallGoodKnown;
+            public Vector3 PrevPos;                         // RC226
+            public float PrevAt = float.NaN;
+            public float MovedAt = float.NaN, OwnAt = float.NaN;
+            public string MovedHow;
+            public Vector3 MovedFrom;
+            public float MovedLength;
+            public bool MovedNoted;
         }
 
         private static readonly Dictionary<string, Body> Bodies = new Dictionary<string, Body>(StringComparer.Ordinal);
         private static float nextTick;
         internal static int Rescues, FromGood, FromNear, Misses, GaveUps, Errors, Candidates;
         internal static int FallStarts, Returned, ReturnedExits, ReturnedEvents;   // RC225
+        internal static int MovedJumps, MovedTeleports, MovedOut, MovedEvents, OwnTeleports;   // RC226
         internal static readonly Dictionary<string, int> ByWhy = new Dictionary<string, int>(StringComparer.Ordinal);
 
         private static int PlainAreas => NavMesh.AllAreas & ~global::BotTraversal.CoreV2.Topology.LinkRules.AllAreasMask;
@@ -158,6 +200,7 @@ namespace BotTraversal.CoreV2.Host
             {
                 b.LastGrounded = float.NaN; b.BelowSince = float.NaN;   // a watch starts afresh after a crossing or a sleep
                 b.PrevY = float.NaN; b.Falling = false;   // RC225
+                b.PrevAt = float.NaN;   // RC226: no step is measured across a crossing or a sleep
                 return;
             }
             MovementContext mc = player.MovementContext;
@@ -166,6 +209,15 @@ namespace BotTraversal.CoreV2.Host
             if (!Finite(pos)) return;
 
             bool grounded = mc.IsGrounded;
+            // RC226: a step longer than the body can make on its own (and not Bot Traversal's own teleport): someone moved it.
+            // A falling body put back is RC225's return, judged below.
+            float stepAirborne = float.IsNaN(b.LastGrounded) ? 0f : now - b.LastGrounded;
+            if (!float.IsNaN(b.PrevAt) && !b.Falling && !(b.OwnAt >= b.PrevAt))
+            {
+                float step = Vector3.Distance(b.PrevPos, pos);
+                if (OutOfMapPolicy.Jumped(now - b.PrevAt, stepAirborne, step)) Moved(b, OutOfMapPolicy.MovedByJump, b.PrevPos, step, now, ref MovedJumps);
+            }
+            b.PrevPos = pos; b.PrevAt = now;
             if (grounded || float.IsNaN(b.LastGrounded)) b.LastGrounded = now;
             if (grounded && now >= b.NextGood)
             {
@@ -175,7 +227,8 @@ namespace BotTraversal.CoreV2.Host
             float airborne = now - b.LastGrounded;
             float prevY = b.PrevY;
             b.PrevY = pos.y;
-            WatchFall(bot, b, mc, pos, grounded, airborne, prevY, now);   // RC225: falls someone else put back
+            bool moved = OutOfMapPolicy.MovedSinceGood(b.MovedAt, b.GoodAt);   // RC226
+            WatchFall(bot, b, mc, pos, grounded, airborne, prevY, now, moved);   // RC225: falls someone else put back
             float belowGood = b.HasGood ? b.Good.y - pos.y : float.NaN;
             if (!float.IsNaN(belowGood) && belowGood >= OutOfMapPolicy.BelowGoodMetres) { if (float.IsNaN(b.BelowSince)) b.BelowSince = now; }
             else b.BelowSince = float.NaN;
@@ -189,14 +242,50 @@ namespace BotTraversal.CoreV2.Host
             bool navMeshNear = !deep || NavMesh.SamplePosition(pos, out _, OutOfMapPolicy.NearNavMeshMetres, PlainAreas);
             string why = OutOfMapPolicy.Why(grounded, airborne, floorBelow, belowGood, belowFor, navMeshNear);
             if (why == null) return;
+            if (moved) { MovedOutOfMap(bot, b, pos, why, now); return; }   // RC226: the mover's business - no rescue, no fall spot
             Rescue(bot, b, pos, why, airborne, belowGood, now);
+        }
+
+        /// <summary>
+        /// RC226: Bot Traversal's teleport guard tells every AI body's teleport. Bot Traversal's own (<paramref name="own"/>) is
+        /// not a move by someone else; a teleport of a falling body is a return (RC225), judged by the watch.
+        /// </summary>
+        internal static void NoteTeleport(BotOwner bot, bool own, Vector3 from, float metres, float now)
+        {
+            if (bot == null || string.IsNullOrEmpty(bot.ProfileId)) return;
+            if (!Bodies.TryGetValue(bot.ProfileId, out Body b)) Bodies[bot.ProfileId] = b = new Body();
+            if (own) { b.OwnAt = now; OwnTeleports++; return; }
+            if (!TeleportPolicy.IsTeleport(metres) || b.Falling) return;
+            Moved(b, OutOfMapPolicy.MovedByTeleport, from, metres, now, ref MovedTeleports);
+        }
+
+        private static void Moved(Body b, string how, Vector3 from, float metres, float now, ref int counter)
+        {
+            counter++;
+            b.MovedAt = now; b.MovedHow = how; b.MovedFrom = from; b.MovedLength = metres; b.MovedNoted = false;
+        }
+
+        private static void MovedOutOfMap(BotOwner bot, Body b, Vector3 pos, string why, float now)
+        {
+            if (b.MovedNoted) return;   // once per move
+            b.MovedNoted = true;
+            MovedOut++;
+            ByWhy[OutOfMapPolicy.MovedWhy] = (ByWhy.TryGetValue(OutOfMapPolicy.MovedWhy, out int k) ? k : 0) + 1;
+            if (!OutOfMapPolicy.WriteMoved(MovedEvents)) return;
+            MovedEvents++;
+            V2Log.Info("[BT] RC226 out of the map but moved there, not fallen: " + Name(bot) + " " + why + " at " + pos.ToString("F1") + " (" + b.MovedHow + " of " +
+                       b.MovedLength.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " m from " + b.MovedFrom.ToString("F1") + "); no rescue, no fall spot.");
+            V2Log.Event("v2.outOfMap.moved", bot, new
+            {
+                why, how = b.MovedHow, at = V(pos), from = V(b.MovedFrom), length = Math.Round(b.MovedLength, 2), sinceMove = Math.Round(now - b.MovedAt, 2)
+            });
         }
 
         /// <summary>
         /// RC225: a fall that another mover put back before this rescue's turn still marks a hole: its exit (from the last good
         /// place before the fall toward where the fall began) goes to the fall spots like a rescue's own.
         /// </summary>
-        private static void WatchFall(BotOwner bot, Body b, MovementContext mc, Vector3 pos, bool grounded, float airborne, float prevY, float now)
+        private static void WatchFall(BotOwner bot, Body b, MovementContext mc, Vector3 pos, bool grounded, float airborne, float prevY, float now, bool moved)
         {
             if (b.Falling)
             {
@@ -211,6 +300,7 @@ namespace BotTraversal.CoreV2.Host
                 if (pos.y < b.FallLowY) b.FallLowY = pos.y;
                 return;
             }
+            if (moved) return;   // RC226: a body someone moved out of the map does not start a fall from where it was put
             if (!OutOfMapPolicy.FallStart(grounded, airborne, prevY, pos.y)) return;
             if (FloorBelow(mc, pos)) return;
             b.Falling = true; b.FallAt = now; b.FallLowY = pos.y; b.FallFrom = pos;
@@ -295,6 +385,7 @@ namespace BotTraversal.CoreV2.Host
             if (exitKnown) FallSpots.NoteExit(bot, exit, why);   // RC220: the hole is cut out of the NavMesh, so no route leads there again
             b.Rescues.Add(now); b.LastGrounded = now; b.BelowSince = float.NaN; b.GaveUpLogged = false;
             b.Falling = false; b.PrevY = float.NaN;   // RC225: this rescue's own teleport is not someone else's return
+            b.PrevAt = float.NaN;   // RC226: nor a move by someone else
             Rescues++;
             if (source == OutOfMapPolicy.FromGood) FromGood++; else FromNear++;
             ByWhy[why] = (ByWhy.TryGetValue(why, out int k) ? k : 0) + 1;
@@ -311,6 +402,7 @@ namespace BotTraversal.CoreV2.Host
             Bodies.Clear(); ByWhy.Clear();
             Rescues = FromGood = FromNear = Misses = GaveUps = Errors = Candidates = 0;
             FallStarts = Returned = ReturnedExits = ReturnedEvents = 0;   // RC225
+            MovedJumps = MovedTeleports = MovedOut = MovedEvents = OwnTeleports = 0;   // RC226
             nextTick = 0f;
         }
 
@@ -322,6 +414,9 @@ namespace BotTraversal.CoreV2.Host
 
         /// <summary>RC225: falls begun, those another mover put back, the exits they gave the fall spots.</summary>
         internal static object ReturnedSummary() => new { fallStarts = FallStarts, returned = Returned, exits = ReturnedExits, events = ReturnedEvents };
+
+        /// <summary>RC226: bodies moved by someone (by a step too long, by a teleport), those out of the map that were left to their mover.</summary>
+        internal static object MovedSummary() => new { jumps = MovedJumps, teleports = MovedTeleports, ownTeleports = OwnTeleports, outOfMap = MovedOut, events = MovedEvents };
 
         private static string Name(BotOwner bot) { try { return bot.Profile?.Nickname ?? bot.ProfileId; } catch { return bot?.ProfileId; } }
         private static bool Finite(Vector3 p) => !(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z) || float.IsInfinity(p.x) || float.IsInfinity(p.y) || float.IsInfinity(p.z));

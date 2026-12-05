@@ -57,6 +57,24 @@ namespace BotTraversal.CoreV2.Host
         internal const string RefusedLinkEnd = "linkEnd";
         internal const string RefusedCutsOff = "cutsOff";
 
+        // RC226: a cut whose surroundings could not be checked (no two points round it reached each other before it) is not
+        // kept: a check of nothing passed every cut (raid 20261205-210429: "0 of 0 pairs", a 3.35 m cut kept). And the file
+        // format went to 2 with the moved-not-fallen rule (OutOfMapPolicy.Jumped): spots of an older file may come from bodies
+        // someone moved out of the map, so they are dropped when the file is read, and the file is written again without them.
+        internal const string RefusedUnchecked = "unchecked";
+        internal const int Format = 2;
+
+        /// <summary>RC226: a cut can be checked when at least one pair of points round it reached each other before it.</summary>
+        internal static bool Checkable(bool[] before)
+        {
+            if (before == null) return false;
+            foreach (bool b in before) if (b) return true;
+            return false;
+        }
+
+        /// <summary>RC226: a file older than <see cref="Format"/> (or without one) is not trusted.</summary>
+        internal static bool Current(double format) => !double.IsNaN(format) && format >= Format;
+
         internal static float Planar(V3 a, V3 b) { float x = a.X - b.X, z = a.Z - b.Z; return (float)Math.Sqrt(x * x + z * z); }
 
         /// <summary>The spot an exit belongs to: the nearest within <see cref="MergePlanar"/> and <see cref="MergeDy"/>, or -1.</summary>
@@ -121,13 +139,22 @@ namespace BotTraversal.CoreV2.Host
 
         // ---- the file (Data/CoreV2/{map}.fallspots.json) ----
 
-        internal static List<FallSpot> Parse(string json)
+        internal static List<FallSpot> Parse(string json) => Parse(json, out _);
+
+        /// <summary>The spots of a file; <paramref name="stale"/>: the spots of an older format, dropped (RC226).</summary>
+        internal static List<FallSpot> Parse(string json, out int stale)
         {
             var list = new List<FallSpot>();
+            stale = 0;
             if (string.IsNullOrEmpty(json)) return list;
             object root = MiniJson.Parse(json);
             List<object> items = MiniJson.Arr(root, "Spots");
             if (items == null) return list;
+            if (!Current(MiniJson.Num(root, "Format")))
+            {
+                foreach (object o in items) if (o is Dictionary<string, object>) stale++;
+                return list;
+            }
             foreach (object o in items)
             {
                 if (!(o is Dictionary<string, object>)) continue;
@@ -153,9 +180,9 @@ namespace BotTraversal.CoreV2.Host
         internal static string ToJson(string map, string release, IList<FallSpot> spots)
         {
             var sb = new StringBuilder();
-            sb.Append("{\n  \"Format\": 1,\n  \"Map\": ").Append(MiniJson.Write(map ?? string.Empty))
+            sb.Append("{\n  \"Format\": ").Append(Format).Append(",\n  \"Map\": ").Append(MiniJson.Write(map ?? string.Empty))
               .Append(",\n  \"Release\": ").Append(MiniJson.Write(release ?? string.Empty))
-              .Append(",\n  \"Note\": \"RC220 fall spots: where bot bodies left the NavMesh and fell out of the map. Cut out of the NavMesh at the raid start once two exits confirm a spot; a spot whose cut disconnected the NavMesh around it is refused.\"")
+              .Append(",\n  \"Note\": \"RC220 fall spots: where bot bodies left the NavMesh and fell out of the map. Cut out of the NavMesh at the raid start once two exits confirm a spot; a spot whose cut disconnected the NavMesh around it, or could not be checked, is refused. Format 2 (RC226): bodies someone moved out of the map are not falls.\"")
               .Append(",\n  \"Spots\": [");
             for (int i = 0; i < (spots?.Count ?? 0); i++)
             {
@@ -209,6 +236,7 @@ namespace BotTraversal.CoreV2.Host
         private static bool loaded, startDone;
         private static float raidStartAt;
         internal static int Loaded, ExitsSeen, NewSpots, Carves, StartCarves, Recarves, Verified, Undone, RefusedLinkEnd, FullRefusals, Writes, WriteErrors, Errors;
+        internal static int Stale, Unchecked;   // RC226
 
         internal static string PathFor(string mapId) => Path.Combine(BotTraversalPlugin.DataRoot ?? string.Empty, "CoreV2", mapId + Suffix);
 
@@ -222,10 +250,19 @@ namespace BotTraversal.CoreV2.Host
             try
             {
                 string path = PathFor(mapId);
-                if (File.Exists(path)) Spots.AddRange(FallSpotPolicy.Parse(File.ReadAllText(path)));
+                int stale = 0;
+                if (File.Exists(path)) Spots.AddRange(FallSpotPolicy.Parse(File.ReadAllText(path), out stale));
                 for (int i = 0; i < Spots.Count; i++) Spots[i].Id = i + 1;
                 Loaded = Spots.Count;
                 loaded = true;
+                if (stale > 0)
+                {
+                    // RC226: an older file may hold spots of bodies someone moved out of the map; it is written again without them
+                    Stale = stale;
+                    V2Log.Info("[BT] RC226 fall spots of an older file dropped: " + stale + " (they may come from bodies moved out of the map, not falls)");
+                    V2Log.Event("v2.fallSpot.store", null, new { map = mapId, action = "staleDropped", stale });
+                    Save();
+                }
                 int carve = 0; foreach (FallSpot s in Spots) if (FallSpotPolicy.CarveAtStart(s)) carve++;
                 V2Log.Event("v2.fallSpot.store", null, new { map = mapId, action = "read", spots = Spots.Count, toCarve = carve });
             }
@@ -325,10 +362,20 @@ namespace BotTraversal.CoreV2.Host
         {
             bool[] after = Pairs(c.Ring);
             bool cut = FallSpotPolicy.CutsOff(c.Before, after);
+            bool notChecked = !FallSpotPolicy.Checkable(c.Before);   // RC226: a check of nothing is no check
             int was = 0, now = 0;
             foreach (bool b in c.Before) if (b) was++;
             foreach (bool b in after) if (b) now++;
-            if (cut)
+            if (notChecked)
+            {
+                if (c.Go != null) UnityEngine.Object.Destroy(c.Go);
+                c.Go = null;
+                c.Spot.Refused = true; c.Spot.RefusedWhy = FallSpotPolicy.RefusedUnchecked;
+                pendingUndo.Add(c.Spot.Id);
+                Unchecked++;
+                V2Log.Warning("[BT] RC226 fall spot " + c.Spot.Id + " cut undone: no two points round it reached each other before the cut, so it could not be checked; refused.");
+            }
+            else if (cut)
             {
                 if (c.Go != null) UnityEngine.Object.Destroy(c.Go);
                 c.Go = null;
@@ -338,7 +385,7 @@ namespace BotTraversal.CoreV2.Host
                 V2Log.Warning("[BT] RC220 fall spot " + c.Spot.Id + " cut undone: it disconnected the NavMesh around it (" + now + " of " + was + " pairs still reach each other); refused.");
             }
             else Verified++;
-            V2Log.Event("v2.fallSpot.verified", null, new { spot = c.Spot.Id, origin = c.Origin, cutsOff = cut, pairsBefore = was, pairsAfter = now, ring = c.Ring.Length });
+            V2Log.Event("v2.fallSpot.verified", null, new { spot = c.Spot.Id, origin = c.Origin, cutsOff = cut, notChecked, pairsBefore = was, pairsAfter = now, ring = c.Ring.Length });
         }
 
         private static Vector3[] Ring(Vector3 c, float radius)
@@ -406,6 +453,7 @@ namespace BotTraversal.CoreV2.Host
             Cuts.Clear(); Spots.Clear(); ThisRaid.Clear(); pendingUndo.Clear();
             map = null; loaded = false; startDone = false;
             Loaded = ExitsSeen = NewSpots = Carves = StartCarves = Recarves = Verified = Undone = RefusedLinkEnd = FullRefusals = Writes = WriteErrors = Errors = 0;
+            Stale = Unchecked = 0;   // RC226
         }
 
         internal static object Summary() => new
@@ -413,6 +461,9 @@ namespace BotTraversal.CoreV2.Host
             loaded = Loaded, spots = Spots.Count, cutNow = Cuts.Count, exits = ExitsSeen, newSpots = NewSpots, carves = Carves, startCarves = StartCarves,
             recarves = Recarves, verified = Verified, undone = Undone, refusedLinkEnd = RefusedLinkEnd, full = FullRefusals, writes = Writes, writeErrors = WriteErrors, errors = Errors
         };
+
+        /// <summary>RC226: spots of an older file dropped, cuts undone because they could not be checked.</summary>
+        internal static object Rc226Summary() => new { stale = Stale, notChecked = Unchecked, format = FallSpotPolicy.Format };
 
         private static object V(Vector3 v) => new { x = Math.Round(v.x, 2), y = Math.Round(v.y, 2), z = Math.Round(v.z, 2) };
     }
