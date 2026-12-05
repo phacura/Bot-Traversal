@@ -119,6 +119,7 @@ namespace BotTraversal.CoreV2.Routing
                     SainLookHooks = PatchAll(harmony, sain, MoverAdapterPolicy.HookKind.SainLook);
                 }
                 catch (Exception ex) { SainError = ex.GetType().Name + ": " + ex.Message; }
+                SainRoutes.Install(harmony, sain);   // RC221: SAIN's own path queries (found by their IL) and the route it follows
             }
             if (orbit != null)
             {
@@ -130,7 +131,7 @@ namespace BotTraversal.CoreV2.Routing
                 OrbitRoutes.Install(harmony, orbit);   // RC173b: ORBIT's own path jobs (found by shape too)
             }
             V2Log.Info("[BT][CoreV2] mover adapters: SAIN " + MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks) +
-                " (move " + SainMoveHooks + ", look " + SainLookHooks + ")" + ", ORBIT " + MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks) +
+                " (move " + SainMoveHooks + ", look " + SainLookHooks + ", route " + SainRoutes.ScopeHooks + ")" + ", ORBIT " + MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks) +
                 " (move " + OrbitMoveHooks + ", route " + OrbitRoutes.ScheduleHooks + ", support " + OrbitSupportHooks + "), general bots " + (DriversReady ? "ready" : "off (a pause hook is missing)"));
             WriteHooksEvent("installed");
         }
@@ -145,7 +146,7 @@ namespace BotTraversal.CoreV2.Routing
             V2Log.Event("v2.adapter.hooks", null, new
             {
                 when,
-                sain = new { installed = SainInstalled, version = SainVersion, status = MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks), move = SainMoveHooks, look = SainLookHooks, error = SainError },
+                sain = new { installed = SainInstalled, version = SainVersion, status = MoverAdapterPolicy.Status(SainInstalled, SainMoveHooks), move = SainMoveHooks, look = SainLookHooks, route = SainRoutes.ScopeHooks, error = SainError ?? SainRoutes.Error },   // RC221: route
                 orbit = new { installed = OrbitInstalled, version = OrbitVersion, status = MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks), move = OrbitMoveHooks, route = OrbitRoutes.ScheduleHooks, support = OrbitSupportHooks, error = OrbitError ?? OrbitRoutes.Error },
                 hooks = HookNames, driversReady = DriversReady
             });
@@ -253,7 +254,8 @@ namespace BotTraversal.CoreV2.Routing
             {
                 if (__originalMethod == null || __args == null || !Hooks.TryGetValue(__originalMethod, out Hook h)) return true;
                 bool agents = AgentHost.Count > 0;
-                if (!agents && (h.Dormant == null || !GeneralBots.On)) return true;
+                bool sainRoute = h.Kind == MoverAdapterPolicy.HookKind.SainMove && SainRoutes.Active;   // RC221: SAIN's movement writes show when it drives
+                if (!agents && !sainRoute && (h.Dormant == null || !GeneralBots.On)) return true;
                 object arg = h.ArgIndex < __args.Length ? __args[h.ArgIndex] : null;
                 if (arg == null) return true;
                 BotOwner bot = h.Bot(arg);
@@ -263,6 +265,8 @@ namespace BotTraversal.CoreV2.Routing
                 bool held = agents && AgentHost.HoldsBody(bot);
                 // RC173b: ORBIT's route state and when it last steered this general bot (AgentRoute reads ORBIT's own route)
                 if (h.Kind == MoverAdapterPolicy.HookKind.OrbitMove && GeneralBots.Any && GeneralBots.IsGeneral(bot)) OrbitRoutes.Note(bot, arg, held);
+                // RC221: SAIN steers this general bot along its own route now (AgentRoute reads SAIN's route)
+                if (sainRoute && GeneralBots.Any && GeneralBots.IsGeneral(bot)) SainRoutes.Note(bot, held);
                 if (!held) return true;
                 switch (h.Kind)
                 {
@@ -285,6 +289,7 @@ namespace BotTraversal.CoreV2.Routing
             DormantById.Clear();
             SainMoveSkips = SainLookSkips = OrbitMoveSkips = OrbitSupportSkips = ResolveFailures = 0;
             OrbitRoutes.ResetRaid();
+            SainRoutes.ResetRaid();   // RC221
         }
 
         internal static object Status(string which)
@@ -298,7 +303,7 @@ namespace BotTraversal.CoreV2.Routing
                 installed,
                 version = sain ? SainVersion : OrbitVersion,
                 status = !done ? "notYetChecked (first raid frame)" : MoverAdapterPolicy.Status(installed, move),
-                pauseHooks = sain ? new { move = SainMoveHooks, look = SainLookHooks } : (object)new { move = OrbitMoveHooks, route = OrbitRoutes.ScheduleHooks, support = OrbitSupportHooks },
+                pauseHooks = sain ? new { move = SainMoveHooks, look = SainLookHooks, route = SainRoutes.ScopeHooks } : (object)new { move = OrbitMoveHooks, route = OrbitRoutes.ScheduleHooks, support = OrbitSupportHooks },
                 skips = sain ? new { move = SainMoveSkips, look = SainLookSkips } : (object)new { move = OrbitMoveSkips, support = OrbitSupportSkips },
                 error = sain ? SainError : OrbitError,
                 versionPinned = false,
@@ -315,6 +320,7 @@ namespace BotTraversal.CoreV2.Routing
             orbit = MoverAdapterPolicy.Status(OrbitInstalled, OrbitMoveHooks), sainMoveSkips = SainMoveSkips, sainLookSkips = SainLookSkips,
             orbitMoveSkips = OrbitMoveSkips, orbitSupportSkips = OrbitSupportSkips, resolveFailures = ResolveFailures,
             orbitRoutes = OrbitRoutes.Summary(),   // RC173b
+            sainRoutes = SainRoutes.Summary(),   // RC221
             external = global::BotTraversal.Api.ExternalMovers.Summary()   // RC173l: movers registered through TraversalApi
         };
     }

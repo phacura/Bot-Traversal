@@ -111,6 +111,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int RoutesNavMesh, RoutesStraight;   // RC169g: Queue / Approach routes along NavMesh corners, or straight (no path)
         internal static int LookBacks;          // RC169c
         internal static int OrbitRouteTakeovers;   // RC173b: crossings found on ORBIT's own route
+        internal static int SainRouteTakeovers;   // RC221: crossings found on SAIN's own route
         internal static int DoorOpens, DoorLocked, DoorTimeouts;   // RC169c
         internal static int DoorClosingWaits, DoorFaced, DoorFaceTimeouts, DoorInteractStates, LedgerForcedSkipped;   // RC170e
         internal static int DoorStillWaits, DoorMoverPauses;   // RC170h
@@ -342,7 +343,7 @@ namespace BotTraversal.CoreV2.Agent
                     agent = a != null ? a.State.ToString() : "none",
                     sinceScan = a != null ? Math.Round(now - a.LastIdleTickAt, 2) : -1.0,
                     playerMetres = float.IsNaN(toPlayer) ? -1.0 : Math.Round(toPlayer, 1),
-                    route = !route ? "none" : AgentRoute.ExternalRoute(r) ? "external" : AgentRoute.OrbitRoute(r) ? "orbit" : "botMover",
+                    route = !route ? "none" : AgentRoute.ExternalRoute(r) ? "external" : AgentRoute.SainRoute(r) ? "sain" : AgentRoute.OrbitRoute(r) ? "orbit" : "botMover",   // RC221: sain
                     routeUsesLink = used.Contains(edgeId), corners = corners?.Length ?? 0, logic = OwnLogic.Of(bot),
                     lastScanUsedLink = LastScanUsed(a, edgeId)   // RC173w rule 4
                 };
@@ -632,6 +633,7 @@ namespace BotTraversal.CoreV2.Agent
             MotionDriver.ResetRaid();
             Started = Crossed = Failed = Detours = Reapproaches = RejoinTimeouts = Brakes = AdvanceCornerResumes = ReissueResumes = 0;
             OrbitRouteTakeovers = 0;   // RC173b
+            SainRouteTakeovers = 0;   // RC221
             LookGuard.ResetRaid();     // RC173c
             Relinks = RelinkMisses = SnapBacks = Faults = AgentFaults = 0;
             RunUpHandoffs = RunUpHandoffsArmed = 0;   // RC173g
@@ -831,6 +833,8 @@ namespace BotTraversal.CoreV2.Agent
                 rc173n = new { runUpHolds = RunUpHolds, runUpWaitsOut = RunUpWaitsOut, runUpRetreats = RunUpRetreats, retreatsRefused = WaitSpotPlanner.RetreatsRefused, retreatsOffNavMesh = WaitSpotPlanner.RetreatsOffNavMesh, runUpStandIns = RunUpStandIns, lineSplits = LineSplits, trailStandIns = global::BotTraversal.CoreV2.Follow.TrailHost.StandIns },   // RC173n
                 rc173m = new { walksStartedInside = WalksStartedInside, recoveryRequeues = RecoveryRequeues, queueCrossingWaitSeconds = Math.Round(QueueCrossingWaitSeconds, 1) },   // RC173m
                 orbitRouteTakeovers = OrbitRouteTakeovers,   // RC173b
+                sainRouteTakeovers = SainRouteTakeovers,   // RC221
+                rc221 = global::BotTraversal.CoreV2.Routing.SainRoutes.Summary(),   // RC221: SAIN's own routes
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
                 // at the exit / crossings walked crouched) and the pose guard (restores of every hold, refusals by writer)
@@ -1453,6 +1457,7 @@ namespace BotTraversal.CoreV2.Agent
             BeginLegChain(e);   // RC175a: a leg chain starts with its first leg (the link's staging, the leg's settle)
             destination = AgentRoute.Destination(Bot, p, corners);   // RC173b
             if (AgentRoute.OrbitRoute(p)) AgentHost.OrbitRouteTakeovers++;
+            else if (AgentRoute.SainRoute(p)) AgentHost.SainRouteTakeovers++;   // RC221
             else if (p is global::BotTraversal.Api.ExternalRoute er) global::BotTraversal.Api.ExternalMovers.NoteTakeover(er);   // RC173l
             attempts = 0; trigger = null; executeStartedAt = -1f; detourAfterApproach = false;
             return true;
@@ -1677,6 +1682,8 @@ namespace BotTraversal.CoreV2.Agent
             // RC173b: ORBIT owns this general bot's destination and re-plans by itself; BotMover is not asked (it would fight ORBIT)
             // RC173l: a mover registered through TraversalApi is resumed toward its destination (ExternalMovers.Tick)
             if (General && path is global::BotTraversal.Api.ExternalRoute er) return global::BotTraversal.Api.ExternalMovers.Reissue(Bot, er);
+            // RC221: SAIN owns this general bot's destination as well and re-plans by itself (now over the links)
+            if (General && AgentRoute.SainRoute(path)) { SainRoutes.ReissuesLeftToSain++; return true; }
             if (General && AgentRoute.OrbitRoute(path)) { OrbitRoutes.ReissuesLeftToOrbit++; return true; }
             if (!destination.HasValue) return false;
             try

@@ -2,7 +2,7 @@
 
 讓 Bot 會翻越、攀爬、跳躍、跳下、鑽過窄處，跟你走同一條路。Bot Traversal 從你自己的移動學會地圖上的這些地方，把它們變成只有 Bot Traversal 看得到的導航連結（link），讓你的 PIT 隊友和其他 Bot 使用。
 
-適用 SPT 4.1.6。版本標記 `2.0.1+RC220.SPT416`（`V2-RC220-SPT416`）。
+適用 SPT 4.1.6。版本標記 `2.0.1+RC221.SPT416`（`V2-RC221-SPT416`）。
 
 ## 它會做什麼
 
@@ -31,7 +31,7 @@
 1. **客戶端（必要）：** 把 `BotTraversal.dll` 放到 `BepInEx/plugins/BotTraversal/`。第一次啟動時會在同一個資料夾建立 `Data/`。
 2. **Fika 附加元件（只有用 Fika 時）：** 把 `BotTraversal.FikaSync.dll` 放在 `BotTraversal.dll` 旁邊。host、每個 client、Headless 都要放。單機遊玩不用放；放了也只會因為沒有 Fika 而不載入。
 3. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的「01b Suppress All Bot Spawns」或測試 Bot 時才需要。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.0.1 一起用。
-4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.1 loaded: V2-RC220-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.1 loaded`。
+4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.1 loaded: V2-RC221-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.1 loaded`。
 
 從舊版升級：直接覆蓋 DLL。學到的資料會保留並沿用。
 
@@ -96,6 +96,7 @@
 - **跨越中不被其他 mod 打斷：** Bot 走 link 的期間，其他 mod 直接讓它移動、停下、跳躍或傳送的指令會被擋下，例如戰鬥 mod 的原地停下，以及 ORBIT 3.5.0 的隊伍讓位和「失去支撐就拉回」。你帶的隊友被你的指令傳送（例如集合）時照舊有效。
 - **掉出地圖的 Bot 拉回來：** Bot 走到地圖沒有地板的地方往下掉（在空中 1.5 秒、腳下 100 m 內都沒有地面），或掉到比最後站過的 NavMesh 低 10 m 以上、附近又沒有 NavMesh 時，BT 會把它傳送回最後站過的位置或最近的 NavMesh。其他 mod 的救援會先處理，BT 是最後一道；同一個 Bot 60 秒內最多救 3 次。被其他 mod 休眠的 Bot（例如 ORBIT 的 Ghost 模式）BT 不會接手跨越。
 - **把掉出地圖的洞從 NavMesh 挖掉：** 只拉回來的話，Bot 的路線還是會走回同一個洞。BT 會記下每個 Bot 走出 NavMesh 的位置（每張地圖一個檔案 `Data/CoreV2/<地圖>.fallspots.json`），幾公尺內的算同一個點，用 Unity 的 NavMesh 挖洞（carving）把那一圈從 NavMesh 挖掉，所以遊戲和每個移動 mod 算路線時都會繞開。挖洞會避開 BT 跨越連結的兩端；挖完半秒會檢查周圍的路有沒有被切斷，切斷了就復原、這個點以後不再挖。同一個點掉過 2 次以上，之後每場一開始就先挖好。
+- **SAIN 自己的路線也會走學到的地方：** SAIN 戰鬥時不經過遊戲的 GoToPoint，而是自己問 NavMesh（自己的移動、到敵人的路、找掩體、側移）再沿自己的轉角清單走，所以以前 SAIN 的路線從來不會經過學到的窗戶。現在這些查詢會看到一般 Bot 的連結：敵人追玩家時可以翻窗、跳下；BT 在連結前接手跨越，過去之後把 SAIN 的轉角往前推一格，或讓 SAIN 自己重新算路。這些查詢是看程式碼裡呼叫了什麼找到的，沒有寫死 SAIN 的版本或類別名稱。
 - **記錄更完整：** 每次中間路段的測試結果、隊友交接與多人學習都會寫進記錄，方便回報問題。
 
 ## 2.0.0 的主要改變

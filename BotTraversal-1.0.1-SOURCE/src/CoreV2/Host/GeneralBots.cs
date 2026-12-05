@@ -103,8 +103,9 @@ namespace BotTraversal.CoreV2.Host
     /// RC173: the general bots (F12 "07 Core v2 Scope" = AllNonPit). Once a second the nearest eligible bots get a Core v2 agent
     /// (RC173e: F12 07c range, the whole map by default; 07d limit, 40 by default). The links are visible only in a
     /// general bot's own GoToPoint (PitOwnPathScope, the same scope as a PIT follower's own moves), so any brain that walks the bot
-    /// through BotMover (EFT's layers, QuestingBots, LootingBots, ORBIT's native mover) plans over the links; SAIN's and ORBIT's own
-    /// movement keep the plain NavMesh. The agent then finds the link on the mover's route and crosses it as for a test bot.
+    /// through BotMover (EFT's layers, QuestingBots, LootingBots, ORBIT's native mover) plans over the links. ORBIT's own path jobs
+    /// (RC173b, <see cref="OrbitRoutes"/>) and SAIN's own path queries (RC221, <see cref="SainRoutes"/>) are given the same link
+    /// areas. The agent then finds the link on the mover's route and crosses it as for a test bot.
     /// While the agent holds the body, SAIN and ORBIT movement is paused (<see cref="MoverAdapters"/>).
     /// </summary>
     internal static class GeneralBots
@@ -278,11 +279,12 @@ namespace BotTraversal.CoreV2.Host
         /// </summary>
         private static void WriteSummary()
         {
-            int orbit = 0, botMover = 0, other = 0, combat = 0, visible = 0;
+            int orbit = 0, sain = 0, botMover = 0, other = 0, combat = 0, visible = 0;
             foreach (BotOwner b in Bots)
             {
                 if (b == null || b.IsDead) continue;
                 if (OrbitRoutes.Drives(b)) orbit++;
+                else if (SainRoutes.Drives(b)) sain++;   // RC221
                 else if (b.Mover != null && b.Mover.IsMoving) botMover++;
                 else other++;
                 if (b.Memory != null && b.Memory.HaveEnemy) combat++;
@@ -293,10 +295,11 @@ namespace BotTraversal.CoreV2.Host
                 general = Summary(),
                 candidates = new { ai = LastAi, picked = LastPicked, cutBeyondNearest = LastCut, rejected = new Dictionary<string, int>(LastRejected) },   // RC173c
                 lookGuard = LookGuard.Summary(),   // RC173c
-                drivers = new { orbitRoute = orbit, botMover, other },
+                drivers = new { orbitRoute = orbit, sainRoute = sain, botMover, other },   // RC221: sainRoute
                 inCombat = combat, linksVisibleNow = visible,
                 linksLive = NavQueryObserver.BtAreaMask != 0, orbitJobQueries = NavQueryObserver.OrbitJobQueries,
                 orbitRoutes = OrbitRoutes.Summary(), orbitRouteTakeovers = AgentHost.OrbitRouteTakeovers,
+                sainRoutes = SainRoutes.Summary(), sainRouteTakeovers = AgentHost.SainRouteTakeovers,   // RC221
                 adapters = MoverAdapters.Summary()
             });
         }

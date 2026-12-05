@@ -321,7 +321,7 @@ namespace BotTraversal.CoreV2.Routing
 
     /// <summary>
     /// RC173b: the route an agent reads - ORBIT's own route for a general bot ORBIT steers, else BotMover's path (every
-    /// other brain, PIT followers and F12 test bots as before).
+    /// other brain, PIT followers and F12 test bots as before). RC221: SAIN's own route for a general bot SAIN steers, after ORBIT's.
     /// </summary>
     internal static class AgentRoute
     {
@@ -330,6 +330,7 @@ namespace BotTraversal.CoreV2.Routing
             // RC173l: a mover registered through TraversalApi first (it usually pauses BotMover), then ORBIT, then BotMover
             if (general && global::BotTraversal.Api.ExternalMovers.Any && global::BotTraversal.Api.ExternalMovers.TryGetRoute(bot, out route, out corners, out index)) return true;
             if (general && OrbitRoutes.TryGetRoute(bot, out route, out corners, out index)) return true;
+            if (general && SainRoutes.TryGetRoute(bot, out route, out corners, out index)) return true;   // RC221: SAIN's own route
             bool ok = BotMoverAdapter.TryGetPath(bot, out AbstractBotPath p, out corners, out index);
             route = ok ? p : null;
             return ok;
@@ -344,14 +345,20 @@ namespace BotTraversal.CoreV2.Routing
         internal static bool AdvanceCorner(BotOwner bot, object route, Vector3[] corners, int startIndex)
             => route is AbstractBotPath p ? BotMoverAdapter.AdvanceCorner(bot, p, startIndex + 2)
                : route is global::BotTraversal.Api.ExternalRoute er ? global::BotTraversal.Api.ExternalMovers.AdvanceCorner(bot, er, corners, startIndex)   // RC173l
+               : SainRoutes.IsRoute(route) ? SainRoutes.AdvanceCorner(bot, route, corners, startIndex)   // RC221
                : OrbitRoutes.AdvanceCorner(bot, route, corners, startIndex);
 
         /// <summary>The consumer writes again after the hand-back (BotMover moving, or ORBIT's movement update ran).</summary>
         internal static bool ConsumerWrote(BotOwner bot, object route, float since)
             => route is global::BotTraversal.Api.ExternalRoute ? true   // RC173l: the external mover is resumed after the agent's tick (ExternalMovers.Tick)
-               : route is AbstractBotPath || route == null ? BotMoverAdapter.IsWriting(bot) : OrbitRoutes.WroteSince(bot, since) || BotMoverAdapter.IsWriting(bot);
+               : route is AbstractBotPath || route == null ? BotMoverAdapter.IsWriting(bot)
+               : SainRoutes.IsRoute(route) ? SainRoutes.WroteSince(bot, since) || BotMoverAdapter.IsWriting(bot)   // RC221
+               : OrbitRoutes.WroteSince(bot, since) || BotMoverAdapter.IsWriting(bot);
 
-        internal static bool OrbitRoute(object route) => route != null && !(route is AbstractBotPath) && !(route is global::BotTraversal.Api.ExternalRoute);   // RC173l
+        internal static bool OrbitRoute(object route) => route != null && !(route is AbstractBotPath) && !(route is global::BotTraversal.Api.ExternalRoute) && !SainRoutes.IsRoute(route);   // RC173l, RC221
+
+        /// <summary>RC221: a route of SAIN's own mover.</summary>
+        internal static bool SainRoute(object route) => SainRoutes.IsRoute(route);
 
         /// <summary>RC173l: a route of a mover registered through TraversalApi.</summary>
         internal static bool ExternalRoute(object route) => route is global::BotTraversal.Api.ExternalRoute;

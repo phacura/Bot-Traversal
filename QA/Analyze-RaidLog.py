@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc221_section(events, w, out)  # RC221: SAIN own routes over the links
     rc220_section(events, w, out)  # RC220: fall spots cut out of the NavMesh
     rc219_section(events, w, out)  # RC219: bodies back from outside the map, sleeping bodies left alone
     rc217_section(events, w, out)  # RC217: other mods' writes to a held body refused, ORBIT's support watch paused
@@ -3025,6 +3026,44 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc221_section(events, w, out):
+    """RC221. SAIN plans its combat moves itself (its own NavMesh.CalculatePath: moves, path to the enemy, cover, strafe) and steers
+    the body along its own corner list, so its routes never ran over a learned window. SAIN's own path queries now see a general
+    bot's links; the agent reads SAIN's route, crosses the link and hands back by moving SAIN's corner index past it (or leaves
+    the re-plan to SAIN). Lists the hooks found by shape, the mover and route state found, the scoped queries, the routes read,
+    the takeovers and the hand-backs."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = summaries[-1] if summaries else {}
+    s = last.get('rc221') or {}
+    hooks = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.adapter.hooks']
+    general = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.general.summary']
+    if rc < 221 and not s:
+        return
+    w('')
+    w('## RC221 SAIN own routes over the links')
+    sain = (hooks[-1].get('sain') if hooks else None) or {}
+    w('- SAIN: installed %s, version %s, status %s, move hooks %s, route scopes %s%s' % (
+        sain.get('installed', '-'), sain.get('version', '-'), sain.get('status', '-'), sain.get('move', '-'), sain.get('route', '-'),
+        ', error ' + str(sain.get('error')) if sain.get('error') else ''))
+    names = [n for n in ((hooks[-1].get('hooks') if hooks else None) or []) if str(n).startswith('SainRoute:')]
+    for n in names[:20]:
+        w('  - scoped: %s' % n)
+    w('- Shape: callers of the path query %s (one step up %s), left as they are %s; mover %s, route state %s' % (
+        s.get('callersFound', '-'), s.get('relayCallers', '-'), s.get('callersSkipped', '-'), s.get('mover', '-'), s.get('routeState', '-')))
+    w('- Raid: SAIN-known general bots %s, scoped queries %s, routes read %s, takeovers on SAIN routes %s; hand-backs: corner moved %s, missed %s, re-plan left to SAIN %s%s' % (
+        s.get('sainKnown', '-'), s.get('scopedCalls', '-'), s.get('routesRead', '-'), last.get('sainRouteTakeovers', '-'),
+        s.get('cornerAdvances', '-'), s.get('cornerAdvanceMisses', '-'), s.get('reissuesLeftToSain', '-'),
+        ', error ' + str(s.get('error')) if s.get('error') else ''))
+    drivers = [((g.get('drivers') or {}).get('sainRoute'), (g.get('drivers') or {}).get('orbitRoute'), (g.get('drivers') or {}).get('botMover')) for g in general]
+    if drivers:
+        w('- Drivers over the raid (SAIN route / ORBIT route / BotMover, last 8 summaries): %s' % ', '.join('/'.join('-' if v is None else str(v) for v in d) for d in drivers[-8:]))
+    out['rc221'] = {'summary': s, 'takeovers': last.get('sainRouteTakeovers'), 'scoped': names}
+    w('')
 
 
 def rc220_section(events, w, out):
