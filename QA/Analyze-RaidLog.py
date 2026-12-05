@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc228_section(events, w, out)  # RC228: no soft-cap teleport loop for a follower's own logic
     rc226_section(events, w, out)  # RC226: bodies moved out of the map are not falls; unchecked cuts; older spot files
     rc225_section(events, w, out)  # RC225: falls another mover put back, their exits to the fall spots
     rc223_section(events, w, out)  # RC223: sleeping bodies are not leaks
@@ -3030,6 +3031,43 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc228_section(events, w, out):
+    """RC228 (2.0.2). The watchdog lets a follower's own AI (a fight's search, SAIN, an EFT node) run for 20 s, then teleports it
+    near the player. In raid 20261205-220149 (1083 - 1239 s) a follower's own AI searched for an enemy 60 m away: four teleports,
+    and each time its own AI walked it back. When the same own logic was ended by a soft-cap teleport shortly before, the wait is
+    now 120 s (still bounded). Lists the first teleports, the waits left to the own AI, the teleports at the long cap, and the
+    stuck windows (from snapshots) that a wait left to the own AI explains. The stuck KPI itself is not changed."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = ((summaries[-1].get('rc228') if summaries else None) or {}).get('watchdog') or {}
+    reps = [(e.get('raidTime'), nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.watchdog.ownLogicRepeat']
+    finals = [(e.get('raidTime'), nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.watchdog'
+              and (e.get('payload') or {}).get('stage') == 2 and str((e.get('payload') or {}).get('reason') or '').endswith(':softWaitCapExceeded')
+              and str((e.get('payload') or {}).get('exemptionDetail') or '').startswith('ownLogic:')]
+    if rc < 228 and not s and not reps:
+        return
+    w('')
+    w('## RC228 Own logic of a follower: no teleport loop')
+    w('- Caps: %s s, %s s for the same own logic within %s s of its teleport' % (s.get('cap', 20), s.get('repeatCap', 120), s.get('window', 120)))
+    w('- Soft-cap teleports of an own logic: first %s, at the long cap %s; waits left to the own AI past 20 s %s (events %d)' % (
+        s.get('ownSoftCapFinals', '-'), s.get('repeatFinals', '-'), s.get('repeatWaits', '-'), len(reps)))
+    for t, b, d in finals[:20]:
+        w('  - teleport: %s at %.1f, %s after %.1f s, leader %.1f m, long cap %s' % (
+            b, t or 0, d.get('exemptionDetail'), d.get('unhealthyFor') or 0, d.get('leaderDistance') or 0, bool(d.get('repeatOwnLogic'))))
+    for t, b, d in reps[:20]:
+        w('  - left to its own AI: %s at %.1f, %s again %.0f s after its teleport, leader %.1f m' % (
+            b, t or 0, d.get('ownLogic'), d.get('sinceTeleport') or 0, d.get('leaderDistance') or 0))
+    stuck = ((out.get('stuckOver8s') or {}).get('episodes')) or []
+    explained = [ep for ep in stuck if any(b == ep.get('bot') and ep.get('start', 0) - 1 <= (t or 0) <= ep.get('end', 0) + 1 for t, b, _ in reps)]
+    w('- Stuck windows over 8 s with a wait left to the own AI: %d of %d (still counted in the KPI)' % (len(explained), len(stuck)))
+    for ep in explained[:10]:
+        w('  - %s %.1f - %.1f s (%.1f s, %s)' % (ep.get('bot'), ep.get('start', 0), ep.get('end', 0), ep.get('seconds', 0), ep.get('kind')))
+    out['rc228'] = {'summary': s, 'repeatEvents': len(reps), 'ownSoftCapTeleports': len(finals), 'stuckExplained': len(explained)}
+    w('')
 
 
 def rc226_section(events, w, out):

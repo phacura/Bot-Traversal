@@ -31,6 +31,11 @@ namespace BotTraversal.CoreV2.Arbitration
             internal float EpisodeStartedAt = -1f;
             internal string LastPathStatus = "none";
             internal float LastProgress;
+            /// <summary>RC228: the own logic the last soft-cap teleport ended, and when (NaN: none).</summary>
+            internal string LastSoftCapOwn;
+            internal float LastSoftCapAt = float.NaN;
+            /// <summary>RC228: the current soft wait passed the 20 s cap under the repeat rule (noted once per wait).</summary>
+            internal bool RepeatNoted;
         }
 
         private static readonly Dictionary<string, Track> Tracks = new Dictionary<string, Track>(StringComparer.Ordinal);
@@ -38,13 +43,31 @@ namespace BotTraversal.CoreV2.Arbitration
 
         internal static int TotalKicks { get; private set; }
         internal static int TotalFinals { get; private set; }
+        /// <summary>
+        /// RC228: soft-cap teleports that ended a follower's own logic (first time), soft waits of the same own logic that
+        /// went past 20 s without a teleport (the repeat rule), and teleports at the long cap.
+        /// </summary>
+        internal static int OwnSoftCapFinals, RepeatWaits, RepeatFinals, RepeatEvents;
+        internal const int MaxRepeatEvents = 40;
 
         internal static void Reset()
         {
             Tracks.Clear();
             TotalKicks = 0;
             TotalFinals = 0;
+            OwnSoftCapFinals = RepeatWaits = RepeatFinals = RepeatEvents = 0;
         }
+
+        internal static object Rc228Summary() => new
+        {
+            ownSoftCapFinals = OwnSoftCapFinals,
+            repeatWaits = RepeatWaits,
+            repeatFinals = RepeatFinals,
+            events = RepeatEvents,
+            cap = LivenessPolicy.SoftWaitCapSeconds,
+            repeatCap = LivenessPolicy.RepeatSoftWaitCapSeconds,
+            window = LivenessPolicy.RepeatOwnLogicWindowSeconds
+        };
 
         internal static void Tick(List<BotOwner> followers, Player leader)
         {
@@ -102,8 +125,15 @@ namespace BotTraversal.CoreV2.Arbitration
             LivenessPolicy.Verdict verdict = LivenessPolicy.Evaluate(track.Samples, track.Count, now, out float progress, out float span);
             track.LastProgress = progress;
             int stageBefore = track.State.Stage;
+            // RC228: the same own logic already ended by a soft-cap teleport just before this wait: the long cap, no teleport loop
+            string own = exemption == LivenessPolicy.Exemption.Soft ? LivenessPolicy.OwnLogicOf(why) : null;
+            float waitFrom = track.State.SoftWaitSince >= 0f ? track.State.SoftWaitSince : now;
+            bool repeat = LivenessPolicy.RepeatOwnLogic(track.LastSoftCapOwn, track.LastSoftCapAt, own, waitFrom);
             LivenessPolicy.Step step = LivenessPolicy.Advance(ref track.State, verdict, exemption, now,
-                leaderDistance > LivenessPolicy.FinalMinLeaderDistance);
+                leaderDistance > LivenessPolicy.FinalMinLeaderDistance, LivenessPolicy.SoftWaitCap(repeat));
+            if (track.State.SoftWaitSince < 0f) track.RepeatNoted = false;
+            else if (repeat && step.Fire == 0 && step.SoftWaitFor >= LivenessPolicy.SoftWaitCapSeconds && !track.RepeatNoted)
+                NoteRepeat(bot, track, own, step.SoftWaitFor, leaderDistance, now);
 
             if (stageBefore > 0 && track.State.Stage == 0 && !track.State.EpisodeOpen)
             {
@@ -135,6 +165,12 @@ namespace BotTraversal.CoreV2.Arbitration
                 track.Finals++;
                 TotalFinals++;
                 action = PitTrailDriver.LivenessTeleport(bot, step.Reason);
+                if (own != null && LivenessPolicy.SoftCapFinal(step))
+                {
+                    if (repeat) RepeatFinals++; else OwnSoftCapFinals++;
+                    track.LastSoftCapOwn = own;   // RC228: remembered, so the same own logic is not ended again within the window
+                    track.LastSoftCapAt = now;
+                }
             }
             V2Log.Event("v2.watchdog", bot, new
             {
@@ -148,6 +184,7 @@ namespace BotTraversal.CoreV2.Arbitration
                 leaderSpeed,
                 pathStatus,
                 plainDirection,   // RC173f: the plain NavMesh path also counted as a direction
+                repeatOwnLogic = repeat,   // RC228: the long cap of a repeated own logic
                 exemption = exemption.ToString(),
                 exemptionDetail = why,
                 action,
@@ -155,6 +192,26 @@ namespace BotTraversal.CoreV2.Arbitration
                 core = "coreV2",
                 nativeSuccessRecorded = false
             });
+        }
+
+        /// <summary>RC228: a soft wait of a repeated own logic passed the 20 s cap: left to the follower's own AI (once per wait).</summary>
+        private static void NoteRepeat(BotOwner bot, Track track, string own, float softWaitFor, float leaderDistance, float now)
+        {
+            track.RepeatNoted = true;
+            RepeatWaits++;
+            if (RepeatEvents >= MaxRepeatEvents) return;
+            RepeatEvents++;
+            V2Log.Event("v2.watchdog.ownLogicRepeat", bot, new
+            {
+                ownLogic = own,
+                sinceTeleport = now - track.LastSoftCapAt,
+                softWaitFor,
+                cap = LivenessPolicy.RepeatSoftWaitCapSeconds,
+                leaderDistance
+            });
+            V2Log.Info("[BT] RC228 " + bot.GetPlayer?.Profile?.Nickname + ": own logic " + own + " again " +
+                       (now - track.LastSoftCapAt).ToString("0") + " s after its teleport; left to it for up to " +
+                       LivenessPolicy.RepeatSoftWaitCapSeconds.ToString("0") + " s, no teleport loop.");
         }
 
         private static void Append(Track track, LivenessPolicy.Sample sample)

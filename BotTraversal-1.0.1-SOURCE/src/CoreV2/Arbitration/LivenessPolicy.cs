@@ -29,6 +29,19 @@ namespace BotTraversal.CoreV2.Arbitration
         internal const float StallProgressMetres = 1.0f;
         internal const float WrongDirectionMetres = -1.5f;
         internal const float SoftWaitCapSeconds = 20f;
+        /// <summary>
+        /// RC228: the soft-wait cap once the same own logic of a follower (its own AI: a fight's search, another mod's layer, an EFT node)
+        /// has already been ended by a soft-cap teleport within <see cref="RepeatOwnLogicWindowSeconds"/>. Raid
+        /// 20261205-220149 (bigmap, 1083 - 1239 s): a follower's own AI searched for an enemy 60 m from the standing player;
+        /// the 20 s cap teleported it back four times and each time its own AI walked it back to the search. A second
+        /// teleport for the same own logic only breaks that logic again, so the wait is longer - and still bounded.
+        /// </summary>
+        internal const float RepeatSoftWaitCapSeconds = 120f;
+        /// <summary>RC228: how long after a soft-cap teleport for an own logic a new soft wait of the same logic counts as a repeat.</summary>
+        internal const float RepeatOwnLogicWindowSeconds = 120f;
+        /// <summary>RC228: the exemption detail of a follower's own AI ("ownLogic:" + the logic's type name).</summary>
+        internal const string OwnLogicPrefix = "ownLogic:";
+        internal const string SoftCapReason = ":softWaitCapExceeded";
         internal const float PitSettleDistance = 12.5f;
         internal const float MinEngageDistance = 5f;
         internal const float FinalMinLeaderDistance = 6f;
@@ -141,6 +154,34 @@ namespace BotTraversal.CoreV2.Arbitration
             return Verdict.Healthy;
         }
 
+        /// <summary>RC228: the own logic named by an exemption detail ("ownLogic:X" -> X), null for any other exemption.</summary>
+        internal static string OwnLogicOf(string exemptionDetail)
+        {
+            if (exemptionDetail == null || !exemptionDetail.StartsWith(OwnLogicPrefix, StringComparison.Ordinal)) return null;
+            string own = exemptionDetail.Substring(OwnLogicPrefix.Length);
+            return own.Length == 0 ? null : own;
+        }
+
+        /// <summary>
+        /// RC228: the same own logic was already ended by a soft-cap teleport shortly before this soft wait began:
+        /// <paramref name="ownLogic"/> equals <paramref name="lastOwnLogic"/> (the own logic of the last soft-cap teleport, at
+        /// <paramref name="lastAt"/>) and the wait began (<paramref name="waitFrom"/>) within the window after it. Measured
+        /// from the wait's start, so a long wait keeps its long cap to the end instead of dropping back to 20 s mid-wait.
+        /// </summary>
+        internal static bool RepeatOwnLogic(string lastOwnLogic, float lastAt, string ownLogic, float waitFrom)
+        {
+            if (string.IsNullOrEmpty(ownLogic) || !string.Equals(lastOwnLogic, ownLogic, StringComparison.Ordinal)) return false;
+            if (float.IsNaN(lastAt) || float.IsNaN(waitFrom)) return false;
+            float since = waitFrom - lastAt;
+            return since >= 0f && since <= RepeatOwnLogicWindowSeconds;
+        }
+
+        /// <summary>RC228: the soft-wait cap - the long one for a repeated own logic, the 20 s one otherwise.</summary>
+        internal static float SoftWaitCap(bool repeatOwnLogic) => repeatOwnLogic ? RepeatSoftWaitCapSeconds : SoftWaitCapSeconds;
+
+        /// <summary>RC228: a stage-2 step that ended a soft wait at its cap (the teleport the repeat rule remembers).</summary>
+        internal static bool SoftCapFinal(Step step) => step.Fire == 2 && step.Reason != null && step.Reason.EndsWith(SoftCapReason, StringComparison.Ordinal);
+
         internal struct State
         {
             public float UnhealthySince;
@@ -168,13 +209,19 @@ namespace BotTraversal.CoreV2.Arbitration
             public int Fire;
             public float UnhealthyFor;
             public string Reason;
+            /// <summary>RC228: how long the current soft wait has lasted (0 when none).</summary>
+            public float SoftWaitFor;
         }
 
         /// <summary>
         /// Advance the per-bot watchdog state. <paramref name="canFinal"/> is false when stage 2 must not
         /// run yet (for example the leader is close); the watchdog then keeps re-kicking every 4 s.
         /// </summary>
-        internal static Step Advance(ref State state, Verdict verdict, Exemption exemption, float now, bool canFinal)
+        internal static Step Advance(ref State state, Verdict verdict, Exemption exemption, float now, bool canFinal) =>
+            Advance(ref state, verdict, exemption, now, canFinal, SoftWaitCapSeconds);
+
+        /// <summary>RC228: <see cref="Advance(ref State, Verdict, Exemption, float, bool)"/> with the soft-wait cap given (<see cref="SoftWaitCap"/>).</summary>
+        internal static Step Advance(ref State state, Verdict verdict, Exemption exemption, float now, bool canFinal, float softWaitCap)
         {
             var step = new Step { Fire = 0, UnhealthyFor = 0f, Reason = "healthy" };
             if (exemption == Exemption.Hard)
@@ -216,7 +263,8 @@ namespace BotTraversal.CoreV2.Arbitration
             if (exemption == Exemption.Soft)
             {
                 if (state.SoftWaitSince < 0f) state.SoftWaitSince = Math.Max(now - WindowSeconds, state.CountFrom);
-                if (now - state.SoftWaitSince < SoftWaitCapSeconds)
+                step.SoftWaitFor = now - state.SoftWaitSince;
+                if (now - state.SoftWaitSince < softWaitCap)
                 {
                     state.UnhealthySince = -1f;
                     state.Stage = 0;
@@ -224,7 +272,7 @@ namespace BotTraversal.CoreV2.Arbitration
                     step.Reason = "softWait";
                     return step;
                 }
-                reason += ":softWaitCapExceeded";
+                reason += SoftCapReason;
                 // The whole soft wait made no progress: count it, so stage 2 follows immediately.
                 if (state.UnhealthySince < 0f) state.UnhealthySince = state.SoftWaitSince;
             }
