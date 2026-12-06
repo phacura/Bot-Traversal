@@ -93,6 +93,7 @@ namespace BotTraversal.CoreV2.Agent
             RoomBehind = MeasureRoomBehind(player);
             LeadInLength = VaultClimbPolicy.LeadInFor(climb, RoomBehind);
             Standing = VaultClimbPolicy.StandingStart(LeadInLength);
+            if (!climb && LeadInLength < VaultClimbPolicy.LeadInMetres) AgentHost.VaultShortLeadIns++;   // RC230: a Vault off a narrow top
             TurnInPlace = false; TurnedSeconds = 0f; turnSince = -1f;
             leadIn = rawStart - dir * (Standing ? VaultClimbPolicy.StandPointMetres : LeadInLength);
             // only the height comes from the NavMesh: a sampled point off the line would start the run-in off it, and the

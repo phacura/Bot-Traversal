@@ -1383,7 +1383,16 @@
 | 起因 | 隊友自己的 AI（打完後找敵人）把它帶到 60 m 外；看門狗 20 秒上限傳送 4 次，每次它自己的 AI 又帶回去；自動傳送每 10 分鐘 1.99 次。 |
 | 內容 | `LivenessPolicy.RepeatOwnLogic`／`SoftWaitCap`：同一個隊友的同一種自己的 AI 在 20 秒上限傳送後 120 秒內又開始等待，上限改成 120 秒（仍有上限）；`LivenessWatchdog` 記下最後一次上限傳送的 AI 類型和時間，`v2.watchdog.ownLogicRepeat`、`repeatOwnLogic`。summary `rc228`、分析器 RC228。 |
 | 驗證 | 測試第 136 節（AI 類型解析、同一種才算、窗口從等待開始量、長上限不中途掉回 20 秒、模擬 RC227 的 Chris：傳送 4 次變 1 次、不同的 AI 照 20 秒、接線、沒有名稱、文件）。版本 pin 依規則遷移。 |
-| 下一步 | RC229：實機驗收（隊友打完後自己找敵人時不再每 20 秒傳送；自動傳送降低）。 |
+| 下一步 | RC229 實機（海關 20261206-215858，單人 Fika host、4 個隊員）：RC228 的循環沒有再發生；新的箱子 → 頂面路線找到 3 個問題——Jump 的替代選了停在起跳點的 Vault、頂面上走的 3.5 - 4.0 m 超過 gap 上限、窄頂面翻越退 1.2 m 掉下去（見 RC230）。 |
+
+## RC230（2.0.2）：Jump 的替代連結要真的跨過去、gap 4.5 m、窄頂面翻越縮短助跑
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | Jump 的替代 Vault #800001 終點離起跳點 0.7 m（符合 RC173n 的 3 m 條件但沒跨過去），換過去後被當成走完，隊員追不完整的路、被傳送或繞 60 m；頂面上走 3.5 - 4.0 m 沒接成路線（`noNextLeg`）；窄頂面（0.9 m）翻越退 1.2 m 掉下去。 |
+| 內容 | `RunUpPolicy.StandInMovesOn`（終點在起跳點 1 m／0.5 m 內不算；Jump 落在 NavMesh 外時要落在同一處，`LegChainPolicy.JoinPlanar`／`JoinVertical`），`AgentRecovery.StandInCrosses` 在 `FindRunUpStandIn` 裡檢查；`LegChainPolicy.GapPlanar` 3 → 4.5 m（≤ `CapturePolicy.ChainMaxMetres`）；`VaultClimbPolicy.LeadInFor`：Vault 空間不夠時助跑 = 空間 - 0.15 m、至少 0.3 m，不站著起步。summary `rc230`、分析器 RC230。 |
+| 驗證 | 測試第 137 節（這局的替代被擋、往前的替代照用、NavMesh 外的落點、NaN、接線在 AlternateFits 之前；gap 4.5 m 的邊界與 3.5 - 4.0 m 的走法；Vault 0.9 m → 0.75 m、0.45 m → 0.3 m、從不站著起步、Climb 不變；計數、summary、分析器、沒有名稱、文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC231：實機驗收（同一條箱子 → 頂面路線：替代不再停在起跳點、頂面那段接成路線、窄頂面翻越不掉下去）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

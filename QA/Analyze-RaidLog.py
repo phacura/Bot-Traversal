@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc230_section(events, w, out)  # RC230: Jump stand-ins cross, longer gap legs, short Vault run-ins
     rc228_section(events, w, out)  # RC228: no soft-cap teleport loop for a follower's own logic
     rc226_section(events, w, out)  # RC226: bodies moved out of the map are not falls; unchecked cuts; older spot files
     rc225_section(events, w, out)  # RC225: falls another mover put back, their exits to the fall spots
@@ -3031,6 +3032,52 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc230_section(events, w, out):
+    """RC230 (2.0.2). Raid 20261206-215858 (bigmap, a box-to-top route): (1) a Vault onto a box stood in for a Jump that takes
+    off from that box top - it ended 0.7 m from the takeoff, the swap credited the Jump's trail step and the followers chased
+    partial paths, were teleported or went 60 m round; a stand-in must now cross what the Jump crosses (not end at its takeoff,
+    and land where the Jump lands when that is off the NavMesh). (2) The player walked 3.5 - 4.0 m along the top between two
+    legs; a gap leg may now be 4.5 m (was 3 m). (3) A Vault from a narrow top (room 0.9 m) walked back 1.2 m and fell off;
+    a Vault now runs in from the room there is (room - 0.15 m, at least 0.3 m). Lists the stand-ins taken and refused, the gap
+    tests over 3 m and the Vault starts with a short run-in."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc230') if summaries else None) or {}
+    if rc < 230 and not s:
+        return
+    stand_ins = [(e.get('raidTime'), nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.jumpStandIn']
+    alts = [(e.get('raidTime'), nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.alternate']
+    gaps = [e.get('payload') or {} for e in events if e.get('eventType') == 'link.gapTest']
+    long_gaps = [g for g in gaps if (g.get('planar') or 0) > 3.0]
+    starts = []
+    for e in events:
+        if e.get('eventType') not in ('v2.agent.result', 'v2.agent.failure'):
+            continue
+        p = e.get('payload') or {}
+        st = (p.get('vault') or {}).get('start') or {}
+        if st and not st.get('standing') and (st.get('leadIn') or 1.2) < 1.2:
+            starts.append((e.get('raidTime'), nick(e), p, st))
+    w('')
+    w('## RC230 Jump stand-ins cross, longer gap legs, short Vault run-ins')
+    w('- Stand-ins refused: ending at the Jump takeoff %s, not landing where an off-NavMesh Jump lands %s (checks, not crossings)' % (
+        s.get('standInsBackStepRefused', '-'), s.get('standInsOffNavMeshRefused', '-')))
+    w('- Stand-ins taken: before the Jump %d, alternates %d' % (len(stand_ins), len(alts)))
+    for t, b, d in stand_ins[:10]:
+        w('  - %s at %.1f: Jump #%s -> %s #%s (%s)' % (b, t or 0, d.get('from'), d.get('kind'), d.get('to'), d.get('why')))
+    w('- Gap legs: up to %s m; gap tests %d, over 3 m %d (walkable or bent %d)' % (
+        s.get('gapPlanar', '-'), len(gaps), len(long_gaps), sum(1 for g in long_gaps if g.get('result') in ('walkable', 'bent'))))
+    for g in long_gaps[:10]:
+        w('  - #%s -> #%s %.2f m, dy %.2f: %s' % (g.get('from'), g.get('to'), g.get('planar') or 0, g.get('dy') or 0, g.get('result')))
+    w('- Vault/Climb run-ins shorter than 1.2 m: %d (Vault short run-ins %s)' % (len(starts), s.get('vaultShortLeadIns', '-')))
+    for t, b, p, st in starts[:10]:
+        w('  - %s at %.1f: %s #%s room %s m, run-in %s m, %s' % (
+            b, t or 0, p.get('kind'), p.get('edgeId'), st.get('room'), st.get('leadIn'), p.get('outcome') or p.get('detail') or '-'))
+    out['rc230'] = {'summary': s, 'standInsTaken': len(stand_ins), 'longGapTests': len(long_gaps), 'shortRunIns': len(starts)}
+    w('')
 
 
 def rc228_section(events, w, out):

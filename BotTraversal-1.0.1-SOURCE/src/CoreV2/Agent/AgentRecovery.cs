@@ -505,6 +505,8 @@ namespace BotTraversal.CoreV2.Agent
                 mask &= AgentHost.UsableClassMaskOf(Bot);
                 if (mask == 0) return null;
                 PrivateLinkPublisher.Nearest(takeoff, mask, 8, Alternates);
+                Vector3 jumpExit = PrivateLinkPublisher.U(edge.Exit);
+                bool jumpLandsOnNavMesh = global::BotTraversal.CoreV2.Host.CoreV2Host.ExitOnNavMesh(edge);   // RC230
                 foreach (var kv in Alternates)
                 {
                     TraversalEdge e = kv.Value;
@@ -512,6 +514,7 @@ namespace BotTraversal.CoreV2.Agent
                     float entryGap = Planar(PrivateLinkPublisher.U(e.Entry), takeoff);
                     if (!(entryGap <= RunUpPolicy.AlternateEntryMetres)) continue;
                     Vector3 es = PrivateLinkPublisher.U(e.SettleOut);
+                    if (!StandInCrosses(e, es, takeoff, jumpSettle, jumpExit, jumpLandsOnNavMesh)) continue;   // RC230: a stand-in crosses what the Jump crosses
                     float settleGap = Planar(es, jumpSettle), dy = es.y - jumpSettle.y, walkOn = float.NaN;
                     if (!RunUpPolicy.AlternateFits(entryGap, settleGap, dy, float.NaN))
                     {
@@ -523,6 +526,23 @@ namespace BotTraversal.CoreV2.Agent
             }
             catch { }
             return null;
+        }
+
+        /// <summary>
+        /// RC230 (RunUpPolicy.StandInMovesOn): the stand-in does not end at the Jump's takeoff point (a back-step), and when the
+        /// Jump lands off the NavMesh it lands where the Jump lands (its settle at the Jump's settle, or its exit at the Jump's exit).
+        /// </summary>
+        private static bool StandInCrosses(TraversalEdge e, Vector3 es, Vector3 takeoff, Vector3 jumpSettle, Vector3 jumpExit, bool jumpLandsOnNavMesh)
+        {
+            Vector3 ex = PrivateLinkPublisher.U(e.Exit);
+            float settleToTakeoff = Planar(es, takeoff), settleToTakeoffDy = es.y - takeoff.y;
+            float settleGap = Planar(es, jumpSettle), settleDy = es.y - jumpSettle.y;
+            float exitGap = Planar(ex, jumpExit), exitDy = ex.y - jumpExit.y;
+            if (RunUpPolicy.StandInMovesOn(settleToTakeoff, settleToTakeoffDy, jumpLandsOnNavMesh, settleGap, settleDy) ||
+                RunUpPolicy.StandInMovesOn(settleToTakeoff, settleToTakeoffDy, jumpLandsOnNavMesh, exitGap, exitDy)) return true;
+            if (!RunUpPolicy.StandInMovesOn(settleToTakeoff, settleToTakeoffDy, true, float.NaN, float.NaN)) AgentHost.StandInsBackStepRefused++;
+            else AgentHost.StandInsOffNavMeshRefused++;
+            return false;
         }
 
         /// <summary>

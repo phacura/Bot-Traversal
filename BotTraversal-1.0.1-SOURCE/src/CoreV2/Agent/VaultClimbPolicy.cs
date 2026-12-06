@@ -150,12 +150,18 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>
         /// The lead-in length for the room behind the raw start on its own surface (NaN: not measured): the full 1.2 m
         /// with room for it; a Climb with less gets room - 0.15 m (at least 0.6 m), or 0 - a standing start - below that.
-        /// A Vault keeps 1.2 m (it needs the run gait).
+        /// RC230 (raid 20261206-215858): a Vault taken from a narrow top (room 0.9 m) walked back its full 1.2 m, stepped
+        /// off the top's side (airborne, runInStalled) and was teleported. A Vault with less room now gets room - 0.15 m too,
+        /// at least <see cref="VaultLeadInMinMetres"/> - never a standing start (it still runs in); with room it keeps 1.2 m
+        /// (was: a Vault kept 1.2 m whatever the room).
         /// </summary>
+        internal const float VaultLeadInMinMetres = 0.3f;
+
         internal static float LeadInFor(bool climb, float roomBehind)
         {
-            if (!climb || !Finite(roomBehind) || roomBehind >= LeadInMetres + RoomMargin) return LeadInMetres;
+            if (!Finite(roomBehind) || roomBehind >= LeadInMetres + RoomMargin) return LeadInMetres;
             float shortLeadIn = roomBehind - RoomMargin;
+            if (!climb) return Math.Max(VaultLeadInMinMetres, shortLeadIn);   // RC230: a Vault runs in from what room there is
             return shortLeadIn >= ShortLeadInMinMetres ? shortLeadIn : 0f;
         }
 

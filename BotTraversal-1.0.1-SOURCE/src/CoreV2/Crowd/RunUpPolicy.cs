@@ -94,6 +94,29 @@ namespace BotTraversal.CoreV2.Crowd
             return !float.IsNaN(walkOn) && walkOn <= AlternateWalkOnMetres;
         }
 
+        /// <summary>
+        /// RC230 (raid 20261206-215858, solo host, 4 followers): a Vault onto a box was taken as the stand-in of a Jump that
+        /// takes off from that box top. Its entry is near the takeoff and its settle 2.5 m from the Jump's - it fit rule 4 -
+        /// but it ends 0.7 m from the takeoff point: it brings the bot up to where the Jump starts, not over the gap. The swap
+        /// credited the Jump's trail step, the next step (entry off the NavMesh) was refused and the followers chased a partial
+        /// path, were teleported or went 60 m round. A stand-in must cross what the Jump crosses:
+        ///  - its settle point may not lie at the Jump's takeoff (<see cref="StandInBackStepPlanar"/> across and
+        ///    <see cref="StandInBackStepDy"/> up or down): that is a back-step, not a crossing;
+        ///  - when the Jump lands off the NavMesh there is no plain walk on from somewhere near: the stand-in must land where
+        ///    the Jump lands (its settle or exit within the leg-chain join, LegChainPolicy.JoinPlanar / JoinVertical).
+        /// NaN gaps count as "not at the takeoff" and "not at the landing".
+        /// </summary>
+        internal const float StandInBackStepPlanar = 1.0f, StandInBackStepDy = 0.5f;
+
+        internal static bool StandInMovesOn(float settleToTakeoff, float settleToTakeoffDy, bool jumpLandsOnNavMesh, float landingGap, float landingDy)
+        {
+            bool backStep = !float.IsNaN(settleToTakeoff) && settleToTakeoff <= StandInBackStepPlanar &&
+                            !float.IsNaN(settleToTakeoffDy) && Math.Abs(settleToTakeoffDy) <= StandInBackStepDy;
+            if (backStep) return false;
+            if (jumpLandsOnNavMesh) return true;
+            return !float.IsNaN(landingGap) && landingGap <= LegChainPolicy.JoinPlanar && !float.IsNaN(landingDy) && Math.Abs(landingDy) <= LegChainPolicy.JoinVertical;
+        }
+
         /// <summary>Rule 4 from the line: a Jump waiter behind others for 2 s takes a free stand-in link (once per crossing).</summary>
         internal static bool SplitLine(EdgeClass cls, int queueIndex, float waitedSeconds, bool alternateLineEmpty, int alternatesThisCrossing)
             => cls == EdgeClass.Jump && queueIndex >= 1 && !float.IsNaN(waitedSeconds) && waitedSeconds >= LineSplitWaitSeconds &&

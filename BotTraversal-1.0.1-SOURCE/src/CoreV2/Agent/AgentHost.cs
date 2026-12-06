@@ -84,6 +84,9 @@ namespace BotTraversal.CoreV2.Agent
         // RC173t: step-back vertices dropped from composed Walk lanes (rule 1); route Walks that handed over straight into their
         // published run-up link / hand-overs that rejoined instead (rule 2)
         internal static int LaneBacktracksDropped, RouteChained, RouteChainsRefused;
+        // RC230: Jump stand-ins refused as back-steps (they end at the takeoff) / for a Jump landing off the NavMesh (not at its
+        // landing); Vault run-ins shortened to the measured room behind (a narrow top)
+        internal static int StandInsBackStepRefused, StandInsOffNavMeshRefused, VaultShortLeadIns;
         internal static int LegChainsStarted, LegsChained;   // RC175a
         internal static int GapLegsCrossed;   // RC210: a chain's walk gaps crossed
         internal static int GapStartGates, GapCrouchLate;   // RC213: gap walks gated at the tested line's start / gone down at their crouch point
@@ -662,6 +665,7 @@ namespace BotTraversal.CoreV2.Agent
             BehindBodiesIgnored = ExitHolds = 0;   // RC173r
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
             LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
+            StandInsBackStepRefused = StandInsOffNavMeshRefused = VaultShortLeadIns = 0;   // RC230
             LegChainsStarted = LegsChained = 0;   // RC175a
             GapLegsCrossed = 0;   // RC210
             GapStartGates = GapCrouchLate = 0;   // RC213
@@ -841,6 +845,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
                 rc228 = new { watchdog = global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Rc228Summary() },   // RC228: no soft-cap teleport loop for a follower's own logic
+                rc230 = new { standInsBackStepRefused = StandInsBackStepRefused, standInsOffNavMeshRefused = StandInsOffNavMeshRefused, vaultShortLeadIns = VaultShortLeadIns, gapPlanar = global::BotTraversal.CoreV2.Knowledge.LegChainPolicy.GapPlanar },   // RC230: stand-ins cross, longer gap legs, short Vault run-ins
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
                 // at the exit / crossings walked crouched) and the pose guard (restores of every hold, refusals by writer)

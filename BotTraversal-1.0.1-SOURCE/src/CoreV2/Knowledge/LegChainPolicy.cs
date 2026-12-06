@@ -83,8 +83,12 @@ namespace BotTraversal.CoreV2.Knowledge
         /// leg: Walk class, at most <see cref="GapPlanar"/> across and <see cref="GapVertical"/> up or down), and its first leg
         /// may end on the NavMesh when the next leg starts off it (an island start: without a next leg it is no chain and no
         /// refusal, the leg is a link of its own). A direct join still comes first. Without the gap test nothing changes.
+        /// RC230 (raid 20261206-215858, a box-to-top route): the player walked 3.5-4.0 m along a top off the NavMesh
+        /// between two legs; with 3 m no chain formed (noNextLeg) and the followers chased partial paths round. The gap may now
+        /// be 4.5 m across (was: 3.0 m) - still within a demonstration chain's spatial gap (CapturePolicy.ChainMaxMetres) and
+        /// still only where the host's test finds a standing body clear and ground under every step of it.
         /// </summary>
-        internal const float GapPlanar = 3.0f, GapVertical = 0.6f;
+        internal const float GapPlanar = 4.5f, GapVertical = 0.6f;
         internal const float GapWalkSpeed = 1.2f;    // the gap leg's learned duration: across at a walk
         internal const int GapIdBase = 800000000;    // gap legs: never a link of their own, never an id of the link registry
         internal const string GapKeyPrefix = "gap:";
