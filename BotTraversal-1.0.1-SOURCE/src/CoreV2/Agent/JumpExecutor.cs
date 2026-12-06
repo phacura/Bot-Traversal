@@ -37,6 +37,8 @@ namespace BotTraversal.CoreV2.Agent
         internal string FailureReason, Completion, TakeoffBlock, Refused;
         internal readonly Dictionary<string, int> Blocks = new Dictionary<string, int>();
         internal float Along, Lateral, Forward, FacingDot, HeadingDot, Speed;
+        internal float HeadingCross;   // RC232: the planar heading's share across the jump line (left positive)
+        internal float AtLanding;      // RC232: the predicted landing lateral at the takeoff (JumpPolicy.LandingLateral)
         internal float SpeedCap = float.NaN;
         // takeoff sample (G6; legacy learningV414JumpTakeoffCapabilitySnapshot / learningV354JumpRollingActuatorLeadTriggered)
         internal float AtForward, AtLateral, AtFacing, AtHeading, AtSpeed, AtLead, AtDistance;
@@ -87,6 +89,7 @@ namespace BotTraversal.CoreV2.Agent
             RunUpLane = -1; FarSide = false; SprintCorrections = 0;   // RC171c
             StandIn = standIn; DemonstratedSpeed = 0f; OutOfRange = null; RunTakeoff = false;   // RC173s
             verticalSpeed.Reset();   // RC173j
+            AtLanding = 0f;   // RC232
             AtForward = AtLateral = AtFacing = AtHeading = AtSpeed = AtLead = AtDistance = 0f; AtState = null; AtSprinting = false;
             Vector3 pos = player.Position;
             length = Planar(staging, settle);
@@ -190,6 +193,7 @@ namespace BotTraversal.CoreV2.Agent
             Vector3 v = player.Velocity; v.y = 0f;
             Speed = v.magnitude;
             HeadingDot = Speed > 0.05f ? Vector3.Dot(v / Speed, dir) : -1f;
+            HeadingCross = Speed > 0.05f ? Vector3.Dot(v / Speed, new Vector3(-dir.z, 0f, dir.x)) : 0f;   // RC232
         }
 
         /// <summary>One frame. Running with a direction (RC171c: also while landing), Completed or Failed.</summary>
@@ -226,6 +230,7 @@ namespace BotTraversal.CoreV2.Agent
                     var t = new JumpPolicy.Takeoff
                     {
                         Forward = Forward, Lateral = Mathf.Abs(Lateral), FacingDot = FacingDot, HeadingDot = HeadingDot, Speed = Speed,
+                        SignedLateral = Lateral, HeadingCross = HeadingCross, Span = span,   // RC232
                         Grounded = grounded, CanJump = mc != null && mc.CanJump, Transition = state == EPlayerState.Transition,
                         RunState = state == EPlayerState.Run, SprintState = state == EPlayerState.Sprint
                     };
@@ -236,6 +241,7 @@ namespace BotTraversal.CoreV2.Agent
                         string busy = VaultClimbExecutor.BodyBusy(bot, player);
                         if (busy != null) return Fail("jumpBodyBusy", busy);
                         AtForward = Forward; AtLateral = t.Lateral; AtFacing = FacingDot; AtHeading = HeadingDot; AtSpeed = Speed;
+                        AtLanding = JumpPolicy.LandingLateral(Lateral, HeadingDot, HeadingCross, span);   // RC232
                         AtLead = JumpPolicy.TakeoffLead(Speed); AtDistance = Planar(pos, rawStart);
                         AtState = state.ToString(); AtSprinting = MotionDriver.IsSprinting(bot);
                         RunTakeoff = sprintJump && state != EPlayerState.Sprint;   // RC173s rule 2
@@ -247,6 +253,7 @@ namespace BotTraversal.CoreV2.Agent
                     }
                     TakeoffBlock = block;
                     Blocks[block] = Blocks.TryGetValue(block, out int n) ? n + 1 : 1;
+                    if (n == 0 && block == JumpForwardPolicy.LandingLateral) AgentHost.JumpLandingLateralHeld++;   // RC232: once per crossing
                     // RC173s rule 4: past the takeoff window without jumping (legacy MissedJumpWindow) is the arbiter's - a stand-in
                     // link first - never a walk back to a run-up point (RC171b - RC173f walked back up to twice, 6 m)
                     if (JumpForwardPolicy.Missed(Forward))

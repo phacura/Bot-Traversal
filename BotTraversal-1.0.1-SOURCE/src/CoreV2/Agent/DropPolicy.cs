@@ -73,6 +73,16 @@ namespace BotTraversal.CoreV2.Agent
         internal static State Begin(float along, float bodyY, float now)
             => new State { BestAlong = along, LastAdvanceAt = now, AirborneSince = -1f, LandingStableSince = -1f, LowestY = bodyY };
 
+        /// <summary>RC232 rule C: a step back of this much or more before the drop is counted.</summary>
+        internal const float BackStepMetres = 0.25f;
+
+        /// <summary>RC232 rule C: the largest way back along the drop so far (begin minus now, never negative).</summary>
+        internal static float BackStep(float sofar, float beginAlong, float along)
+        {
+            if (float.IsNaN(beginAlong) || float.IsNaN(along)) return sofar;
+            return Math.Max(sofar, beginAlong - along);
+        }
+
         /// <summary>Expected fall height of the link (>= the minimum descent).</summary>
         internal static float ExpectedDrop(float stagingY, float settleY) => Math.Max(MinDescentMetres, stagingY - settleY);
 

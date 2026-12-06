@@ -609,6 +609,7 @@ namespace BotTraversal.CoreV2.Agent
             approachFacedLink = false;   // RC172c2
             approachSprintReleases = 0;   // RC172c4
             startedInside = false;   // RC173j
+            aheadAtLipNoted = dropStillNoted = false;   // RC232
             insideOffLineNoted = false;   // RC199
             arriveMetres = arrive;
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
@@ -663,8 +664,10 @@ namespace BotTraversal.CoreV2.Agent
             input.ArriveMetres = arriveMetres;
             float arrive = arriveMetres > 0f ? arriveMetres : AgentStateMachine.ApproachArriveMetres;
             // RC173j: a waiting body that slid over a Drop's lip is inside the drop: it arrives where it is (DropDown #239)
+            bool dropInPlace = false;   // RC232 rule C: the Drop starts where the body stands
             if (edgeClass == EdgeClass.Drop && !detourAfterApproach && EdgeId >= 0 && !approachVia.HasValue && BodyInsideDrop(p))
             {
+                dropInPlace = true;
                 if (!startedInside) { startedInside = true; AgentHost.DropsStartedInside++; }
                 d = 0f;
                 input.DistanceToStaging = 0f;
@@ -673,6 +676,7 @@ namespace BotTraversal.CoreV2.Agent
             // bots slid 0.65 m on while waiting and were walked back 0.25 m before every drop)
             if (edgeClass == EdgeClass.Drop && !detourAfterApproach && EdgeId >= 0 && !approachVia.HasValue && d > arrive && BodyAheadOnDrop(p))
             {
+                dropInPlace = true;
                 if (!startedInside) { startedInside = true; AgentHost.DropAheadStarts++; }
                 d = 0f;
                 input.DistanceToStaging = 0f;
@@ -701,7 +705,14 @@ namespace BotTraversal.CoreV2.Agent
                 }
             }
             else if (EdgeId >= 0) PortalAdmission.RequestEntry(Line, Id, now, ToStaging(), out queueIndex); // stay in line
-            if (to.sqrMagnitude > 1e-4f)
+            if (dropInPlace)
+            {
+                // RC232 rule C: no step toward the staging point behind it - the body faces the drop and the executor walks it on
+                Vector3 drop = settle - staging; drop.y = 0f;
+                if (drop.sqrMagnitude > 1e-4f) MotionDriver.Face(lease, drop);
+                if (!dropStillNoted) { dropStillNoted = true; AgentHost.DropInPlaceStill++; }
+            }
+            else if (to.sqrMagnitude > 1e-4f)
             {
                 MotionDriver.Move(lease, to);
                 // RC172c2: a short step back to the staging / run-in point, and the last metres, face the link (raid
@@ -763,11 +774,17 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC199: this approach found a body below the lip but off the drop's path (counted once).</summary>
         private bool insideOffLineNoted;
 
+        /// <summary>RC232 rule C: this approach started a Drop at the lip's height (counted once).</summary>
+        private bool aheadAtLipNoted, dropStillNoted;
+
         /// <summary>RC173s rule 6: ForwardStartPolicy.DropAhead on staging -> settle.</summary>
         private bool BodyAheadOnDrop(Vector3 p)
         {
             WalkPolicy.Project(p.x, p.z, staging.x, staging.z, settle.x, settle.z, out float along, out float lateral, out float length);
-            return ForwardStartPolicy.DropAhead(along, lateral, p.y - staging.y, length);
+            float dyLip = edge != null && !float.IsNaN(edge.Entry.Y) ? p.y - edge.Entry.Y : float.NaN;   // RC232 rule C
+            bool ahead = ForwardStartPolicy.DropAhead(along, lateral, p.y - staging.y, dyLip, length);
+            if (ahead && !ForwardStartPolicy.DropAhead(along, lateral, p.y - staging.y, length) && !aheadAtLipNoted) { aheadAtLipNoted = true; AgentHost.DropAheadAtLip++; }
+            return ahead;
         }
 
         /// <summary>

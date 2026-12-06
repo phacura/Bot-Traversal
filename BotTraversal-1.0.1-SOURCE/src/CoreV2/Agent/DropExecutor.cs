@@ -53,6 +53,13 @@ namespace BotTraversal.CoreV2.Agent
         /// <summary>RC195: the body has reached the crouch point of the run-in (stays true for the attempt).</summary>
         internal bool CrouchDue;
 
+        /// <summary>
+        /// RC232 rule C: how far the body went back along the drop, while still on top, from where the drop began (the step back
+        /// before a drop; 0 when the walk-to-start of a run-in is pending at the beginning).
+        /// </summary>
+        internal float BackStep;
+        private float beginAlong = float.NaN;
+
         internal void Begin(Vector3 staging, Vector3 settle, Vector3 position, float now) => Begin(staging, settle, null, false, default(V3), position, now);
 
         /// <param name="runIn">RC195: the run-in points after the staging point (TraversalEdge.RunIn), or null.</param>
@@ -77,6 +84,8 @@ namespace BotTraversal.CoreV2.Agent
             else WalkPolicy.Project(position.x, position.z, start.x, start.z, end.x, end.z, out along, out _, out length);
             if (!CrouchDue && float.IsNaN(crouchArc)) CrouchDue = true;
             state = DropPolicy.Begin(along, position.y, now);
+            BackStep = 0f;   // RC232 rule C
+            beginAlong = lane != null && follower.EntryPending ? float.NaN : along;
             FailureReason = null;
             Phase = DropPhase.WalkOff;
             Descended = Airborne = false;
@@ -116,6 +125,8 @@ namespace BotTraversal.CoreV2.Agent
                 axis = length > 1e-3f ? new Vector3((end.x - start.x) / length, 0f, (end.z - start.z) / length) : Vector3.zero;
             }
             Along = progress; Lateral = lateral;
+            if (!float.IsNaN(beginAlong) && !state.SawAirborne && !DropPolicy.HasDescended(start.y, pos.y, end.y))
+                BackStep = DropPolicy.BackStep(BackStep, beginAlong, progress);   // RC232 rule C
             bool grounded = player.MovementContext != null && player.MovementContext.IsGrounded;
             var input = new DropPolicy.Input
             {

@@ -133,6 +133,55 @@ namespace BotTraversal.CoreV2.Agent
             return State == AgentState.Execute;
         }
 
+        // RC232 rule A: when the off-NavMesh hold began (-1: none) and when the trail was last asked
+        private float offMeshHoldSince = -1f, offMeshAskedAt = -1f;
+
+        /// <summary>RC232 rule A: still holding, and not yet time to ask the trail again (nothing else would release the body).</summary>
+        private bool OffMeshHoldWaits(float now)
+        {
+            if (offMeshHoldSince < 0f) return false;
+            if (!lease.Valid || FinishOnly || ticket.Valid || !AgentHost.Alive(Bot) || SuspendNow() != SuspendReason.None) return false;
+            return OffMeshHoldPolicy.Waits(now - offMeshHoldSince, now - offMeshAskedAt);
+        }
+
+        /// <summary>
+        /// RC232 rule A (OffMeshHoldPolicy): a trail step ended off the plain NavMesh and the trail had nothing to go on with:
+        /// the body stays held where it stands (Exit, zero input) and the trail is asked again a second later. False: hand back.
+        /// </summary>
+        private bool HoldOffMesh(float now)
+        {
+            bool releasable = lease.Valid && !FinishOnly && !ticket.Valid && AgentHost.Alive(Bot) && SuspendNow() == SuspendReason.None;
+            bool known = BotMoverAdapter.TryPosition(Bot, out Vector3 body);
+            bool onNavMesh = !known || OnPlainNavMesh(body, 0.35f, 0.4f);
+            string end = OffMeshHoldPolicy.Ends(Planned, onNavMesh, releasable, offMeshHoldSince >= 0f ? now - offMeshHoldSince : 0f);
+            if (end != null) { EndOffMeshHold(end, now); return false; }
+            if (offMeshHoldSince < 0f)
+            {
+                offMeshHoldSince = now;
+                AgentHost.OffMeshHolds++;
+                V2Log.Event("v2.agent.offMeshHold", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), maxSeconds = OffMeshHoldPolicy.MaxSeconds, body = Body() });
+            }
+            offMeshAskedAt = now;
+            Enter(AgentState.Exit, now, 0f);
+            return true;
+        }
+
+        /// <summary>RC232 rule A: the hold ends (logged and counted once); nothing when no hold runs.</summary>
+        private void EndOffMeshHold(string reason, float now)
+        {
+            if (offMeshHoldSince < 0f) return;
+            float held = now - offMeshHoldSince;
+            offMeshHoldSince = offMeshAskedAt = -1f;
+            switch (reason)
+            {
+                case OffMeshHoldPolicy.Chained: AgentHost.OffMeshHoldsChained++; break;
+                case OffMeshHoldPolicy.OnNavMesh: AgentHost.OffMeshHoldsOnNavMesh++; break;
+                case OffMeshHoldPolicy.Timeout: AgentHost.OffMeshHoldsTimedOut++; break;
+                default: AgentHost.OffMeshHoldsReleased++; break;
+            }
+            V2Log.Event("v2.agent.offMeshHoldEnd", Bot, new { edgeId = EdgeId, reason, seconds = Math.Round(held, 2), body = Body() });
+        }
+
         /// <summary>RC175a: a published leg chain (LegChainPolicy) starts with its first leg; any other link ends a chain.</summary>
         private void BeginLegChain(TraversalEdge link)
         {
@@ -198,6 +247,7 @@ namespace BotTraversal.CoreV2.Agent
             ApiEnd(true);   // RC173k
             AgentHost.Crossed++;
             if (edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
+            if (edgeClass == EdgeClass.Drop && drop.BackStep >= DropPolicy.BackStepMetres) AgentHost.DropBackSteps++;   // RC232 rule C
             if (edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
             if (edgeClass == EdgeClass.Drop && drop.StalledLanding) AgentHost.DropStalledLandings++;   // RC199
             if (edgeClass == EdgeClass.Drop && drop.Level) AgentHost.DropLevelArrivals++;   // RC208

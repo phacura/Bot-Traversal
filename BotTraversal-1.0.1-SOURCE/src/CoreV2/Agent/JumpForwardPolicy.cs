@@ -30,6 +30,7 @@ namespace BotTraversal.CoreV2.Agent
         internal const float RunRoomMetres = 0.6f;          // a Run jump reaches the Run state and 1.1 m/s within this from a standstill
         internal const float InPlaceLateral = 0.6f;         // rule 5: on the jump line
         internal const float ShortApproachMetres = 1.1f;    // rule 5: the fallback approach point before the takeoff point
+        internal const string LandingLateral = "landingLateral";   // RC232
         internal const string PastTakeoff = "pastTakeoff", OffLine = "offLine", NoRoom = "noRoom";
 
         private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
@@ -65,6 +66,7 @@ namespace BotTraversal.CoreV2.Agent
             if (!(t.Lateral <= JumpPolicy.MaxLateral)) return "lateral";
             if (!(t.FacingDot >= JumpPolicy.MinFacingDot)) return "facing";
             if (!(t.HeadingDot >= JumpPolicy.MinHeadingDot)) return "heading";
+            if (!JumpPolicy.LandsOnLine(t)) return LandingLateral;   // RC232: the heading carries the body off the landing
             if (!(t.Speed >= JumpPolicy.MinSpeed)) return "speed";
             if (!GaitOk(sprintJump, t.SprintState, t.RunState, t.Speed, demonstratedSpeed, standIn)) return "gait";
             if (!t.CanJump) return "canJump";
@@ -144,6 +146,24 @@ namespace BotTraversal.CoreV2.Agent
             if (!(along > 0f)) return false;
             float max = Math.Min(AheadMaxMetres, AheadLengthFraction * length);
             return along <= max && Math.Abs(lateral) <= AheadLateral && Math.Abs(dy) <= AheadMaxDy;
+        }
+
+        /// <summary>
+        /// RC232 rule C (raid 20261206-223711, a temporary DropDown off a top the NavMesh does not cover): the staging point sat on
+        /// the NavMesh 0.44 m below and 0.48 m behind the lip the player stepped off. Three queued followers stood on the lip,
+        /// 0.42 - 0.72 m past the staging point and 0.41 - 0.51 m above it - over AheadMaxDy - and were walked back to the staging
+        /// point at 2.2 m/s, carried on past it and turned round (175 - 185 degrees) before every drop. The body's height is
+        /// measured against the staging point or the drop's lip (its entry), whichever it is nearer to.
+        /// </summary>
+        internal static bool DropAhead(float along, float lateral, float dyStaging, float dyLip, float length)
+            => DropAhead(along, lateral, NearerDy(dyStaging, dyLip), length);
+
+        /// <summary>RC232 rule C: the height difference nearer to zero (NaN: the other one).</summary>
+        internal static float NearerDy(float dyStaging, float dyLip)
+        {
+            if (float.IsNaN(dyLip) || float.IsInfinity(dyLip)) return dyStaging;
+            if (float.IsNaN(dyStaging) || float.IsInfinity(dyStaging)) return dyLip;
+            return Math.Abs(dyLip) < Math.Abs(dyStaging) ? dyLip : dyStaging;
         }
     }
 }

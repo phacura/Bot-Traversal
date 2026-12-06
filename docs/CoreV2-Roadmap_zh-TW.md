@@ -1392,7 +1392,16 @@
 | 起因 | Jump 的替代 Vault #800001 終點離起跳點 0.7 m（符合 RC173n 的 3 m 條件但沒跨過去），換過去後被當成走完，隊員追不完整的路、被傳送或繞 60 m；頂面上走 3.5 - 4.0 m 沒接成路線（`noNextLeg`）；窄頂面（0.9 m）翻越退 1.2 m 掉下去。 |
 | 內容 | `RunUpPolicy.StandInMovesOn`（終點在起跳點 1 m／0.5 m 內不算；Jump 落在 NavMesh 外時要落在同一處，`LegChainPolicy.JoinPlanar`／`JoinVertical`），`AgentRecovery.StandInCrosses` 在 `FindRunUpStandIn` 裡檢查；`LegChainPolicy.GapPlanar` 3 → 4.5 m（≤ `CapturePolicy.ChainMaxMetres`）；`VaultClimbPolicy.LeadInFor`：Vault 空間不夠時助跑 = 空間 - 0.15 m、至少 0.3 m，不站著起步。summary `rc230`、分析器 RC230。 |
 | 驗證 | 測試第 137 節（這局的替代被擋、往前的替代照用、NavMesh 外的落點、NaN、接線在 AlternateFits 之前；gap 4.5 m 的邊界與 3.5 - 4.0 m 的走法；Vault 0.9 m → 0.75 m、0.45 m → 0.3 m、從不站著起步、Climb 不變；計數、summary、分析器、沒有名稱、文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC231：實機驗收（同一條箱子 → 頂面路線：替代不再停在起跳點、頂面那段接成路線、窄頂面翻越不掉下去）。 |
+| 下一步 | RC231 實機（海關 20261206-223711，單人 Fika host、4 個隊員）：RC230 通過（替代被拒 13 次、gap 超過 3 m 的測試 22/23 可走、短助跑 4 次都過、跨越 86/86）；找到 3 個問題——跳上 NavMesh 外的頂面後被交還、拉下 1.86 m；起跳方向偏 0.941 的隊員掉進縫；排隊後的 Drop 全都先退一步再轉身（見 RC232）。 |
+
+## RC232（2.0.2）：NavMesh 外原地等、起跳看落點、Drop 不先退一步
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 臨時 Jump 跳上 NavMesh 外的頂面、玩家還在上面：沒有下一步也沒有回 NavMesh 的路，交還後 relink 拉下 1.86 m；1.1 m 的臨時 Jump 以方向 0.941、偏 0.12 m 往外起跳掉進縫（1.71 m）；7 次 reapproached 的隊員 Drop 全部先退回 staging、轉身 120 - 206°（邊緣比 NavMesh 上的 staging 高 0.41 - 0.51 m，超過 `AheadMaxDy` 0.4；原地開始那一刻仍朝 staging 走一步）。 |
+| 內容 | `OffMeshHoldPolicy`（20 s、每 1 s 再問路線；回到 NavMesh、逾時、死亡／戰鬥／治療才交還），`AgentTrail.HoldOffMesh` 在 Rejoin 的 relink 之前，Exit 中 `StopIntent.ArrivedAtWaitSpot`；`JumpPolicy.LandingLateral`／`LandsOnLine`（偏移 + 跨距 × 橫向／縱向速度分量 ≤ `MaxLateral`），`JumpForwardPolicy.Block` 的 `landingLateral`；`ForwardStartPolicy.DropAhead` 加邊緣高度（`NearerDy`），`TickApproach` 原地開始的 Drop 只轉向不走，`DropExecutor.BackStep`／`DropPolicy.BackStep`。summary `rc232`、分析器 RC232。 |
+| 驗證 | 測試第 138 節（停住／交還的各種結束、Rejoin 裡在 relink 之前；這局的偏 0.12 m 往外預測 0.52 m 被擋、往內與直線照跳、沒有跨距時不變；這局的邊緣等待原地開始、後面／偏線／兩個高度都不對時不開始；backStep；計數、summary、分析器、沒有名稱、文件）。舊 pin 依規則遷移（零輸入的寫入點 4 → 5、Rejoin 的 regex、版本）。 |
+| 下一步 | RC233：實機驗收（跳上頂面後站著不動、小縫 Jump、排隊後的 Drop 轉身角度）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

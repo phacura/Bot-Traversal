@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc232_section(events, w, out)  # RC232: off-NavMesh hold, Jump landing on the line, Drops without a back-step
     rc230_section(events, w, out)  # RC230: Jump stand-ins cross, longer gap legs, short Vault run-ins
     rc228_section(events, w, out)  # RC228: no soft-cap teleport loop for a follower's own logic
     rc226_section(events, w, out)  # RC226: bodies moved out of the map are not falls; unchecked cuts; older spot files
@@ -3032,6 +3033,65 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc232_section(events, w, out):
+    """RC232 (2.0.2). Raid 20261206-223711 (bigmap, RC231 live): (A) a follower crossed a temporary Jump onto a top off the
+    NavMesh while the player stood on it; with no next step and no lane back it was handed back and the relink put it 1.86 m
+    down - the body is now held where it stands and the trail asked again once a second (at most 20 s). (B) A takeoff at heading
+    dot 0.941, 0.12 m off the line and drifting out, fell short; the predicted landing lateral (lateral + span x tan(heading))
+    must now be within 0.36 m too. (C) Every queued-then-admitted follower Drop stepped back to the staging point and turned
+    round; a body on the drop's line past the staging point at the lip's height now starts there, without a step back. Lists
+    the holds, the Jump takeoffs held for the landing and each Drop's step back and turn."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    s = (summaries[-1].get('rc232') if summaries else None) or {}
+    if rc < 232 and not s:
+        return
+    holds = [(e.get('raidTime'), nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.offMeshHold']
+    ends = [(e.get('raidTime'), nick(e), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.agent.offMeshHoldEnd']
+    jumps = []
+    for e in events:
+        if e.get('eventType') != 'v2.agent.jump':
+            continue
+        p = e.get('payload') or {}
+        held = ((p.get('blocks') or {}).get('landingLateral') or 0)
+        if held:
+            jumps.append((e.get('raidTime'), nick(e), p, held))
+    starts = {}
+    drops = []
+    for e in events:
+        et = e.get('eventType')
+        p = e.get('payload') or {}
+        if p.get('cls') != 'Drop':
+            continue
+        if et == 'v2.agent.crossing':
+            starts[nick(e)] = p
+        elif et == 'v2.agent.result':
+            c = starts.pop(nick(e), None) or {}
+            d = p.get('drop') or {}
+            drops.append((e.get('raidTime'), nick(e), p, c, d.get('backStep'), (p.get('turned') or {}).get('max')))
+    w('')
+    w('## RC232 Off-NavMesh hold, Jump landing on the line, Drops without a back-step')
+    w('- Off-NavMesh holds: %s (chained on %s, on the NavMesh %s, timed out %s, released %s); events %d / %d' % (
+        s.get('offMeshHolds', '-'), s.get('chained', '-'), s.get('onNavMesh', '-'), s.get('timedOut', '-'), s.get('released', '-'), len(holds), len(ends)))
+    for t, b, d in ends[:10]:
+        w('  - %s at %.1f: #%s held %s s, %s' % (b, t or 0, d.get('edgeId'), d.get('seconds'), d.get('reason')))
+    w('- Jump takeoffs held for a landing off the line: %s crossings (events %d)' % (s.get('jumpLandingLateralHeld', '-'), len(jumps)))
+    for t, b, p, held in jumps[:10]:
+        to = p.get('takeoff') or {}
+        w('  - %s at %.1f: #%s held %d frames, took off heading %s, landing %s m, %s' % (
+            b, t or 0, p.get('edgeId'), held, to.get('heading'), to.get('landing'), 'ok' if p.get('ok') else p.get('refused') or 'failed'))
+    w('- Drops: started in place at the lip height %s, in place without a step %s, step back of 0.25 m or more %s' % (
+        s.get('dropAheadAtLip', '-'), s.get('dropInPlaceStill', '-'), s.get('dropBackSteps', '-')))
+    for t, b, p, c, back, turned in drops[:30]:
+        w('  - %s at %.1f: #%s %s, step back %s m, turned %s deg, %s' % (
+            b, t or 0, p.get('edgeId'), c.get('trigger') or '-', back if back is not None else '-', turned if turned is not None else '-', p.get('outcome')))
+    out['rc232'] = {'summary': s, 'holds': len(holds), 'jumpsHeld': len(jumps), 'drops': len(drops),
+                    'dropTurnsOver90': sum(1 for x in drops if (x[5] or 0) > 90)}
+    w('')
 
 
 def rc230_section(events, w, out):

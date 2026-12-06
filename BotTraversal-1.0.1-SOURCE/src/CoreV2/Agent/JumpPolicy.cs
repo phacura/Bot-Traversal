@@ -93,6 +93,9 @@ namespace BotTraversal.CoreV2.Agent
             public float FacingDot;     // body forward . jump direction
             public float HeadingDot;    // planar velocity direction . jump direction (-1 when not moving)
             public float Speed;         // planar m/s
+            // RC232: the signed lateral (left of the line positive), the heading's signed share across the line, and the jump's
+            // span: where the body comes down across the line (LandingLateral). Span 0: not checked.
+            public float SignedLateral, HeadingCross, Span;
             public bool Grounded, CanJump, Transition, RunState, SprintState;
         }
 
@@ -111,6 +114,24 @@ namespace BotTraversal.CoreV2.Agent
             if (!t.CanJump) return "canJump";
             return null;
         }
+
+        /// <summary>
+        /// RC232 (raid 20261206-223711, a 1.1 m temporary Jump): three followers took off with the same heading dot 0.941 (just
+        /// over MinHeadingDot); the one 0.12 m off the line drifting further out fell short into the gap (1.71 m down), the one
+        /// on the line heading straight crossed. A body that leaves the ground at an angle comes down that far across the line:
+        /// the predicted landing lateral is lateral + span x tan(heading angle), signed; it must stay within MaxLateral too.
+        /// </summary>
+        internal static float LandingLateral(float signedLateral, float headingDot, float headingCross, float span)
+        {
+            if (!Finite(signedLateral)) return float.PositiveInfinity;
+            if (!Finite(span) || span <= 0f) return Math.Abs(signedLateral);
+            if (!Finite(headingDot) || !Finite(headingCross) || headingDot <= 1e-3f) return float.PositiveInfinity;
+            return Math.Abs(signedLateral + span * headingCross / headingDot);
+        }
+
+        /// <summary>RC232: the landing is on the line (LandingLateral within MaxLateral).</summary>
+        internal static bool LandsOnLine(in Takeoff t)
+            => t.Span <= 0f || LandingLateral(t.SignedLateral, t.HeadingDot, t.HeadingCross, t.Span) <= MaxLateral;
 
         /// <summary>Past the takeoff point without jumping (legacy MissedJumpWindow): back to the run-up point.</summary>
         internal static bool Overshot(float forward) => forward > MaxOvershoot;

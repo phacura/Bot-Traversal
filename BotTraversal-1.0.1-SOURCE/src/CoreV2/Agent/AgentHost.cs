@@ -87,6 +87,10 @@ namespace BotTraversal.CoreV2.Agent
         // RC230: Jump stand-ins refused as back-steps (they end at the takeoff) / for a Jump landing off the NavMesh (not at its
         // landing); Vault run-ins shortened to the measured room behind (a narrow top)
         internal static int StandInsBackStepRefused, StandInsOffNavMeshRefused, VaultShortLeadIns;
+        // RC232: off-NavMesh holds after a trail step (started / chained on / ended on the NavMesh / timed out / released), Jumps held
+        // for a landing off the line, Drops started where the body stood (past the staging point at the lip's height), Drop back-steps
+        internal static int OffMeshHolds, OffMeshHoldsChained, OffMeshHoldsOnNavMesh, OffMeshHoldsTimedOut, OffMeshHoldsReleased;
+        internal static int JumpLandingLateralHeld, DropAheadAtLip, DropInPlaceStill, DropBackSteps;
         internal static int LegChainsStarted, LegsChained;   // RC175a
         internal static int GapLegsCrossed;   // RC210: a chain's walk gaps crossed
         internal static int GapStartGates, GapCrouchLate;   // RC213: gap walks gated at the tested line's start / gone down at their crouch point
@@ -666,6 +670,8 @@ namespace BotTraversal.CoreV2.Agent
             JumpStandInsFirst = JumpRunTakeoffs = JumpInPlaceStarts = JumpShortApproaches = DropAheadStarts = StandInRoutesKept = StandInHoldsSkipped = 0;   // RC173s
             LaneBacktracksDropped = RouteChained = RouteChainsRefused = 0;   // RC173t
             StandInsBackStepRefused = StandInsOffNavMeshRefused = VaultShortLeadIns = 0;   // RC230
+            OffMeshHolds = OffMeshHoldsChained = OffMeshHoldsOnNavMesh = OffMeshHoldsTimedOut = OffMeshHoldsReleased = 0;   // RC232
+            JumpLandingLateralHeld = DropAheadAtLip = DropInPlaceStill = DropBackSteps = 0;   // RC232
             LegChainsStarted = LegsChained = 0;   // RC175a
             GapLegsCrossed = 0;   // RC210
             GapStartGates = GapCrouchLate = 0;   // RC213
@@ -845,6 +851,11 @@ namespace BotTraversal.CoreV2.Agent
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
                 rc228 = new { watchdog = global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Rc228Summary() },   // RC228: no soft-cap teleport loop for a follower's own logic
+                rc232 = new
+                {
+                    offMeshHolds = OffMeshHolds, chained = OffMeshHoldsChained, onNavMesh = OffMeshHoldsOnNavMesh, timedOut = OffMeshHoldsTimedOut, released = OffMeshHoldsReleased,
+                    jumpLandingLateralHeld = JumpLandingLateralHeld, dropAheadAtLip = DropAheadAtLip, dropInPlaceStill = DropInPlaceStill, dropBackSteps = DropBackSteps
+                },   // RC232: off-NavMesh hold, Jump landing on the line, Drops without a back-step
                 rc230 = new { standInsBackStepRefused = StandInsBackStepRefused, standInsOffNavMeshRefused = StandInsOffNavMeshRefused, vaultShortLeadIns = VaultShortLeadIns, gapPlanar = global::BotTraversal.CoreV2.Knowledge.LegChainPolicy.GapPlanar },   // RC230: stand-ins cross, longer gap legs, short Vault run-ins
                 partials = Partials, alternates = Alternates, teleports = Teleports, unreachable = Unreachable,
                 // RC171h: the crouch gait (holds started by agents / reached / gate timeouts / lost while walking / given back
@@ -1383,6 +1394,7 @@ namespace BotTraversal.CoreV2.Agent
                 }
                 case AgentState.Exit:
                 {
+                    if (offMeshHoldSince >= 0f) { MotionDriver.Stop(lease, StopIntent.ArrivedAtWaitSpot); break; }   // RC232 rule A: held still
                     Vector3 axis = settle - staging;
                     if (axis.sqrMagnitude > 1e-4f) MotionDriver.Move(lease, axis);
                     break;
@@ -1646,7 +1658,9 @@ namespace BotTraversal.CoreV2.Agent
                     Enter(AgentState.Exit, now, 0f);
                     return;
                 case AgentState.Rejoin:
-                    if (ContinueTrail(now, speed)) return;   // RC172a: the next trail step within 2 m (or back to the NavMesh), bot still held
+                    if (OffMeshHoldWaits(now)) { Enter(AgentState.Exit, now, 0f); return; }   // RC232 rule A: between two asks of the trail
+                    if (ContinueTrail(now, speed)) { EndOffMeshHold(OffMeshHoldPolicy.Chained, now); return; }   // RC172a: the next trail step within 2 m (or back to the NavMesh), bot still held
+                    if (HoldOffMesh(now)) return;   // RC232 rule A: off the NavMesh with nothing to go on with: held where it stands
                     speedBefore = speed; minSpeed = speed;
                     LastCrossedEdge = EdgeId; LastCrossedChain = ChainLinkId; LastCrossedAt = now;
                     // RC168d: re-anchor BotMover at the body first, or its first frame back pulls the bot to the
@@ -1789,6 +1803,7 @@ namespace BotTraversal.CoreV2.Agent
             if (edgeClass == EdgeClass.Drop && drop.LandedStopFrames > 0) AgentHost.DropLandedStops++;   // RC173l
             if (!partial && edgeClass == EdgeClass.Drop && drop.StalledLanding) AgentHost.DropStalledLandings++;   // RC199
             if (!partial && edgeClass == EdgeClass.Drop && drop.Level) AgentHost.DropLevelArrivals++;   // RC208
+            if (edgeClass == EdgeClass.Drop && drop.BackStep >= DropPolicy.BackStepMetres) AgentHost.DropBackSteps++;   // RC232 rule C
             if (!partial && edgeClass == EdgeClass.VaultClimb) { if (vault.Climb) AgentHost.ClimbsCrossed++; else AgentHost.VaultsCrossed++; }   // RC170
             if (!partial && edgeClass == EdgeClass.Jump) AgentHost.JumpsCrossed++;   // RC171
             if (!partial && edgeClass == EdgeClass.Walk && exec.Completion == "handoff") AgentHost.RunUpHandoffs++;   // RC173g
@@ -1811,7 +1826,7 @@ namespace BotTraversal.CoreV2.Agent
                 vault = edgeClass == EdgeClass.VaultClimb ? VaultTrace() : null,                             // RC170
                 jump = edgeClass == EdgeClass.Jump ? JumpTrace() : null,                                     // RC171
                 posture = PostureTrace(),                                                                    // RC171h
-                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), sprintReleases = drop.SprintReleases, landedStopFrames = drop.LandedStopFrames, runIn = drop.LanePoints, crouchDue = drop.CrouchDue, stalledLanding = drop.StalledLanding, level = drop.Level } : null,   // RC173l; RC195 runIn / crouchDue; RC199 stalledLanding; RC208 level
+                drop = edgeClass == EdgeClass.Drop ? new { fall = Math.Round(drop.Fall, 2), airborne = Math.Round(drop.AirborneSeconds, 2), sprintReleases = drop.SprintReleases, landedStopFrames = drop.LandedStopFrames, backStep = Math.Round(drop.BackStep, 2), runIn = drop.LanePoints, crouchDue = drop.CrouchDue, stalledLanding = drop.StalledLanding, level = drop.Level } : null,   // RC173l; RC195 runIn / crouchDue; RC199 stalledLanding; RC208 level
                 landing = edgeClass == EdgeClass.Drop ? drop.Completion : null,                              // RC173e
                 ladder = FailureArbiter.StepsOf(Id),
                 finishOnly = FinishOnly, body = Body(), navMesh = Gap(), turned = TurnTrace(),   // RC173j
@@ -1975,6 +1990,7 @@ namespace BotTraversal.CoreV2.Agent
         private void ClearCrossing()
         {
             ClearDropRunIn();   // RC195
+            EndOffMeshHold(OffMeshHoldPolicy.Released, Time.time);   // RC232 rule A: a hold never outlives its crossing
             TrailFailed("cleared", Time.time);   // RC172a: a step still active here was given up (a crossed one was noted first)
             plannedEdge = null;
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;

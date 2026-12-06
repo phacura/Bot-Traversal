@@ -80,7 +80,7 @@ namespace BotTraversal.CoreV2.Agent
         private object TakeoffSample() => new
         {
             distance = Math.Round(jump.AtDistance, 2), forward = Math.Round(jump.AtForward, 2), lateral = Math.Round(jump.AtLateral, 2),
-            facing = Math.Round(jump.AtFacing, 3), heading = Math.Round(jump.AtHeading, 3), speed = Math.Round(jump.AtSpeed, 2),
+            facing = Math.Round(jump.AtFacing, 3), heading = Math.Round(jump.AtHeading, 3), landing = Math.Round(jump.AtLanding, 2), speed = Math.Round(jump.AtSpeed, 2),
             lead = Math.Round(jump.AtLead, 2), state = jump.AtState, sprinting = jump.AtSprinting
         };
 
