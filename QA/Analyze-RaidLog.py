@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc236_section(events, w, out)  # RC236: a Fika headless host's raid without a local player, why a raid waited
     rc235_section(events, w, out)  # RC235: each kind of demonstration has its share of the raid's 60
     rc234_section(events, w, out)  # RC234: learning without a published link (a map nobody learned yet)
     rc232_section(events, w, out)  # RC232: off-NavMesh hold, Jump landing on the line, Drops without a back-step
@@ -3035,6 +3036,39 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc236_section(events, w, out):
+    """RC236 (2.0.2). A Fika headless host has no local player at all: its MainPlayer stays null for the whole raid. Up to RC235
+    a world without a local player counted as gone, so on a headless host no raid ever started (no raid file, no published
+    links, no general bots) and the demonstrations the clients sent were cleared every frame. The raid now runs on a headless
+    host with the world alone; the BepInEx log says why a raid waits, and the raid file gets v2.raid.running once it runs.
+    Lists the role, whether a local player was there and what the raid waited for."""
+    running = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.raid.running']
+    if not running:
+        return
+    role = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.fika.role']
+    r = running[-1]
+    fika = r.get('fika') or {}
+    w('')
+    w('## RC236 Raid start (Fika role, local player)')
+    w('- Role %s (isServer %s, isHeadless %s), local player %s, game %s' % (
+        fika.get('role', '-'), fika.get('isServer', '-'), fika.get('isHeadless', '-'),
+        'yes' if r.get('mainPlayer') else 'none', r.get('game', '-')))
+    if r.get('waited'):
+        w('- Waited %s s for: %s' % (r.get('waitedSeconds', '-'), r.get('waited')))
+    if fika.get('role') == 'Headless':
+        received = None
+        for e in events:
+            if e.get('eventType') == 'v2.general.summary':
+                rem = (e.get('payload') or {}).get('rc215') or {}
+                host = rem.get('host') or {}
+                if host:
+                    received = host
+        w("- Headless host: the raid runs without a local player (RC235 and before: it never started); players' demonstrations %s" % (
+            received if received is not None else '-'))
+    out['rc236'] = {'role': fika.get('role'), 'mainPlayer': r.get('mainPlayer'), 'game': r.get('game'),
+                    'waited': r.get('waited'), 'waitedSeconds': r.get('waitedSeconds'), 'roleEvents': len(role)}
 
 
 def rc235_section(events, w, out):

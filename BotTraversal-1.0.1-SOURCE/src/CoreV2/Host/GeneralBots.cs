@@ -162,7 +162,8 @@ namespace BotTraversal.CoreV2.Host
             LastRejected.Clear(); LastAi = LastPicked = LastCut = 0;   // RC173c
             // RC215: the range from the nearest player who plays (a headless host's own MainPlayer is nobody's; RC214: the local
             // player also while down), so on a Fika host each client's player has the general bots around it
-            if (world?.MainPlayer == null || world.AllAlivePlayersList == null || HumanPlayers.Count == 0) return;
+            // RC236: a headless host's world has no MainPlayer at all - the general bots no longer need one (up to RC235: none without a local player)
+            if (world == null || world.AllAlivePlayersList == null || HumanPlayers.Count == 0) return;
             float range = RangeMetres;   // RC173e
             int limit = BotLimit;
             foreach (Player p in world.AllAlivePlayersList)

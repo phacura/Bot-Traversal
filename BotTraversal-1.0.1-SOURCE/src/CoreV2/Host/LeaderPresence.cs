@@ -24,6 +24,12 @@ namespace BotTraversal.CoreV2.Host
         /// <summary>The game world is gone (no world or no local player in it): Bot Traversal's raid ends and everything resets.</summary>
         internal static bool WorldGone(bool worldExists, bool mainPlayerExists) => !worldExists || !mainPlayerExists;
 
+        /// <summary>
+        /// RC236: the same where the world may have no local player at all (a Fika headless host: MainPlayer stays null for the whole
+        /// raid) - without one needed, the raid lasts as long as the world.
+        /// </summary>
+        internal static bool WorldGone(bool worldExists, bool mainPlayerExists, bool mainNeeded) => !worldExists || (mainNeeded && !mainPlayerExists);
+
         /// <summary>A bot is led by the player: it follows a leader, the leader is the local player, and the player is alive.</summary>
         internal static bool Led(bool follows, bool leaderIsLocal, bool localAlive) => follows && leaderIsLocal && localAlive;
 

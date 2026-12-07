@@ -84,6 +84,17 @@ namespace BotTraversal.CoreV2.Host
             return started;
         }
 
+        /// <summary>RC236: the game's own state as text for the raid-wait log ("none": no game object; "unreadable").</summary>
+        internal static string GameStatus()
+        {
+            try
+            {
+                if (!Comfort.Common.Singleton<EFT.AbstractGame>.Instantiated || Comfort.Common.Singleton<EFT.AbstractGame>.Instance == null) return "none";
+                return Comfort.Common.Singleton<EFT.AbstractGame>.Instance.Status.ToString();
+            }
+            catch { return "unreadable"; }
+        }
+
         private static bool ReadGameStarted()
         {
             bool exists;

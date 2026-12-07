@@ -56,7 +56,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.0.2 loaded: V2-RC235-SPT416");
+            Logger.LogInfo("Bot Traversal 2.0.2 loaded: V2-RC236-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -233,10 +233,11 @@ namespace BotTraversal
                 }
                 global::BotTraversal.CoreV2.Host.PitContract.DiagnosePhysicalF4();
                 var world=Singleton<GameWorld>.Instance;
-                global::BotTraversal.CoreV2.TestTools.SpawnSuppression.Tick(world?.MainPlayer!=null);   // RC205: F12 01b, told to the server component
                 // RC167: F12 test tools run with or without followers (inert until "01 Enable" is on).
                 // RC214: and the hosts run for the whole game world, the player alive or down (LeaderPresence)
-                bool worldGone=global::BotTraversal.CoreV2.Host.LeaderPresencePolicy.WorldGone(world!=null,world?.MainPlayer!=null);
+                // RC236: a Fika headless host's world has no local player at all - its raid runs with the world alone
+                bool worldGone=global::BotTraversal.CoreV2.Host.LeaderPresencePolicy.WorldGone(world!=null,world?.MainPlayer!=null,global::BotTraversal.CoreV2.Host.RaidWait.MainNeeded(world));
+                global::BotTraversal.CoreV2.TestTools.SpawnSuppression.Tick(!worldGone);   // RC205: F12 01b, told to the server component (RC236: was world?.MainPlayer!=null)
                 if(!worldGone)
                 using(PerfSampler.Measure(PerfSampler.Hosts)) // RC173x rule 3
                 {
@@ -282,6 +283,8 @@ namespace BotTraversal
                     global::BotTraversal.CoreV2.TestTools.TestToolsHost.Reset();
                     global::BotTraversal.CoreV2.Host.LeaderPresence.ResetRaid();   // RC214
                     global::BotTraversal.CoreV2.Host.RemoteLearning.ResetRaid("worldGone");   // RC215: a Fika client's recording, the host's queue
+                    global::BotTraversal.CoreV2.Host.RaidWait.Note(world==null?global::BotTraversal.CoreV2.Host.RaidWaitPolicy.NoWorld:global::BotTraversal.CoreV2.Host.RaidWaitPolicy.NoMainPlayer,
+                        world,TraversalEnabled.Value,map);   // RC236: why the raid waits, to the BepInEx log
                     FollowerSnapshots.ResetRaid();return;   // RC191
                 }
                 // RC214: the player while alive, else none - a follower whose leader is down is a general bot, the recorder pauses
@@ -310,6 +313,7 @@ namespace BotTraversal
                     string ends=global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.EndReason(active,true,TraversalEnabled.Value,hostOrSingle);
                     if(ends!=null){RaidLog.EndRaid(ends);global::BotTraversal.CoreV2.Host.CoreV2Host.Shutdown(ends);active=false;}
                     global::BotTraversal.CoreV2.Host.RemoteLearning.ClientTick(world,local,TraversalEnabled.Value,Time.time);   // RC215: a Fika client records its player for the host
+                    global::BotTraversal.CoreV2.Host.RaidWait.Note(global::BotTraversal.CoreV2.Host.RaidWaitPolicy.NotRunning(TraversalEnabled.Value),world,TraversalEnabled.Value,map);   // RC236
                     return;
                 }
                 if(global::BotTraversal.CoreV2.Host.RaidLifecyclePolicy.Starts(true,active,map,world.LocationId,global::BotTraversal.CoreV2.Host.RaidLifecycle.GameStarted()))   // RC181: once the game itself has started
@@ -328,6 +332,8 @@ namespace BotTraversal
                     active=true;
                     global::BotTraversal.CoreV2.Host.RemoteLearning.HostRaidStarted();   // RC215: the role, once a raid
                 }
+                // RC236: running, or waiting for the game itself to start (logged with the role, the local player and the game state)
+                global::BotTraversal.CoreV2.Host.RaidWait.Note(active?null:global::BotTraversal.CoreV2.Host.RaidWaitPolicy.GameNotStarted,world,TraversalEnabled.Value,map);
                 using(PerfSampler.Measure(PerfSampler.Legacy))
                 {
                     // RC191 (retirement plan section 4): the legacy runtime no longer runs. The raid log follows F12 "03" every

@@ -1419,7 +1419,16 @@
 | 起因 | 一位玩家的 Fika client raid（`V2-RC215-SPT416`，工廠，Headless host）：248 段短的走過在開局約 50 秒內用光 client 每局 60 筆的送出額度（59 走過、1 跳下），之後的跳躍 3、翻越 5、攀爬 1 都沒送出。`LiveDemonstrations.ReadLocal` 和 host 的 `TakeQueued`（每位玩家 60 筆）是同一個上限。Headless 沒有 jsonl 是設定（`03 Debug Log寫入` 預設關、Headless 沒有 F12），README 補上說明。 |
 | 內容 | `LiveDemoPolicy.MaxPerKind` = 20 與 `KindRoom`／`KindOf`／`Of`／`Note`；本機（`ReadLocal`，`SkipKind` 記 `v2.demo.live` kindCap，summary `kinds`／`kindCapped`）、client（`SendFinished`，`v2.demo.sent` kindCap）、host（`TakeQueued`，每位玩家每種，`v2.demo.remote` kindCap）。略過的不算進 60 筆。分析器 RC235。 |
 | 驗證 | 測試第 140 節（份額與計數；重播那一局：走過 20、略過 228、跳下／跳躍／翻越／攀爬全部處理；三處的檢查順序與記錄；raid 結束清掉；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC236：實機驗收（RC234 的學習狀態 + RC235 的份額；有 Fika 時附上 host 或 Headless 的記錄）。 |
+| 下一步 | RC236 改成先修 Headless 上 raid 不會開始的問題（見 RC236）；RC234、RC235 的實機驗收併到 RC237。 |
+
+## RC236（2.0.2）：Fika Headless 上的 raid 會開始了
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 使用者架的 Fika Headless（`V2-RC235-SPT416`，工廠）：BT 載入、FikaSync 收到 26 筆，但沒有 raid 開始、沒有 jsonl、沒有 mover adapters。Headless 的 `GameWorld.MainPlayer` 整局是 null，RC214 的 `WorldGone(world, MainPlayer)` 把它當成世界不在，每一幀重設 raid，`RemoteLearning.ResetRaid("worldGone")` 每一幀清掉 client 的示範。RC215 假設 Headless 有沒人玩的 MainPlayer，是錯的。 |
+| 內容 | `LeaderPresencePolicy.WorldGone(world, main, mainNeeded)`；`RaidWaitPolicy.MainNeeded(role)`（只有 Headless 不需要）；`RaidWait.MainNeeded(world)`；F12 01b 跟著 `!worldGone`；`GeneralBots.Refresh` 不再要求 MainPlayer。`RaidWait.Note`：raid 沒在跑的原因（noWorld／noMainPlayer／traversalOff／fikaClient／gameNotStarted）寫到 BepInEx log，改變時一次、noMainPlayer／gameNotStarted 每 30 秒；開始時 `[BT] raid running` 與 `v2.raid.running`。`RaidLifecycle.GameStatus()`。分析器 RC236。 |
+| 驗證 | 測試第 141 節（WorldGone 三參數、只有 Headless 不需要本機玩家、重播那一局：以前每幀都算世界不在，現在遊戲開始就開始；原因與重複規則；client 等十分鐘只一行；Update 裡的順序；GeneralBots；log 內容；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC237：實機驗收（Headless + client；RC234 的學習狀態、RC235 的份額一起看；附上 Headless 的 LogOutput（或 LogOutput_prev）與 jsonl）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

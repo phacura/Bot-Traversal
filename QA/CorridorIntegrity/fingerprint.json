@@ -1,5 +1,5 @@
 {
-  "dllSha256": "84B1D3BABBF9533BBA826A21A207381DDF9906978E9DB5127D7D37F321BAFEBC",
+  "dllSha256": "FC467CC632592D2D2D1B8895944ED1FB681C1E6113AF858A2DFCC54ED9347020",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[from,to,result,straight,at,hit,stride,waypointsTried,endsStood,via,a,b,planar,dy]\u006014::get_a()": {
       "hash": "B4FE318EAF7F67BC46FB70615EEBAF19AC26BD161FD66879443F616C628A6816",
@@ -5917,6 +5917,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cfika\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::get_fika()": {
+      "hash": "1A63221EBB9091A3918601AA5B2DDE4A1F45A8DFB47C31274604FB828F53EA0A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cfika\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::get_fika()": {
       "hash": "EE4F0E61E98C037C53376F395143A9BB88C14F4D16A3F21333F4588B3C4BCA20",
       "calls": null,
@@ -6657,6 +6663,12 @@
     },
     "\u003Cgait\u003Ej__TPar anon[name,installed,version,status,originalFollowBridge,standaloneVersion,contract,manualRegroup,gait,movingFollowDistance,movingFollow]\u006011::get_gait()": {
       "hash": "5CC680B9CB8233E5D8CF526BD9A44BF1FE95E6FFF36209A1126D611CC17FE36C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cgame\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::get_game()": {
+      "hash": "377DA2790ACA7E06FE0E245C06167D649B44C4A9B284FE9C3D06796847793269",
       "calls": null,
       "strings": [],
       "il": null
@@ -10603,6 +10615,12 @@
       "strings": [],
       "il": null
     },
+    "\u003CmainPlayer\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::get_mainPlayer()": {
+      "hash": "B7335E77D79E3E28366F9CCC44D9AE6FB8967C39C86751F4EAD8D4862A01772C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CmanualRegroup\u003Ej__TPar anon[name,installed,version,status,originalFollowBridge,standaloneVersion,contract,manualRegroup,gait,movingFollowDistance,movingFollow]\u006011::get_manualRegroup()": {
       "hash": "C433CC4ACFF0F05C47264C6739084F35E217BD3A012B63FC4259EA13971AB200",
       "calls": null,
@@ -10713,6 +10731,12 @@
     },
     "\u003Cmap\u003Ej__TPar anon[map,error]\u00602::get_map()": {
       "hash": "41EDEF6348E0EBE58E0E9DB925DC94331D6F505853E8F93CBF810F433A991F8B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cmap\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::get_map()": {
+      "hash": "2AFC086BD71FD58FE92116BFD8FB9264455E63DBDF695B4DBE52E15832D77DBE",
       "calls": null,
       "strings": [],
       "il": null
@@ -20653,8 +20677,20 @@
       "strings": [],
       "il": null
     },
+    "\u003Cwaited\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::get_waited()": {
+      "hash": "07282464DF53865A912B33DFC5AB11883D753D65A543021D9BB9C01E4F6C11A3",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cwaited\u003Ej__TPar anon[phase,edgeId,level,pose,waited,along,refusals]\u00607::get_waited()": {
       "hash": "CA0524D01E93EDBD7E3ACD23742DC6856CCF499A84A4CCE6597D6F59048FC37A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CwaitedSeconds\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::get_waitedSeconds()": {
+      "hash": "0CE60A8EC41FB6C63B39AED19C6A73240A557AE11CF88A302C6C81EC0EBB3723",
       "calls": null,
       "strings": [],
       "il": null
@@ -24153,6 +24189,12 @@
     },
     "System.Boolean anon[map,error]\u00602::Equals(System.Object)": {
       "hash": "A84314848D931A3EFD33E883FA18301042C8C13F5A1D0F7AE9057A08ED742EFE",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::Equals(System.Object)": {
+      "hash": "550500881F3D325BA20651F69ADF8556B76E21D210791037ED9ACD42D6DAE681",
       "calls": null,
       "strings": [],
       "il": null
@@ -29945,6 +29987,12 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Host.LeaderPresencePolicy::WorldGone(System.Boolean,System.Boolean,System.Boolean)": {
+      "hash": "3E33C4699785468A5504C776A44E2691DA3F1E175B4DF79CE5071ABFE216FC4A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Host.LeaderPresencePolicy::WorldGone(System.Boolean,System.Boolean)": {
       "hash": "C0CDA06B9712C3240898EAEB3338BCEBB5A521B5D712DA66AF9474AEA23C030A",
       "calls": null,
@@ -30421,6 +30469,30 @@
     },
     "System.Boolean BotTraversal.CoreV2.Host.RaidLifecyclePolicy::Starts(System.Boolean,System.Boolean,System.String,System.String,System.Boolean)": {
       "hash": "36264C337A7072B1CFDEEB49E8DCC4A4C8D65CB256200CBCA9F913C07D5668EE",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.RaidWait::MainNeeded(EFT.GameWorld)": {
+      "hash": "FDBFAF5F453F34493E695A2FCAF77DA38DF6B7E3BE1E04A3414B420286D1EC8C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.RaidWaitPolicy::Logs(System.String,System.Boolean,System.String,System.Single)": {
+      "hash": "6429B25FCFC29CB49E8A917891965FFBE73ECEA8FB423864D2D10EDAFE723AAB",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.RaidWaitPolicy::MainNeeded(BotTraversal.CoreV2.Host.NetRole)": {
+      "hash": "2A0339BF770B71AEE64AE5DFEA416E16FFDF73F18F368FC998A669B8F2C67BB9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.RaidWaitPolicy::Repeats(System.String)": {
+      "hash": "A43412BFFE80C65A7CB8D4481E395390E4A7C4AE3988EA0F10D3E9A890E4DC1B",
       "calls": null,
       "strings": [],
       "il": null
@@ -34096,6 +34168,12 @@
     },
     "System.Int32 anon[map,error]\u00602::GetHashCode()": {
       "hash": "549D915633D74D9B6552C3757A447B8C28CD2A2AB871D17AE12A8759A367876B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::GetHashCode()": {
+      "hash": "638A093E3B83F3C48A51F5516D629F08CDF8D4E8553A895549523F7639A63E25",
       "calls": null,
       "strings": [],
       "il": null
@@ -40532,6 +40610,12 @@
       "strings": [],
       "il": null
     },
+    "System.String anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::ToString()": {
+      "hash": "C7673518920594A69DD0FE60D39DAC0D9CFF0F95BE8AF28F5176E0F6D57B7B79",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly,records]\u006014::ToString()": {
       "hash": "BF55A42A65E7DCDD68F553D552839229EC38006140538D058D391EBAB091DA9D",
       "calls": null,
@@ -42439,7 +42523,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "C8CABA20F4D137AE3635E1C7D11CC7D24BC9AD45BAB7ED4711873E49021DC7B1",
+      "hash": "50872303E05AF10C41AF28FF84C80AE4733B3F12496CBBCF857397BF975DD827",
       "calls": null,
       "strings": [],
       "il": null
@@ -42565,7 +42649,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "C8CABA20F4D137AE3635E1C7D11CC7D24BC9AD45BAB7ED4711873E49021DC7B1",
+      "hash": "50872303E05AF10C41AF28FF84C80AE4733B3F12496CBBCF857397BF975DD827",
       "calls": null,
       "strings": [],
       "il": null
@@ -42624,6 +42708,12 @@
       "strings": [],
       "il": null
     },
+    "System.String BotTraversal.CoreV2.Host.RaidLifecycle::GameStatus()": {
+      "hash": "59031128141806325C1C0AB7D9FD7C2D282B7AE7B66694D7890125F155F907B8",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String BotTraversal.CoreV2.Host.RaidLifecyclePolicy::EndReason(System.Boolean,System.Boolean,System.Boolean,System.Boolean)": {
       "hash": "680100E684A4C1444584D3413BDB8027ED1827062BE9DD80F4E7C44154DEB6D8",
       "calls": null,
@@ -42632,6 +42722,24 @@
     },
     "System.String BotTraversal.CoreV2.Host.RaidLifecyclePolicy::NavMeshSettle(System.Boolean,System.Single)": {
       "hash": "519460320BF4D01378C245D722BA160A07196294C1E0F2711826C6D61DA355BC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String BotTraversal.CoreV2.Host.RaidWait::Details(EFT.GameWorld,System.Boolean,System.String)": {
+      "hash": "ADF81BAEA391B6CCD85C09F6C0ECB116B0AFA1ECC9F7504FFB0EBB14E27628CD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String BotTraversal.CoreV2.Host.RaidWait::Text(System.Object)": {
+      "hash": "BFA1B1C511B277E4527BAEC282C0D24605210EBA759888063C0A8D994E5E17DC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String BotTraversal.CoreV2.Host.RaidWaitPolicy::NotRunning(System.Boolean)": {
+      "hash": "695AF1702754C6817138CBE4D83C840A83FF4A3E091C91BA9EAEC10966D36ADD",
       "calls": null,
       "strings": [],
       "il": null
@@ -44718,6 +44826,12 @@
       "strings": [],
       "il": null
     },
+    "System.Void anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::.ctor(\u003Cmap\u003Ej__TPar,\u003Cfika\u003Ej__TPar,\u003CmainPlayer\u003Ej__TPar,\u003Cgame\u003Ej__TPar,\u003Cwaited\u003Ej__TPar,\u003CwaitedSeconds\u003Ej__TPar)": {
+      "hash": "572A2BBF59FD901769F72E09D4E9E9D97666D2BF58786277451DF3AC4F72F9CB",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly,records]\u006014::.ctor(\u003Cmap\u003Ej__TPar,\u003Cfile\u003Ej__TPar,\u003Cfound\u003Ej__TPar,\u003Cread\u003Ej__TPar,\u003Cimported\u003Ej__TPar,\u003Ccandidates\u003Ej__TPar,\u003CskippedNoSettledPoints\u003Ej__TPar,\u003CskippedDisabled\u003Ej__TPar,\u003CskippedUnknownKind\u003Ej__TPar,\u003CimportedRawEndpoints\u003Ej__TPar,\u003CimportedChains\u003Ej__TPar,\u003CimportedLanes\u003Ej__TPar,\u003CreadOnly\u003Ej__TPar,\u003Crecords\u003Ej__TPar)": {
       "hash": "E0515BA4BA5705F87F06F704AE291B0DE2C2838BDEC1AAB7640A96672F4177C8",
       "calls": null,
@@ -46382,13 +46496,13 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
-      "hash": "172DF01E33603D58A0E768C9A7F379710818B3286654BAE288F2EFEFB762FBCB",
+      "hash": "B1614E659EE0CC5D2E26F258D67C80E6571E141E1FB60A7AA6ACC6AA22D65B52",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Update()": {
-      "hash": "E9C3EBF083F15D1F3DEC920BB09E6AAD0382C33C8C32A5E944710A006BCDDFF9",
+      "hash": "0BFEF802A4DE06DE0C94AD537DBE4B200DFA41B22556F9DE7EF66ABC08783753",
       "calls": null,
       "strings": [],
       "il": null
@@ -48217,7 +48331,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "099EAE3ADF7D7DB70DC29BF3A8AA249D0817AFC06E44F6900305C95CF99B900F",
+      "hash": "3FA16AEA7E552982A6CDBEE623B39A6BE09DEBB41D4647D08510A0024CB1ECFB",
       "calls": null,
       "strings": [],
       "il": null
@@ -49793,7 +49907,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.FallSpots::NoteExit(EFT.BotOwner,UnityEngine.Vector3,System.String)": {
-      "hash": "3DF8FEE54ED7D7A8BA96B8A0E18C8FA01F0E276AFAE827038DD211C8ABAF5E32",
+      "hash": "2558446218CDB8D03C768EE9062559F42C7B7B49986B8E5AA6856515425D6CC9",
       "calls": null,
       "strings": [],
       "il": null
@@ -49811,7 +49925,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.FallSpots::Save()": {
-      "hash": "F1AC6E9D41A1B34D8783568CF4D033F1AF8F7139758E74883458416BF28CE1A9",
+      "hash": "3E28B436C7C3156EE34267C0D76FCF9DFFD99FD1654CF5A5644E96F91162CD1D",
       "calls": null,
       "strings": [],
       "il": null
@@ -49895,7 +50009,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.GeneralBots::Refresh(EFT.GameWorld)": {
-      "hash": "E05F8665A09C4701FF2FCC9535355E2FCCE603DF2267D14FEA6EF940C9A01200",
+      "hash": "C5C39B2FA6789CEF422ABAF326DC9FDD5895FDCAAB5B63F82D63E4AA39A9579E",
       "calls": null,
       "strings": [],
       "il": null
@@ -50515,6 +50629,12 @@
       "strings": [],
       "il": null
     },
+    "System.Void BotTraversal.CoreV2.Host.RaidWait::Note(System.String,EFT.GameWorld,System.Boolean,System.String)": {
+      "hash": "62D1B06501F8552DE3968716C437AA606CC6E131D4E9B9C79CFBCA7F4712A5F0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void BotTraversal.CoreV2.Host.RemoteDemo::.ctor()": {
       "hash": "7891D4E1300C3FF11C459600E0FF47FE3B174EAEAA431D1396F0A4E3FEB6941D",
       "calls": null,
@@ -50848,7 +50968,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "C7C6A842717330AEF4C363D56AEE30ABA067A7730617D7320A80DCCE7BC3F8BC",
+      "hash": "19BDF916FD601355D4FFCC4B571BA38B029FE402407B9EE41500AB84788B5F87",
       "calls": null,
       "strings": [],
       "il": null
@@ -53910,6 +54030,7 @@
     "\u003Cfika\u003Ej__TPar anon[fika,transport,mode,players]\u00604::\u003Cfika\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfika\u003Ej__TPar anon[fika,transport,mode]\u00603::\u003Cfika\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfika\u003Ej__TPar anon[followers,fika,players,others]\u00604::\u003Cfika\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfika\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::\u003Cfika\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfika\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Cfika\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfile\u003Ej__TPar anon[map,action,candidates,read,matchedKey,matchedPlace,imported,refused,file,learningFilesWritten]\u006010::\u003Cfile\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfile\u003Ej__TPar anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly,records]\u006014::\u003Cfile\u003Ei__Field": "Private, InitOnly|",
@@ -54034,6 +54155,7 @@
     "\u003Cgait\u003Ej__TPar anon[gait,demonstratedSpeed,phase,refused,rawStart,rawEnd,span,forward,lateral,runUp,runUpShortened,speedAlong,rolling,runUpLane,outOfRange,standIn]\u006016::\u003Cgait\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgait\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff,takeoffSkipped,missedFrom,missedTick]\u006038::\u003Cgait\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgait\u003Ej__TPar anon[name,installed,version,status,originalFollowBridge,standaloneVersion,contract,manualRegroup,gait,movingFollowDistance,movingFollow]\u006011::\u003Cgait\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cgame\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::\u003Cgame\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgame\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,plugins]\u006011::\u003Cgame\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgap\u003Ej__TPar anon[ok,gap]\u00602::\u003Cgap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgap\u003Ej__TPar anon[plain,trail,cursor,leaderSeq,points,onNavMesh,pairsChecked,gap]\u00608::\u003Cgap\u003Ei__Field": "Private, InitOnly|",
@@ -54691,6 +54813,7 @@
     "\u003CmadeWay\u003Ej__TPar anon[conflicts,movers,withoutSpot,madeWay,overlapStarts,rounds,options,activeKept,activeRegrouped,activeStopped]\u006010::\u003CmadeWay\u003Ei__Field": "Private, InitOnly|",
     "\u003CmadeWay\u003Ej__TPar anon[other,otherPriority,reason,side,stair,dy,latchIgnored,group,madeWay,distance,dir,pathLength,corners,threatMoving,selfMoving,stoppedMover,rejected,playerSpeed,moverDestSpeed,hold,separation,target]\u006022::\u003CmadeWay\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmagnitude\u003Ej__TPar anon[site,magnitude,ageSeconds]\u00603::\u003Cmagnitude\u003Ei__Field": "Private, InitOnly|",
+    "\u003CmainPlayer\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::\u003CmainPlayer\u003Ei__Field": "Private, InitOnly|",
     "\u003CmanualRegroup\u003Ej__TPar anon[name,installed,version,status,originalFollowBridge,standaloneVersion,contract,manualRegroup,gait,movingFollowDistance,movingFollow]\u006011::\u003CmanualRegroup\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,action,candidates,read,matchedKey,matchedPlace,imported,refused,file,learningFilesWritten]\u006010::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,action,error,merged]\u00604::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
@@ -54710,6 +54833,7 @@
     "\u003Cmap\u003Ej__TPar anon[map,count,edges]\u00603::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,edges,byKind]\u00603::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,error]\u00602::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cmap\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,file,found,read,imported,candidates,skippedNoSettledPoints,skippedDisabled,skippedUnknownKind,importedRawEndpoints,importedChains,importedLanes,readOnly,records]\u006014::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,phase,changed,forced,checkedEdges,kept,realigned,quarantined,invalidEnds,newEdges,downgraded]\u006011::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,phase,changed,published,publishedWithoutEnds,confidence]\u00606::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
@@ -56387,7 +56511,9 @@
     "\u003Cvy\u003Ej__TPar anon[origin,hz,flagLegend,t,x,y,z,spd,vy,ix,iy,leaderDist,leaderSpd,pose,flags,owner,gen,stage,state,edge]\u006020::\u003Cvy\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwaited\u003Ej__TPar anon[edgeId,cls,action,state,distance,waited,held,swing,door,fromLink,stateAtOpen,interactState,keptOpen,interaction]\u006014::\u003Cwaited\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwaited\u003Ej__TPar anon[edgeId,kind,reason,planned,waited,distanceToStaging,route]\u00607::\u003Cwaited\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cwaited\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::\u003Cwaited\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwaited\u003Ej__TPar anon[phase,edgeId,level,pose,waited,along,refusals]\u00607::\u003Cwaited\u003Ei__Field": "Private, InitOnly|",
+    "\u003CwaitedSeconds\u003Ej__TPar anon[map,fika,mainPlayer,game,waited,waitedSeconds]\u00606::\u003CwaitedSeconds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwaiter\u003Ej__TPar anon[edgeId,kind,waiterEdge,waiter,distanceToStaging]\u00605::\u003Cwaiter\u003Ei__Field": "Private, InitOnly|",
     "\u003CwaiterEdge\u003Ej__TPar anon[edgeId,kind,waiterEdge,waiter,distanceToStaging]\u00605::\u003CwaiterEdge\u003Ei__Field": "Private, InitOnly|",
     "\u003CwaitFrames\u003Ej__TPar anon[other,endReason,seconds,frames,waitFrames,moved,remaining,pathLength,cornerReached,side,speedRaised,playerSpeedAtEnd,stateAtEnd,inputAtEnd,canWalkAtEnd]\u006015::\u003CwaitFrames\u003Ei__Field": "Private, InitOnly|",
@@ -57433,6 +57559,7 @@
     "System.Boolean BotTraversal.CoreV2.Host.RaidLifecycle::checkedOnce": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.RaidLifecycle::host": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.RaidLifecycle::started": "Private, Static|",
+    "System.Boolean BotTraversal.CoreV2.Host.RaidWait::any": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.RemoteLearning::clientActive": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.RemoteLearning::clientWasUp": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.StoreWriter::WorkerAvailable": "Assembly, Static|",
@@ -60703,6 +60830,9 @@
     "System.Single BotTraversal.CoreV2.Host.RaidLifecycle::nextStartedCheck": "Private, Static|",
     "System.Single BotTraversal.CoreV2.Host.RaidLifecyclePolicy::NavMeshSettleMaxSeconds": "Assembly, Static, Literal, HasDefault|30",
     "System.Single BotTraversal.CoreV2.Host.RaidLifecyclePolicy::NavMeshSettleSeconds": "Assembly, Static, Literal, HasDefault|3",
+    "System.Single BotTraversal.CoreV2.Host.RaidWait::loggedAt": "Private, Static|",
+    "System.Single BotTraversal.CoreV2.Host.RaidWait::since": "Private, Static|",
+    "System.Single BotTraversal.CoreV2.Host.RaidWaitPolicy::RepeatSeconds": "Assembly, Static, Literal, HasDefault|30",
     "System.Single BotTraversal.CoreV2.Host.RemoteDemo::LowestPose": "Public|",
     "System.Single BotTraversal.CoreV2.Host.RemoteLearning::nextCensusAt": "Private, Static|",
     "System.Single BotTraversal.CoreV2.Host.RemoteLearning::nextSendAt": "Private, Static|",
@@ -61155,9 +61285,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldReadinessPolicy::Ok": "Assembly, Static, Literal, HasDefault|ok",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|2.0.2\u002BRC235.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|2.0.2\u002BRC236.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC235-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC236-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",
@@ -61297,6 +61427,12 @@
     "System.String BotTraversal.CoreV2.Host.RaidLifecyclePolicy::Settled": "Assembly, Static, Literal, HasDefault|settled",
     "System.String BotTraversal.CoreV2.Host.RaidLifecyclePolicy::SettleTimeout": "Assembly, Static, Literal, HasDefault|timeout",
     "System.String BotTraversal.CoreV2.Host.RaidLifecyclePolicy::SettleWait": "Assembly, Static, Literal, HasDefault|wait",
+    "System.String BotTraversal.CoreV2.Host.RaidWait::last": "Private, Static|",
+    "System.String BotTraversal.CoreV2.Host.RaidWaitPolicy::FikaClient": "Assembly, Static, Literal, HasDefault|fikaClient",
+    "System.String BotTraversal.CoreV2.Host.RaidWaitPolicy::GameNotStarted": "Assembly, Static, Literal, HasDefault|gameNotStarted",
+    "System.String BotTraversal.CoreV2.Host.RaidWaitPolicy::NoMainPlayer": "Assembly, Static, Literal, HasDefault|noMainPlayer",
+    "System.String BotTraversal.CoreV2.Host.RaidWaitPolicy::NoWorld": "Assembly, Static, Literal, HasDefault|noWorld",
+    "System.String BotTraversal.CoreV2.Host.RaidWaitPolicy::TraversalOff": "Assembly, Static, Literal, HasDefault|traversalOff",
     "System.String BotTraversal.CoreV2.Host.RemoteDemo::Hold": "Public|",
     "System.String BotTraversal.CoreV2.Host.RemoteDemo::Map": "Public|",
     "System.String BotTraversal.CoreV2.Host.RemoteDemo::Player": "Public|",
