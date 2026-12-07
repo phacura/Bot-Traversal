@@ -1,5 +1,6 @@
 #nullable disable
 using System;
+using System.Collections.Generic;
 
 namespace BotTraversal.CoreV2.Knowledge
 {
@@ -58,6 +59,40 @@ namespace BotTraversal.CoreV2.Knowledge
 
         /// <summary>Room for one more this raid.</summary>
         internal static bool Room(int handled) => handled < MaxPerRaid;
+
+        /// <summary>
+        /// RC235 (a Fika client's raid: 248 short walk-throughs recorded in five minutes, its 60 sends used up in the first 50 s
+        /// by 59 of them, the later Jump, Vault and Climb demonstrations never sent): one kind of demonstration takes at most
+        /// this many of the raid's <see cref="MaxPerRaid"/>, so a kind that floods (short walks where the ground and the NavMesh
+        /// disagree) leaves room for the others. A demonstration over its kind's share is skipped, not handled: it does not
+        /// count towards the raid's total. The same share holds for each player's demonstrations the host reads.
+        /// </summary>
+        internal const int MaxPerKind = 20;
+
+        internal const string KindCap = "kindCap";
+
+        /// <summary>RC235: room for one more of a kind that was handled <paramref name="ofKind"/> times this raid.</summary>
+        internal static bool KindRoom(int ofKind) => ofKind < MaxPerKind;
+
+        /// <summary>RC235: the kind a demonstration is counted under ("unknown" when it has none).</summary>
+        internal static string KindOf(string kind) => string.IsNullOrEmpty(kind) ? "unknown" : kind;
+
+        /// <summary>RC235: how many of the kind were handled.</summary>
+        internal static int Of(Dictionary<string, int> counts, string kind)
+        {
+            if (counts == null) return 0;
+            counts.TryGetValue(KindOf(kind), out int n);
+            return n;
+        }
+
+        /// <summary>RC235: one more of the kind handled.</summary>
+        internal static void Note(Dictionary<string, int> counts, string kind)
+        {
+            if (counts == null) return;
+            string k = KindOf(kind);
+            counts.TryGetValue(k, out int n);
+            counts[k] = n + 1;
+        }
 
         /// <summary>The key a live demonstration is kept and counted under: its record's, else a key of its place (CandidateBook.PlaceKey).</summary>
         internal static string KeyOf(string recordKey, string kind, V3 entry, V3 exit)

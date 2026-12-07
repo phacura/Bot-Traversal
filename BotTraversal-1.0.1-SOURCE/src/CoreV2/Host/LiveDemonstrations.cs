@@ -45,6 +45,9 @@ namespace BotTraversal.CoreV2.Host
         private static readonly List<RemoteDemo> Remote = new List<RemoteDemo>();   // RC215
         private static readonly Dictionary<string, Dictionary<string, int>> BySource = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);   // RC215
         private static string currentSource = RemoteLearningPolicy.LocalSource;   // RC215: whose demonstration is being read
+        private static readonly Dictionary<string, int> PerKind = new Dictionary<string, int>(StringComparer.Ordinal);   // RC235: the local player's, by kind
+        private static readonly HashSet<int> KindSkipped = new HashSet<int>();   // RC235: over their kind's share
+        internal static int KindCapped;   // RC235
 
         internal static int Read, Published, Trials, Known, Stored, NotPublished, Chains;
 
@@ -52,6 +55,7 @@ namespace BotTraversal.CoreV2.Host
         {
             Episodes.Clear(); Points.Clear(); PublishedScratch.Clear(); Done.Clear(); Reasons.Clear(); Legs.Clear(); ChainKeys.Clear();
             Remote.Clear(); BySource.Clear(); currentSource = RemoteLearningPolicy.LocalSource;   // RC215
+            PerKind.Clear(); KindSkipped.Clear(); KindCapped = 0;   // RC235
             nextAt = 0f; ids = 0;
             Read = Published = Trials = Known = Stored = NotPublished = Chains = LegOnlyKept = 0;
             currentHold = null;
@@ -76,14 +80,16 @@ namespace BotTraversal.CoreV2.Host
             bool pointsTaken = false;
             foreach (TrailEpisode ep in Episodes)
             {
-                if (ep == null || Done.Contains(ep.EpisodeId)) continue;
+                if (ep == null || Done.Contains(ep.EpisodeId) || KindSkipped.Contains(ep.EpisodeId)) continue;   // RC235: or skipped
                 if (!LiveDemoPolicy.Room(Done.Count)) return;
+                if (!LiveDemoPolicy.KindRoom(LiveDemoPolicy.Of(PerKind, ep.Kind))) { SkipKind(ep); continue; }   // RC235: its kind's share is used
                 string hold = LeaderCapture.HoldReason(ep);   // RC184: why held, not only whether
                 bool held = LiveDemoPolicy.Blocks(hold);
                 Dictionary<string, object> record = held ? null : LeaderCapture.Record(ep);
                 string ready = LiveDemoPolicy.Ready(Time.time - ep.At, held, record != null);
                 if (ready == LiveDemoPolicy.Wait) continue;
                 Done.Add(ep.EpisodeId);
+                LiveDemoPolicy.Note(PerKind, ep.Kind);   // RC235
                 Read++;
                 currentHold = hold;
                 currentSource = RemoteLearningPolicy.LocalSource;   // RC215
@@ -124,6 +130,22 @@ namespace BotTraversal.CoreV2.Host
                 finally { currentHold = null; currentSource = RemoteLearningPolicy.LocalSource; }
             }
             Remote.Clear();
+        }
+
+        /// <summary>RC235: the local player's demonstration over its kind's share: skipped once, logged, never read.</summary>
+        private static void SkipKind(TrailEpisode ep)
+        {
+            KindSkipped.Add(ep.EpisodeId);
+            KindCapped++;
+            Reasons.TryGetValue(LiveDemoPolicy.KindCap, out int n);
+            Reasons[LiveDemoPolicy.KindCap] = n + 1;
+            currentSource = RemoteLearningPolicy.LocalSource;
+            Count(LiveDemoPolicy.KindCap);
+            V2Log.Event("v2.demo.live", null, new
+            {
+                episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, outcome = LiveDemoPolicy.KindCap, source = currentSource,
+                ofKind = LiveDemoPolicy.Of(PerKind, ep.Kind), maxPerKind = LiveDemoPolicy.MaxPerKind, read = Read, kindCapped = KindCapped
+            });
         }
 
         /// <summary>RC215: a count of the demonstration's source (v2.demo.summary live.bySource).</summary>
@@ -240,7 +262,8 @@ namespace BotTraversal.CoreV2.Host
             chains = Chains, legsKept = Legs.Count,   // RC183
             legOnly = LegOnlyKept,                    // RC184: records the learner disabled, read as legs
             reasons = new Dictionary<string, int>(Reasons, StringComparer.Ordinal),
-            bySource = BySourceCopy()                 // RC215: each player's demonstrations apart
+            bySource = BySourceCopy(),                // RC215: each player's demonstrations apart
+            kinds = new Dictionary<string, int>(PerKind, StringComparer.Ordinal), kindCapped = KindCapped   // RC235: the local player's by kind
         };
 
         private static Dictionary<string, Dictionary<string, int>> BySourceCopy()

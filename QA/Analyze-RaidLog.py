@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc235_section(events, w, out)  # RC235: each kind of demonstration has its share of the raid's 60
     rc234_section(events, w, out)  # RC234: learning without a published link (a map nobody learned yet)
     rc232_section(events, w, out)  # RC232: off-NavMesh hold, Jump landing on the line, Drops without a back-step
     rc230_section(events, w, out)  # RC230: Jump stand-ins cross, longer gap legs, short Vault run-ins
@@ -3034,6 +3035,55 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc235_section(events, w, out):
+    """RC235 (2.0.2). A Fika client's raid (RC215 build): 248 short walk-throughs recorded in five minutes used its 60 sends a
+    raid in the first 50 s (59 walks, 1 drop); the later Jump, Vault and Climb demonstrations were never sent. One kind now
+    takes at most 20 of the raid's 60 - on the local player's reads, a client's sends and the host's reads of each player.
+    A demonstration over its kind's share is skipped ("kindCap") and does not count towards the 60. Lists the demonstrations
+    by kind and the ones skipped."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    demo = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.demo.summary']
+    live = (demo[-1].get('live') if demo else None) or {}
+    if rc < 235 and 'kinds' not in live:
+        return
+    sent = {}
+    sent_cap = {}
+    for e in events:
+        if e.get('eventType') != 'v2.demo.sent':
+            continue
+        p = e.get('payload') or {}
+        k = p.get('kind') or 'unknown'
+        if p.get('outcome') == 'kindCap':
+            sent_cap[k] = sent_cap.get(k, 0) + 1
+        elif p.get('outcome') == 'sent':
+            sent[k] = sent.get(k, 0) + 1
+    remote_cap = {}
+    for e in events:
+        p = e.get('payload') or {}
+        if e.get('eventType') == 'v2.demo.remote' and p.get('outcome') == 'kindCap':
+            key = '%s:%s' % (p.get('source') or '?', p.get('kind') or 'unknown')
+            remote_cap[key] = remote_cap.get(key, 0) + 1
+    local_cap = {}
+    for e in events:
+        p = e.get('payload') or {}
+        if e.get('eventType') == 'v2.demo.live' and p.get('outcome') == 'kindCap':
+            k = p.get('kind') or 'unknown'
+            local_cap[k] = local_cap.get(k, 0) + 1
+    w('')
+    w('## RC235 Each kind of demonstration has its share')
+    w('- Local player: read by kind %s, skipped over the share %s (summary %s)' % (
+        live.get('kinds') or '-', local_cap or '-', live.get('kindCapped', '-')))
+    if sent or sent_cap:
+        w('- Fika client: sent by kind %s, not sent over the share %s' % (sent or '-', sent_cap or '-'))
+    if remote_cap:
+        w("- Host: players' demonstrations refused over the share %s" % remote_cap)
+    out['rc235'] = {'kinds': live.get('kinds'), 'kindCapped': live.get('kindCapped'), 'sent': sent, 'sentKindCap': sent_cap,
+                    'remoteKindCap': remote_cap, 'localKindCap': local_cap}
+    w('')
 
 
 def rc234_section(events, w, out):

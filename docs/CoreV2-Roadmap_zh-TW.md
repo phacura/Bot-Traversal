@@ -1410,7 +1410,16 @@
 | 起因 | 地圖沒有學習檔也沒有候選時，`CoreV2Host.RaidStarted` 直接 `phase = Phase.Off`；發佈完一條都沒有，或 link 全部被撤掉時也是 Off。`LiveDemonstrations.Tick` 只在 Running 裡跑，所以這些局玩家與 Fika client 的示範都不讀、不存，新地圖永遠學不起來。 |
 | 內容 | 沒學過的地圖以空清單走完匯入、NavMesh 指紋、驗證、發佈（`link.import` 的 `records`）；`LearningPhasePolicy.After`（停用 → Off；有 link → Running；觀察模式 → Off；否則 Learning）與 `Why`（noRecords／noLinks／linksRevoked）；`Phase.Learning` 每秒（`LiveDemonstrations.Due`）先 `ArmGate` 再讀示範，沒有發佈就把 `BtAreaMask` 歸零，第一條發佈時 `LearnedFirstLink`（同一幀 `ScanAgents`、排好漏失掃描與 shadow 查詢）切成 Running；Running 中 link 歸零回到 Learning；F12 再打開時學習中的地圖也重新發佈。事件 `v2.learning`、`v2.demo.summary` 的 `learning`、分析器 RC234。 |
 | 驗證 | 測試第 139 節（政策的四種結果與三種原因；RaidStarted 不再 Off、指紋在 AgentsFirstScan 之前；發佈結束與撤掉後用政策；學習狀態的順序：停用 → Due → ArmGate → Tick → 第一條 link／歸零；LearnedFirstLink 先掃 agent；記錄、summary、F12；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC235：實機驗收（學過的地圖照常；沒學過的地圖進入學習狀態、示範存進 candidates.json、第一條發佈後轉成運作）。 |
+| 下一步 | RC235 改成先處理每種示範的份額（見 RC235）；RC234 的實機驗收併到 RC236。 |
+
+## RC235（2.0.2）：每種示範各有份額
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 一位玩家的 Fika client raid（`V2-RC215-SPT416`，工廠，Headless host）：248 段短的走過在開局約 50 秒內用光 client 每局 60 筆的送出額度（59 走過、1 跳下），之後的跳躍 3、翻越 5、攀爬 1 都沒送出。`LiveDemonstrations.ReadLocal` 和 host 的 `TakeQueued`（每位玩家 60 筆）是同一個上限。Headless 沒有 jsonl 是設定（`03 Debug Log寫入` 預設關、Headless 沒有 F12），README 補上說明。 |
+| 內容 | `LiveDemoPolicy.MaxPerKind` = 20 與 `KindRoom`／`KindOf`／`Of`／`Note`；本機（`ReadLocal`，`SkipKind` 記 `v2.demo.live` kindCap，summary `kinds`／`kindCapped`）、client（`SendFinished`，`v2.demo.sent` kindCap）、host（`TakeQueued`，每位玩家每種，`v2.demo.remote` kindCap）。略過的不算進 60 筆。分析器 RC235。 |
+| 驗證 | 測試第 140 節（份額與計數；重播那一局：走過 20、略過 228、跳下／跳躍／翻越／攀爬全部處理；三處的檢查順序與記錄；raid 結束清掉；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC236：實機驗收（RC234 的學習狀態 + RC235 的份額；有 Fika 時附上 host 或 Headless 的記錄）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

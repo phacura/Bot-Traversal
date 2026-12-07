@@ -167,6 +167,8 @@ namespace BotTraversal.CoreV2.Host
         private static readonly List<TrailPoint> Points = new List<TrailPoint>();
         private static readonly HashSet<int> SentDone = new HashSet<int>();
         private static readonly Dictionary<string, int> NotSentBy = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> SentKinds = new Dictionary<string, int>(StringComparer.Ordinal);   // RC235: handled, by kind
+        private static readonly HashSet<int> KindSkipped = new HashSet<int>();   // RC235: over their kind's share
         internal static int ClientSent, ClientRaids, MaxBytes;
 
         internal static bool ClientActive => clientActive;
@@ -195,7 +197,7 @@ namespace BotTraversal.CoreV2.Host
         private static void StartClient(string map)
         {
             clientActive = true; clientMap = map; clientWasUp = true; nextSendAt = 0f;
-            Episodes.Clear(); Points.Clear(); SentDone.Clear();
+            Episodes.Clear(); Points.Clear(); SentDone.Clear(); SentKinds.Clear(); KindSkipped.Clear();   // RC235: and the kinds
             ClientRaids++;
             RaidLog.StartRaid(map);
             LeaderCapture.ResetRaid();
@@ -210,7 +212,7 @@ namespace BotTraversal.CoreV2.Host
             clientActive = false; clientMap = null;
             RaidLog.EndRaid(reason);
             LeaderCapture.ResetRaid();
-            Episodes.Clear(); Points.Clear(); SentDone.Clear();
+            Episodes.Clear(); Points.Clear(); SentDone.Clear(); SentKinds.Clear(); KindSkipped.Clear();   // RC235: and the kinds
         }
 
         private static void SendFinished(string player, string map, float now)
@@ -219,14 +221,17 @@ namespace BotTraversal.CoreV2.Host
             bool pointsTaken = false;
             foreach (TrailEpisode ep in Episodes)
             {
-                if (ep == null || SentDone.Contains(ep.EpisodeId)) continue;
+                if (ep == null || SentDone.Contains(ep.EpisodeId) || KindSkipped.Contains(ep.EpisodeId)) continue;   // RC235: or skipped
                 if (!LiveDemoPolicy.Room(SentDone.Count)) return;
+                if (!LiveDemoPolicy.KindRoom(LiveDemoPolicy.Of(SentKinds, ep.Kind)))   // RC235: its kind's share is used
+                { KindSkipped.Add(ep.EpisodeId); NoteNotSent(ep, LiveDemoPolicy.KindCap, null, 0); continue; }
                 string hold = LeaderCapture.HoldReason(ep);
                 bool held = LiveDemoPolicy.Blocks(hold);
                 Dictionary<string, object> record = held ? null : LeaderCapture.Record(ep);
                 string ready = LiveDemoPolicy.Ready(now - ep.At, held, record != null);
                 if (ready == LiveDemoPolicy.Wait) continue;
                 SentDone.Add(ep.EpisodeId);
+                LiveDemoPolicy.Note(SentKinds, ep.Kind);   // RC235
                 if (ready != null) { NoteNotSent(ep, ready, hold, 0); continue; }
                 if (!pointsTaken) { LeaderCapture.SnapshotTrail(Points); pointsTaken = true; }
                 var crossing = new List<V3>();
@@ -255,6 +260,7 @@ namespace BotTraversal.CoreV2.Host
         private static readonly Queue<Pending> Queued = new Queue<Pending>();
         private static readonly Dictionary<string, int> Order = new Dictionary<string, int>(StringComparer.Ordinal);
         private static readonly Dictionary<string, int> ReadFrom = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> ReadFromKind = new Dictionary<string, int>(StringComparer.Ordinal);   // RC235: "p1:Vault" -> read
         private static readonly HashSet<string> SeenEpisodes = new HashSet<string>(StringComparer.Ordinal);
         private static readonly Dictionary<string, int> RefusedBy = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static int Received, Read;
@@ -285,6 +291,9 @@ namespace BotTraversal.CoreV2.Host
                 string why = RemoteLearningPolicy.Accept(d != null, d?.Version ?? 0, d != null && string.Equals(d.Map, map, StringComparison.Ordinal),
                                                          fromPlayer, d != null && SeenEpisodes.Contains(key));
                 if (why != null) { Refuse(why, label, d); continue; }
+                string kindKey = label + ":" + LiveDemoPolicy.KindOf(d.Episode?.Kind);   // RC235: each player's kinds have their share
+                if (!LiveDemoPolicy.KindRoom(LiveDemoPolicy.Of(ReadFromKind, kindKey))) { Refuse(LiveDemoPolicy.KindCap, label, d); continue; }
+                LiveDemoPolicy.Note(ReadFromKind, kindKey);
                 SeenEpisodes.Add(key);
                 ReadFrom[label] = fromPlayer + 1;
                 Read++;
@@ -357,7 +366,7 @@ namespace BotTraversal.CoreV2.Host
         internal static void ResetRaid(string reason)
         {
             EndClient(reason);
-            Queued.Clear(); Order.Clear(); ReadFrom.Clear(); SeenEpisodes.Clear(); RefusedBy.Clear(); NotSentBy.Clear(); Census.Clear();
+            Queued.Clear(); Order.Clear(); ReadFrom.Clear(); ReadFromKind.Clear(); SeenEpisodes.Clear(); RefusedBy.Clear(); NotSentBy.Clear(); Census.Clear();
             Received = Read = ClientSent = MaxBytes = 0;
             lastCensus = null; nextCensusAt = 0f;
         }
