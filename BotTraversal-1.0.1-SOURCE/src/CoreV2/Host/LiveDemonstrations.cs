@@ -57,7 +57,10 @@ namespace BotTraversal.CoreV2.Host
             currentHold = null;
         }
 
-        /// <summary>Once a second while the private links run (CoreV2Host, phase Running).</summary>
+        /// <summary>RC234: the next read is due (the learning phase arms the gate only then).</summary>
+        internal static bool Due(float now) => now >= nextAt;
+
+        /// <summary>Once a second while the private links run (CoreV2Host, phase Running), and in the learning phase (RC234: no link yet).</summary>
         internal static void Tick(float now)
         {
             if (now < nextAt) return;

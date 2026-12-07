@@ -1401,7 +1401,16 @@
 | 起因 | 臨時 Jump 跳上 NavMesh 外的頂面、玩家還在上面：沒有下一步也沒有回 NavMesh 的路，交還後 relink 拉下 1.86 m；1.1 m 的臨時 Jump 以方向 0.941、偏 0.12 m 往外起跳掉進縫（1.71 m）；7 次 reapproached 的隊員 Drop 全部先退回 staging、轉身 120 - 206°（邊緣比 NavMesh 上的 staging 高 0.41 - 0.51 m，超過 `AheadMaxDy` 0.4；原地開始那一刻仍朝 staging 走一步）。 |
 | 內容 | `OffMeshHoldPolicy`（20 s、每 1 s 再問路線；回到 NavMesh、逾時、死亡／戰鬥／治療才交還），`AgentTrail.HoldOffMesh` 在 Rejoin 的 relink 之前，Exit 中 `StopIntent.ArrivedAtWaitSpot`；`JumpPolicy.LandingLateral`／`LandsOnLine`（偏移 + 跨距 × 橫向／縱向速度分量 ≤ `MaxLateral`），`JumpForwardPolicy.Block` 的 `landingLateral`；`ForwardStartPolicy.DropAhead` 加邊緣高度（`NearerDy`），`TickApproach` 原地開始的 Drop 只轉向不走，`DropExecutor.BackStep`／`DropPolicy.BackStep`。summary `rc232`、分析器 RC232。 |
 | 驗證 | 測試第 138 節（停住／交還的各種結束、Rejoin 裡在 relink 之前；這局的偏 0.12 m 往外預測 0.52 m 被擋、往內與直線照跳、沒有跨距時不變；這局的邊緣等待原地開始、後面／偏線／兩個高度都不對時不開始；backStep；計數、summary、分析器、沒有名稱、文件）。舊 pin 依規則遷移（零輸入的寫入點 4 → 5、Rejoin 的 regex、版本）。 |
-| 下一步 | RC233：實機驗收（跳上頂面後站著不動、小縫 Jump、排隊後的 Drop 轉身角度）。 |
+| 下一步 | RC233 實機（海關 20261207-113940，單人 Fika host、4 個隊員）：RC232 通過（原地等 1 次、1.01 秒後接上下一步；因落點等待的起跳 1 次、Jump 6/6；Drop 24/24、backStep 最大 0.02 m、轉身超過 90° 從 7/7 降到 1 次（從旁邊的等候位置走過去）；跨越 71/71、漏失 0）。另外處理回答多地圖問題時找到的學習缺口（見 RC234）。 |
+
+## RC234（2.0.2）：沒有 link 時進入學習狀態
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 地圖沒有學習檔也沒有候選時，`CoreV2Host.RaidStarted` 直接 `phase = Phase.Off`；發佈完一條都沒有，或 link 全部被撤掉時也是 Off。`LiveDemonstrations.Tick` 只在 Running 裡跑，所以這些局玩家與 Fika client 的示範都不讀、不存，新地圖永遠學不起來。 |
+| 內容 | 沒學過的地圖以空清單走完匯入、NavMesh 指紋、驗證、發佈（`link.import` 的 `records`）；`LearningPhasePolicy.After`（停用 → Off；有 link → Running；觀察模式 → Off；否則 Learning）與 `Why`（noRecords／noLinks／linksRevoked）；`Phase.Learning` 每秒（`LiveDemonstrations.Due`）先 `ArmGate` 再讀示範，沒有發佈就把 `BtAreaMask` 歸零，第一條發佈時 `LearnedFirstLink`（同一幀 `ScanAgents`、排好漏失掃描與 shadow 查詢）切成 Running；Running 中 link 歸零回到 Learning；F12 再打開時學習中的地圖也重新發佈。事件 `v2.learning`、`v2.demo.summary` 的 `learning`、分析器 RC234。 |
+| 驗證 | 測試第 139 節（政策的四種結果與三種原因；RaidStarted 不再 Off、指紋在 AgentsFirstScan 之前；發佈結束與撤掉後用政策；學習狀態的順序：停用 → Due → ArmGate → Tick → 第一條 link／歸零；LearnedFirstLink 先掃 agent；記錄、summary、F12；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC235：實機驗收（學過的地圖照常；沒學過的地圖進入學習狀態、示範存進 candidates.json、第一條發佈後轉成運作）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

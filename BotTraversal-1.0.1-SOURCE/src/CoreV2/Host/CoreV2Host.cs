@@ -22,7 +22,7 @@ namespace BotTraversal.CoreV2.Host
     /// </summary>
     internal static class CoreV2Host
     {
-        private enum Phase { Idle, AgentsFirstScan, Settling, Validating, Publishing, Running, Off }   // RC181: Settling (the NavMesh read again before validation)
+        private enum Phase { Idle, AgentsFirstScan, Settling, Validating, Publishing, Running, Learning, Off }   // RC181: Settling (the NavMesh read again before validation); RC234: Learning (no link yet, the demonstrations still read)
 
         private const int ValidatePerFrame = 6;
         private const int PublishPerFrame = 20;
@@ -41,6 +41,11 @@ namespace BotTraversal.CoreV2.Host
         private static float nextAgentScanAt, nextShadowAt, nextShadowSummaryAt, nextPhysicalAt;
         private static float settleStartedAt, settleCheckAt;   // RC181
         private static bool agentsReported;
+        private static bool mapHasRecords;   // RC234: the map had a learned record or a candidate at the raid start
+        /// <summary>RC234: raids' learning phases entered, and the ones a published demonstration turned into the running phase.</summary>
+        internal static int LearningEntered, LearningToRunning;
+        private static float learningSince = -1f;
+        private static string learningWhy;
         private static int shadowIndex;
         private static readonly NavMeshPath ShadowBase = new NavMeshPath();
         private static readonly NavMeshPath ShadowLink = new NavMeshPath();
@@ -87,6 +92,7 @@ namespace BotTraversal.CoreV2.Host
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.doors");
             }
             agentsReported = false;
+            mapHasRecords = false; LearningEntered = LearningToRunning = 0; learningSince = -1f; learningWhy = null;   // RC234
             edges = new List<TraversalEdge>();
             cursor = 0;
             if (!Enabled) { phase = Phase.Off; return; }
@@ -96,12 +102,9 @@ namespace BotTraversal.CoreV2.Host
                 bool found = File.Exists(path);
                 CandidateBook candidates = CandidateStore.Load(mapId);   // RC172c: Core v2's own learning store (Data/CoreV2)
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.candidates");
-                if (!found && candidates.Items.Count == 0)
-                {
-                    V2Log.Event("link.import", null, new { map = mapId, file = Path.GetFileName(path), found = false });
-                    phase = Phase.Off;
-                    return;
-                }
+                // RC234: a map with nothing learned yet is read like any (an empty list, its NavMesh fingerprint) and learns -
+                // up to RC233 Core v2 was off here for the raid and no demonstration of it was ever read (was: phase = Phase.Off; return;)
+                mapHasRecords = found || candidates.Items.Count > 0;
                 ImportResult r = new ImportResult { Edges = new List<TraversalEdge>() };
                 if (found)
                 {
@@ -127,7 +130,8 @@ namespace BotTraversal.CoreV2.Host
                     map = mapId, file = Path.GetFileName(path), found, read = r.Read, imported = r.Imported,
                     candidates = new { merged = CandidateStore.LastMerge.Read, matchedKey = CandidateStore.LastMerge.MatchedKey, matchedPlace = CandidateStore.LastMerge.MatchedPlace, imported = CandidateStore.LastMerge.Imported },   // RC172c
                     skippedNoSettledPoints = r.SkippedNoSettledPoints, skippedDisabled = r.SkippedDisabled,
-                    skippedUnknownKind = r.SkippedUnknownKind, importedRawEndpoints = r.ImportedRawEndpoints, importedChains = r.ImportedChains, importedLanes = r.ImportedLanes, readOnly = true
+                    skippedUnknownKind = r.SkippedUnknownKind, importedRawEndpoints = r.ImportedRawEndpoints, importedChains = r.ImportedChains, importedLanes = r.ImportedLanes, readOnly = true,
+                    records = mapHasRecords   // RC234: false - nothing learned on this map yet, the raid learns
                 });
                 phase = Phase.AgentsFirstScan;
             }
@@ -154,7 +158,52 @@ namespace BotTraversal.CoreV2.Host
         internal static void DemoSummary(string reason)
         {
             V2Log.Event("v2.demo.summary", null, new { map, reason, live = LiveDemonstrations.Summary(), trial = TrialLinks.Summary(), candidates = CandidateStore.Summary(),
-                capture = global::BotTraversal.CoreV2.Follow.LeaderCapture.Summary() });   // RC185: Core v2's own recording (source, episodes, holds, parity)
+                capture = global::BotTraversal.CoreV2.Follow.LeaderCapture.Summary(),   // RC185: Core v2's own recording (source, episodes, holds, parity)
+                learning = LearningSummary() });   // RC234
+        }
+
+        /// <summary>RC234: the learning phase of the raid (entered, turned into the running phase, still learning, why).</summary>
+        internal static object LearningSummary() => new
+        {
+            records = mapHasRecords, entered = LearningEntered, toRunning = LearningToRunning, learningNow = phase == Phase.Learning, why = learningWhy,
+            seconds = learningSince >= 0f ? Math.Round(Time.time - learningSince, 1) : 0.0
+        };
+
+        /// <summary>
+        /// RC234: the phase without the publishing pass - the links run; without one the demonstrations are still read (Learning);
+        /// off only when the links are disabled for the raid, or nothing would be read (observation mode).
+        /// </summary>
+        private static Phase PhaseAfter(bool revoked)
+        {
+            string next = LearningPhasePolicy.After(PrivateLinkPublisher.Disabled, CoreSelector.Scope == CoreScope.Off, PrivateLinkPublisher.Count);
+            if (next == LearningPhasePolicy.Running) return Phase.Running;
+            if (next == LearningPhasePolicy.Off) return Phase.Off;
+            if (phase != Phase.Learning)
+            {
+                LearningEntered++;
+                learningSince = Time.time;
+                learningWhy = LearningPhasePolicy.Why(mapHasRecords, revoked);
+                V2Log.Event("v2.learning", null, new { map, phase = LearningPhasePolicy.Learning, why = learningWhy, edges = edges.Count, read = LiveDemonstrations.Read });
+            }
+            return Phase.Learning;
+        }
+
+        /// <summary>RC234: a demonstration published the first link of a learning raid - the running phase starts now.</summary>
+        private static void LearnedFirstLink(float now)
+        {
+            LearningToRunning++;
+            V2Log.Event("v2.learning", null, new
+            {
+                map, phase = LearningPhasePolicy.Running, why = LearningPhasePolicy.Demonstrated, links = PrivateLinkPublisher.Count,
+                read = LiveDemonstrations.Read, published = LiveDemonstrations.Published, learnedFor = learningSince >= 0f ? Math.Round(now - learningSince, 1) : 0.0
+            });
+            learningSince = -1f;
+            ScanAgents();   // the NavMeshAgents told before a frame passes with the link
+            nextAgentScanAt = now + AgentScanInterval;
+            nextShadowAt = now + ShadowInterval;
+            nextShadowSummaryAt = now + ShadowSummaryInterval;
+            nextPhysicalAt = now + PhysicalScanInterval;
+            phase = Phase.Running;
         }
 
         internal static void Shutdown(string reason)
@@ -174,7 +223,7 @@ namespace BotTraversal.CoreV2.Host
                 PrivateLinkPublisher.RevokeAll("disabledInF12");
                 phase = Phase.Off;
             }
-            else if (Enabled && phase == Phase.Off && map != null && edges.Count > 0 && !PrivateLinkPublisher.Disabled)
+            else if (Enabled && phase == Phase.Off && map != null && (edges.Count > 0 || NavMeshValidated) && !PrivateLinkPublisher.Disabled)   // RC234: a learning map too (was: edges.Count > 0)
             {
                 cursor = 0;
                 phase = Phase.Publishing;
@@ -214,12 +263,25 @@ namespace BotTraversal.CoreV2.Host
                         PublishSome();
                         break;
                     case Phase.Running:
-                        if (PrivateLinkPublisher.Disabled || PrivateLinkPublisher.Count == 0) { phase = Phase.Off; break; }
+                        if (PrivateLinkPublisher.Disabled || PrivateLinkPublisher.Count == 0)   // RC234: the last link gone, the demonstrations still read (was: { phase = Phase.Off; break; })
+                        {
+                            phase = PhaseAfter(true);
+                            if (PrivateLinkPublisher.Count == 0) NavQueryObserver.BtAreaMask = 0;
+                            break;
+                        }
                         if (now >= nextAgentScanAt) { nextAgentScanAt = now + AgentScanInterval; ScanAgents(); }
                         if (now >= nextPhysicalAt) { nextPhysicalAt = now + PhysicalScanInterval; PhysicalLeakScan(leader, now); }
                         if (now >= nextShadowAt) { nextShadowAt = now + ShadowInterval; Shadow(followers, leader, now); }
                         if (now >= nextShadowSummaryAt) { nextShadowSummaryAt = now + ShadowSummaryInterval; ShadowSummary(); }
                         LiveDemonstrations.Tick(now);   // RC182: the player's demonstrations published in the raid they are made in
+                        break;
+                    case Phase.Learning:   // RC234: no link yet - the demonstrations are read, stored and published as while running
+                        if (PrivateLinkPublisher.Disabled) { phase = Phase.Off; break; }
+                        if (!LiveDemonstrations.Due(now)) break;
+                        PrivateLinkPublisher.ArmGate();   // the gate before a demonstration's first AddLink
+                        LiveDemonstrations.Tick(now);
+                        if (PrivateLinkPublisher.Count > 0) LearnedFirstLink(now);
+                        else NavQueryObserver.BtAreaMask = 0;   // nothing to hide, no gate cost on the bots' queries
                         break;
                 }
             }
@@ -705,7 +767,7 @@ namespace BotTraversal.CoreV2.Host
             nextShadowAt = now + ShadowInterval;
             nextShadowSummaryAt = now + ShadowSummaryInterval;
             nextPhysicalAt = now + PhysicalScanInterval;
-            phase = PrivateLinkPublisher.Count > 0 ? Phase.Running : Phase.Off;
+            phase = PhaseAfter(false);   // RC234: without a published link the raid learns (was: PrivateLinkPublisher.Count > 0 ? Phase.Running : Phase.Off)
             NavMeshValidated = true;   // RC220: the NavMesh was read and the links published; fall spots may be cut now
             if (PrivateLinkPublisher.Count == 0) NavQueryObserver.BtAreaMask = 0;
         }

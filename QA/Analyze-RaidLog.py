@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc234_section(events, w, out)  # RC234: learning without a published link (a map nobody learned yet)
     rc232_section(events, w, out)  # RC232: off-NavMesh hold, Jump landing on the line, Drops without a back-step
     rc230_section(events, w, out)  # RC230: Jump stand-ins cross, longer gap legs, short Vault run-ins
     rc228_section(events, w, out)  # RC228: no soft-cap teleport loop for a follower's own logic
@@ -3033,6 +3034,42 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc234_section(events, w, out):
+    """RC234 (2.0.2). The learning gap on a map with nothing published: up to RC233 Core v2 was off for the raid when the map
+    had no learned record and no candidate, or when no link was published, and the player's (and the Fika clients')
+    demonstrations were never read - a map nobody had learned could never start. Such a raid now reads the map like any (an
+    empty list, the NavMesh fingerprint) and stays in a learning phase: the demonstrations are read, stored and published; the
+    first published link starts the running phase. Lists the import, the learning phase (why, how long) and the demonstrations
+    read and stored."""
+    header = out.get('header') or {}
+    m = re.search(r'RC(\d+)', str((header.get('botTraversal') or {}).get('marker') or ''))
+    rc = int(m.group(1)) if m else 0
+    demo = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.demo.summary']
+    s = (demo[-1].get('learning') if demo else None) or {}
+    if rc < 234 and not s:
+        return
+    imports = [e.get('payload') or {} for e in events if e.get('eventType') == 'link.import']
+    imp = imports[-1] if imports else {}
+    phases = [(e.get('raidTime'), e.get('payload') or {}) for e in events if e.get('eventType') == 'v2.learning']
+    live = (demo[-1].get('live') if demo else None) or {}
+    cand = (demo[-1].get('candidates') if demo else None) or {}
+    w('')
+    w('## RC234 Learning without a published link')
+    w('- Import: records on the map %s (legacy file %s, read %s, candidates merged %s)' % (
+        imp.get('records', '-'), imp.get('found', '-'), imp.get('read', '-'), (imp.get('candidates') or {}).get('merged', '-')))
+    w('- Learning phase: entered %s, turned into the running phase %s, learning at the raid end %s, why %s, seconds %s' % (
+        s.get('entered', '-'), s.get('toRunning', '-'), s.get('learningNow', '-'), s.get('why') or '-', s.get('seconds', '-')))
+    for t, p in phases[:10]:
+        w('  - at %.1f: %s (%s), links %s, demonstrations read %s%s' % (
+            t or 0, p.get('phase'), p.get('why'), p.get('links', 0), p.get('read', 0),
+            ', learned for %s s' % p.get('learnedFor') if p.get('learnedFor') is not None else ''))
+    w('- Demonstrations: read %s, published %s, stored %s; candidate store %s' % (
+        live.get('read', '-'), live.get('published', '-'), live.get('stored', '-'),
+        {k: cand.get(k) for k in ('candidates', 'created', 'demonstrations', 'writes') if k in cand} or '-'))
+    out['rc234'] = {'summary': s, 'records': imp.get('records'), 'phases': len(phases)}
+    w('')
 
 
 def rc232_section(events, w, out):
