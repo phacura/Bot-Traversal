@@ -58,6 +58,7 @@ namespace BotTraversal.CoreV2.Host
             PerKind.Clear(); KindSkipped.Clear(); KindCapped = 0;   // RC235
             nextAt = 0f; ids = 0;
             Read = Published = Trials = Known = Stored = NotPublished = Chains = LegOnlyKept = 0;
+            SentHoldsCleared = SentHoldsKept = 0;   // RC238
             currentHold = null;
         }
 
@@ -118,7 +119,12 @@ namespace BotTraversal.CoreV2.Host
                 TrailEpisode ep = d.Episode;
                 Read++;
                 currentSource = d.Sender;
-                currentHold = LearningAudit.HoldAt(ep.Kind, ep.RawStart, ep.RawEnd) ?? d.Hold;
+                // RC238: the sender's "disabled" is decided again by the host's own NavMesh (LiveDemoPolicy.RemoteHold)
+                currentHold = LiveDemoPolicy.RemoteHold(LearningAudit.HoldAt(ep.Kind, ep.RawStart, ep.RawEnd), d.Hold,
+                    LiveDemoPolicy.LegOnly(d.Hold) ? LeaderRecorder.DisabledHere(ep.Kind, ep.RawStart, ep.RawEnd) : null);
+                currentSentHold = d.Hold;
+                if (LiveDemoPolicy.Cleared(d.Hold, currentHold)) { SentHoldsCleared++; Count("sentHoldCleared"); }
+                else if (LiveDemoPolicy.LegOnly(d.Hold)) SentHoldsKept++;
                 Count("read");
                 try
                 {
@@ -127,7 +133,7 @@ namespace BotTraversal.CoreV2.Host
                     Handle(ep, d.Record, d.Crossing ?? new List<V3>(), d.LowestPose, LiveDemoPolicy.LegOnly(currentHold));
                 }
                 catch (Exception ex) { V2Log.Warning("[BT] remote demonstration: " + ex.Message); }
-                finally { currentHold = null; currentSource = RemoteLearningPolicy.LocalSource; }
+                finally { currentHold = null; currentSentHold = null; currentSource = RemoteLearningPolicy.LocalSource; }
             }
             Remote.Clear();
         }
@@ -158,6 +164,9 @@ namespace BotTraversal.CoreV2.Host
         }
 
         private static string currentHold;   // RC184: the hold of the demonstration being read (v2.demo.live "hold")
+        private static string currentSentHold;   // RC238: the hold the sending game gave it (v2.demo.live "sentHold")
+
+        internal static int SentHoldsCleared, SentHoldsKept;   // RC238: senders' "disabled" the host's check cleared / kept
 
         internal static int LegOnlyKept;
 
@@ -237,6 +246,7 @@ namespace BotTraversal.CoreV2.Host
             V2Log.Event("v2.demo.live", null, new
             {
                 episode = ep.EpisodeId, legacyEdge = ep.EdgeId, kind = ep.Kind, outcome, hold = currentHold, edgeId = e?.Id, trial = e != null && e.Trial,
+                sentHold = currentSentHold,   // RC238: the sending game's own hold (the host decides "disabled" again)
                 source = currentSource,   // RC215: "local" or the Fika client's label
                 chain = e?.Legs != null ? e.Chain : null, legs = LegIds(e),   // RC183: a leg chain of the raid's demonstrations
                 detail = e?.ReasonDetail, stored, key = Short(e?.Key),
@@ -263,7 +273,8 @@ namespace BotTraversal.CoreV2.Host
             legOnly = LegOnlyKept,                    // RC184: records the learner disabled, read as legs
             reasons = new Dictionary<string, int>(Reasons, StringComparer.Ordinal),
             bySource = BySourceCopy(),                // RC215: each player's demonstrations apart
-            kinds = new Dictionary<string, int>(PerKind, StringComparer.Ordinal), kindCapped = KindCapped   // RC235: the local player's by kind
+            kinds = new Dictionary<string, int>(PerKind, StringComparer.Ordinal), kindCapped = KindCapped,   // RC235: the local player's by kind
+            sentHolds = new { cleared = SentHoldsCleared, kept = SentHoldsKept }   // RC238: senders' "disabled" decided again by the host
         };
 
         private static Dictionary<string, Dictionary<string, int>> BySourceCopy()

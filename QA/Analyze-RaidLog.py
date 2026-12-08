@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc238_section(events, w, out)  # RC238: the version of the vault notice that tells, its speed; the host decides a sender's "disabled"
     rc237_section(events, w, out)  # RC237: the game's vault notice for the vaults Bot Traversal starts (multiplayer observers)
     rc236_section(events, w, out)  # RC236: a Fika headless host's raid without a local player, why a raid waited
     rc235_section(events, w, out)  # RC235: each kind of demonstration has its share of the raid's 60
@@ -3037,6 +3038,47 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc238_section(events, w, out):
+    """RC238 (2.0.2). The RC237 notice was given to the bot ("told") and the client still saw him walk through the window: the
+    multiplayer mod's bot body overrides the notice with an empty method, so the version that sends the vault never ran. The
+    notice now goes to the first version from the body's type up that does something, with the game's own vault speed set
+    first (0 before a body's first vault). And a client has no NavMesh to settle its recordings on, so every drop it sent was
+    "disabled" (a leg only) and none was published in its raid; the host now decides that hold by its own NavMesh."""
+    vaults = [e for e in events if e.get('eventType') == 'v2.agent.vault']
+    sums = [(e.get('payload') or {}).get('rc238') for e in events if e.get('eventType') == 'v2.agent.summary']
+    sums = [x for x in sums if x]
+    demos = [e for e in events if e.get('eventType') == 'v2.demo.live' and (e.get('payload') or {}).get('sentHold') is not None]
+    dsums = [((e.get('payload') or {}).get('live') or {}).get('sentHolds') for e in events if e.get('eventType') == 'v2.demo.summary']
+    dsums = [x for x in dsums if x]
+    if not vaults and not sums and not demos and not dsums:
+        return
+    senders = {}
+    speeds = []
+    for e in vaults:
+        p = e.get('payload') or {}
+        k = '%s via %s' % (p.get('notice') or '-', p.get('noticeSender') or '-')
+        senders[k] = senders.get(k, 0) + 1
+        if p.get('noticeSpeed') is not None:
+            speeds.append(p.get('noticeSpeed'))
+    last = sums[-1] if sums else {}
+    w('')
+    w("## RC238 Vault notice past an empty override, vault speed, senders' holds decided by the host")
+    w('- Vaults / Climbs %d: notice via %s; speeds told %s' % (len(vaults), senders or '-', speeds or '-'))
+    if last:
+        w('- Summary: base versions told %s, silent %s, sender %s, speeds set %s (faults %s), last speed %s' % (
+            last.get('baseNotices', '-'), last.get('silent', '-'), last.get('senderType') or '-', last.get('speedsSet', '-'),
+            last.get('speedFaults', '-'), last.get('lastSpeed')))
+    held = {}
+    for e in demos:
+        p = e.get('payload') or {}
+        k = '%s %s -> %s: %s' % (p.get('kind'), p.get('sentHold'), p.get('hold') or 'none', p.get('outcome'))
+        held[k] = held.get(k, 0) + 1
+    dl = dsums[-1] if dsums else {}
+    w("- Players' demonstrations with a sender's hold: %d %s; 'disabled' cleared by the host %s, kept %s" % (
+        len(demos), held or '', dl.get('cleared', '-'), dl.get('kept', '-')))
+    out['rc238'] = {'vaults': len(vaults), 'senders': senders, 'speeds': speeds, 'summary': last, 'sentHolds': held, 'demoSummary': dl}
 
 
 def rc237_section(events, w, out):

@@ -54,6 +54,19 @@ namespace BotTraversal.CoreV2.Knowledge
         /// </summary>
         internal static bool LegOnly(string hold) => hold == HoldDisabled;
 
+        /// <summary>
+        /// RC238 (a multiplayer raid on a headless host, 2026-12-08: a player's drop off a 3.2 m top, read as a leg only and never
+        /// published in its raid, became a link at the next raid's start once the host checked it itself): another game's recorder
+        /// may have no NavMesh to settle on (a client that runs no bots found none in 273 recordings over four raids), so its
+        /// "disabled" says nothing about the place. The host decides that hold by its own NavMesh, with the same rule; its learning
+        /// audit's hold comes first, and a hold that stops the demonstration (the audit's or a disproof the sender found) is kept.
+        /// </summary>
+        internal static string RemoteHold(string hostAudit, string sent, string hostDisabled)
+            => !string.IsNullOrEmpty(hostAudit) ? hostAudit : Blocks(sent) ? sent : hostDisabled;
+
+        /// <summary>RC238: the sender's "disabled" the host's own check did not keep (the demonstration is read as a whole one).</summary>
+        internal static bool Cleared(string sent, string hold) => LegOnly(sent) && !LegOnly(hold);
+
         /// <summary>RC184: the hold stops the demonstration ("held").</summary>
         internal static bool Blocks(string hold) => !string.IsNullOrEmpty(hold) && !LegOnly(hold);
 

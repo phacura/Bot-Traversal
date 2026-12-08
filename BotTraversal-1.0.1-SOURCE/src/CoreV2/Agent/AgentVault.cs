@@ -40,7 +40,8 @@ namespace BotTraversal.CoreV2.Agent
                     entry = EntrySample(), corrections = vault.Corrections, blocks = vault.Blocks,
                     height = Math.Round(v.Height, 3), length = Math.Round(v.Length, 3), behindRatio = Math.Round(v.BehindRatio, 3), forwardVelocity = Math.Round(v.ForwardVelocity, 3),
                     body = Body(),
-                    notice = MotionDriver.LastVaultNotice, noticePlayer = player?.GetType().Name   // RC237: the game's vault notice (observers in multiplayer)
+                    notice = MotionDriver.LastVaultNotice, noticePlayer = player?.GetType().Name,   // RC237: the game's vault notice (observers in multiplayer)
+                    noticeSender = VaultNotice.SenderType, noticeSpeed = VaultNotice.LastSpeed < 0f ? (double?)null : Math.Round(VaultNotice.LastSpeed, 3)   // RC238: the version that told, the speed it carried
                 });
                 if (!ok) status = ExecutorStatus.Failed;
                 dir = Vector3.zero;

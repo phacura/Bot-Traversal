@@ -1437,7 +1437,16 @@
 | 起因 | RC236 實機（Headless + client）：一般 Bot 在 host 上用 Vault link 翻窗（遊戲自己的 Vault 狀態，3.7 秒完成），client 看到的是穿過窗戶。遊戲的 `TryVaulting` 最後呼叫 `Player.OnVaulting()`，Fika 在這裡送翻越封包；BT 直接寫動畫器、不走 `TryVaulting`，所以沒送。其他動作逐項對照：位置／轉向／衝刺／蹲姿／`TryJump` 靠狀態封包，開門和遊戲自己的 Bot 開門器同一條路並經 `ExecuteInteraction` 送出，傳送就是位置——只有翻越／攀爬要補。 |
 | 內容 | `VaultNotice.Tell`（開始翻越後呼叫 `Player.OnVaulting()`，呼叫時暫換成 `LearnedVaultParameters`，finally 換回；欄位照型別找）、`VaultNoticePolicy`、`MotionDriver.LastVaultNotice`、`v2.agent.vault` 的 notice／noticePlayer、summary `rc237`。相容性 QA 新增 `IVaultingParameters` 七成員、唯一欄位、`OnVaulting` public virtual、`TryVaulting` 呼叫 `OnVaulting` 四項合約。分析器 RC237；RC236 一節改讀 `v2.agent.summary`。 |
 | 驗證 | 測試第 142 節（策略數字、欄位選擇、位置、結果字串；注入裡的順序；換參數→通知→finally 換回；照型別找欄位；參數對應；記錄與 summary；規則沒有名稱；相容性合約；分析器；文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC238：實機驗收（client 上看 Bot 翻越／攀爬有動作；Headless jsonl 的 notice told、noticePlayer、faults 0）。 |
+| 下一步 | RC237 實機（2026-12-08）：notice told 給 FikaBot，但 client 仍看到穿過窗戶——Fika 的 Bot 類別把 `OnVaulting` 改寫成空的；client 的示範全部傳到 Headless，但跳下當局都被當成「只是一段」→ RC238 修。 |
+
+## RC238（2.0.2）：Bot 的翻越通知真的送出去了、client 的跳下當局就發佈
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC237 實機：`notice told`／`FikaBot`，client 仍看到穿過窗戶。Fika 2.4.6 的 Bot 類別 `OnVaulting()` 只有 `ret`，送封包的父類別版本沒執行；封包速度是通知當下的 `VaultingSpeed`（第一次翻越是 0）。client 的 47 筆示範全部傳到 Headless，但 client 沒有可用的 NavMesh（四場 273 筆錄製 0 筆找到），跳下全被標 `disabled`、當局只當一段；跳下 #37 到下一局才從候選庫發佈。 |
+| 內容 | `VaultNoticePolicy.Sender／EmptyBody／Outcome／SetsSpeed`；`VaultNotice` 從實際類別往上找第一個有做事的 `OnVaulting`（上層版本用 DynamicMethod 直接呼叫），通知前用遊戲的 `SetVaultingSpeed` 設速度；`v2.agent.vault` 的 noticeSender／noticeSpeed，summary `rc238`。`LiveDemoPolicy.RemoteHold／Cleared`、`LeaderRecorder.DisabledHere`：host 用自己的 NavMesh 重新判斷 client 的 `disabled`；`v2.demo.live` 的 sentHold、summary 的 sentHolds。相容性 QA 共 57 項合約；分析器 RC238。 |
+| 驗證 | 測試第 143 節（版本選擇、空方法判斷、結果字串、速度條件；Tell 的順序；照類別往上找、不用名稱；遠端標記的決定；記錄；規則沒有名稱；相容性合約；分析器；文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC239：實機驗收（client 上看 Bot 翻越／攀爬有動作；Headless jsonl 的 toldBase、速度 > 0；client 示範的跳下當局發佈）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

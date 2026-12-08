@@ -75,8 +75,24 @@ int vaultFields=0;for(TypeDef t=T(g,"EFT.Player");t!=null;t=t.BaseType?.ResolveT
 Check(vaultFields==1,"game Player has one IVaultingParameters field (found by type)");
 var onVaulting=M(T(g,"EFT.Player"),"OnVaulting");Check(onVaulting.IsPublic&&onVaulting.IsVirtual&&onVaulting.ReturnType.FullName=="System.Void","game Player::OnVaulting() public virtual void");
 Check(M(T(g,"EFT.MovementContext"),"TryVaulting").Body.Instructions.Any(i=>i.Operand is IMethod m&&m.Name=="OnVaulting"),"game's own vault (MovementContext::TryVaulting) ends with Player::OnVaulting");
+// RC238: the vault speed the notice carries is set first by the game's own rule (its public speed setter with the Vault / Climb
+// speed range of the global vaulting settings), and the notice goes to the first version of OnVaulting that is not empty
+var setSpeed=T(g,"EFT.MovementContext").Methods.FirstOrDefault(m=>m.Name=="SetVaultingSpeed"&&m.Parameters.Count==3&&m.Parameters[1].Type.FullName=="UnityEngine.Vector2"&&m.Parameters[2].Type.FullName=="EFT.Vaulting.EVaultingStrategy");
+Check(setSpeed!=null&&setSpeed.IsPublic&&!setSpeed.IsStatic&&setSpeed.ReturnType.FullName=="System.Void","game MovementContext::SetVaultingSpeed(Vector2, EVaultingStrategy) public void");
+var speedGet=M(T(g,"EFT.MovementContext"),"get_VaultingSpeed");Check(speedGet.IsPublic&&speedGet.ReturnType.FullName=="System.Single","game MovementContext::VaultingSpeed public float");
+var movesT=T(g,"EFT.GlobalConfiguration/MovesSettings");
+Check(T(g,"EFT.GlobalConfiguration").Fields.Any(f=>f.Name=="VaultingSettings"&&f.IsPublic)&&T(g,"EFT.GlobalConfiguration/VaultingGlobalSettings").Fields.Any(f=>f.Name=="MovesSettings"&&f.IsPublic)&&
+      movesT.Fields.Any(f=>f.Name=="VaultSettings"&&f.IsPublic)&&movesT.Fields.Any(f=>f.Name=="ClimbSettings"&&f.IsPublic)&&
+      T(g,"EFT.GlobalConfiguration/VaultSettings").Fields.Any(f=>f.Name=="SpeedRange"&&f.IsPublic&&f.FieldType.FullName=="UnityEngine.Vector2")&&
+      T(g,"EFT.GlobalConfiguration/ClimbSettings").Fields.Any(f=>f.Name=="SpeedRange"&&f.IsPublic&&f.FieldType.FullName=="UnityEngine.Vector2"),
+      "game vaulting settings: Vault and Climb SpeedRange (Vector2) public");
+Check(T(g,"EFT.VaultState").Methods.Where(m=>m.Name=="Enter"&&m.HasBody).SelectMany(m=>m.Body.Instructions).Any(i=>i.Operand is IMethod m&&m.Name=="OnVault")&&M(T(g,"EFT.MovementContext"),"OnVault").Body.Instructions.Any(i=>i.Operand is IMethod m&&m.Name=="SetVaultingSpeed"),
+      "game's Vault state start sets the vault speed (VaultState::Enter -> OnVault -> SetVaultingSpeed)");
 var fikaCore=plugins+"/Fika/Fika.Core.dll";
-if(File.Exists(fikaCore)){using var fika=ModuleDefMD.Load(fikaCore,new ModuleCreationOptions(ctx));checks.Add("multiplayer mod installed: "+(fika.GetTypes().Any(t=>t.Methods.Any(m=>m.Name=="OnVaulting"&&m.IsVirtual&&!m.IsNewSlot))?"a player type overrides OnVaulting (observers told there)":"no OnVaulting override"));}
+if(File.Exists(fikaCore)){using var fika=ModuleDefMD.Load(fikaCore,new ModuleCreationOptions(ctx));checks.Add("multiplayer mod installed: "+(fika.GetTypes().Any(t=>t.Methods.Any(m=>m.Name=="OnVaulting"&&m.IsVirtual&&!m.IsNewSlot))?"a player type overrides OnVaulting (observers told there)":"no OnVaulting override"));
+ // RC238 (a note, not a contract): the player types whose OnVaulting does nothing (only a return) - BT's notice goes past them
+ var emptyNotice=fika.GetTypes().Where(t=>t.Methods.Any(m=>m.Name=="OnVaulting"&&m.IsVirtual&&!m.IsNewSlot&&m.HasBody&&m.Body.Instructions.All(i=>i.OpCode.Code==dnlib.DotNet.Emit.Code.Nop||i.OpCode.Code==dnlib.DotNet.Emit.Code.Ret))).Select(t=>t.Name.ToString()).OrderBy(n=>n,StringComparer.Ordinal).ToList();
+ checks.Add("multiplayer mod: OnVaulting empty in "+(emptyNotice.Count==0?"no player type":string.Join(", ",emptyNotice))+" (BT's notice uses the first base version with a body)");}
 var missing=new List<string>();int resolved=0;
 foreach(var mr in module.GetMemberRefs()){
  string assembly=mr.DeclaringType.DefinitionAssembly?.Name??"";

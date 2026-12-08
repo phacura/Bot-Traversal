@@ -1009,6 +1009,17 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>A settled end: the plain NavMesh under the point (at most 0.5 m up or down).</summary>
+        /// <summary>
+        /// RC238: the recorder's "disabled" hold (<see cref="CapturePolicy.Disabled"/>) by this game's own NavMesh, for a
+        /// demonstration another game recorded: its raw start and end settled as this recorder settles its own (no settling left).
+        /// </summary>
+        internal static string DisabledHere(string kind, V3 rawStart, V3 rawEnd)
+        {
+            bool start = Anchor(U(rawStart), CapturePolicy.SettleNavRadius, out _);
+            bool end = Anchor(U(rawEnd), CapturePolicy.SettleNavRadius, out _);
+            return CapturePolicy.Disabled(kind, rawEnd.Y - rawStart.Y, start, end, false);
+        }
+
         private static bool Anchor(Vector3 requested, float radius, out Vector3 anchor)
         {
             anchor = requested;
