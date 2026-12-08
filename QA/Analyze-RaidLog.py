@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc237_section(events, w, out)  # RC237: the game's vault notice for the vaults Bot Traversal starts (multiplayer observers)
     rc236_section(events, w, out)  # RC236: a Fika headless host's raid without a local player, why a raid waited
     rc235_section(events, w, out)  # RC235: each kind of demonstration has its share of the raid's 60
     rc234_section(events, w, out)  # RC234: learning without a published link (a map nobody learned yet)
@@ -3038,6 +3039,34 @@ def rc203_intended_stops(events):
     return out
 
 
+def rc237_section(events, w, out):
+    """RC237 (2.0.2). On a Fika headless host a boss crossed a window Vault link (EFT's own Vault state, crossed in 3.7 s) but the
+    player on the client saw him walk through the window. EFT's own vault ends with Player.OnVaulting(), where the multiplayer
+    mod tells the observers to play the same Vault or Climb; Bot Traversal starts the vault itself and never gave that notice.
+    It now does, with the link's learned parameters. Lists each started vault's notice and the player type it went to."""
+    vaults = [e for e in events if e.get('eventType') == 'v2.agent.vault']
+    sums = [(e.get('payload') or {}).get('rc237') for e in events if e.get('eventType') == 'v2.agent.summary']
+    sums = [x for x in sums if x]
+    if not vaults and not sums:
+        return
+    outcomes = {}
+    players = {}
+    for e in vaults:
+        p = e.get('payload') or {}
+        n = p.get('notice') or 'none (before RC237)'
+        outcomes[n] = outcomes.get(n, 0) + 1
+        t = p.get('noticePlayer') or '-'
+        players[t] = players.get(t, 0) + 1
+    last = sums[-1] if sums else {}
+    w('')
+    w('## RC237 Vault notice for multiplayer observers')
+    w('- Vaults / Climbs started %d: notice %s; player types %s' % (len(vaults), outcomes or '-', players or '-'))
+    if last:
+        w('- Summary: notices %s, no field %s, faults %s%s' % (last.get('notices', '-'), last.get('noField', '-'), last.get('faults', '-'),
+                                                           (', last error ' + str(last.get('lastError'))) if last.get('lastError') else ''))
+    out['rc237'] = {'vaults': len(vaults), 'notice': outcomes, 'players': players, 'summary': last}
+
+
 def rc236_section(events, w, out):
     """RC236 (2.0.2). A Fika headless host has no local player at all: its MainPlayer stays null for the whole raid. Up to RC235
     a world without a local player counted as gone, so on a headless host no raid ever started (no raid file, no published
@@ -3060,7 +3089,7 @@ def rc236_section(events, w, out):
     if fika.get('role') == 'Headless':
         received = None
         for e in events:
-            if e.get('eventType') == 'v2.general.summary':
+            if e.get('eventType') == 'v2.agent.summary':  # RC237: the summary that carries rc215 (was: v2.general.summary)
                 rem = (e.get('payload') or {}).get('rc215') or {}
                 host = rem.get('host') or {}
                 if host:

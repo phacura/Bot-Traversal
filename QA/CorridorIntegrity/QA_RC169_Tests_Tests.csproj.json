@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 2528,
+  "checks": 2543,
   "ladderSequences": 258048,
   "ladderWorstSeconds": 8,
   "ladderWorstPath": "Attempted/EntrySide: RetryTransient\u003EAlternateTemplate\u003EReturnAndRouteAround\u003EReleaseUnreachable",
@@ -358,6 +358,7 @@
     "agents stop a body only at a wait spot or a door (TeleportPolicy.cs)",
     "agents stop a body only at a wait spot or a door (VaultClimbExecutor.cs)",
     "agents stop a body only at a wait spot or a door (VaultClimbPolicy.cs)",
+    "agents stop a body only at a wait spot or a door (VaultNotice.cs)",
     "agents stop a body only at a wait spot or a door (VerticalSpeed.cs)",
     "agents stop a body only at a wait spot or a door (WalkExecutor.cs)",
     "agents stop a body only at a wait spot or a door (WalkPolicy.cs)",
@@ -407,8 +408,7 @@
     "RC169b: that handoff is measured (freed 3.0 s, granted 3.4 s)",
     "RC169b: a Walk follower granted behind a crossing body is not a handoff",
     "RC169b: a bot that arrives after the link was freed has no handoff gap",
-    "RC169b: a crossing holder that went silent frees the link at the drop; the handoff is measured (False Granted 0.49999976)",
-    "RC169b: a new route without the link ends the wait (raid: a re-targeted bot still crossed #41)"
+    "RC169b: a crossing holder that went silent frees the link at the drop; the handoff is measured (False Granted 0.49999976)"
   ],
   "physicsSimulated": false,
   "vaultEntrySimulations": 48,

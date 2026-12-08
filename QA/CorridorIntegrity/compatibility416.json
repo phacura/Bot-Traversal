@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 47,
+  "checks": 52,
   "cases": [
     "PIT GUID",
     "PIT plugin version 1.1.4 is a plain standalone release \u003E= 0.9.1 (contract-admitted)",
@@ -48,11 +48,16 @@
     "ORBIT BotRoster.GetAgent(BotOwner)",
     "ORBIT MovementSystem.MoveToByPath(agent, destination, pose, speed, prone, sprint, urgency.Medium, styledTravel)",
     "ORBIT OrbitBrainLayer.IsExcludedRole(BotOwner) static bool (test-bot exclusion postfix)",
+    "game IVaultingParameters has the seven members BT implements",
+    "game Player has one IVaultingParameters field (found by type)",
+    "game Player::OnVaulting() public virtual void",
+    "game\u0027s own vault (MovementContext::TryVaulting) ends with Player::OnVaulting",
+    "multiplayer mod installed: a player type overrides OnVaulting (observers told there)",
     "all direct game member references resolve against installed 4.1.6: "
   ],
-  "gameMembersResolved": 260,
+  "gameMembersResolved": 261,
   "unresolvedGameMembers": [],
-  "dllSha256": "FC467CC632592D2D2D1B8895944ED1FB681C1E6113AF858A2DFCC54ED9347020",
+  "dllSha256": "6FA66FF86CD49986B1D742841186D87EDAA6F7D27731E601FC042673B7364A34",
   "nativeGameSha256": "EE25CEE1259777B38ED8B3E7841FDC2DB3C98540B1469FA539B1FF183476E436",
   "pitSha256": "E32FEF5E254D37A51C264486428766628D674F3D62D45B81A446F9761ACCAFC3",
   "pitMvid": "98915d34-cba3-4984-bd1b-88522ea0a7f8",

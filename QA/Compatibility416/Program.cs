@@ -67,6 +67,16 @@ var urgency=moveToByPath.MethodSig.Params.Count==8?moveToByPath.MethodSig.Params
 Check(!moveToByPath.IsStatic&&urgency!=null&&urgency.IsEnum&&urgency.Fields.Any(f=>f.Name=="Medium"),"ORBIT MovementSystem.MoveToByPath(agent, destination, pose, speed, prone, sprint, urgency.Medium, styledTravel)");
 var excludedRole=M(T(orbit,"Orbit.Brain.OrbitBrainLayer"),"IsExcludedRole","EFT.BotOwner");
 Check(excludedRole.IsStatic&&excludedRole.ReturnType.FullName=="System.Boolean","ORBIT OrbitBrainLayer.IsExcludedRole(BotOwner) static bool (test-bot exclusion postfix)");
+// RC237: the game's vault notice for the vaults BT starts - BT implements the game's vault parameters interface (its members must
+// stay these seven), finds the player's one field of that type by type (no name) and calls the player's public virtual OnVaulting
+var vaultParams=T(g,"EFT.Vaulting.IVaultingParameters");
+Check(vaultParams.IsInterface&&vaultParams.Methods.Select(m=>m.Name.ToString()).OrderBy(n=>n,StringComparer.Ordinal).SequenceEqual(new[]{"GetAutoVaultingStrategy","GetVaultingStrategy","get_AbsoluteForwardVelocity","get_BehindObstacleRatio","get_MaxWeightPointPosition","get_VaultingHeight","get_VaultingLength"}.OrderBy(n=>n,StringComparer.Ordinal)),"game IVaultingParameters has the seven members BT implements");
+int vaultFields=0;for(TypeDef t=T(g,"EFT.Player");t!=null;t=t.BaseType?.ResolveTypeDef())vaultFields+=t.Fields.Count(f=>!f.IsStatic&&f.FieldType.FullName=="EFT.Vaulting.IVaultingParameters");
+Check(vaultFields==1,"game Player has one IVaultingParameters field (found by type)");
+var onVaulting=M(T(g,"EFT.Player"),"OnVaulting");Check(onVaulting.IsPublic&&onVaulting.IsVirtual&&onVaulting.ReturnType.FullName=="System.Void","game Player::OnVaulting() public virtual void");
+Check(M(T(g,"EFT.MovementContext"),"TryVaulting").Body.Instructions.Any(i=>i.Operand is IMethod m&&m.Name=="OnVaulting"),"game's own vault (MovementContext::TryVaulting) ends with Player::OnVaulting");
+var fikaCore=plugins+"/Fika/Fika.Core.dll";
+if(File.Exists(fikaCore)){using var fika=ModuleDefMD.Load(fikaCore,new ModuleCreationOptions(ctx));checks.Add("multiplayer mod installed: "+(fika.GetTypes().Any(t=>t.Methods.Any(m=>m.Name=="OnVaulting"&&m.IsVirtual&&!m.IsNewSlot))?"a player type overrides OnVaulting (observers told there)":"no OnVaulting override"));}
 var missing=new List<string>();int resolved=0;
 foreach(var mr in module.GetMemberRefs()){
  string assembly=mr.DeclaringType.DefinitionAssembly?.Name??"";

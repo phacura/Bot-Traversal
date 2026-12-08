@@ -206,9 +206,13 @@ namespace BotTraversal.CoreV2.Agent
         /// already paused by the agent (AgentHost.Suppress), so it is not stopped here: its path is what Rejoin resumes.
         /// On an exception both animator bools are cleared again.
         /// </summary>
+        /// <summary>RC237: the outcome of the last injection's vault notice ("told", "noPlayer", "noField", "fault"; null before one).</summary>
+        internal static string LastVaultNotice;
+
         internal static bool InjectVault(in MotionLease lease, in VaultInjection v, out string error)
         {
             error = null;
+            LastVaultNotice = null;
             Held h = Current(lease);
             Player player = h?.Bot?.GetPlayer;
             MovementContext mc = player?.MovementContext;
@@ -235,6 +239,8 @@ namespace BotTraversal.CoreV2.Agent
                     BehindObstacleRatio = v.BehindRatio, AbsoluteForwardVelocity = Mathf.Max(0f, v.ForwardVelocity),
                     EdgeId = v.EdgeId, TriggeredAt = Time.time
                 });
+                // RC237: the game's own vault notice (the game's own vault start ends with it; the multiplayer mod tells the observers there)
+                LastVaultNotice = VaultNotice.Tell(player, v.Climb, v.VaultingPoint, v.Height, v.Length, v.BehindRatio, v.ForwardVelocity);
                 Injections++;
                 return true;
             }

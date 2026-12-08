@@ -39,7 +39,8 @@ namespace BotTraversal.CoreV2.Agent
                     edgeId = EdgeId, kind = edge?.Kind.ToString(), strategy = vault.Climb ? "Climb" : "Vault", ok, error, injectMs = Math.Round(injectMs, 3),
                     entry = EntrySample(), corrections = vault.Corrections, blocks = vault.Blocks,
                     height = Math.Round(v.Height, 3), length = Math.Round(v.Length, 3), behindRatio = Math.Round(v.BehindRatio, 3), forwardVelocity = Math.Round(v.ForwardVelocity, 3),
-                    body = Body()
+                    body = Body(),
+                    notice = MotionDriver.LastVaultNotice, noticePlayer = player?.GetType().Name   // RC237: the game's vault notice (observers in multiplayer)
                 });
                 if (!ok) status = ExecutorStatus.Failed;
                 dir = Vector3.zero;

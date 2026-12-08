@@ -1428,7 +1428,16 @@
 | 起因 | 使用者架的 Fika Headless（`V2-RC235-SPT416`，工廠）：BT 載入、FikaSync 收到 26 筆，但沒有 raid 開始、沒有 jsonl、沒有 mover adapters。Headless 的 `GameWorld.MainPlayer` 整局是 null，RC214 的 `WorldGone(world, MainPlayer)` 把它當成世界不在，每一幀重設 raid，`RemoteLearning.ResetRaid("worldGone")` 每一幀清掉 client 的示範。RC215 假設 Headless 有沒人玩的 MainPlayer，是錯的。 |
 | 內容 | `LeaderPresencePolicy.WorldGone(world, main, mainNeeded)`；`RaidWaitPolicy.MainNeeded(role)`（只有 Headless 不需要）；`RaidWait.MainNeeded(world)`；F12 01b 跟著 `!worldGone`；`GeneralBots.Refresh` 不再要求 MainPlayer。`RaidWait.Note`：raid 沒在跑的原因（noWorld／noMainPlayer／traversalOff／fikaClient／gameNotStarted）寫到 BepInEx log，改變時一次、noMainPlayer／gameNotStarted 每 30 秒；開始時 `[BT] raid running` 與 `v2.raid.running`。`RaidLifecycle.GameStatus()`。分析器 RC236。 |
 | 驗證 | 測試第 141 節（WorldGone 三參數、只有 Headless 不需要本機玩家、重播那一局：以前每幀都算世界不在，現在遊戲開始就開始；原因與重複規則；client 等十分鐘只一行；Update 裡的順序；GeneralBots；log 內容；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC237：實機驗收（Headless + client；RC234 的學習狀態、RC235 的份額一起看；附上 Headless 的 LogOutput（或 LogOutput_prev）與 jsonl）。 |
+| 下一步 | RC237 實機（2026-12-08）：Headless 的 raid 開始、6 條 link 發佈、client 的 24 筆示範全部讀進；RC235 份額正常。發現 client 看不到 Bot 翻越 → RC237 修。 |
+
+## RC237（2.0.2）：多人遊戲時其他玩家也看得到 Bot 翻越、攀爬
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC236 實機（Headless + client）：一般 Bot 在 host 上用 Vault link 翻窗（遊戲自己的 Vault 狀態，3.7 秒完成），client 看到的是穿過窗戶。遊戲的 `TryVaulting` 最後呼叫 `Player.OnVaulting()`，Fika 在這裡送翻越封包；BT 直接寫動畫器、不走 `TryVaulting`，所以沒送。其他動作逐項對照：位置／轉向／衝刺／蹲姿／`TryJump` 靠狀態封包，開門和遊戲自己的 Bot 開門器同一條路並經 `ExecuteInteraction` 送出，傳送就是位置——只有翻越／攀爬要補。 |
+| 內容 | `VaultNotice.Tell`（開始翻越後呼叫 `Player.OnVaulting()`，呼叫時暫換成 `LearnedVaultParameters`，finally 換回；欄位照型別找）、`VaultNoticePolicy`、`MotionDriver.LastVaultNotice`、`v2.agent.vault` 的 notice／noticePlayer、summary `rc237`。相容性 QA 新增 `IVaultingParameters` 七成員、唯一欄位、`OnVaulting` public virtual、`TryVaulting` 呼叫 `OnVaulting` 四項合約。分析器 RC237；RC236 一節改讀 `v2.agent.summary`。 |
+| 驗證 | 測試第 142 節（策略數字、欄位選擇、位置、結果字串；注入裡的順序；換參數→通知→finally 換回；照型別找欄位；參數對應；記錄與 summary；規則沒有名稱；相容性合約；分析器；文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC238：實機驗收（client 上看 Bot 翻越／攀爬有動作；Headless jsonl 的 notice told、noticePlayer、faults 0）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

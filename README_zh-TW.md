@@ -2,7 +2,7 @@
 
 讓 Bot 會翻越、攀爬、跳躍、跳下、鑽過窄處，跟你走同一條路。Bot Traversal 從你自己的移動學會地圖上的這些地方，把它們變成只有 Bot Traversal 看得到的導航連結（link），讓你的 PIT 隊友和其他 Bot 使用。
 
-適用 SPT 4.1.6。版本標記 `2.0.2+RC236.SPT416`（`V2-RC236-SPT416`）。
+適用 SPT 4.1.6。版本標記 `2.0.2+RC237.SPT416`（`V2-RC237-SPT416`）。
 
 ## 它會做什麼
 
@@ -31,7 +31,7 @@
 1. **客戶端（必要）：** 把 `BotTraversal.dll` 放到 `BepInEx/plugins/BotTraversal/`。第一次啟動時會在同一個資料夾建立 `Data/`。
 2. **Fika 附加元件（只有用 Fika 時）：** 把 `BotTraversal.FikaSync.dll` 放在 `BotTraversal.dll` 旁邊。host、每個 client、Headless 都要放。單機遊玩不用放；放了也只會因為沒有 Fika 而不載入。
 3. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的「01b Suppress All Bot Spawns」或測試 Bot 時才需要。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.0.2 一起用。
-4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.2 loaded: V2-RC236-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.2 loaded`（附加元件要和 Bot Traversal 同一版）。
+4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.2 loaded: V2-RC237-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.2 loaded`（附加元件要和 Bot Traversal 同一版）。
 
 從舊版升級：直接覆蓋 DLL。學到的資料會保留並沿用。
 
@@ -42,6 +42,7 @@
 - 有 Headless 時，Headless 的遊戲世界裡沒有本機玩家：它不錄製、不帶隊友、不參與讓路；一般 Bot 的範圍改從最近的真人玩家算起。
 - Headless 上 Bot Traversal 的 raid 只要遊戲世界在、遊戲開始了就會跑。RC235 以前 Headless 上的 raid 從來沒有開始（沒有記錄、沒有發佈 link、一般 Bot 沒有用 link，client 送來的示範也被清掉），請 host、每個 client、Headless 都換新版。
 - raid 沒有開始時，BepInEx 的 `LogOutput.log` 會寫 `[BT] raid not running: 原因`（例如 `noMainPlayer`、`gameNotStarted`、`fikaClient`、`traversalOff`），附上 Fika 角色、IsServer、IsHeadless、有沒有本機玩家、遊戲狀態；開始時寫 `[BT] raid running`。Fika client 上看到 `fikaClient` 是正常的（raid 由 host 跑）。
+- Bot 在 host 上翻越、攀爬時，其他玩家的畫面也會看到翻越動作。RC236 以前 client 只看到 Bot 的位置移過障礙物，像是直接穿過窗戶。要 host（或 Headless）換新版才有效。
 - Headless 沒有 F12 選單。要 Headless 的除錯記錄，請改 Headless 自己的 `BepInEx/config/bottraversal.standalone.cfg`，把 `[Bot Traversal]` 下的 `03 Debug Log寫入` 設成 `true`。記錄寫在 Headless 自己的 `BepInEx/plugins/BotTraversal/Data/Logs`，不在 client 那邊。Fika 預設每局結束後會重開 Headless，`LogOutput.log` 會被覆蓋，上一局的在 `LogOutput_prev.log`。
 - 跟著你的隊友由你帶領；跟著別的玩家的隊友，在 host 上照一般 Bot 的規則使用 link。
 
