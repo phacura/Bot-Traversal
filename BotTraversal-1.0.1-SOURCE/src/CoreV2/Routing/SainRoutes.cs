@@ -126,7 +126,7 @@ namespace BotTraversal.CoreV2.Routing
         internal static long ScopedCalls, MoversNoted, RoutesRead, CornerAdvances, CornerAdvanceMisses, ReissuesLeftToSain, RouteStateMissing;
 
         /// <summary>The path scope is live (SAIN's queries are patched) - MoverAdapters notes SAIN's movement writes for it.</summary>
-        internal static bool Active => ScopeHooks > 0 && GeneralBots.On;
+        internal static bool Active => ScopeHooks > 0 && (GeneralBots.On || global::BotTraversal.CoreV2.Follow.PitTrailDriver.Any);   // RC242: or followers
 
         /// <summary>From MoverAdapters.EnsureInstalled: SAIN's callers of NavMesh.CalculatePath, found by their IL.</summary>
         internal static void Install(Harmony harmony, Assembly sain)
@@ -316,15 +316,24 @@ namespace BotTraversal.CoreV2.Routing
             __state = false;
             try
             {
-                if (__instance == null || __originalMethod == null || !GeneralBots.On || !GeneralBots.Any || NavQueryObserver.BtAreaMask == 0) return;
+                // RC242: a Core v2 follower's own fight moves too (FightTraversalPolicy.ScopesOwnQueries)
+                bool generals = GeneralBots.On && GeneralBots.Any, followers = global::BotTraversal.CoreV2.Follow.PitTrailDriver.Any;
+                if (__instance == null || __originalMethod == null || (!generals && !followers) || NavQueryObserver.BtAreaMask == 0) return;
                 if (!Callers.TryGetValue(__originalMethod, out Caller c)) return;
                 BotOwner bot = c.Bot(__instance);
-                if (bot == null || bot.IsDead || !GeneralBots.IsGeneral(bot)) return;
+                if (bot == null || bot.IsDead) return;
+                bool general = generals && GeneralBots.IsGeneral(bot);
+                bool follower = !general && followers && global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tracks(bot);
+                if (!general && !follower) return;
                 NoteMover(bot, __instance);
-                int areas = GeneralBots.OwnPathAreas(bot);
+                if (!global::BotTraversal.CoreV2.Follow.FightTraversalPolicy.ScopesOwnQueries(general, follower, follower && global::BotTraversal.CoreV2.Follow.PitTrailDriver.OwnRouteLinks(bot))) return;
+                int areas = general ? GeneralBots.OwnPathAreas(bot) : global::BotTraversal.CoreV2.Follow.PitTrailDriver.OwnPathAreas(bot);
                 if (areas == 0) return;
                 __state = NavQueryObserver.PushScope(areas);
-                if (__state) { ScopedCalls++; GeneralBots.PathScopes++; }
+                if (!__state) return;
+                ScopedCalls++;
+                if (general) GeneralBots.PathScopes++;
+                else { global::BotTraversal.CoreV2.Follow.PitTrailDriver.FightRouteScopes++; global::BotTraversal.CoreV2.Follow.PitTrailDriver.OwnPathScopes++; }
             }
             catch { __state = false; }
         }

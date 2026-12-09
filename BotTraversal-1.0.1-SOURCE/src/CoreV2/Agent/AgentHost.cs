@@ -1191,6 +1191,22 @@ namespace BotTraversal.CoreV2.Agent
         // RC173: a general bot's agent (07 = AllNonPit; not a PIT follower, not a test bot) - fixed for the agent's life
         private int generalKnown;
         internal bool General { get { if (generalKnown == 0) generalKnown = GeneralBots.Tracks(Bot) ? 1 : 2; return generalKnown == 1; } }
+
+        // RC242: a follower's own fight route (FightTraversalPolicy.ReadsOwnRoute) - read while its own moves may cross links,
+        // and to the end of a crossing taken over on it
+        private bool fightRoute;
+        private bool ReadsOwnRoute => global::BotTraversal.CoreV2.Follow.FightTraversalPolicy.ReadsOwnRoute(General,
+            !General && global::BotTraversal.CoreV2.Follow.PitTrailDriver.OwnRouteLinks(Bot), fightRoute && AgentRoute.SainRoute(path));
+
+        private void NoteFightRoute(TraversalEdge e, float now)
+        {
+            global::BotTraversal.CoreV2.Follow.PitTrailDriver.FightRouteTakeovers++;
+            V2Log.Event("v2.pit.fightLink", Bot, new
+            {
+                edgeId = e.Id, kind = e.Kind.ToString(), cls = e.Class.ToString(), distanceToStaging = Math.Round(Planar(Bot.Position, PrivateLinkPublisher.U(e.StagingIn)), 2),
+                logic = global::BotTraversal.CoreV2.Follow.OwnLogic.Of(Bot), body = Body()
+            });
+        }
         internal float LastIdleTickAt = -10f;
         internal Vector3 StagingPoint => staging;
         internal Vector3 SettlePoint => settle;
@@ -1510,13 +1526,15 @@ namespace BotTraversal.CoreV2.Agent
         {
             int usable = UsableClassMask(now);
             if (usable == 0) return false;
-            if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) { lastScannedPath = null; lastScannedCorners = null; return false; }   // RC173b
+            if (!AgentRoute.TryGet(Bot, General, ReadsOwnRoute, out object p, out Vector3[] corners, out int index)) { lastScannedPath = null; lastScannedCorners = null; return false; }   // RC173b; RC242
             if (ReferenceEquals(p, lastScannedPath) && ReferenceEquals(corners, lastScannedCorners) && index == lastScannedIndex) return false;
             lastScannedPath = p; lastScannedIndex = index; lastScannedCorners = corners;
             int at = PrivateLinkPublisher.FindPair(corners, index, usable, out int id);
             if (at < 0 || !PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e)) return false;
             if (General && GeneralBots.IsQuarantined(id)) { GeneralBots.QuarantineRefusals++; return false; }   // RC173: it stranded a general bot this raid
             if (General) GeneralBots.Takeovers++;   // RC173b
+            fightRoute = !General && !Planned && AgentRoute.SainRoute(p);   // RC242: a follower's own fight route over a link
+            if (fightRoute) NoteFightRoute(e, now);
             EdgeId = id; edge = e; edgeClass = e.Class; path = p; pathCorners = corners; startIndex = at;
             staging = PrivateLinkPublisher.U(e.StagingIn); settle = PrivateLinkPublisher.U(e.SettleOut);
             ClearDropRunIn();   // RC195: a published link has none
@@ -1538,7 +1556,7 @@ namespace BotTraversal.CoreV2.Agent
             try
             {
                 if (!TakeoverEndPolicy.Counts(General, executeStartedAt >= 0f, from.ToString())) return;
-                bool routeNow = AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index);
+                bool routeNow = AgentRoute.TryGet(Bot, General, ReadsOwnRoute, out object p, out Vector3[] corners, out int index);
                 bool onRoute = routeNow && PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id) >= 0 && id == RouteEdgeId;
                 string kind = TakeoverEndPolicy.Route(path != null, AgentRoute.ExternalRoute(path), AgentRoute.SainRoute(path), AgentRoute.OrbitRoute(path));
                 TakeoverEnds.Note(Bot, EdgeId, from.ToString(), reason, kind, Planar(Bot.Position, staging), now - crossingStartedAt,
@@ -1553,7 +1571,7 @@ namespace BotTraversal.CoreV2.Agent
             pastStaging = false;
             if (Planned) return TrailHost.StillWanted(Bot, EdgeId);   // RC172a: on no path; the trail's current step
             if (Rescuing) return true;   // RC174: a rescue's edge is on no path either; the agent holds it
-            if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) return false;   // RC173b
+            if (!AgentRoute.TryGet(Bot, General, ReadsOwnRoute, out object p, out Vector3[] corners, out int index)) return false;   // RC173b; RC242
             if (!ReferenceEquals(p, path) || !ReferenceEquals(corners, pathCorners))
             {
                 int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
@@ -1575,7 +1593,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (Planned) return !TrailHost.StillWanted(Bot, EdgeId);   // RC172a
             if (Rescuing) return false;   // RC174
-            if (!AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out int index)) return false;   // RC173b
+            if (!AgentRoute.TryGet(Bot, General, ReadsOwnRoute, out object p, out Vector3[] corners, out int index)) return false;   // RC173b; RC242
             if (ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners)) return false;
             int at = PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id);
             // RC173s: the route over the Jump a stand-in link replaced is still this crossing (raid 20261120-211118: Knight's route
@@ -1716,7 +1734,7 @@ namespace BotTraversal.CoreV2.Agent
                     lease = default(MotionLease);
                     BeginSnapWatch(now, relinked, relinkGap);
                     rejoinStartedAt = now; consumerWrote = false; consumerWroteAt = -1f; rejoinExhausted = false; strategiesTried = string.Empty;
-                    bool samePath = AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out _) &&   // RC173b
+                    bool samePath = AgentRoute.TryGet(Bot, General, ReadsOwnRoute, out object p, out Vector3[] corners, out _) &&   // RC173b; RC242
                                     ReferenceEquals(p, path) && ReferenceEquals(corners, pathCorners);
                     if (ticket.Valid) StepOutcome(true, partial ? "partialSettled" : "settled", now);
                     Enter(AgentState.Rejoin, now, 0f);
@@ -1770,7 +1788,7 @@ namespace BotTraversal.CoreV2.Agent
             // RC173l: a mover registered through TraversalApi is resumed toward its destination (ExternalMovers.Tick)
             if (General && path is global::BotTraversal.Api.ExternalRoute er) return global::BotTraversal.Api.ExternalMovers.Reissue(Bot, er);
             // RC221: SAIN owns this general bot's destination as well and re-plans by itself (now over the links)
-            if (General && AgentRoute.SainRoute(path)) { SainRoutes.ReissuesLeftToSain++; return true; }
+            if ((General || fightRoute) && AgentRoute.SainRoute(path)) { SainRoutes.ReissuesLeftToSain++; return true; }   // RC242: a follower's fight route too
             if (General && AgentRoute.OrbitRoute(path)) { OrbitRoutes.ReissuesLeftToOrbit++; return true; }
             if (!destination.HasValue) return false;
             try
@@ -1796,7 +1814,7 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         private void WatchLookBack(float now)
         {
-            if (!AgentRoute.TryGet(Bot, General, out _, out Vector3[] corners, out int index) || corners == null || index < 0 || index >= corners.Length) return;   // RC173b
+            if (!AgentRoute.TryGet(Bot, General, ReadsOwnRoute, out _, out Vector3[] corners, out int index) || corners == null || index < 0 || index >= corners.Length) return;   // RC173b; RC242
             if (!BotMoverAdapter.TryPosition(Bot, out Vector3 body)) return;
             Vector3 next = corners[index];
             if (!WalkPolicy.IsLookBack(next.x, next.y, next.z, body.y, lookStaging.x, lookStaging.z, lookSettle.x, lookSettle.z)) return;
@@ -1841,6 +1859,7 @@ namespace BotTraversal.CoreV2.Agent
             if (intendedStop) AgentHost.IntendedStops++;
             if (partial) AgentHost.Partials++; else AgentHost.Crossed++;
             if (!partial && General) GeneralBots.AgentsCrossed++;   // RC173b
+            if (fightRoute) { if (partial) global::BotTraversal.CoreV2.Follow.PitTrailDriver.FightRouteFailed++; else global::BotTraversal.CoreV2.Follow.PitTrailDriver.FightRouteCrossed++; }   // RC242
             if (!partial && edgeClass == EdgeClass.Drop) AgentHost.DropsCrossed++;
             if (!partial && edgeClass == EdgeClass.Drop && drop.Completion != null) AgentHost.DropsLandedBelow++;   // RC173e
             if (edgeClass == EdgeClass.Drop && drop.LandedStopFrames > 0) AgentHost.DropLandedStops++;   // RC173l
@@ -1895,6 +1914,7 @@ namespace BotTraversal.CoreV2.Agent
             ApiEnd(false);   // RC173k
             AgentHost.Failed++;
             if (General) GeneralBots.AgentsFailed++;   // RC173b
+            if (fightRoute) global::BotTraversal.CoreV2.Follow.PitTrailDriver.FightRouteFailed++;   // RC242
             AgentHost.Detours++;
             TrailFailed("detour:" + reason, now);   // RC172a
             float until = now + cooldownSeconds;
@@ -2036,6 +2056,7 @@ namespace BotTraversal.CoreV2.Agent
             EndOffMeshHold(OffMeshHoldPolicy.Released, Time.time);   // RC232 rule A: a hold never outlives its crossing
             EndFightKeep("ended", Time.time);   // RC240: a keep never outlives its step
             chainStep = false;   // RC240
+            fightRoute = false;   // RC242
             TrailFailed("cleared", Time.time);   // RC172a: a step still active here was given up (a crossed one was noted first)
             plannedEdge = null;
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;

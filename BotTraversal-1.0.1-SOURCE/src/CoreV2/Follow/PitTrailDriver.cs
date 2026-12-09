@@ -88,6 +88,7 @@ namespace BotTraversal.CoreV2.Follow
             Begun = Issues = StagingIssues = ChaseIssues = Releases = MoverStops = GuardRefused = PolicyHolds = RoutesEndedByHold = 0;
             LivenessKicks = LivenessTeleports = 0;
             HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
+            FightRouteScopes = FightRouteTakeovers = FightRouteCrossed = FightRouteFailed = 0;   // RC242
             NearLeaderRoutes = NearLeaderRoutesFailed = 0;   // RC202
             IntendedStops = 0;   // RC203
             Rescues = LivenessNearestNavMesh = 0;   // RC172b3
@@ -132,6 +133,12 @@ namespace BotTraversal.CoreV2.Follow
         /// RC172b2: the link areas the follower's own GoToPoint may plan over (PitOwnPathScope): in a fight or under a PIT
         /// command, with no BT route; 0 otherwise (PIT's plain following never sees a link: the trail decides those).
         /// </summary>
+        /// <summary>RC242: the follower's own moves may cross links now (a fight or a command, no BT route) - its own logic's route is read.</summary>
+        internal static bool OwnRouteLinks(BotOwner bot)
+            => bot?.ProfileId != null && Runs.Count > 0 && Runs.TryGetValue(bot.ProfileId, out Run r) && r.OwnLinks && r.Hold == null && !r.Issuing;
+
+        internal static int FightRouteScopes, FightRouteTakeovers, FightRouteCrossed, FightRouteFailed;   // RC242
+
         internal static int OwnPathAreas(BotOwner bot)
         {
             if (bot?.ProfileId == null || Runs.Count == 0 || !Runs.TryGetValue(bot.ProfileId, out Run r)) return 0;
@@ -803,6 +810,7 @@ namespace BotTraversal.CoreV2.Follow
                 handBacks = HandBacks, handBackStops = HandBackStops, handBacksFailed = HandBacksFailed, combatRoutes = CombatRoutes,
                 combatSpells = CombatSpells, combatReasons = CombatReasons, followerLeaks = FollowerLeaks, assignRefusals = AssignRefusals,
                 ownPathScopes = OwnPathScopes,
+                rc242 = new { ownRouteScopes = FightRouteScopes, takeovers = FightRouteTakeovers, crossed = FightRouteCrossed, failed = FightRouteFailed },   // RC242: the own logic's route over the links
                 nearLeaderRoutes = NearLeaderRoutes, nearLeaderRoutesFailed = NearLeaderRoutesFailed,   // RC202
                 intendedStops = IntendedStops,   // RC203
                 rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3

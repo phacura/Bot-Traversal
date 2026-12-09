@@ -279,7 +279,8 @@ namespace BotTraversal.CoreV2.Routing
                 // RC173b: ORBIT's route state and when it last steered this general bot (AgentRoute reads ORBIT's own route)
                 if (h.Kind == MoverAdapterPolicy.HookKind.OrbitMove && GeneralBots.Any && GeneralBots.IsGeneral(bot)) OrbitRoutes.Note(bot, arg, held);
                 // RC221: SAIN steers this general bot along its own route now (AgentRoute reads SAIN's route)
-                if (sainRoute && GeneralBots.Any && GeneralBots.IsGeneral(bot)) SainRoutes.Note(bot, held);
+                // RC242: and a Core v2 follower (its own fight moves; the agent reads that route while they may cross links)
+                if (sainRoute && ((GeneralBots.Any && GeneralBots.IsGeneral(bot)) || global::BotTraversal.CoreV2.Follow.PitTrailDriver.Tracks(bot))) SainRoutes.Note(bot, held);
                 if (!held) return true;
                 switch (h.Kind)
                 {

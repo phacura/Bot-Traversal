@@ -1464,7 +1464,16 @@
 | 起因 | RC240 實機（441–445 s、577–581 s）：你站在隊友走不上去的結構上時遇敵。欠著的步驟起點一般 NavMesh 走不到，RC200 給每人一次接近路線；戰鬥中路線當場 `pathInvalid`，下一次判斷 `owedUnusable／stagingUnreachable` → chase，步驟不再欠著；戰鬥後四人繞 160–200 m（路線 22–55 m）。 |
 | 內容 | `FightTraversalPolicy.TriesLane／HoldsChase／KeepsLane`：戰鬥中（含結束後 5 s）不用接近路線與前一步（`lanesDeferred`）；判斷是 Chase 而有欠著的步驟時保留（`v2.trail.fightHold`，回傳 `fightHold`，PitTrailDriver 不交還）；戰鬥原因造成的接近路線失敗從已試清單移除（`laneKept`）。trail summary `fight`；分析器 RC241（戰鬥中放棄欠著的步驟，目標 0）。 |
 | 驗證 | 測試第 145 節（只在戰鬥外試接近路線；raid 的 8 次追趕都保留；戰鬥中失敗的接近路線不算用過；戰鬥後 5 s 照常判斷；接線順序；不交還；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC242：實機驗收（隊友未跟上時遇敵：原地交戰，戰鬥後接著走你的路線；分析器 RC241「戰鬥中放棄欠著的步驟」0）。 |
+| 下一步 | RC241 實機（2026-12-09，大地圖）：戰鬥後接著走路線正常（戰鬥中放棄欠著的步驟 0）。另找到：69 次戰鬥中隊友自己的移動經過連結 0 次（它的戰鬥邏輯自己算路線，連結只對一般 Bot 開放）→ RC242 修。 |
+
+## RC242（2.0.2）：戰鬥中隊友自己的移動也能走已學會的連結
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC241 實機：69 次戰鬥，隊友自己的戰鬥移動經過連結 0 次（ownPathScopes 0），追敵人繞遠路。它的戰鬥邏輯自己查 NavMesh、自己沿路線走；RC221 的查詢範圍、讀路線、接手跨越都只給一般 Bot，隊友的 RC172b2 範圍只掛在 GoToPoint。BT 戰鬥中發的路線 79 次 pathInvalid。 |
+| 內容 | `FightTraversalPolicy.ScopesOwnQueries／ReadsOwnRoute`：隊友 OwnLinks（戰鬥或指令、不補血、沒有 BT 路線，`PitTrailDriver.OwnRouteLinks`）時，同一批由 IL 找到的查詢掛勾開放連結區域；代理讀它的路線（`AgentRoute.TryGet(..., ownRoute)`），接手跨越（`v2.pit.fightLink`），跨完交回它的邏輯重算。PIT summary `rc242`；分析器 RC242。 |
+| 驗證 | 測試第 146 節（查詢範圍規則、讀路線規則、掛勾接線、移動寫入記錄、讀路線不改一般 Bot、代理 6 處讀路線、交回、只在沒 BT 路線時、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC243：實機驗收（帶隊友在高低差處交戰：RC242 own fight queries > 0；fightLink crossed；戰鬥後照常走路線；補血照常）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

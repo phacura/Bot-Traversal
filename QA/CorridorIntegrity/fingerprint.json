@@ -1,5 +1,5 @@
 {
-  "dllSha256": "85E0F7B60CEC55FA592A2B2CCBC642093E3DAB0C9146089C0067BED3CC8501A8",
+  "dllSha256": "3B81A158584456ACF535926A2AD62D3E2F436422668989370C549567EE281A38",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[from,to,result,straight,at,hit,stride,waypointsTried,endsStood,via,a,b,planar,dy]\u006014::get_a()": {
       "hash": "B4FE318EAF7F67BC46FB70615EEBAF19AC26BD161FD66879443F616C628A6816",
@@ -763,8 +763,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CassignRefusals\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_assignRefusals()": {
-      "hash": "4921B4A1BE8A509B2D99D2D11100BD34005A5A419BC816427D7FF722422A87D2",
+    "\u003CassignRefusals\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_assignRefusals()": {
+      "hash": "B9EB8D8E9175144ACBE99C585FAB9B2933A693CBFF0CD130405630FF4C08E683",
       "calls": null,
       "strings": [],
       "il": null
@@ -1299,6 +1299,12 @@
     },
     "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cls,cause,side,along,corridor,toStaging,body,trail]\u006010::get_body()": {
       "hash": "85ED3DDD364D6F809B60FCCD6F1BC53CDCB5F3051FF780B66786D98CB0EEECAC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::get_body()": {
+      "hash": "6F586EF0F4605C69FA839D0782B9949BD5C0B749C0EA7667F0571C0626DD078C",
       "calls": null,
       "strings": [],
       "il": null
@@ -2071,8 +2077,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cchase\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_chase()": {
-      "hash": "5CE01DCDEC57BF580173E9D4CB7B8190C24C26910520ECCD7E711C60FD0C4B47",
+    "\u003Cchase\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_chase()": {
+      "hash": "F355A99793082C472728FD968DFC77B5094150F78B04EF19B9D93E076EAA821F",
       "calls": null,
       "strings": [],
       "il": null
@@ -2247,6 +2253,12 @@
     },
     "\u003Ccls\u003Ej__TPar anon[edgeId,kind,cls,cause,side,along,corridor,toStaging,body,trail]\u006010::get_cls()": {
       "hash": "E23A1288C2C1B63CE32A84296F3CFBF8566AB80240BFD41EF377F97839E90248",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Ccls\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::get_cls()": {
+      "hash": "56CA3F08D2BC99AB1651696C172A09ACB341B069C163337B1427A8D8E95F1BFD",
       "calls": null,
       "strings": [],
       "il": null
@@ -2443,20 +2455,20 @@
       "strings": [],
       "il": null
     },
-    "\u003CcombatReasons\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_combatReasons()": {
-      "hash": "8C270FA60317E221A0AF9A62295A0FE23A0E289589318EB5B1D1F52EAF9A4091",
+    "\u003CcombatReasons\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_combatReasons()": {
+      "hash": "7E70B697D16199D93D0EC66242C9B3EBFFFEECB2DBE39C4837A89B51208EC95B",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CcombatRoutes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_combatRoutes()": {
-      "hash": "C6A943CA066FBAC1620B67EC51CA11CD394337EC7FF3A2C380BA6D970BBFF119",
+    "\u003CcombatRoutes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_combatRoutes()": {
+      "hash": "249BDAC063F8D8DEA28AE3234F9D2FA07D55A956DCE7E77C53E1E5956799C738",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CcombatSpells\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_combatSpells()": {
-      "hash": "8BE49D32C99DEE7F3A00EE4DFE99803D1DD5C4B2882524B0A1D1AAE430D8BF82",
+    "\u003CcombatSpells\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_combatSpells()": {
+      "hash": "56BEFCE487E6F1C6A95AADBCEE10C26A4AD7B5190DCF2EF0765AFD172294E3B5",
       "calls": null,
       "strings": [],
       "il": null
@@ -2539,8 +2551,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cconflicts\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_conflicts()": {
-      "hash": "8BB5DA3FFB99A1E76813364135464959B456D3C17FD7410E21B6E9F6D9AAECC7",
+    "\u003Cconflicts\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_conflicts()": {
+      "hash": "61C06B085D95DEC55CEC746A4E35E9503384DECF3ACF3A22098ADA7EFC90A2E2",
       "calls": null,
       "strings": [],
       "il": null
@@ -2949,6 +2961,12 @@
     },
     "\u003Ccrossed\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::get_crossed()": {
       "hash": "84F700D9A0D962FB2074C3F8E567D39DCE222065292F1D5885ABC3A8E339E792",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Ccrossed\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed]\u00604::get_crossed()": {
+      "hash": "1F9BE5269B1B95EC91D3238FCD1363160DF33D874AABE2972EEB763D8E1C7387",
       "calls": null,
       "strings": [],
       "il": null
@@ -3757,6 +3775,12 @@
       "strings": [],
       "il": null
     },
+    "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::get_distanceToStaging()": {
+      "hash": "EC53C04759454BB59C1BE6606FAD109EA1361883A347558B401978B93943BAB4",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,kind,cls,temporary,distanceToStaging,staging,settle,body]\u00608::get_distanceToStaging()": {
       "hash": "4B35B65B3C2A433CE441DFD82CFD4466FBBE1FC07B3F87B6DC49250F468DF8A8",
       "calls": null,
@@ -4341,6 +4365,12 @@
     },
     "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cls,cause,side,along,corridor,toStaging,body,trail]\u006010::get_edgeId()": {
       "hash": "300960821C288ECA4CC65F7EAB3F8FD5349B122CF79A51FB6F8402596031B555",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::get_edgeId()": {
+      "hash": "C613D3971C6228569F2C5D024B652D10BD9E55A0B5D90CE8CDF8BB2D3A7331EB",
       "calls": null,
       "strings": [],
       "il": null
@@ -5767,6 +5797,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cfailed\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed]\u00604::get_failed()": {
+      "hash": "EECD1ECFC15544E079ED8922E807DF63DEE7E00A13C20BBEEC32F66BFB8BC4BB",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cfailed\u003Ej__TPar anon[probes,planned,started,crossed,partial,failed,teleportedAfter,candidateNotes,refused]\u00609::get_failed()": {
       "hash": "C47711A1E72F86F07CD5829E84B9851EAA558CE53866FF002248AC2C4020B586",
       "calls": null,
@@ -6229,8 +6265,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CfollowerLeaks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_followerLeaks()": {
-      "hash": "79BF09AF05F7D94BE238A826A52F26991386EF951C9E71050669244715137F39",
+    "\u003CfollowerLeaks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_followerLeaks()": {
+      "hash": "2C73698AEA3FD75B5AF7FCA5741ABABCC55CDCA31B772F6FF502A66EDCA563F4",
       "calls": null,
       "strings": [],
       "il": null
@@ -6277,8 +6313,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cfollowers\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_followers()": {
-      "hash": "4A74639C5D5F865C1996A6A69847225B19FEDD35AE6EE9A75DE079CA674FA3C5",
+    "\u003Cfollowers\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_followers()": {
+      "hash": "89C0337FA9FD9950D8B9A6B36C210970E52245325D79F3B0008BE5057E1A1B96",
       "calls": null,
       "strings": [],
       "il": null
@@ -7183,8 +7219,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CguardRefused\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_guardRefused()": {
-      "hash": "38E18C2338C4942CF863E4540BBA7C480738E0255008D18F8008C96AFE8FAD4C",
+    "\u003CguardRefused\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_guardRefused()": {
+      "hash": "CCF275B26CA938474647CD3CC35F00436BA266FD25095F92E2726A99092A132C",
       "calls": null,
       "strings": [],
       "il": null
@@ -7219,20 +7255,20 @@
       "strings": [],
       "il": null
     },
-    "\u003ChandBacks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_handBacks()": {
-      "hash": "D15C676B56C0272B269C3369817CFA33F4A4BDAF5284BE8461A5D4831D47564B",
+    "\u003ChandBacks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_handBacks()": {
+      "hash": "5DF583620915D24E822AB6868587FCE1AD16D6C3CE74836919EE740E40CA23D1",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003ChandBacksFailed\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_handBacksFailed()": {
-      "hash": "04C636F2C91BBE337F5D0DB6F666A7E5C1B4FDC369445451F2443385567B8FA8",
+    "\u003ChandBacksFailed\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_handBacksFailed()": {
+      "hash": "755ED75A884E676D4D1EB05455D8FDEE253470458EF16990BE75642CDC4A67BC",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003ChandBackStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_handBackStops()": {
-      "hash": "D9B722C78C7EE3A885EC4A001F4370F0698617D316CC2F837197F5EA0436E66B",
+    "\u003ChandBackStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_handBackStops()": {
+      "hash": "E668F1BA8FA24EC5021FD5178B34D1B360E03E46F147D0396F836BEB3E05B75E",
       "calls": null,
       "strings": [],
       "il": null
@@ -7657,8 +7693,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CholdReasons\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_holdReasons()": {
-      "hash": "8F75C76F93916E8761C4989E0CFE85AA80FEA85700436E9F1E258127A828FB3A",
+    "\u003CholdReasons\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_holdReasons()": {
+      "hash": "9F60FBA75086932F36D1EE3BF80AF6C4CA24E497A08CCD76D9C8694431FE85AA",
       "calls": null,
       "strings": [],
       "il": null
@@ -8203,8 +8239,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CintendedStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_intendedStops()": {
-      "hash": "D2A69B24DFE34C2320BBE66F96B20F65B3694403C0951B9F718D3CA27FE54511",
+    "\u003CintendedStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_intendedStops()": {
+      "hash": "1DEE90D9B823957995AB272167C4714514FDB06D0B984A7B80452D4270B50B1C",
       "calls": null,
       "strings": [],
       "il": null
@@ -8305,8 +8341,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cissues\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_issues()": {
-      "hash": "EE289ACBD4A71F9F05EF78385ED19E4FF4C82098C2C5852D94BD5020323E9BC9",
+    "\u003Cissues\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_issues()": {
+      "hash": "86107E8C1E75317CC0248B60741325132EB94D4A92D99294A8D61FDE5E7D62C3",
       "calls": null,
       "strings": [],
       "il": null
@@ -8625,6 +8661,12 @@
     },
     "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cls,cause,side,along,corridor,toStaging,body,trail]\u006010::get_kind()": {
       "hash": "C0D507EB29FA1F33C4477F5CE6F2B7EABB6826E25C0BD2E8AE2ABD7B1D199158",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::get_kind()": {
+      "hash": "F56567342459056CDBA0FD436EECB8300E67011DD66B70842A794B079D7952AC",
       "calls": null,
       "strings": [],
       "il": null
@@ -10009,8 +10051,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Clegacy\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_legacy()": {
-      "hash": "4D0510DEA97372093D6E93AD71F20AEBEE1947077801CF20B59F72B322C8F6DE",
+    "\u003Clegacy\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_legacy()": {
+      "hash": "89A09DDD6E3CCFA0CED144A5F9F07196D8DB0216025AC7F5AC4F2D077829075B",
       "calls": null,
       "strings": [],
       "il": null
@@ -10207,8 +10249,8 @@
       "strings": [],
       "il": null
     },
-    "\u003ClegacyOccupied\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_legacyOccupied()": {
-      "hash": "0060FD862CA828E70C7E18961CAAC1B12C5A4D55BDD8DF55BC83E6F8230580B6",
+    "\u003ClegacyOccupied\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_legacyOccupied()": {
+      "hash": "73E6F24E1D9A4CD5826BBD8B473BB70A97001DD8F5EE9BC5738F0D98E238BAC2",
       "calls": null,
       "strings": [],
       "il": null
@@ -10615,20 +10657,20 @@
       "strings": [],
       "il": null
     },
-    "\u003ClivenessKicks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_livenessKicks()": {
-      "hash": "257F5B6020DAF93BCC3B3CE9068FB1A9424A32328DD1473F817F957A83869204",
+    "\u003ClivenessKicks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_livenessKicks()": {
+      "hash": "2AC1E2DA4A6672AE88472DB29931BC29F4193BEF28AABF29E752C6DB0854A7CC",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003ClivenessNearestNavMesh\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_livenessNearestNavMesh()": {
-      "hash": "3DDEE8842AD9F38BF185D14C196BC07D11BCEBE863A41C3D0D261B840BD5C08B",
+    "\u003ClivenessNearestNavMesh\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_livenessNearestNavMesh()": {
+      "hash": "CDC73247CBB8FE73E9F460848CB876B0FC91D98F2AE1C5F04BC8CF409D786F3B",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003ClivenessTeleports\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_livenessTeleports()": {
-      "hash": "E4F94BD6D952E5A9007781D543CAEF3A310C9F3870C5B5D34DCCCD3A38B6BF3E",
+    "\u003ClivenessTeleports\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_livenessTeleports()": {
+      "hash": "6C701609117567C1DE831FA3FBC578B60AF8A3D1217629AF1715938C6AC7F6CF",
       "calls": null,
       "strings": [],
       "il": null
@@ -10665,6 +10707,12 @@
     },
     "\u003Clogic\u003Ej__TPar anon[agent,sinceScan,playerMetres,route,routeUsesLink,corners,logic,lastScanUsedLink]\u00608::get_logic()": {
       "hash": "3F1CE917AC12542A3301BA1F19CBF54B0302E15CDD2B53D988C8118B239A19BC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Clogic\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::get_logic()": {
+      "hash": "F8EA8505D714548E4719B0BE2A8D6BE55DD3BC2DCB5441D9EF1281FD2547C042",
       "calls": null,
       "strings": [],
       "il": null
@@ -11287,8 +11335,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CmedicalStale\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_medicalStale()": {
-      "hash": "A3EE643B75B1ECDB84A0B90D9600FC9E817467401A274111BB60A5F3AAD9B7DC",
+    "\u003CmedicalStale\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_medicalStale()": {
+      "hash": "54E76AE5BAF0EAE1439A998FBB91E3C7762C7ECD081940AA2443CB257E6A070E",
       "calls": null,
       "strings": [],
       "il": null
@@ -11455,8 +11503,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cmode\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_mode()": {
-      "hash": "0D66E955BCE65FE4B7079A145DDB2EAF80E8B09F38E37B21204C68A69F73EEC4",
+    "\u003Cmode\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_mode()": {
+      "hash": "99766F8E69F56D841C1F79D6B588DF61E895023B8E728574A34AAFA259928288",
       "calls": null,
       "strings": [],
       "il": null
@@ -11731,8 +11779,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CmoverStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_moverStops()": {
-      "hash": "DB47E2F32ADDBDDE202EB3E2C92DFC4E32EB54723EA0584C8231601435C7FE83",
+    "\u003CmoverStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_moverStops()": {
+      "hash": "3F0A59CB2EF86CFB94701E7F12785B7FB4DE46AE54FF9C179047EAE9A32A6D5F",
       "calls": null,
       "strings": [],
       "il": null
@@ -12067,14 +12115,14 @@
       "strings": [],
       "il": null
     },
-    "\u003CnearLeaderRoutes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_nearLeaderRoutes()": {
-      "hash": "A546925F0C71E889ADFD7B19BA3B54F3088BEC0EEEACA60F37959C60D2CA85B0",
+    "\u003CnearLeaderRoutes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_nearLeaderRoutes()": {
+      "hash": "5BDF6B89BDCF0941E110658AD0552612A77751CEF9A67EF95470592D82AD90F0",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CnearLeaderRoutesFailed\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_nearLeaderRoutesFailed()": {
-      "hash": "4281EF84E8C7883A4DCA969A2C8F1DA01CAD7C44A0D3640420889C39A7DA735F",
+    "\u003CnearLeaderRoutesFailed\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_nearLeaderRoutesFailed()": {
+      "hash": "69B79D1AF83ECF0AC2BD3E5E8E9828BA6CFC6C88B54A8E743E7DD72C5534FB1F",
       "calls": null,
       "strings": [],
       "il": null
@@ -13081,8 +13129,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CownAiWaits\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_ownAiWaits()": {
-      "hash": "AE1ADD9C14F2A9803EDD90C6D3683A7EC686B6F91D97E81DC046D42851F04B8E",
+    "\u003CownAiWaits\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_ownAiWaits()": {
+      "hash": "9F266772647B803359687E1E65441905265611800EFE347FB79304ABE582EB9F",
       "calls": null,
       "strings": [],
       "il": null
@@ -13183,14 +13231,20 @@
       "strings": [],
       "il": null
     },
-    "\u003CownPathScopes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_ownPathScopes()": {
-      "hash": "053E930A82D05C6CEC320CED5538F8E9F3018EB7B7312E44D881D7519AFD180C",
+    "\u003CownPathScopes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_ownPathScopes()": {
+      "hash": "65F5A8396BBD541770E4154BE4E28B0D77BE9AA01A03574C85BD6C082D7FE68C",
       "calls": null,
       "strings": [],
       "il": null
     },
     "\u003CownPathScopes\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::get_ownPathScopes()": {
       "hash": "D6D11D0DEC91462916824B4DD5DB3CF6C220F729317C2B177AADF991AFA0B1FC",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CownRouteScopes\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed]\u00604::get_ownRouteScopes()": {
+      "hash": "F8772BC83D6631B02B02B97510DB1A60D1B2CAE23DEF63286DE602BE07D8C4AE",
       "calls": null,
       "strings": [],
       "il": null
@@ -13405,8 +13459,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CpatrolStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_patrolStops()": {
-      "hash": "5723B18DF46AFD34397231E39B93E82EA455AA56A285B7F124F311E1630826BF",
+    "\u003CpatrolStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_patrolStops()": {
+      "hash": "FE79985B063830381EDABBC8AFBA7C57BBF7F1716D0C7164118E394F65AB929A",
       "calls": null,
       "strings": [],
       "il": null
@@ -14077,8 +14131,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CpolicyHolds\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_policyHolds()": {
-      "hash": "F8077659541E310A091003695E2DACAE456846C105DF8F1CDF5BB8A688739524",
+    "\u003CpolicyHolds\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_policyHolds()": {
+      "hash": "CCC5DAD3B4C800387FA3204ADC7FC8122AE720DCEA6B2CF6865722478F144E0A",
       "calls": null,
       "strings": [],
       "il": null
@@ -15009,6 +15063,12 @@
     },
     "\u003Crc240\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::get_rc240()": {
       "hash": "84493B1E2230CF29901C1DBCB8F164D80387ED0721081DFA4D4B0A2FE20AC92D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Crc242\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_rc242()": {
+      "hash": "B9DECE4D565FF22BFA4A0153BE2FBE78405D9BDEE01C04C0058E449512689179",
       "calls": null,
       "strings": [],
       "il": null
@@ -15991,8 +16051,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Creleases\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_releases()": {
-      "hash": "8CA7C06A1367CC2CD9A7D64B339716AC48DB4E66BEDEA6ED4DB78E480FC9BC5C",
+    "\u003Creleases\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_releases()": {
+      "hash": "4EA76D6B7768BAF7365313087ADA16FBE23A50C09A2A8D5AF0D765C33FC0B07D",
       "calls": null,
       "strings": [],
       "il": null
@@ -16189,8 +16249,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Crescues\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_rescues()": {
-      "hash": "F1248560AAFDD50136CCCD255D6945577DF09F040C31C929B5E6A42EDE48ACFC",
+    "\u003Crescues\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_rescues()": {
+      "hash": "99F64CEA1A8FA52C86D88ACE22818180CD4104B24339E706B39FD5339CF1BAC8",
       "calls": null,
       "strings": [],
       "il": null
@@ -16669,8 +16729,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CroutesEndedByHold\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_routesEndedByHold()": {
-      "hash": "37D79D71DBE4D3368D48D44F0D29997704AB8CCEE2F2975BD210E17ED97E243D",
+    "\u003CroutesEndedByHold\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_routesEndedByHold()": {
+      "hash": "6CD5D925C9CC2EE5F9C4E44D6284855DC100DA7D681FA6533E4723E168261D59",
       "calls": null,
       "strings": [],
       "il": null
@@ -18571,8 +18631,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cstaging\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_staging()": {
-      "hash": "7FAF711D25E10C6D21A952BFC5EC19A5271CA49AC390386D9625821D4B85E65B",
+    "\u003Cstaging\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_staging()": {
+      "hash": "2B0C653A6B5994B8A7893732A8D00C8F38B88E9D51A6458F14A9C3AC795F192E",
       "calls": null,
       "strings": [],
       "il": null
@@ -19663,14 +19723,14 @@
       "strings": [],
       "il": null
     },
-    "\u003Cswitches\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_switches()": {
-      "hash": "803FBD275DA5B765E18790464E7364BB67B8B5031065743AFE12409E4722CCCA",
+    "\u003Cswitches\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_switches()": {
+      "hash": "0570EDABF55FBDDDA4E5EA240FC3478CC4F749B94C68B86ABD3AD8BCB0D2B5E8",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CswitchesWaiting\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_switchesWaiting()": {
-      "hash": "AAFE9E15865657C2B605DB0F419134EBABF1D92113CA6102907BA3E6A8C281DB",
+    "\u003CswitchesWaiting\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_switchesWaiting()": {
+      "hash": "49F2D3D6969B978270DD1ED873EA2FCE052C142A7A277765EEF72D505208DC45",
       "calls": null,
       "strings": [],
       "il": null
@@ -19743,6 +19803,12 @@
     },
     "\u003Ctakeovers\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::get_takeovers()": {
       "hash": "711593D0ED2BD0B5B8F518CE9E4EEBA9E8660649B559A03630E9B0FB38880616",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Ctakeovers\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed]\u00604::get_takeovers()": {
+      "hash": "88EAA08E83AF652014AF4DA37D2843D0B19713BC76EE949A6DFAEA797BFC4C48",
       "calls": null,
       "strings": [],
       "il": null
@@ -20701,8 +20767,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cv2\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::get_v2()": {
-      "hash": "2BB4E06E6599E8E4C6E3065F1E7C29CD5B62F6DED1425BB246ECB367BF6E3665",
+    "\u003Cv2\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::get_v2()": {
+      "hash": "D1AF00B88B1804A556A35C9EBE25853CA6612E50F4FEFEC75483B2BFC19FBC9B",
       "calls": null,
       "strings": [],
       "il": null
@@ -23563,6 +23629,12 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::Equals(System.Object)": {
+      "hash": "B08A2A02B69DE15044DB8A3567031BADA488D689A7CA5328ACD569E8E2AAC6D9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::Equals(System.Object)": {
       "hash": "70857111B89D6939D5B0AC9BD16DD1D58B0ED2B4EEF9C960E975AB9DA9F00D85",
       "calls": null,
@@ -23977,8 +24049,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::Equals(System.Object)": {
-      "hash": "580ED0324F6D1D5557CEB22CFB5C5709972C63B2546F31BAA297C39A319C31DC",
+    "System.Boolean anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::Equals(System.Object)": {
+      "hash": "511703C79398EF5913E4EF51C03A433FB0C015BCEE293A1ECCE3045B6D92B0E5",
       "calls": null,
       "strings": [],
       "il": null
@@ -25035,6 +25107,12 @@
     },
     "System.Boolean anon[ownLogic,sinceTeleport,softWaitFor,cap,leaderDistance]\u00605::Equals(System.Object)": {
       "hash": "B03EBB4C6A9E5AB04AA4104B4C57EBEE4B17C4B3CA542C964B79B9156CF7C84B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[ownRouteScopes,takeovers,crossed,failed]\u00604::Equals(System.Object)": {
+      "hash": "330E4BD40A10B52245538061077AC0B427ED2BE8B6CF977FB64EAD32A6502CB5",
       "calls": null,
       "strings": [],
       "il": null
@@ -27567,7 +27645,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::Detour(System.String,System.Single,System.Single)": {
-      "hash": "4A58208A8E9640DE4E0F6755081B17BB1FA60C83150F3C3B9E6A211C002FD362",
+      "hash": "E12A6073FD3D6AF4D3F724420D92B664BE88229FC190866BDF04198C7D576553",
       "calls": null,
       "strings": [],
       "il": null
@@ -27658,6 +27736,12 @@
     },
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::get_PostureHolds()": {
       "hash": "2107ACDB11EA7B05F6D06150BD494616299148CC95C2030F80862DA5A2FF800D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::get_ReadsOwnRoute()": {
+      "hash": "42FDED5C413DF301361795146094BEFAD942C7B85F02D11BE78F30F4B0CE4BD7",
       "calls": null,
       "strings": [],
       "il": null
@@ -27753,7 +27837,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::Reissue()": {
-      "hash": "E868E479F0969200710DC1A63902FDC375007763770FDB4D8D15D36A333E39E8",
+      "hash": "2B3B28ED0D60F0755617AA1C7D2D5A0642B2873E72E2D659F8D79FF9F1596051",
       "calls": null,
       "strings": [],
       "il": null
@@ -27765,7 +27849,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::RouteLeftLink()": {
-      "hash": "49996A79EE95E8B080AB60F97C565A0240FA331941423A8A65E7842A6C55FD9C",
+      "hash": "3583F20F764F043AF171FEFDB98D6FACA14085B1685DA610CE7739E77A585730",
       "calls": null,
       "strings": [],
       "il": null
@@ -27783,7 +27867,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::Scan(System.Single)": {
-      "hash": "E53A32B0A6980E25D2C13A90CF64501B1BC9796D4DF3231DC64AB34CDD7D931E",
+      "hash": "998F0646AD8DF680244EB4B737F246BC836918B1351D7AD443C55058087DE2AC",
       "calls": null,
       "strings": [],
       "il": null
@@ -27819,7 +27903,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::StillOnPath(System.Boolean\u0026)": {
-      "hash": "807F60A741653664975293C848EF2EDDC3F614F57118EBF452389061596F4C08",
+      "hash": "9BCDD59615005A9DF22C9176EA7A66224082D0880378D1DBA2969C01AFBA5ED8",
       "calls": null,
       "strings": [],
       "il": null
@@ -29444,6 +29528,18 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Follow.FightTraversalPolicy::ReadsOwnRoute(System.Boolean,System.Boolean,System.Boolean)": {
+      "hash": "E665853632B897A312996F5850921E7C9EB9A9906C4FFDA85E3C3D6770EC7425",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Follow.FightTraversalPolicy::ScopesOwnQueries(System.Boolean,System.Boolean,System.Boolean)": {
+      "hash": "96270F61854FC2189D3D46C0CA2853FEF36D8B3C7CD872A0B5D202E6DD34018E",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Follow.FightTraversalPolicy::TriesLane(System.Boolean)": {
       "hash": "D8B595AD472B5ED566ACBA96BAFCF78A1D26821903C96FE90D19C6969D8F8E3E",
       "calls": null,
@@ -29746,6 +29842,12 @@
     },
     "System.Boolean BotTraversal.CoreV2.Follow.PitTrailDriver::MovingFollowEligible(EFT.BotOwner)": {
       "hash": "FB97624321EC08290C3B31F64DF380EC713F793F880C7FA2B66BBF22CD5714A0",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Follow.PitTrailDriver::OwnRouteLinks(EFT.BotOwner)": {
+      "hash": "E67D37B12D18D8D00561F83253911EE5152BEB002D8287A85F0C6929BD8B2707",
       "calls": null,
       "strings": [],
       "il": null
@@ -31667,8 +31769,14 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Routing.AgentRoute::TryGet(EFT.BotOwner,System.Boolean,System.Boolean,System.Object\u0026,UnityEngine.Vector3[]\u0026,System.Int32\u0026)": {
+      "hash": "3582B7FFD39E395B9A1C24301792973B83126AFD9395687E893D521CB3DEC34D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Routing.AgentRoute::TryGet(EFT.BotOwner,System.Boolean,System.Object\u0026,UnityEngine.Vector3[]\u0026,System.Int32\u0026)": {
-      "hash": "65D6A6488428567897AAC1C56AA3AB9D50C3CEBD5CF6670448D405ABEA76FDA9",
+      "hash": "02333D3C4A1ECF9804F1F575137DBEED73DB467CB03782687E2D5E7E896E5D03",
       "calls": null,
       "strings": [],
       "il": null
@@ -31740,7 +31848,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Routing.MoverAdapters::Prefix(System.Reflection.MethodBase,System.Object[])": {
-      "hash": "1D83050255DD7EEC76DFD061F5F49BA70C253DA3AE3AF4E23ACF895A81380D05",
+      "hash": "6494A04E457FC8FDEA7D089035D59A4949A10D031C47730860B2B8FEE2D827CD",
       "calls": null,
       "strings": [],
       "il": null
@@ -31872,7 +31980,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Routing.SainRoutes::get_Active()": {
-      "hash": "A5D275111BD0BCFEB0F8FD216D6D4727411128CA900EFC9EA6AB70E692EFA53D",
+      "hash": "7CE3CD295D0FB2D6A4FE9F42F0CE4DF5717156C5A468CCBA5D55A86893BA9D6F",
       "calls": null,
       "strings": [],
       "il": null
@@ -33668,6 +33776,12 @@
       "strings": [],
       "il": null
     },
+    "System.Int32 anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::GetHashCode()": {
+      "hash": "541E444212172FB4CC2733079CD6B54FB2702AE450838EC19B5F3950B92F7411",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Int32 anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::GetHashCode()": {
       "hash": "349CAEB6F03180769D1A65B28EEAE0EDB5FFF1E4230EF9EF75FEA11DC9520CC0",
       "calls": null,
@@ -34082,8 +34196,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::GetHashCode()": {
-      "hash": "E9A67F610EF1FFD2D1D37D2FA1E5A3F465D61E2D3BEC8443277719E9B5E9B47E",
+    "System.Int32 anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::GetHashCode()": {
+      "hash": "4E4EE83E607A724847F9E4981DBEE8B1C530F90C98D33EAFEE1B7F16355BEF6C",
       "calls": null,
       "strings": [],
       "il": null
@@ -35140,6 +35254,12 @@
     },
     "System.Int32 anon[ownLogic,sinceTeleport,softWaitFor,cap,leaderDistance]\u00605::GetHashCode()": {
       "hash": "FC3735ED892298F6D235B375A8E12BDF2CD77474DCCE13552FCA1899C3E3F65A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[ownRouteScopes,takeovers,crossed,failed]\u00604::GetHashCode()": {
+      "hash": "BF1C4CC30A46384C370806A637B692722AF527808C318FB528DF0E443890DC12",
       "calls": null,
       "strings": [],
       "il": null
@@ -40214,6 +40334,12 @@
       "strings": [],
       "il": null
     },
+    "System.String anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::ToString()": {
+      "hash": "1D5B734373D9DBDCB93D5A9884C61783AAEAE637515C8E9FAD1DF7E1297C56CB",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.String anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::ToString()": {
       "hash": "F91BE0F527CBF6C6FD0E9329F3A5F99665051450D33B5A26749708DFCA541431",
       "calls": null,
@@ -40628,8 +40754,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::ToString()": {
-      "hash": "36EEC6DC9121CFB314D4B9FE2867A7A8E819B8CDC7A19D9EEF2F7BEF3119A310",
+    "System.String anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::ToString()": {
+      "hash": "AD8F80039DD65C20975285A4DCC90F890E6C639882D0C614FA776935F95265EE",
       "calls": null,
       "strings": [],
       "il": null
@@ -41686,6 +41812,12 @@
     },
     "System.String anon[ownLogic,sinceTeleport,softWaitFor,cap,leaderDistance]\u00605::ToString()": {
       "hash": "212D889DE013D5C55809040410169EC274F7DA65D6E47F389693340CB320A5F7",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String anon[ownRouteScopes,takeovers,crossed,failed]\u00604::ToString()": {
+      "hash": "17803FE245764524AAFBA7E2CE28DFAC6F7060DEF537FFD073A0E9486A595DB2",
       "calls": null,
       "strings": [],
       "il": null
@@ -43207,7 +43339,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "4CDE6703808820E1C956F398BB74CCE3296DB81666E88BCE8CA4656B2B4379F7",
+      "hash": "69B10C2BD4347D795849CA26620A55D6C694188D760D29BF54B51EC0B5699811",
       "calls": null,
       "strings": [],
       "il": null
@@ -43333,7 +43465,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "4CDE6703808820E1C956F398BB74CCE3296DB81666E88BCE8CA4656B2B4379F7",
+      "hash": "69B10C2BD4347D795849CA26620A55D6C694188D760D29BF54B51EC0B5699811",
       "calls": null,
       "strings": [],
       "il": null
@@ -44508,6 +44640,12 @@
       "strings": [],
       "il": null
     },
+    "System.Void anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::.ctor(\u003CedgeId\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Ccls\u003Ej__TPar,\u003CdistanceToStaging\u003Ej__TPar,\u003Clogic\u003Ej__TPar,\u003Cbody\u003Ej__TPar)": {
+      "hash": "F8BC3D86146DB482B9F49008B94AA2E81142B6736414577B22F68B9C73218E0C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::.ctor(\u003CedgeId\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Ccls\u003Ej__TPar,\u003Cgeneration\u003Ej__TPar,\u003Cfailure\u003Ej__TPar,\u003Cprevious\u003Ej__TPar,\u003CpreviousSucceeded\u003Ej__TPar,\u003Cwhy\u003Ej__TPar,\u003Cstep\u003Ej__TPar,\u003Cbudget\u003Ej__TPar,\u003Cskipped\u003Ej__TPar,\u003Cfinal\u003Ej__TPar,\u003CsinceFailure\u003Ej__TPar,\u003CdeadlineIn\u003Ej__TPar,\u003Cladder\u003Ej__TPar,\u003Cbody\u003Ej__TPar)": {
       "hash": "5074C2D6C2EC2AF227F69C88789183F67E50A3D92CD3816CC702C4A898297100",
       "calls": null,
@@ -44922,8 +45060,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::.ctor(\u003Cfollowers\u003Ej__TPar,\u003Cmode\u003Ej__TPar,\u003Cv2\u003Ej__TPar,\u003Clegacy\u003Ej__TPar,\u003Cconflicts\u003Ej__TPar,\u003Cswitches\u003Ej__TPar,\u003CswitchesWaiting\u003Ej__TPar,\u003Cissues\u003Ej__TPar,\u003Cstaging\u003Ej__TPar,\u003Cchase\u003Ej__TPar,\u003Creleases\u003Ej__TPar,\u003CmoverStops\u003Ej__TPar,\u003CguardRefused\u003Ej__TPar,\u003CpolicyHolds\u003Ej__TPar,\u003CroutesEndedByHold\u003Ej__TPar,\u003CholdReasons\u003Ej__TPar,\u003ClivenessKicks\u003Ej__TPar,\u003ClivenessTeleports\u003Ej__TPar,\u003ClegacyOccupied\u003Ej__TPar,\u003ChandBacks\u003Ej__TPar,\u003ChandBackStops\u003Ej__TPar,\u003ChandBacksFailed\u003Ej__TPar,\u003CcombatRoutes\u003Ej__TPar,\u003CcombatSpells\u003Ej__TPar,\u003CcombatReasons\u003Ej__TPar,\u003CfollowerLeaks\u003Ej__TPar,\u003CassignRefusals\u003Ej__TPar,\u003CownPathScopes\u003Ej__TPar,\u003CnearLeaderRoutes\u003Ej__TPar,\u003CnearLeaderRoutesFailed\u003Ej__TPar,\u003CintendedStops\u003Ej__TPar,\u003Crescues\u003Ej__TPar,\u003ClivenessNearestNavMesh\u003Ej__TPar,\u003CpatrolStops\u003Ej__TPar,\u003CmedicalStale\u003Ej__TPar,\u003CownAiWaits\u003Ej__TPar)": {
-      "hash": "69BDC24A37ED567B746475A2DF06B86E44BF95F99F3C6208BF5E41564B24F8E9",
+    "System.Void anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::.ctor(\u003Cfollowers\u003Ej__TPar,\u003Cmode\u003Ej__TPar,\u003Cv2\u003Ej__TPar,\u003Clegacy\u003Ej__TPar,\u003Cconflicts\u003Ej__TPar,\u003Cswitches\u003Ej__TPar,\u003CswitchesWaiting\u003Ej__TPar,\u003Cissues\u003Ej__TPar,\u003Cstaging\u003Ej__TPar,\u003Cchase\u003Ej__TPar,\u003Creleases\u003Ej__TPar,\u003CmoverStops\u003Ej__TPar,\u003CguardRefused\u003Ej__TPar,\u003CpolicyHolds\u003Ej__TPar,\u003CroutesEndedByHold\u003Ej__TPar,\u003CholdReasons\u003Ej__TPar,\u003ClivenessKicks\u003Ej__TPar,\u003ClivenessTeleports\u003Ej__TPar,\u003ClegacyOccupied\u003Ej__TPar,\u003ChandBacks\u003Ej__TPar,\u003ChandBackStops\u003Ej__TPar,\u003ChandBacksFailed\u003Ej__TPar,\u003CcombatRoutes\u003Ej__TPar,\u003CcombatSpells\u003Ej__TPar,\u003CcombatReasons\u003Ej__TPar,\u003CfollowerLeaks\u003Ej__TPar,\u003CassignRefusals\u003Ej__TPar,\u003CownPathScopes\u003Ej__TPar,\u003Crc242\u003Ej__TPar,\u003CnearLeaderRoutes\u003Ej__TPar,\u003CnearLeaderRoutesFailed\u003Ej__TPar,\u003CintendedStops\u003Ej__TPar,\u003Crescues\u003Ej__TPar,\u003ClivenessNearestNavMesh\u003Ej__TPar,\u003CpatrolStops\u003Ej__TPar,\u003CmedicalStale\u003Ej__TPar,\u003CownAiWaits\u003Ej__TPar)": {
+      "hash": "8490781467ADB902F53E171B3A2EF240B2EBF269E1943C025063B208198977D8",
       "calls": null,
       "strings": [],
       "il": null
@@ -45980,6 +46118,12 @@
     },
     "System.Void anon[ownLogic,sinceTeleport,softWaitFor,cap,leaderDistance]\u00605::.ctor(\u003CownLogic\u003Ej__TPar,\u003CsinceTeleport\u003Ej__TPar,\u003CsoftWaitFor\u003Ej__TPar,\u003Ccap\u003Ej__TPar,\u003CleaderDistance\u003Ej__TPar)": {
       "hash": "08BE16F8215B4DA17A0280CC7399FBBAE3ABDB9BE42C57D53E5E595551272501",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void anon[ownRouteScopes,takeovers,crossed,failed]\u00604::.ctor(\u003CownRouteScopes\u003Ej__TPar,\u003Ctakeovers\u003Ej__TPar,\u003Ccrossed\u003Ej__TPar,\u003Cfailed\u003Ej__TPar)": {
+      "hash": "2D1B8AD51BA476D4C42A2C3499AFDC670EF40D39535A3D0718767CD349F0ADA2",
       "calls": null,
       "strings": [],
       "il": null
@@ -47234,7 +47378,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
-      "hash": "F0FCB1AC5B380C48475D9AA24378AB2A762E74B4AC26B1E7074834F26EC9300E",
+      "hash": "0A007A47D9C1B528480D4655032DD4E1639EF642C4C214DA80EAF0C1F6AF95DF",
       "calls": null,
       "strings": [],
       "il": null
@@ -48055,7 +48199,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::ClearCrossing()": {
-      "hash": "8E5ABE02C012753C8D2DA7847260439FA3F4800DDAAD239A7F561A1486D4D4BB",
+      "hash": "93775D00F9844732CAF9A8602E349CC44568945EF25F8A03C6028CCF9FEF6CE9",
       "calls": null,
       "strings": [],
       "il": null
@@ -48073,7 +48217,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::Crossed(System.String,System.Single)": {
-      "hash": "BC54F8E384146FFAEDDD46E0547B9FADAE8D0986DA3840C030AFBD19C2379CB4",
+      "hash": "775FD745FDE61EF729A0C0D0E3FD256CC758F33BF0BEC765E43488E91607FAA0",
       "calls": null,
       "strings": [],
       "il": null
@@ -48216,6 +48360,12 @@
       "strings": [],
       "il": null
     },
+    "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::NoteFightRoute(BotTraversal.CoreV2.Knowledge.TraversalEdge,System.Single)": {
+      "hash": "B37EF5E94BE2DE317F90D9B6F492793C3B0236C8AAC72D3781FB466195052819",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::NoteOutcome(System.String,System.Single)": {
       "hash": "EBB2A5435CFA12F63CB76FA4AC838F4D0CBA92E021BA9815A8621649B95265D8",
       "calls": null,
@@ -48235,7 +48385,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::NoteTakeoverEnd(BotTraversal.CoreV2.Agent.AgentState,System.String,System.Single)": {
-      "hash": "8CA707A506D6194791578BE12AB438D468FEEEF2416AB29CB8954C0A75078979",
+      "hash": "A42F5D3E684FF94FA9CBC3E899F05C1A50BD912E7FB7BDE1CA39E035EEAA3F41",
       "calls": null,
       "strings": [],
       "il": null
@@ -48379,7 +48529,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::Transition(BotTraversal.CoreV2.Agent.AgentStateMachine/Decision,System.Single,System.Single)": {
-      "hash": "85F4CD0176EA4605D0C5D4FF0962828283C6B95CB1CEB3BBA94BC5DEEE31F19B",
+      "hash": "684126C0938C8CCABC2FC7A7295F9CBEF6EEC191254C1370CFF56A887268A1BE",
       "calls": null,
       "strings": [],
       "il": null
@@ -48409,7 +48559,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Agent.TraversalAgent::WatchLookBack(System.Single)": {
-      "hash": "9A596B8B8E98F4FF630D5695796D514758338A8B44BB41C8C21090149045C246",
+      "hash": "C15EB2D6ED28C71069AE96C7AB234DD3848216AF7AD7D10BC57B6923B12AD21A",
       "calls": null,
       "strings": [],
       "il": null
@@ -49093,7 +49243,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "57C2A162EA2900B9CC615311A7317BF4EB74BF838DF38A387FDDD9A6AA9F9CD9",
+      "hash": "FCBE312110BA8F50F84E07E3C9092C48A2B860EA9A3B74F6AA31EF88C4E6B978",
       "calls": null,
       "strings": [],
       "il": null
@@ -50141,13 +50291,13 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Follow.PitTrailDriver::ResetRaid()": {
-      "hash": "FAEA2497B3C0A7745944527584BBF9A32364CD5EE1FFD54899DCACC81E3D68A6",
+      "hash": "BA3799094AD9ADE1146F6175311C5C88386FC8E3789DE9FD20EF65070DA26BE4",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Follow.PitTrailDriver::Summary(System.Single)": {
-      "hash": "4411D8A8FD98B0859AD93110D16983C3C9D806112D23BABA4A8240A6CB1FD115",
+      "hash": "A6248593DF77391B6BE2869EA7F69D375499AAB436AE950002A23494D50FE1C5",
       "calls": null,
       "strings": [],
       "il": null
@@ -50669,7 +50819,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.FallSpots::NoteExit(EFT.BotOwner,UnityEngine.Vector3,System.String)": {
-      "hash": "9413A1078EB24A3A4C2E600513CF6F9E495D723E0B82D52690DC68D7717B7ED7",
+      "hash": "6949EE94C2730FDE83A7737BD4FE0AB4621D26F9156F670242D083FDB5690C46",
       "calls": null,
       "strings": [],
       "il": null
@@ -50687,7 +50837,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.FallSpots::Save()": {
-      "hash": "13B689115348C84ACBBDCB8D0316FA237044B13F3F54F0454861BE9C5FD4582B",
+      "hash": "92168B990AD81FD7A5AE1C5F7F668B874AE547508D54F307ADD4CE4AD952E33B",
       "calls": null,
       "strings": [],
       "il": null
@@ -51730,7 +51880,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "AB18B6ADCD6CE03DBA83CA0BDEBF2F316F6604CA68B047E1541B726CBF123929",
+      "hash": "FA0E32E73017C4725007B0EAFC82277CA84F92534DA431A15AD9A384EF1905DB",
       "calls": null,
       "strings": [],
       "il": null
@@ -52156,7 +52306,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Routing.SainRoutes::ScopePrefix(System.Reflection.MethodBase,System.Object,System.Boolean\u0026)": {
-      "hash": "BF345FACF4A6A4659D6F136ACFB631E577BE2A8609F9B1309BA259D9D8CD5FE3",
+      "hash": "6FDDAC6341BE416C43A0E2B6C5F88ABDA3D8D420764CFB0A8C9E5CBC9FE807B3",
       "calls": null,
       "strings": [],
       "il": null
@@ -53939,7 +54089,7 @@
     "\u003CasleepSeen\u003Ej__TPar anon[asleepSeen,explained,events]\u00603::\u003CasleepSeen\u003Ei__Field": "Private, InitOnly|",
     "\u003CasleepSuspends\u003Ej__TPar anon[outOfMap,asleepSuspends]\u00602::\u003CasleepSuspends\u003Ei__Field": "Private, InitOnly|",
     "\u003Cassigned\u003Ej__TPar anon[assigned,chained,chainQueued,stoppedShort]\u00604::\u003Cassigned\u003Ei__Field": "Private, InitOnly|",
-    "\u003CassignRefusals\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CassignRefusals\u003Ei__Field": "Private, InitOnly|",
+    "\u003CassignRefusals\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CassignRefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[at,spots]\u00602::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[edgeId,kind,outcome,at]\u00604::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[from,at,links,unused]\u00604::\u003Cat\u003Ei__Field": "Private, InitOnly|",
@@ -54029,6 +54179,7 @@
     "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cause,along,lateral,corridor,body]\u00607::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,runIn,lane]\u006024::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cls,cause,side,along,corridor,toStaging,body,trail]\u006010::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cls,maxSeconds,body]\u00605::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
     "\u003Cbody\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,chained,chainGap,temporary,chainLink,completion,vault,jump,posture,landing,handoff,ladder,body,navMesh,turned]\u006021::\u003Cbody\u003Ei__Field": "Private, InitOnly|",
@@ -54157,7 +54308,7 @@
     "\u003Cchanged\u003Ej__TPar anon[map,phase,changed,published,publishedWithoutEnds,confidence]\u00606::\u003Cchanged\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchanged\u003Ej__TPar anon[map,phase,fingerprint,before,same,verdict,changed,sinceRaidStart,reads,ms,error]\u006011::\u003Cchanged\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchanged\u003Ej__TPar anon[map,phase,fingerprint,last,changed,forced,baseline,downgraded,reproven,stillDowngraded,ms,error]\u006012::\u003Cchanged\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cchase\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Cchase\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cchase\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Cchase\u003Ei__Field": "Private, InitOnly|",
     "\u003CchaseContactsSkipped\u003Ej__TPar anon[dropLevelArrivals,chaseContactsSkipped,staleRefreshSeconds]\u00603::\u003CchaseContactsSkipped\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchased\u003Ej__TPar anon[episode,legacyEdge,kind,teammate,chased,plain]\u00606::\u003Cchased\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchases\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,stagingDetours,retiresHeldOpen,walkedOn,results,fight,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,headsGaveWay,dropRunIns,dropCrouchesDeferred,lanesFromWalked,repeatFailures,approach,stepBeforeOwed,reversed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006043::\u003Cchases\u003Ei__Field": "Private, InitOnly|",
@@ -54187,6 +54338,7 @@
     "\u003Ccls\u003Ej__TPar anon[edgeId,cls,from,spot,toStaging,holderAlong,holderClass]\u00607::\u003Ccls\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccls\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,runIn,lane]\u006024::\u003Ccls\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccls\u003Ej__TPar anon[edgeId,kind,cls,cause,side,along,corridor,toStaging,body,trail]\u006010::\u003Ccls\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccls\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::\u003Ccls\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccls\u003Ej__TPar anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::\u003Ccls\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccls\u003Ej__TPar anon[edgeId,kind,cls,maxSeconds,body]\u00605::\u003Ccls\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccls\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,chained,chainGap,temporary,chainLink,completion,vault,jump,posture,landing,handoff,ladder,body,navMesh,turned]\u006021::\u003Ccls\u003Ei__Field": "Private, InitOnly|",
@@ -54219,9 +54371,9 @@
     "\u003Ccombat\u003Ej__TPar anon[reason,action,coolSeconds,btRoute,issuing,ownLinks,combat,agent,leaks,followerLeaks]\u006010::\u003Ccombat\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccombat\u003Ej__TPar anon[why,mode,leader,status,combat,agent,leaderSpeed,nearRoute,intendedStop]\u00609::\u003Ccombat\u003Ei__Field": "Private, InitOnly|",
     "\u003CcombatLinks\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003CcombatLinks\u003Ei__Field": "Private, InitOnly|",
-    "\u003CcombatReasons\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CcombatReasons\u003Ei__Field": "Private, InitOnly|",
-    "\u003CcombatRoutes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CcombatRoutes\u003Ei__Field": "Private, InitOnly|",
-    "\u003CcombatSpells\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CcombatSpells\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcombatReasons\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CcombatReasons\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcombatRoutes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CcombatRoutes\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcombatSpells\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CcombatSpells\u003Ei__Field": "Private, InitOnly|",
     "\u003CcompetitorHolds\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003CcompetitorHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccompetitors\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003Ccompetitors\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccomplete\u003Ej__TPar anon[complete,extraConnect,fail,superFail,last]\u00605::\u003Ccomplete\u003Ei__Field": "Private, InitOnly|",
@@ -54235,7 +54387,7 @@
     "\u003Cconfidence\u003Ej__TPar anon[fingerprint,changed,forced,baseline,checkedEdges,kept,realigned,quarantined,invalidEnds,newEdges,reproven,stillDowngraded,publishedWithoutEnds,downgraded,fingerprintMs,confidence,error]\u006017::\u003Cconfidence\u003Ei__Field": "Private, InitOnly|",
     "\u003Cconfidence\u003Ej__TPar anon[map,phase,changed,published,publishedWithoutEnds,confidence]\u00606::\u003Cconfidence\u003Ei__Field": "Private, InitOnly|",
     "\u003Cconflicts\u003Ej__TPar anon[conflicts,movers,withoutSpot,madeWay,overlapStarts,rounds,options,activeKept,activeRegrouped,activeStopped]\u006010::\u003Cconflicts\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cconflicts\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Cconflicts\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cconflicts\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Cconflicts\u003Ei__Field": "Private, InitOnly|",
     "\u003Cconflicts\u003Ej__TPar anon[reason,detail,action,conflicts]\u00604::\u003Cconflicts\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccontext\u003Ej__TPar anon[source,edgeId,kind,role,isFollower,coreV2Follower,detail,action,followerLeaks,followerLeakLimit,context]\u006011::\u003Ccontext\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccontinuity\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003Ccontinuity\u003Ei__Field": "Private, InitOnly|",
@@ -54304,6 +54456,7 @@
     "\u003Ccrossed\u003Ej__TPar anon[id,cls,verdict,crossed,partial,failed,notUsed,unrouted,counted,rate,giveUp,seconds,reasons]\u006013::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[id,crossed,partial,failed,reasons]\u00605::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccrossed\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed]\u00604::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[probes,planned,started,crossed,partial,failed,teleportedAfter,candidateNotes,refused]\u00609::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[published,crossed,failed,withdrawn,ledgerKeys]\u00605::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
@@ -54438,6 +54591,7 @@
     "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,index,inPlace,distanceToStaging]\u00604::\u003CdistanceToStaging\u003Ei__Field": "Private, InitOnly|",
     "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,kind,ahead,distanceToStaging]\u00604::\u003CdistanceToStaging\u003Ei__Field": "Private, InitOnly|",
     "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,runIn,lane]\u006024::\u003CdistanceToStaging\u003Ei__Field": "Private, InitOnly|",
+    "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::\u003CdistanceToStaging\u003Ei__Field": "Private, InitOnly|",
     "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,kind,cls,temporary,distanceToStaging,staging,settle,body]\u00608::\u003CdistanceToStaging\u003Ei__Field": "Private, InitOnly|",
     "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,kind,index,distanceToStaging]\u00604::\u003CdistanceToStaging\u003Ei__Field": "Private, InitOnly|",
     "\u003CdistanceToStaging\u003Ej__TPar anon[edgeId,kind,line,to,index,distanceToStaging]\u00606::\u003CdistanceToStaging\u003Ei__Field": "Private, InitOnly|",
@@ -54536,6 +54690,7 @@
     "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cause,along,lateral,corridor,body]\u00607::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,runIn,lane]\u006024::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cls,cause,side,along,corridor,toStaging,body,trail]\u006010::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
+    "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cls,maxSeconds,body]\u00605::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
     "\u003CedgeId\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,chained,chainGap,temporary,chainLink,completion,vault,jump,posture,landing,handoff,ladder,body,navMesh,turned]\u006021::\u003CedgeId\u003Ei__Field": "Private, InitOnly|",
@@ -54773,6 +54928,7 @@
     "\u003Cfailed\u003Ej__TPar anon[id,cls,verdict,crossed,partial,failed,notUsed,unrouted,counted,rate,giveUp,seconds,reasons]\u006013::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[id,crossed,partial,failed,reasons]\u00605::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfailed\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed]\u00604::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[probes,planned,started,crossed,partial,failed,teleportedAfter,candidateNotes,refused]\u00609::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[published,crossed,failed,withdrawn,ledgerKeys]\u00605::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
@@ -54850,7 +55006,7 @@
     "\u003Cfollower\u003Ej__TPar anon[installed,methods,ai,cull,visible,agent,follower]\u00607::\u003Cfollower\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfollower\u003Ej__TPar anon[test,follower,agent]\u00603::\u003Cfollower\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowerLeakLimit\u003Ej__TPar anon[source,edgeId,kind,role,isFollower,coreV2Follower,detail,action,followerLeaks,followerLeakLimit,context]\u006011::\u003CfollowerLeakLimit\u003Ei__Field": "Private, InitOnly|",
-    "\u003CfollowerLeaks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CfollowerLeaks\u003Ei__Field": "Private, InitOnly|",
+    "\u003CfollowerLeaks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CfollowerLeaks\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowerLeaks\u003Ej__TPar anon[reason,action,coolSeconds,btRoute,issuing,ownLinks,combat,agent,leaks,followerLeaks]\u006010::\u003CfollowerLeaks\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowerLeaks\u003Ej__TPar anon[source,edgeId,kind,role,isFollower,coreV2Follower,detail,action,followerLeaks,followerLeakLimit,context]\u006011::\u003CfollowerLeaks\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowerPriority\u003Ej__TPar anon[seconds,minDistance,followerState,followerPriority,yieldedDuringContact,playerSpeedMax]\u00606::\u003CfollowerPriority\u003Ei__Field": "Private, InitOnly|",
@@ -54858,7 +55014,7 @@
     "\u003Cfollowers\u003Ej__TPar anon[fika,transport,client,host,followers]\u00605::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfollowers\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stagingRefusals,stagingDetours,retiresHeldOpen,walkedOn,results,fight,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,headsGaveWay,dropRunIns,dropCrouchesDeferred,lanesFromWalked,repeatFailures,approach,stepBeforeOwed,reversed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006043::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfollowers\u003Ej__TPar anon[followers,fika,players,others]\u00604::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cfollowers\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfollowers\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfollowers\u003Ej__TPar anon[state,followers,generalScope,generalOn,position]\u00605::\u003Cfollowers\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowersAtDown\u003Ej__TPar anon[leaderUp,downs,ups,followersAtDown,finished,ended,downFor]\u00607::\u003CfollowersAtDown\u003Ei__Field": "Private, InitOnly|",
     "\u003CfollowerState\u003Ej__TPar anon[seconds,minDistance,followerState,followerPriority,yieldedDuringContact,playerSpeedMax]\u00606::\u003CfollowerState\u003Ei__Field": "Private, InitOnly|",
@@ -55009,15 +55165,15 @@
     "\u003CguardHolds\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003CguardHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardInstalled\u003Ej__TPar anon[level,held,crouchHidden,first,guardInstalled]\u00605::\u003CguardInstalled\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardPatches\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003CguardPatches\u003Ei__Field": "Private, InitOnly|",
-    "\u003CguardRefused\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CguardRefused\u003Ei__Field": "Private, InitOnly|",
+    "\u003CguardRefused\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CguardRefused\u003Ei__Field": "Private, InitOnly|",
     "\u003CguardRefused\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003CguardRefused\u003Ei__Field": "Private, InitOnly|",
     "\u003Cguid\u003Ej__TPar anon[guid,name,version]\u00603::\u003Cguid\u003Ei__Field": "Private, InitOnly|",
     "\u003ChairpinsRemoved\u003Ej__TPar anon[points,learned,length,skippedBehind,hairpinsRemoved,backtracksDropped,entryGate,entryDistance,firstGate,blockedSegment,blockedAt,blocker,startGate,crouchArc]\u006014::\u003ChairpinsRemoved\u003Ei__Field": "Private, InitOnly|",
     "\u003ChandBack\u003Ej__TPar anon[kind,why,held,handBack,refused]\u00605::\u003ChandBack\u003Ei__Field": "Private, InitOnly|",
     "\u003ChandBackPending\u003Ej__TPar anon[core,btRoute,policyHold,agent,owed,combat,ownLinks,leaks,rescuePending,handBackPending]\u006010::\u003ChandBackPending\u003Ei__Field": "Private, InitOnly|",
-    "\u003ChandBacks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003ChandBacks\u003Ei__Field": "Private, InitOnly|",
-    "\u003ChandBacksFailed\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003ChandBacksFailed\u003Ei__Field": "Private, InitOnly|",
-    "\u003ChandBackStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003ChandBackStops\u003Ei__Field": "Private, InitOnly|",
+    "\u003ChandBacks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003ChandBacks\u003Ei__Field": "Private, InitOnly|",
+    "\u003ChandBacksFailed\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003ChandBacksFailed\u003Ei__Field": "Private, InitOnly|",
+    "\u003ChandBackStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003ChandBackStops\u003Ei__Field": "Private, InitOnly|",
     "\u003ChandedOver\u003Ej__TPar anon[armed,handedOver]\u00602::\u003ChandedOver\u003Ei__Field": "Private, InitOnly|",
     "\u003ChandForceFaults\u003Ej__TPar anon[opens,locked,timeouts,keptOpen,closingWaits,faced,faceTimeouts,interactStates,linkFallbacks,stillWaits,moverPauses,handsWaits,handRearms,sprintKeptOff,handForces,handForceFaults]\u006016::\u003ChandForceFaults\u003Ei__Field": "Private, InitOnly|",
     "\u003ChandForces\u003Ej__TPar anon[opens,locked,timeouts,keptOpen,closingWaits,faced,faceTimeouts,interactStates,linkFallbacks,stillWaits,moverPauses,handsWaits,handRearms,sprintKeptOff,handForces,handForceFaults]\u006016::\u003ChandForces\u003Ei__Field": "Private, InitOnly|",
@@ -55088,7 +55244,7 @@
     "\u003CholderClass\u003Ej__TPar anon[edgeId,cls,from,spot,toStaging,holderAlong,holderClass]\u00607::\u003CholderClass\u003Ei__Field": "Private, InitOnly|",
     "\u003Cholders\u003Ej__TPar anon[edgeId,kind,reason,index,line,holders,distanceToStaging,grantReturned]\u00608::\u003Cholders\u003Ei__Field": "Private, InitOnly|",
     "\u003CholdReaddFailures\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003CholdReaddFailures\u003Ei__Field": "Private, InitOnly|",
-    "\u003CholdReasons\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CholdReasons\u003Ei__Field": "Private, InitOnly|",
+    "\u003CholdReasons\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CholdReasons\u003Ei__Field": "Private, InitOnly|",
     "\u003Cholds\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003Cholds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cholds\u003Ej__TPar anon[holds,lanesKept,lanesDeferred]\u00603::\u003Cholds\u003Ei__Field": "Private, InitOnly|",
     "\u003Cholds\u003Ej__TPar anon[source,legacyLearner,points,episodes,rejected,holds,settled,unsettled,chained,teleports,parity,known,knownWalkedPlain,knownHops,kept,knownShort,legacyOnlyBy,legacyGaps,errors]\u006019::\u003Cholds\u003Ei__Field": "Private, InitOnly|",
@@ -55179,7 +55335,7 @@
     "\u003Cinstalled\u003Ej__TPar anon[name,installed,version,status,plannedIn]\u00605::\u003Cinstalled\u003Ei__Field": "Private, InitOnly|",
     "\u003CintendedStop\u003Ej__TPar anon[reason,strategies,latency,speedBefore,minSpeed,brake,intendedStop]\u00607::\u003CintendedStop\u003Ei__Field": "Private, InitOnly|",
     "\u003CintendedStop\u003Ej__TPar anon[why,mode,leader,status,combat,agent,leaderSpeed,nearRoute,intendedStop]\u00609::\u003CintendedStop\u003Ei__Field": "Private, InitOnly|",
-    "\u003CintendedStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CintendedStops\u003Ei__Field": "Private, InitOnly|",
+    "\u003CintendedStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CintendedStops\u003Ei__Field": "Private, InitOnly|",
     "\u003CintendedStops\u003Ej__TPar anon[intendedStops,walkClimbs,jumpTakeoffsSkipped]\u00603::\u003CintendedStops\u003Ei__Field": "Private, InitOnly|",
     "\u003Cinteracting\u003Ej__TPar anon[interacting,haveDoorToOpen,linkId,state,operatable,nearDoor,moverState]\u00607::\u003Cinteracting\u003Ei__Field": "Private, InitOnly|",
     "\u003Cinteraction\u003Ej__TPar anon[edgeId,cls,action,state,distance,waited,held,swing,door,fromLink,stateAtOpen,interactState,keptOpen,interaction]\u006014::\u003Cinteraction\u003Ei__Field": "Private, InitOnly|",
@@ -55196,7 +55352,7 @@
     "\u003CisNew\u003Ej__TPar anon[spot,isNew,why,exit,exits,raids,radius,refused]\u00608::\u003CisNew\u003Ei__Field": "Private, InitOnly|",
     "\u003CisServer\u003Ej__TPar anon[installed,isServer,isHeadless,role,transport]\u00605::\u003CisServer\u003Ei__Field": "Private, InitOnly|",
     "\u003CisServer\u003Ej__TPar anon[role,isServer,isHeadless,localPlays]\u00604::\u003CisServer\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cissues\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Cissues\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cissues\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Cissues\u003Ei__Field": "Private, InitOnly|",
     "\u003Cissues\u003Ej__TPar anon[issues,stops,moverStops]\u00603::\u003Cissues\u003Ei__Field": "Private, InitOnly|",
     "\u003Cissuing\u003Ej__TPar anon[reason,action,coolSeconds,btRoute,issuing,ownLinks,combat,agent,leaks,followerLeaks]\u006010::\u003Cissuing\u003Ei__Field": "Private, InitOnly|",
     "\u003Cix\u003Ej__TPar anon[origin,hz,flagLegend,t,x,y,z,spd,vy,ix,iy,leaderDist,leaderSpd,pose,flags,owner,gen,stage,state,edge]\u006020::\u003Cix\u003Ei__Field": "Private, InitOnly|",
@@ -55250,6 +55406,7 @@
     "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cause,along,lateral,corridor,body]\u00607::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,runIn,lane]\u006024::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cls,cause,side,along,corridor,toStaging,body,trail]\u006010::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cls,maxSeconds,body]\u00605::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,chained,chainGap,temporary,chainLink,completion,vault,jump,posture,landing,handoff,ladder,body,navMesh,turned]\u006021::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
@@ -55480,7 +55637,7 @@
     "\u003Cleft\u003Ej__TPar anon[navMesh,corners,next,length,left]\u00605::\u003Cleft\u003Ei__Field": "Private, InitOnly|",
     "\u003Cleft\u003Ej__TPar anon[scope,id,reason,left]\u00604::\u003Cleft\u003Ei__Field": "Private, InitOnly|",
     "\u003Cleg\u003Ej__TPar anon[line,leg,chainLink,seconds,body]\u00605::\u003Cleg\u003Ei__Field": "Private, InitOnly|",
-    "\u003Clegacy\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Clegacy\u003Ei__Field": "Private, InitOnly|",
+    "\u003Clegacy\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Clegacy\u003Ei__Field": "Private, InitOnly|",
     "\u003Clegacy\u003Ej__TPar anon[stage,verdict,reason,unhealthyFor,progress,windowSpan,leaderDistance,leaderSpeed,pathStatus,plainDirection,repeatOwnLogic,exemption,exemptionDetail,action,legacy,core,nativeSuccessRecorded]\u006017::\u003Clegacy\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyBackfill\u003Ej__TPar anon[matched,coreOnly,legacyOnly,covered,legacyBackfill]\u00605::\u003ClegacyBackfill\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyBackfill\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill,verdict,link,linkReason,nearOwn,gaps]\u006020::\u003ClegacyBackfill\u003Ei__Field": "Private, InitOnly|",
@@ -55513,7 +55670,7 @@
     "\u003ClegacyKind\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill]\u006015::\u003ClegacyKind\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyLearner\u003Ej__TPar anon[source,legacyLearner,points,episodes,rejected,holds,settled,unsettled,chained,teleports,parity,known,knownWalkedPlain,knownHops,kept,knownShort,legacyOnlyBy,legacyGaps,errors]\u006019::\u003ClegacyLearner\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyLearner\u003Ej__TPar anon[source,setting,legacyLearner]\u00603::\u003ClegacyLearner\u003Ei__Field": "Private, InitOnly|",
-    "\u003ClegacyOccupied\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003ClegacyOccupied\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClegacyOccupied\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003ClegacyOccupied\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyOnly\u003Ej__TPar anon[matched,coreOnly,legacyOnly,covered,legacyBackfill]\u00605::\u003ClegacyOnly\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyOnly\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill,verdict,link,linkReason,nearOwn,gaps]\u006020::\u003ClegacyOnly\u003Ei__Field": "Private, InitOnly|",
     "\u003ClegacyOnly\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill]\u006015::\u003ClegacyOnly\u003Ei__Field": "Private, InitOnly|",
@@ -55581,15 +55738,16 @@
     "\u003ClinksVisibleNow\u003Ej__TPar anon[general,candidates,lookGuard,drivers,inCombat,linksVisibleNow,linksLive,orbitJobQueries,orbitRoutes,orbitRouteTakeovers,sainRoutes,sainRouteTakeovers,adapters]\u006013::\u003ClinksVisibleNow\u003Ei__Field": "Private, InitOnly|",
     "\u003Clisted\u003Ej__TPar anon[removed,listed]\u00602::\u003Clisted\u003Ei__Field": "Private, InitOnly|",
     "\u003Clive\u003Ej__TPar anon[map,reason,live,trial,candidates,capture,learning]\u00607::\u003Clive\u003Ei__Field": "Private, InitOnly|",
-    "\u003ClivenessKicks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003ClivenessKicks\u003Ei__Field": "Private, InitOnly|",
-    "\u003ClivenessNearestNavMesh\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003ClivenessNearestNavMesh\u003Ei__Field": "Private, InitOnly|",
-    "\u003ClivenessTeleports\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003ClivenessTeleports\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClivenessKicks\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003ClivenessKicks\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClivenessNearestNavMesh\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003ClivenessNearestNavMesh\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClivenessTeleports\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003ClivenessTeleports\u003Ei__Field": "Private, InitOnly|",
     "\u003Cloaded\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003Cloaded\u003Ei__Field": "Private, InitOnly|",
     "\u003ClocalPlays\u003Ej__TPar anon[role,isServer,isHeadless,localPlays]\u00604::\u003ClocalPlays\u003Ei__Field": "Private, InitOnly|",
     "\u003ClocationId\u003Ej__TPar anon[reason,sessionId,locationId,raidGeneration,snapshotInterval]\u00605::\u003ClocationId\u003Ei__Field": "Private, InitOnly|",
     "\u003Clocked\u003Ej__TPar anon[opens,locked,timeouts,keptOpen,closingWaits,faced,faceTimeouts,interactStates,linkFallbacks,stillWaits,moverPauses,handsWaits,handRearms,sprintKeptOff,handForces,handForceFaults]\u006016::\u003Clocked\u003Ei__Field": "Private, InitOnly|",
     "\u003Clogged\u003Ej__TPar anon[logged,gaps]\u00602::\u003Clogged\u003Ei__Field": "Private, InitOnly|",
     "\u003Clogic\u003Ej__TPar anon[agent,sinceScan,playerMetres,route,routeUsesLink,corners,logic,lastScanUsedLink]\u00608::\u003Clogic\u003Ei__Field": "Private, InitOnly|",
+    "\u003Clogic\u003Ej__TPar anon[edgeId,kind,cls,distanceToStaging,logic,body]\u00606::\u003Clogic\u003Ei__Field": "Private, InitOnly|",
     "\u003Clogic\u003Ej__TPar anon[edgeId,kind,state,logic,seconds,distanceToStaging,body]\u00607::\u003Clogic\u003Ei__Field": "Private, InitOnly|",
     "\u003Clogic\u003Ej__TPar anon[phase,edgeId,kind,logic,owedFor]\u00605::\u003Clogic\u003Ei__Field": "Private, InitOnly|",
     "\u003Clogic\u003Ej__TPar anon[phase,why,edgeId,kind,state,logic,fighting,distanceToStaging,body]\u00609::\u003Clogic\u003Ei__Field": "Private, InitOnly|",
@@ -55693,7 +55851,7 @@
     "\u003CmaxVy\u003Ej__TPar anon[frames,grounded,maxVy,unsteady,ungroundedRest,atSettle]\u00606::\u003CmaxVy\u003Ei__Field": "Private, InitOnly|",
     "\u003CmaxWorkerMs\u003Ej__TPar anon[background,foreground,replaced,dropped,failed,maxWorkerMs,maxCallerMs]\u00607::\u003CmaxWorkerMs\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmeasure\u003Ej__TPar anon[phase,edgeId,kind,failure,detail,ok,refused,strategy,template,score,estimate,similarity,feasibility,measure,body,origin,reach,fromBody,rescueFirst]\u006019::\u003Cmeasure\u003Ei__Field": "Private, InitOnly|",
-    "\u003CmedicalStale\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CmedicalStale\u003Ei__Field": "Private, InitOnly|",
+    "\u003CmedicalStale\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CmedicalStale\u003Ei__Field": "Private, InitOnly|",
     "\u003CmemoryAddBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,groupChecksOverridden]\u00605::\u003CmemoryAddBlocked\u003Ei__Field": "Private, InitOnly|",
     "\u003CmemoryAddBlocked\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003CmemoryAddBlocked\u003Ei__Field": "Private, InitOnly|",
     "\u003CmemoryGuard\u003Ej__TPar anon[groupPurged,memoryPurged,memoryAddBlocked,pitMakeEnemyBlocked,totals,last,memoryGuard,pitGuard]\u00608::\u003CmemoryGuard\u003Ei__Field": "Private, InitOnly|",
@@ -55721,7 +55879,7 @@
     "\u003Cmode\u003Ej__TPar anon[episode,chain,kind,startSeq,endSeq,start,end,settledStart,settledEnd,settling,disabled,seconds,mode,speed,pose,native,obstacle,known,knownWay,rule,read]\u006021::\u003Cmode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmode\u003Ej__TPar anon[fika,transport,mode,players]\u00604::\u003Cmode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmode\u003Ej__TPar anon[fika,transport,mode]\u00603::\u003Cmode\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cmode\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Cmode\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cmode\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Cmode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmode\u003Ej__TPar anon[map,published,byClass,failures,sameWay,chainsAlreadyJoined,trial,areas,crouch,gateMask,mode,visibleToBots]\u006012::\u003Cmode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmode\u003Ej__TPar anon[mode,from,to,jump,dy,dt,at,agentBusy,mover,navMesh]\u006010::\u003Cmode\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmode\u003Ej__TPar anon[mode,ok,deferred,from,to,force]\u00606::\u003Cmode\u003Ei__Field": "Private, InitOnly|",
@@ -55767,7 +55925,7 @@
     "\u003Cmovers\u003Ej__TPar anon[registered,refused,faults,lastFault,suspendedNow,scopeRefusals,movers,moveGuard]\u00608::\u003Cmovers\u003Ei__Field": "Private, InitOnly|",
     "\u003CmoversNoted\u003Ej__TPar anon[scopeHooks,callersFound,relayCallers,callersSkipped,mover,routeState,sainKnown,scopedCalls,moversNoted,routesRead,cornerAdvances,cornerAdvanceMisses,reissuesLeftToSain,error]\u006014::\u003CmoversNoted\u003Ei__Field": "Private, InitOnly|",
     "\u003CmoverState\u003Ej__TPar anon[interacting,haveDoorToOpen,linkId,state,operatable,nearDoor,moverState]\u00607::\u003CmoverState\u003Ei__Field": "Private, InitOnly|",
-    "\u003CmoverStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CmoverStops\u003Ei__Field": "Private, InitOnly|",
+    "\u003CmoverStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CmoverStops\u003Ei__Field": "Private, InitOnly|",
     "\u003CmoverStops\u003Ej__TPar anon[issues,stops,moverStops]\u00603::\u003CmoverStops\u003Ei__Field": "Private, InitOnly|",
     "\u003CmovesRefused\u003Ej__TPar anon[installed,moveHooks,teleportHooks,jumpHooks,movesRefused,teleportsRefused,jumpsRefused,ledTeleportsLet,refusedBy,orbitSupportHooks,orbitSupportSkips]\u006011::\u003CmovesRefused\u003Ei__Field": "Private, InitOnly|",
     "\u003CmoveUps\u003Ej__TPar anon[moveUps,moveUpsRefused,moveUpSpots,moveUpSpotsRefused,startGapP90,startGapSamples]\u00606::\u003CmoveUps\u003Ei__Field": "Private, InitOnly|",
@@ -55823,8 +55981,8 @@
     "\u003CnearBody\u003Ej__TPar anon[verdict,seconds,frames,speed,maxStep,sprint,run,walk,sprintSlow,sideInput,inputFlips,frameJumps,reversals,bounce,lookOff,nearBody,teleports,turned,turnNet,onScreen,cameraDistance,animatorOff,animatorFrozen,frozenFrames,animatorFrozenOnScreen,animatorSpeed,animator,runFacing,logic,agent,crowd,at]\u006032::\u003CnearBody\u003Ei__Field": "Private, InitOnly|",
     "\u003CnearDoor\u003Ej__TPar anon[interacting,haveDoorToOpen,linkId,state,operatable,nearDoor,moverState]\u00607::\u003CnearDoor\u003Ei__Field": "Private, InitOnly|",
     "\u003CnearestBody\u003Ej__TPar anon[aiming,moverBlocked,noSprint,lookVsMoveDeg,nearestBody]\u00605::\u003CnearestBody\u003Ei__Field": "Private, InitOnly|",
-    "\u003CnearLeaderRoutes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CnearLeaderRoutes\u003Ei__Field": "Private, InitOnly|",
-    "\u003CnearLeaderRoutesFailed\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CnearLeaderRoutesFailed\u003Ei__Field": "Private, InitOnly|",
+    "\u003CnearLeaderRoutes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CnearLeaderRoutes\u003Ei__Field": "Private, InitOnly|",
+    "\u003CnearLeaderRoutesFailed\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CnearLeaderRoutesFailed\u003Ei__Field": "Private, InitOnly|",
     "\u003CnearLinkScans\u003Ej__TPar anon[ticks,idleScans,deferred,slowTicks,avgMs,maxMs,maxState,maxEdge,nearLinkScans,jit,maxInjectMs,maxInjectEdge,maxSection,maxSectionMs,maxFirstUse]\u006015::\u003CnearLinkScans\u003Ei__Field": "Private, InitOnly|",
     "\u003CnearOwn\u003Ej__TPar anon[outcome,episode,kind,legacyEpisode,legacyKind,legacyEdge,start,end,startGap,endGap,matched,coreOnly,legacyOnly,covered,legacyBackfill,verdict,link,linkReason,nearOwn,gaps]\u006020::\u003CnearOwn\u003Ei__Field": "Private, InitOnly|",
     "\u003CnearRoute\u003Ej__TPar anon[why,mode,leader,status,combat,agent,leaderSpeed,nearRoute,intendedStop]\u00609::\u003CnearRoute\u003Ei__Field": "Private, InitOnly|",
@@ -55992,7 +56150,7 @@
     "\u003CownAiAssignRefused\u003Ej__TPar anon[ownAiReleases,ownAiAssignRefused,crowdRefusals,restThroughPlayer,typeLookup]\u00605::\u003CownAiAssignRefused\u003Ei__Field": "Private, InitOnly|",
     "\u003CownAiReleases\u003Ej__TPar anon[ownAiReleases,ownAiAssignRefused,crowdRefusals,restThroughPlayer,typeLookup]\u00605::\u003CownAiReleases\u003Ei__Field": "Private, InitOnly|",
     "\u003CownAiRunDriven\u003Ej__TPar anon[ownAiRunDriven,orbitControl,spawnReadiness]\u00603::\u003CownAiRunDriven\u003Ei__Field": "Private, InitOnly|",
-    "\u003CownAiWaits\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CownAiWaits\u003Ei__Field": "Private, InitOnly|",
+    "\u003CownAiWaits\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CownAiWaits\u003Ei__Field": "Private, InitOnly|",
     "\u003Cowner\u003Ej__TPar anon[origin,hz,flagLegend,t,x,y,z,spd,vy,ix,iy,leaderDist,leaderSpd,pose,flags,owner,gen,stage,state,edge]\u006020::\u003Cowner\u003Ei__Field": "Private, InitOnly|",
     "\u003Cowner\u003Ej__TPar anon[owner,generation,ownerAgeSeconds,lastHandoff,probe,mission,zeroInput,lastNonZeroInput,lastStop,mover,combat,playerCommand,referenceSpeed,speed,leaderDistance,leaderSpeed,pose,state,body]\u006019::\u003Cowner\u003Ei__Field": "Private, InitOnly|",
     "\u003Cowner\u003Ej__TPar anon[owner,mode,coreV2On,ordinal,role,reason,from,seenAt,note]\u00609::\u003Cowner\u003Ei__Field": "Private, InitOnly|",
@@ -56009,8 +56167,9 @@
     "\u003CownLinks\u003Ej__TPar anon[reason,phase,seconds,btRoute,agent,ownLinks]\u00606::\u003CownLinks\u003Ei__Field": "Private, InitOnly|",
     "\u003CownLogic\u003Ej__TPar anon[ownLogic,sinceTeleport,softWaitFor,cap,leaderDistance]\u00605::\u003CownLogic\u003Ei__Field": "Private, InitOnly|",
     "\u003CownLogic\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003CownLogic\u003Ei__Field": "Private, InitOnly|",
-    "\u003CownPathScopes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CownPathScopes\u003Ei__Field": "Private, InitOnly|",
+    "\u003CownPathScopes\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CownPathScopes\u003Ei__Field": "Private, InitOnly|",
     "\u003CownPathScopes\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003CownPathScopes\u003Ei__Field": "Private, InitOnly|",
+    "\u003CownRouteScopes\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed]\u00604::\u003CownRouteScopes\u003Ei__Field": "Private, InitOnly|",
     "\u003CownRunIn\u003Ej__TPar anon[edgeId,index,spot,distance,source,refused,route,ownRunIn,ownLeadIn]\u00609::\u003CownRunIn\u003Ei__Field": "Private, InitOnly|",
     "\u003CownsMover\u003Ej__TPar anon[mover,moving,ownsMover,legacySkip,leased,agent,navLinks,path,player,ground,navMesh,culling]\u006012::\u003CownsMover\u003Ei__Field": "Private, InitOnly|",
     "\u003CownSoftCapFinals\u003Ej__TPar anon[ownSoftCapFinals,repeatWaits,repeatFinals,events,cap,repeatCap,window]\u00607::\u003CownSoftCapFinals\u003Ei__Field": "Private, InitOnly|",
@@ -56046,7 +56205,7 @@
     "\u003CpathStatus\u003Ej__TPar anon[mode,ok,error,pathStatus,from,to,force,straight,orbitAgent,orbitExcludedNow,coreV2,linkAreas,routeLinks]\u006013::\u003CpathStatus\u003Ei__Field": "Private, InitOnly|",
     "\u003CpathStatus\u003Ej__TPar anon[mode,outcome,seconds,straight,walked,stalls,longestStall,resends,endDistance,timeoutSeconds,pathStatus,linkAreas,edges,follow,jumps,unsticks,navLinkFails,culling]\u006018::\u003CpathStatus\u003Ei__Field": "Private, InitOnly|",
     "\u003CpathStatus\u003Ej__TPar anon[stage,verdict,reason,unhealthyFor,progress,windowSpan,leaderDistance,leaderSpeed,pathStatus,plainDirection,repeatOwnLogic,exemption,exemptionDetail,action,legacy,core,nativeSuccessRecorded]\u006017::\u003CpathStatus\u003Ei__Field": "Private, InitOnly|",
-    "\u003CpatrolStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CpatrolStops\u003Ei__Field": "Private, InitOnly|",
+    "\u003CpatrolStops\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CpatrolStops\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpause\u003Ej__TPar anon[hasPath,hasPathAndNoComplete,blocked,isMoving,pause,sprinting,realDestination,currentCorner,target,remainingDistance,waypoints]\u006011::\u003Cpause\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpause\u003Ej__TPar anon[hasPath,moving,pause]\u00603::\u003Cpause\u003Ei__Field": "Private, InitOnly|",
     "\u003CpauseHooks\u003Ej__TPar anon[name,installed,version,status,pauseHooks,skips,error,versionPinned,poseHold]\u00609::\u003CpauseHooks\u003Ei__Field": "Private, InitOnly|",
@@ -56158,7 +56317,7 @@
     "\u003Cpoints\u003Ej__TPar anon[points,segment,gatesPassed,nextGate,entryPending,entryGate,entryDistance]\u00607::\u003Cpoints\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpoints\u003Ej__TPar anon[source,legacyLearner,points,episodes,rejected,holds,settled,unsettled,chained,teleports,parity,known,knownWalkedPlain,knownHops,kept,knownShort,legacyOnlyBy,legacyGaps,errors]\u006019::\u003Cpoints\u003Ei__Field": "Private, InitOnly|",
     "\u003CpolicyHold\u003Ej__TPar anon[core,btRoute,policyHold,agent,owed,combat,ownLinks,leaks,rescuePending,handBackPending]\u006010::\u003CpolicyHold\u003Ei__Field": "Private, InitOnly|",
-    "\u003CpolicyHolds\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CpolicyHolds\u003Ei__Field": "Private, InitOnly|",
+    "\u003CpolicyHolds\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CpolicyHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CportalWaiting\u003Ej__TPar anon[missionId,step,steps,edgeId,kind,portalWaiting]\u00606::\u003CportalWaiting\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpose\u003Ej__TPar anon[breadcrumbSequence,profileId,position,direction,state,sprinting,grounded,pose,navMesh]\u00609::\u003Cpose\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpose\u003Ej__TPar anon[episode,chain,kind,startSeq,endSeq,start,end,settledStart,settledEnd,settling,disabled,seconds,mode,speed,pose,native,obstacle,known,knownWay,rule,read]\u006021::\u003Cpose\u003Ei__Field": "Private, InitOnly|",
@@ -56335,6 +56494,7 @@
     "\u003Crc237\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003Crc237\u003Ei__Field": "Private, InitOnly|",
     "\u003Crc238\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003Crc238\u003Ei__Field": "Private, InitOnly|",
     "\u003Crc240\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003Crc240\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crc242\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Crc242\u003Ei__Field": "Private, InitOnly|",
     "\u003Creach\u003Ej__TPar anon[phase,edgeId,kind,failure,detail,ok,refused,strategy,template,score,estimate,similarity,feasibility,measure,body,origin,reach,fromBody,rescueFirst]\u006019::\u003Creach\u003Ei__Field": "Private, InitOnly|",
     "\u003Creached\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003Creached\u003Ei__Field": "Private, InitOnly|",
     "\u003Creached\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::\u003Creached\u003Ei__Field": "Private, InitOnly|",
@@ -56498,7 +56658,7 @@
     "\u003Creleased\u003Ej__TPar anon[offMeshHolds,chained,onNavMesh,timedOut,released,jumpLandingLateralHeld,dropAheadAtLip,dropInPlaceStill,dropBackSteps]\u00609::\u003Creleased\u003Ei__Field": "Private, InitOnly|",
     "\u003Creleased\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::\u003Creleased\u003Ei__Field": "Private, InitOnly|",
     "\u003Creleases\u003Ej__TPar anon[blocks,releases,refusals,errors,awakeNow]\u00605::\u003Creleases\u003Ei__Field": "Private, InitOnly|",
-    "\u003Creleases\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Creleases\u003Ei__Field": "Private, InitOnly|",
+    "\u003Creleases\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Creleases\u003Ei__Field": "Private, InitOnly|",
     "\u003Crelink\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,rejoin,walls,completion,handoff,gait,vault,jump,posture,drop,landing,ladder,finishOnly,body,navMesh,turned,relink]\u006023::\u003Crelink\u003Ei__Field": "Private, InitOnly|",
     "\u003Crelinked\u003Ej__TPar anon[edgeId,from,to,jump,towardStaging,sinceHandover,relinked,relinkGap,mover,navMesh]\u006010::\u003Crelinked\u003Ei__Field": "Private, InitOnly|",
     "\u003Crelinked\u003Ej__TPar anon[mode,stage,stillSeconds,at,body,action,teleportTo,relinked,reissue,probe]\u006010::\u003Crelinked\u003Ei__Field": "Private, InitOnly|",
@@ -56531,7 +56691,7 @@
     "\u003CrescueFirst\u003Ej__TPar anon[phase,edgeId,kind,failure,detail,ok,refused,strategy,template,score,estimate,similarity,feasibility,measure,body,origin,reach,fromBody,rescueFirst]\u006019::\u003CrescueFirst\u003Ei__Field": "Private, InitOnly|",
     "\u003CrescueFirst\u003Ej__TPar anon[probeFrom,rescueFirst,warm]\u00603::\u003CrescueFirst\u003Ei__Field": "Private, InitOnly|",
     "\u003CrescuePending\u003Ej__TPar anon[core,btRoute,policyHold,agent,owed,combat,ownLinks,leaks,rescuePending,handBackPending]\u006010::\u003CrescuePending\u003Ei__Field": "Private, InitOnly|",
-    "\u003Crescues\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Crescues\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crescues\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Crescues\u003Ei__Field": "Private, InitOnly|",
     "\u003Crescues\u003Ej__TPar anon[watched,candidates,rescues,fromGood,fromNear,misses,gaveUps,errors,byWhy]\u00609::\u003Crescues\u003Ei__Field": "Private, InitOnly|",
     "\u003Crescues\u003Ej__TPar anon[why,at,rescues]\u00603::\u003Crescues\u003Ei__Field": "Private, InitOnly|",
     "\u003Cresends\u003Ej__TPar anon[mode,outcome,seconds,straight,walked,stalls,longestStall,resends,endDistance,timeoutSeconds,pathStatus,linkAreas,edges,follow,jumps,unsticks,navLinkFails,culling]\u006018::\u003Cresends\u003Ei__Field": "Private, InitOnly|",
@@ -56611,7 +56771,7 @@
     "\u003CrouteNow\u003Ej__TPar anon[edgeId,from,reason,route,toStaging,seconds,sainDrives,routeNow,linkOnRoute]\u00609::\u003CrouteNow\u003Ei__Field": "Private, InitOnly|",
     "\u003Croutes\u003Ej__TPar anon[id,kind,status,fault,takeovers,suspends,writesRefused,writeViolations,resumes,resumesAt,resumesAtRefused,resumesToDestination,repaths,routes,planFailures,pathChanges,scopes]\u006017::\u003Croutes\u003Ei__Field": "Private, InitOnly|",
     "\u003CroutesBehindLink\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003CroutesBehindLink\u003Ei__Field": "Private, InitOnly|",
-    "\u003CroutesEndedByHold\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CroutesEndedByHold\u003Ei__Field": "Private, InitOnly|",
+    "\u003CroutesEndedByHold\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CroutesEndedByHold\u003Ei__Field": "Private, InitOnly|",
     "\u003CroutesNavMesh\u003Ej__TPar anon[queued,granted,waitP90,waitSamples,gapP90,gapSamples,queuePathChanged,waitStops,waitsInPlace,sharedLineJoins,waitsOutOfRunIn,teleportScansExempt,grantsYielded,approachesYielded,waitsOutOfOtherLane,waitSprintReleases,cleared,dropped,waitSpots,waitSpotsRefused,waitSpotsArrival,waitSpotsAxis,waitSpotsUnreachable,waitSpotsLeadIn,waitsOutOfOwnLeadIn,routesNavMesh,routesStraight]\u006027::\u003CroutesNavMesh\u003Ei__Field": "Private, InitOnly|",
     "\u003CroutesRead\u003Ej__TPar anon[scopeHooks,callersFound,relayCallers,callersSkipped,mover,routeState,sainKnown,scopedCalls,moversNoted,routesRead,cornerAdvances,cornerAdvanceMisses,reissuesLeftToSain,error]\u006014::\u003CroutesRead\u003Ei__Field": "Private, InitOnly|",
     "\u003CroutesStraight\u003Ej__TPar anon[queued,granted,waitP90,waitSamples,gapP90,gapSamples,queuePathChanged,waitStops,waitsInPlace,sharedLineJoins,waitsOutOfRunIn,teleportScansExempt,grantsYielded,approachesYielded,waitsOutOfOtherLane,waitSprintReleases,cleared,dropped,waitSpots,waitSpotsRefused,waitSpotsArrival,waitSpotsAxis,waitSpotsUnreachable,waitSpotsLeadIn,waitsOutOfOwnLeadIn,routesNavMesh,routesStraight]\u006027::\u003CroutesStraight\u003Ei__Field": "Private, InitOnly|",
@@ -56928,7 +57088,7 @@
     "\u003Cstaging\u003Ej__TPar anon[edgeId,kind,cls,temporary,distanceToStaging,staging,settle,body]\u00608::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstaging\u003Ej__TPar anon[episode,legacyEdge,chainId,kind,edgeId,source,cls,crouch,demoAge,cursor,leaderSeq,start,end,staging,settle,plain,fromAgent,headOf]\u006018::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstaging\u003Ej__TPar anon[episode,legacyEdge,kind,edgeId,cls,entryOnNavMesh,exitOnNavMesh,chain,crouch,pose,lane,runIn,crouchAt,vault,jump,staging,settle,entry,exit]\u006019::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cstaging\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cstaging\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstaging\u003Ej__TPar anon[from,to,kind,staging,reason,trail]\u00606::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstaging\u003Ej__TPar anon[head,headKind,episode,kind,edgeId,cls,crouch,cursor,lastCrossed,staging]\u006010::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstaging\u003Ej__TPar anon[outcome,episode,kind,stepEdgeId,edgeId,fromSeq,toSeq,checks,points,length,staging,stepStaging,body,cursor]\u006014::\u003Cstaging\u003Ei__Field": "Private, InitOnly|",
@@ -57110,8 +57270,8 @@
     "\u003Cswing\u003Ej__TPar anon[id,state,operatable,swing]\u00604::\u003Cswing\u003Ei__Field": "Private, InitOnly|",
     "\u003CswingAt\u003Ej__TPar anon[stillWaited,speedAtOpen,trace,frames,inputFrames,moverMovingFrames,handsWaited,sprintAtOpen,weaponIdleAtOpen,layHandAt,sprintAtLayHand,weaponIdleAtLayHand,simplified,handMax,handStartAt,swingAt,sprintFrames,rearmed,weaponAtOpen,weaponAtLayHand,weaponTrace,animationId,forced,forceError]\u006024::\u003CswingAt\u003Ei__Field": "Private, InitOnly|",
     "\u003Cswitched\u003Ej__TPar anon[id,strategy,template,score,estimate,similarity,height,thickness,landingDy,collider,sector,kind,over,landingTry,headroom,switched,entry,exit,face,plain,savesWay,shape,player]\u006023::\u003Cswitched\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cswitches\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Cswitches\u003Ei__Field": "Private, InitOnly|",
-    "\u003CswitchesWaiting\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003CswitchesWaiting\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cswitches\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Cswitches\u003Ei__Field": "Private, InitOnly|",
+    "\u003CswitchesWaiting\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003CswitchesWaiting\u003Ei__Field": "Private, InitOnly|",
     "\u003Ct\u003Ej__TPar anon[origin,hz,flagLegend,t,x,y,z,spd,vy,ix,iy,leaderDist,leaderSpd,pose,flags,owner,gen,stage,state,edge]\u006020::\u003Ct\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctail\u003Ej__TPar anon[id,chain,legs,proofs,reason,detail,island,crouchLegs,tail,gapLanes]\u006010::\u003Ctail\u003Ei__Field": "Private, InitOnly|",
     "\u003CtailChains\u003Ej__TPar anon[bent,strides,tailChains]\u00603::\u003CtailChains\u003Ei__Field": "Private, InitOnly|",
@@ -57124,6 +57284,7 @@
     "\u003CtakeoverEnds\u003Ej__TPar anon[takeoverEnds,sainTurnHooks,sainTurnSkips]\u00603::\u003CtakeoverEnds\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctakeovers\u003Ej__TPar anon[id,kind,status,fault,takeovers,suspends,writesRefused,writeViolations,resumes,resumesAt,resumesAtRefused,resumesToDestination,repaths,routes,planFailures,pathChanges,scopes]\u006017::\u003Ctakeovers\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctakeovers\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003Ctakeovers\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ctakeovers\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed]\u00604::\u003Ctakeovers\u003Ei__Field": "Private, InitOnly|",
     "\u003CtakeoversDeferredBlocked\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,continuity,linksOff,admission]\u0060121::\u003CtakeoversDeferredBlocked\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctarget\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003Ctarget\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctarget\u003Ej__TPar anon[hasPath,hasPathAndNoComplete,blocked,isMoving,pause,sprinting,realDestination,currentCorner,target,remainingDistance,waypoints]\u006011::\u003Ctarget\u003Ei__Field": "Private, InitOnly|",
@@ -57283,7 +57444,7 @@
     "\u003CunverifiedLinks\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003CunverifiedLinks\u003Ei__Field": "Private, InitOnly|",
     "\u003Cups\u003Ej__TPar anon[leaderUp,downs,ups,followersAtDown,finished,ended,downFor]\u00607::\u003Cups\u003Ei__Field": "Private, InitOnly|",
     "\u003CusesLink\u003Ej__TPar anon[returned,status,cornerCount,length,usesLink,corners]\u00606::\u003CusesLink\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cv2\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006036::\u003Cv2\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cv2\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits]\u006037::\u003Cv2\u003Ei__Field": "Private, InitOnly|",
     "\u003Cv2\u003Ej__TPar anon[id,kind,published,reason,native,raw,chain,detail,key,dupOf,evidence,v2,proofs,candidate,lane,trial,prior,entry,exit,baseline]\u006020::\u003Cv2\u003Ei__Field": "Private, InitOnly|",
     "\u003Cv2\u003Ej__TPar anon[id,kind,reason,key,pv,obstacle,evidence,v2]\u00608::\u003Cv2\u003Ei__Field": "Private, InitOnly|",
     "\u003Cvault\u003Ej__TPar anon[edgeId,kind,cls,attempt,trigger,planned,startedInside,distanceToStaging,speed,corridor,drop,sprinting,vault,jump,posture,trackedSeconds,forced,staging,settle,body,approachFacedLink,approachSprintReleases,runIn,lane]\u006024::\u003Cvault\u003Ei__Field": "Private, InitOnly|",
@@ -58151,6 +58312,7 @@
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::dropHasCrouch": "Private|",
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::dropStillNoted": "Private|",
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::entryLineBlockedCached": "Private|",
+    "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::fightRoute": "Private|",
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::forcedEpisode": "Private|",
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::hasRunUp": "Private|",
     "System.Boolean BotTraversal.CoreV2.Agent.TraversalAgent::holderRunningIn": "Private|",
@@ -59556,6 +59718,10 @@
     "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::CombatRoutes": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::CombatSpells": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::FightRetries": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::FightRouteCrossed": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::FightRouteFailed": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::FightRouteScopes": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::FightRouteTakeovers": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::FollowerLeaks": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::GuardRefused": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.PitTrailDriver::HandBacks": "Assembly, Static|",
@@ -62161,9 +62327,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldReadinessPolicy::Ok": "Assembly, Static, Literal, HasDefault|ok",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|2.0.2\u002BRC241.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|2.0.2\u002BRC242.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC241-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC242-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",

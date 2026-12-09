@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc242_section(events, w, out)  # RC242: a follower's own fight route sees the links; the agent crosses a link on it
     rc241_section(events, w, out)  # RC241: an owed step is held in a fight (never chased); a lane given back in a fight is not spent
     rc240_section(events, w, out)  # RC240: PIT teammates keep a near step in a fight; a fight's failures set aside
     rc238_section(events, w, out)  # RC238: the version of the vault notice that tells, its speed; the host decides a sender's "disabled"
@@ -3040,6 +3041,29 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc242_section(events, w, out):
+    """RC242 (2.0.2). The RC241 raid: a follower's own fight moves never used a link (own-path scopes 0 over 69 fights) and it
+    chased enemies the long way round - its combat logic plans and walks its own route, which only the general bots had
+    opened to the links. A follower whose own moves may cross links (a fight or a command, not healing, no BT route) now has
+    its own queries scoped, the agent reads that route and crosses a link on it."""
+    links = [e for e in events if e.get('eventType') == 'v2.pit.fightLink']
+    sums = [((e.get('payload') or {}).get('rc242')) for e in events if e.get('eventType') == 'v2.pit.summary']
+    sums = [x for x in sums if x]
+    fights = sum(1 for e in events if e.get('eventType') == 'v2.pit.combat' and (e.get('payload') or {}).get('phase') == 'start')
+    if not links and not sums:
+        return
+    last = sums[-1] if sums else {}
+    w('')
+    w("## RC242 PIT teammates' own fight routes over the links")
+    w('- Fights %d; own fight queries that saw the links %s (target > 0 when there are fights)' % (fights, last.get('ownRouteScopes', '-')))
+    w("- Links taken over on a teammate's own fight route: %d (crossed %s, failed %s)" % (len(links), last.get('crossed', '-'), last.get('failed', '-')))
+    for e in links[:8]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: edge %s %s (%s), %s m to its entry, logic %s' % (
+            e.get('raidTime', 0), nick(e), p.get('edgeId'), p.get('kind'), p.get('cls'), p.get('distanceToStaging'), p.get('logic')))
+    out['rc242'] = {'fights': fights, 'takeovers': len(links), 'summary': last}
 
 
 def rc241_section(events, w, out):

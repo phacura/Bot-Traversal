@@ -80,5 +80,22 @@ namespace BotTraversal.CoreV2.Follow
 
         /// <summary>RC241: an approach lane given back for a fight's reason is not spent (the step gets its lane after the fight).</summary>
         internal static bool KeepsLane(string reason, bool attempted, bool fighting, int approachOf) => approachOf > 0 && !Counts(reason, attempted, fighting);
+
+        // RC242 (raid 20261209-213412, RC241 live): a follower's own fight moves never used a link (own-path scopes 0 over 69
+        // fights) and it chased enemies the long way round. In a fight its moves are planned and steered by the bot's own
+        // combat logic, which asks the NavMesh itself and walks its own route - not through the game's GoToPoint the follower's
+        // own-path scope watches. The scope that opens the link areas for those queries, the reading of that route and the
+        // takeover of a link on it served the general bots only. A follower whose own moves may cross links (a fight or a
+        // command, not healing, no BT route) is now treated the same: its own queries see the links, the agent reads the route
+        // it follows and crosses a link on it, and the re-plan after the crossing is left to that logic.
+
+        /// <summary>RC242: the bot's own path queries see the links (general bots, or a follower whose own moves may cross them).</summary>
+        internal static bool ScopesOwnQueries(bool general, bool follower, bool followerOwnLinks) => general || (follower && followerOwnLinks);
+
+        /// <summary>
+        /// RC242: the agent reads the route the bot's own logic follows - a general bot always; a follower while its own moves
+        /// may cross links, or while the crossing it took over lies on such a route (to its end).
+        /// </summary>
+        internal static bool ReadsOwnRoute(bool general, bool followerOwnLinks, bool onOwnRoute) => general || followerOwnLinks || onOwnRoute;
     }
 }

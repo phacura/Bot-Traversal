@@ -326,11 +326,15 @@ namespace BotTraversal.CoreV2.Routing
     internal static class AgentRoute
     {
         internal static bool TryGet(BotOwner bot, bool general, out object route, out Vector3[] corners, out int index)
+            => TryGet(bot, general, general, out route, out corners, out index);
+
+        /// <summary>RC242: <paramref name="ownRoute"/> - the route the bot's own combat logic follows is read too (a follower in a fight).</summary>
+        internal static bool TryGet(BotOwner bot, bool general, bool ownRoute, out object route, out Vector3[] corners, out int index)
         {
             // RC173l: a mover registered through TraversalApi first (it usually pauses BotMover), then ORBIT, then BotMover
             if (general && global::BotTraversal.Api.ExternalMovers.Any && global::BotTraversal.Api.ExternalMovers.TryGetRoute(bot, out route, out corners, out index)) return true;
             if (general && OrbitRoutes.TryGetRoute(bot, out route, out corners, out index)) return true;
-            if (general && SainRoutes.TryGetRoute(bot, out route, out corners, out index)) return true;   // RC221: SAIN's own route
+            if ((general || ownRoute) && SainRoutes.TryGetRoute(bot, out route, out corners, out index)) return true;   // RC221: SAIN's own route; RC242: a follower's too
             bool ok = BotMoverAdapter.TryGetPath(bot, out AbstractBotPath p, out corners, out index);
             route = ok ? p : null;
             return ok;
