@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc241_section(events, w, out)  # RC241: an owed step is held in a fight (never chased); a lane given back in a fight is not spent
     rc240_section(events, w, out)  # RC240: PIT teammates keep a near step in a fight; a fight's failures set aside
     rc238_section(events, w, out)  # RC238: the version of the vault notice that tells, its speed; the host decides a sender's "disabled"
     rc237_section(events, w, out)  # RC237: the game's vault notice for the vaults Bot Traversal starts (multiplayer observers)
@@ -3039,6 +3040,52 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc241_section(events, w, out):
+    """RC241 (2.0.2). In two fights the trail gave each follower its one approach lane to a step out of the plain NavMesh's
+    reach; every lane's route failed at once in the fight and the next decision chased the step, so after the fight the
+    followers walked 160 - 200 m of plain NavMesh instead of the 22 - 55 m trail. In a fight an owed step is now held (no
+    lane spent, never chased) and decided again after the fight; a lane given back in a fight is not spent."""
+    holds = [e for e in events if e.get('eventType') == 'v2.trail.fightHold']
+    kept = [e for e in events if e.get('eventType') == 'v2.trail.result' and (e.get('payload') or {}).get('laneKept')]
+    sums = [((e.get('payload') or {}).get('fight')) for e in events if e.get('eventType') == 'v2.trail.summary']
+    sums = [x for x in sums if x]
+    # chases past an owed step while the follower fought (from v2.pit.combat start / end)
+    fighting, ended, chased = {}, {}, []
+    for e in events:
+        t = e.get('eventType'); who = nick(e); p = e.get('payload') or {}
+        if t == 'v2.pit.combat':
+            if p.get('phase') in ('start', 'change'):
+                fighting[who] = True
+            elif p.get('phase') == 'end':
+                fighting[who] = False; ended[who] = e.get('raidTime', 0)
+        elif t == 'v2.trail.chase' and p.get('episode') is not None:
+            infight = fighting.get(who) or (e.get('raidTime', 0) - ended.get(who, -100) < 5)
+            if infight:
+                chased.append(e)
+    if not holds and not kept and not sums and not chased:
+        return
+    last = sums[-1] if sums else {}
+    w('')
+    w("## RC241 Owed steps held in a fight, never chased; lanes given back in a fight not spent")
+    w('- Owed steps held in a fight: %d' % len(holds))
+    for e in holds[:8]:
+        p = e.get('payload') or {}
+        pl = p.get('plain') or {}
+        w('  - %.1f s %s: episode %s %s (%s / %s), plain %s m vs trail %s m, lane tried %s' % (
+            e.get('raidTime', 0), nick(e), p.get('episode'), p.get('kind'), p.get('reason'), p.get('refused'),
+            pl.get('length'), pl.get('trail'), p.get('laneTried')))
+    w('- Approach lanes given back in a fight (not spent): %d' % len(kept))
+    w('- Chases past an owed step while fighting (target 0): %d' % len(chased))
+    for e in chased[:8]:
+        p = e.get('payload') or {}
+        pl = p.get('plain') or {}
+        w('  - %.1f s %s: episode %s %s, %s, plain %s m vs trail %s m' % (
+            e.get('raidTime', 0), nick(e), p.get('episode'), p.get('kind'), p.get('reason'), pl.get('length'), pl.get('trail')))
+    if last:
+        w('- Summary: holds %s, lanes kept %s, lanes deferred %s' % (last.get('holds', '-'), last.get('lanesKept', '-'), last.get('lanesDeferred', '-')))
+    out['rc241'] = {'holds': len(holds), 'lanesKept': len(kept), 'fightChases': len(chased), 'summary': last}
 
 
 def rc240_section(events, w, out):

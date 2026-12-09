@@ -1455,7 +1455,16 @@
 | 起因 | RC238 實機（大地圖單機，869.4 s）：戰鬥開始時兩個隊友在連續路線上（一個在走過去與跳下之間的平台排隊，一個離起點 2.4 m）。1 秒後自己的 AI（搜索）接手，RC173w 把兩步還回去，軌跡算第一次失敗；戰鬥中馬上重發的走位路線 `pathInvalid` 算第二次 → `failedTwice`，兩人沿一般 NavMesh 追 71 m（路線 25 m）。 |
 | 內容 | `FightTraversalPolicy.Fighting／Keeps／FightReason／Counts／RefusalWaitSeconds`：戰鬥中（含結束後 5 s）Queue／Approach、離走位點 ≤ 6 m 的步驟由 agent 走完；鏈的中段或身體不在 NavMesh 上時不交出；最多 12 s，之後照 RC173w。`AgentHost.OwnAiTakes` 先問保留規則，保留中 `OwnAiDriving` 為 false（卡住與逾時照常）；`chainStep` 由 ContinueTrail 設定、AssignTrail／ClearCrossing 清掉。`TrailHost.NoteFailed`：戰鬥中的 released:ownAi／stagingRoute:*／agentRefused 不計數（`fightSetAside`），步驟仍欠著；`PitTrailDriver` 戰鬥中走位路線失敗 2 s 後重問，RC181 的等待在戰鬥中 60 s。記錄 `v2.agent.fightKeep`、summary `rc240`；分析器 RC240。 |
 | 驗證 | 測試第 144 節（戰鬥判斷與 5 s 緩衝；raid 的兩步重播都保留；鏈中段／不在 NavMesh 上；6 m 與 12 s 邊界；只限 Queue／Approach；戰鬥原因；raid 的兩次失敗都不計；60 s 等待；接線順序；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC241：實機驗收（帶 PIT 隊友在跨越前遇敵：先跨過去；`fightKeep` start／end；`failedTwice` 減少；保留的步驟不卡住）。 |
+| 下一步 | RC240 實機（2026-12-09，大地圖）：保留 0 次（戰鬥開始時沒有隊友在排隊或接近）。兩次戰鬥中，接近路線在戰鬥裡當場失敗（pathInvalid），下一次判斷就以 stagingUnreachable 放棄步驟改追趕（8 次），戰鬥後繞 160–200 m（路線 22–55 m）→ RC241 修。 |
+
+## RC241（2.0.2）：戰鬥結束後隊友接著走你的路線
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC240 實機（441–445 s、577–581 s）：你站在隊友走不上去的結構上時遇敵。欠著的步驟起點一般 NavMesh 走不到，RC200 給每人一次接近路線；戰鬥中路線當場 `pathInvalid`，下一次判斷 `owedUnusable／stagingUnreachable` → chase，步驟不再欠著；戰鬥後四人繞 160–200 m（路線 22–55 m）。 |
+| 內容 | `FightTraversalPolicy.TriesLane／HoldsChase／KeepsLane`：戰鬥中（含結束後 5 s）不用接近路線與前一步（`lanesDeferred`）；判斷是 Chase 而有欠著的步驟時保留（`v2.trail.fightHold`，回傳 `fightHold`，PitTrailDriver 不交還）；戰鬥原因造成的接近路線失敗從已試清單移除（`laneKept`）。trail summary `fight`；分析器 RC241（戰鬥中放棄欠著的步驟，目標 0）。 |
+| 驗證 | 測試第 145 節（只在戰鬥外試接近路線；raid 的 8 次追趕都保留；戰鬥中失敗的接近路線不算用過；戰鬥後 5 s 照常判斷；接線順序；不交還；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC242：實機驗收（隊友未跟上時遇敵：原地交戰，戰鬥後接著走你的路線；分析器 RC241「戰鬥中放棄欠著的步驟」0）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

@@ -370,6 +370,8 @@ namespace BotTraversal.CoreV2.Follow
                     return true;
                 }
                 default:
+                    // RC241: a step held in a fight keeps whatever the follower does now (its own fight); nothing is handed back
+                    if (string.Equals(order.Reason, FightTraversalPolicy.HoldReason, StringComparison.Ordinal)) return false;
                     Release(r, order.Reason ?? order.Kind.ToString(), now, fromAgent);
                     return false;
             }

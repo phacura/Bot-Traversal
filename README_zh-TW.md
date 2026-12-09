@@ -2,14 +2,14 @@
 
 讓 Bot 會翻越、攀爬、跳躍、跳下、鑽過窄處，跟你走同一條路。Bot Traversal 從你自己的移動學會地圖上的這些地方，把它們變成只有 Bot Traversal 看得到的導航連結（link），讓你的 PIT 隊友和其他 Bot 使用。
 
-適用 SPT 4.1.6。版本標記 `2.0.2+RC240.SPT416`（`V2-RC240-SPT416`）。
+適用 SPT 4.1.6。版本標記 `2.0.2+RC241.SPT416`（`V2-RC241-SPT416`）。
 
 ## 它會做什麼
 
 - **跟著你學：** 你翻過圍欄、爬上箱子、跳下平台、從窄縫走過去，Bot Traversal 會記下來。通過檢查的動作在同一場 raid 就能用，不用等到下一場。
 - **連續動作也學得會：** 爬上去、在上面走幾步再跳下，這種中間不在 NavMesh 上的組合，會接成一條連續的 link。中間那段路只走你測試過的線，需要蹲下的地方才蹲。
 - **隊友跟上你：** PIT Fireteam 的隊友會在你走過的地方照著做，依序排隊，一個過了下一個再過，不會擠在同一處。走不過去時會換方法、繞近路，最後才傳送。
-- **戰鬥中也照樣跨越：** 隊友看到敵人、進入戰鬥時，已經走到附近（6 m 內）或正在連續動作中間的那一步會先走完，不會突然放棄、改繞遠路。戰鬥造成的中斷不算失敗，那一步會保留，戰鬥允許時再接著走。
+- **戰鬥中也照樣跨越：** 隊友看到敵人、進入戰鬥時，已經走到附近（6 m 內）或正在連續動作中間的那一步會先走完，不會突然放棄、改繞遠路。戰鬥造成的中斷不算失敗，那一步會保留，戰鬥允許時再接著走。隊友遇敵時會留在原地交戰；戰鬥結束後，會接著走你走過的路線，不會因為戰鬥中暫時走不到就改繞遠路。
 - **你倒下後隊友照樣會用：** 你死亡後 raid 還沒結束時，隊友改當一般 Bot，學到的地方照樣能用；正在跨越的那一步會先走完。
 - **其他 Bot 也會用（預設開啟）：** 一般 Bot 會在自己的移動中使用學到的地方，但不會被傳送。
 - **越用越準：** 每次跨越的成功與失敗都會記錄。試用中的 link 失敗一次，這場 raid 就不再用；累積失敗的會被隔離。
@@ -32,7 +32,7 @@
 1. **客戶端（必要）：** 把 `BotTraversal.dll` 放到 `BepInEx/plugins/BotTraversal/`。第一次啟動時會在同一個資料夾建立 `Data/`。
 2. **Fika 附加元件（只有用 Fika 時）：** 把 `BotTraversal.FikaSync.dll` 放在 `BotTraversal.dll` 旁邊。host、每個 client、Headless 都要放。單機遊玩不用放；放了也只會因為沒有 Fika 而不載入。
 3. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的「01b Suppress All Bot Spawns」或測試 Bot 時才需要。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.0.2 一起用。
-4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.2 loaded: V2-RC240-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.2 loaded`（附加元件要和 Bot Traversal 同一版）。
+4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.2 loaded: V2-RC241-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.2 loaded`（附加元件要和 Bot Traversal 同一版）。
 
 從舊版升級：直接覆蓋 DLL。學到的資料會保留並沿用。
 

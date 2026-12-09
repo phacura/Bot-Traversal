@@ -54,6 +54,7 @@ namespace BotTraversal.CoreV2.Follow
             internal int ApproachEpisode;   // RC200: the step the active approach lane leads into (NextStep goes on to it)
             internal readonly HashSet<int> ApproachTried = new HashSet<int>();   // RC200: one approach lane per owed step
             internal readonly HashSet<int> StepBeforeTried = new HashSet<int>();   // RC204: one step-before per owed step
+            internal int FightHeldEpisode = -1;   // RC241: the owed step held in this fight (logged once)
         }
 
         private static readonly Dictionary<string, Follower> Followers = new Dictionary<string, Follower>(StringComparer.Ordinal);
@@ -86,6 +87,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int LanesFromWalked, RepeatFailures;   // RC196: lanes back from the walked point (past a retired step); failures not counted twice
         internal static int ApproachLanes, ApproachLaneMisses, ApproachLaneRepeats, ApproachChained;   // RC200: approach lanes over a NavMesh gap into an unreachable step
         internal static int StepBeforeOwed;   // RC204: an unreachable owed step's way in (the step before it) owed instead
+        internal static int FightHolds, FightLanesKept, FightLanesDeferred;   // RC241: owed steps held in a fight, lanes given back / not spent
         internal static int ReversedSkipped, ReversedSteps;   // RC201: published links passed over because the step crossed them the other way
         internal const string ApproachSource = "approachLane";   // RC200
         private static readonly List<V3> ApproachScratch = new List<V3>(48);   // RC200
@@ -126,6 +128,7 @@ namespace BotTraversal.CoreV2.Follow
             LanesFromWalked = RepeatFailures = 0;   // RC196
             ApproachLanes = ApproachLaneMisses = ApproachLaneRepeats = ApproachChained = 0;   // RC200
             StepBeforeOwed = 0;   // RC204
+            FightHolds = FightLanesKept = FightLanesDeferred = 0;   // RC241
             ReversedSkipped = ReversedSteps = 0;   // RC201
             HeldCrossings = HeldRefusals = 0;   // RC173f
             Teleported = TeammateHolds = SameWayMatches = 0;   // RC173h
@@ -208,6 +211,8 @@ namespace BotTraversal.CoreV2.Follow
             int approachFrom = -1;   // RC200
             bool teammate = false;
             string teammateId = null;
+            bool fighting = PitTrailDriver.Fighting(bot, now);   // RC241: a fight holds an owed step it cannot use (never chased)
+            if (!fighting) f.FightHeldEpisode = -1;
             if (owed != null && !busy)
             {
                 Plain(body, lp, out plainComplete, out plainLength);
@@ -257,13 +262,14 @@ namespace BotTraversal.CoreV2.Follow
                         if (edge != null && headRefused == "stagingUnreachable") LogHeadGaveWay(bot, f, head0, owed, edge);   // RC194
                     }
                     // RC200: an owed step out of reach is approached along the player's breadcrumbs over the gap, not chased
-                    if (edge == null && unreachable != null && refused == "stagingUnreachable")
+                    if (edge == null && unreachable != null && refused == "stagingUnreachable" && !FightTraversalPolicy.TriesLane(fighting)) FightLanesDeferred++;   // RC241
+                    if (edge == null && unreachable != null && refused == "stagingUnreachable" && FightTraversalPolicy.TriesLane(fighting))
                     {
                         TraversalEdge lane = ApproachLane(bot, f, owed, unreachable, body, out approachFrom);
                         if (lane != null) { edge = lane; source = ApproachSource; refused = null; }
                     }
                     // RC204: else the step that leads into it (behind the cursor), once per owed step, where the body reaches it
-                    if (edge == null && unreachable != null && refused == "stagingUnreachable" && f.StepBeforeTried.Add(owed.EpisodeId))
+                    if (edge == null && unreachable != null && refused == "stagingUnreachable" && FightTraversalPolicy.TriesLane(fighting) && f.StepBeforeTried.Add(owed.EpisodeId))   // RC241: not in a fight
                     {
                         int before = TrailPolicy.StepBefore(Episodes, Episodes.IndexOf(owed), Points);
                         TrailEpisode prev = before >= 0 ? Episodes[before] : null;
@@ -306,6 +312,22 @@ namespace BotTraversal.CoreV2.Follow
                 LeaderPlanar = Planar(body, lp), LeaderDy = lp.y - body.y, TeammateCrosses = teammate
             };
             TrailDecision d = TrailPolicy.Decide(input);
+            if (FightTraversalPolicy.HoldsChase(fighting, d.Action == TrailAction.Chase, owed != null))
+            {
+                // RC241: the owed step stays owed; the follower fights where it stands and the step is decided after the fight
+                if (f.FightHeldEpisode != owed.EpisodeId)
+                {
+                    f.FightHeldEpisode = owed.EpisodeId;
+                    FightHolds++;
+                    V2Log.Event("v2.trail.fightHold", bot, new
+                    {
+                        episode = owed.EpisodeId, legacyEdge = owed.EdgeId, kind = owed.Kind, reason = d.Reason, refused, cursor = f.Cursor, leaderSeq,
+                        plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) },
+                        laneTried = f.ApproachTried.Contains(owed.EpisodeId)
+                    });
+                }
+                return new TrailOrder { Kind = TrailOrderKind.None, Reason = FightTraversalPolicy.HoldReason };
+            }
             switch (d.Action)
             {
                 case TrailAction.Cross:
@@ -651,7 +673,11 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (!TryActive(bot, edgeId, out Follower f)) return;
             if (attempted) Failed++; else Abandoned++;
+            int approachOf = f.ApproachEpisode;   // RC241
             f.ApproachEpisode = 0;   // RC200: the step behind a failed approach lane is decided again (chased: one lane per step)
+            // RC241: a lane given back in a fight is not spent - the step gets its lane again once the fight is over
+            bool laneKept = FightTraversalPolicy.KeepsLane(reason, attempted, PitTrailDriver.Fighting(bot, now), approachOf) && f.ApproachTried.Remove(approachOf);
+            if (laneKept) FightLanesKept++;
             int n = 0;
             bool repeat = false;   // RC196
             // RC240: in a fight a step the own logic took, a staging route that failed or a refusal is set aside (it stays owed)
@@ -678,7 +704,8 @@ namespace BotTraversal.CoreV2.Follow
                 episode = f.ActiveEpisode, edgeId, source = f.ActiveSource, outcome = attempted ? "failed" : "abandoned", reason,
                 seconds = Math.Round(now - f.ActiveSince, 2), failures = n, givesUp = counted && n >= TrailPolicy.MaxFailuresPerEpisode, chainStep = f.ChainSteps,
                 repeat,   // RC196: the same failure again (not counted)
-                fightSetAside = !counted   // RC240
+                fightSetAside = !counted,   // RC240
+                laneKept   // RC241
             });
             ClearActive(f);
         }
@@ -1318,6 +1345,7 @@ namespace BotTraversal.CoreV2.Follow
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
                 skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, viaStepChecks = ViaStepChecks, viaStepShorter = ViaStepShorter, stagingRefusals = StagingRefusals, stagingDetours = StagingDetours, retiresHeldOpen = RetiresHeldOpen, walkedOn = WalkedOnSkips,
                 results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned, fightSetAside = FightSetAside },   // RC240: fightSetAside
+                fight = new { holds = FightHolds, lanesKept = FightLanesKept, lanesDeferred = FightLanesDeferred },   // RC241
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, lanePointsDropped = LanePointsDropped, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3

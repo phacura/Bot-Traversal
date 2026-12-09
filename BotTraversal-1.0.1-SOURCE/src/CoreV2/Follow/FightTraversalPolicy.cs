@@ -60,5 +60,25 @@ namespace BotTraversal.CoreV2.Follow
 
         /// <summary>RC181's wait for the own logic, longer in a fight (the step is waited for, not given up).</summary>
         internal static float RefusalWaitSeconds(bool fighting) => fighting ? FightRefusalWaitSeconds : PitFollowerPolicy.OwnAiWaitSeconds;
+
+        // RC241 (raid 20261209-205606, 441 - 445 s and 577 - 581 s): the player stood on a structure the followers below could
+        // not walk onto; a fight began. The owed step's staging point was out of the plain NavMesh's reach, so the trail gave
+        // each follower its one approach lane along the player's breadcrumbs (RC200); every lane's route failed at once in the
+        // fight (pathInvalid, 0 s), and the next decision chased the step (owedUnusable / stagingUnreachable): the step was
+        // retired and after the fight all four followers walked 160 - 200 m of plain NavMesh instead of the 22 - 55 m trail.
+        // In a fight the trail now never gives an owed step up: no approach lane or step-before is spent, and a step it cannot
+        // use is held (still owed, the follower fights where it stands); once the fight is over (FightGraceSeconds after) the
+        // step is decided again from where the body is. An approach lane given back in a fight is a lane not yet tried.
+
+        internal const string HoldReason = "fightHold";
+
+        /// <summary>RC241: an unreachable owed step's one approach lane (and its step-before) is tried only outside a fight.</summary>
+        internal static bool TriesLane(bool fighting) => !fighting;
+
+        /// <summary>RC241: a chase past an owed step is held in a fight (the step stays owed); other decisions go on.</summary>
+        internal static bool HoldsChase(bool fighting, bool chase, bool owes) => fighting && chase && owes;
+
+        /// <summary>RC241: an approach lane given back for a fight's reason is not spent (the step gets its lane after the fight).</summary>
+        internal static bool KeepsLane(string reason, bool attempted, bool fighting, int approachOf) => approachOf > 0 && !Counts(reason, attempted, fighting);
     }
 }
