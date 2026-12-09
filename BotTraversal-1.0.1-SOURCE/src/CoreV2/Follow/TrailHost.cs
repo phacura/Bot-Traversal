@@ -97,6 +97,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int ChainLandings;   // RC173e: crossings that landed where a later step of the chain ended
         internal static int LaterStarts;   // RC173k: Walk steps passed over with the body at a later start
         internal static int OnMeshDetours, OnMeshGaps;   // RC176a: detours past a trail walked on the NavMesh / the gaps found on it
+        internal static int FightSetAside;   // RC240: trail steps set aside in a fight (not counted, still owed)
         internal static int HeldCrossings, HeldRefusals;   // RC173f: held records crossed (the plain NavMesh does not walk them) / still held
         internal static readonly List<float> ChainGaps = new List<float>();
         internal static readonly List<float> DemoLags = new List<float>();
@@ -115,6 +116,7 @@ namespace BotTraversal.CoreV2.Follow
             StagingRefusals = 0;   // RC172b3
             RetiresHeldOpen = StagingDetours = 0;   // RC206
             WalkedOnSkips = 0;   // RC207
+            FightSetAside = 0;   // RC240
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             LanePointsDropped = 0;   // RC172c3
             Futiles = RouteCredits = 0;
@@ -652,7 +654,14 @@ namespace BotTraversal.CoreV2.Follow
             f.ApproachEpisode = 0;   // RC200: the step behind a failed approach lane is decided again (chased: one lane per step)
             int n = 0;
             bool repeat = false;   // RC196
-            if (f.ActiveEpisode > 0)
+            // RC240: in a fight a step the own logic took, a staging route that failed or a refusal is set aside (it stays owed)
+            bool counted = f.ActiveEpisode <= 0 || FightTraversalPolicy.Counts(reason, attempted, PitTrailDriver.Fighting(bot, now));   // a lane back: as before
+            if (!counted)
+            {
+                FightSetAside++;
+                f.Failures.TryGetValue(f.ActiveEpisode, out n);
+            }
+            else if (f.ActiveEpisode > 0)
             {
                 f.Failures.TryGetValue(f.ActiveEpisode, out n);
                 repeat = TrailPolicy.RepeatOfFailure(attempted, f.ActiveEpisode == f.LastFailedEpisode, now - f.LastFailedAt);
@@ -667,8 +676,9 @@ namespace BotTraversal.CoreV2.Follow
             V2Log.Event("v2.trail.result", bot, new
             {
                 episode = f.ActiveEpisode, edgeId, source = f.ActiveSource, outcome = attempted ? "failed" : "abandoned", reason,
-                seconds = Math.Round(now - f.ActiveSince, 2), failures = n, givesUp = n >= TrailPolicy.MaxFailuresPerEpisode, chainStep = f.ChainSteps,
-                repeat   // RC196: the same failure again (not counted)
+                seconds = Math.Round(now - f.ActiveSince, 2), failures = n, givesUp = counted && n >= TrailPolicy.MaxFailuresPerEpisode, chainStep = f.ChainSteps,
+                repeat,   // RC196: the same failure again (not counted)
+                fightSetAside = !counted   // RC240
             });
             ClearActive(f);
         }
@@ -1307,7 +1317,7 @@ namespace BotTraversal.CoreV2.Follow
                 followers = Followers.Count, decisions = Decisions,
                 crosses = new { total = Crosses, published = CrossesPublished, temporary = CrossesTemporary },
                 skips = Skips, chases = Chases, stops = Stops, follows = Follows, plainChecks = PlainChecks, plainPartialChases = PlainPartialChases, viaStepChecks = ViaStepChecks, viaStepShorter = ViaStepShorter, stagingRefusals = StagingRefusals, stagingDetours = StagingDetours, retiresHeldOpen = RetiresHeldOpen, walkedOn = WalkedOnSkips,
-                results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned },
+                results = new { crossed = Crossed, failed = Failed, abandoned = Abandoned, fightSetAside = FightSetAside },   // RC240: fightSetAside
                 chain = new { next = ChainNext, lanes = ChainLanes, laneMisses = ChainLaneMisses, lanePointsDropped = LanePointsDropped, gapP90 = Math.Round(AgentHost.P90(ChainGaps), 3), gapSamples = ChainGaps.Count },
                 temporary = new { built = TemporaryBuilt, refused = TemporaryRefused },
                 futile = Futiles, routeCredits = RouteCredits,   // RC172a3

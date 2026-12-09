@@ -103,6 +103,9 @@ namespace BotTraversal.CoreV2.Agent
         internal static int QueuePathChanged;   // RC169b
         internal static int AsleepSuspends;   // RC219: times an agent found its body asleep (put to sleep by another mod)
         internal static int OwnAiReleases;   // RC173w rule 2: trail steps given back while the follower's own AI drove the body
+        internal static int FightKeeps;      // RC240: trail steps the agent kept against the own logic (a fight near the step, a chain's middle)
+        internal static readonly Dictionary<string, int> FightKeepWhy = new Dictionary<string, int>(StringComparer.Ordinal);
+        internal static readonly Dictionary<string, int> FightKeepEnds = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static int OwnAiAssignRefused;   // RC173w rule 2: trail steps not handed while it did
         internal static int OwnAiRunDriven;       // RC175b: trail steps handed to a test bot a BT run drives while its own AI ran
         internal static int ApproachStraightProgress;   // RC173x rule 1: Approach progress seen on the straight distance only
@@ -678,6 +681,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentScheduler.ResetRaid();   // RC173u
             OwnLogic.ResetRaid();   // RC173v
             OwnAiReleases = OwnAiAssignRefused = 0;   // RC173w
+            FightKeeps = 0; FightKeepWhy.Clear(); FightKeepEnds.Clear();   // RC240
             AsleepSuspends = 0;   // RC219
             OwnAiRunDriven = 0;   // RC175b
             ApproachStraightProgress = 0;   // RC173x
@@ -836,6 +840,8 @@ namespace BotTraversal.CoreV2.Agent
                 rc214 = LeaderPresence.Summary(),   // RC214: the leader's state, followers handed to the general bots
                 rc215 = RemoteLearning.Summary(),   // RC215: Fika multiplayer learning
                 rc237 = VaultNotice.Summary(),   // RC237: the game's vault notice for the vaults Bot Traversal starts (multiplayer observers)
+                rc240 = new { fightKeeps = FightKeeps, why = new Dictionary<string, int>(FightKeepWhy), ends = new Dictionary<string, int>(FightKeepEnds),
+                              fightSetAside = global::BotTraversal.CoreV2.Follow.TrailHost.FightSetAside, fightRetries = global::BotTraversal.CoreV2.Follow.PitTrailDriver.FightRetries },   // RC240: steps kept in a fight, set aside, retried
                 rc238 = VaultNotice.SenderSummary(),   // RC238: the version of the notice that told, and the vault speed set before it
                 rc220 = global::BotTraversal.CoreV2.Host.FallSpots.Summary(),   // RC220: fall spots cut out of the NavMesh
                 rc219 = new { outOfMap = global::BotTraversal.CoreV2.Host.OutOfMapRescue.Summary(), asleepSuspends = AsleepSuspends },   // RC219: bodies back from outside the map, sleeping bodies left alone
@@ -1116,6 +1122,9 @@ namespace BotTraversal.CoreV2.Agent
         internal Vector3[] LastScannedCorners => lastScannedCorners;   // RC173w rule 4: the route the last idle scan saw (leak context)
         private float ownAiSince = -1f;   // RC173w rule 2
         internal string OwnAiLogic;       // RC173w rule 2: the logic that took the body (v2.agent.ownAi)
+        private bool chainStep;           // RC240: this trail step was handed on from the last one (the middle of a chain)
+        private string fightKept;         // RC240: why the agent keeps the step the own logic would take (FightTraversalPolicy.Keeps)
+        private float fightKeptSince = -1f;
 
         /// <summary>
         /// RC173w rule 2: true once the follower's own AI (OwnLogicPolicy.OwnAi) has driven the body for
@@ -1123,14 +1132,46 @@ namespace BotTraversal.CoreV2.Agent
         /// </summary>
         private bool OwnAiTakes(float now)
         {
-            if (!OwnAiReleasePolicy.Watches(Planned, State)) { ownAiSince = -1f; return false; }
-            if (!OwnAiReleasePolicy.Applies(TestBotTargets.GuardsRun(Bot.ProfileId))) { ownAiSince = -1f; return false; }   // RC175b
+            if (!OwnAiReleasePolicy.Watches(Planned, State)) { ownAiSince = -1f; EndFightKeep("ended", now); return false; }
+            if (!OwnAiReleasePolicy.Applies(TestBotTargets.GuardsRun(Bot.ProfileId))) { ownAiSince = -1f; EndFightKeep("ended", now); return false; }   // RC175b
             string logic = global::BotTraversal.CoreV2.Follow.OwnLogic.Of(Bot);
-            if (!global::BotTraversal.CoreV2.Follow.OwnLogicPolicy.OwnAi(logic)) { ownAiSince = -1f; return false; }
+            if (!global::BotTraversal.CoreV2.Follow.OwnLogicPolicy.OwnAi(logic)) { ownAiSince = -1f; EndFightKeep("ownLogicGone", now); return false; }
             if (ownAiSince < 0f) ownAiSince = now;
+            // RC240: a fight keeps a near step, and the middle of a chain is never given to an own logic that cannot walk it
+            bool fighting = global::BotTraversal.CoreV2.Follow.PitTrailDriver.Fighting(Bot, now);
+            float toStaging = Planar(Bot.Position, staging);
+            bool off = !chainStep && BotMoverAdapter.TryPosition(Bot, out Vector3 at) && !OnPlainNavMesh(at, 0.35f, 0.4f);
+            string keep = global::BotTraversal.CoreV2.Follow.FightTraversalPolicy.Keeps(fighting, State, toStaging, chainStep, off, now - ownAiSince);
+            if (keep != null)
+            {
+                if (fightKept == null)
+                {
+                    fightKept = keep; fightKeptSince = now; AgentHost.FightKeeps++;
+                    AgentHost.FightKeepWhy.TryGetValue(keep, out int k); AgentHost.FightKeepWhy[keep] = k + 1;
+                    V2Log.Event("v2.agent.fightKeep", Bot, new
+                    {
+                        phase = "start", why = keep, edgeId = EdgeId, kind = edge?.Kind.ToString(), state = State.ToString(), logic, fighting,
+                        distanceToStaging = Math.Round(toStaging, 2), body = Body()
+                    });
+                }
+                return false;
+            }
+            EndFightKeep("givenBack", now);
             if (!OwnAiReleasePolicy.Releases(now - ownAiSince)) return false;
             OwnAiLogic = logic;
             return true;
+        }
+
+        /// <summary>RC240: the agent no longer keeps the step against the own logic (crossed, given back, or the own logic gone).</summary>
+        private void EndFightKeep(string how, float now)
+        {
+            if (fightKept == null) return;
+            AgentHost.FightKeepEnds.TryGetValue(how, out int n); AgentHost.FightKeepEnds[how] = n + 1;
+            V2Log.Event("v2.agent.fightKeep", Bot, new
+            {
+                phase = "end", why = fightKept, how, edgeId = EdgeId, state = State.ToString(), seconds = Math.Round(now - fightKeptSince, 2)
+            });
+            fightKept = null; fightKeptSince = -1f;
         }
 
         internal void ForgetScan() { lastScannedPath = null; lastScannedIndex = -2; lastScannedCorners = null; nextScanAt = 0f; }
@@ -1420,7 +1461,7 @@ namespace BotTraversal.CoreV2.Agent
             AgentScheduler.Section("state");   // RC173x rule 4: the state's own work (the rest of the tick is "decide")
 
             input.OwnAiTook = OwnAiTakes(now);   // RC173w rule 2
-            input.OwnAiDriving = ownAiSince >= 0f;
+            input.OwnAiDriving = ownAiSince >= 0f && fightKept == null;   // RC240: a kept step is the agent's (its stall and time limits apply)
             AgentStateMachine.Decision d = AgentStateMachine.Decide(input);
             AgentScheduler.Section("decision");   // RC173y rule 3: the state machine alone (the transition follows)
             if (d.Reason == OwnAiReleasePolicy.Reason && d.Next == AgentState.Idle)
@@ -1993,6 +2034,8 @@ namespace BotTraversal.CoreV2.Agent
         {
             ClearDropRunIn();   // RC195
             EndOffMeshHold(OffMeshHoldPolicy.Released, Time.time);   // RC232 rule A: a hold never outlives its crossing
+            EndFightKeep("ended", Time.time);   // RC240: a keep never outlives its step
+            chainStep = false;   // RC240
             TrailFailed("cleared", Time.time);   // RC172a: a step still active here was given up (a crossed one was noted first)
             plannedEdge = null;
             EdgeId = -1; edge = null; path = null; pathCorners = null; startIndex = -1; destination = null;

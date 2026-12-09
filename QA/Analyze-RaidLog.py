@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc240_section(events, w, out)  # RC240: PIT teammates keep a near step in a fight; a fight's failures set aside
     rc238_section(events, w, out)  # RC238: the version of the vault notice that tells, its speed; the host decides a sender's "disabled"
     rc237_section(events, w, out)  # RC237: the game's vault notice for the vaults Bot Traversal starts (multiplayer observers)
     rc236_section(events, w, out)  # RC236: a Fika headless host's raid without a local player, why a raid waited
@@ -3038,6 +3039,50 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc240_section(events, w, out):
+    """RC240 (2.0.2). In a fight a teammate's own logic took two trail steps one second after the fight began (one stood on
+    the ledge in the middle of a chain), the give-back and a staging route that failed in the fight were counted as two
+    failures, and both teammates chased the player over a 71 m plain detour instead of the 25 m trail. A step queued for or
+    approached within 6 m is now finished in a fight, a chain's middle is never given back, and in a fight a give-back, a
+    failed staging route or a refusal is set aside (still owed), not counted."""
+    keeps = [e for e in events if e.get('eventType') == 'v2.agent.fightKeep']
+    results = [e for e in events if e.get('eventType') == 'v2.trail.result' and (e.get('payload') or {}).get('fightSetAside')]
+    gave = [e for e in events if e.get('eventType') == 'v2.agent.ownAi']
+    chases = [e for e in events if e.get('eventType') == 'v2.trail.chase' and (e.get('payload') or {}).get('reason') == 'failedTwice']
+    sums = [(e.get('payload') or {}).get('rc240') for e in events if e.get('eventType') == 'v2.agent.summary']
+    sums = [x for x in sums if x]
+    if not keeps and not results and not gave and not sums:
+        return
+    starts = [e for e in keeps if (e.get('payload') or {}).get('phase') == 'start']
+    why, ends = {}, {}
+    for e in keeps:
+        p = e.get('payload') or {}
+        if p.get('phase') == 'start':
+            why[p.get('why')] = why.get(p.get('why'), 0) + 1
+        else:
+            ends[p.get('how')] = ends.get(p.get('how'), 0) + 1
+    reasons = {}
+    for e in results:
+        r = (e.get('payload') or {}).get('reason')
+        reasons[r] = reasons.get(r, 0) + 1
+    last = sums[-1] if sums else {}
+    w('')
+    w("## RC240 PIT teammates keep a near step in a fight, a fight's failures set aside")
+    w('- Steps kept against the own logic: %d %s; ended %s' % (len(starts), why or '', ends or '-'))
+    for e in starts[:8]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: #%s %s in %s, %s, %s m to the staging point (logic %s, fighting %s)' % (
+            e.get("raidTime", 0), nick(e), p.get("edgeId"), p.get("kind"), p.get("state"), p.get("why"),
+            p.get('distanceToStaging'), p.get('logic'), p.get('fighting')))
+    w('- Given back to the own logic (RC173w, not kept): %d' % len(gave))
+    w('- Trail failures set aside in a fight (still owed): %d %s' % (len(results), reasons or ''))
+    w('- Steps given up after two failures (failedTwice chases): %d' % len(chases))
+    if last:
+        w('- Summary: kept %s %s, ended %s, set aside %s, staging retries in a fight %s' % (
+            last.get('fightKeeps', '-'), last.get('why') or '', last.get('ends') or '-', last.get('fightSetAside', '-'), last.get('fightRetries', '-')))
+    out['rc240'] = {'kept': len(starts), 'why': why, 'ends': ends, 'givenBack': len(gave), 'setAside': reasons, 'failedTwice': len(chases), 'summary': last}
 
 
 def rc238_section(events, w, out):

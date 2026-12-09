@@ -86,8 +86,11 @@ namespace BotTraversal.CoreV2.Follow
         internal const string OwnAiRefusal = "ownAi";
         internal const float OwnAiWaitSeconds = 20f;
 
-        internal static bool RefusalWaits(string refusal, float waitedSeconds)
-            => string.Equals(refusal, OwnAiRefusal, StringComparison.Ordinal) && !float.IsNaN(waitedSeconds) && waitedSeconds >= 0f && waitedSeconds < OwnAiWaitSeconds;
+        internal static bool RefusalWaits(string refusal, float waitedSeconds) => RefusalWaits(refusal, waitedSeconds, OwnAiWaitSeconds);
+
+        /// <summary>RC240: the same wait with its own limit (FightTraversalPolicy.RefusalWaitSeconds: longer in a fight).</summary>
+        internal static bool RefusalWaits(string refusal, float waitedSeconds, float limitSeconds)
+            => string.Equals(refusal, OwnAiRefusal, StringComparison.Ordinal) && !float.IsNaN(waitedSeconds) && waitedSeconds >= 0f && waitedSeconds < limitSeconds;
 
         internal const float MedicalStaleSeconds = 12f, MedicalStaleMetres = 3f;
 

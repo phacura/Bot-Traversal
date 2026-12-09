@@ -46,6 +46,7 @@ namespace BotTraversal.CoreV2.Follow
             internal float OwnLinksUntil;      // a path planned in the fight stays its own a little after it
             internal string Combat;            // PitFollowerPolicy.CombatReason, or null
             internal float CombatSince;
+            internal float CombatEndedAt = -100f;   // RC240: when the last fight ended (FightTraversalPolicy.FightGraceSeconds)
             // RC172b3: no link cooldown after a leak (LinksCoolUntil is gone); the follower is put back on the NavMesh if it left it
             internal string RescuePending;     // a leak (or another problem) asks for the nearest-NavMesh check once the agent lets go
             internal int Leaks;
@@ -92,8 +93,15 @@ namespace BotTraversal.CoreV2.Follow
             Rescues = LivenessNearestNavMesh = 0;   // RC172b3
             Medicals.Clear(); MedicalStaleHolds = 0;   // RC180
             OwnAiWaits = 0;   // RC181
+            FightRetries = 0;   // RC240
             FollowerDoors.ResetRaid();   // RC209
         }
+
+        /// <summary>RC240: the Core v2 follower fights now or just did (FightTraversalPolicy.Fighting); false for any other bot.</summary>
+        internal static bool Fighting(BotOwner bot, float now)
+            => bot?.ProfileId != null && Runs.Count > 0 && Runs.TryGetValue(bot.ProfileId, out Run r) && FightTraversalPolicy.Fighting(r.Combat, now - r.CombatEndedAt);
+
+        internal static int FightRetries;   // RC240: staging routes that failed in a fight (set aside, asked again after RetrySeconds)
 
         /// <summary>This Core v2 follower is driven here (its trail and BT route).</summary>
         internal static bool Tracks(BotOwner bot) => bot?.ProfileId != null && Runs.Count > 0 && Runs.ContainsKey(bot.ProfileId);
@@ -235,6 +243,7 @@ namespace BotTraversal.CoreV2.Follow
                     btRoute = r.Hold, agent = AgentHost.StateOf(bot), ownLinks = r.OwnLinks
                 });
                 if (combat == null || r.Combat == null) r.CombatSince = now;
+                if (combat == null) r.CombatEndedAt = now;   // RC240
                 r.Combat = combat;
             }
             if (hold != r.PolicyHold)
@@ -270,7 +279,7 @@ namespace BotTraversal.CoreV2.Follow
             if (r.Pending != null && !busy)
             {
                 if (AgentHost.AssignTrail(bot, r.Pending, now)) { EndOwnAiWait(r, "taken", now); r.Pending = null; r.PendingTries = 0; }
-                else if (PitFollowerPolicy.RefusalWaits(AgentHost.AssignRefusalOf(bot), now - r.PendingSince))
+                else if (PitFollowerPolicy.RefusalWaits(AgentHost.AssignRefusalOf(bot), now - r.PendingSince, FightTraversalPolicy.RefusalWaitSeconds(FightTraversalPolicy.Fighting(r.Combat, now - r.CombatEndedAt))))   // RC240: longer in a fight
                 {
                     // RC181: the own AI still drives (a heal just over): the step stays owed, nothing is decided meanwhile
                     if (!r.OwnAiWaiting)
@@ -320,8 +329,14 @@ namespace BotTraversal.CoreV2.Follow
                     if (error == null && status == NavMeshPathStatus.PathPartial.ToString()) error = "partial";
                     if (error != null)
                     {
-                        TrailHost.NoteFailed(bot, order.Edge.Id, "stagingRoute:" + error, false, now);
+                        TrailHost.NoteFailed(bot, order.Edge.Id, "stagingRoute:" + error, false, now);   // RC240: set aside, not counted, in a fight
                         Release(r, "stagingRoute:" + error, now, fromAgent);
+                        if (FightTraversalPolicy.Fighting(r.Combat, now - r.CombatEndedAt))
+                        {
+                            // RC240: the fight moves the body; the step stays owed and is asked again a little later
+                            FightRetries++;
+                            r.NextAt = Math.Max(r.NextAt, now + FightTraversalPolicy.RetrySeconds);
+                        }
                         return false;
                     }
                     Hold(r, "staging", order.Target, now);

@@ -1446,7 +1446,16 @@
 | 起因 | RC237 實機：`notice told`／`FikaBot`，client 仍看到穿過窗戶。Fika 2.4.6 的 Bot 類別 `OnVaulting()` 只有 `ret`，送封包的父類別版本沒執行；封包速度是通知當下的 `VaultingSpeed`（第一次翻越是 0）。client 的 47 筆示範全部傳到 Headless，但 client 沒有可用的 NavMesh（四場 273 筆錄製 0 筆找到），跳下全被標 `disabled`、當局只當一段；跳下 #37 到下一局才從候選庫發佈。 |
 | 內容 | `VaultNoticePolicy.Sender／EmptyBody／Outcome／SetsSpeed`；`VaultNotice` 從實際類別往上找第一個有做事的 `OnVaulting`（上層版本用 DynamicMethod 直接呼叫），通知前用遊戲的 `SetVaultingSpeed` 設速度；`v2.agent.vault` 的 noticeSender／noticeSpeed，summary `rc238`。`LiveDemoPolicy.RemoteHold／Cleared`、`LeaderRecorder.DisabledHere`：host 用自己的 NavMesh 重新判斷 client 的 `disabled`；`v2.demo.live` 的 sentHold、summary 的 sentHolds。相容性 QA 共 57 項合約；分析器 RC238。 |
 | 驗證 | 測試第 143 節（版本選擇、空方法判斷、結果字串、速度條件；Tell 的順序；照類別往上找、不用名稱；遠端標記的決定；記錄；規則沒有名稱；相容性合約；分析器；文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC239：實機驗收（client 上看 Bot 翻越／攀爬有動作；Headless jsonl 的 toldBase、速度 > 0；client 示範的跳下當局發佈）。 |
+| 下一步 | RC239 實機（2026-12-08／09）通過：client 上看得到翻越、client 示範的跳下當局發佈；大地圖單機 Vault／Drop／Walk 都走過。但 PIT 隊友遇敵 1 秒就把正要走的兩步還給自己的 AI，算成兩次失敗後繞 71 m 遠路（路線只有 25 m）→ RC240 修。 |
+
+## RC240（2.0.2）：PIT 隊友在戰鬥中也照樣跨越
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC238 實機（大地圖單機，869.4 s）：戰鬥開始時兩個隊友在連續路線上（一個在走過去與跳下之間的平台排隊，一個離起點 2.4 m）。1 秒後自己的 AI（搜索）接手，RC173w 把兩步還回去，軌跡算第一次失敗；戰鬥中馬上重發的走位路線 `pathInvalid` 算第二次 → `failedTwice`，兩人沿一般 NavMesh 追 71 m（路線 25 m）。 |
+| 內容 | `FightTraversalPolicy.Fighting／Keeps／FightReason／Counts／RefusalWaitSeconds`：戰鬥中（含結束後 5 s）Queue／Approach、離走位點 ≤ 6 m 的步驟由 agent 走完；鏈的中段或身體不在 NavMesh 上時不交出；最多 12 s，之後照 RC173w。`AgentHost.OwnAiTakes` 先問保留規則，保留中 `OwnAiDriving` 為 false（卡住與逾時照常）；`chainStep` 由 ContinueTrail 設定、AssignTrail／ClearCrossing 清掉。`TrailHost.NoteFailed`：戰鬥中的 released:ownAi／stagingRoute:*／agentRefused 不計數（`fightSetAside`），步驟仍欠著；`PitTrailDriver` 戰鬥中走位路線失敗 2 s 後重問，RC181 的等待在戰鬥中 60 s。記錄 `v2.agent.fightKeep`、summary `rc240`；分析器 RC240。 |
+| 驗證 | 測試第 144 節（戰鬥判斷與 5 s 緩衝；raid 的兩步重播都保留；鏈中段／不在 NavMesh 上；6 m 與 12 s 邊界；只限 Queue／Approach；戰鬥原因；raid 的兩次失敗都不計；60 s 等待；接線順序；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC241：實機驗收（帶 PIT 隊友在跨越前遇敵：先跨過去；`fightKeep` start／end；`failedTwice` 減少；保留的步驟不卡住）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

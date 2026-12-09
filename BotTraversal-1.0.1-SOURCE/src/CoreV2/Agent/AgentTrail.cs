@@ -45,6 +45,7 @@ namespace BotTraversal.CoreV2.Agent
             plannedEdge = null;   // RC172a2: the last step was reported when it ended; ClearCrossing must not fail the new one ("cleared", 693.7 s)
             ClearCrossing();
             EdgeId = e.Id; edge = e; edgeClass = e.Class; plannedEdge = e;
+            chainStep = false;   // RC240: a step taken from the trail, not handed on from the last one
             if (AgentRoute.TryGet(Bot, General, out object p, out Vector3[] corners, out _))   // RC173b
             {
                 path = p; pathCorners = corners;
@@ -110,6 +111,7 @@ namespace BotTraversal.CoreV2.Agent
             ChainCrossed(now, step, gap);
             LeavePortal("trailChain");
             EdgeId = next.Id; edge = next; edgeClass = next.Class; plannedEdge = next;
+            chainStep = true;   // RC240: the body was handed on from the step it just crossed (the middle of a chain)
             staging = body; settle = PrivateLinkPublisher.U(next.SettleOut);
             TakeDropRunIn(next);   // RC195: the chain step was resolved from the body (TrailHost.NextStep)
             executeStartedAt = -1f; attempts = 0; partial = false; forced = null; forcedEpisode = false; detourAfterApproach = false; blockedNow = false;
