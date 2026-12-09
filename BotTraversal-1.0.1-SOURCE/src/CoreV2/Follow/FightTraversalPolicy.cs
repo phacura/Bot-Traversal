@@ -97,5 +97,31 @@ namespace BotTraversal.CoreV2.Follow
         /// may cross links, or while the crossing it took over lies on such a route (to its end).
         /// </summary>
         internal static bool ReadsOwnRoute(bool general, bool followerOwnLinks, bool onOwnRoute) => general || followerOwnLinks || onOwnRoute;
+
+        /// <summary>
+        /// RC244 (live raids 20261209: after a fight the player walked off while a teammate stood 3 - 10 s with its own logic
+        /// still running and fell 25 - 50 m behind; the team's 'still while the player moves' target was missed by those seconds).
+        /// Measured only, nothing is changed: from the end of a fight the follower is watched until its own following runs
+        /// again (the follow logic, or BT routes it), a new fight or a hold starts, it leaves, or the watch ends. Where the
+        /// active logic is not known, a body that moved counts as following again.
+        /// </summary>
+        internal const float AfterFightWatchSeconds = 30f, AfterFightMovedMeters = 1f, AfterFightSampleSeconds = 0.5f;
+        internal const float AfterFightHeldSeconds = 2f, AfterFightLeaderAwayMeters = 3f;
+
+        /// <summary>RC244: why the after-fight watch ends now, or null while it goes on.</summary>
+        internal static string AfterFightEnd(float seconds, bool gone, bool fightAgain, string hold, bool logicKnown, bool logicFollows,
+            bool btDrives, float bodyMoved)
+        {
+            if (gone) return "gone";
+            if (fightAgain) return "fightAgain";
+            if (hold != null) return "hold";
+            if (btDrives) return "btRoute";
+            if (logicKnown ? logicFollows : bodyMoved >= AfterFightMovedMeters) return logicKnown ? "follows" : "moved";
+            return seconds >= AfterFightWatchSeconds ? "watchEnded" : null;
+        }
+
+        /// <summary>RC244: the follower was held after the fight while the player walked away beyond the follow distance.</summary>
+        internal static bool HeldWhileLeaderLeft(float seconds, float leaderMoved, float leaderDistanceMax, float followDistance)
+            => seconds >= AfterFightHeldSeconds && leaderMoved >= AfterFightLeaderAwayMeters && leaderDistanceMax > followDistance;
     }
 }

@@ -56,7 +56,22 @@ namespace BotTraversal.CoreV2.Follow
             internal int PendingTries;
             internal float PendingSince;       // RC181: when the step became owed to the agent
             internal bool OwnAiWaiting;        // RC181: the agent refuses it while the own AI drives; it stays owed
+            internal AfterFight After;         // RC244: the watch from a fight's end until the follower follows again
         }
+
+        /// <summary>RC244: one after-fight watch (FightTraversalPolicy.AfterFightEnd).</summary>
+        private sealed class AfterFight
+        {
+            internal float Since, NextSampleAt, FightSeconds, LeaderStartDistance, LeaderMaxDistance;
+            internal Vector3 BodyStart, LeaderStart;
+            internal string FirstLogic;
+            internal readonly Dictionary<string, float> Logics = new Dictionary<string, float>(StringComparer.Ordinal);
+        }
+
+        internal static int AfterFights, AfterFightsHeld, AfterFightsHeldLeaderAway;   // RC244
+        internal static float AfterFightHeldSeconds;   // RC244: seconds of the watches held while the player left
+        private static readonly Dictionary<string, int> AfterFightEnds = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, float> AfterFightLogics = new Dictionary<string, float>(StringComparer.Ordinal);
 
         internal const float StagingIdleSeconds = 1f;    // a staging walk the agent is not on (it took the step at once, or refused it)
         internal const float ChaseHoldSeconds = 12f;
@@ -89,6 +104,8 @@ namespace BotTraversal.CoreV2.Follow
             LivenessKicks = LivenessTeleports = 0;
             HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
             FightRouteScopes = FightRouteTakeovers = FightRouteCrossed = FightRouteFailed = 0;   // RC242
+            FightRouteEnds = 0;   // RC244
+            AfterFights = AfterFightsHeld = AfterFightsHeldLeaderAway = 0; AfterFightHeldSeconds = 0f; AfterFightEnds.Clear(); AfterFightLogics.Clear();   // RC244
             NearLeaderRoutes = NearLeaderRoutesFailed = 0;   // RC202
             IntendedStops = 0;   // RC203
             Rescues = LivenessNearestNavMesh = 0;   // RC172b3
@@ -137,7 +154,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static bool OwnRouteLinks(BotOwner bot)
             => bot?.ProfileId != null && Runs.Count > 0 && Runs.TryGetValue(bot.ProfileId, out Run r) && r.OwnLinks && r.Hold == null && !r.Issuing;
 
-        internal static int FightRouteScopes, FightRouteTakeovers, FightRouteCrossed, FightRouteFailed;   // RC242
+        internal static int FightRouteScopes, FightRouteTakeovers, FightRouteCrossed, FightRouteFailed, FightRouteEnds;   // RC242; RC244: ended before the crossing
 
         internal static int OwnPathAreas(BotOwner bot)
         {
@@ -210,6 +227,7 @@ namespace BotTraversal.CoreV2.Follow
             string id = bot?.ProfileId;
             if (id == null || !Runs.TryGetValue(id, out Run r)) return;
             Release(r, why, Time.time, true);   // RC172b2: the run ends now (no hand-back waits for a gone run)
+            if (r.After != null) EndAfterFight(r, null, "gone", Time.time);   // RC244
             Runs.Remove(id);
             TrailHost.End(id);
         }
@@ -222,6 +240,59 @@ namespace BotTraversal.CoreV2.Follow
             if (!r.OwnAiWaiting) return;
             r.OwnAiWaiting = false;
             V2Log.Event("v2.pit.ownAiWait", r.Bot, new { phase = "end", how, seconds = Math.Round(now - r.PendingSince, 2), edgeId = r.Pending?.Id });
+        }
+
+        private static void BeginAfterFight(Run r, Player leader, float fightSeconds, float now)
+        {
+            if (r.After != null) EndAfterFight(r, leader, "fightAgain", now);
+            float d = leader != null ? Vector3.Distance(r.Bot.Position, leader.Position) : 0f;
+            r.After = new AfterFight
+            {
+                Since = now, NextSampleAt = now, FightSeconds = fightSeconds, BodyStart = r.Bot.Position,
+                LeaderStart = leader != null ? leader.Position : r.Bot.Position, LeaderStartDistance = d, LeaderMaxDistance = d,
+                FirstLogic = OwnLogic.Of(r.Bot)
+            };
+            AfterFights++;
+        }
+
+        /// <summary>RC244: the after-fight watch, sampled every half second (the active logic, the distance to the player).</summary>
+        private static void TickAfterFight(Run r, Player leader, string hold, float now)
+        {
+            AfterFight a = r.After;
+            if (now < a.NextSampleAt) return;
+            a.NextSampleAt = now + FightTraversalPolicy.AfterFightSampleSeconds;
+            string logic = OwnLogic.Of(r.Bot);
+            bool known = logic != OwnLogicPolicy.Unknown, follows = logic == OwnLogicPolicy.Follow;
+            if (!follows) { a.Logics.TryGetValue(logic, out float t); a.Logics[logic] = t + FightTraversalPolicy.AfterFightSampleSeconds; }
+            if (leader != null) a.LeaderMaxDistance = Math.Max(a.LeaderMaxDistance, Vector3.Distance(r.Bot.Position, leader.Position));
+            string end = FightTraversalPolicy.AfterFightEnd(now - a.Since, false, r.Combat != null, hold, known, follows,
+                r.Hold != null || AgentHost.IsBusy(r.Bot), Planar(r.Bot.Position, a.BodyStart));
+            if (end != null) EndAfterFight(r, leader, end, now);
+        }
+
+        private static void EndAfterFight(Run r, Player leader, string end, float now)
+        {
+            AfterFight a = r.After;
+            r.After = null;
+            if (a == null) return;
+            float seconds = now - a.Since;
+            float leaderMoved = leader != null ? Planar(leader.Position, a.LeaderStart) : 0f;
+            bool held = seconds >= FightTraversalPolicy.AfterFightHeldSeconds;
+            bool away = FightTraversalPolicy.HeldWhileLeaderLeft(seconds, leaderMoved, a.LeaderMaxDistance, MovingLeaderFollow.MovingFollowDistance);
+            AfterFightEnds.TryGetValue(end, out int n); AfterFightEnds[end] = n + 1;
+            if (held) AfterFightsHeld++;
+            if (away)
+            {
+                AfterFightsHeldLeaderAway++; AfterFightHeldSeconds += seconds;
+                foreach (var kv in a.Logics) { AfterFightLogics.TryGetValue(kv.Key, out float t); AfterFightLogics[kv.Key] = t + kv.Value; }
+            }
+            V2Log.Event("v2.pit.afterFight", r.Bot, new
+            {
+                end, seconds = Math.Round(seconds, 2), fightSeconds = Math.Round(a.FightSeconds, 1), held, leaderAway = away,
+                leaderMoved = Math.Round(leaderMoved, 1), leaderStart = Math.Round(a.LeaderStartDistance, 1), leaderMax = Math.Round(a.LeaderMaxDistance, 1),
+                bodyMoved = Math.Round(Planar(r.Bot.Position, a.BodyStart), 1), firstLogic = a.FirstLogic, logics = a.Logics,
+                btRoute = r.Hold, agent = AgentHost.StateOf(r.Bot)
+            });
         }
 
         private static void TickRun(Run r, Player leader, float now)
@@ -251,8 +322,10 @@ namespace BotTraversal.CoreV2.Follow
                 });
                 if (combat == null || r.Combat == null) r.CombatSince = now;
                 if (combat == null) r.CombatEndedAt = now;   // RC240
+                if (combat == null && r.Combat != null) BeginAfterFight(r, leader, now - r.CombatSince, now);   // RC244
                 r.Combat = combat;
             }
+            if (r.After != null) TickAfterFight(r, leader, hold, now);   // RC244
             if (hold != r.PolicyHold)
             {
                 if (hold != null)
@@ -810,7 +883,8 @@ namespace BotTraversal.CoreV2.Follow
                 handBacks = HandBacks, handBackStops = HandBackStops, handBacksFailed = HandBacksFailed, combatRoutes = CombatRoutes,
                 combatSpells = CombatSpells, combatReasons = CombatReasons, followerLeaks = FollowerLeaks, assignRefusals = AssignRefusals,
                 ownPathScopes = OwnPathScopes,
-                rc242 = new { ownRouteScopes = FightRouteScopes, takeovers = FightRouteTakeovers, crossed = FightRouteCrossed, failed = FightRouteFailed },   // RC242: the own logic's route over the links
+                rc242 = new { ownRouteScopes = FightRouteScopes, takeovers = FightRouteTakeovers, crossed = FightRouteCrossed, failed = FightRouteFailed, endedBefore = FightRouteEnds },   // RC242: the own logic's route over the links; RC244: ended before the crossing
+                rc244 = new { afterFights = AfterFights, held = AfterFightsHeld, heldLeaderAway = AfterFightsHeldLeaderAway, heldSeconds = Math.Round(AfterFightHeldSeconds, 1), ends = AfterFightEnds, logics = AfterFightLogics },   // RC244
                 nearLeaderRoutes = NearLeaderRoutes, nearLeaderRoutesFailed = NearLeaderRoutesFailed,   // RC202
                 intendedStops = IntendedStops,   // RC203
                 rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3

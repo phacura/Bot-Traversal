@@ -1198,6 +1198,20 @@ namespace BotTraversal.CoreV2.Agent
         private bool ReadsOwnRoute => global::BotTraversal.CoreV2.Follow.FightTraversalPolicy.ReadsOwnRoute(General,
             !General && global::BotTraversal.CoreV2.Follow.PitTrailDriver.OwnRouteLinks(Bot), fightRoute && AgentRoute.SainRoute(path));
 
+        /// <summary>RC244: a takeover on a follower's own fight route that ended before its crossing (why, and whether the fight still ran).</summary>
+        private void NoteFightRouteEnd(AgentState from, string reason, float now)
+        {
+            global::BotTraversal.CoreV2.Follow.PitTrailDriver.FightRouteEnds++;
+            V2Log.Event("v2.pit.fightLinkEnd", Bot, new
+            {
+                edgeId = EdgeId, from = from.ToString(), reason, seconds = Math.Round(now - crossingStartedAt, 2),
+                distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2),
+                ownLinks = global::BotTraversal.CoreV2.Follow.PitTrailDriver.OwnRouteLinks(Bot),
+                fighting = global::BotTraversal.CoreV2.Follow.PitTrailDriver.Fighting(Bot, now),
+                logic = global::BotTraversal.CoreV2.Follow.OwnLogic.Of(Bot)
+            });
+        }
+
         private void NoteFightRoute(TraversalEdge e, float now)
         {
             global::BotTraversal.CoreV2.Follow.PitTrailDriver.FightRouteTakeovers++;
@@ -1555,6 +1569,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             try
             {
+                if (fightRoute && executeStartedAt < 0f) NoteFightRouteEnd(from, reason, now);   // RC244
                 if (!TakeoverEndPolicy.Counts(General, executeStartedAt >= 0f, from.ToString())) return;
                 bool routeNow = AgentRoute.TryGet(Bot, General, ReadsOwnRoute, out object p, out Vector3[] corners, out int index);
                 bool onRoute = routeNow && PrivateLinkPublisher.FindPair(corners, index, edgeClass, out int id) >= 0 && id == RouteEdgeId;

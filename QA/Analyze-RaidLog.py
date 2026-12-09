@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc244_section(events, w, out)  # RC244: the seconds a follower is held after a fight, and by what
     rc242_section(events, w, out)  # RC242: a follower's own fight route sees the links; the agent crosses a link on it
     rc241_section(events, w, out)  # RC241: an owed step is held in a fight (never chased); a lane given back in a fight is not spent
     rc240_section(events, w, out)  # RC240: PIT teammates keep a near step in a fight; a fight's failures set aside
@@ -3041,6 +3042,91 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc244_section(events, w, out):
+    """RC244 (2.0.2), measured only. After a fight the player walked off while a teammate stood 3 - 10 s with its own logic
+    still running and fell 25 - 50 m behind. From each fight's end the follower is watched until it follows again (the follow
+    logic or a BT route), a new fight or a hold starts, or 30 s pass: v2.pit.afterFight names the logics it ran meanwhile.
+    Older logs (no such events): an estimate from the 1 Hz snapshots (seconds until the body moved)."""
+    import math
+    after = [e for e in events if e.get('eventType') == 'v2.pit.afterFight']
+    ends = [e for e in events if e.get('eventType') == 'v2.pit.fightLinkEnd']
+    sums = [((e.get('payload') or {}).get('rc244')) for e in events if e.get('eventType') == 'v2.pit.summary']
+    sums = [x for x in sums if x]
+    fights_end = [e for e in events if e.get('eventType') == 'v2.pit.combat' and (e.get('payload') or {}).get('phase') == 'end']
+    if not after and not ends and not sums and not fights_end:
+        return
+    w('')
+    w("## RC244 PIT teammates held after a fight (measured, nothing changed)")
+    res = {}
+    if after:
+        held = [e for e in after if (e.get('payload') or {}).get('held')]
+        away = [e for e in after if (e.get('payload') or {}).get('leaderAway')]
+        secs = sorted((e.get('payload') or {}).get('seconds', 0) for e in away)
+        w('- Fight ends watched %d; held >= 2 s %d; held while the player walked away beyond the follow distance %d (%.1f s in all, longest %.1f s)' % (
+            len(after), len(held), len(away), sum(secs), secs[-1] if secs else 0))
+        by_end, by_logic = {}, {}
+        for e in after:
+            p = e.get('payload') or {}
+            by_end[p.get('end')] = by_end.get(p.get('end'), 0) + 1
+        for e in away:
+            for k, v in ((e.get('payload') or {}).get('logics') or {}).items():
+                by_logic[k] = by_logic.get(k, 0) + v
+        w('- Watch ends: %s' % ', '.join('%s %d' % kv for kv in sorted(by_end.items(), key=lambda kv: -kv[1])))
+        w('- Own logics while held with the player away (seconds): %s' % (', '.join('%s %.1f' % kv for kv in sorted(by_logic.items(), key=lambda kv: -kv[1])) or 'none'))
+        for e in sorted(away, key=lambda e: -(e.get('payload') or {}).get('seconds', 0))[:8]:
+            p = e.get('payload') or {}
+            w('  - %.1f s %s: %.1f s after a %.1f s fight, player %s -> %s m away (moved %s m), ended %s, first logic %s' % (
+                e.get('raidTime', 0), nick(e), p.get('seconds', 0), p.get('fightSeconds', 0), p.get('leaderStart'), p.get('leaderMax'),
+                p.get('leaderMoved'), p.get('end'), p.get('firstLogic')))
+        res = {'watched': len(after), 'held': len(held), 'heldLeaderAway': len(away), 'seconds': round(sum(secs), 1), 'logics': by_logic}
+    elif fights_end:
+        # estimate from the snapshots: seconds from the fight's end until the body moved, while the player moved
+        snaps = {}
+        for e in events:
+            if e.get('eventType') == 'followerSnapshot':
+                snaps.setdefault(nick(e), []).append(e)
+        starts = {}
+        for e in events:
+            if e.get('eventType') == 'v2.pit.combat' and (e.get('payload') or {}).get('phase') == 'start':
+                starts.setdefault(nick(e), []).append(e.get('raidTime', 0))
+        rows = []
+        for f in fights_end:
+            who, t0 = nick(f), f.get('raidTime', 0)
+            again = min([t for t in starts.get(who, []) if t > t0] or [t0 + 30])
+            lp, moved_leader, first, dmax = None, 0.0, None, 0.0
+            for s in snaps.get(who, []):
+                t = s.get('raidTime', 0)
+                if t < t0:
+                    continue
+                if t > min(t0 + 30, again) or first is not None:
+                    break
+                p = s.get('payload') or {}
+                L = p.get('leaderPosition') or {}
+                q = (L.get('x', 0), L.get('z', 0))
+                if lp is not None:
+                    moved_leader += math.hypot(q[0] - lp[0], q[1] - lp[1])
+                lp = q
+                dmax = max(dmax, p.get('leaderDistance', 0))
+                if p.get('displacement', 0) > 0.5:
+                    first = t - t0
+            if first is not None and first >= 2 and moved_leader >= 3 and dmax > 5:
+                rows.append((first, f.get('raidTime', 0), who, dmax))
+        rows.sort(reverse=True)
+        w('- Estimate from snapshots (no RC244 events in this log): fight ends %d; held >= 2 s while the player walked away %d (%.1f s in all)' % (
+            len(fights_end), len(rows), sum(r[0] for r in rows)))
+        for r in rows[:8]:
+            w('  - %.1f s %s: still %.1f s, player up to %.1f m away' % (r[1], r[2], r[0], r[3]))
+        res = {'estimate': True, 'heldLeaderAway': len(rows), 'seconds': round(sum(r[0] for r in rows), 1)}
+    if ends:
+        w("- Fight-route takeovers ended before their crossing: %d" % len(ends))
+        for e in ends[:8]:
+            p = e.get('payload') or {}
+            w('  - %.1f s %s: edge %s from %s, %s after %s s, %s m to its entry, fighting %s, own links %s, logic %s' % (
+                e.get('raidTime', 0), nick(e), p.get('edgeId'), p.get('from'), p.get('reason'), p.get('seconds'),
+                p.get('distanceToStaging'), p.get('fighting'), p.get('ownLinks'), p.get('logic')))
+    out['rc244'] = res
 
 
 def rc242_section(events, w, out):
