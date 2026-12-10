@@ -64,6 +64,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int ApproachSprintReleases;   // RC172c4: an Approach / wait-spot walk that turned sprint off
         internal static int SharedLineJoins, WaitsOutOfRunIn, TeleportScansExempt;   // RC172c5
         internal static int GrantsYieldedToCloser;   // RC172c6: Approaches that gave their grant to a closer bot
+        internal static int StagingOccupiedWaits, StagingOccupiedReleases;   // RC250: waits for a body on the staging point; steps given back after the wait
         internal static int WalksStartedInside, RecoveryRequeues;   // RC173m: approaches inside a Walk lane, retries that ended in the line
         internal static int RunUpHolds, RunUpWaitsOut, RunUpRetreats, RunUpStandIns, LineSplits;   // RC173n: run-up clearance (RunUpPolicy)
         internal static int QueueGrantsReturned, QueueLineMoving, DropAirborneExitSides, DropTeleportsKeptBelow;   // RC173o
@@ -670,6 +671,7 @@ namespace BotTraversal.CoreV2.Agent
             ApproachSprintReleases = 0;   // RC172c4
             SharedLineJoins = WaitsOutOfRunIn = TeleportScansExempt = 0;   // RC172c5
             GrantsYieldedToCloser = 0;   // RC172c6
+            StagingOccupiedWaits = StagingOccupiedReleases = 0;   // RC250
             WaitsOutOfOtherLane = WaitSprintReleases = WaitsOutOfOwnLeadIn = 0;   // RC173, RC173i
             DropSprintReleases = DropLandedStops = LowerLandingsOnWay = 0;   // RC173l
             WalksStartedInside = RecoveryRequeues = 0; QueueCrossingWaitSeconds = 0f;   // RC173m
@@ -894,6 +896,7 @@ namespace BotTraversal.CoreV2.Agent
                 },
                 arbiter = new { decisions = ArbiterDecisions, results = ArbiterResults, late = ArbiterLate, staleReissues = FailureArbiter.StaleReissues },
                 trail = new { assigned = TrailAssigned, chained = TrailChained, chainQueued = ChainQueued, stoppedShort = StoppedShortAdmissions },   // RC172a; RC172b2 stoppedShort
+                stagingOccupied = new { waits = StagingOccupiedWaits, givenBack = StagingOccupiedReleases },   // RC250
                 continuity = new { laneResumes = LaneResumes, postureRegates = PostureRegates, stagingUnreachable = StagingUnreachable,
                                    plannedNear = PlannedNearAdmissions, runInApproaches = RunInApproaches,   // RC172b3
                                    approachesFacingLink = ApproachesFacingLink, approachSprintReleases = ApproachSprintReleases },   // RC172c2; RC172c4
@@ -1002,6 +1005,54 @@ namespace BotTraversal.CoreV2.Agent
             }
             catch { }
             return best;
+        }
+
+        /// <summary>
+        /// RC250: as <see cref="BodyOnWay"/> (never a body behind along <paramref name="axis"/>), with the nearest body's planar
+        /// speed and position (StagingOccupiedPolicy: a body standing still on the staging point occupies it).
+        /// </summary>
+        internal static float StillBodyOnWay(BotOwner self, Vector3 point, float radius, Vector3 axis, out string id, out float speed, out Vector3 at)
+        {
+            id = null; speed = float.NaN; at = point;
+            float best = float.PositiveInfinity;
+            try
+            {
+                var players = Comfort.Common.Singleton<GameWorld>.Instance?.AllAlivePlayersList;
+                if (players == null) return best;
+                Player me = self?.GetPlayer;
+                axis.y = 0f;
+                bool hasAxis = axis.sqrMagnitude > 1e-4f;
+                if (hasAxis) axis.Normalize();
+                float selfAlong = me != null && hasAxis ? EntryWayPolicy.Along(me.Position.x, me.Position.z, point.x, point.z, axis.x, axis.z) : float.NaN;
+                foreach (Player other in players)
+                {
+                    if (other == null || ReferenceEquals(other, me)) continue;
+                    Vector3 rel = other.Position - point;
+                    if (Mathf.Abs(rel.y) > 1.5f) continue;
+                    rel.y = 0f;
+                    float d = rel.magnitude;
+                    if (d > radius || d >= best) continue;
+                    float along = hasAxis ? EntryWayPolicy.Along(other.Position.x, other.Position.z, point.x, point.z, axis.x, axis.z) : float.NaN;
+                    if (!EntryWayPolicy.OnTheWay(along, selfAlong)) continue;
+                    Vector3 v = other.Velocity; v.y = 0f;
+                    best = d; id = other.ProfileId; speed = v.magnitude; at = other.Position;
+                }
+            }
+            catch { }
+            return best;
+        }
+
+        /// <summary>RC250: the nickname of a living body by its profile id (for the log), or null.</summary>
+        internal static string NicknameOf(string profileId)
+        {
+            if (string.IsNullOrEmpty(profileId)) return null;
+            try
+            {
+                var players = Comfort.Common.Singleton<GameWorld>.Instance?.AllAlivePlayersList;
+                if (players != null) foreach (Player p in players) if (p != null && p.ProfileId == profileId) return p.Profile?.Info?.Nickname;
+            }
+            catch { }
+            return null;
         }
 
         internal static float BodyNear(BotOwner self, Vector3 point, float radius)
@@ -1776,6 +1827,7 @@ namespace BotTraversal.CoreV2.Agent
                     if (from == AgentState.Rejoin) { Crossed(d.Reason, now); return; }
                     if (from == AgentState.Tracking && d.Reason == "pathChanged") { LeavePortal("pathChanged"); ClearCrossing(); Enter(AgentState.Idle, now, 0f); return; }
                     if ((from == AgentState.Queue || from == AgentState.Approach) && d.Reason == "pathChanged") AgentHost.QueuePathChanged++;   // RC169b
+                    if (d.Reason == StagingOccupiedPolicy.Reason) AgentHost.StagingOccupiedReleases++;   // RC250: given back uncounted
                     Release(d.Reason, now, false);
                     return;
                 default:

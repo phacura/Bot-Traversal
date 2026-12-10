@@ -1500,7 +1500,16 @@
 | 起因 | RC247 實機：戰鬥中玩家跳下（DropDown），隊友被戰鬥／補血留住，玩家在下面走開。35 s 後 `plainNavMeshWalks` 把欠步跳過：普通路線 60.0／52.6 m 對經過欠步 62.4／68.6 m（沿足跡），從跳下點沿 NavMesh 直接只要約 25／36 m（影子查詢）。 |
 | 內容 | `TrailHost.Decide` 只在 `ShouldSkip` 原本成立時，用 `ViaStepEnd` 重算：走到欠步起點 + 欠步足跡 + `TrailPolicy.RestPastStep`（沿足跡到玩家 或 從欠步終點之後最多 4 個足跡點沿 NavMesh 到玩家，取短）。因此不跳過時寫 `v2.trail.stepWay`，summary `stepWay {checks, kept}`。分析器 RC248（舊 log 用影子查詢估算）。 |
 | 驗證 | 測試第 149 節（`RestPastStep` 規則、只在原本會跳過時重算、接線順序、事件、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移。RC247 局估算：跳過 5 次中 4 次當時走連結明顯較短。 |
-| 下一步 | RC249：實機驗收（交戰中或剛結束時示範一次再走開，看 RC248 一節保留的步與剩餘的可疑跳過）。 |
+| 下一步 | RC249 實機（2026-12-10，大地圖）：沒有退步（RC248 檢查 1、合理跳過 1；捷徑 4 次省 672 m、0 失敗；照路線過 44 次）。Chris 自己的邏輯找掩護＋補血，停在 WalkThrough #156 起步點旁 0.86 m 共 18 s，Leon 兩次 approachTimeout 後放棄這一步；戰鬥中 staging 路線 10 次 pathInvalid（普通 NavMesh 走得到，隊友自己的戰鬥邏輯拒絕路線開始）→ RC250。 |
+
+## RC250（2.0.2）：被拒絕的路線不算失敗、起步點被佔住是等待、把停在入口的隊友挪開
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC249 實機：(1) 戰鬥中 `stagingRoute:pathInvalid` 10 次，普通 NavMesh 走得到（隊友自己的戰鬥邏輯在戰鬥中拒絕路線開始），每 2 s 重試；(2) BT 的 `GoToPoint` 開著 mustHaveWay，找不到路時遊戲會把 Bot 傳送到最近的掩護點；(3) Chris（自己的邏輯找掩護後補血）停在 #156 起步點旁 0.86 m 共 18 s，Leon 排第一、被放行後 `approachTimeout` 兩次（各一次階梯傳送）後放棄這一步。 |
+| 內容 | `RouteRefusalPolicy`：路線 invalid 且普通 NavMesh 由身體到目標完整 → `stagingRoute:refused`，永遠不計（`FightTraversalPolicy.SetAside`），退避 2／4／8 s，戰鬥結束或自己的邏輯改變時立刻重問，`v2.pit.routeRefused`。`PitTrailDriver.Issue` 改 mustHaveWay=false。`StagingOccupiedPolicy`（只限 trail 步驟，Bot 自己的路線維持原時限）：1 m 內站著不動（< 0.3 m/s）且不在身後的身體佔住起步點 → Queue／Approach 只等待（不 stall、時限加上佔住時間，最多 12 s），停在 1.2 m 外面向連結，12 s 後以 `stagingOccupied` 交回（不計），`v2.agent.stagingOccupied`。`MakeWayPolicy` + `Crowd/MakeWay`：佔住 ≥ 3 s、不在戰鬥、沒被 BT 握住的隊友，用 BT 自己的移動租約往兩側平移約 1.8 m（NavMesh 可直達、離起步點 ≥ 1.3 m、離連結線與等待者進路 ≥ 1 m），最多 2.5 s，期間其他移動者的寫入照穿越時一樣跳過；每人 20 s 一次；10 s 內走回記 `returned`。summary `rc250`、agent `stagingOccupied`。分析器 RC250。 |
+| 驗證 | 測試第 150 節（三個規則、RC249 接近的 10 Hz 模擬：舊規則 approachTimeout、新規則等到空出來後過去、一直被佔住 12 s 交回不算失敗；排隊時限延長；mustHaveWay 關閉；接線順序；移動租約與其他移動者跳過；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC251：實機驗收（戰鬥中或剛結束時經過示範過的連結，看 RC250 一節：被拒絕的路線、被佔住的起步點、挪開的隊友與是否走回）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

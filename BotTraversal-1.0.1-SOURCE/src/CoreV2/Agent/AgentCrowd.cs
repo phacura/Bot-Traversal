@@ -55,6 +55,11 @@ namespace BotTraversal.CoreV2.Agent
         private float arriveMetres, approachBest, approachProgressAt;
         private float approachBestStraight;   // RC173x rule 1: the straight-distance best (ApproachProgressPolicy)
 
+        // RC250: the staging point occupied by a body standing still (StagingOccupiedPolicy)
+        private float occupiedSeconds, occupiedTickAt = -1f;
+        private bool occupiedNoted;
+        private Vector3? occupierAt;
+
         // RC169g: the route off the lane (to the wait spot, to the staging point / restage point)
         private readonly NavRoute offLane = new NavRoute();
         private static readonly NavMeshPath RoutePath = new NavMeshPath();
@@ -319,6 +324,7 @@ namespace BotTraversal.CoreV2.Agent
             bool returned = PortalAdmission.ReturnGrant(Line, Id);
             queueEnteredAt = now; queueProgressAt = now; queueBestIndex = queueIndex; queueEntryIndex = queueIndex;
             queueCrossingWait = 0f; queueTickAt = -1f;   // RC173m
+            ResetOccupied();   // RC250
             lineMovingNoted = false;   // RC173o
             bodyBlockedSince = -1f;   // RC173q
             if (returned) AgentHost.QueueGrantsReturned++;
@@ -335,6 +341,39 @@ namespace BotTraversal.CoreV2.Agent
         }
 
         private bool lineMovingNoted;   // RC173o: counted once per wait
+
+        private void ResetOccupied() { occupiedSeconds = 0f; occupiedTickAt = -1f; occupiedNoted = false; occupierAt = null; }
+
+        /// <summary>
+        /// RC250: a body standing still within StagingOccupiedPolicy.Metres of the staging point, not behind this bot along the
+        /// link, occupies it: the input says so (a wait, never a failure), the first time is logged, and a teammate standing
+        /// there is reported for a step aside (MakeWay).
+        /// </summary>
+        private bool TickOccupied(ref AgentStateMachine.Input input, float now)
+        {
+            // only a trail step (a teammate on the player's way): a bot's own fight route keeps its approach limits (a body there may be an enemy)
+            if (!Planned) return false;
+            float d = AgentHost.StillBodyOnWay(Bot, staging, StagingOccupiedPolicy.Metres, settle - staging, out string by, out float speed, out Vector3 at);
+            bool occupied = StagingOccupiedPolicy.Occupied(d, speed);
+            if (occupied && occupiedTickAt >= 0f && now > occupiedTickAt) occupiedSeconds += Math.Min(0.5f, now - occupiedTickAt);
+            occupiedTickAt = now;
+            input.StagingOccupied = occupied;
+            input.OccupiedSeconds = occupiedSeconds;
+            if (!occupied) { occupierAt = null; return false; }
+            occupierAt = at;
+            if (!occupiedNoted)
+            {
+                occupiedNoted = true;
+                AgentHost.StagingOccupiedWaits++;
+                V2Log.Event("v2.agent.stagingOccupied", Bot, new
+                {
+                    edgeId = EdgeId, kind = edge?.Kind.ToString(), state = State.ToString(), planned = Planned, by = AgentHost.NicknameOf(by),
+                    bodyMetres = Math.Round(d, 2), distanceToStaging = Math.Round(Planar(Bot.Position, staging), 2)
+                });
+            }
+            global::BotTraversal.CoreV2.Crowd.MakeWay.Note(by, Bot, EdgeId, edge?.Kind.ToString(), staging, settle, occupiedSeconds, now);
+            return true;
+        }
         private float bodyBlockedSince = -1f;   // RC173q
         private int behindNotedFor = -1;   // RC173r: the link whose behind-body crossing was counted
 
@@ -396,6 +435,7 @@ namespace BotTraversal.CoreV2.Agent
                 if (!lineMovingNoted) { lineMovingNoted = true; AgentHost.QueueLineMoving++; }
                 if (queueTickAt >= 0f && now > queueTickAt) { float dt = Math.Min(0.5f, now - queueTickAt); queueCrossingWait += dt; AgentHost.QueueCrossingWaitSeconds += dt; }
             }
+            if (!input.EntryDenied && TickOccupied(ref input, now)) queueProgressAt = now;   // RC250: first in line, the staging point occupied: a wait
             input.SinceQueueProgress = now - queueProgressAt;
             input.QueueCrossingWaitSeconds = queueCrossingWait;   // RC173m
             queueTickAt = now;
@@ -611,6 +651,7 @@ namespace BotTraversal.CoreV2.Agent
             startedInside = false;   // RC173j
             aheadAtLipNoted = dropStillNoted = false;   // RC232
             insideOffLineNoted = false;   // RC199
+            if (State != AgentState.Queue) ResetOccupied();   // RC250: from the line the wait goes on
             arriveMetres = arrive;
             Vector3 p = BotMoverAdapter.TryPosition(Bot, out Vector3 body) ? body : staging;
             PlanRoute(p, via ?? staging);                                       // RC169g
@@ -651,6 +692,13 @@ namespace BotTraversal.CoreV2.Agent
             Vector3 to = target - p;
             // RC163: a body in the way is a wait, not a failure (the Approach budget still bounds it).
             if (AgentHost.BodyAhead(Bot, p, to, PortalAdmissionPolicy.BlockedMetres) <= PortalAdmissionPolicy.BlockedMetres) approachProgressAt = now;
+            // RC250: a body standing on the staging point: a wait (no stall, the limit grows by the time occupied); stand short of it
+            bool occupiedHold = false;
+            if (EdgeId >= 0 && !detourAfterApproach && TickOccupied(ref input, now))
+            {
+                approachProgressAt = now;
+                occupiedHold = occupierAt.HasValue && !StagingOccupiedPolicy.WalksOn(true, Planar(p, occupierAt.Value));
+            }
             input.DistanceToStaging = d;
             input.SinceApproachProgress = now - approachProgressAt;
             // RC172c6: the grant went to a bot closer to the staging point: stop walking in, wait in line
@@ -711,6 +759,13 @@ namespace BotTraversal.CoreV2.Agent
                 Vector3 drop = settle - staging; drop.y = 0f;
                 if (drop.sqrMagnitude > 1e-4f) MotionDriver.Face(lease, drop);
                 if (!dropStillNoted) { dropStillNoted = true; AgentHost.DropInPlaceStill++; }
+            }
+            else if (occupiedHold)
+            {
+                // RC250: the body on the staging point is near: stand and look along the link until it is free
+                MotionDriver.Stop(lease, StopIntent.ArrivedAtWaitSpot);
+                Vector3 link = settle - staging; link.y = 0f;
+                if (link.sqrMagnitude > 1e-4f) MotionDriver.Face(lease, link);
             }
             else if (to.sqrMagnitude > 1e-4f)
             {

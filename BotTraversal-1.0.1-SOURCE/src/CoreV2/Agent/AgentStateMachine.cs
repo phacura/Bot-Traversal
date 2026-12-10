@@ -57,6 +57,8 @@ namespace BotTraversal.CoreV2.Agent
             public bool GrantYielded;               // RC172c6: the grant went to a bot closer to the staging point: wait in line
             public bool OwnAiTook;                  // RC173w rule 2: the follower's own AI drives the body before a trail step's crossing (OwnAiReleasePolicy)
             public bool OwnAiDriving;               // RC173w rule 2: it drives now (not yet TakeSeconds): an Approach stall / timeout waits for the release
+            public bool StagingOccupied;            // RC250: a body stands still on the staging point (StagingOccupiedPolicy): a wait, never a failure
+            public float OccupiedSeconds;           // RC250: seconds of this wait the staging point was occupied
         }
 
         internal struct Decision
@@ -140,8 +142,10 @@ namespace BotTraversal.CoreV2.Agent
                     if (!i.HasCrossing || i.PathChanged) return Go(AgentState.Idle, "pathChanged");
                     if (i.OwnAiTook) return Go(AgentState.Idle, OwnAiReleasePolicy.Reason);   // RC173w rule 2
                     if (!i.EntryDenied && !i.CrossingDenied) return Go(AgentState.Approach, "admitted");
+                    // RC250: a body stands on the staging point: wait (the step stays owed), given back uncounted after the wait
+                    if (i.StagingOccupied) return StagingOccupiedPolicy.GivesUp(true, i.OccupiedSeconds) ? Go(AgentState.Idle, StagingOccupiedPolicy.Reason) : Stay(i.State);
                     // RC169b: a later place in line gets one crossing cycle more per bot ahead of it
-                    if (QueueHardElapsed(elapsed, i.QueueCrossingWaitSeconds) > QueueHardSeconds + Math.Max(0f, Math.Min(QueueMaxExtraSeconds, i.QueueExtraSeconds))) return Fail(AgentState.Recover, "queueTimeout");   // RC173m
+                    if (QueueHardElapsed(elapsed, i.QueueCrossingWaitSeconds) > QueueHardSeconds + Math.Max(0f, Math.Min(QueueMaxExtraSeconds, i.QueueExtraSeconds)) + StagingOccupiedPolicy.ExtraSeconds(i.OccupiedSeconds)) return Fail(AgentState.Recover, "queueTimeout");   // RC173m; RC250
                     if (i.SinceQueueProgress > QueueSoftSeconds) return Fail(AgentState.Recover, "queueStalled");
                     return Stay(i.State);
 
@@ -156,7 +160,9 @@ namespace BotTraversal.CoreV2.Agent
                         return Go(AgentState.Execute, "reapproached");
                     }
                     if (i.OwnAiDriving) return Stay(i.State);   // RC173w rule 2: not the agent's stall - given back within OwnAiReleasePolicy.TakeSeconds
-                    if (elapsed > Budget(AgentState.Approach, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry))
+                    // RC250: a body stands on the staging point: wait (the step stays owed), given back uncounted after the wait
+                    if (i.StagingOccupied) return StagingOccupiedPolicy.GivesUp(true, i.OccupiedSeconds) ? Go(AgentState.Idle, StagingOccupiedPolicy.Reason) : Stay(i.State);
+                    if (elapsed > Budget(AgentState.Approach, i.EdgeClass, i.LearnedDuration, i.CorridorLength, i.DistanceAtStateEntry) + StagingOccupiedPolicy.ExtraSeconds(i.OccupiedSeconds))
                         return Fail(AgentState.Recover, "approachTimeout");
                     if (i.SinceApproachProgress > ApproachProgressSeconds) return Fail(AgentState.Recover, "approachStalled");
                     return Stay(i.State);

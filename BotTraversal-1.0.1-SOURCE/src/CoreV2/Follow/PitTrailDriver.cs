@@ -57,6 +57,9 @@ namespace BotTraversal.CoreV2.Follow
             internal float PendingSince;       // RC181: when the step became owed to the agent
             internal bool OwnAiWaiting;        // RC181: the agent refuses it while the own AI drives; it stays owed
             internal AfterFight After;         // RC244: the watch from a fight's end until the follower follows again
+            internal int Refusals;             // RC250: staging routes the own logic refused in a row (RouteRefusalPolicy)
+            internal float RefusedSince = -1f; // RC250: the refusal spell's start (-1: none)
+            internal string RefusedLogic;      // RC250: the own logic when the route was refused
         }
 
         /// <summary>RC244: one after-fight watch (FightTraversalPolicy.AfterFightEnd).</summary>
@@ -114,6 +117,8 @@ namespace BotTraversal.CoreV2.Follow
             Medicals.Clear(); MedicalStaleHolds = 0;   // RC180
             OwnAiWaits = 0;   // RC181
             FightRetries = 0;   // RC240
+            RouteRefusals = RouteRefusalSpells = RefusalFightEndRetries = RefusalLogicRetries = 0; RouteRefusalSeconds = 0f;   // RC250
+            global::BotTraversal.CoreV2.Crowd.MakeWay.ResetRaid();   // RC250
             AfterFightStillSeconds = 0f;   // RC246
             LinkShortcuts.ResetRaid();   // RC246
             FollowerDoors.ResetRaid();   // RC209
@@ -124,6 +129,9 @@ namespace BotTraversal.CoreV2.Follow
             => bot?.ProfileId != null && Runs.Count > 0 && Runs.TryGetValue(bot.ProfileId, out Run r) && FightTraversalPolicy.Fighting(r.Combat, now - r.CombatEndedAt);
 
         internal static int FightRetries;   // RC240: staging routes that failed in a fight (set aside, asked again after RetrySeconds)
+        internal static int RouteRefusals, RouteRefusalSpells, RefusalFightEndRetries, RefusalLogicRetries;   // RC250
+        internal static float RouteRefusalSeconds;   // RC250: seconds of the refusal spells that ended
+        private static readonly NavMeshPath RefusalPath = new NavMeshPath();   // RC250
 
         /// <summary>This Core v2 follower is driven here (its trail and BT route).</summary>
         internal static bool Tracks(BotOwner bot) => bot?.ProfileId != null && Runs.Count > 0 && Runs.ContainsKey(bot.ProfileId);
@@ -204,6 +212,7 @@ namespace BotTraversal.CoreV2.Follow
                     TickRun(r, leader, now);
                     FollowerDoors.Tick(bot, now);   // RC209: the open door at its hand stays open (EFT's door opener would close it)
                 }
+                global::BotTraversal.CoreV2.Crowd.MakeWay.Tick(followers, now);   // RC250: a teammate parked on a staging point another bot waits for
                 Summary(now);
                 TrailHost.Summary(now);   // RC172c4: the trail summary for PIT followers too (only the F12 test bots wrote it)
             }
@@ -334,10 +343,17 @@ namespace BotTraversal.CoreV2.Follow
                 float fightSeconds = now - r.CombatSince;   // RC246: read before the start time is reset (RC244 logged 0.0)
                 if (combat == null || r.Combat == null) r.CombatSince = now;
                 if (combat == null) r.CombatEndedAt = now;   // RC240
+                if (combat == null && RouteRefusalPolicy.RetryNow(r.RefusedSince >= 0f, true, false)) { r.NextAt = now; RefusalFightEndRetries++; }   // RC250: at once
                 if (combat == null && r.Combat != null) BeginAfterFight(r, leader, fightSeconds, now);   // RC244
                 r.Combat = combat;
             }
             if (r.After != null) TickAfterFight(r, leader, hold, now);   // RC244
+            if (r.RefusedSince >= 0f && now < r.NextAt)
+            {
+                // RC250: the own logic that refused the route changed: the route is asked again at once
+                string logic = OwnLogic.Of(bot);
+                if (RouteRefusalPolicy.RetryNow(true, false, !string.Equals(logic, r.RefusedLogic, StringComparison.Ordinal))) { r.NextAt = now; r.RefusedLogic = logic; RefusalLogicRetries++; }
+            }
             if (hold != r.PolicyHold)
             {
                 if (hold != null)
@@ -410,6 +426,7 @@ namespace BotTraversal.CoreV2.Follow
             if (leader == null) return false;
             BotOwner bot = r.Bot;
             TrailOrder order = TrailHost.Decide(bot, leader, now, fromAgent);
+            if (order.Kind != TrailOrderKind.Staging) EndRefusal(r, "orderChanged", now);   // RC250
             switch (order.Kind)
             {
                 case TrailOrderKind.Staging:
@@ -419,11 +436,14 @@ namespace BotTraversal.CoreV2.Follow
                     try { error = Issue(bot, order.Target, 0, out status); }
                     finally { r.Issuing = false; }
                     if (error == null && status == NavMeshPathStatus.PathPartial.ToString()) error = "partial";
+                    // RC250: turned down while the plain NavMesh joins the body and the staging point: the own logic refused it
+                    if (error == "pathInvalid" && RouteRefusalPolicy.Refused(true, PlainJoins(bot.Position, order.Target))) error = RouteRefusalPolicy.Reason;
                     if (error != null)
                     {
-                        TrailHost.NoteFailed(bot, order.Edge.Id, "stagingRoute:" + error, false, now);   // RC240: set aside, not counted, in a fight
+                        TrailHost.NoteFailed(bot, order.Edge.Id, "stagingRoute:" + error, false, now);   // RC240: set aside, not counted, in a fight; RC250: a refusal always
                         Release(r, "stagingRoute:" + error, now, fromAgent);
-                        if (FightTraversalPolicy.Fighting(r.Combat, now - r.CombatEndedAt))
+                        if (error == RouteRefusalPolicy.Reason) NoteRefused(r, order.Edge, now);   // RC250: backs off, no 2 s retry
+                        else if (FightTraversalPolicy.Fighting(r.Combat, now - r.CombatEndedAt))
                         {
                             // RC240: the fight moves the body; the step stays owed and is asked again a little later
                             FightRetries++;
@@ -431,6 +451,7 @@ namespace BotTraversal.CoreV2.Follow
                         }
                         return false;
                     }
+                    EndRefusal(r, "accepted", now);   // RC250
                     Hold(r, "staging", order.Target, now);
                     StagingIssues++;
                     r.PendingTries = 0;
@@ -670,14 +691,55 @@ namespace BotTraversal.CoreV2.Follow
             catch (Exception ex) { return "exception:" + ex.GetType().Name; }
         }
 
+        /// <summary>
+        /// RC250: a staging route the own logic refused (RouteRefusalPolicy): counted, logged at the spell's start, and the
+        /// next try backed off (2, 4, 8 s).
+        /// </summary>
+        private static void NoteRefused(Run r, TraversalEdge e, float now)
+        {
+            r.Refusals++; RouteRefusals++;
+            if (r.RefusedSince < 0f)
+            {
+                r.RefusedSince = now; RouteRefusalSpells++;
+                r.RefusedLogic = OwnLogic.Of(r.Bot);
+                V2Log.Event("v2.pit.routeRefused", r.Bot, new
+                {
+                    phase = "start", edgeId = e?.Id, kind = e?.Kind.ToString(), logic = r.RefusedLogic, combat = r.Combat,
+                    distance = e != null ? Math.Round(Vector3.Distance(r.Bot.Position, PrivateLinkPublisher.U(e.StagingIn)), 1) : -1.0
+                });
+            }
+            r.NextAt = Math.Max(r.NextAt, now + RouteRefusalPolicy.Backoff(r.Refusals));
+        }
+
+        /// <summary>RC250: a refusal spell ends (the route was taken, or the trail asks something else).</summary>
+        private static void EndRefusal(Run r, string how, float now)
+        {
+            if (r.RefusedSince < 0f) return;
+            RouteRefusalSeconds += now - r.RefusedSince;
+            V2Log.Event("v2.pit.routeRefused", r.Bot, new { phase = "end", how, refusals = r.Refusals, seconds = Math.Round(now - r.RefusedSince, 1), logic = r.RefusedLogic, combat = r.Combat });
+            r.RefusedSince = -1f; r.Refusals = 0; r.RefusedLogic = null;
+        }
+
+        /// <summary>RC250: the plain NavMesh joins the two points (a route the game turned down was then refused, not missing).</summary>
+        private static bool PlainJoins(Vector3 from, Vector3 to)
+        {
+            try
+            {
+                if (!NavMesh.SamplePosition(from, out NavMeshHit a, 1f, PlainAreas) || !NavMesh.SamplePosition(to, out NavMeshHit b, 1f, PlainAreas)) return false;
+                return NavMesh.CalculatePath(a.position, b.position, PlainAreas, RefusalPath) && RefusalPath.status == NavMeshPathStatus.PathComplete;
+            }
+            catch { return false; }
+        }
+
         private static string Issue(BotOwner bot, Vector3 target, int areas, out string status)
         {
             status = null;
             try
             {
+                // RC250: mustHaveWay off - a route the game cannot find returns invalid and never teleports the body to a cover point
                 using (TestBotMotionGuard.Issue())
                 using (NavQueryObserver.Scope(areas))
-                    status = bot.GoToPoint(target, true, -1f, false, true, true, false, true).ToString();   // PIT 1.1.2 follows with GoToPoint too
+                    status = bot.GoToPoint(target, true, -1f, false, false, true, false, true).ToString();   // PIT 1.1.2 follows with GoToPoint too
                 return status == NavMeshPathStatus.PathInvalid.ToString() ? "pathInvalid" : null;
             }
             catch (Exception e) { return "issueException:" + e.GetType().Name; }
@@ -907,7 +969,14 @@ namespace BotTraversal.CoreV2.Follow
                 rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3
                 patrolStops = PatrolStopGuard.Summary(),   // RC173d
                 medicalStale = MedicalStaleHolds,   // RC180
-                ownAiWaits = OwnAiWaits   // RC181
+                ownAiWaits = OwnAiWaits,   // RC181
+                rc250 = new
+                {
+                    routeRefusals = RouteRefusals, refusalSpells = RouteRefusalSpells, refusalSeconds = Math.Round(RouteRefusalSeconds, 1),
+                    fightEndRetries = RefusalFightEndRetries, logicRetries = RefusalLogicRetries,
+                    stagingOccupied = AgentHost.StagingOccupiedWaits, occupiedGivenBack = AgentHost.StagingOccupiedReleases,
+                    makeWay = global::BotTraversal.CoreV2.Crowd.MakeWay.Summary()
+                }
             });
         }
 

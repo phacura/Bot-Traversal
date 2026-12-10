@@ -266,7 +266,7 @@ namespace BotTraversal.CoreV2.Routing
             try
             {
                 if (__originalMethod == null || __args == null || !Hooks.TryGetValue(__originalMethod, out Hook h)) return true;
-                bool agents = AgentHost.Count > 0;
+                bool agents = AgentHost.Count > 0 || global::BotTraversal.CoreV2.Crowd.MakeWay.Active;   // RC250: a make-way step holds a body too
                 bool sainRoute = h.Kind == MoverAdapterPolicy.HookKind.SainMove && SainRoutes.Active;   // RC221: SAIN's movement writes show when it drives
                 if (!agents && !sainRoute && (h.Dormant == null || !GeneralBots.On)) return true;
                 object arg = h.ArgIndex < __args.Length ? __args[h.ArgIndex] : null;
@@ -275,7 +275,7 @@ namespace BotTraversal.CoreV2.Routing
                 if (bot == null) { ResolveFailures++; return true; }
                 if (h.Dormant != null && bot.ProfileId != null && GeneralBots.On)
                     DormantById[bot.ProfileId] = h.Dormant.GetValue(arg) is bool d && d;
-                bool held = agents && AgentHost.HoldsBody(bot);
+                bool held = agents && (AgentHost.HoldsBody(bot) || global::BotTraversal.CoreV2.Crowd.MakeWay.Holds(bot));   // RC250
                 // RC173b: ORBIT's route state and when it last steered this general bot (AgentRoute reads ORBIT's own route)
                 if (h.Kind == MoverAdapterPolicy.HookKind.OrbitMove && GeneralBots.Any && GeneralBots.IsGeneral(bot)) OrbitRoutes.Note(bot, arg, held);
                 // RC221: SAIN steers this general bot along its own route now (AgentRoute reads SAIN's route)

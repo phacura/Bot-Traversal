@@ -55,8 +55,14 @@ namespace BotTraversal.CoreV2.Follow
                                   reason.StartsWith("stagingRoute:", StringComparison.Ordinal) ||
                                   string.Equals(reason, "agentRefused", StringComparison.Ordinal));
 
-        /// <summary>A trail step's failure counts toward giving it up (false: set aside in a fight, it stays owed).</summary>
-        internal static bool Counts(string reason, bool attempted, bool fighting) => attempted || !fighting || !FightReason(reason);
+        /// <summary>
+        /// A trail step's failure counts toward giving it up (false: set aside in a fight, it stays owed). RC250: a route the
+        /// own logic refused and a staging point another body stood on are set aside in a fight or not.
+        /// </summary>
+        internal static bool Counts(string reason, bool attempted, bool fighting) => attempted || !SetAside(reason) && (!fighting || !FightReason(reason));
+
+        /// <summary>RC250: never a failure of the step (RouteRefusalPolicy, StagingOccupiedPolicy).</summary>
+        internal static bool SetAside(string reason) => RouteRefusalPolicy.IsRefusal(reason) || StagingOccupiedPolicy.IsOccupied(reason);
 
         /// <summary>RC181's wait for the own logic, longer in a fight (the step is waited for, not given up).</summary>
         internal static float RefusalWaitSeconds(bool fighting) => fighting ? FightRefusalWaitSeconds : PitFollowerPolicy.OwnAiWaitSeconds;

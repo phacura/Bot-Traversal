@@ -136,21 +136,21 @@ namespace BotTraversal.CoreV2.Agent
 
         private static bool MovePrefix(Player __instance)
         {
-            if (own > 0 || AgentHost.Count == 0) return true;
+            if (own > 0 || AgentHost.Count == 0 && !global::BotTraversal.CoreV2.Crowd.MakeWay.Active) return true;   // RC250
             try { return !Refused(HeldBodyPolicy.Write.Move, __instance); }
             catch { return true; }
         }
 
         private static bool TeleportPrefix(Player __instance)
         {
-            if (own > 0 || AgentHost.Count == 0) return true;
+            if (own > 0 || AgentHost.Count == 0 && !global::BotTraversal.CoreV2.Crowd.MakeWay.Active) return true;   // RC250
             try { return !Refused(HeldBodyPolicy.Write.Teleport, __instance); }
             catch { return true; }
         }
 
         private static bool JumpPrefix(object __instance)
         {
-            if (own > 0 || AgentHost.Count == 0 || __instance == null) return true;
+            if (own > 0 || AgentHost.Count == 0 && !global::BotTraversal.CoreV2.Crowd.MakeWay.Active || __instance == null) return true;   // RC250
             try
             {
                 Func<object, Player> player = PlayerOf(__instance.GetType());
@@ -163,7 +163,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             if (player == null || !player.IsAI) return false;
             BotOwner bot = player.AIData?.BotOwner;
-            if (bot == null || !AgentHost.HoldsBody(bot)) return false;
+            if (bot == null || !(AgentHost.HoldsBody(bot) || global::BotTraversal.CoreV2.Crowd.MakeWay.Holds(bot))) return false;   // RC250: a make-way step too
             string writer = Writer();
             bool foreign = HeldBodyPolicy.Foreign(writer, selfName, gameName);
             bool led = kind == HeldBodyPolicy.Write.Teleport && PitFollowers.IsPit(bot);

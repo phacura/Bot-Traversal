@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc250_section(events, w, out)  # RC250: refused fight routes, occupied staging points, teammates walked aside
     rc248_section(events, w, out)  # RC248: owed steps kept when the way over them is shorter on the NavMesh
     rc246_section(events, w, out)  # RC246: link shortcuts in normal following, the trail beside them
     rc244_section(events, w, out)  # RC244: the seconds a follower is held after a fight, and by what
@@ -3044,6 +3045,61 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc250_section(events, w, out):
+    """RC250 (2.0.2). The RC249 raid: in a fight the followers' own logic turned every staging route down (the path came back
+    invalid while the plain NavMesh joined the body and the staging point), retried every 2 s and partly counted; and a
+    teammate parked on a walk-through's staging point while it healed, so the teammate behind failed its approach by the
+    time limit twice and gave the step up. Now a refused route is set aside and backed off (v2.pit.routeRefused), a body
+    standing on the staging point is a wait (v2.agent.stagingOccupied), and a parked teammate is walked a step aside
+    (v2.pit.makeWay). Older logs: the staging routes that failed invalid and the approaches that timed out."""
+    refused = [e for e in events if e.get('eventType') == 'v2.pit.routeRefused']
+    occ = [e for e in events if e.get('eventType') == 'v2.agent.stagingOccupied']
+    mw = [e for e in events if e.get('eventType') == 'v2.pit.makeWay']
+    sums = [((e.get('payload') or {}).get('rc250')) for e in events if e.get('eventType') == 'v2.pit.summary']
+    sums = [x for x in sums if x]
+    results = [e for e in events if e.get('eventType') == 'v2.trail.result']
+    invalid = [e for e in results if str((e.get('payload') or {}).get('reason') or '').startswith('stagingRoute:pathInvalid')]
+    timeouts = [e for e in results if any(k in str((e.get('payload') or {}).get('reason') or '') for k in ('approachTimeout', 'approachStalled', 'queueStalled'))]
+    if not refused and not occ and not mw and not sums and not invalid and not timeouts:
+        return
+    w('')
+    w("## RC250 refused fight routes, occupied staging points and teammates walked aside")
+    res = {}
+    last = sums[-1] if sums else {}
+    starts = [e for e in refused if (e.get('payload') or {}).get('phase') == 'start']
+    ends = [e for e in refused if (e.get('payload') or {}).get('phase') == 'end']
+    w('- Staging routes refused by the own logic: %s in %d spell(s); ended by: %s; retried at a fight end %s, at a logic change %s' % (
+        last.get('routeRefusals', len(starts)), len(starts),
+        ', '.join('%s %d' % (k, sum(1 for e in ends if (e.get('payload') or {}).get('how') == k)) for k in sorted(set((e.get('payload') or {}).get('how') for e in ends))) or '-',
+        last.get('fightEndRetries', '?'), last.get('logicRetries', '?')))
+    for e in starts[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: %s #%s, %s m away, logic %s, fight %s' % (e.get('raidTime', 0), nick(e), p.get('kind'), p.get('edgeId'), p.get('distance'), p.get('logic'), p.get('combat')))
+    counted = [e for e in invalid if not (e.get('payload') or {}).get('fightSetAside')]
+    w('- Staging routes that failed invalid (not refused): %d, counted as failures %d' % (len(invalid), len(counted)))
+    w('- Staging points occupied by a standing body: %d wait(s); given back after the wait %s' % (len(occ), last.get('occupiedGivenBack', '?')))
+    for e in occ[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: %s #%s in %s, %s stood %s m from it' % (e.get('raidTime', 0), nick(e), p.get('kind'), p.get('edgeId'), p.get('state'), p.get('by'), p.get('bodyMetres')))
+    mstart = [e for e in mw if (e.get('payload') or {}).get('phase') == 'start']
+    mend = [e for e in mw if (e.get('payload') or {}).get('phase') == 'end']
+    mret = [e for e in mw if (e.get('payload') or {}).get('phase') == 'returned']
+    mno = [e for e in mw if (e.get('payload') or {}).get('phase') in ('noSpot', 'leaseRefused')]
+    w('- Teammates walked aside: %d (no spot / lease refused %d); ends: %s; walked back by the own logic %d' % (
+        len(mstart), len(mno), ', '.join('%s %d' % (k, sum(1 for e in mend if (e.get('payload') or {}).get('end') == k)) for k in sorted(set((e.get('payload') or {}).get('end') for e in mend))) or '-', len(mret)))
+    for e in mstart[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s for %s: %s #%s, %s m from the staging point after %s s, logic %s, step %s m' % (
+            e.get('raidTime', 0), nick(e), p.get('waiter'), p.get('kind'), p.get('edgeId'), p.get('toStaging'), p.get('occupied'), p.get('logic'), p.get('step')))
+    w('- Trail steps failed by an approach / queue limit: %d' % len(timeouts))
+    for e in timeouts[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: #%s %s, failures %s, gives up %s' % (e.get('raidTime', 0), nick(e), p.get('edgeId'), p.get('reason'), p.get('failures'), p.get('givesUp')))
+    res = {'refusals': last.get('routeRefusals', len(starts)), 'refusalSpells': len(starts), 'invalidRoutes': len(invalid), 'invalidCounted': len(counted),
+           'occupiedWaits': len(occ), 'makeWay': len(mstart), 'makeWayReturned': len(mret), 'limitFailures': len(timeouts)}
+    out['rc250'] = res
 
 
 def rc248_section(events, w, out):
