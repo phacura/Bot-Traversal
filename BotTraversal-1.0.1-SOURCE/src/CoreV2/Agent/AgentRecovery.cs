@@ -313,7 +313,17 @@ namespace BotTraversal.CoreV2.Agent
             if (!BotMoverAdapter.TryPosition(Bot, out Vector3 p)) return false;
             float d = Planar(p, target);
             bool grounded = Bot.GetPlayer?.MovementContext != null && Bot.GetPlayer.MovementContext.IsGrounded;
-            if (d <= RecoverArriveMetres && grounded)
+            // RC254: toward the settle point the body arrives only at its floor (RecoveryEndPolicy) - under it, it routes on from here
+            if (recoverToSettle && d <= RecoverArriveMetres && grounded && RecoveryEndPolicy.UnderSettle(edgeClass, p.y, target.y))
+            {
+                recoverTarget = null;
+                AgentHost.RecoverBelowExit++;
+                V2Log.Event("v2.agent.belowExit", Bot, new { edgeId = EdgeId, kind = edge?.Kind.ToString(), cls = edgeClass.ToString(), below = Math.Round(target.y - p.y, 2), detail = ticket.Valid ? ticket.Failure.Detail : null, body = Body() });
+                bool routed = Detour(RecoveryEndPolicy.BelowExit + ":" + (ticket.Valid ? ticket.Failure.Detail : ""), now, FailureLadder.ReturnRouteCooldownSeconds);
+                if (ticket.Valid) { if (routed) FinishTicket(RecoveryEndPolicy.BelowExit + "RoutedAround", now); else StepOutcome(false, "reissueFailed", now); }
+                return false;
+            }
+            if (RecoveryEndPolicy.Arrived(d, RecoverArriveMetres, grounded, recoverToSettle, edgeClass, p.y, target.y))
             {
                 recoverTarget = null;
                 if (recoverToSettle)

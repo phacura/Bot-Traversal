@@ -209,6 +209,14 @@ namespace BotTraversal.CoreV2.Agent
             if (!lease.Valid || FinishOnly || ticket.Valid || !AgentHost.Alive(Bot) || SuspendNow() != SuspendReason.None) return false;
             if (!PrivateLinkPublisher.TryGetEdge(ChainLinkId, out _)) return false;
             if (!BotMoverAdapter.TryPosition(Bot, out Vector3 body)) return false;
+            // RC254: the next leg starts at the end of this one, never from a floor under it (RecoveryEndPolicy)
+            if (RecoveryEndPolicy.NextLegFromBelow(edgeClass, body.y, settle.y))
+            {
+                AgentHost.LegsFromBelow++;
+                V2Log.Event("v2.agent.legFromBelow", Bot, new { edgeId = EdgeId, chainLink = ChainLinkId, leg = chainLeg, below = Math.Round(settle.y - body.y, 2), body = Body() });
+                EndLegChain();
+                return false;
+            }
             float gap = State == AgentState.Exit ? now - StateEnteredAt : 0f;
             TraversalEdge next = chainLink.Legs[chainLeg + 1];
             ChainCrossed(now, "leg" + (chainLeg + 1), gap);

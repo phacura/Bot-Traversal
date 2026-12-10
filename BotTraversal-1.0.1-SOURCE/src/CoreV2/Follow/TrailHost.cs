@@ -36,6 +36,7 @@ namespace BotTraversal.CoreV2.Follow
             internal string Id;
             internal int Cursor;
             internal readonly Dictionary<int, int> Failures = new Dictionary<int, int>();   // episode id -> failed / abandoned crossings
+            internal readonly Dictionary<int, int> OwnAiSetAsides = new Dictionary<int, int>();   // RC254: episode id -> give-backs to the own logic set aside
             internal int ActiveEdgeId = -1, ActiveEpisode = -1, ActiveEndSeq;
             internal string ActiveSource;
             internal float ActiveSince, ActiveDemoAt;
@@ -101,6 +102,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int LaterStarts;   // RC173k: Walk steps passed over with the body at a later start
         internal static int OnMeshDetours, OnMeshGaps;   // RC176a: detours past a trail walked on the NavMesh / the gaps found on it
         internal static int FightSetAside;   // RC240: trail steps set aside in a fight (not counted, still owed)
+        internal static int OwnAiSetAside;   // RC254: steps given back to the own logic before their crossing, set aside (OwnAiGiveBackPolicy)
         internal static int HeldCrossings, HeldRefusals;   // RC173f: held records crossed (the plain NavMesh does not walk them) / still held
         internal static readonly List<float> ChainGaps = new List<float>();
         internal static readonly List<float> DemoLags = new List<float>();
@@ -121,6 +123,7 @@ namespace BotTraversal.CoreV2.Follow
             RetiresHeldOpen = StagingDetours = 0;   // RC206
             WalkedOnSkips = 0;   // RC207
             FightSetAside = 0;   // RC240
+            OwnAiSetAside = 0;   // RC254
             Crossed = Failed = Abandoned = ChainNext = ChainLanes = ChainLaneMisses = TemporaryBuilt = TemporaryRefused = 0;
             LanePointsDropped = 0;   // RC172c3
             Futiles = RouteCredits = 0;
@@ -714,9 +717,22 @@ namespace BotTraversal.CoreV2.Follow
             bool repeat = false;   // RC196
             // RC240: in a fight a step the own logic took, a staging route that failed or a refusal is set aside (it stays owed)
             bool counted = f.ActiveEpisode <= 0 || FightTraversalPolicy.Counts(reason, attempted, PitTrailDriver.Fighting(bot, now));   // a lane back: as before
+            // RC254: a step given back to the own logic before its crossing began is set aside once (OwnAiGiveBackPolicy)
+            bool ownAiSetAside = false;
+            if (counted && f.ActiveEpisode > 0)
+            {
+                f.OwnAiSetAsides.TryGetValue(f.ActiveEpisode, out int before);
+                if (OwnAiGiveBackPolicy.SetsAside(reason, attempted, before))
+                {
+                    f.OwnAiSetAsides[f.ActiveEpisode] = before + 1;
+                    OwnAiSetAside++;
+                    counted = false;
+                    ownAiSetAside = true;
+                }
+            }
             if (!counted)
             {
-                FightSetAside++;
+                if (!ownAiSetAside) FightSetAside++;
                 f.Failures.TryGetValue(f.ActiveEpisode, out n);
             }
             else if (f.ActiveEpisode > 0)
@@ -736,7 +752,8 @@ namespace BotTraversal.CoreV2.Follow
                 episode = f.ActiveEpisode, edgeId, source = f.ActiveSource, outcome = attempted ? "failed" : "abandoned", reason,
                 seconds = Math.Round(now - f.ActiveSince, 2), failures = n, givesUp = counted && n >= TrailPolicy.MaxFailuresPerEpisode, chainStep = f.ChainSteps,
                 repeat,   // RC196: the same failure again (not counted)
-                fightSetAside = !counted,   // RC240
+                fightSetAside = !counted && !ownAiSetAside,   // RC240
+                ownAiSetAside,   // RC254
                 laneKept   // RC241
             });
             ClearActive(f);

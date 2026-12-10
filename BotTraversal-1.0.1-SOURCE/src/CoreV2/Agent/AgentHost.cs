@@ -97,6 +97,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int GapStartGates, GapCrouchLate;   // RC213: gap walks gated at the tested line's start / gone down at their crouch point
         internal static float QueueCrossingWaitSeconds;              // RC173m: queue seconds behind a crossing bot (not counted toward the hard limit)
         internal static int DropSprintReleases, DropLandedStops, LowerLandingsOnWay;   // RC173l: Drop walked off, landed body stood past the settle point, lower landing finished on the way
+        internal static int RecoverBelowExit, LegsFromBelow;   // RC254: unstick steps that ended under the settle point (RecoveryEndPolicy), chain legs not started from under a leg end
         internal static int WaitsOutOfOtherLane, WaitSprintReleases;   // RC173: a waiter left another crossing link's lead-in lane / stopped sprinting
         internal static int WaitsOutOfOwnLeadIn;   // RC173i: a waiter left the lead-in of its own link while a teammate ran in
         internal static int LegacyOccupied;   // RC172b: entries held back by a legacy follower's crossing
@@ -674,6 +675,7 @@ namespace BotTraversal.CoreV2.Agent
             StagingOccupiedWaits = StagingOccupiedReleases = 0;   // RC250
             WaitsOutOfOtherLane = WaitSprintReleases = WaitsOutOfOwnLeadIn = 0;   // RC173, RC173i
             DropSprintReleases = DropLandedStops = LowerLandingsOnWay = 0;   // RC173l
+            RecoverBelowExit = LegsFromBelow = 0;   // RC254
             WalksStartedInside = RecoveryRequeues = 0; QueueCrossingWaitSeconds = 0f;   // RC173m
             RunUpHolds = RunUpWaitsOut = RunUpRetreats = RunUpStandIns = LineSplits = 0; global::BotTraversal.CoreV2.Follow.TrailHost.StandIns = 0;   // RC173n
             QueueGrantsReturned = QueueLineMoving = DropAirborneExitSides = DropTeleportsKeptBelow = 0;   // RC173o
@@ -780,6 +782,7 @@ namespace BotTraversal.CoreV2.Agent
                 laterStarts = global::BotTraversal.CoreV2.Follow.TrailHost.LaterStarts,   // RC173k
                 rc173l = new { dropSprintReleases = DropSprintReleases, dropLandedStops = DropLandedStops, lowerLandingsOnWay = LowerLandingsOnWay,
                                leaderOffMap = global::BotTraversal.CoreV2.Follow.TrailHost.LeaderOffMaps, movers = global::BotTraversal.Api.ExternalMovers.Summary() },   // RC173l
+                rc254 = new { recoverBelowExit = RecoverBelowExit, legsFromBelow = LegsFromBelow, ownAiSetAside = global::BotTraversal.CoreV2.Follow.TrailHost.OwnAiSetAside },   // RC254
                 scheduler = AgentScheduler.Summary(),   // RC173u
                 ownLogic = OwnLogic.Summary(),   // RC173v rule 1
                 rc175e = new { nativeLimits = global::BotTraversal.CoreV2.Host.NativeMoveLimitsReader.Summary(), landingsFurther = ObstacleProbe.LandingsFurther },   // RC175e (discovery: rc175.discovery.knownShown / climbsOver)

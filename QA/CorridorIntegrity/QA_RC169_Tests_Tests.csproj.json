@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "checks": 2691,
+  "checks": 2706,
   "ladderSequences": 258048,
   "ladderWorstSeconds": 8,
   "ladderWorstPath": "Attempted/EntrySide: RetryTransient\u003EAlternateTemplate\u003EReturnAndRouteAround\u003EReleaseUnreachable",
@@ -350,6 +350,7 @@
     "agents stop a body only at a wait spot or a door (OffMeshHoldPolicy.cs)",
     "agents stop a body only at a wait spot or a door (OwnAiReleasePolicy.cs)",
     "agents stop a body only at a wait spot or a door (PosturePolicy.cs)",
+    "agents stop a body only at a wait spot or a door (RecoveryEndPolicy.cs)",
     "agents stop a body only at a wait spot or a door (RollingStartPolicy.cs)",
     "agents stop a body only at a wait spot or a door (SafeSpots.cs)",
     "agents stop a body only at a wait spot or a door (SprintGuard.cs)",
@@ -407,8 +408,7 @@
     "RC169b: a body in Recover holds the whole link, Walk too",
     "RC169b: once the stuck body is out of the lane the next bot is admitted",
     "RC169b: that handoff is measured (freed 3.0 s, granted 3.4 s)",
-    "RC169b: a Walk follower granted behind a crossing body is not a handoff",
-    "RC169b: a bot that arrives after the link was freed has no handoff gap"
+    "RC169b: a Walk follower granted behind a crossing body is not a handoff"
   ],
   "physicsSimulated": false,
   "vaultEntrySimulations": 48,

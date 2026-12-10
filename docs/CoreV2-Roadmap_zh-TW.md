@@ -1518,7 +1518,16 @@
 | 起因 | RC251 實機：(1) Ghost 的 staging 路線（DropDown，23 m）被自己的等補血邏輯直接 `BotMover.Stop` 清掉（移動守衛不擋直接的 Stop），代理在 Tracking、沒有移動路線、`MoverStoppedShort` 只看 4 m 內，站 13 s 後 softWaitCapExceeded 傳送；(2) 戰鬥後 Ghost／Knight／Leon 被 PostCombat／PatrolCombatWait 留住，玩家在 15.9–23.4 m 外，20 s 後被看門狗傳送（全局 4 次傳送中的 3 次）；(3) 拒絕的重試 24/30 次來自邏輯約每秒一換；(4) PIT 原本個性的戰鬥移動經 `BotOwner.GoToPoint`（已開範圍），但掩護、推進、後退的選點用原始 `NavMesh.CalculatePath`，連結被剝掉。 |
 | 內容 | `RouteLostPolicy`：BT 握著路線、移動沒路線、身體不動、離目標 > 2 m、代理沒在控制／排隊、沒在等自己的邏輯、沒有政策停住，1.5 s 後重下（staging 走普通 NavMesh，chase 走連結），20 s 內最多 2 次，之後交還（Tracking 中以 `released:routeLost` 結束，`FightTraversalPolicy.SetAside` 不計），6 s 後再問；`v2.pit.routeLost`。`AfterFightChasePolicy`：戰後觀察 ≥ 8 s、不在戰鬥、沒有停住、BT 沒在帶、自己的邏輯不是跟隨、站著 ≥ 4 s、玩家走了 ≥ 3 m 且距離 > 跟隨距離 + 5 m → 下一個 Leader 決策以 chase 帶回（每次戰鬥結束一次，觀察以 btRoute 結束）；`v2.pit.afterFightChase`。`OwnBrainScope`：前綴（最先）／finalizer 掛在 `BotOwner.Brain.Agent` 型別的 `Update` 上，該 agent 屬於 OwnLinks 開著、沒有 BT 路線的隊友時，以 `OwnPathAreas` 開連結範圍（`FightTraversalPolicy.ScopesOwnThinking`）。`RouteRefusalPolicy.RetryNow(..., sinceLastTry)`：邏輯改變只在上次嘗試 ≥ 2 s 後馬上重問。summary `rc252`；分析器 RC252，逐 Bot 路線結果分開 setAside／abandoned。 |
 | 驗證 | 測試第 151 節（三個規則、RC251 的 10 Hz 模擬：停一次 1.5 s 後重下、一直被停 2 次後交還都在 20 s 軟上限內、24 次邏輯改變重試 ≤ 12 次、RC251 三個戰後案例 8 s 追上；接線順序、掛勾找法、summary、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC253：實機驗收（打完直接往前走，看 RC252 一節：路線被停掉後重下／交還、戰後帶回、自己思考範圍的次數，以及看門狗傳送剩幾次）。 |
+| 下一步 | RC253 實機（2026-12-10，大地圖，兩局）：看門狗傳送 0（RC251 為 4）、路線遺失重下 1+1 都接回、自己思考範圍 1863／8671 次、戰後帶回沒觸發（沒有「被留住、玩家走開」的情況）。發現：一般 Bot 的 Jump 跳不夠高掉到下層，救援只比水平距離 → unstuckToExit 記成跨過，分段連結的下一段從下層開始 0.03 s 失敗；兩個隊友補血時還沒跨就交還、各算 1 次失敗 → RC254。 |
+
+## RC254（2.0.2）：終點連高度判斷、不從下層接下一段、交還第一次擱著
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC253 實機：(1) 一般 Bot 在 Jump（分段連結第 1 段，終點在 NavMesh 外的箱頂）兩次 jumpFellShort（最高 0.71–0.74 m，往前 3.5–3.8 m，落差 1.75 m），仲裁 UnstickToNearestEnd 選 settle，`TickRecover` 只比水平距離 → `unstuckToExit` → partial → Exit → `ContinueLeg` 記 leg1 crossed（ledger 3/3，實際 1/3），下一段 gap Walk 以身體為 staging（y -0.68）開始，0.03 s `fellBelowCorridor`；(2) 兩局各一次隊友在 Queue／Tracking 時自己的補血邏輯接手，RC173w 交還 `released:ownAi`，非戰鬥照算失敗。 |
+| 內容 | `RecoveryEndPolicy`：`Below`（終點高於身體 > 1 m）、`UnderSettle`（非 Drop）、`Arrived`（往 settle 時要在同一層）、`NextLegFromBelow`。`TickRecover`：往 settle 水平到達但在下方 → `v2.agent.belowExit`，`Detour("belowExit:…")`，ticket 以 `belowExitRoutedAround` 結束（失敗）。`ContinueLeg`：身體在剛走完那段 settle 下方 > 1 m → `v2.agent.legFromBelow`，結束分段，不接下一段。`OwnAiGiveBackPolicy`：未嘗試的 `released:ownAi` 每一步第 1 次擱著（`TrailHost` 記 `ownAiSetAside`），之後照算；戰鬥規則不變。summary `rc254`；分析器 RC254（含舊 log：unstuckToExit、分段開始 0.5 s 內失敗）。 |
+| 驗證 | 測試第 152 節（RC253 的身體高度：箱頂 1.07、地面 -0.68；Drop 例外；入口側維持水平判斷；交還第一次擱著、一直不放手仍會走到放棄；接線順序、summary、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC255：實機驗收（看 RC254 一節：belowExit／legFromBelow、分段連結 0.5 s 內失敗目標 0、交還擱著次數；RC252 的戰後帶回仍待驗證）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

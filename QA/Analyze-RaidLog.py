@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc254_section(events, w, out)  # RC254: ends reached at their height, no leg from below, own-logic give-backs set aside once
     rc252_section(events, w, out)  # RC252: lost routes issued again, after-fight chases, own thinking over the links
     rc250_section(events, w, out)  # RC250: refused fight routes, occupied staging points, teammates walked aside
     rc248_section(events, w, out)  # RC248: owed steps kept when the way over them is shorter on the NavMesh
@@ -2127,7 +2128,7 @@ def rc172b_section(events, w, out):
             p = e.get('payload') or {}
             # RC252: a step set aside (a refusal, a fight, a route thrown away) is owed still - not an abandoned step
             outcome = p.get('outcome')
-            if outcome == 'abandoned' and p.get('fightSetAside'):
+            if outcome == 'abandoned' and (p.get('fightSetAside') or p.get('ownAiSetAside')):   # RC254: ownAiSetAside
                 outcome = 'setAside'
             v2cross[(names.get(_bot_id(e)), outcome)] += 1
     leg = collections.Counter()
@@ -3050,6 +3051,58 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc254_section(events, w, out):
+    """RC254 (2.0.2). The RC253 raids: a general bot's jump onto a raised top rose too little twice and the body fell 1.75 m to
+    the floor beside the top; the unstick step's planar arrival under the settle point turned the failure into a crossing
+    (unstuckToExit, counted in the outcome ledger) and the leg chain started its walk along the top from the floor, which
+    failed at once (fellBelowCorridor). And a follower's trail step given back to its own logic while it healed, before any
+    crossing began, was counted as the step's failure (twice in two raids). Now an end is reached only at its height
+    (v2.agent.belowExit: routed around from the floor, still a failure), no leg starts from under the leg before
+    (v2.agent.legFromBelow), and the first give-back of a step before its crossing is set aside (trail result ownAiSetAside).
+    Older logs: unstuck-to-exit ends and chain legs that failed within 0.5 s of their start."""
+    below = [e for e in events if e.get('eventType') == 'v2.agent.belowExit']
+    from_below = [e for e in events if e.get('eventType') == 'v2.agent.legFromBelow']
+    to_exit = [e for e in events if e.get('eventType') == 'v2.arbiter.result' and (e.get('payload') or {}).get('outcome') == 'unstuckToExit']
+    starts = {}
+    quick = []
+    for e in events:
+        t = e.get('eventType'); p = e.get('payload') or {}
+        key = (_bot_id(e), p.get('edgeId'))
+        if t == 'v2.agent.crossing' and p.get('trigger') == 'legChain':
+            starts[key] = e.get('raidTime', 0)
+        elif t == 'v2.agent.failure' and p.get('failure') == 'Attempted' and key in starts:
+            if e.get('raidTime', 0) - starts.pop(key) <= 0.5:
+                quick.append(e)
+    results = [e for e in events if e.get('eventType') == 'v2.trail.result' and (e.get('payload') or {}).get('reason') == 'released:ownAi']
+    set_aside = [e for e in results if (e.get('payload') or {}).get('ownAiSetAside')]
+    counted = [e for e in results if not (e.get('payload') or {}).get('ownAiSetAside') and not (e.get('payload') or {}).get('fightSetAside')]
+    sums = [((e.get('payload') or {}).get('rc254')) for e in events if e.get('eventType') == 'v2.agent.summary']
+    sums = [x for x in sums if x]
+    if not below and not from_below and not to_exit and not quick and not results and not sums:
+        return
+    w('')
+    w("## RC254 ends reached at their height, no leg from below, own-logic give-backs set aside once")
+    w('- Unstick steps ended under the settle point and routed around from the floor (still failures): %d' % len(below))
+    for e in below[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: #%s %s %.2f m under the settle point (%s)' % (e.get('raidTime', 0), nick(e), p.get('edgeId'), p.get('kind'), p.get('below') or 0, p.get('detail')))
+    w('- Unstick steps that ended at the exit (a crossing): %d' % len(to_exit))
+    w('- Chain legs not started from under the leg before: %d' % len(from_below))
+    w('- Chain legs that failed within 0.5 s of their start (target 0): %d' % len(quick))
+    for e in quick[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: #%s %s %s' % (e.get('raidTime', 0), nick(e), p.get('edgeId'), p.get('kind'), p.get('reason')))
+    w('- Trail steps given back to the own logic before their crossing: set aside %d, counted %d (fights left out)' % (len(set_aside), len(counted)))
+    for e in (set_aside + counted)[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: #%s %s, failures %s' % (e.get('raidTime', 0), nick(e), p.get('edgeId'), 'set aside' if p.get('ownAiSetAside') else 'counted', p.get('failures')))
+    if sums:
+        last = sums[-1]
+        w('- Summary: recoverBelowExit %s, legsFromBelow %s, ownAiSetAside %s' % (last.get('recoverBelowExit'), last.get('legsFromBelow'), last.get('ownAiSetAside')))
+    out['rc254'] = {'belowExit': len(below), 'unstuckToExit': len(to_exit), 'legsFromBelow': len(from_below), 'quickLegFailures': len(quick),
+                    'ownAiSetAside': len(set_aside), 'ownAiCounted': len(counted)}
 
 
 def rc252_section(events, w, out):
