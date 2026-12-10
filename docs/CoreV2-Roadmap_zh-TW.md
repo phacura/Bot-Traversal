@@ -1536,7 +1536,16 @@
 | 起因 | RC255 實機（raid 160536，大地圖）：(A) 戰後移動的終點不是 BT 的目標（掩護點），RC252 的路線遺失要等身體停下（11–14 s 後）；(B) 欠步只在交派時決定一次；(C) `BuildLanes` 貪心選證明最多的下一段、不回溯，700022 繞回起點；(D) #251 等紀錄的終點在 NavMesh 外，Bot 實際落腳一致在 NavMesh 上。 |
 | 內容 | `RouteReplacedPolicy`：BT 握著路線、移動有路線、`RealDestPoint` 離目標 > 3 m、身體離目標 > 2 m、沒戰鬥、自己的邏輯是跟隨、代理沒控制、沒在等 → 1 s 後重下（共用 `RouteLostPolicy` 的額度與交還），`v2.pit.routeLost` `cause`、`moverTo`、`moverOff`。`StepRecheckPolicy` + `TrailHost.RecheckActive`：`AgentHost.TrailStepAhead`（Tracking／Queue／Approach、沒握身體）離起步點 > 4 m、沒戰鬥，每 2 s 用 `ShouldSkip`（含 `ViaStepEnd`、隊友規則）重算，跳過則退休欠步、清掉 active、`AgentHost.EndFor(stepRecheck)`，`v2.trail.stepRecheck`。`LegChainPolicy` `Extend`／`Try`：`LegOrder`（終點在 NavMesh 優先、再證明數）、深度優先回溯（每個第一段最多 2000 步）、`RoundTrip`（0.5 m／0.5 m）；`LastBacktracks` 等寫進 `link.legChains.rc256`。`LandingBook` + `LandingStore`：每次 crossed 記起點／落點（離紀錄兩端 4 m／6 m 內，每筆最多 8 點），`Consistent`（≥ 2 且 ≥ 一半在 1 m／0.5 m 內，取平均）；驗證時 entry／exitOffNavMesh 的紀錄用一致點重驗，能發佈才保留，`v2.landing`；發佈後 `v2.unpublishedCrossed`。summary `rc256`；分析器 RC256。版本 2.1.0。 |
 | 驗證 | 測試第 153 節（四個規則；RC255 的數字：#251 的 175 次落點、#251→#231／#252 的分段、700022 的繞回；接線順序、summary、檔案只在 Data/CoreV2、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移（版本 2.1.0）。 |
-| 下一步 | RC257：實機驗收，同一張地圖兩局（第一局累積落腳點，第二局看 (D) 用落腳點發佈、`v2.unpublishedCrossed` 減少；有交戰看 (A)／(B)）。 |
+| 下一步 | RC257 實機前的一局（raid 170507，2026-12-10，大地圖）：沒有錯誤；(B) 2 次合理、(C) 可用分段連結 24 → 30、橋上 #700023 被走 2 次；(A)、(D) 還沒觸發。橋上繞遠路的原因：RC246 捷徑拒絕分段連結（`link:notRegistry`）→ RC257。 |
+
+## RC257（2.1.0）：一般跟隨的捷徑也走已發佈的分段連結
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | raid 170507：橋上 WT + DropDown 只以分段連結 #700023 發佈；`LinkShortcutPolicy.LinkRefusal` 只收 registry id，6 次 `link:notRegistry`；Chris／Ghost 離跳下處 1 m 仍繞 35 m，追趕的 Knight／Leon 走 #251 + #252 成功。 |
+| 內容 | `LinkShortcutPolicy.ChainLink`（`LegChainPolicy.IsLegChain`）；`LinkRefusal` 多一個 `legFailedThisRaid`：分段連結要已發佈、不是試用（證明數取最弱一段）、這局沒有任何一段失敗。`LinkShortcuts`：捷徑的邊加上分段連結的每一段（每段結果都算），`LegFailed`、summary `chainsAllowed`。分析器 RC257。Fika 附加元件重建（2.1.0）。標記 `V2-RC257-SPT416`。 |
+| 驗證 | 測試第 154 節（分段連結接受與拒絕、gap／暫時／示範 id 仍拒絕、接線、summary、規則沒有名稱、分析器、文件）。RC246 的 pin 依規則遷移。 |
+| 下一步 | RC258：實機，在橋上讓隊友跟著、你跳下，看 RC257 一節的分段連結捷徑；同地圖再一局看 RC256 (D)。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

@@ -2,7 +2,7 @@
 
 讓 Bot 會翻越、攀爬、跳躍、跳下、鑽過窄處，跟你走同一條路。Bot Traversal 從你自己的移動學會地圖上的這些地方，把它們變成只有 Bot Traversal 看得到的導航連結（link），讓你的 PIT 隊友和其他 Bot 使用。
 
-適用 SPT 4.1.6。版本標記 `2.1.0+RC256.SPT416`（`V2-RC256-SPT416`）。
+適用 SPT 4.1.6。版本標記 `2.1.0+RC257.SPT416`（`V2-RC257-SPT416`）。
 
 ## 它會做什麼
 
@@ -32,7 +32,7 @@
 1. **客戶端（必要）：** 把 `BotTraversal.dll` 放到 `BepInEx/plugins/BotTraversal/`。第一次啟動時會在同一個資料夾建立 `Data/`。
 2. **Fika 附加元件（只有用 Fika 時）：** 把 `BotTraversal.FikaSync.dll` 放在 `BotTraversal.dll` 旁邊。host、每個 client、Headless 都要放。單機遊玩不用放；放了也只會因為沒有 Fika 而不載入。
 3. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的「01b Suppress All Bot Spawns」或測試 Bot 時才需要。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.1.0 一起用。
-4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.1.0 loaded: V2-RC256-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.1.0 loaded`（附加元件要和 Bot Traversal 同一版）。
+4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.1.0 loaded: V2-RC257-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.1.0 loaded`（附加元件要和 Bot Traversal 同一版）。
 
 從舊版升級：直接覆蓋 DLL。學到的資料會保留並沿用。
 
@@ -100,6 +100,7 @@
 - **走去起步點的路上會重新比較：** 要不要照你的路線走那一步，以前只在一開始決定一次。現在隊友走向那一步的起步點時，每 2 秒用同一套規則再比一次：直接走到你身邊比較短時就跳過那一步跟上來（不算失敗）。
 - **連續動作找得到完整的接法：** 一段接一段的連結，以前每次挑證明最多的下一段，走進死路就整條放棄。現在優先挑終點在 NavMesh 上（能把整條接完）的那一段，走不通會退回去試別的；繞回起點的接法不要。
 - **用 Bot 實際落腳的地方發佈：** 有些示範的終點停在邊緣上、不在 NavMesh（例如你跳下時先落在一個小台子），以前永遠發佈不了，即使隊友已經走過上百次。現在 BT 會記下每次跨過後 Bot 實際站到的位置（`Data/CoreV2/<地圖>.landings.json`），至少 2 次落在同一個 NavMesh 上的地方時，就用那裡當終點來驗證、發佈；起點不在 NavMesh 時也一樣用 Bot 實際起跳的地方。每局 log 會列出「示範過、也走過，但還沒發佈」的地方和原因。
+- **一般跟隨時也走分段連結（RC257）：** 例如橋上「走過去再跳下」這種由兩段組成的連結，以前只有追趕時會走，一般跟隨時隊友會沿坡道繞一大圈。現在已發佈、證明足夠、這局沒失敗過的分段連結，一般跟隨時也會用來抄近路。
 
 ## 2.0.2 的主要改變
 

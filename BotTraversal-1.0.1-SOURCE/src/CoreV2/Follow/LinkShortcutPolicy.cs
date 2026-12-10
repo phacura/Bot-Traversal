@@ -15,8 +15,8 @@ namespace BotTraversal.CoreV2.Follow
     /// It is decided after everything the trail owes - a step the player demonstrated is always crossed first, the shortcut
     /// is only asked when nothing is owed - and only on the follower's own following (no fight, no hold, no BT route, the
     /// own logic is the follow logic or none). Only links of the registry that have been proven may carry a shortcut: never a
-    /// live demonstration, a trail step, a leg chain or lane, a trial link that still needs its proofs, or a link a bot failed
-    /// in this raid - so the demonstrations, the learning store's counts and the trial proofs are what they were.
+    /// live demonstration, a trail step, a lane, a trial link that still needs its proofs, or a link a bot failed
+    /// in this raid (RC257: a published leg chain that is no trial link counts as proven, unless a leg failed) - so the demonstrations, the learning store's counts and the trial proofs are what they were.
     /// Once under way the shortcut is kept with a looser bound (no flapping), ends after <see cref="HoldSeconds"/>, and a
     /// follower waits <see cref="CooldownSeconds"/> before the next one. Pure, offline-testable.
     /// </summary>
@@ -69,13 +69,22 @@ namespace BotTraversal.CoreV2.Follow
         /// <summary>A link of the registry, kept from raid to raid (not a demonstration, trail step, lane, leg chain or gap of this raid).</summary>
         internal static bool RegistryLink(int id) => id > 0 && id < LegChainPolicy.IdBase;
 
-        /// <summary>Why this link may not carry a shortcut (null: it may).</summary>
-        internal static string LinkRefusal(int id, bool published, bool trial, bool failedThisRaid)
+        /// <summary>
+        /// RC257 (raid 20261210-170507, a large map): a bridge's walk + drop down is published only as a leg chain (its
+        /// second leg is no link of its own), so every shortcut over it was refused as "notRegistry" - two followers 1 m from
+        /// the drop ran a 35 m way round while the two that chased went down the chain. A published leg chain that is no trial
+        /// link (its proofs are its weakest leg's, LegChainPolicy) carries a shortcut like a link of the registry, unless one of
+        /// its legs failed this raid; a chase over it already counts its legs, so the learning is what it was.
+        /// </summary>
+        internal static bool ChainLink(int id) => LegChainPolicy.IsLegChain(id);
+
+        /// <summary>Why this link may not carry a shortcut (null: it may). <paramref name="legFailedThisRaid"/>: a leg of a leg chain failed this raid.</summary>
+        internal static string LinkRefusal(int id, bool published, bool trial, bool failedThisRaid, bool legFailedThisRaid = false)
         {
-            if (!RegistryLink(id)) return "notRegistry";
+            if (!RegistryLink(id) && !ChainLink(id)) return "notRegistry";
             if (!published) return "notPublished";
             if (trial) return "trial";
-            if (failedThisRaid) return "failedThisRaid";
+            if (failedThisRaid || legFailedThisRaid) return "failedThisRaid";
             return null;
         }
 

@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc257_section(events, w, out)  # RC257: link shortcuts over published leg chains
     rc256_section(events, w, out)  # RC256: replaced routes issued again, owed steps measured again on the way, leg chains searched, landed ends
     rc254_section(events, w, out)  # RC254: ends reached at their height, no leg from below, own-logic give-backs set aside once
     rc252_section(events, w, out)  # RC252: lost routes issued again, after-fight chases, own thinking over the links
@@ -3052,6 +3053,29 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc257_section(events, w, out):
+    """RC257 (2.1.0). Raid 20261210-170507 (a large map, RC256): a bridge's walk + drop down is published only as a leg chain,
+    and every normal-following shortcut over it was refused as 'link:notRegistry' - two followers 1 m from the drop ran a 35 m
+    way round while the two that chased went down the chain. Now a published leg chain that is no trial link and has no leg
+    failed this raid carries a shortcut (v2.pit.shortcut edges, the summary's rc246 chainsAllowed)."""
+    def chain(i):
+        return isinstance(i, int) and 700000 < i < 800000
+    starts = [e for e in events if e.get('eventType') == 'v2.pit.shortcut' and (e.get('payload') or {}).get('phase') == 'start']
+    over = [e for e in starts if any(chain((x or {}).get('id')) for x in ((e.get('payload') or {}).get('edges') or []))]
+    legs = [e for e in events if e.get('eventType') == 'v2.pit.shortcutLink']
+    sums = [((((e.get('payload') or {}).get('rc246')) or {}).get('shortcuts')) for e in events if e.get('eventType') == 'v2.pit.summary']
+    sums = [x for x in sums if isinstance(x, dict)]
+    last = sums[-1] if sums else {}
+    w('')
+    w('## RC257 link shortcuts over published leg chains')
+    w(f"- Shortcuts started {len(starts)}, of them over a leg chain {len(over)}; links crossed on shortcuts {sum(1 for e in legs if (e.get('payload') or {}).get('outcome') == 'crossed')}, failed {sum(1 for e in legs if (e.get('payload') or {}).get('outcome') != 'crossed')} (target 0)")
+    for e in over[:8]:
+        p = e.get('payload') or {}
+        w(f"  - {fmt(e.get('raidTime'))} s {nick(e)}: plain {p.get('plain')} m vs links {p.get('links')} m, edges {[x.get('id') for x in (p.get('edges') or [])]}")
+    ref = (last.get('refusals') or {}) if isinstance(last, dict) else {}
+    w(f"- Summary: chains allowed {last.get('chainsAllowed', '-')}, refused as notRegistry {ref.get('link:notRegistry', 0)} (leg chains no longer among them), failed this raid {ref.get('link:failedThisRaid', 0)}")
 
 
 def rc256_section(events, w, out):

@@ -35,7 +35,7 @@ namespace BotTraversal.CoreV2.Follow
         private static readonly List<int> Used = new List<int>(8), Near = new List<int>(4);
         private static NavMeshPath plainPath, linkPath;
 
-        internal static int Checks, Started, Kept, Ended, LinksCrossed, LinksFailed;
+        internal static int Checks, Started, Kept, Ended, LinksCrossed, LinksFailed, ChainsUsed;
         internal static float SavedMetres;
         private static readonly Dictionary<string, int> Refusals = new Dictionary<string, int>(StringComparer.Ordinal);
         private static readonly Dictionary<string, int> EndReasons = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -46,7 +46,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static void ResetRaid()
         {
             States.Clear(); FailedLinks.Clear(); Refusals.Clear(); EndReasons.Clear();
-            Checks = Started = Kept = Ended = LinksCrossed = LinksFailed = 0;
+            Checks = Started = Kept = Ended = LinksCrossed = LinksFailed = ChainsUsed = 0;
             SavedMetres = 0f;
         }
 
@@ -84,6 +84,9 @@ namespace BotTraversal.CoreV2.Follow
                 return false;
             }
             s.Edges.Clear(); s.Edges.AddRange(Used);
+            foreach (int id in Used)   // RC257: a leg chain's crossings are noted per leg
+                if (LinkShortcutPolicy.ChainLink(id) && PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge c) && c?.Legs != null)
+                    foreach (TraversalEdge leg in c.Legs) if (leg != null && !s.Edges.Contains(leg.Id)) s.Edges.Add(leg.Id);
             if (keeping) { Kept++; return true; }
             s.Active = true; s.Since = now; s.Plain = plain; s.Link = link; s.Crossed = s.Failed = 0;
             Started++;
@@ -126,10 +129,20 @@ namespace BotTraversal.CoreV2.Follow
             foreach (int id in Used)
             {
                 bool published = PrivateLinkPublisher.TryGetEdge(id, out TraversalEdge e) && e != null;
-                string refusal = LinkShortcutPolicy.LinkRefusal(id, published, published && e.Trial, FailedLinks.Contains(id));
+                string refusal = LinkShortcutPolicy.LinkRefusal(id, published, published && e.Trial, FailedLinks.Contains(id),
+                    published && LegFailed(e));   // RC257: leg chains too
+                if (refusal == null && LinkShortcutPolicy.ChainLink(id)) ChainsUsed++;
                 if (refusal != null) return "link:" + refusal;
             }
             return null;
+        }
+
+        /// <summary>RC257: a leg of this leg chain failed this raid.</summary>
+        private static bool LegFailed(TraversalEdge e)
+        {
+            if (e?.Legs == null) return false;
+            foreach (TraversalEdge leg in e.Legs) if (leg != null && FailedLinks.Contains(leg.Id)) return true;
+            return false;
         }
 
         /// <summary>The route's length to the first corner where one of its links starts (NaN: none).</summary>
@@ -191,7 +204,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             enabled = Enabled, checks = Checks, started = Started, kept = Kept, ended = Ended, endReasons = EndReasons,
             crossed = LinksCrossed, failed = LinksFailed, savedMetres = Math.Round(SavedMetres, 1), refusals = Refusals,
-            failedLinks = FailedLinks.Count
+            failedLinks = FailedLinks.Count, chainsAllowed = ChainsUsed   // RC257: leg chains passed for a shortcut
         };
     }
 }

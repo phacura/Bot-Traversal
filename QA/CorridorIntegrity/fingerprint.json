@@ -1,5 +1,5 @@
 {
-  "dllSha256": "40A8D4908A442E5E302B93FCE813D73703AF4879C8B33787071CEEB1B8721FB4",
+  "dllSha256": "B3F351DB27DA52CB3D15FD520EACE68C93B9A64F979061BD1E7AEA6B35526F6F",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[from,to,result,straight,at,hit,stride,waypointsTried,endsStood,via,a,b,planar,dy]\u006014::get_a()": {
       "hash": "B4FE318EAF7F67BC46FB70615EEBAF19AC26BD161FD66879443F616C628A6816",
@@ -2203,6 +2203,12 @@
       "strings": [],
       "il": null
     },
+    "\u003CchainsAllowed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_chainsAllowed()": {
+      "hash": "DC40289A51AAF3C9A50A2EB90F1C5D3739B930E57A2AE30D116ABD735DA421B5",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003CchainsAlreadyJoined\u003Ej__TPar anon[chainsAlreadyJoined,middleHolds,middleWaits,retreatsOffNavMesh,belowStaging,airborneHolds,doorsKeptOpen,doorsAssisted,doorAssistsRefused]\u00609::get_chainsAlreadyJoined()": {
       "hash": "607B27404B901D27C7E40641EE232F90E05BF57A2807B4B9BB57845547EC16C3",
       "calls": null,
@@ -2317,8 +2323,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cchecks\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_checks()": {
-      "hash": "649D3AF84074464F5E8DE94F2C5A95D3B00F0C8768DFD1AD0E279A9DF2A075B9",
+    "\u003Cchecks\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_checks()": {
+      "hash": "499D66520FB4D28A756BC65F4F5887B246D31CD5B205B7DD36B5128FAA64A75F",
       "calls": null,
       "strings": [],
       "il": null
@@ -3187,8 +3193,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ccrossed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_crossed()": {
-      "hash": "72A0FFE682463848951104B1D059BE437D9C3D862ED661E7BE97C25F946D1256",
+    "\u003Ccrossed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_crossed()": {
+      "hash": "23A157DCF0373069DD6F9570EE7EE3321A23CF842A51817321A2906ED9DBC58E",
       "calls": null,
       "strings": [],
       "il": null
@@ -5191,8 +5197,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cenabled\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_enabled()": {
-      "hash": "F61EF785CF46D42FF3215E980274E06AB2B4CE757B5FCF78A81D83D8BFDC9C4A",
+    "\u003Cenabled\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_enabled()": {
+      "hash": "E056ADCB822DD124353D633641A16DAA55F9C0AA9FE2B23FFAB97ED510A8506A",
       "calls": null,
       "strings": [],
       "il": null
@@ -5275,8 +5281,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cended\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_ended()": {
-      "hash": "4DAA0DB6DC5363989AF13054242BEB1C4ED4F300707DA0AC78BDAE39A3437771",
+    "\u003Cended\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_ended()": {
+      "hash": "FC44BAB2C6F6C53A22833EC6EC42E9EC32D92E200F79F4FDEAA89DDDCC557B1F",
       "calls": null,
       "strings": [],
       "il": null
@@ -5347,8 +5353,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CendReasons\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_endReasons()": {
-      "hash": "45C3D166D1A56FF8F409976FF1DEAAC5EA62A9C662664F2EC9F7D5FCC254C05C",
+    "\u003CendReasons\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_endReasons()": {
+      "hash": "F6E1035CCE46B1AAC4B1C63B8BEDE102DF14CD10110939E13C0285C225077A89",
       "calls": null,
       "strings": [],
       "il": null
@@ -6295,8 +6301,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cfailed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_failed()": {
-      "hash": "42537223F7035E8F60CF205253741560E38088A0AE82D66E5A88E68068A09600",
+    "\u003Cfailed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_failed()": {
+      "hash": "8D73537655E93921121AEACBC5BE9606C219B1C2E36F75D2BF9C8DE006119FB3",
       "calls": null,
       "strings": [],
       "il": null
@@ -6355,8 +6361,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CfailedLinks\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_failedLinks()": {
-      "hash": "CE5DA6B17D59500A5FC290827AB0CFA146BD1A79885D788B4A6DD6C506D7ECDA",
+    "\u003CfailedLinks\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_failedLinks()": {
+      "hash": "77177BE44D87557F840EDCA3F5AF57D2D57386402AA7F3BCDF541E03BA2CA028",
       "calls": null,
       "strings": [],
       "il": null
@@ -9175,8 +9181,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ckept\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_kept()": {
-      "hash": "E3DDB5A24ADA567242744284076B6AA72EAA45E7F2DCDC647EBC99DA048F3A68",
+    "\u003Ckept\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_kept()": {
+      "hash": "16E77A572869F10F3881F02F27A7706FBEF2758C9C748205040228972526433E",
       "calls": null,
       "strings": [],
       "il": null
@@ -16927,8 +16933,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Crefusals\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_refusals()": {
-      "hash": "50EEB7F2D2E7CF173F4476E8592CC96E6C2A32AA9DD42FB6B8429F7AAE39AE84",
+    "\u003Crefusals\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_refusals()": {
+      "hash": "BBFBB35433FD69C227CA0514118D30E813AC751DA46F73EFDAC337440E9C0043",
       "calls": null,
       "strings": [],
       "il": null
@@ -18463,8 +18469,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CsavedMetres\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_savedMetres()": {
-      "hash": "613DDFE7270A8A9A70C932558FC75131512775E9D0A7C2BC01231ACC96021DA6",
+    "\u003CsavedMetres\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_savedMetres()": {
+      "hash": "8311924FE999E6A10A805432818052DAE0A8534AE37061DD3CE77CC17D8B3345",
       "calls": null,
       "strings": [],
       "il": null
@@ -20377,8 +20383,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cstarted\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::get_started()": {
-      "hash": "A1FD0476DCF920D38243C817D75C07DF03E6CD962FD430AE509A76CF184A1EDD",
+    "\u003Cstarted\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::get_started()": {
+      "hash": "F613A7706974314511B6507959DA3E1139BAFBB1C82BF89986BF321402ACAB59",
       "calls": null,
       "strings": [],
       "il": null
@@ -25537,8 +25543,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::Equals(System.Object)": {
-      "hash": "8313725958D673181902BED3D0FAECE40D3F399CEE2D1E3A7B66E52026CBEA1A",
+    "System.Boolean anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::Equals(System.Object)": {
+      "hash": "6388C3D41CABE8EF49039321744DDB674E245272C8AEB821D0BABDACC49E3ECA",
       "calls": null,
       "strings": [],
       "il": null
@@ -31682,6 +31688,12 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Follow.LinkShortcutPolicy::ChainLink(System.Int32)": {
+      "hash": "8D0048015D647070CE7C58C8A80853A5F42EA430F89EEC0DFA90C780712C8901",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Follow.LinkShortcutPolicy::FailsLink(System.String)": {
       "hash": "E29527E36F6E8D357A27A7FB080D7BD0F50ABEAE6E49718E1EF102A41D5B27D9",
       "calls": null,
@@ -31718,8 +31730,14 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Follow.LinkShortcuts::LegFailed(BotTraversal.CoreV2.Knowledge.TraversalEdge)": {
+      "hash": "A0A55E8A854B80DC55396E240035198ECF410E8F6ED4C1271817933167059E1F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Follow.LinkShortcuts::Wants(EFT.BotOwner,UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Boolean,System.Boolean,System.Single)": {
-      "hash": "906799007126B3D469E4280BC98F52AB9E42F69E33D14EF5A8D0A37AE751C55B",
+      "hash": "E1577504A4DEF4A0AD9714CAFE1EEA8E688CFF54BBD56EB6D680C425C172F92A",
       "calls": null,
       "strings": [],
       "il": null
@@ -36248,8 +36266,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::GetHashCode()": {
-      "hash": "D494538F549F5192F2011195D3A799B8091FC6C8B5EB1D5BCDC729F6D95BE0D3",
+    "System.Int32 anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::GetHashCode()": {
+      "hash": "FF2CB3E1ABDEB11F6EE2D9A5CF1B43B566044245481F309EF666155DB5C6A2C7",
       "calls": null,
       "strings": [],
       "il": null
@@ -40395,7 +40413,7 @@
       "il": null
     },
     "System.Object BotTraversal.CoreV2.Follow.LinkShortcuts::Summary()": {
-      "hash": "BBF92E9E794E0B962BAA4A091BEBEC4BD34D0FE4EB1FA32E9DD5AA7B273AE2C5",
+      "hash": "F39E0F40691EC5B660DDCD991F4387F1912BEDEA27310482804B62B708C4D226",
       "calls": null,
       "strings": [],
       "il": null
@@ -43208,8 +43226,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::ToString()": {
-      "hash": "A870B0BCE9F42A739CBC126F932442F5E485A6542FFAFA12FBD7E243C2E21977",
+    "System.String anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::ToString()": {
+      "hash": "86BDC14EE0CFEBA5AF992B7B18B78B8CA9225587949354BD3678024D906A4292",
       "calls": null,
       "strings": [],
       "il": null
@@ -46122,8 +46140,8 @@
       "strings": [],
       "il": null
     },
-    "System.String BotTraversal.CoreV2.Follow.LinkShortcutPolicy::LinkRefusal(System.Int32,System.Boolean,System.Boolean,System.Boolean)": {
-      "hash": "E50358ABD3D06F2769A9D814BFA84D60EF01A8406837E1DFD939B6BA562CC061",
+    "System.String BotTraversal.CoreV2.Follow.LinkShortcutPolicy::LinkRefusal(System.Int32,System.Boolean,System.Boolean,System.Boolean,System.Boolean)": {
+      "hash": "674E74007C8258EB9460B2E87826F6FD14C1D69D064457EFA70AAEEF7646498B",
       "calls": null,
       "strings": [],
       "il": null
@@ -46147,7 +46165,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Follow.LinkShortcuts::Route(EFT.BotOwner,UnityEngine.Vector3,UnityEngine.Vector3,System.Boolean,System.Single\u0026,System.Single\u0026,System.Single\u0026)": {
-      "hash": "93F4AEFFD00CD9F8018A000D5EBDE98004FC4A09BB0365DB3A9C2CDF6171CE58",
+      "hash": "7BBC14804DEAD14761892BF1491E03250085AAC0105A8E366EAEC817CE1F4687",
       "calls": null,
       "strings": [],
       "il": null
@@ -46291,7 +46309,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "BA2B421DC3373C6896D3E9722881847BB2F8F21682C185B149480BD7AFB21754",
+      "hash": "A6DF463125091535C318D2858778554245E7F052F9D643EDD23572F90FFEF01B",
       "calls": null,
       "strings": [],
       "il": null
@@ -46429,7 +46447,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "BA2B421DC3373C6896D3E9722881847BB2F8F21682C185B149480BD7AFB21754",
+      "hash": "A6DF463125091535C318D2858778554245E7F052F9D643EDD23572F90FFEF01B",
       "calls": null,
       "strings": [],
       "il": null
@@ -47880,8 +47898,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::.ctor(\u003Cenabled\u003Ej__TPar,\u003Cchecks\u003Ej__TPar,\u003Cstarted\u003Ej__TPar,\u003Ckept\u003Ej__TPar,\u003Cended\u003Ej__TPar,\u003CendReasons\u003Ej__TPar,\u003Ccrossed\u003Ej__TPar,\u003Cfailed\u003Ej__TPar,\u003CsavedMetres\u003Ej__TPar,\u003Crefusals\u003Ej__TPar,\u003CfailedLinks\u003Ej__TPar)": {
-      "hash": "455719C96524825F6D1ADFB00F80D531B57C7B03146E9AC2E81C3091FE3AFB6F",
+    "System.Void anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::.ctor(\u003Cenabled\u003Ej__TPar,\u003Cchecks\u003Ej__TPar,\u003Cstarted\u003Ej__TPar,\u003Ckept\u003Ej__TPar,\u003Cended\u003Ej__TPar,\u003CendReasons\u003Ej__TPar,\u003Ccrossed\u003Ej__TPar,\u003Cfailed\u003Ej__TPar,\u003CsavedMetres\u003Ej__TPar,\u003Crefusals\u003Ej__TPar,\u003CfailedLinks\u003Ej__TPar,\u003CchainsAllowed\u003Ej__TPar)": {
+      "hash": "773A18126177D43C7578E39DB008ACE919FD83182C8B9E70220E8D807248874C",
       "calls": null,
       "strings": [],
       "il": null
@@ -50612,7 +50630,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
-      "hash": "CC394314BE1D04B76A3F796EEB960BE305BD3D5A5D575DBB6BA15C2A1281DDE6",
+      "hash": "924336D972980A10B2F0AC899983AC1966DF22B85129F659563548773582EC64",
       "calls": null,
       "strings": [],
       "il": null
@@ -52567,7 +52585,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "3BAA14C0F16DFF146358F08561AC37351D99672A48C6EF347A9C16670524FAF8",
+      "hash": "7C14EE040962A988B4CB4F0D5A6566D15D60468F32D28E7DF9A1FD831F1B923E",
       "calls": null,
       "strings": [],
       "il": null
@@ -53411,7 +53429,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Follow.LinkShortcuts::ResetRaid()": {
-      "hash": "18968063D5619C4A790B4ED8DCC0AFF25BC3AC3EFA95CE2B6B38F30E308E990E",
+      "hash": "0E43D1CB2E3EAD58FD6103FB7D336FEAD5493FC2CD2A48D2FE74319F80F5C9D1",
       "calls": null,
       "strings": [],
       "il": null
@@ -54263,7 +54281,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.FallSpots::NoteExit(EFT.BotOwner,UnityEngine.Vector3,System.String)": {
-      "hash": "3D02DA74ECDE63DA1EC66D98E5376E6E046CCB848E4F3465D881081AB8FCF654",
+      "hash": "6CAD75D49B358B09F21E0677C4FBB4B3402D0A36804D15778FEB6FEEFB6163F2",
       "calls": null,
       "strings": [],
       "il": null
@@ -54281,7 +54299,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.FallSpots::Save()": {
-      "hash": "E07B18B46A6FEA1363712296A4B7EA208B3B025AE33B6B0259F1D744034993F8",
+      "hash": "F87C216D81C0C5D06D75DC6141A10CC0FFEBA31D5B3A26E2DD7AB1F24A768634",
       "calls": null,
       "strings": [],
       "il": null
@@ -55402,7 +55420,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "C99AC7AD324B01D99FD129D03540B5FBC06E0E1F5E054B2FCA9A38E2089FB398",
+      "hash": "CCA80435B82C3C54B79E439A7C5BFCF04D8529218160399CFC1802914DB1E160",
       "calls": null,
       "strings": [],
       "il": null
@@ -57893,6 +57911,7 @@
     "\u003Cchains\u003Ej__TPar anon[map,built,publishable,refused,chains,gaps,gapMasks,rc256]\u00608::\u003Cchains\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchains\u003Ej__TPar anon[read,published,trials,alreadyPublished,stored,notPublished,chains,legsKept,legOnly,reasons,bySource,kinds,kindCapped,sentHolds]\u006014::\u003Cchains\u003Ei__Field": "Private, InitOnly|",
     "\u003CchainsAfterBacktrack\u003Ej__TPar anon[backtracks,roundTrips,chainsAfterBacktrack]\u00603::\u003CchainsAfterBacktrack\u003Ei__Field": "Private, InitOnly|",
+    "\u003CchainsAllowed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003CchainsAllowed\u003Ei__Field": "Private, InitOnly|",
     "\u003CchainsAlreadyJoined\u003Ej__TPar anon[chainsAlreadyJoined,middleHolds,middleWaits,retreatsOffNavMesh,belowStaging,airborneHolds,doorsKeptOpen,doorsAssisted,doorAssistsRefused]\u00609::\u003CchainsAlreadyJoined\u003Ei__Field": "Private, InitOnly|",
     "\u003CchainsAlreadyJoined\u003Ej__TPar anon[map,published,byClass,failures,sameWay,chainsAlreadyJoined,trial,areas,crouch,gateMask,mode,visibleToBots]\u006012::\u003CchainsAlreadyJoined\u003Ei__Field": "Private, InitOnly|",
     "\u003CchainStep\u003Ej__TPar anon[episode,edgeId,source,outcome,reason,seconds,failures,givesUp,chainStep,repeat,fightSetAside,ownAiSetAside,laneKept]\u006013::\u003CchainStep\u003Ei__Field": "Private, InitOnly|",
@@ -57912,7 +57931,7 @@
     "\u003CcheckedHooks\u003Ej__TPar anon[checkedHooks,driversReady,sain,orbit,sainMoveSkips,sainLookSkips,orbitMoveSkips,orbitSupportSkips,sainTurnSkips,resolveFailures,orbitRoutes,sainRoutes,external]\u006013::\u003CcheckedHooks\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchecks\u003Ej__TPar anon[checks,kept]\u00602::\u003Cchecks\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchecks\u003Ej__TPar anon[checks,skipped]\u00602::\u003Cchecks\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cchecks\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003Cchecks\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cchecks\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Cchecks\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchecks\u003Ej__TPar anon[outcome,episode,kind,stepEdgeId,edgeId,fromSeq,toSeq,checks,points,length,staging,stepStaging,body,cursor]\u006014::\u003Cchecks\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccircled\u003Ej__TPar anon[max,net,circled]\u00603::\u003Ccircled\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccleared\u003Ej__TPar anon[cleared,kept]\u00602::\u003Ccleared\u003Ei__Field": "Private, InitOnly|",
@@ -58057,7 +58076,7 @@
     "\u003Ccrossed\u003Ej__TPar anon[crossed,refused]\u00602::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[crossed,takeoffs,entryFailures,noState,fellShort,calls,refusals,sprintRequests]\u00608::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[edgeId,kind,outcome,result,key,crossed,failed,publishAt]\u00608::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ccrossed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccrossed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[id,cls,verdict,crossed,partial,failed,notUsed,unrouted,counted,rate,giveUp,seconds,reasons]\u006013::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccrossed\u003Ej__TPar anon[id,crossed,partial,failed,reasons]\u00605::\u003Ccrossed\u003Ei__Field": "Private, InitOnly|",
@@ -58391,7 +58410,7 @@
     "\u003Celapsed\u003Ej__TPar anon[edgeId,asleepNow,sinceAsleep,elapsed,straight,baseline]\u00606::\u003Celapsed\u003Ei__Field": "Private, InitOnly|",
     "\u003Celapsed\u003Ej__TPar anon[elapsed,straight,baseline]\u00603::\u003Celapsed\u003Ei__Field": "Private, InitOnly|",
     "\u003Celigible\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003Celigible\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cenabled\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003Cenabled\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cenabled\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Cenabled\u003Ei__Field": "Private, InitOnly|",
     "\u003Cenables\u003Ej__TPar anon[excludes,enables,refusals,errors,excludedNow,immediate]\u00606::\u003Cenables\u003Ei__Field": "Private, InitOnly|",
     "\u003Cend\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003Cend\u003Ei__Field": "Private, InitOnly|",
     "\u003Cend\u003Ej__TPar anon[edgeId,moved,to,end]\u00604::\u003Cend\u003Ei__Field": "Private, InitOnly|",
@@ -58405,7 +58424,7 @@
     "\u003Cend\u003Ej__TPar anon[owed,owedKind,before,kind,edgeId,cursor,start,end,staging,unreachable]\u006010::\u003Cend\u003Ei__Field": "Private, InitOnly|",
     "\u003Cend\u003Ej__TPar anon[phase,end,edgeId,kind,seconds,moved,toStaging,logic]\u00608::\u003Cend\u003Ei__Field": "Private, InitOnly|",
     "\u003CendDistance\u003Ej__TPar anon[mode,outcome,seconds,straight,walked,stalls,longestStall,resends,endDistance,timeoutSeconds,pathStatus,linkAreas,edges,follow,jumps,unsticks,navLinkFails,culling]\u006018::\u003CendDistance\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cended\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003Cended\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cended\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Cended\u003Ei__Field": "Private, InitOnly|",
     "\u003Cended\u003Ej__TPar anon[leaderUp,downs,ups,followersAtDown,finished,ended,downFor]\u00607::\u003Cended\u003Ei__Field": "Private, InitOnly|",
     "\u003Cended\u003Ej__TPar anon[version,startedSubscribers,endedSubscribers,started,ended,subscriberFaults,lastFault,suppressionsOpen,suppressionsOpened,suppressionsClosed,refusals]\u006011::\u003Cended\u003Ei__Field": "Private, InitOnly|",
     "\u003CendedBefore\u003Ej__TPar anon[ownRouteScopes,takeovers,crossed,failed,endedBefore]\u00605::\u003CendedBefore\u003Ei__Field": "Private, InitOnly|",
@@ -58417,7 +58436,7 @@
     "\u003CendReason\u003Ej__TPar anon[episodeId,durationSeconds,endReason,zeroInputWriters,stopWriters,ownerAtEnd]\u00606::\u003CendReason\u003Ei__Field": "Private, InitOnly|",
     "\u003CendReason\u003Ej__TPar anon[other,endReason,seconds,frames,waitFrames,moved,remaining,pathLength,cornerReached,side,speedRaised,playerSpeedAtEnd,stateAtEnd,inputAtEnd,canWalkAtEnd]\u006015::\u003CendReason\u003Ei__Field": "Private, InitOnly|",
     "\u003CendReason\u003Ej__TPar anon[source,frames,seconds,endReason,input]\u00605::\u003CendReason\u003Ei__Field": "Private, InitOnly|",
-    "\u003CendReasons\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003CendReasons\u003Ei__Field": "Private, InitOnly|",
+    "\u003CendReasons\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003CendReasons\u003Ei__Field": "Private, InitOnly|",
     "\u003Cends\u003Ej__TPar anon[afterFights,held,heldLeaderAway,heldSeconds,ends,logics]\u00606::\u003Cends\u003Ei__Field": "Private, InitOnly|",
     "\u003Cends\u003Ej__TPar anon[ends,events,byReason,byRoute,sainByReason]\u00605::\u003Cends\u003Ei__Field": "Private, InitOnly|",
     "\u003Cends\u003Ej__TPar anon[fightKeeps,why,ends,fightSetAside,fightRetries]\u00605::\u003Cends\u003Ei__Field": "Private, InitOnly|",
@@ -58575,7 +58594,7 @@
     "\u003Cfailed\u003Ej__TPar anon[background,foreground,replaced,dropped,failed,maxWorkerMs,maxCallerMs]\u00607::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[crossed,failed,abandoned,fightSetAside]\u00604::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[edgeId,kind,outcome,result,key,crossed,failed,publishAt]\u00608::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cfailed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfailed\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[id,cls,verdict,crossed,partial,failed,notUsed,unrouted,counted,rate,giveUp,seconds,reasons]\u006013::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[id,crossed,partial,failed,reasons]\u00605::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
@@ -58585,7 +58604,7 @@
     "\u003Cfailed\u003Ej__TPar anon[published,crossed,failed,withdrawn,ledgerKeys]\u00605::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,rc254,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,stagingOccupied,continuity,linksOff,admission]\u0060123::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailed\u003Ej__TPar anon[started,done,types,prepared,failed,ms]\u00606::\u003Cfailed\u003Ei__Field": "Private, InitOnly|",
-    "\u003CfailedLinks\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003CfailedLinks\u003Ei__Field": "Private, InitOnly|",
+    "\u003CfailedLinks\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003CfailedLinks\u003Ei__Field": "Private, InitOnly|",
     "\u003CfailedPlans\u003Ej__TPar anon[final,topFromFace,repeatsRefused,failedPlans]\u00604::\u003CfailedPlans\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailing\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003Cfailing\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfailure\u003Ej__TPar anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::\u003Cfailure\u003Ei__Field": "Private, InitOnly|",
@@ -59055,7 +59074,7 @@
     "\u003CjumpTakeoffsSkipped\u003Ej__TPar anon[intendedStops,walkClimbs,jumpTakeoffsSkipped]\u00603::\u003CjumpTakeoffsSkipped\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckept\u003Ej__TPar anon[checks,kept]\u00602::\u003Ckept\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckept\u003Ej__TPar anon[cleared,kept]\u00602::\u003Ckept\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ckept\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003Ckept\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ckept\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Ckept\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckept\u003Ej__TPar anon[fingerprint,changed,forced,baseline,checkedEdges,kept,realigned,quarantined,invalidEnds,newEdges,reproven,stillDowngraded,publishedWithoutEnds,downgraded,fingerprintMs,confidence,error]\u006017::\u003Ckept\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckept\u003Ej__TPar anon[id,kind,key,was,after,kept,entry,exit]\u00608::\u003Ckept\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckept\u003Ej__TPar anon[link,legacyId,kept,natives,detail,start]\u00606::\u003Ckept\u003Ei__Field": "Private, InitOnly|",
@@ -60370,7 +60389,7 @@
     "\u003CreferenceSpeed\u003Ej__TPar anon[owner,generation,ownerAgeSeconds,lastHandoff,probe,mission,zeroInput,lastNonZeroInput,lastStop,mover,combat,playerCommand,referenceSpeed,speed,leaderDistance,leaderSpeed,pose,state,body]\u006019::\u003CreferenceSpeed\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefusals\u003Ej__TPar anon[blocks,releases,refusals,errors,awakeNow]\u00605::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefusals\u003Ej__TPar anon[crossed,takeoffs,entryFailures,noState,fellShort,calls,refusals,sprintRequests]\u00608::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
-    "\u003Crefusals\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crefusals\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefusals\u003Ej__TPar anon[excludes,enables,refusals,errors,excludedNow,immediate]\u00606::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefusals\u003Ej__TPar anon[holds,forcedHolds,reached,notReached,lost,released,crossed,forcedCrossed,reachP90,reachSamples,guardHolds,restores,droppedDead,refusals,layRefusals,refusedBy,bypasses,crouchHidden,guardPatches]\u006019::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefusals\u003Ej__TPar anon[phase,edgeId,level,pose,above,along,refusals,bypass]\u00608::\u003Crefusals\u003Ei__Field": "Private, InitOnly|",
@@ -60626,7 +60645,7 @@
     "\u003Csamples\u003Ej__TPar anon[samples,baselineIncomplete,rescuedByLinks,shorterByLinks,linksMadeItWorse,metresSaved,published,gateStripped,gateScoped]\u00609::\u003Csamples\u003Ei__Field": "Private, InitOnly|",
     "\u003Csamples\u003Ej__TPar anon[samples]\u00601::\u003Csamples\u003Ei__Field": "Private, InitOnly|",
     "\u003Csaved\u003Ej__TPar anon[phase,plain,links,saved,entryAlong,leader,edges,logic]\u00608::\u003Csaved\u003Ei__Field": "Private, InitOnly|",
-    "\u003CsavedMetres\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003CsavedMetres\u003Ei__Field": "Private, InitOnly|",
+    "\u003CsavedMetres\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003CsavedMetres\u003Ei__Field": "Private, InitOnly|",
     "\u003CsavesWay\u003Ej__TPar anon[id,strategy,template,score,estimate,similarity,height,thickness,landingDy,collider,sector,kind,over,landingTry,headroom,switched,entry,exit,face,plain,savesWay,shape,player]\u006023::\u003CsavesWay\u003Ei__Field": "Private, InitOnly|",
     "\u003CsawState\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff,takeoffSkipped,missedFrom,missedTick]\u006038::\u003CsawState\u003Ei__Field": "Private, InitOnly|",
     "\u003CsawState\u003Ej__TPar anon[strategy,phase,injected,sawState,state,stateSeconds,corrections,entryBlock,blocks,forward,lateral,heading,entry,landForward,toSettle,injectError,completion,dismounted,landRise,landing,facing,doorHeld,doorAfter,culling,start]\u006025::\u003CsawState\u003Ei__Field": "Private, InitOnly|",
@@ -60945,7 +60964,7 @@
     "\u003Cstart\u003Ej__TPar anon[strategy,phase,refused,rawStart,forward,lateral,heading,lateralTolerance,approachMode,obstacle,door,start]\u006012::\u003Cstart\u003Ei__Field": "Private, InitOnly|",
     "\u003CstartCandidate\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003CstartCandidate\u003Ei__Field": "Private, InitOnly|",
     "\u003CstartCarves\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003CstartCarves\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cstarted\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks]\u006011::\u003Cstarted\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cstarted\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Cstarted\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstarted\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff,takeoffSkipped,missedFrom,missedTick]\u006038::\u003Cstarted\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstarted\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003Cstarted\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstarted\u003Ej__TPar anon[probes,planned,started,crossed,partial,failed,teleportedAfter,candidateNotes,refused]\u00609::\u003Cstarted\u003Ei__Field": "Private, InitOnly|",
@@ -63600,6 +63619,7 @@
     "System.Int32 BotTraversal.CoreV2.Follow.LeaderRecorder::vaultSeq": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.LeaderRecorder/WalkRun::EndSeq": "Public|",
     "System.Int32 BotTraversal.CoreV2.Follow.LeaderRecorder/WalkRun::StartSeq": "Public|",
+    "System.Int32 BotTraversal.CoreV2.Follow.LinkShortcuts::ChainsUsed": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.LinkShortcuts::Checks": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.LinkShortcuts::Ended": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Follow.LinkShortcuts::Kept": "Assembly, Static|",
@@ -66394,9 +66414,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldController/Rest::After": "Assembly|",
     "System.String BotTraversal.CoreV2.Crowd.YieldPolicy/Decision::Reason": "Public|",
     "System.String BotTraversal.CoreV2.Crowd.YieldReadinessPolicy::Ok": "Assembly, Static, Literal, HasDefault|ok",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|2.1.0\u002BRC256.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|2.1.0\u002BRC257.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC256-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC257-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",
