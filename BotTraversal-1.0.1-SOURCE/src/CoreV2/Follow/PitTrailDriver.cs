@@ -66,6 +66,9 @@ namespace BotTraversal.CoreV2.Follow
             internal int LostReissues;         // RC252: routes issued again in the window
             internal float LostWindowStart;    // RC252: the window's start
             internal bool LostReissued;        // RC252: the last lost route was issued again (its recovery is counted)
+            internal string LostCause;         // RC256: what the held route suffers now (RouteLostPolicy.Reason or RouteReplacedPolicy.Cause)
+            internal int DestIssues = -1;      // RC256: the route issue whose destination is IssuedDest (-1: not seen yet)
+            internal Vector3 IssuedDest;       // RC256: where the mover's path led right after BT's own issue (a partial path ends short)
             internal bool AfterChaseWanted;    // RC252: an after-fight chase is asked for (AfterFightChasePolicy)
             internal bool AfterChaseActive;    // RC252: BT's chase is an after-fight chase
         }
@@ -128,6 +131,7 @@ namespace BotTraversal.CoreV2.Follow
             RouteRefusals = RouteRefusalSpells = RefusalFightEndRetries = RefusalLogicRetries = 0; RouteRefusalSeconds = 0f;   // RC250
             global::BotTraversal.CoreV2.Crowd.MakeWay.ResetRaid();   // RC250
             RouteLostReissues = RouteLostRecovered = RouteLostGiveBacks = 0; RouteLostKinds.Clear();   // RC252
+            RouteReplacedSpells = RouteReplacedReissues = RouteReplacedGiveBacks = 0;   // RC256
             AfterFightChaseWants = AfterFightChases = 0; AfterFightChaseEnds.Clear();   // RC252
             BrainScopes = 0; BrainScopeQueries = 0; RefusalLogicRetriesHeld = 0; AnyOwnThinking = false;   // RC252
             AfterFightStillSeconds = 0f;   // RC246
@@ -144,6 +148,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static float RouteRefusalSeconds;   // RC250: seconds of the refusal spells that ended
         private static readonly NavMeshPath RefusalPath = new NavMeshPath();   // RC250
         internal static int RouteLostReissues, RouteLostRecovered, RouteLostGiveBacks;   // RC252
+        internal static int RouteReplacedSpells, RouteReplacedReissues, RouteReplacedGiveBacks;   // RC256: the path led elsewhere (RouteReplacedPolicy)
         private static readonly Dictionary<string, int> RouteLostKinds = new Dictionary<string, int>(StringComparer.Ordinal);   // RC252: by the own logic
         internal static int AfterFightChaseWants, AfterFightChases;   // RC252
         private static readonly Dictionary<string, int> AfterFightChaseEnds = new Dictionary<string, int>(StringComparer.Ordinal);   // RC252
@@ -451,6 +456,19 @@ namespace BotTraversal.CoreV2.Follow
             // RC252: BT's held route thrown away by someone else's stop (RouteLostPolicy): issued again, or given back
             if (r.Hold != null && TickRouteLost(r, now)) return;
             else if (r.Hold == null) { r.LostSince = -1f; r.LostReissued = false; }
+            // RC256: the owed step measured again on the way to its staging point (StepRecheckPolicy): skipped, never counted
+            if (r.Hold == "staging" && leader != null && AgentHost.TrailStepAhead(bot, out int stepEdge, out float toStaging))
+            {
+                string skipped = TrailHost.RecheckActive(bot, leader, stepEdge, toStaging, r.Combat != null, now);
+                if (skipped != null)
+                {
+                    AgentHost.EndFor(bot, skipped);
+                    Release(r, skipped, now, true);
+                    r.Pending = null; r.PendingTries = 0;
+                    r.NextAt = now;
+                    return;
+                }
+            }
             if (r.Pending != null && !busy)
             {
                 if (AgentHost.AssignTrail(bot, r.Pending, now)) { EndOwnAiWait(r, "taken", now); r.Pending = null; r.PendingTries = 0; }
@@ -778,46 +796,75 @@ namespace BotTraversal.CoreV2.Follow
         {
             BotOwner bot = r.Bot;
             bool hasPath = false, moving = false;
-            try { hasPath = bot.Mover != null && bot.Mover.HasPathAndNoComplete; moving = bot.Mover != null && bot.Mover.IsMoving; } catch { }
+            Vector3 destination = Vector3.zero;
+            try
+            {
+                hasPath = bot.Mover != null && bot.Mover.HasPathAndNoComplete; moving = bot.Mover != null && bot.Mover.IsMoving;
+                if (hasPath) destination = bot.Mover.RealDestPoint;   // RC256: where the mover's path leads now
+            }
+            catch { hasPath = false; }
             bool agentDrives = AgentHost.HoldsBody(bot) || MotionDriver.IsLeased(bot) || AgentHost.Waits(bot);
+            bool waited = r.OwnAiWaiting || r.Issuing || r.PolicyHold != null;
             float distance = Planar(bot.Position, r.Target);
-            if (!RouteLostPolicy.Lost(true, hasPath, moving, agentDrives, r.OwnAiWaiting || r.Issuing || r.PolicyHold != null, distance))
+            bool lost = RouteLostPolicy.Lost(true, hasPath, moving, agentDrives, waited, distance);
+            // RC256: or the path leads somewhere else after a fight, while the own logic only follows (RouteReplacedPolicy)
+            // the destination right after BT's own issue (outside a fight) is BT's too: a partial path ends short of the target
+            if (hasPath && r.Combat == null && r.DestIssues != r.Issues) { r.IssuedDest = destination; r.DestIssues = r.Issues; }
+            float destinationToTarget = hasPath ? Planar(destination, r.Target) : float.NaN;
+            if (hasPath && r.DestIssues == r.Issues) destinationToTarget = Math.Min(destinationToTarget, Planar(destination, r.IssuedDest));
+            string logic = null;
+            bool replaced = false;
+            if (!lost && hasPath && r.Combat == null && destinationToTarget > RouteReplacedPolicy.ReplacedMetres)
+            {
+                logic = OwnLogic.Of(bot);   // asked only when the path leads elsewhere
+                replaced = RouteReplacedPolicy.Replaced(true, hasPath, destinationToTarget, distance, agentDrives, waited, r.Combat != null, !OwnLogicPolicy.OwnAi(logic));
+            }
+            string cause = lost ? RouteLostPolicy.Reason : replaced ? RouteReplacedPolicy.Cause : null;
+            if (cause == null)
             {
                 if (r.LostReissued && hasPath) RouteLostRecovered++;
                 if (hasPath || moving) r.LostReissued = false;
-                r.LostSince = -1f;
+                r.LostSince = -1f; r.LostCause = null;
                 return false;
             }
-            if (r.LostSince < 0f) r.LostSince = now;
+            if (r.LostSince < 0f || !string.Equals(r.LostCause, cause, StringComparison.Ordinal)) { r.LostSince = now; r.LostCause = cause; }
             int inWindow = RouteLostPolicy.InWindow(r.LostReissues, now - r.LostWindowStart);
             if (inWindow == 0) r.LostReissues = 0;
             float lostFor = now - r.LostSince;
-            string act = RouteLostPolicy.Act(lostFor, inWindow);
+            string act = replaced ? RouteReplacedPolicy.Act(lostFor, inWindow) : RouteLostPolicy.Act(lostFor, inWindow);
             if (act == null) return false;
-            string kind = r.Hold, logic = OwnLogic.Of(bot), error = null, status = null;
+            string kind = r.Hold, error = null, status = null;
+            if (logic == null) logic = OwnLogic.Of(bot);
             RouteLostKinds.TryGetValue(logic ?? "?", out int lk); RouteLostKinds[logic ?? "?"] = lk + 1;
+            if (replaced) RouteReplacedSpells++;   // RC256
+            object movedTo = replaced ? V(destination) : null;
             if (act == RouteLostPolicy.Reissue)
             {
                 if (r.LostReissues == 0) r.LostWindowStart = now;
                 r.LostReissues++; RouteLostReissues++;
+                if (replaced) RouteReplacedReissues++;   // RC256
                 int areas = kind == "chase" ? AgentHost.VisibleAreas(bot, false) : 0;
                 r.Issuing = true;
                 try { error = Issue(bot, r.Target, areas, out status); }
                 finally { r.Issuing = false; }
                 V2Log.Event("v2.pit.routeLost", bot, new
                 {
-                    phase = RouteLostPolicy.Reissue, kind, seconds = Math.Round(lostFor, 2), distance = Math.Round(distance, 1), reissues = r.LostReissues,
-                    logic, agent = AgentHost.StateOf(bot), status, error, combat = r.Combat
+                    phase = RouteLostPolicy.Reissue, cause, kind, seconds = Math.Round(lostFor, 2), distance = Math.Round(distance, 1), reissues = r.LostReissues,
+                    logic, agent = AgentHost.StateOf(bot), status, error, combat = r.Combat,
+                    moverTo = movedTo, moverOff = replaced ? Math.Round(destinationToTarget, 1) : (double?)null   // RC256
                 });
-                r.LostSince = -1f;
+                r.LostSince = -1f; r.LostCause = null;
+                r.DestIssues = -1;   // RC256: the destination of this issue is read again on the next tick
                 r.LostReissued = error == null;
                 if (error == null) return false;
             }
             RouteLostGiveBacks++;
+            if (replaced) RouteReplacedGiveBacks++;   // RC256
             V2Log.Event("v2.pit.routeLost", bot, new
             {
-                phase = RouteLostPolicy.GiveBack, kind, seconds = Math.Round(lostFor, 2), distance = Math.Round(distance, 1), reissues = r.LostReissues,
-                logic, agent = AgentHost.StateOf(bot), error, combat = r.Combat, waitSeconds = RouteLostPolicy.GiveBackWaitSeconds
+                phase = RouteLostPolicy.GiveBack, cause, kind, seconds = Math.Round(lostFor, 2), distance = Math.Round(distance, 1), reissues = r.LostReissues,
+                logic, agent = AgentHost.StateOf(bot), error, combat = r.Combat, waitSeconds = RouteLostPolicy.GiveBackWaitSeconds,
+                moverTo = movedTo   // RC256
             });
             if (AgentHost.OnTrailStep(bot)) AgentHost.EndFor(bot, RouteLostPolicy.Reason);   // the agent's result: released:routeLost (set aside)
             Release(r, RouteLostPolicy.Reason, now, true);
@@ -1119,6 +1166,11 @@ namespace BotTraversal.CoreV2.Follow
                     afterFightChase = new { wants = AfterFightChaseWants, started = AfterFightChases, ends = AfterFightChaseEnds },
                     brainScopes = BrainScopes, brainQueries = BrainScopeQueries, brainScopeInstalled = OwnBrainScope.Installed,
                     logicRetriesHeld = RefusalLogicRetriesHeld
+                },
+                rc256 = new
+                {
+                    routeReplaced = new { spells = RouteReplacedSpells, reissues = RouteReplacedReissues, givenBack = RouteReplacedGiveBacks },
+                    stepRechecks = TrailHost.StepRecheckSummary()
                 }
             });
         }

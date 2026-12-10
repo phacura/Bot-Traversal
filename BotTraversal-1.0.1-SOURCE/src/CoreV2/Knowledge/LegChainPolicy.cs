@@ -303,12 +303,14 @@ namespace BotTraversal.CoreV2.Knowledge
         {
             refused = new Dictionary<string, int>(StringComparer.Ordinal);
             var chains = new List<TraversalEdge>();
+            LastBacktracks = LastRoundTrips = LastBacktrackedChains = 0;   // RC256
             if (edges == null) return chains;
             var entryOn = new Dictionary<TraversalEdge, bool>();
             var exitOn = new Dictionary<TraversalEdge, bool>();
             bool EntryOn(TraversalEdge e) { if (!entryOn.TryGetValue(e, out bool v)) entryOn[e] = v = entryOnNavMesh == null || entryOnNavMesh(e); return v; }
             bool ExitOn(TraversalEdge e) { if (!exitOn.TryGetValue(e, out bool v)) exitOn[e] = v = exitOnNavMesh == null || exitOnNavMesh(e); return v; }
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            var lanes = new Dictionary<KeyValuePair<TraversalEdge, TraversalEdge>, List<V3>>();   // RC256: one host gap test per pair
             int gapIds = 0;
             foreach (TraversalEdge first in edges)
             {
@@ -326,54 +328,16 @@ namespace BotTraversal.CoreV2.Knowledge
                     if (island) continue;   // RC210: a link of its own or not, never a chain refusal
                     why = LegRefusedPrefix + why; refused.TryGetValue(why, out int r0); refused[why] = r0 + 1; continue;
                 }
+                // RC256: a search over the next legs (LegOrder: an exit on the NavMesh first, then the most proofs), backing
+                // up from a branch that ends nowhere; a chain that comes back to where it began is no chain (RoundTrip)
                 var legs = new List<TraversalEdge> { first };
-                while (true)
-                {
-                    TraversalEdge cur = legs[legs.Count - 1];
-                    TraversalEdge next = null, gated = null;
-                    string gatedWhy = null;
-                    bool viaGap = false;
-                    List<V3> lane = null;   // RC211: the gap's lane
-                    foreach (TraversalEdge n in edges)
-                    {
-                        if (!Usable(n) || legs.Contains(n)) continue;
-                        if (!Joins(cur.Exit, n.Entry)) continue;
-                        if (Joins(n.Exit, cur.Entry)) continue;   // the way back
-                        if (!NextLeg(n, EntryOn(n))) continue;
-                        string gate = LegGate(n);
-                        if (gate != null)
-                        {
-                            if (gated == null || PublishPolicy.Proofs(n) > PublishPolicy.Proofs(gated)) { gated = n; gatedWhy = gate; }
-                            continue;
-                        }
-                        if (next == null || PublishPolicy.Proofs(n) > PublishPolicy.Proofs(next)) next = n;
-                    }
-                    if (next == null && gapLane != null && legs.Count + 1 < MaxLegs)
-                    {
-                        // RC210: no leg starts where this one ends: one that starts a short walk away, a gap leg first
-                        foreach (TraversalEdge n in edges)
-                        {
-                            if (!Usable(n) || legs.Contains(n)) continue;
-                            if (!Bridges(cur.Exit, n.Entry)) continue;
-                            if (Joins(n.Exit, cur.Entry) || Bridges(n.Exit, cur.Entry)) continue;   // the way back
-                            if (!NextLeg(n, EntryOn(n)) || LegGate(n) != null) continue;
-                            if (next != null && PublishPolicy.Proofs(n) <= PublishPolicy.Proofs(next)) continue;
-                            List<V3> l = gapLane(cur, n);
-                            if (l == null) continue;
-                            next = n; lane = l;
-                        }
-                        viaGap = next != null;
-                    }
-                    if (next == null)
-                    {
-                        if (island && legs.Count == 1) { why = IslandNoNext; break; }
-                        why = gated != null ? LegRefusedPrefix + gatedWhy : "noNextLeg"; break;
-                    }
-                    if (viaGap) legs.Add(GapLeg(cur, next, GapIdBase + (++gapIds), lane));
-                    legs.Add(next);
-                    if (ExitOn(next)) break;
-                    if (legs.Count >= MaxLegs) { why = "tooManyLegs"; break; }
-                }
+                var search = new LegSearch { Edges = edges, EntryOn = EntryOn, ExitOn = ExitOn, GapLane = gapLane, First = first, Lanes = lanes };
+                if (Extend(search, legs, ref gapIds)) why = null;
+                else why = search.FirstFailure ?? "noNextLeg";
+                if (search.Backtracks > 0) LastBacktracks += search.Backtracks;
+                if (search.RoundTrips > 0) LastRoundTrips += search.RoundTrips;
+                if (why == null && search.Backtracks > 0) LastBacktrackedChains++;
+                if (why != null && island && search.Explored == 0) why = IslandNoNext;   // RC210: no leg on from the island
                 if (why == IslandNoNext) continue;   // RC210: the island leg is a link of its own; nothing to report
                 if (why != null) { refused.TryGetValue(why, out int r); refused[why] = r + 1; continue; }
                 if (island && legs.Count >= 3 && IsGapLeg(legs[1]) && TailOnly(first)) legs.RemoveAt(0);   // RC211
@@ -382,6 +346,136 @@ namespace BotTraversal.CoreV2.Knowledge
                 chains.Add(chain);
             }
             return chains;
+        }
+
+        // ---------------- RC256 the search over the next legs ----------------
+
+        /// <summary>
+        /// RC256 (raid 20261210-160536, a large map): a chain took the next leg with the most proofs and never looked back.
+        /// From a walk down's exit on a lip (171 proofs, its exit off the NavMesh) two records start: a short walk along the
+        /// lip (25 proofs, its exit off the NavMesh again) and the drop to the ground (15 proofs, its exit on the NavMesh).
+        /// The walk was taken, the leg after it was refused, and the chain was given up as "noNextLeg" - though the drop
+        /// completed it in two legs; the followers ran a 60 m way round instead of the 21 m down. Another chain of four walks
+        /// down went down a ledge and back up onto the very place it began (its exit 0 m from its entry) and was refused only
+        /// at the validator.
+        ///
+        /// The next leg is now chosen in <see cref="LegOrder"/> (a leg whose exit is on the NavMesh, which completes the chain,
+        /// before one that does not; then the most proofs), and a branch that ends nowhere is backed out of and the next
+        /// candidate tried (at most <see cref="MaxLegs"/> legs, at most <see cref="MaxSearchSteps"/> legs tried per first
+        /// leg; each gap's lane is asked of the host once per build). A chain whose last exit stands within <see cref="RoundTripPlanar"/> / <see cref="RoundTripVertical"/> of its
+        /// first leg's entry is no chain (<see cref="RoundTripReason"/>). A gap leg is tried only after every direct one,
+        /// as before.
+        /// </summary>
+        internal const string RoundTripReason = "roundTrip";
+        internal const float RoundTripPlanar = 0.5f, RoundTripVertical = 0.5f;   // the same spot: a chain up and over a box ends 1 - 2 m from its start
+        internal const int MaxSearchSteps = 200;
+
+        /// <summary>RC256: of the last BuildLanes call - legs backed out of, chains refused as round trips, chains found after a back-up.</summary>
+        internal static int LastBacktracks, LastRoundTrips, LastBacktrackedChains;
+
+        /// <summary>RC256: a chain that ends where it began.</summary>
+        internal static bool RoundTrip(V3 firstEntry, V3 lastExit)
+        {
+            V3 d = lastExit - firstEntry;
+            float planar = d.PlanarLength;
+            return !float.IsNaN(planar) && planar <= RoundTripPlanar && Math.Abs(d.Y) <= RoundTripVertical;
+        }
+
+        /// <summary>RC256: the order next legs are tried in (negative: <paramref name="a"/> first) - an exit on the NavMesh, then proofs, then list order.</summary>
+        internal static int LegOrder(bool aExitOn, int aProofs, int aIndex, bool bExitOn, int bProofs, int bIndex)
+        {
+            if (aExitOn != bExitOn) return aExitOn ? -1 : 1;
+            if (aProofs != bProofs) return aProofs > bProofs ? -1 : 1;
+            return aIndex.CompareTo(bIndex);
+        }
+
+        private sealed class LegSearch
+        {
+            internal List<TraversalEdge> Edges;
+            internal Func<TraversalEdge, bool> EntryOn, ExitOn;
+            internal Func<TraversalEdge, TraversalEdge, List<V3>> GapLane;
+            internal TraversalEdge First;
+            internal Dictionary<KeyValuePair<TraversalEdge, TraversalEdge>, List<V3>> Lanes;   // the host's gap answers of this build (null: no way)
+            internal string FirstFailure;   // the reason of the first branch that ended (a refused leg, no next leg, too many legs, a round trip)
+            internal int Backtracks, RoundTrips, Explored, Steps;
+        }
+
+        private static void Fail(LegSearch s, string why) { if (s.FirstFailure == null) s.FirstFailure = why; }
+
+        /// <summary>RC256: extends <paramref name="legs"/> to a complete chain (true) or leaves it as it was (false).</summary>
+        private static bool Extend(LegSearch s, List<TraversalEdge> legs, ref int gapIds)
+        {
+            TraversalEdge cur = legs[legs.Count - 1];
+            var direct = new List<KeyValuePair<int, TraversalEdge>>();
+            TraversalEdge gated = null;
+            string gatedWhy = null;
+            for (int i = 0; i < s.Edges.Count; i++)
+            {
+                TraversalEdge n = s.Edges[i];
+                if (!Usable(n) || legs.Contains(n)) continue;
+                if (!Joins(cur.Exit, n.Entry)) continue;
+                if (Joins(n.Exit, cur.Entry)) continue;   // the way back
+                if (!NextLeg(n, s.EntryOn(n))) continue;
+                string gate = LegGate(n);
+                if (gate != null)
+                {
+                    if (gated == null || PublishPolicy.Proofs(n) > PublishPolicy.Proofs(gated)) { gated = n; gatedWhy = gate; }
+                    continue;
+                }
+                direct.Add(new KeyValuePair<int, TraversalEdge>(i, n));
+            }
+            Sort(s, direct);
+            foreach (var kv in direct)
+                if (Try(s, legs, kv.Value, null, ref gapIds)) return true;
+            if (s.GapLane != null && legs.Count + 1 < MaxLegs)
+            {
+                // RC210: a leg that starts a short walk away, a gap leg first
+                var gaps = new List<KeyValuePair<int, TraversalEdge>>();
+                for (int i = 0; i < s.Edges.Count; i++)
+                {
+                    TraversalEdge n = s.Edges[i];
+                    if (!Usable(n) || legs.Contains(n)) continue;
+                    if (!Bridges(cur.Exit, n.Entry)) continue;
+                    if (Joins(n.Exit, cur.Entry) || Bridges(n.Exit, cur.Entry)) continue;   // the way back
+                    if (!NextLeg(n, s.EntryOn(n)) || LegGate(n) != null) continue;
+                    gaps.Add(new KeyValuePair<int, TraversalEdge>(i, n));
+                }
+                Sort(s, gaps);
+                foreach (var kv in gaps)
+                {
+                    if (s.Steps >= MaxSearchSteps) break;
+                    var pair = new KeyValuePair<TraversalEdge, TraversalEdge>(cur, kv.Value);
+                    if (!s.Lanes.TryGetValue(pair, out List<V3> lane)) s.Lanes[pair] = lane = s.GapLane(cur, kv.Value);
+                    if (lane == null) continue;
+                    if (Try(s, legs, kv.Value, lane, ref gapIds)) return true;
+                }
+            }
+            if (direct.Count == 0) Fail(s, gated != null ? LegRefusedPrefix + gatedWhy : "noNextLeg");
+            return false;
+        }
+
+        private static void Sort(LegSearch s, List<KeyValuePair<int, TraversalEdge>> list)
+            => list.Sort((a, b) => LegOrder(s.ExitOn(a.Value), PublishPolicy.Proofs(a.Value), a.Key, s.ExitOn(b.Value), PublishPolicy.Proofs(b.Value), b.Key));
+
+        private static bool Try(LegSearch s, List<TraversalEdge> legs, TraversalEdge next, List<V3> lane, ref int gapIds)
+        {
+            if (s.Steps >= MaxSearchSteps) return false;
+            s.Steps++; s.Explored++;
+            int count = legs.Count, ids = gapIds;
+            if (lane != null) legs.Add(GapLeg(legs[count - 1], next, GapIdBase + (++gapIds), lane));
+            legs.Add(next);
+            if (s.ExitOn(next))
+            {
+                if (!RoundTrip(s.First.Entry, next.Exit)) return true;
+                s.RoundTrips++;
+                Fail(s, RoundTripReason);
+            }
+            else if (legs.Count >= MaxLegs) Fail(s, "tooManyLegs");
+            else if (Extend(s, legs, ref gapIds)) return true;
+            legs.RemoveRange(count, legs.Count - count);
+            gapIds = ids;
+            s.Backtracks++;
+            return false;
         }
 
         /// <summary>The link of the legs: the first leg's entry and class (its executor starts the crossing) to the last leg's exit.</summary>

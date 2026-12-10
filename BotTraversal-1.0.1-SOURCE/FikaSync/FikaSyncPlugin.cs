@@ -22,7 +22,7 @@ namespace BotTraversal.FikaSync
     /// API only (the network manager event, the packet registry, SendData) - no version is pinned. If that API is not there, the
     /// addon stays detached: a client then records nothing and the host's bots keep the links they have.
     /// </summary>
-    [BepInPlugin(Guid, "Bot Traversal Fika Sync", "2.0.2")]
+    [BepInPlugin(Guid, "Bot Traversal Fika Sync", "2.1.0")]
     [BepInDependency("bottraversal.standalone", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("com.fika.core", BepInDependency.DependencyFlags.HardDependency)]
     public sealed class FikaSyncPlugin : BaseUnityPlugin
@@ -42,7 +42,7 @@ namespace BotTraversal.FikaSync
                 FikaEventDispatcher.SubscribeEvent<FikaNetworkManagerCreatedEvent>(OnManagerCreated);
                 FikaEventDispatcher.SubscribeEvent<FikaGameEndedEvent>(OnGameEnded);
                 LearningNetworkBridge.DemonstrationReady += Send;
-                Logger.LogInfo("Bot Traversal Fika Sync 2.0.2 loaded (bridge v" + LearningNetworkBridge.Version + ")");
+                Logger.LogInfo("Bot Traversal Fika Sync 2.1.0 loaded (bridge v" + LearningNetworkBridge.Version + ")");
             }
             catch (Exception ex)
             {

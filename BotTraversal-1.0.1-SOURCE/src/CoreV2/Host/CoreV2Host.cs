@@ -211,6 +211,7 @@ namespace BotTraversal.CoreV2.Host
             DemoSummary(reason);   // RC182
             OutcomeLedgerStore.Flush("shutdown:" + reason);   // RC170e: the ledger of the raid that ends
             CandidateStore.Flush("shutdown:" + reason);       // RC172c: the learning store of the raid that ends
+            LandingStore.Flush("shutdown:" + reason);         // RC256: the landing book of the raid that ends
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links
             PrivateLinkPublisher.RevokeAll(reason);
             phase = Phase.Idle;
@@ -239,6 +240,7 @@ namespace BotTraversal.CoreV2.Host
                 StoreWriter.Drain();            // RC173z1 rule 1: the worker's finished writes, reported here
                 OutcomeLedgerStore.Tick(now);   // RC170e
                 CandidateStore.Tick(now);       // RC172c
+                LandingStore.Tick(now);         // RC256
                 LearningAudit.Tick(now);        // RC171d
                 switch (phase)
                 {
@@ -256,7 +258,7 @@ namespace BotTraversal.CoreV2.Host
                         else phase = Phase.Validating;
                         break;
                     case Phase.Validating:
-                        for (int n = 0; n < ValidatePerFrame && cursor < edges.Count; n++) { EdgeValidator.Validate(edges[cursor]); NavMeshWatch.Check(edges[cursor]); cursor++; }   // RC174
+                        for (int n = 0; n < ValidatePerFrame && cursor < edges.Count; n++) { LandingStore.Validate(edges[cursor]); NavMeshWatch.Check(edges[cursor]); cursor++; }   // RC174; RC256: an end off the NavMesh from where bodies landed
                         if (cursor >= edges.Count) { NavMeshWatch.Finish(); Deduplicate(); BuildLegChains(); ReportValidation(); cursor = 0; PrivateLinkPublisher.ArmGate(); phase = Phase.Publishing; }   // RC175a: leg chains
                         break;
                     case Phase.Publishing:
@@ -315,6 +317,7 @@ namespace BotTraversal.CoreV2.Host
             }
             catch (Exception ex) { V2Log.Event("link.hygiene", null, new { map = mapId, phase = "evidence", error = ex.GetType().Name + ": " + ex.Message }); }
             OutcomeLedger ledger = OutcomeLedgerStore.Load(mapId);
+            LandingStore.Load(mapId);   // RC256: where bodies began and ended the records they crossed
             Dictionary<string, V2Outcomes> v2 = ledger.Current(OutcomeLedgerStore.Release);
             hygieneQuarantined = LearningHygiene.Apply(edges, evidence, v2);
             PacedEdges = BotPacePolicy.Attach(edges, ledger.Paces());   // RC175c: the bots' own crossing times into the cost
@@ -408,7 +411,8 @@ namespace BotTraversal.CoreV2.Host
                                tail = LegChainPolicy.IsGapLeg(c.Legs[0]), gapLanes = GapLaneSizes(c) });   // RC211: starts on the island's top; lane points per gap
             }
             V2Log.Event("link.legChains", null, new { map, built = LegChainsBuilt, publishable = LegChainsPublishable, refused = LegChainRefusals, chains = list, gaps = GapSummary(),   // RC210: gaps
-                                                      gapMasks = GapMaskNames() });   // RC212: the layers of the gap's ground and body tests
+                                                      gapMasks = GapMaskNames(),   // RC212: the layers of the gap's ground and body tests
+                                                      rc256 = new { backtracks = LegChainPolicy.LastBacktracks, roundTrips = LegChainPolicy.LastRoundTrips, chainsAfterBacktrack = LegChainPolicy.LastBacktrackedChains } });   // RC256
         }
 
         /// <summary>
@@ -662,7 +666,7 @@ namespace BotTraversal.CoreV2.Host
 
         internal static int PacedEdges;   // RC175c
 
-        internal static object HygieneSummary() => new { quarantined = hygieneQuarantined, duplicates = hygieneDuplicates, reasons = hygieneReasons, ledger = OutcomeLedgerStore.Summary(), candidates = CandidateStore.Summary() };
+        internal static object HygieneSummary() => new { quarantined = hygieneQuarantined, duplicates = hygieneDuplicates, reasons = hygieneReasons, ledger = OutcomeLedgerStore.Summary(), candidates = CandidateStore.Summary(), landings = LandingStore.Summary() };   // RC256: landings
 
         // ---------------- validation and publishing ----------------
 
@@ -758,6 +762,7 @@ namespace BotTraversal.CoreV2.Host
                     : "F12 test bots (Walk, Drop and Vault/Climb links, in BT's own queries for them)"
             });
             ReportEdges();   // RC169d
+            LandingStore.ReportUnpublished(map, edges, id => PrivateLinkPublisher.TryGetEdge(id, out _));   // RC256: demonstrated, crossed, still not published
             NavMeshWatch.Published(edges);   // RC174: no link with an end off the NavMesh; the confidence states
             V2Log.Info("[BT] Core v2 private links published: " + PrivateLinkPublisher.Count +
                 (CoreSelector.Scope == CoreScope.Off ? " (observation mode, hidden from all bots)"

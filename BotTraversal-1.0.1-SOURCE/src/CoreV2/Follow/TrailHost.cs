@@ -56,6 +56,7 @@ namespace BotTraversal.CoreV2.Follow
             internal readonly HashSet<int> ApproachTried = new HashSet<int>();   // RC200: one approach lane per owed step
             internal readonly HashSet<int> StepBeforeTried = new HashSet<int>();   // RC204: one step-before per owed step
             internal int FightHeldEpisode = -1;   // RC241: the owed step held in this fight (logged once)
+            internal float NextRecheckAt;   // RC256: the active step is measured again from here on (StepRecheckPolicy)
         }
 
         private static readonly Dictionary<string, Follower> Followers = new Dictionary<string, Follower>(StringComparer.Ordinal);
@@ -79,6 +80,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int WalkedOnSkips;   // RC207
         internal static int ViaStepChecks, ViaStepShorter;     // RC180: trail ways measured over the owed step, and how often that was shorter
         internal static int StepWayChecks, StepWayKept;        // RC248: the way past the step measured on the NavMesh, and the skips it took back
+        internal static int StepRechecks, StepRecheckSkips;    // RC256: active steps measured again on the way to them, and how many were skipped then
         internal static int StagingRefusals;   // RC172b3: owed steps chased because their staging point was unreachable
         internal static int Crossed, Failed, Abandoned, ChainNext, ChainLanes, ChainLaneMisses, TemporaryBuilt, TemporaryRefused;
         internal static int LanePointsDropped;   // RC172c3
@@ -119,6 +121,7 @@ namespace BotTraversal.CoreV2.Follow
             PlainChecks = PlainPartialChases = 0;
             ViaStepChecks = ViaStepShorter = 0;   // RC180
             StepWayChecks = StepWayKept = 0;   // RC248
+            StepRechecks = StepRecheckSkips = 0;   // RC256
             StagingRefusals = 0;   // RC172b3
             RetiresHeldOpen = StagingDetours = 0;   // RC206
             WalkedOnSkips = 0;   // RC207
@@ -476,6 +479,10 @@ namespace BotTraversal.CoreV2.Follow
         /// RC172c: an agent finished a temporary trail edge (crossed, partial or failed; never a test-forced failure): Core v2's
         /// learning store keeps the demonstration it crossed (CandidateStore). A lane back to the NavMesh is no demonstration.
         /// </summary>
+        /// <summary>RC256: the record key (ExperienceKey) of a temporary trail edge's source record, or null.</summary>
+        internal static string RecordKey(TraversalEdge edge)
+            => edge != null && Sources.TryGetValue(edge.Id, out Dictionary<string, object> link) && link != null ? MiniJson.Str(link, "ExperienceKey") : null;
+
         internal static void NoteCandidate(BotOwner bot, TraversalEdge edge, string outcome)
         {
             if (edge == null || !TrailEdges.IsTrail(edge.Id) || TrailEdges.IsLane(edge.Id)) return;
@@ -1023,6 +1030,53 @@ namespace BotTraversal.CoreV2.Follow
             f.ActiveEdgeId = e.Id; f.ActiveEpisode = ep.EpisodeId; f.ActiveEndSeq = ep.EndSeq; f.ActiveSource = source;
             f.ActiveSince = now; f.ActiveDemoAt = ep.At;
             f.ApproachEpisode = 0;   // RC200: another step took over; nothing waits behind an approach lane
+            f.NextRecheckAt = now + StepRecheckPolicy.IntervalSeconds;   // RC256: just decided
+        }
+
+        internal static object StepRecheckSummary() => new { checks = StepRechecks, skipped = StepRecheckSkips };   // RC256
+
+        /// <summary>
+        /// RC256 (StepRecheckPolicy): the active trail step measured again while the body walks to its staging point. When
+        /// the plain NavMesh walk to the player is shorter now (the decision's own skip rule, the teammate rule included),
+        /// the owed stretch is retired as a skip and the step is no longer this follower's (never a failure): the reason,
+        /// else null.
+        /// </summary>
+        internal static string RecheckActive(BotOwner bot, Player leader, int edgeId, float toStaging, bool fighting, float now)
+        {
+            if (bot?.ProfileId == null || leader == null || !Followers.TryGetValue(bot.ProfileId, out Follower f)) return null;
+            if (f.ActiveEdgeId != edgeId || edgeId < 0 || f.ActiveEpisode <= 0 || f.ActiveSource == ApproachSource) return null;
+            if (!StepRecheckPolicy.Due(now, f.NextRecheckAt, toStaging, fighting)) return null;
+            f.NextRecheckAt = now + StepRecheckPolicy.IntervalSeconds;
+            Refresh();
+            int ei = EpisodeIndex(f.ActiveEpisode);
+            if (ei < 0) return null;
+            TrailEpisode owed = Episodes[ei];
+            Vector3 body = bot.Position, lp = leader.Position;
+            int leaderSeq = NewestSeq;
+            StepRechecks++;
+            Plain(body, lp, out bool plainComplete, out float plainLength);
+            float fromCursor = TrailFrom(body, f.Cursor, leaderSeq, lp);
+            float trailLength = TrailPolicy.TrailWay(fromCursor, ViaStep(body, owed.StartSeq, leaderSeq, lp));
+            if (TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength))
+            {
+                float stepWay = ViaStepEnd(body, owed, leaderSeq, lp);   // RC248: the way past the step on the NavMesh
+                if (TrailPolicy.Finite(stepWay) && stepWay < trailLength) trailLength = stepWay;
+            }
+            bool teammate = TeammateCrosses(f, owed, out string teammateId, out _);
+            if (!TrailPolicy.ShouldSkip(plainComplete, plainLength, trailLength, teammate)) return null;
+            int retireTo = TrailPolicy.RetireTo(leaderSeq, LeaderCapture.OpenFromSequence);
+            if (retireTo < leaderSeq) RetiresHeldOpen++;
+            int from = f.Cursor;
+            f.Cursor = Math.Max(f.Cursor, retireTo);
+            StepRecheckSkips++; Skips++;
+            V2Log.Event("v2.trail.stepRecheck", bot, new
+            {
+                episode = owed.EpisodeId, legacyEdge = owed.EdgeId, kind = owed.Kind, edgeId, source = f.ActiveSource,
+                activeFor = Math.Round(now - f.ActiveSince, 2), toStaging = Round(toStaging), cursorFrom = from, cursorTo = f.Cursor,
+                plain = new { complete = plainComplete, length = Round(plainLength), trail = Round(trailLength) }, teammate = teammateId
+            });
+            f.ActiveEdgeId = -1; f.ActiveEpisode = -1; f.ActiveEndSeq = 0; f.ActiveSource = null; f.ApproachEpisode = 0;
+            return StepRecheckPolicy.Reason;
         }
 
         /// <summary>

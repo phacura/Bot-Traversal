@@ -1527,7 +1527,16 @@
 | 起因 | RC253 實機：(1) 一般 Bot 在 Jump（分段連結第 1 段，終點在 NavMesh 外的箱頂）兩次 jumpFellShort（最高 0.71–0.74 m，往前 3.5–3.8 m，落差 1.75 m），仲裁 UnstickToNearestEnd 選 settle，`TickRecover` 只比水平距離 → `unstuckToExit` → partial → Exit → `ContinueLeg` 記 leg1 crossed（ledger 3/3，實際 1/3），下一段 gap Walk 以身體為 staging（y -0.68）開始，0.03 s `fellBelowCorridor`；(2) 兩局各一次隊友在 Queue／Tracking 時自己的補血邏輯接手，RC173w 交還 `released:ownAi`，非戰鬥照算失敗。 |
 | 內容 | `RecoveryEndPolicy`：`Below`（終點高於身體 > 1 m）、`UnderSettle`（非 Drop）、`Arrived`（往 settle 時要在同一層）、`NextLegFromBelow`。`TickRecover`：往 settle 水平到達但在下方 → `v2.agent.belowExit`，`Detour("belowExit:…")`，ticket 以 `belowExitRoutedAround` 結束（失敗）。`ContinueLeg`：身體在剛走完那段 settle 下方 > 1 m → `v2.agent.legFromBelow`，結束分段，不接下一段。`OwnAiGiveBackPolicy`：未嘗試的 `released:ownAi` 每一步第 1 次擱著（`TrailHost` 記 `ownAiSetAside`），之後照算；戰鬥規則不變。summary `rc254`；分析器 RC254（含舊 log：unstuckToExit、分段開始 0.5 s 內失敗）。 |
 | 驗證 | 測試第 152 節（RC253 的身體高度：箱頂 1.07、地面 -0.68；Drop 例外；入口側維持水平判斷；交還第一次擱著、一直不放手仍會走到放棄；接線順序、summary、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC255：實機驗收（看 RC254 一節：belowExit／legFromBelow、分段連結 0.5 s 內失敗目標 0、交還擱著次數；RC252 的戰後帶回仍待驗證）。 |
+| 下一步 | RC255 實機（2026-12-10，大地圖）：RC254 的情況沒有發生、0 傳送。戰鬥後 Leon／Knight 的腳還走向戰鬥中自己的掩護點（107／101 m），BT 的路線還握著；Knight 81.6 m 外決定照路線走，走到一半直接走只要 11.8 m 仍繞 75 m；橋上跳下 #251 走過 175 次但終點在邊緣上、不在 NavMesh，分段連結貪心挑 #231 走進死路（#252 才接得完）、另一條繞回起點 → RC256。 |
+
+## RC256（2.1.0）：被換掉的路線重下、路上重新比較、分段連結回溯、用實際落腳點驗證
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC255 實機（raid 160536，大地圖）：(A) 戰後移動的終點不是 BT 的目標（掩護點），RC252 的路線遺失要等身體停下（11–14 s 後）；(B) 欠步只在交派時決定一次；(C) `BuildLanes` 貪心選證明最多的下一段、不回溯，700022 繞回起點；(D) #251 等紀錄的終點在 NavMesh 外，Bot 實際落腳一致在 NavMesh 上。 |
+| 內容 | `RouteReplacedPolicy`：BT 握著路線、移動有路線、`RealDestPoint` 離目標 > 3 m、身體離目標 > 2 m、沒戰鬥、自己的邏輯是跟隨、代理沒控制、沒在等 → 1 s 後重下（共用 `RouteLostPolicy` 的額度與交還），`v2.pit.routeLost` `cause`、`moverTo`、`moverOff`。`StepRecheckPolicy` + `TrailHost.RecheckActive`：`AgentHost.TrailStepAhead`（Tracking／Queue／Approach、沒握身體）離起步點 > 4 m、沒戰鬥，每 2 s 用 `ShouldSkip`（含 `ViaStepEnd`、隊友規則）重算，跳過則退休欠步、清掉 active、`AgentHost.EndFor(stepRecheck)`，`v2.trail.stepRecheck`。`LegChainPolicy` `Extend`／`Try`：`LegOrder`（終點在 NavMesh 優先、再證明數）、深度優先回溯（每個第一段最多 2000 步）、`RoundTrip`（0.5 m／0.5 m）；`LastBacktracks` 等寫進 `link.legChains.rc256`。`LandingBook` + `LandingStore`：每次 crossed 記起點／落點（離紀錄兩端 4 m／6 m 內，每筆最多 8 點），`Consistent`（≥ 2 且 ≥ 一半在 1 m／0.5 m 內，取平均）；驗證時 entry／exitOffNavMesh 的紀錄用一致點重驗，能發佈才保留，`v2.landing`；發佈後 `v2.unpublishedCrossed`。summary `rc256`；分析器 RC256。版本 2.1.0。 |
+| 驗證 | 測試第 153 節（四個規則；RC255 的數字：#251 的 175 次落點、#251→#231／#252 的分段、700022 的繞回；接線順序、summary、檔案只在 Data/CoreV2、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移（版本 2.1.0）。 |
+| 下一步 | RC257：實機驗收，同一張地圖兩局（第一局累積落腳點，第二局看 (D) 用落腳點發佈、`v2.unpublishedCrossed` 減少；有交戰看 (A)／(B)）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

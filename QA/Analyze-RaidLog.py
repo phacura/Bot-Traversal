@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc256_section(events, w, out)  # RC256: replaced routes issued again, owed steps measured again on the way, leg chains searched, landed ends
     rc254_section(events, w, out)  # RC254: ends reached at their height, no leg from below, own-logic give-backs set aside once
     rc252_section(events, w, out)  # RC252: lost routes issued again, after-fight chases, own thinking over the links
     rc250_section(events, w, out)  # RC250: refused fight routes, occupied staging points, teammates walked aside
@@ -3051,6 +3052,65 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc256_section(events, w, out):
+    """RC256 (2.1.0). Raid 20261210-160536 (a large map, RC254): (A) after a fight two followers' movers kept walking to the
+    fight's old cover points while Bot Traversal still held its staging route (101 m and 107 m); (B) a step decided 81.6 m
+    away was still walked when the player stood 11.8 m off by the plain NavMesh (75 m in 19 s); (C) a leg chain took the leg
+    with the most proofs and gave up at a dead end (noNextLeg) though another leg completed it, and another chain came back to
+    where it began; (D) a walk down crossed 175 times was never published because its recorded exit stood on a lip off the
+    NavMesh, while the bots always landed at one spot on the ground below. Now a held route whose path leads elsewhere is
+    issued again (v2.pit.routeLost cause 'replaced'), the active step is measured again every 2 s on the way to it
+    (v2.trail.stepRecheck), chains search with back-up (link.legChains rc256), and records are validated from where bodies
+    consistently landed or began (v2.landing); v2.unpublishedCrossed lists what is still not published."""
+    lost = [e for e in events if e.get('eventType') == 'v2.pit.routeLost' and (e.get('payload') or {}).get('cause') == 'replaced']
+    re_ = [e for e in lost if (e.get('payload') or {}).get('phase') == 'reissue']
+    gb = [e for e in lost if (e.get('payload') or {}).get('phase') == 'giveBack']
+    rech = [e for e in events if e.get('eventType') == 'v2.trail.stepRecheck']
+    chains = [(e.get('payload') or {}) for e in events if e.get('eventType') == 'link.legChains']
+    land = [e for e in events if e.get('eventType') == 'v2.landing']
+    unpub = [e for e in events if e.get('eventType') == 'v2.unpublishedCrossed']
+    written = [e for e in events if e.get('eventType') == 'v2.landings' and (e.get('payload') or {}).get('action') == 'written']
+    sums = [((e.get('payload') or {}).get('rc256')) for e in events if e.get('eventType') == 'v2.pit.summary']
+    sums = [x for x in sums if x]
+    if not lost and not rech and not land and not unpub and not written and not sums and not any(c.get('rc256') for c in chains):
+        return
+    w('')
+    w("## RC256 replaced routes issued again, owed steps measured again on the way, leg chains searched, landed ends")
+    w('- (A) Held routes whose path led elsewhere: issued again %d, given back %d' % (len(re_), len(gb)))
+    for e in lost[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: %s %s, path %s m off the target, body %s m away, logic %s' % (e.get('raidTime', 0), nick(e), p.get('phase'), p.get('kind'), p.get('moverOff'), p.get('distance'), p.get('logic')))
+    w('- (B) Owed steps skipped when measured again on the way: %d' % len(rech))
+    for e in rech[:6]:
+        p = e.get('payload') or {}
+        pl = p.get('plain') or {}
+        w('  - %.1f s %s: #%s %s, %s m from staging, plain %s m vs trail %s m%s' % (e.get('raidTime', 0), nick(e), p.get('edgeId'), p.get('kind'), p.get('toStaging'),
+                                                                                  pl.get('length'), pl.get('trail'), ', teammate' if p.get('teammate') else ''))
+    for c in chains:
+        r = c.get('rc256')
+        if r:
+            w('- (C) Leg chains: built %s, refused %s, legs backed out of %s, round trips refused %s, chains found after a back-up %s' % (
+                c.get('built'), c.get('refused'), r.get('backtracks'), r.get('roundTrips'), r.get('chainsAfterBacktrack')))
+    kept = [e for e in land if (e.get('payload') or {}).get('kept')]
+    w('- (D) Records validated from where bodies landed or began: kept %d, not kept %d' % (len(kept), len(land) - len(kept)))
+    for e in land[:8]:
+        p = e.get('payload') or {}
+        w('  - #%s %s %s: %s -> %s%s' % (p.get('id'), p.get('kind'), p.get('key'), p.get('was'), p.get('after'), '' if p.get('kept') else ' (ends restored)'))
+    if written:
+        w('- Landing book written %d times, %s records' % (len(written), (written[-1].get('payload') or {}).get('entries')))
+    for e in unpub[-1:]:
+        p = e.get('payload') or {}
+        w('- Demonstrated and crossed but not published: %s %s' % (p.get('count'), p.get('reasons')))
+        for r in (p.get('records') or [])[:12]:
+            w('  - #%s %s %s crossed %s: %s%s%s' % (r.get('id'), r.get('kind'), r.get('key'), r.get('crossed'), r.get('reason'),
+                                                 ', landing known' if r.get('landing') else '', ', start known' if r.get('start') else ''))
+    if sums:
+        last = sums[-1]
+        w('- Summary: routeReplaced %s, stepRechecks %s' % (last.get('routeReplaced'), last.get('stepRechecks')))
+    out['rc256'] = {'replacedReissues': len(re_), 'replacedGivenBack': len(gb), 'stepRecheckSkips': len(rech), 'landedKept': len(kept),
+                    'landedNotKept': len(land) - len(kept), 'unpublishedCrossed': (unpub[-1].get('payload') or {}).get('count') if unpub else None}
 
 
 def rc254_section(events, w, out):

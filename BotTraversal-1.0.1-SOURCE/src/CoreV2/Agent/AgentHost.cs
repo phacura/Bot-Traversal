@@ -395,6 +395,21 @@ namespace BotTraversal.CoreV2.Agent
             => bot != null && Agents.Count > 0 && Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a) && a.State != AgentState.Idle && a.Planned;
 
         /// <summary>
+        /// RC256: this bot's agent is on its way to a trail step (tracked, queued for or approached; nothing taken over yet):
+        /// the step's link and the planar distance from the body to its staging point.
+        /// </summary>
+        internal static bool TrailStepAhead(BotOwner bot, out int edgeId, out float toStaging)
+        {
+            edgeId = -1; toStaging = float.NaN;
+            if (bot == null || Agents.Count == 0 || !Agents.TryGetValue(bot.ProfileId ?? string.Empty, out TraversalAgent a)) return false;
+            if (!OwnAiReleasePolicy.Watches(a.Planned, a.State) || a.HoldsBody) return false;
+            edgeId = a.EdgeId;
+            Vector3 d = a.StagingPoint - bot.Position; d.y = 0f;
+            toStaging = d.magnitude;
+            return edgeId >= 0;
+        }
+
+        /// <summary>
         /// RC172b2: this bot's agent only watches a link on the bot's own route (Tracking, not a trail step). The bot's own
         /// moves (a fight) may still replace that route: the agent then lets the link go (pathChanged).
         /// </summary>
@@ -1124,6 +1139,8 @@ namespace BotTraversal.CoreV2.Agent
         private V3 dropCrouchAt;
         private Vector3? destination;
         private float executeStartedAt = -1f, attemptStartedAt, crossingStartedAt;
+        private Vector3 executeFrom;   // RC256: where the body began the crossing (LandingStore)
+        private bool executeFromKnown;
         private int attempts;
         private string trigger;
         private readonly WalkExecutor exec = new WalkExecutor();
@@ -1745,7 +1762,7 @@ namespace BotTraversal.CoreV2.Agent
                     attempts++;
                     trigger = d.Reason;
                     attemptStartedAt = now;
-                    if (executeStartedAt < 0f) { executeStartedAt = now; crossingTurn.Reset(); AgentHost.Started++; if (General) GeneralBots.AgentsStarted++; }   // RC173b
+                    if (executeStartedAt < 0f) { executeStartedAt = now; executeFromKnown = BotMoverAdapter.TryPosition(Bot, out executeFrom); crossingTurn.Reset(); AgentHost.Started++; if (General) GeneralBots.AgentsStarted++; }   // RC173b
                     ResetFacing();   // RC170c
                     if (edgeClass == EdgeClass.Drop) drop.Begin(staging, settle, dropRunIn, dropHasCrouch, dropCrouchAt, Bot.Position, now);   // RC195: the run-in
                     else if (edgeClass == EdgeClass.VaultClimb) vault.Begin(edge, staging, settle, Bot.GetPlayer, now);   // RC170
@@ -1923,11 +1940,20 @@ namespace BotTraversal.CoreV2.Agent
             if (forcedEpisode) { AgentHost.LedgerForcedSkipped++; return; }
             if (RescueEdges.IsRescue(edge.Id)) { NoteRescueCandidate(outcome); return; }   // RC174: its own record, one success a candidate
             // RC172a: a temporary trail edge has no link key across raids; RC172c: Core v2's learning store keeps it instead
-            if (TrailEdges.IsTrail(edge.Id)) { TrailHost.NoteCandidate(Bot, edge, outcome); return; }
+            if (TrailEdges.IsTrail(edge.Id)) { NoteLanding(outcome, TrailHost.RecordKey(edge)); TrailHost.NoteCandidate(Bot, edge, outcome); return; }
             if (LegChainPolicy.IsGapLeg(edge.Id)) return;   // RC210: a chain's walk gap has no record of its own
+            if (!LegChainPolicy.IsLegChain(edge.Id)) NoteLanding(outcome, edge.Key);   // RC256
             global::BotTraversal.CoreV2.Follow.LinkShortcuts.NoteOutcome(Bot, edge.Id, outcome);   // RC246: a link failed this raid carries no shortcut
             global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome, seconds);
             global::BotTraversal.CoreV2.Host.TrialLinks.NoteOutcome(edge, Bot, outcome, General);   // RC181: a trial link's proof, or off for the raid
+        }
+
+        /// <summary>RC256: where the body began and ended a crossing that crossed, under its record's key (LandingStore).</summary>
+        private void NoteLanding(string outcome, string key)
+        {
+            if (outcome != "crossed" || string.IsNullOrEmpty(key) || edge == null) return;
+            if (!BotMoverAdapter.TryPosition(Bot, out Vector3 land)) return;
+            global::BotTraversal.CoreV2.Host.LandingStore.Note(key, edge.Entry, edge.Exit, executeFrom, executeFromKnown, land);
         }
 
         private void Crossed(string reason, float now)
