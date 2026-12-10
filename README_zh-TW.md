@@ -2,7 +2,7 @@
 
 讓 Bot 會翻越、攀爬、跳躍、跳下、鑽過窄處，跟你走同一條路。Bot Traversal 從你自己的移動學會地圖上的這些地方，把它們變成只有 Bot Traversal 看得到的導航連結（link），讓你的 PIT 隊友和其他 Bot 使用。
 
-適用 SPT 4.1.6。版本標記 `2.0.2+RC246.SPT416`（`V2-RC246-SPT416`）。
+適用 SPT 4.1.6。版本標記 `2.0.2+RC248.SPT416`（`V2-RC248-SPT416`）。
 
 ## 它會做什麼
 
@@ -32,7 +32,7 @@
 1. **客戶端（必要）：** 把 `BotTraversal.dll` 放到 `BepInEx/plugins/BotTraversal/`。第一次啟動時會在同一個資料夾建立 `Data/`。
 2. **Fika 附加元件（只有用 Fika 時）：** 把 `BotTraversal.FikaSync.dll` 放在 `BotTraversal.dll` 旁邊。host、每個 client、Headless 都要放。單機遊玩不用放；放了也只會因為沒有 Fika 而不載入。
 3. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的「01b Suppress All Bot Spawns」或測試 Bot 時才需要。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.0.2 一起用。
-4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.2 loaded: V2-RC246-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.2 loaded`（附加元件要和 Bot Traversal 同一版）。
+4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.0.2 loaded: V2-RC248-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.0.2 loaded`（附加元件要和 Bot Traversal 同一版）。
 
 從舊版升級：直接覆蓋 DLL。學到的資料會保留並沿用。
 

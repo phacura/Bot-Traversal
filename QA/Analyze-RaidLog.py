@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc248_section(events, w, out)  # RC248: owed steps kept when the way over them is shorter on the NavMesh
     rc246_section(events, w, out)  # RC246: link shortcuts in normal following, the trail beside them
     rc244_section(events, w, out)  # RC244: the seconds a follower is held after a fight, and by what
     rc242_section(events, w, out)  # RC242: a follower's own fight route sees the links; the agent crosses a link on it
@@ -3043,6 +3044,52 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc248_section(events, w, out):
+    """RC248 (2.0.2). The RC247 raid: the player dropped off a ledge during a fight; the followers were held (the fight,
+    healing) while the player walked on, and 35 s later the owed drop was skipped as 'plainNavMeshWalks': the plain way
+    (52 - 60 m) was compared with the way over the step measured along the player's breadcrumbs (62 - 69 m) although the
+    NavMesh walk from the drop's end was 25 - 36 m. The way past a step is now the shorter of the two (v2.trail.stepWay
+    when that keeps the step owed). Older logs: skips with a shadow query over a link far shorter than the plain way."""
+    kept = [e for e in events if e.get('eventType') == 'v2.trail.stepWay']
+    skips = [e for e in events if e.get('eventType') == 'v2.trail.skip' and (e.get('payload') or {}).get('reason') == 'plainNavMeshWalks']
+    sums = [((e.get('payload') or {}).get('stepWay')) for e in events if e.get('eventType') == 'v2.trail.summary']
+    sums = [x for x in sums if x]
+    if not kept and not skips and not sums:
+        return
+    w('')
+    w("## RC248 owed steps kept when the way over them is shorter on the NavMesh")
+    res = {}
+    if kept or sums:
+        last = sums[-1] if sums else {}
+        w('- Skips checked against the NavMesh walk from the step\'s end %s; steps kept owed %d' % (last.get('checks', '?'), len(kept)))
+        for e in kept[:8]:
+            p = e.get('payload') or {}
+            w('  - %.1f s %s: %s episode %s, %s s after the demonstration: plain %s m, along the breadcrumbs %s m, over the step %s m, fighting %s' % (
+                e.get('raidTime', 0), nick(e), p.get('kind'), p.get('episode'), p.get('demoAge'), p.get('plain'), p.get('alongTrail'), p.get('stepWay'), p.get('fighting')))
+        res = {'checks': last.get('checks'), 'kept': len(kept)}
+    w('- Owed steps skipped as plainNavMeshWalks: %d' % len(skips))
+    shadows = {}
+    for e in events:
+        if e.get('eventType') == 'link.shadow':
+            shadows.setdefault(nick(e), []).append(e)
+    doubtful = 0
+    for e in skips:
+        p = e.get('payload') or {}
+        t = e.get('raidTime', 0)
+        near = [x for x in shadows.get(nick(e), []) if abs(x.get('raidTime', 0) - t) <= 5]
+        if not near:
+            continue
+        q = min(near, key=lambda x: abs(x.get('raidTime', 0) - t)).get('payload') or {}
+        b, l = q.get('baselineLength') or -1, q.get('withLinksLength') or -1
+        if b > 0 and l > 0 and b > l * 1.2 + 2:
+            doubtful += 1
+            w('  - %.1f s %s: %s %s s after the demonstration, plain %s m vs trail %s m; a way over the links was %.0f m' % (
+                t, nick(e), p.get('kind'), p.get('demoAge'), (p.get('plain') or {}).get('length'), (p.get('plain') or {}).get('trail'), l))
+    res['skips'] = len(skips)
+    res['skipsWithShorterLinkWay'] = doubtful
+    out['rc248'] = res
 
 
 def rc246_section(events, w, out):

@@ -1491,7 +1491,16 @@
 | 起因 | RC245 實機：跳下平台後隊友照普通路線反方向繞，16 s 內拉開到 71 m；影子查詢顯示落後隊友走連結常只要 30%。你要求一般跟隨也用連結，且學習、示範功能不能被破壞。RC244 的 `fightSeconds` 記成 0.0。 |
 | 內容 | `TrailHost.Decide` 在 trail 自己的決定之後、只在「沒有欠步、普通路線走得到、原本要普通跟隨」時問 `LinkShortcuts.Wants`；條件在 `LinkShortcutPolicy`（狀態：沒有戰鬥／hold／BT 路線／agent 忙、自己的邏輯是跟隨或沒有、離你 8 m 以上、冷卻 5 s；路線：省 15 m 且 ≤ 70%、第一條連結在 40 m 內，維持時省 8 m 且 ≤ 85%；連結：只限 registry 已發佈、非試用、這局沒失敗過）。成立時成為既有的 chase（`linksShorter`），不動 trail 的 cursor；`PitTrailDriver.Release` 一併結束捷徑。`AgentHost.NoteOutcome` 把失敗的連結從捷徑移除（ledger、試用驗證照舊）。F12 `06b`（預設開）。記錄 `v2.pit.shortcut`、`v2.pit.shortcutLink`、summary `rc246`；分析器 RC246。RC244 修正 `fightSeconds`、新增 `stillSeconds`。 |
 | 驗證 | 測試第 148 節（狀態順序：欠步永遠優先、邏輯、路線門檻與維持、連結過濾、決策表不變、cursor 不動、釋放時結束、不寫學習／ledger／試用／示範、失敗連結移除、規則沒有名稱、RC244 修正、F12、分析器、文件）。舊 pin 依規則遷移。舊 log 估算：RC245 局戰鬥外符合條件 4 次。 |
-| 下一步 | RC247：實機驗收（做示範確認照舊跟跨；讓隊友落後看捷徑次數、連結成功失敗；仍看戰後 `stillSeconds`），之後再決定戰後提早帶回。 |
+| 下一步 | RC247 實機（2026-12-10，大地圖兩局）：沒有退步（0 卡住、0 傳送、0 漏出），示範照常；捷徑 2 次（#198，省 94 m，0 失敗）。戰鬥中示範的跳下在 35 s 後被跳過（普通 52–60 m 對沿足跡 62–69 m，從跳下點直接只要 25–36 m）→ RC248。 |
+
+## RC248（2.0.2）：經過欠步的長度改用 NavMesh 從終點量
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC247 實機：戰鬥中玩家跳下（DropDown），隊友被戰鬥／補血留住，玩家在下面走開。35 s 後 `plainNavMeshWalks` 把欠步跳過：普通路線 60.0／52.6 m 對經過欠步 62.4／68.6 m（沿足跡），從跳下點沿 NavMesh 直接只要約 25／36 m（影子查詢）。 |
+| 內容 | `TrailHost.Decide` 只在 `ShouldSkip` 原本成立時，用 `ViaStepEnd` 重算：走到欠步起點 + 欠步足跡 + `TrailPolicy.RestPastStep`（沿足跡到玩家 或 從欠步終點之後最多 4 個足跡點沿 NavMesh 到玩家，取短）。因此不跳過時寫 `v2.trail.stepWay`，summary `stepWay {checks, kept}`。分析器 RC248（舊 log 用影子查詢估算）。 |
+| 驗證 | 測試第 149 節（`RestPastStep` 規則、只在原本會跳過時重算、接線順序、事件、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移。RC247 局估算：跳過 5 次中 4 次當時走連結明顯較短。 |
+| 下一步 | RC249：實機驗收（交戰中或剛結束時示範一次再走開，看 RC248 一節保留的步與剩餘的可疑跳過）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

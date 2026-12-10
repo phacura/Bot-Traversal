@@ -203,6 +203,19 @@ namespace BotTraversal.CoreV2.Follow
         internal static float TrailWay(float fromCursor, float viaStep)
             => Finite(viaStep) && viaStep >= 0f && (!Finite(fromCursor) || viaStep < fromCursor) ? viaStep : fromCursor;
 
+        /// <summary>
+        /// RC248: past the owed step the way to the player is the shorter of the breadcrumbs the player left and the NavMesh
+        /// walk from where the step ends. While a follower is held (a fight, healing) the player walks on and turns about, so
+        /// the breadcrumbs past the step grow long; measured along them the plain way round soon looks no longer than the way
+        /// over the step and the step is skipped although the step is far shorter.
+        /// </summary>
+        internal static float RestPastStep(float alongTrail, float toStepEnd, float exitWalk)
+            => Finite(toStepEnd) && Finite(exitWalk) && toStepEnd >= 0f && exitWalk >= 0f &&
+               (!Finite(alongTrail) || toStepEnd + exitWalk < alongTrail) ? toStepEnd + exitWalk : alongTrail;
+
+        /// <summary>RC248: the breadcrumbs after the step's end tried as the point the NavMesh walk to the player starts from.</summary>
+        internal const int StepExitTries = 4;
+
         /// <summary>The plain NavMesh to the leader walks the owed stretch without a long detour.</summary>
         internal static bool ShouldSkip(bool plainComplete, float plainLength, float trailLength)
             => plainComplete && Finite(plainLength) && Finite(trailLength) && plainLength <= Math.Max(0f, trailLength) * SkipRatio + SkipExtraMetres;
