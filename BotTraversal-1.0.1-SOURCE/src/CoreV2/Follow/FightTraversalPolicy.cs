@@ -61,8 +61,8 @@ namespace BotTraversal.CoreV2.Follow
         /// </summary>
         internal static bool Counts(string reason, bool attempted, bool fighting) => attempted || !SetAside(reason) && (!fighting || !FightReason(reason));
 
-        /// <summary>RC250: never a failure of the step (RouteRefusalPolicy, StagingOccupiedPolicy).</summary>
-        internal static bool SetAside(string reason) => RouteRefusalPolicy.IsRefusal(reason) || StagingOccupiedPolicy.IsOccupied(reason);
+        /// <summary>RC250: never a failure of the step (RouteRefusalPolicy, StagingOccupiedPolicy). RC252: nor a route the own logic threw away (RouteLostPolicy).</summary>
+        internal static bool SetAside(string reason) => RouteRefusalPolicy.IsRefusal(reason) || StagingOccupiedPolicy.IsOccupied(reason) || RouteLostPolicy.IsLost(reason);
 
         /// <summary>RC181's wait for the own logic, longer in a fight (the step is waited for, not given up).</summary>
         internal static float RefusalWaitSeconds(bool fighting) => fighting ? FightRefusalWaitSeconds : PitFollowerPolicy.OwnAiWaitSeconds;
@@ -103,6 +103,12 @@ namespace BotTraversal.CoreV2.Follow
         /// may cross links, or while the crossing it took over lies on such a route (to its end).
         /// </summary>
         internal static bool ReadsOwnRoute(bool general, bool followerOwnLinks, bool onOwnRoute) => general || followerOwnLinks || onOwnRoute;
+
+        /// <summary>
+        /// RC252: the whole of a follower's own thinking (the game's brain update) sees the links while its own moves may cross
+        /// them - whatever logic thinks for it chooses its cover and its way knowing the links, not only the logic RC242 named.
+        /// </summary>
+        internal static bool ScopesOwnThinking(bool follower, bool followerOwnLinks) => follower && followerOwnLinks;
 
         /// <summary>
         /// RC244 (live raids 20261209: after a fight the player walked off while a teammate stood 3 - 10 s with its own logic

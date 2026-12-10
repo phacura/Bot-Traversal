@@ -39,5 +39,14 @@ namespace BotTraversal.CoreV2.Follow
 
         /// <summary>A refusal spell is tried again at once: the fight that refused it ended, or the own logic changed.</summary>
         internal static bool RetryNow(bool inSpell, bool fightEnded, bool logicChanged) => inSpell && (fightEnded || logicChanged);
+
+        /// <summary>
+        /// RC252 (raid 20261210-130355: 24 of 30 retries came from the own logic changing about once a second, so the backoff
+        /// never applied): a change of the own logic retries at once only <see cref="MinLogicRetrySeconds"/> after the last
+        /// try; a fight's end always does.
+        /// </summary>
+        internal const float MinLogicRetrySeconds = 2f;
+        internal static bool RetryNow(bool inSpell, bool fightEnded, bool logicChanged, float sinceLastTry)
+            => inSpell && (fightEnded || logicChanged && !float.IsNaN(sinceLastTry) && sinceLastTry >= MinLogicRetrySeconds);
     }
 }

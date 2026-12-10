@@ -51,6 +51,7 @@ namespace BotTraversal.CoreV2.TestTools
             V2Log.Info("[BT][TestTools] test bot hostility guards: memory=" + MemoryGuardInstalled + " pitMakeEnemy=" + PitGuardInstalled + " (PIT " + (makeEnemy != null ? "present" : "absent") + ")");
             TestBotMotionGuard.Install(harmony);
             global::BotTraversal.CoreV2.Follow.PitOwnPathScope.Install(harmony);   // RC172b2: a follower's own moves in a fight may use the links
+            global::BotTraversal.CoreV2.Follow.OwnBrainScope.Install(harmony);   // RC252: and its own thinking (cover, way) sees them
         }
 
         internal static bool OrbitExclusionInstalled, AbpsDespawnGuardInstalled;

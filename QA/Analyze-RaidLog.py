@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc252_section(events, w, out)  # RC252: lost routes issued again, after-fight chases, own thinking over the links
     rc250_section(events, w, out)  # RC250: refused fight routes, occupied staging points, teammates walked aside
     rc248_section(events, w, out)  # RC248: owed steps kept when the way over them is shorter on the NavMesh
     rc246_section(events, w, out)  # RC246: link shortcuts in normal following, the trail beside them
@@ -2124,7 +2125,11 @@ def rc172b_section(events, w, out):
     for e in events:
         if e.get('eventType') == 'v2.trail.result':
             p = e.get('payload') or {}
-            v2cross[(names.get(_bot_id(e)), p.get('outcome'))] += 1
+            # RC252: a step set aside (a refusal, a fight, a route thrown away) is owed still - not an abandoned step
+            outcome = p.get('outcome')
+            if outcome == 'abandoned' and p.get('fightSetAside'):
+                outcome = 'setAside'
+            v2cross[(names.get(_bot_id(e)), outcome)] += 1
     leg = collections.Counter()
     for e in events:
         if e.get('eventType') == 'learningV322TraversalAttemptStarted':
@@ -3045,6 +3050,62 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc252_section(events, w, out):
+    """RC252 (2.0.2). The RC251 raid: a follower's own wait-to-heal stopped the mover once and threw Bot Traversal's staging
+    route away; the agent waited in Tracking for a route that no longer existed and the body stood 13 s until the
+    watchdog teleported it. After short fights three teammates' own logics kept them standing while the player walked on,
+    20 s each, until the watchdog teleported them. A lost route is now issued again or given back (v2.pit.routeLost), a
+    follower held after a fight while the player walks off is chased to the player after 8 s (v2.pit.afterFightChase),
+    the whole of a follower's own thinking sees the links while its own moves may cross them (summary brainScopes), and a
+    refused route is asked again on a logic change no sooner than 2 s after the last try. Older logs: Tracking releases by
+    the watchdog and the after-fight teleports."""
+    lost = [e for e in events if e.get('eventType') == 'v2.pit.routeLost']
+    ch = [e for e in events if e.get('eventType') == 'v2.pit.afterFightChase']
+    sums = [((e.get('payload') or {}).get('rc252')) for e in events if e.get('eventType') == 'v2.pit.summary']
+    sums = [x for x in sums if x]
+    old_lost = [e for e in events if e.get('eventType') == 'v2.agent.release' and (e.get('payload') or {}).get('reason') == 'livenessTeleport'
+                and (e.get('payload') or {}).get('state') == 'Tracking']
+    wd = [e for e in events if e.get('eventType') == 'v2.watchdog' and (e.get('payload') or {}).get('action') == 'teleported']
+    wd_own = [e for e in wd if str((e.get('payload') or {}).get('exemptionDetail') or '').startswith('ownLogic:')]
+    if not lost and not ch and not sums and not old_lost and not wd_own:
+        return
+    w('')
+    w("## RC252 lost routes issued again, after-fight chases, own thinking over the links")
+    last = sums[-1] if sums else {}
+    rl = last.get('routeLost') or {}
+    re_ = [e for e in lost if (e.get('payload') or {}).get('phase') == 'reissue']
+    gb = [e for e in lost if (e.get('payload') or {}).get('phase') == 'giveBack']
+    w('- Held routes lost (no path, body still): issued again %d (the route held afterwards %s), given back to the own logic %d (set aside, still owed); own logics: %s' % (
+        len(re_), rl.get('recovered', '?'), len(gb), ', '.join('%s %s' % kv for kv in sorted((rl.get('logics') or {}).items())) or '-'))
+    for e in (re_ + gb)[:8]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: %s %s after %s s, %s m from the target, logic %s, agent %s%s' % (
+            e.get('raidTime', 0), nick(e), p.get('phase'), p.get('kind'), p.get('seconds'), p.get('distance'), p.get('logic'), p.get('agent'),
+            (', error %s' % p.get('error')) if p.get('error') else ''))
+    w('- Trail steps in Tracking released by the watchdog\'s teleport (target 0): %d' % len(old_lost))
+    af = last.get('afterFightChase') or {}
+    wants = [e for e in ch if (e.get('payload') or {}).get('phase') == 'want']
+    starts = [e for e in ch if (e.get('payload') or {}).get('phase') == 'start']
+    ends = [e for e in ch if str((e.get('payload') or {}).get('phase') or '').startswith('end:')]
+    w('- After-fight chases: asked %d, started %d; ends: %s' % (
+        len(wants), len(starts), ', '.join('%s %d' % (k, v) for k, v in sorted(collections.Counter(str((e.get('payload') or {}).get('phase'))[4:] for e in ends).items())) or '-'))
+    for e in starts[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: %s s after the fight (stood %s s), player %s m away (moved %s m), logic %s' % (
+            e.get('raidTime', 0), nick(e), p.get('watch'), p.get('still'), p.get('leader'), p.get('leaderMoved'), p.get('logic')))
+    w('- Watchdog teleports while the own logic held the follower: %d' % len(wd_own))
+    for e in wd_own[:6]:
+        p = e.get('payload') or {}
+        w('  - %.1f s %s: %s, leader %s m' % (e.get('raidTime', 0), nick(e), p.get('exemptionDetail'), round(p.get('leaderDistance') or 0, 1)))
+    if sums:
+        w('- Own thinking over the links: hook installed %s, thinking ticks scoped %s, path queries inside them %s' % (
+            last.get('brainScopeInstalled'), last.get('brainScopes'), last.get('brainQueries')))
+        w('- Refused routes: own-logic changes held back (under 2 s after the last try) %s' % last.get('logicRetriesHeld'))
+    out['rc252'] = {'reissues': len(re_), 'givenBack': len(gb), 'recovered': rl.get('recovered'), 'trackingTeleports': len(old_lost),
+                    'afterFightWants': len(wants), 'afterFightChases': len(starts), 'ownLogicTeleports': len(wd_own),
+                    'brainScopes': last.get('brainScopes'), 'brainQueries': last.get('brainQueries')}
 
 
 def rc250_section(events, w, out):

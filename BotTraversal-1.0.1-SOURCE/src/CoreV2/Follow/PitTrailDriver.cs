@@ -60,6 +60,14 @@ namespace BotTraversal.CoreV2.Follow
             internal int Refusals;             // RC250: staging routes the own logic refused in a row (RouteRefusalPolicy)
             internal float RefusedSince = -1f; // RC250: the refusal spell's start (-1: none)
             internal string RefusedLogic;      // RC250: the own logic when the route was refused
+            internal string HeldLogicNote;     // RC252: the logic change last held back (counted once)
+            internal float LastRefusalTryAt = -100f;   // RC252: the last refused try (RouteRefusalPolicy.MinLogicRetrySeconds)
+            internal float LostSince = -1f;    // RC252: BT's held route gone since (RouteLostPolicy; -1: not lost)
+            internal int LostReissues;         // RC252: routes issued again in the window
+            internal float LostWindowStart;    // RC252: the window's start
+            internal bool LostReissued;        // RC252: the last lost route was issued again (its recovery is counted)
+            internal bool AfterChaseWanted;    // RC252: an after-fight chase is asked for (AfterFightChasePolicy)
+            internal bool AfterChaseActive;    // RC252: BT's chase is an after-fight chase
         }
 
         /// <summary>RC244: one after-fight watch (FightTraversalPolicy.AfterFightEnd).</summary>
@@ -119,6 +127,9 @@ namespace BotTraversal.CoreV2.Follow
             FightRetries = 0;   // RC240
             RouteRefusals = RouteRefusalSpells = RefusalFightEndRetries = RefusalLogicRetries = 0; RouteRefusalSeconds = 0f;   // RC250
             global::BotTraversal.CoreV2.Crowd.MakeWay.ResetRaid();   // RC250
+            RouteLostReissues = RouteLostRecovered = RouteLostGiveBacks = 0; RouteLostKinds.Clear();   // RC252
+            AfterFightChaseWants = AfterFightChases = 0; AfterFightChaseEnds.Clear();   // RC252
+            BrainScopes = 0; BrainScopeQueries = 0; RefusalLogicRetriesHeld = 0; AnyOwnThinking = false;   // RC252
             AfterFightStillSeconds = 0f;   // RC246
             LinkShortcuts.ResetRaid();   // RC246
             FollowerDoors.ResetRaid();   // RC209
@@ -132,6 +143,14 @@ namespace BotTraversal.CoreV2.Follow
         internal static int RouteRefusals, RouteRefusalSpells, RefusalFightEndRetries, RefusalLogicRetries;   // RC250
         internal static float RouteRefusalSeconds;   // RC250: seconds of the refusal spells that ended
         private static readonly NavMeshPath RefusalPath = new NavMeshPath();   // RC250
+        internal static int RouteLostReissues, RouteLostRecovered, RouteLostGiveBacks;   // RC252
+        private static readonly Dictionary<string, int> RouteLostKinds = new Dictionary<string, int>(StringComparer.Ordinal);   // RC252: by the own logic
+        internal static int AfterFightChaseWants, AfterFightChases;   // RC252
+        private static readonly Dictionary<string, int> AfterFightChaseEnds = new Dictionary<string, int>(StringComparer.Ordinal);   // RC252
+        internal static int BrainScopes;   // RC252: own thinking ticks of a follower whose own moves may cross links (OwnBrainScope)
+        internal static long BrainScopeQueries;   // RC252: path queries made inside them
+        internal static int RefusalLogicRetriesHeld;   // RC252: own-logic changes that came too soon after the last refused try
+        internal static bool AnyOwnThinking;   // RC252: a follower's own thinking may see the links now (refreshed each tick)
 
         /// <summary>This Core v2 follower is driven here (its trail and BT route).</summary>
         internal static bool Tracks(BotOwner bot) => bot?.ProfileId != null && Runs.Count > 0 && Runs.ContainsKey(bot.ProfileId);
@@ -171,6 +190,24 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int FightRouteScopes, FightRouteTakeovers, FightRouteCrossed, FightRouteFailed, FightRouteEnds;   // RC242; RC244: ended before the crossing
 
+        /// <summary>
+        /// RC252: the follower whose own thinking (the game's brain agent) <paramref name="agent"/> is, when its own moves may
+        /// cross links now; null otherwise (OwnBrainScope opens the link areas for the queries made while it thinks).
+        /// </summary>
+        internal static BotOwner OwnThinker(object agent)
+        {
+            if (!AnyOwnThinking || agent == null || Runs.Count == 0) return null;
+            foreach (Run r in Runs.Values)
+            {
+                BotOwner b = r.Bot;
+                if (b == null || !r.OwnLinks || r.Hold != null || r.Issuing) continue;
+                object own;
+                try { own = b.Brain?.Agent; } catch { continue; }
+                if (ReferenceEquals(own, agent)) return b;
+            }
+            return null;
+        }
+
         internal static int OwnPathAreas(BotOwner bot)
         {
             if (bot?.ProfileId == null || Runs.Count == 0 || !Runs.TryGetValue(bot.ProfileId, out Run r)) return 0;
@@ -199,6 +236,7 @@ namespace BotTraversal.CoreV2.Follow
                 bool leaderUp = LeaderPresence.Alive(leader);   // RC214: a leader that is down leads no trail
                 bool on = CoreSelector.Scope != CoreScope.Off && FollowerOwnership.AnyV2 && leaderUp;
                 Gone.Clear();
+                AnyOwnThinking = false;   // RC252: set again below by each run whose own moves may cross links
                 foreach (var kv in Runs)
                     if (!on || kv.Value.Bot == null || kv.Value.Bot.IsDead || !FollowerOwnership.IsV2(kv.Value.Bot)) Gone.Add(kv.Key);
                 foreach (string id in Gone) if (Runs.TryGetValue(id, out Run g)) Drop(g.Bot, on ? "notOwned" : leader != null && !leaderUp ? "leaderDown" : "off");
@@ -210,6 +248,7 @@ namespace BotTraversal.CoreV2.Follow
                     if (!Runs.TryGetValue(bot.ProfileId, out Run r)) r = Begin(bot, now);
                     // design review 5 risk 4 (legacy work on a Core v2 follower handed it back): RC191, the legacy core no longer runs
                     TickRun(r, leader, now);
+                    if (r.OwnLinks && r.Hold == null) AnyOwnThinking = true;   // RC252
                     FollowerDoors.Tick(bot, now);   // RC209: the open door at its hand stays open (EFT's door opener would close it)
                 }
                 global::BotTraversal.CoreV2.Crowd.MakeWay.Tick(followers, now);   // RC250: a teammate parked on a staging point another bot waits for
@@ -287,7 +326,28 @@ namespace BotTraversal.CoreV2.Follow
             a.LastBody = r.Bot.Position;
             string end = FightTraversalPolicy.AfterFightEnd(now - a.Since, false, r.Combat != null, hold, known, follows,
                 r.Hold != null || AgentHost.IsBusy(r.Bot), Planar(r.Bot.Position, a.BodyStart));
-            if (end != null) EndAfterFight(r, leader, end, now);
+            if (end != null) { EndAfterFight(r, leader, end, now); return; }
+            // RC252: the own logic stood while the player walked on: BT chases the follower to the player (AfterFightChasePolicy)
+            if (!r.AfterChaseWanted && leader != null && AfterFightChasePolicy.Chases(now - a.Since,
+                    FightTraversalPolicy.Fighting(r.Combat, now - r.CombatEndedAt), hold, r.Hold != null || AgentHost.IsBusy(r.Bot), follows,
+                    a.StillSeconds, Planar(leader.Position, a.LeaderStart), Vector3.Distance(r.Bot.Position, leader.Position), MovingLeaderFollow.MovingFollowDistance))
+            {
+                r.AfterChaseWanted = true; r.NextAt = now; AfterFightChaseWants++;
+                NoteAfterChase(r, leader, "want", now);
+            }
+        }
+
+        /// <summary>RC252: an after-fight chase's phase (want, start, notIssued, end) with the watch's numbers.</summary>
+        private static void NoteAfterChase(Run r, Player leader, string phase, float now)
+        {
+            AfterFight a = r.After;
+            V2Log.Event("v2.pit.afterFightChase", r.Bot, new
+            {
+                phase, watch = a != null ? Math.Round(now - a.Since, 1) : -1.0, still = a != null ? Math.Round(a.StillSeconds, 1) : -1.0,
+                leader = leader != null ? Math.Round(Vector3.Distance(r.Bot.Position, leader.Position), 1) : -1.0,
+                leaderMoved = a != null && leader != null ? Math.Round(Planar(leader.Position, a.LeaderStart), 1) : -1.0,
+                logic = OwnLogic.Of(r.Bot), btRoute = r.Hold, agent = AgentHost.StateOf(r.Bot)
+            });
         }
 
         private static void EndAfterFight(Run r, Player leader, string end, float now)
@@ -295,6 +355,7 @@ namespace BotTraversal.CoreV2.Follow
             AfterFight a = r.After;
             r.After = null;
             if (a == null) return;
+            if (r.Hold == null) r.AfterChaseWanted = false;   // RC252: a chase not yet issued is not asked for past its watch
             float seconds = now - a.Since;
             float leaderMoved = leader != null ? Planar(leader.Position, a.LeaderStart) : 0f;
             bool held = seconds >= FightTraversalPolicy.AfterFightHeldSeconds;
@@ -352,7 +413,10 @@ namespace BotTraversal.CoreV2.Follow
             {
                 // RC250: the own logic that refused the route changed: the route is asked again at once
                 string logic = OwnLogic.Of(bot);
-                if (RouteRefusalPolicy.RetryNow(true, false, !string.Equals(logic, r.RefusedLogic, StringComparison.Ordinal))) { r.NextAt = now; r.RefusedLogic = logic; RefusalLogicRetries++; }
+                bool changed = !string.Equals(logic, r.RefusedLogic, StringComparison.Ordinal);
+                // RC252: not sooner than RouteRefusalPolicy.MinLogicRetrySeconds after the last try (the own logic flickers)
+                if (RouteRefusalPolicy.RetryNow(true, false, changed, now - r.LastRefusalTryAt)) { r.NextAt = now; r.RefusedLogic = logic; RefusalLogicRetries++; }
+                else if (changed && !string.Equals(logic, r.HeldLogicNote, StringComparison.Ordinal)) { r.HeldLogicNote = logic; RefusalLogicRetriesHeld++; }
             }
             if (hold != r.PolicyHold)
             {
@@ -384,6 +448,9 @@ namespace BotTraversal.CoreV2.Follow
                 r.Pending = null; r.PendingTries = 0;
                 return;
             }
+            // RC252: BT's held route thrown away by someone else's stop (RouteLostPolicy): issued again, or given back
+            if (r.Hold != null && TickRouteLost(r, now)) return;
+            else if (r.Hold == null) { r.LostSince = -1f; r.LostReissued = false; }
             if (r.Pending != null && !busy)
             {
                 if (AgentHost.AssignTrail(bot, r.Pending, now)) { EndOwnAiWait(r, "taken", now); r.Pending = null; r.PendingTries = 0; }
@@ -465,7 +532,10 @@ namespace BotTraversal.CoreV2.Follow
                     // RC246: a link shortcut is this chase too; one that no longer saves enough is ended (never kept as a plain chase)
                     bool shortcut = string.Equals(order.Reason, LinkShortcutPolicy.Reason, StringComparison.Ordinal);
                     if (!shortcut && LinkShortcuts.Active(bot) && r.Hold == "chase") { Release(r, "shortcut:" + (LinkShortcuts.LastRefusalOf(bot) ?? order.Reason ?? "ended"), now, fromAgent); return false; }
-                    bool chase = string.Equals(order.Reason, "chase", StringComparison.Ordinal) || string.Equals(order.Reason, "plainPartial", StringComparison.Ordinal) || shortcut || r.Hold == "chase";
+                    // RC252: an after-fight chase (AfterFightChasePolicy) - the own logic stood while the player walked on
+                    bool afterChase = r.AfterChaseWanted && !shortcut && r.Hold == null;
+                    bool chase = string.Equals(order.Reason, "chase", StringComparison.Ordinal) || string.Equals(order.Reason, "plainPartial", StringComparison.Ordinal) || shortcut || r.Hold == "chase" || afterChase;
+                    r.AfterChaseWanted = false;
                     if (!chase) { Release(r, order.Reason ?? "leader", now, fromAgent); return false; }
                     // RC172b3: no "chase:linksCooling" - a leak never takes the links away
                     string error = null, status = null;
@@ -476,11 +546,12 @@ namespace BotTraversal.CoreV2.Follow
                     try
                     {
                         areas = AgentHost.VisibleAreas(bot, false);
-                        if (areas != 0) error = Issue(bot, order.Target, areas, out status);
+                        if (areas != 0 || afterChase) error = Issue(bot, order.Target, areas, out status);   // RC252: an after-fight chase goes on the plain NavMesh too
                     }
                     finally { r.Issuing = false; }
-                    if (areas == 0) { Release(r, "chase:noLinks", now, fromAgent); return false; }
-                    if (error != null) { Release(r, "chase:" + error, now, fromAgent); return false; }
+                    if (areas == 0 && !afterChase) { Release(r, "chase:noLinks", now, fromAgent); return false; }
+                    if (error != null) { if (afterChase) NoteAfterChase(r, leader, "notIssued:" + error, now); Release(r, "chase:" + error, now, fromAgent); return false; }
+                    if (afterChase) { AfterFightChases++; r.AfterChaseActive = true; NoteAfterChase(r, leader, "start", now); }
                     if (r.Hold != "chase") { Hold(r, "chase", order.Target, now); ChaseIssues++; }
                     else { r.Target = order.Target; r.Issues++; Issues++; }
                     return true;
@@ -516,6 +587,13 @@ namespace BotTraversal.CoreV2.Follow
             if (r != null) LinkShortcuts.End(r.Bot, why, now);   // RC246: a shortcut ends with its route (also one that was never issued)
             if (r == null || r.Hold == null) return;
             string kind = r.Hold;
+            if (r.AfterChaseActive)
+            {
+                // RC252: an after-fight chase ends with its route
+                r.AfterChaseActive = false;
+                AfterFightChaseEnds.TryGetValue(why ?? "?", out int ce); AfterFightChaseEnds[why ?? "?"] = ce + 1;
+                NoteAfterChase(r, null, "end:" + why, now);
+            }
             EndOwnAiWait(r, "released:" + why, now);
             r.Hold = null; r.Pending = null; r.PendingTries = 0;
             r.Releases++; Releases++;
@@ -692,12 +770,70 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>
+        /// RC252: BT's held route (a staging walk or a chase) was thrown away - the mover has no path and the body stands -
+        /// while nobody else is meant to drive it (RouteLostPolicy): issued again, at most twice in the window, then given back
+        /// to the own logic (the step stays owed, asked again later). True when the route was given back (the tick ends).
+        /// </summary>
+        private static bool TickRouteLost(Run r, float now)
+        {
+            BotOwner bot = r.Bot;
+            bool hasPath = false, moving = false;
+            try { hasPath = bot.Mover != null && bot.Mover.HasPathAndNoComplete; moving = bot.Mover != null && bot.Mover.IsMoving; } catch { }
+            bool agentDrives = AgentHost.HoldsBody(bot) || MotionDriver.IsLeased(bot) || AgentHost.Waits(bot);
+            float distance = Planar(bot.Position, r.Target);
+            if (!RouteLostPolicy.Lost(true, hasPath, moving, agentDrives, r.OwnAiWaiting || r.Issuing || r.PolicyHold != null, distance))
+            {
+                if (r.LostReissued && hasPath) RouteLostRecovered++;
+                if (hasPath || moving) r.LostReissued = false;
+                r.LostSince = -1f;
+                return false;
+            }
+            if (r.LostSince < 0f) r.LostSince = now;
+            int inWindow = RouteLostPolicy.InWindow(r.LostReissues, now - r.LostWindowStart);
+            if (inWindow == 0) r.LostReissues = 0;
+            float lostFor = now - r.LostSince;
+            string act = RouteLostPolicy.Act(lostFor, inWindow);
+            if (act == null) return false;
+            string kind = r.Hold, logic = OwnLogic.Of(bot), error = null, status = null;
+            RouteLostKinds.TryGetValue(logic ?? "?", out int lk); RouteLostKinds[logic ?? "?"] = lk + 1;
+            if (act == RouteLostPolicy.Reissue)
+            {
+                if (r.LostReissues == 0) r.LostWindowStart = now;
+                r.LostReissues++; RouteLostReissues++;
+                int areas = kind == "chase" ? AgentHost.VisibleAreas(bot, false) : 0;
+                r.Issuing = true;
+                try { error = Issue(bot, r.Target, areas, out status); }
+                finally { r.Issuing = false; }
+                V2Log.Event("v2.pit.routeLost", bot, new
+                {
+                    phase = RouteLostPolicy.Reissue, kind, seconds = Math.Round(lostFor, 2), distance = Math.Round(distance, 1), reissues = r.LostReissues,
+                    logic, agent = AgentHost.StateOf(bot), status, error, combat = r.Combat
+                });
+                r.LostSince = -1f;
+                r.LostReissued = error == null;
+                if (error == null) return false;
+            }
+            RouteLostGiveBacks++;
+            V2Log.Event("v2.pit.routeLost", bot, new
+            {
+                phase = RouteLostPolicy.GiveBack, kind, seconds = Math.Round(lostFor, 2), distance = Math.Round(distance, 1), reissues = r.LostReissues,
+                logic, agent = AgentHost.StateOf(bot), error, combat = r.Combat, waitSeconds = RouteLostPolicy.GiveBackWaitSeconds
+            });
+            if (AgentHost.OnTrailStep(bot)) AgentHost.EndFor(bot, RouteLostPolicy.Reason);   // the agent's result: released:routeLost (set aside)
+            Release(r, RouteLostPolicy.Reason, now, true);
+            r.NextAt = Math.Max(r.NextAt, now + RouteLostPolicy.GiveBackWaitSeconds);
+            r.LostSince = -1f; r.LostReissues = 0; r.LostReissued = false;
+            return true;
+        }
+
+        /// <summary>
         /// RC250: a staging route the own logic refused (RouteRefusalPolicy): counted, logged at the spell's start, and the
         /// next try backed off (2, 4, 8 s).
         /// </summary>
         private static void NoteRefused(Run r, TraversalEdge e, float now)
         {
             r.Refusals++; RouteRefusals++;
+            r.LastRefusalTryAt = now;   // RC252
             if (r.RefusedSince < 0f)
             {
                 r.RefusedSince = now; RouteRefusalSpells++;
@@ -976,6 +1112,13 @@ namespace BotTraversal.CoreV2.Follow
                     fightEndRetries = RefusalFightEndRetries, logicRetries = RefusalLogicRetries,
                     stagingOccupied = AgentHost.StagingOccupiedWaits, occupiedGivenBack = AgentHost.StagingOccupiedReleases,
                     makeWay = global::BotTraversal.CoreV2.Crowd.MakeWay.Summary()
+                },
+                rc252 = new
+                {
+                    routeLost = new { reissues = RouteLostReissues, recovered = RouteLostRecovered, givenBack = RouteLostGiveBacks, logics = RouteLostKinds },
+                    afterFightChase = new { wants = AfterFightChaseWants, started = AfterFightChases, ends = AfterFightChaseEnds },
+                    brainScopes = BrainScopes, brainQueries = BrainScopeQueries, brainScopeInstalled = OwnBrainScope.Installed,
+                    logicRetriesHeld = RefusalLogicRetriesHeld
                 }
             });
         }

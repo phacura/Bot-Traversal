@@ -1509,7 +1509,16 @@
 | 起因 | RC249 實機：(1) 戰鬥中 `stagingRoute:pathInvalid` 10 次，普通 NavMesh 走得到（隊友自己的戰鬥邏輯在戰鬥中拒絕路線開始），每 2 s 重試；(2) BT 的 `GoToPoint` 開著 mustHaveWay，找不到路時遊戲會把 Bot 傳送到最近的掩護點；(3) Chris（自己的邏輯找掩護後補血）停在 #156 起步點旁 0.86 m 共 18 s，Leon 排第一、被放行後 `approachTimeout` 兩次（各一次階梯傳送）後放棄這一步。 |
 | 內容 | `RouteRefusalPolicy`：路線 invalid 且普通 NavMesh 由身體到目標完整 → `stagingRoute:refused`，永遠不計（`FightTraversalPolicy.SetAside`），退避 2／4／8 s，戰鬥結束或自己的邏輯改變時立刻重問，`v2.pit.routeRefused`。`PitTrailDriver.Issue` 改 mustHaveWay=false。`StagingOccupiedPolicy`（只限 trail 步驟，Bot 自己的路線維持原時限）：1 m 內站著不動（< 0.3 m/s）且不在身後的身體佔住起步點 → Queue／Approach 只等待（不 stall、時限加上佔住時間，最多 12 s），停在 1.2 m 外面向連結，12 s 後以 `stagingOccupied` 交回（不計），`v2.agent.stagingOccupied`。`MakeWayPolicy` + `Crowd/MakeWay`：佔住 ≥ 3 s、不在戰鬥、沒被 BT 握住的隊友，用 BT 自己的移動租約往兩側平移約 1.8 m（NavMesh 可直達、離起步點 ≥ 1.3 m、離連結線與等待者進路 ≥ 1 m），最多 2.5 s，期間其他移動者的寫入照穿越時一樣跳過；每人 20 s 一次；10 s 內走回記 `returned`。summary `rc250`、agent `stagingOccupied`。分析器 RC250。 |
 | 驗證 | 測試第 150 節（三個規則、RC249 接近的 10 Hz 模擬：舊規則 approachTimeout、新規則等到空出來後過去、一直被佔住 12 s 交回不算失敗；排隊時限延長；mustHaveWay 關閉；接線順序；移動租約與其他移動者跳過；規則沒有名稱；分析器；文件）。舊 pin 依規則遷移。 |
-| 下一步 | RC251：實機驗收（戰鬥中或剛結束時經過示範過的連結，看 RC250 一節：被拒絕的路線、被佔住的起步點、挪開的隊友與是否走回）。 |
+| 下一步 | RC251 實機（2026-12-10，大地圖）：被拒絕的路線 32 次、0 次算失敗（OK），但 30 次重試裡 24 次來自自己的邏輯約每秒一換；起步點被佔住、挪開都沒觸發。Ghost 的 staging 路線被自己的等補血邏輯 `BotMover.Stop` 清掉，代理在 Tracking 等不存在的路線，站 13 s 後被看門狗傳送；戰鬥後 3 個隊友被自己的邏輯留住 20 s 後被傳送；PIT 原本個性的戰鬥移動走連結，但挑掩護點用原始 CalculatePath（看不到連結）→ RC252。 |
+
+## RC252（2.0.2）：被停掉的路線重新出發、戰鬥後帶回、隊友自己的思考看得到連結
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC251 實機：(1) Ghost 的 staging 路線（DropDown，23 m）被自己的等補血邏輯直接 `BotMover.Stop` 清掉（移動守衛不擋直接的 Stop），代理在 Tracking、沒有移動路線、`MoverStoppedShort` 只看 4 m 內，站 13 s 後 softWaitCapExceeded 傳送；(2) 戰鬥後 Ghost／Knight／Leon 被 PostCombat／PatrolCombatWait 留住，玩家在 15.9–23.4 m 外，20 s 後被看門狗傳送（全局 4 次傳送中的 3 次）；(3) 拒絕的重試 24/30 次來自邏輯約每秒一換；(4) PIT 原本個性的戰鬥移動經 `BotOwner.GoToPoint`（已開範圍），但掩護、推進、後退的選點用原始 `NavMesh.CalculatePath`，連結被剝掉。 |
+| 內容 | `RouteLostPolicy`：BT 握著路線、移動沒路線、身體不動、離目標 > 2 m、代理沒在控制／排隊、沒在等自己的邏輯、沒有政策停住，1.5 s 後重下（staging 走普通 NavMesh，chase 走連結），20 s 內最多 2 次，之後交還（Tracking 中以 `released:routeLost` 結束，`FightTraversalPolicy.SetAside` 不計），6 s 後再問；`v2.pit.routeLost`。`AfterFightChasePolicy`：戰後觀察 ≥ 8 s、不在戰鬥、沒有停住、BT 沒在帶、自己的邏輯不是跟隨、站著 ≥ 4 s、玩家走了 ≥ 3 m 且距離 > 跟隨距離 + 5 m → 下一個 Leader 決策以 chase 帶回（每次戰鬥結束一次，觀察以 btRoute 結束）；`v2.pit.afterFightChase`。`OwnBrainScope`：前綴（最先）／finalizer 掛在 `BotOwner.Brain.Agent` 型別的 `Update` 上，該 agent 屬於 OwnLinks 開著、沒有 BT 路線的隊友時，以 `OwnPathAreas` 開連結範圍（`FightTraversalPolicy.ScopesOwnThinking`）。`RouteRefusalPolicy.RetryNow(..., sinceLastTry)`：邏輯改變只在上次嘗試 ≥ 2 s 後馬上重問。summary `rc252`；分析器 RC252，逐 Bot 路線結果分開 setAside／abandoned。 |
+| 驗證 | 測試第 151 節（三個規則、RC251 的 10 Hz 模擬：停一次 1.5 s 後重下、一直被停 2 次後交還都在 20 s 軟上限內、24 次邏輯改變重試 ≤ 12 次、RC251 三個戰後案例 8 s 追上；接線順序、掛勾找法、summary、規則沒有名稱、分析器、文件）。舊 pin 依規則遷移。 |
+| 下一步 | RC253：實機驗收（打完直接往前走，看 RC252 一節：路線被停掉後重下／交還、戰後帶回、自己思考範圍的次數，以及看門狗傳送剩幾次）。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
