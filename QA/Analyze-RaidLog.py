@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc246_section(events, w, out)  # RC246: link shortcuts in normal following, the trail beside them
     rc244_section(events, w, out)  # RC244: the seconds a follower is held after a fight, and by what
     rc242_section(events, w, out)  # RC242: a follower's own fight route sees the links; the agent crosses a link on it
     rc241_section(events, w, out)  # RC241: an owed step is held in a fight (never chased); a lane given back in a fight is not spent
@@ -3042,6 +3043,87 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc246_section(events, w, out):
+    """RC246 (2.0.2). The player's request after RC245: teammates use the links in normal following too, with the learning and
+    the demonstrations untouched. With nothing owed and the plain way reaching the player, a follower whose way over the
+    proven links is clearly shorter (15 m and 30 %) takes the existing chase over them (v2.pit.shortcut, v2.pit.shortcutLink,
+    the summary's rc246). A step the player demonstrated is still crossed first: the trail crossings are listed beside it.
+    Older logs (no such events): an estimate from the shadow queries outside fights."""
+    sc = [e for e in events if e.get('eventType') == 'v2.pit.shortcut']
+    links = [e for e in events if e.get('eventType') == 'v2.pit.shortcutLink']
+    sums = [((e.get('payload') or {}).get('rc246')) for e in events if e.get('eventType') == 'v2.pit.summary']
+    sums = [x for x in sums if x]
+    shadows = [e for e in events if e.get('eventType') == 'link.shadow']
+    trail = [e for e in events if e.get('eventType') == 'v2.trail.result']
+    after = [e for e in events if e.get('eventType') == 'v2.pit.afterFight']
+    if not sc and not sums and not shadows and not trail:
+        return
+    w('')
+    w("## RC246 PIT teammates' link shortcuts in normal following")
+    res = {}
+    started = [e for e in sc if (e.get('payload') or {}).get('phase') == 'start']
+    ended = [e for e in sc if (e.get('payload') or {}).get('phase') == 'end']
+    if sc or sums:
+        last = (sums[-1] or {}).get('shortcuts') or {} if sums else {}
+        saved = sum((e.get('payload') or {}).get('saved', 0) for e in started)
+        crossed = sum(1 for e in links if (e.get('payload') or {}).get('outcome') == 'crossed')
+        failed = len(links) - crossed
+        w('- Shortcuts started %d (%.0f m shorter in all); links crossed on them %d, failed %d (target 0); enabled %s' % (
+            len(started), saved, crossed, failed, last.get('enabled', '?')))
+        by_end = {}
+        for e in ended:
+            k = (e.get('payload') or {}).get('why')
+            by_end[k] = by_end.get(k, 0) + 1
+        w('- Ended: %s' % (', '.join('%s %d' % kv for kv in sorted(by_end.items(), key=lambda kv: -kv[1])) or 'none'))
+        ref = last.get('refusals') or {}
+        if ref:
+            w('- Checks %s; not taken: %s' % (last.get('checks'), ', '.join('%s %d' % kv for kv in sorted(ref.items(), key=lambda kv: -kv[1])[:10])))
+        for e in started[:8]:
+            p = e.get('payload') or {}
+            w('  - %.1f s %s: plain %s m, over the links %s m (saved %s m), first link %s m along, player %s m away, links %s, logic %s' % (
+                e.get('raidTime', 0), nick(e), p.get('plain'), p.get('links'), p.get('saved'), p.get('entryAlong'), p.get('leader'),
+                ' '.join('#%s %s' % (x.get('id'), x.get('kind')) for x in (p.get('edges') or [])), p.get('logic')))
+        res = {'started': len(started), 'saved': round(saved, 1), 'crossed': crossed, 'failed': failed, 'ended': by_end}
+    elif shadows:
+        spans, open_ = {}, {}
+        for e in events:
+            if e.get('eventType') != 'v2.pit.combat':
+                continue
+            who, ph = nick(e), (e.get('payload') or {}).get('phase')
+            if ph == 'start':
+                open_[who] = e.get('raidTime', 0)
+            elif ph == 'end' and who in open_:
+                spans.setdefault(who, []).append((open_.pop(who), e.get('raidTime', 0)))
+        for who, t in open_.items():
+            spans.setdefault(who, []).append((t, 1e9))
+        plain = 0
+        for e in shadows:
+            p = e.get('payload') or {}
+            b, l = p.get('baselineLength') or -1, p.get('withLinksLength') or -1
+            if b <= 0 or l <= 0 or b - l < 15 or l > b * 0.7:
+                continue
+            t = e.get('raidTime', 0)
+            if any(s0 - 0.01 <= t <= s1 + 30 for s0, s1 in spans.get(nick(e), [])):
+                continue
+            plain += 1
+        w('- Estimate from shadow queries (no RC246 events in this log): samples where the links were 15 m and 30 %% shorter outside fights: %d' % plain)
+        res = {'estimate': True, 'plainShorter': plain}
+    if trail:
+        ok = sum(1 for e in trail if (e.get('payload') or {}).get('outcome') == 'crossed')
+        by = {}
+        for e in trail:
+            k = (e.get('payload') or {}).get('outcome')
+            by[k] = by.get(k, 0) + 1
+        w("- The player's crossings followed (trail, unchanged): %s" % ', '.join('%s %d' % kv for kv in sorted(by.items(), key=lambda kv: -kv[1])))
+        res['trail'] = {'results': len(trail), 'crossed': ok}
+    still = [(e.get('payload') or {}).get('stillSeconds') for e in after if (e.get('payload') or {}).get('leaderAway')]
+    still = [x for x in still if x is not None]
+    if still:
+        w('- After a fight with the player away: the body stood %.1f s in all (RC246 stillSeconds)' % sum(still))
+        res['afterFightStill'] = round(sum(still), 1)
+    out['rc246'] = res
 
 
 def rc244_section(events, w, out):

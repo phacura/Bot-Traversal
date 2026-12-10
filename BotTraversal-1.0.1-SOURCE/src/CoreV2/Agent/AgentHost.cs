@@ -168,6 +168,21 @@ namespace BotTraversal.CoreV2.Agent
                 if (!GeneralBots.Holds(bot)) return 0;   // RC173: a general bot's own moves (07 = AllNonPit)
                 general = true;
             }
+            return AreasFor(bot);
+        }
+
+        /// <summary>
+        /// RC246: the link areas a Core v2 PIT follower's link shortcut would plan over (the same areas its chase is issued
+        /// with), asked before any BT route binds the links to it; 0 when the links are off.
+        /// </summary>
+        internal static int ShortcutAreas(BotOwner bot)
+        {
+            if (!LinksLive || bot == null || !CoreSelector.IsV2(bot)) return 0;
+            return AreasFor(bot);
+        }
+
+        private static int AreasFor(BotOwner bot)
+        {
             int cooling = CrouchOffAreas;   // RC171h
             // RC173b: general bots see the crouch links too (RC173 hid them): the pose guard refuses BotOwner / BotMover pose writes
             // while BT holds the crouch, SAIN's movement and ORBIT's movement update are paused, and a lost pose hides crouch links
@@ -1855,6 +1870,7 @@ namespace BotTraversal.CoreV2.Agent
             // RC172a: a temporary trail edge has no link key across raids; RC172c: Core v2's learning store keeps it instead
             if (TrailEdges.IsTrail(edge.Id)) { TrailHost.NoteCandidate(Bot, edge, outcome); return; }
             if (LegChainPolicy.IsGapLeg(edge.Id)) return;   // RC210: a chain's walk gap has no record of its own
+            global::BotTraversal.CoreV2.Follow.LinkShortcuts.NoteOutcome(Bot, edge.Id, outcome);   // RC246: a link failed this raid carries no shortcut
             global::BotTraversal.CoreV2.Host.OutcomeLedgerStore.Note(edge.Key, edge.Kind.ToString(), outcome, seconds);
             global::BotTraversal.CoreV2.Host.TrialLinks.NoteOutcome(edge, Bot, outcome, General);   // RC181: a trial link's proof, or off for the raid
         }

@@ -20,6 +20,7 @@ namespace BotTraversal
         internal static ConfigEntry<DiagnosticDetail> DebugLogDetail;
         internal static ConfigEntry<bool> DebugOverlayEnabled;
         internal static ConfigEntry<float> MovingFollowDistance;
+        internal static ConfigEntry<bool> PitLinkShortcuts;   // RC246
         internal static ConfigEntry<global::BotTraversal.CoreV2.Crowd.YieldMode> CollisionYield;
         internal static ConfigEntry<float> CollisionYieldDistance;
         internal static ConfigEntry<bool> PrivateNavMeshLinks;
@@ -56,7 +57,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.0.2 loaded: V2-RC244-SPT416");
+            Logger.LogInfo("Bot Traversal 2.0.2 loaded: V2-RC246-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -71,6 +72,8 @@ namespace BotTraversal
             MovingFollowDistance = Config.Bind("Bot Traversal", "06 移動中跟隨距離", 5f,
                 new ConfigDescription("With PIT Fireteam: while you keep moving, followers keep closing in until they are this close (metres) instead of stopping at PIT's follow radius, and they do not pause after a traversal. 0 = PIT's own behaviour.",
                     new AcceptableValueRange<float>(0f, 12f), Shown("06 Moving Follow Distance", -6)));
+            PitLinkShortcuts = Config.Bind("Bot Traversal", "06b 隊友 Link 捷徑", true,
+                F12("With PIT Fireteam: a follower that fell behind takes a learned place (vault, climb, jump, drop, squeeze) when it is clearly shorter than walking round to you - only places already proven, never in a fight, and never instead of a place you just crossed (those are always followed). Off: followers take learned places only where you crossed them or where no walk reaches you.", "06b Follower Link Shortcuts", -6));
             CollisionYield = Config.Bind("Bot Traversal", "09 碰撞讓位", global::BotTraversal.CoreV2.Crowd.YieldMode.PlayerAndFollowers,
                 F12("Only when 02 is off (the default). An idle follower that you (PlayerOnly) or you and other followers (PlayerAndFollowers) bump into, or are about to walk into, steps aside. Followers that are crossing, waiting their turn, recovering, fighting or under a command other than Hold never step aside.", "09 Collision Yield", -9));
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,

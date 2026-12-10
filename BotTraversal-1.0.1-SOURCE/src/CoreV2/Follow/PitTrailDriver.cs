@@ -63,13 +63,15 @@ namespace BotTraversal.CoreV2.Follow
         private sealed class AfterFight
         {
             internal float Since, NextSampleAt, FightSeconds, LeaderStartDistance, LeaderMaxDistance;
-            internal Vector3 BodyStart, LeaderStart;
+            internal float StillSeconds;   // RC246: samples where the body stood (RC244's seconds count the own logic, moving or not)
+            internal Vector3 BodyStart, LeaderStart, LastBody;
             internal string FirstLogic;
             internal readonly Dictionary<string, float> Logics = new Dictionary<string, float>(StringComparer.Ordinal);
         }
 
         internal static int AfterFights, AfterFightsHeld, AfterFightsHeldLeaderAway;   // RC244
         internal static float AfterFightHeldSeconds;   // RC244: seconds of the watches held while the player left
+        internal static float AfterFightStillSeconds;   // RC246: of them, the seconds the body stood
         private static readonly Dictionary<string, int> AfterFightEnds = new Dictionary<string, int>(StringComparer.Ordinal);
         private static readonly Dictionary<string, float> AfterFightLogics = new Dictionary<string, float>(StringComparer.Ordinal);
 
@@ -112,6 +114,8 @@ namespace BotTraversal.CoreV2.Follow
             Medicals.Clear(); MedicalStaleHolds = 0;   // RC180
             OwnAiWaits = 0;   // RC181
             FightRetries = 0;   // RC240
+            AfterFightStillSeconds = 0f;   // RC246
+            LinkShortcuts.ResetRaid();   // RC246
             FollowerDoors.ResetRaid();   // RC209
         }
 
@@ -126,6 +130,9 @@ namespace BotTraversal.CoreV2.Follow
 
         /// <summary>A BT route holds this follower (a trail step's staging walk, or a chase over the links; RC172b2: or is being issued).</summary>
         internal static bool Holds(BotOwner bot) => bot?.ProfileId != null && Runs.Count > 0 && Runs.TryGetValue(bot.ProfileId, out Run r) && (r.Hold != null || r.Issuing);
+
+        /// <summary>RC246: why BT holds off this follower now (healing, a PIT command, an API suppress), or null.</summary>
+        internal static string PolicyHoldOf(BotOwner bot) => bot?.ProfileId != null && Runs.Count > 0 && Runs.TryGetValue(bot.ProfileId, out Run r) ? r.PolicyHold : null;
 
         /// <summary>
         /// PIT's follow paths and stops are refused: a BT route, or the agent holds the bot. RC172b2: not while the agent only
@@ -228,6 +235,8 @@ namespace BotTraversal.CoreV2.Follow
             if (id == null || !Runs.TryGetValue(id, out Run r)) return;
             Release(r, why, Time.time, true);   // RC172b2: the run ends now (no hand-back waits for a gone run)
             if (r.After != null) EndAfterFight(r, null, "gone", Time.time);   // RC244
+            LinkShortcuts.End(bot, "gone", Time.time);   // RC246
+            LinkShortcuts.Drop(bot);
             Runs.Remove(id);
             TrailHost.End(id);
         }
@@ -248,7 +257,7 @@ namespace BotTraversal.CoreV2.Follow
             float d = leader != null ? Vector3.Distance(r.Bot.Position, leader.Position) : 0f;
             r.After = new AfterFight
             {
-                Since = now, NextSampleAt = now, FightSeconds = fightSeconds, BodyStart = r.Bot.Position,
+                Since = now, NextSampleAt = now, FightSeconds = fightSeconds, BodyStart = r.Bot.Position, LastBody = r.Bot.Position,
                 LeaderStart = leader != null ? leader.Position : r.Bot.Position, LeaderStartDistance = d, LeaderMaxDistance = d,
                 FirstLogic = OwnLogic.Of(r.Bot)
             };
@@ -265,6 +274,8 @@ namespace BotTraversal.CoreV2.Follow
             bool known = logic != OwnLogicPolicy.Unknown, follows = logic == OwnLogicPolicy.Follow;
             if (!follows) { a.Logics.TryGetValue(logic, out float t); a.Logics[logic] = t + FightTraversalPolicy.AfterFightSampleSeconds; }
             if (leader != null) a.LeaderMaxDistance = Math.Max(a.LeaderMaxDistance, Vector3.Distance(r.Bot.Position, leader.Position));
+            if (FightTraversalPolicy.StoodStill(Planar(r.Bot.Position, a.LastBody))) a.StillSeconds += FightTraversalPolicy.AfterFightSampleSeconds;   // RC246
+            a.LastBody = r.Bot.Position;
             string end = FightTraversalPolicy.AfterFightEnd(now - a.Since, false, r.Combat != null, hold, known, follows,
                 r.Hold != null || AgentHost.IsBusy(r.Bot), Planar(r.Bot.Position, a.BodyStart));
             if (end != null) EndAfterFight(r, leader, end, now);
@@ -283,14 +294,14 @@ namespace BotTraversal.CoreV2.Follow
             if (held) AfterFightsHeld++;
             if (away)
             {
-                AfterFightsHeldLeaderAway++; AfterFightHeldSeconds += seconds;
+                AfterFightsHeldLeaderAway++; AfterFightHeldSeconds += seconds; AfterFightStillSeconds += a.StillSeconds;   // RC246
                 foreach (var kv in a.Logics) { AfterFightLogics.TryGetValue(kv.Key, out float t); AfterFightLogics[kv.Key] = t + kv.Value; }
             }
             V2Log.Event("v2.pit.afterFight", r.Bot, new
             {
                 end, seconds = Math.Round(seconds, 2), fightSeconds = Math.Round(a.FightSeconds, 1), held, leaderAway = away,
                 leaderMoved = Math.Round(leaderMoved, 1), leaderStart = Math.Round(a.LeaderStartDistance, 1), leaderMax = Math.Round(a.LeaderMaxDistance, 1),
-                bodyMoved = Math.Round(Planar(r.Bot.Position, a.BodyStart), 1), firstLogic = a.FirstLogic, logics = a.Logics,
+                bodyMoved = Math.Round(Planar(r.Bot.Position, a.BodyStart), 1), stillSeconds = Math.Round(a.StillSeconds, 1), firstLogic = a.FirstLogic, logics = a.Logics,   // RC246 stillSeconds
                 btRoute = r.Hold, agent = AgentHost.StateOf(r.Bot)
             });
         }
@@ -320,9 +331,10 @@ namespace BotTraversal.CoreV2.Follow
                     seconds = r.Combat != null ? Math.Round(now - r.CombatSince, 1) : 0.0,
                     btRoute = r.Hold, agent = AgentHost.StateOf(bot), ownLinks = r.OwnLinks
                 });
+                float fightSeconds = now - r.CombatSince;   // RC246: read before the start time is reset (RC244 logged 0.0)
                 if (combat == null || r.Combat == null) r.CombatSince = now;
                 if (combat == null) r.CombatEndedAt = now;   // RC240
-                if (combat == null && r.Combat != null) BeginAfterFight(r, leader, now - r.CombatSince, now);   // RC244
+                if (combat == null && r.Combat != null) BeginAfterFight(r, leader, fightSeconds, now);   // RC244
                 r.Combat = combat;
             }
             if (r.After != null) TickAfterFight(r, leader, hold, now);   // RC244
@@ -429,7 +441,10 @@ namespace BotTraversal.CoreV2.Follow
                 {
                     // the plain way to the player is PIT's own follow; a chase (the owed step unusable, RC172b2: or the plain
                     // NavMesh does not reach the player) goes over the links
-                    bool chase = string.Equals(order.Reason, "chase", StringComparison.Ordinal) || string.Equals(order.Reason, "plainPartial", StringComparison.Ordinal) || r.Hold == "chase";
+                    // RC246: a link shortcut is this chase too; one that no longer saves enough is ended (never kept as a plain chase)
+                    bool shortcut = string.Equals(order.Reason, LinkShortcutPolicy.Reason, StringComparison.Ordinal);
+                    if (!shortcut && LinkShortcuts.Active(bot) && r.Hold == "chase") { Release(r, "shortcut:" + (LinkShortcuts.LastRefusalOf(bot) ?? order.Reason ?? "ended"), now, fromAgent); return false; }
+                    bool chase = string.Equals(order.Reason, "chase", StringComparison.Ordinal) || string.Equals(order.Reason, "plainPartial", StringComparison.Ordinal) || shortcut || r.Hold == "chase";
                     if (!chase) { Release(r, order.Reason ?? "leader", now, fromAgent); return false; }
                     // RC172b3: no "chase:linksCooling" - a leak never takes the links away
                     string error = null, status = null;
@@ -477,6 +492,7 @@ namespace BotTraversal.CoreV2.Follow
         /// </summary>
         private static void Release(Run r, string why, float now, bool immediate = false, bool defer = false)
         {
+            if (r != null) LinkShortcuts.End(r.Bot, why, now);   // RC246: a shortcut ends with its route (also one that was never issued)
             if (r == null || r.Hold == null) return;
             string kind = r.Hold;
             EndOwnAiWait(r, "released:" + why, now);
@@ -885,6 +901,7 @@ namespace BotTraversal.CoreV2.Follow
                 ownPathScopes = OwnPathScopes,
                 rc242 = new { ownRouteScopes = FightRouteScopes, takeovers = FightRouteTakeovers, crossed = FightRouteCrossed, failed = FightRouteFailed, endedBefore = FightRouteEnds },   // RC242: the own logic's route over the links; RC244: ended before the crossing
                 rc244 = new { afterFights = AfterFights, held = AfterFightsHeld, heldLeaderAway = AfterFightsHeldLeaderAway, heldSeconds = Math.Round(AfterFightHeldSeconds, 1), ends = AfterFightEnds, logics = AfterFightLogics },   // RC244
+                rc246 = new { shortcuts = LinkShortcuts.Summary(), afterFightStillSeconds = Math.Round(AfterFightStillSeconds, 1) },   // RC246
                 nearLeaderRoutes = NearLeaderRoutes, nearLeaderRoutesFailed = NearLeaderRoutesFailed,   // RC202
                 intendedStops = IntendedStops,   // RC203
                 rescues = Rescues, livenessNearestNavMesh = LivenessNearestNavMesh,   // RC172b3

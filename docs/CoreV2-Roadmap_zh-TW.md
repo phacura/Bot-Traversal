@@ -1482,7 +1482,16 @@
 | 起因 | RC243 實機：「玩家移動、隊友不動且超出跟隨距離」5.6%（目標 3%）。戰鬥結束後隊友站 4–6 s、被拉開 25–52 m（RC241 局 3.5–9.5 s）；log 只有叫停的寫入者，沒有當時在跑的邏輯。戰鬥路線的接手在跨越前結束，沒有原因。 |
 | 內容 | `PitTrailDriver` 在每次戰鬥結束時開始觀察（每 0.5 s：`OwnLogic.Of` 與玩家距離），直到 `FightTraversalPolicy.AfterFightEnd`（follows／btRoute／fightAgain／hold／gone／moved／watchEnded）；寫 `v2.pit.afterFight`，`HeldWhileLeaderLeft`（≥ 2 s、玩家走開 ≥ 3 m、超出跟隨距離）計入 summary `rc244`。`AgentHost.NoteTakeoverEnd` 對戰鬥路線寫 `v2.pit.fightLinkEnd`，`rc242.endedBefore`。分析器 RC244（舊 log 用快照估算）。行為不變。 |
 | 驗證 | 測試第 147 節（結束規則、邏輯未知時以移動判斷、被留下的條件、接線順序、觀察不會發路線／停止／傳送、戰鬥接手結束記錄、規則沒有名稱、分析器）。舊 pin 依規則遷移。舊 log 估算：RC243 局 4 次共 18.3 s，RC241 局 8 次共 41.5 s。 |
-| 下一步 | RC245：實機收集（照常交戰後直接走開），看 RC244 一節是哪些邏輯留住隊友、多久，再決定是否讓 BT 提早帶回。 |
+| 下一步 | RC245 實機（2026-12-09，大地圖）：沒有退步（47 次跨越 0 失敗、0 傳送、0 漏出）。戰鬥結束 204 次，你走開時被留下 11 次共 152.7 s（最長 28.4 s），主要是找掩護 53 s、停留 32 s、搜索 30.5 s、原地不動 19 s、補血 13.5 s。`fightSeconds` 記錯（0.0）、「被留下」未分站立 → RC246 修正；你要求一般跟隨也用連結 → RC246。 |
+
+## RC246（2.0.2）：隊友一般跟隨時走已驗證的連結抄近路
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | RC245 實機：跳下平台後隊友照普通路線反方向繞，16 s 內拉開到 71 m；影子查詢顯示落後隊友走連結常只要 30%。你要求一般跟隨也用連結，且學習、示範功能不能被破壞。RC244 的 `fightSeconds` 記成 0.0。 |
+| 內容 | `TrailHost.Decide` 在 trail 自己的決定之後、只在「沒有欠步、普通路線走得到、原本要普通跟隨」時問 `LinkShortcuts.Wants`；條件在 `LinkShortcutPolicy`（狀態：沒有戰鬥／hold／BT 路線／agent 忙、自己的邏輯是跟隨或沒有、離你 8 m 以上、冷卻 5 s；路線：省 15 m 且 ≤ 70%、第一條連結在 40 m 內，維持時省 8 m 且 ≤ 85%；連結：只限 registry 已發佈、非試用、這局沒失敗過）。成立時成為既有的 chase（`linksShorter`），不動 trail 的 cursor；`PitTrailDriver.Release` 一併結束捷徑。`AgentHost.NoteOutcome` 把失敗的連結從捷徑移除（ledger、試用驗證照舊）。F12 `06b`（預設開）。記錄 `v2.pit.shortcut`、`v2.pit.shortcutLink`、summary `rc246`；分析器 RC246。RC244 修正 `fightSeconds`、新增 `stillSeconds`。 |
+| 驗證 | 測試第 148 節（狀態順序：欠步永遠優先、邏輯、路線門檻與維持、連結過濾、決策表不變、cursor 不動、釋放時結束、不寫學習／ledger／試用／示範、失敗連結移除、規則沒有名稱、RC244 修正、F12、分析器、文件）。舊 pin 依規則遷移。舊 log 估算：RC245 局戰鬥外符合條件 4 次。 |
+| 下一步 | RC247：實機驗收（做示範確認照舊跟跨；讓隊友落後看捷徑次數、連結成功失敗；仍看戰後 `stillSeconds`），之後再決定戰後提早帶回。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 

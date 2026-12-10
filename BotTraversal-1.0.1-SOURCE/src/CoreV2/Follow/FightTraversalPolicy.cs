@@ -121,6 +121,10 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>RC244: the follower was held after the fight while the player walked away beyond the follow distance.</summary>
+        /// <summary>RC246: a half-second sample in which the body moved under <see cref="AfterFightStillMetres"/> (it stood).</summary>
+        internal const float AfterFightStillMetres = 0.25f;
+        internal static bool StoodStill(float movedMetres) => !float.IsNaN(movedMetres) && movedMetres < AfterFightStillMetres;
+
         internal static bool HeldWhileLeaderLeft(float seconds, float leaderMoved, float leaderDistanceMax, float followDistance)
             => seconds >= AfterFightHeldSeconds && leaderMoved >= AfterFightLeaderAwayMeters && leaderDistanceMax > followDistance;
     }

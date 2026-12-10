@@ -328,6 +328,12 @@ namespace BotTraversal.CoreV2.Follow
                 }
                 return new TrailOrder { Kind = TrailOrderKind.None, Reason = FightTraversalPolicy.HoldReason };
             }
+            // RC246: nothing owed and the plain way reaches the player - over the proven links when they are clearly shorter.
+            // Asked only here, after the trail: a step the player demonstrated is always crossed first (it is owed above).
+            if (d.Action == TrailAction.FollowLeader && owed == null && plainKnown && plainComplete &&
+                LinkShortcuts.Wants(bot, body, target, input.LeaderPlanar, fighting, busy, now))
+                d = new TrailDecision { Action = TrailAction.Chase, Reason = LinkShortcutPolicy.Reason };
+            bool shortcut = string.Equals(d.Reason, LinkShortcutPolicy.Reason, StringComparison.Ordinal);
             switch (d.Action)
             {
                 case TrailAction.Cross:
@@ -356,6 +362,12 @@ namespace BotTraversal.CoreV2.Follow
                     break;
                 case TrailAction.Skip:
                 case TrailAction.Chase:
+                    if (shortcut)
+                    {
+                        // RC246: the link shortcut (logged by LinkShortcuts); the cursor and the owed stretch are left as they are
+                        order = LeaderOrder(body, target, LinkShortcutPolicy.Reason, standIn);
+                        break;
+                    }
                     if (d.Action == TrailAction.Skip) Skips++; else Chases++;
                     if (owed == null) PlainPartialChases++;   // RC172b2: nothing owed, no plain way to the player
                     // RC206: not past a demonstration the player is still in (it is registered after this decision and owed then)
