@@ -90,6 +90,7 @@ namespace BotTraversal.CoreV2.Host
             {
                 global::BotTraversal.CoreV2.Agent.DoorLinkIndex.Build();   // RC173z rule 3: the scene's door links now, not at the first Vault
                 global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Attach();   // RC258: door state changes near the player and the followers
+                global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Attach();   // RC259: door leaf angles near the player
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.doors");
             }
             agentsReported = false;
@@ -216,6 +217,7 @@ namespace BotTraversal.CoreV2.Host
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links
             PrivateLinkPublisher.RevokeAll(reason);
             global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Detach();   // RC258
+            global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Detach();   // RC259
             phase = Phase.Idle;
         }
 
@@ -245,6 +247,7 @@ namespace BotTraversal.CoreV2.Host
                 LandingStore.Tick(now);         // RC256
                 LearningAudit.Tick(now);        // RC171d
                 global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Tick(followers, leader, now);   // RC258
+                global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Tick(leader, now);   // RC259
                 switch (phase)
                 {
                     case Phase.AgentsFirstScan:

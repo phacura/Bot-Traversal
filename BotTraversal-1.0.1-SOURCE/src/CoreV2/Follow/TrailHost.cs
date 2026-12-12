@@ -44,6 +44,8 @@ namespace BotTraversal.CoreV2.Follow
             internal int LastEpisode = -1;
             internal int ChainSteps;
             internal int LastCrossedEpisode = -1;
+            internal float LastCrossedAt = -100f;   // RC259: when the agent last finished a trail step (ExitClearPolicy.ClearsAfterStop)
+            internal int ClearCountedAt = -1;      // RC259: the cursor of the crossing whose step clear was counted
             internal int WalkedTo = -1;   // RC196: the end of the step the body just crossed (NoteCrossed), for the lane back
             internal int LastFailedEpisode = -1;   // RC196: one failure counts once (TrailPolicy.RepeatOfFailure)
             internal float LastFailedAt = float.NegativeInfinity;
@@ -144,6 +146,7 @@ namespace BotTraversal.CoreV2.Follow
             LaterStarts = 0;   // RC173k
             OnMeshDetours = OnMeshGaps = 0;   // RC176a
             LeaderOffMaps = 0;   // RC173l
+            StepClears = 0;   // RC259
             ChainGaps.Clear(); DemoLags.Clear();
         }
 
@@ -418,6 +421,17 @@ namespace BotTraversal.CoreV2.Follow
                     order = LeaderOrder(body, target, d.Reason, standIn);
                     break;
             }
+            // RC259: stopped beside the player right after a crossing: step clear of the landing (the collision yield)
+            if (order.Kind == TrailOrderKind.Stop && global::BotTraversal.CoreV2.Crowd.ExitClearPolicy.ClearsAfterStop(now - f.LastCrossedAt, input.LeaderPlanar, input.LeaderDy))
+            {
+                global::BotTraversal.CoreV2.Crowd.YieldController.RequestClear(bot.ProfileId, now);
+                if (f.ClearCountedAt != f.Cursor)
+                {
+                    f.ClearCountedAt = f.Cursor;
+                    StepClears++;
+                    V2Log.Event("v2.trail.stepClear", bot, new { leader = Round(input.LeaderPlanar), leaderDy = Round(input.LeaderDy), sinceCrossed = Math.Round(now - f.LastCrossedAt, 2), cursor = f.Cursor });
+                }
+            }
             if (order.Kind == TrailOrderKind.Leader) Follows++;
             if (d.Action != f.LastAction || (owed?.EpisodeId ?? -1) != f.LastEpisode)
             {
@@ -434,6 +448,7 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         internal static int LeaderOffMaps;   // RC173l
+        internal static int StepClears;      // RC259: followers that stopped beside the player right after a crossing and were asked to step clear
 
         /// <summary>RC173l: the leader is off the map - the follower stops (logged once per stretch).</summary>
         private static TrailOrder LeaderGone(BotOwner bot, Follower f, Vector3 leader, Vector3 ground)
@@ -495,6 +510,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             if (!TryActive(bot, edgeId, out Follower f)) return;
             Crossed++;
+            f.LastCrossedAt = now;   // RC259
             f.Cursor = Math.Max(f.Cursor, f.ActiveEndSeq);
             f.WalkedTo = f.ActiveEndSeq;   // RC196: the lane back of a chain starts here (TrailPolicy.WalkedFrom)
             if (f.ActiveEpisode >= 0) f.CrossedEpisodes.Add(f.ActiveEpisode);   // RC173h

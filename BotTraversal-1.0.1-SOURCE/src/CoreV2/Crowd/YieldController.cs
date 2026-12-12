@@ -150,7 +150,8 @@ namespace BotTraversal.CoreV2.Crowd
             float len = PathLength(c);
             string why = YieldPolicy.LinkYieldRefusal(LinkScratch.Count, published, published && e.Trial,
                 published && e.Class == global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, published && e.Crouch, published && e.Legs != null,
-                id >= 0 && global::BotTraversal.CoreV2.Follow.LinkShortcuts.FailedThisRaid(id), id >= 0 && LinkBusy(bot, id), planar, len);
+                id >= 0 && global::BotTraversal.CoreV2.Follow.LinkShortcuts.FailedThisRaid(id), id >= 0 && LinkBusy(bot, id), planar, len,
+                id >= 0 ? global::BotTraversal.CoreV2.Follow.LinkShortcuts.CrossedThisRaid(id) : 0);   // RC259: a trial link crossed this raid
             if (why != null) { NoteLinkRefusal(why); return false; }
             corners = (Vector3[])c.Clone(); length = len; linkId = id;
             return true;
@@ -176,6 +177,54 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         /// <summary>RC258: the summary's link yields (AgentHost summary rc258).</summary>
+        // ---------------- RC259: step clear of a link's far end / of the player after a crossing (ExitClearPolicy) ----------------
+        private static readonly Dictionary<string, float> ClearRequests = new Dictionary<string, float>(StringComparer.Ordinal);
+        private static readonly List<string> ClearScratch = new List<string>(4);
+        internal static int ClearRequested, ClearConflicts, ClearYieldsStarted, LinkYieldsHanded;
+
+        /// <summary>RC259: a crossing rule asks this follower (by profile id) to step clear; anyone else (the player) is ignored.</summary>
+        internal static void RequestClear(string profileId, float now)
+        {
+            if (string.IsNullOrEmpty(profileId)) return;
+            if (!ClearRequests.ContainsKey(profileId)) ClearRequested++;
+            ClearRequests[profileId] = now;
+        }
+
+        /// <summary>RC259: seconds this follower has touched the player now (0: no contact).</summary>
+        internal static float PlayerContactSeconds(BotOwner bot, float now)
+            => bot?.ProfileId != null && Contacts.TryGetValue(bot.ProfileId, out Contact c) ? now - c.Since : 0f;
+
+        /// <summary>RC259: fresh requests become conflicts with the player (the yield steps the follower clear, away from the player).</summary>
+        private static void AddClearConflicts(float now, float distance)
+        {
+            if (ClearRequests.Count == 0) return;
+            ClearScratch.Clear();
+            foreach (var kv in ClearRequests) if (!ExitClearPolicy.Fresh(now - kv.Value)) ClearScratch.Add(kv.Key);
+            foreach (string id in ClearScratch) ClearRequests.Remove(id);
+            for (int i = 1; i < Bodies.Count; i++)
+            {
+                Participant self = Bodies[i];
+                string id = self.Bot?.ProfileId;
+                if (id == null || !ClearRequests.ContainsKey(id)) continue;
+                if (!self.Body.CanYield || IsYielding(self.Bot) || now < GetMemory(id).BlockedUntil) continue;
+                bool listed = false;
+                foreach (var c in Conflicts) if (c.Self == i) { listed = true; break; }
+                ClearRequests.Remove(id);
+                if (listed) continue;
+                ClearConflicts++;
+                Conflicts.Add(new Conflict
+                {
+                    Self = i, Other = 0,
+                    Decision = new YieldPolicy.Decision { Yield = true, Reason = ExitClearPolicy.ClearReason, Distance = Mathf.Clamp(distance, YieldPolicy.MinDistance, YieldPolicy.MaxDistance) }
+                });
+            }
+        }
+
+        internal static object ClearSummary() => new
+        {
+            requested = ClearRequested, conflicts = ClearConflicts, started = ClearYieldsStarted, linkYieldsHandedToCrossing = LinkYieldsHanded
+        };
+
         internal static object LinkSummary() => new
         {
             yields = LinkYields, arrived = LinkYieldsArrived, queries = LinkPathQueries,
@@ -331,6 +380,7 @@ namespace BotTraversal.CoreV2.Crowd
             GroupOverlapMoves = 0;   // RC173x
             ChaseContactsSkipped = 0;   // RC208
             LinkYields = LinkPathQueries = LinkYieldsArrived = 0; LinkRefusals.Clear(); LinkYieldEnds.Clear();   // RC258
+            ClearRequests.Clear(); ClearRequested = ClearConflicts = ClearYieldsStarted = LinkYieldsHanded = 0;   // RC259
             Memories.Clear();
             Bodies.Clear();
             Contacts.Clear();
@@ -517,6 +567,7 @@ namespace BotTraversal.CoreV2.Crowd
                     break;
                 }
             }
+            AddClearConflicts(now, distance);   // RC259
             if (Conflicts.Count == 0) return;
             PlanGroup(now, distance);
         }
@@ -880,6 +931,7 @@ namespace BotTraversal.CoreV2.Crowd
             Starts++;
             if (option.Stair) StairYields++;   // RC171b
             if (option.LinkId >= 0) LinkYields++;   // RC258
+            if (decision.Reason == ExitClearPolicy.ClearReason) ClearYieldsStarted++;   // RC259
             bool latchIgnored = YieldReadiness.LatchIgnored(self.Bot);   // RC171c; RC184: Core v2's followers have no legacy latch
             if (latchIgnored) LatchIgnoredYields++;
             if (other.Body.IsPlayer && playerBlockedSince >= 0f) playerBlockerYielded = true;
@@ -1185,6 +1237,8 @@ namespace BotTraversal.CoreV2.Crowd
             if (a.LinkId >= 0)   // RC258
             {
                 string key = reason != null && reason.IndexOf(':') > 0 ? reason.Substring(0, reason.IndexOf(':')) : reason ?? "none";
+                // RC259: the follower's own crossing took the body over mid-way (the link way is the crossing's way): handed over, not cut short
+                if ((string.Equals(reason, "busy:coreV2Route", StringComparison.Ordinal) || string.Equals(reason, "busy:agentCrossing", StringComparison.Ordinal))) { key = "handedToCrossing"; LinkYieldsHanded++; }
                 LinkYieldEnds.TryGetValue(key, out int n); LinkYieldEnds[key] = n + 1;
                 if (reason == "arrived") LinkYieldsArrived++;
             }

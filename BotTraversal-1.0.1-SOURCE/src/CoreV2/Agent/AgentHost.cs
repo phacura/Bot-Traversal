@@ -65,6 +65,7 @@ namespace BotTraversal.CoreV2.Agent
         internal static int SharedLineJoins, WaitsOutOfRunIn, TeleportScansExempt;   // RC172c5
         internal static int GrantsYieldedToCloser;   // RC172c6: Approaches that gave their grant to a closer bot
         internal static int StagingOccupiedWaits, StagingOccupiedReleases;   // RC250: waits for a body on the staging point; steps given back after the wait
+        internal static int ExitOccupiedWaits, ExitOccupiedWentOn, PlayerWayBacks;   // RC259: waits for a body at the far end; crossings that went on after the wait; steps that gave way to the player
         internal static int WalksStartedInside, RecoveryRequeues;   // RC173m: approaches inside a Walk lane, retries that ended in the line
         internal static int RunUpHolds, RunUpWaitsOut, RunUpRetreats, RunUpStandIns, LineSplits;   // RC173n: run-up clearance (RunUpPolicy)
         internal static int QueueGrantsReturned, QueueLineMoving, DropAirborneExitSides, DropTeleportsKeptBelow;   // RC173o
@@ -688,6 +689,7 @@ namespace BotTraversal.CoreV2.Agent
             SharedLineJoins = WaitsOutOfRunIn = TeleportScansExempt = 0;   // RC172c5
             GrantsYieldedToCloser = 0;   // RC172c6
             StagingOccupiedWaits = StagingOccupiedReleases = 0;   // RC250
+            ExitOccupiedWaits = ExitOccupiedWentOn = PlayerWayBacks = 0;   // RC259
             WaitsOutOfOtherLane = WaitSprintReleases = WaitsOutOfOwnLeadIn = 0;   // RC173, RC173i
             DropSprintReleases = DropLandedStops = LowerLandingsOnWay = 0;   // RC173l
             RecoverBelowExit = LegsFromBelow = 0;   // RC254
@@ -893,6 +895,12 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc259 = new
+                {
+                    exitOccupied = new { waits = ExitOccupiedWaits, wentOn = ExitOccupiedWentOn }, playerWayBacks = PlayerWayBacks,
+                    stepClears = global::BotTraversal.CoreV2.Follow.TrailHost.StepClears, clear = YieldController.ClearSummary(),
+                    doorLeaf = global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Summary()
+                },   // RC259: link exits kept clear, waiting steps give way to the player, door leaf angles
                 rc258 = new { linkYields = YieldController.LinkSummary(), doors = global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Summary() },   // RC258: collision yields over published walk links, door state changes near the player
                 rc228 = new { watchdog = global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Rc228Summary() },   // RC228: no soft-cap teleport loop for a follower's own logic
                 rc232 = new
@@ -1577,6 +1585,7 @@ namespace BotTraversal.CoreV2.Agent
             }
             AgentScheduler.Section("state");   // RC173x rule 4: the state's own work (the rest of the tick is "decide")
 
+            TickExitClear(ref input, now);   // RC259: the far end occupied / the player touching a waiting step (ExitClearPolicy)
             input.OwnAiTook = OwnAiTakes(now);   // RC173w rule 2
             input.OwnAiDriving = ownAiSince >= 0f && fightKept == null;   // RC240: a kept step is the agent's (its stall and time limits apply)
             AgentStateMachine.Decision d = AgentStateMachine.Decide(input);

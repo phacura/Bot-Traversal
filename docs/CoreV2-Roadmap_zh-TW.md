@@ -1556,6 +1556,15 @@
 | 驗證 | 測試第 155 節（連結讓路的規則與 raid 的數字、搜尋接線、門記錄的規則與接線、沒有名稱、分析器、文件）。START_HERE 標題 pin 依規則遷移。 |
 | 下一步 | RC259：實機，帶隊友上下宿舍外樓梯、在中間平台停一下，看 RC258 一節的「over a link」讓路與 noSpot；遇到門被關上時記下大約時間，看 `v2.door.state` 的呼叫鏈。 |
 
+## RC259（2.1.0）：連結出口保持淨空、排隊的隊友讓你先過、放寬連結讓路、門板角度記錄
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | raid 20261212-155036（大地圖，RC258）：你走上宿舍外樓梯（#340、#341），四名隊友每人間隔約 1 s 跨過兩條連結（走過去連結允許 1.5 m 跟隨間距，從不等出口淨空），跨完發現你在 5 m 內就停在落地處（StopNearLeader），離你 0.9–1.3 m，正好是下一個人的落腳處。Chris 跨完停在你 0.9 m 處、在 coreV2Route 中與你接觸 2.9 s 沒有讓路；兩名跨越中的隊友互相接觸達 11 s。連結讓路只有 2 次，兩次都以 busy 結束；拒絕 linkPathLong 447、linkTrial 400、linkNoPath 259。門：你從外面走進一扇往內開的門，門顯示開著、走到時門板擋在關的位置，互動顯示「關門」（狀態仍是 Open）——RC258 的狀態記錄沒有任何改變：門板動了但狀態沒變。 |
+| 內容 | `Crowd.ExitClearPolicy`：(A) 跟隨步驟（trail step）在 Tracking／Queue／Approach 時，連結出口 1.2 m 內有人站著不動（< 0.3 m/s）就等，最多 6 s 後照走（等待，不算失敗；`v2.agent.exitOccupied`），站在那裡的隊友會被要求讓開（`YieldController.RequestClear`，讓路原因 `exitClear`）；跨完 4 s 內停在你 1.4 m（垂直 1.75 m）內的隊友同樣被要求讓開（`TrailHost`，`v2.trail.stepClear`）。(B) 排隊或走向起步點的跟隨步驟被你碰到 0.8 s，退回排隊位置（Approach → Queue，原因 `playerInWay`，`v2.agent.playerInWay`），等你離起步點或它 1.5 m 以上、或 6 s 後再走；同一步不重複觸發。(C) `YieldPolicy.LinkYieldRefusal` 多一個 `crossedThisRaid`：試用連結這局被走過 ≥ 2 次且沒失敗就可以讓路（`LinkShortcuts.CrossedThisRaid`）；整條路上限 5 → 8 m；連結讓路被自己的跨越接手（`busy:coreV2Route`／`busy:agentCrossing`）算 `handedToCrossing`。(D) `Diagnostics.DoorLeafWatch`（只記錄）：Harmony prefix／postfix 掛在遊戲 `WorldInteractiveObject.CurrentAngle` 的 setter（以屬性名稱找，沒有版本），你 10 m 內的門一次寫入跳超過 20°、或 Open 狀態的門板被寫到關閉角 10° 內，記 `v2.door.leaf`（含呼叫鏈）；每 0.25 s 檢查你 5 m 內的門，門板實際旋轉與角度算出的旋轉差超過 15° 記 `v2.door.leafDesync`。每局最多 600 筆。summary `rc259`。 |
+| 驗證 | 測試第 156 節（出口、讓開、讓你先過、連結讓路放寬、門板記錄的規則與接線、沒有名稱、分析器、文件）。第 155 節 `linkPathLong` 改用 8.5 m；版本標記與 START_HERE 標題 pin 依規則遷移。 |
+| 下一步 | RC260：實機，在宿舍外樓梯走過 WT 後停在出口附近，看 RC259 一節的 exitOccupied／stepClear／playerInWay 與 RC258 一節的接觸；遇到門板擋路時記下大約時間，看 `v2.door.leaf`／`v2.door.leafDesync` 的呼叫鏈。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

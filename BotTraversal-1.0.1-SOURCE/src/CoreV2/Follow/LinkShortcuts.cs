@@ -32,6 +32,7 @@ namespace BotTraversal.CoreV2.Follow
 
         private static readonly Dictionary<string, State> States = new Dictionary<string, State>(StringComparer.Ordinal);
         private static readonly HashSet<int> FailedLinks = new HashSet<int>();
+        private static readonly Dictionary<int, int> CrossedLinks = new Dictionary<int, int>();   // RC259: full crossings this raid, by link
         private static readonly List<int> Used = new List<int>(8), Near = new List<int>(4);
         private static NavMeshPath plainPath, linkPath;
 
@@ -45,7 +46,7 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static void ResetRaid()
         {
-            States.Clear(); FailedLinks.Clear(); Refusals.Clear(); EndReasons.Clear();
+            States.Clear(); FailedLinks.Clear(); CrossedLinks.Clear(); Refusals.Clear(); EndReasons.Clear();
             Checks = Started = Kept = Ended = LinksCrossed = LinksFailed = ChainsUsed = 0;
             SavedMetres = 0f;
         }
@@ -190,6 +191,7 @@ namespace BotTraversal.CoreV2.Follow
         {
             bool fails = LinkShortcutPolicy.FailsLink(outcome);
             if (fails && LinkShortcutPolicy.RegistryLink(edgeId)) FailedLinks.Add(edgeId);
+            if (string.Equals(outcome, "crossed", StringComparison.Ordinal)) { CrossedLinks.TryGetValue(edgeId, out int c); CrossedLinks[edgeId] = c + 1; }   // RC259
             if (bot?.ProfileId == null || !States.TryGetValue(bot.ProfileId, out State s) || !s.Active || !s.Edges.Contains(edgeId)) return;
             if (fails) { s.Failed++; LinksFailed++; } else { s.Crossed++; LinksCrossed++; }
             V2Log.Event("v2.pit.shortcutLink", bot, new { edgeId, outcome, seconds = Math.Round(Time.time - s.Since, 2) });
@@ -197,6 +199,9 @@ namespace BotTraversal.CoreV2.Follow
 
         /// <summary>RC258: a crossing of this published link failed this raid (collision yields keep off it too).</summary>
         internal static bool FailedThisRaid(int edgeId) => FailedLinks.Contains(edgeId);
+
+        /// <summary>RC259: full crossings of this published link this raid (any bot).</summary>
+        internal static int CrossedThisRaid(int edgeId) => CrossedLinks.TryGetValue(edgeId, out int c) ? c : 0;
 
         internal static void Drop(BotOwner bot)
         {

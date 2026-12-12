@@ -317,18 +317,23 @@ namespace BotTraversal.CoreV2.Crowd
         /// none another follower is crossing or yielding over, short, and a short way in all.
         /// </summary>
         internal const int LinkYieldMaxLinks = 1;
-        internal const float LinkYieldMaxLinkPlanar = 3f, LinkYieldMaxPath = 5f;
+        internal const float LinkYieldMaxLinkPlanar = 3f, LinkYieldMaxPath = 8f;   // RC259: 5 -> 8 m (raid 20261212-155036: 447 ways refused at 5 m)
+        /// <summary>
+        /// RC259 (raid 20261212-155036): 400 link ways were refused as trial links though the followers had crossed them
+        /// all raid. A trial link that bots crossed this many times this raid, none failing, makes a yield way too.
+        /// </summary>
+        internal const int LinkYieldTrialCrossings = 2;
         /// <summary>Link path queries per yield search (the plain ones are counted apart).</summary>
         internal const int LinkPathCalculationsPerSearch = 4;
 
         /// <summary>RC258: why a way over a link does not make a yield spot (null: it does).</summary>
         internal static string LinkYieldRefusal(int links, bool published, bool trial, bool walkClass, bool crouch, bool chain,
-            bool failedThisRaid, bool busy, float linkPlanar, float pathLength)
+            bool failedThisRaid, bool busy, float linkPlanar, float pathLength, int crossedThisRaid = 0)
         {
             if (links <= 0) return "linkNone";
             if (links > LinkYieldMaxLinks) return "linkTooMany";
             if (!published) return "linkNotPublished";
-            if (trial) return "linkTrial";
+            if (trial && !(crossedThisRaid >= LinkYieldTrialCrossings && !failedThisRaid)) return "linkTrial";   // RC259
             if (chain) return "linkChain";
             if (!walkClass) return "linkNotWalk";
             if (crouch) return "linkCrouch";

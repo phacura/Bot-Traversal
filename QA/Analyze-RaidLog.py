@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc259_section(events, w, out)  # RC259: link exits kept clear, give way to the player, door leaf angles
     rc258_section(events, w, out)  # RC258: collision yields over published walk links, door state log
     rc257_section(events, w, out)  # RC257: link shortcuts over published leg chains
     rc256_section(events, w, out)  # RC256: replaced routes issued again, owed steps measured again on the way, leg chains searched, landed ends
@@ -3054,6 +3055,55 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc259_section(events, w, out):
+    """RC259 (2.1.0). Raid 20261212-155036 (a large map, RC258): four followers crossed the dormitory's outside stairs one
+    second apart and stopped where they landed, 0.9 - 1.3 m from the player, on the landing the next one crossed onto. Now a
+    trail step waits while a body stands still at the link's far end (v2.agent.exitOccupied, at most 6 s), a follower that
+    stops beside the player within 4 s of its crossing is asked to step clear (v2.trail.stepClear, yield reason 'exitClear'),
+    and a waiting step the player touched for 0.8 s goes back to its place in line (v2.agent.playerInWay). Link yields: a
+    trial link crossed twice this raid makes a way, ways up to 8 m, a link yield the follower's own crossing took over counts
+    as handed over. Door leaf log, observation only: angle writes near the player that jump or leave an Open door's leaf
+    shut (v2.door.leaf, with the call chain), leaves turned away from their angle (v2.door.leafDesync)."""
+    def ev(t):
+        return [e for e in events if e.get('eventType') == t]
+    occ = ev('v2.agent.exitOccupied')
+    waits = [e for e in occ if (e.get('payload') or {}).get('phase') != 'wentOn']
+    went = [e for e in occ if (e.get('payload') or {}).get('phase') == 'wentOn']
+    clears = ev('v2.trail.stepClear')
+    way = ev('v2.agent.playerInWay')
+    starts = [e for e in ev('yield.start') if (e.get('payload') or {}).get('reason') == 'exitClear']
+    leaf = ev('v2.door.leaf')
+    desync = ev('v2.door.leafDesync')
+    sums = [(((e.get('payload') or {}).get('rc259')) or {}) for e in events if e.get('eventType') == 'v2.agent.summary']
+    sums = [x for x in sums if isinstance(x, dict) and x]
+    last = sums[-1] if sums else {}
+    w('')
+    w('## RC259 link exits kept clear, give way to the player, door leaf angles')
+    by_player = sum(1 for e in waits if (e.get('payload') or {}).get('byPlayer'))
+    w(f"- Far end occupied: waits {len(waits)} (by the player {by_player}), went on after 6 s {len(went)}")
+    for e in waits[:8]:
+        p = e.get('payload') or {}
+        w(f"  - {fmt(e.get('raidTime'))} s {nick(e)}: #{p.get('edgeId')} {p.get('kind')} in {p.get('state')}, {p.get('by')} {p.get('bodyMetres')} m from the settle point")
+    w(f"- Step clear after a crossing: asked {len(clears)}, exitClear yields started {len(starts)}; summary {last.get('clear', '-')}")
+    for e in clears[:8]:
+        p = e.get('payload') or {}
+        w(f"  - {fmt(e.get('raidTime'))} s {nick(e)}: player {p.get('leader')} m (dy {p.get('leaderDy')}), {p.get('sinceCrossed')} s after the crossing")
+    w(f"- Waiting steps that gave way to the player {len(way)}")
+    for e in way[:8]:
+        p = e.get('payload') or {}
+        w(f"  - {fmt(e.get('raidTime'))} s {nick(e)}: #{p.get('edgeId')} {p.get('kind')} in {p.get('state')}, contact {p.get('contact')} s")
+    dl = last.get('doorLeaf') or {}
+    w(f"- Door leaf writes near the player: jumps {sum(1 for e in leaf if (e.get('payload') or {}).get('kind') == 'jump')}, Open door left shut {sum(1 for e in leaf if (e.get('payload') or {}).get('kind') == 'openLeafClosed')}, leaf turned away {len(desync)}; summary patched {dl.get('patched', '-')}, doors {dl.get('doors', '-')}, by {dl.get('by', '-')}")
+    for e in (([x for x in leaf if (x.get('payload') or {}).get('kind') == 'openLeafClosed']) + desync + leaf)[:12]:
+        p = e.get('payload') or {}
+        if e.get('eventType') == 'v2.door.leafDesync':
+            w(f"  - {fmt(e.get('raidTime'))} s door {p.get('door')} leaf off {p.get('offDegrees')} deg at angle {p.get('angle')} ({p.get('state')}, player {p.get('player')} m)")
+        else:
+            w(f"  - {fmt(e.get('raidTime'))} s door {p.get('door')} {p.get('kind')} {p.get('from')} -> {p.get('to')} ({p.get('state')}, close {p.get('closeAngle')}, player {p.get('player')} m): {(p.get('chain') or '-')[:220]}")
+    out['rc259'] = {'exitWaits': len(waits), 'exitWentOn': len(went), 'stepClears': len(clears), 'exitClearYields': len(starts),
+                    'playerInWay': len(way), 'doorLeaf': len(leaf), 'doorLeafDesync': len(desync)}
 
 
 def rc258_section(events, w, out):
