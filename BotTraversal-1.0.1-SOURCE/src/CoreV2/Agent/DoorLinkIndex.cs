@@ -81,16 +81,25 @@ namespace BotTraversal.CoreV2.Agent
             return links;
         }
 
-        /// <summary>RC258: the doors of the collected links (once each), for the door log (Diagnostics.DoorWatch).</summary>
-        internal static void Doors(List<Door> into)
+        /// <summary>
+        /// RC260: is any linked door's closed-leaf middle within <paramref name="radius"/> (planar) of the segment, and within
+        /// 1.5 m of its height? A walk lane through a door is not made NavMesh (Topology.WalkPatches): the door link does that.
+        /// </summary>
+        internal static bool NearSegment(Vector3 a, Vector3 b, float radius)
         {
-            if (into == null || links == null) return;
-            foreach (NavMeshDoorLink l in links)
+            foreach (NavMeshDoorLink l in All())
             {
-                Door d;
-                try { if (l == null || (d = l.Door) == null) continue; } catch { continue; }
-                if (!into.Contains(d)) into.Add(d);
+                Vector3 mid;
+                try { if (l == null || l.Door == null) continue; mid = l.MidClose; } catch { continue; }
+                Vector3 ab = b - a; ab.y = 0f;
+                Vector3 am = mid - a; am.y = 0f;
+                float len2 = ab.sqrMagnitude;
+                float t = len2 < 1e-6f ? 0f : Mathf.Clamp01(Vector3.Dot(am, ab) / len2);
+                Vector3 c = a + (b - a) * t;
+                float dx = mid.x - c.x, dz = mid.z - c.z;
+                if (dx * dx + dz * dz <= radius * radius && Mathf.Abs(mid.y - c.y) <= 1.5f) return true;
             }
+            return false;
         }
 
         /// <summary>The nearest door whose closed-leaf middle lies on the travel line (from, unit dir, reach), or null.</summary>

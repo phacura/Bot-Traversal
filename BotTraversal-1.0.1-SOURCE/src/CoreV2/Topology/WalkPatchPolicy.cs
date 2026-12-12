@@ -1,0 +1,243 @@
+#nullable disable
+using System;
+using System.Collections.Generic;
+using BotTraversal.CoreV2.Knowledge;
+
+namespace BotTraversal.CoreV2.Topology
+{
+    /// <summary>One stretch of a walk lane the baked NavMesh does not cover (arc lengths along the lane, metres).</summary>
+    internal struct WalkHole
+    {
+        public float From, To;
+        public float Length => To - From;
+        public float Middle => (From + To) * 0.5f;
+    }
+
+    /// <summary>
+    /// RC260 (raid 20261212-165731, a large map, RC259): an outside staircase whose flights only published walk links join -
+    /// the landings are NavMesh islands, the flights have no NavMesh. A follower standing on a flight outside a crossing
+    /// (pushed there, or yielding) is more than 0.4 m from any NavMesh, and the game's own mover pulls the body back to the
+    /// last NavMesh point it left (1.3 - 1.7 m in one frame: the "teleports" seen there). Every follower that crosses a link
+    /// is also taken over one at a time, so they queue and push on the flight. A proven walk link is now real NavMesh: the
+    /// stretch of its lane the baked NavMesh misses is built as a small NavMesh patch (area Walkable, every bot and every
+    /// plain query sees it) joined to the baked NavMesh by short two-way links at each end. A patch that fails its own check
+    /// is taken out and the private link is published as before. These are the rules; Topology.WalkPatches builds.
+    /// No mod, map, bot or version is named here.
+    /// </summary>
+    internal static class WalkPatchPolicy
+    {
+        internal const string NotWalk = "notWalk", Crouch = "crouch", Trial = "trial", LegChain = "legChain", NoLane = "noLane",
+                              Door = "doorOnLane", EndOffMesh = "endOffMesh", NoHole = "noHole", HoleLong = "holeTooLong",
+                              Narrow = "narrow", Steep = "steep", Switch = "switchOff";
+        internal const string PatchedReason = "navPatched", CoveredReason = "navPatchCovered";
+
+        internal const float SampleStep = 0.15f;          // metres between lane samples
+        internal const float OnMeshPlanar = 0.2f, OnMeshVertical = 0.45f, SampleRadius = 0.5f;
+        internal const float HoleMergeGap = 0.6f;         // on-mesh runs shorter than this between holes join them
+        internal const float MaxHoleLength = 12f;         // a longer stretch off the NavMesh is not a walk to fill
+        internal const float SimplifyTolerance = 0.15f;   // the lane line through the hole, within 15 cm
+        internal const float SideStep = 0.1f, MaxSide = 1.25f;
+        internal const float SideGroundUp = 0.6f, SideGroundDown = 1.2f, SideGroundDy = 0.35f, WallGap = 0.05f;
+        internal const float MinWalkable = 0.2f;          // centre-line room left after the agent radius on both sides
+        internal const float MaxPatchRadius = 0.3f;       // the patch's agent radius (no more than the baked one)
+        internal const float MaxSlope = 50f, SlopeMargin = 5f, MaxBuildSlope = 60f;
+        internal const float BoxThickness = 0.3f, JointOverlap = 0.25f;
+        internal const float SeamOut = 0.35f, SeamIn = 0.35f, SeamWidthMax = 1f;
+        internal const float VoxelMax = 0.05f, VoxelMin = 0.02f;
+        internal const float PathFactor = 1.5f, PathSlack = 1.5f;
+        internal const float CheckPlanar = 0.3f, CheckVertical = 0.45f;
+        internal const float DoorNearMetres = 1.2f;
+
+        /// <summary>Why a link is not built as a patch (null: it may be).</summary>
+        internal static string Refusal(bool switchOn, EdgeClass cls, bool crouch, bool trial, bool legChain, int lanePoints, bool doorOnLane)
+        {
+            if (!switchOn) return Switch;
+            if (cls != EdgeClass.Walk) return NotWalk;
+            if (crouch) return Crouch;
+            if (trial) return Trial;
+            if (legChain) return LegChain;
+            if (lanePoints < 2) return NoLane;
+            if (doorOnLane) return Door;
+            return null;
+        }
+
+        /// <summary>Arc lengths of a polyline (0 at the first point).</summary>
+        internal static float[] Arcs(IList<V3> line)
+        {
+            var arc = new float[line.Count];
+            for (int i = 1; i < line.Count; i++) arc[i] = arc[i - 1] + Dist(line[i - 1], line[i]);
+            return arc;
+        }
+
+        /// <summary>The point at arc length <paramref name="s"/>; past either end it goes on straight along the end segment.</summary>
+        internal static V3 At(IList<V3> line, float[] arc, float s)
+        {
+            int n = line.Count;
+            if (n == 1) return line[0];
+            if (s <= 0f) return Lerp(line[0], line[1], arc[1] > 1e-5f ? s / arc[1] : 0f);
+            for (int i = 1; i < n; i++)
+            {
+                if (s > arc[i] && i < n - 1) continue;
+                float len = arc[i] - arc[i - 1];
+                return Lerp(line[i - 1], line[i], len > 1e-5f ? (s - arc[i - 1]) / len : 1f);
+            }
+            return line[n - 1];
+        }
+
+        /// <summary>Is a sample on the NavMesh (the hit within 0.2 m planar and 0.45 m in height)?</summary>
+        internal static bool OnMesh(bool hit, V3 sample, V3 at)
+            => hit && (at - sample).PlanarLength <= OnMeshPlanar && Math.Abs(at.Y - sample.Y) <= OnMeshVertical;
+
+        /// <summary>
+        /// The holes of a lane sampled every <paramref name="step"/> metres from its first point. Holes closer than 0.6 m join.
+        /// Null when either end is off the NavMesh (<see cref="EndOffMesh"/>): a patch must join NavMesh at both ends.
+        /// </summary>
+        internal static List<WalkHole> Holes(IList<bool> onMesh, float step, out string refusal)
+        {
+            refusal = null;
+            var holes = new List<WalkHole>();
+            int n = onMesh == null ? 0 : onMesh.Count;
+            if (n < 2 || !onMesh[0] || !onMesh[n - 1]) { refusal = EndOffMesh; return null; }
+            int i = 0;
+            while (i < n)
+            {
+                if (onMesh[i]) { i++; continue; }
+                int j = i;
+                while (j + 1 < n && !onMesh[j + 1]) j++;
+                // the hole runs from the last sample on the NavMesh before it to the first one after it
+                var h = new WalkHole { From = (i - 1) * step, To = (j + 1) * step };
+                if (holes.Count > 0 && h.From - holes[holes.Count - 1].To < HoleMergeGap)
+                {
+                    var last = holes[holes.Count - 1];
+                    last.To = h.To;
+                    holes[holes.Count - 1] = last;
+                }
+                else holes.Add(h);
+                i = j + 1;
+            }
+            if (holes.Count == 0) { refusal = NoHole; return holes; }
+            foreach (var h in holes) if (h.Length > MaxHoleLength) { refusal = HoleLong; return holes; }
+            return holes;
+        }
+
+        /// <summary>Douglas-Peucker in 3D: the indices of the points kept (first and last always).</summary>
+        internal static List<int> Simplify(IList<V3> pts, float tolerance)
+        {
+            var keep = new List<int>();
+            int n = pts == null ? 0 : pts.Count;
+            if (n == 0) return keep;
+            if (n == 1) { keep.Add(0); return keep; }
+            var flag = new bool[n];
+            flag[0] = flag[n - 1] = true;
+            var stack = new Stack<KeyValuePair<int, int>>();
+            stack.Push(new KeyValuePair<int, int>(0, n - 1));
+            while (stack.Count > 0)
+            {
+                var span = stack.Pop();
+                int a = span.Key, b = span.Value, worst = -1;
+                float worstD = tolerance;
+                for (int k = a + 1; k < b; k++)
+                {
+                    float d = SegmentDistance(pts[k], pts[a], pts[b]);
+                    if (d > worstD) { worstD = d; worst = k; }
+                }
+                if (worst < 0) continue;
+                flag[worst] = true;
+                stack.Push(new KeyValuePair<int, int>(a, worst));
+                stack.Push(new KeyValuePair<int, int>(worst, b));
+            }
+            for (int k = 0; k < n; k++) if (flag[k]) keep.Add(k);
+            return keep;
+        }
+
+        /// <summary>The slope of a segment in degrees (0: level).</summary>
+        internal static float SlopeDegrees(V3 a, V3 b)
+        {
+            float planar = (b - a).PlanarLength, rise = Math.Abs(b.Y - a.Y);
+            if (planar < 1e-4f) return rise < 1e-4f ? 0f : 90f;
+            return (float)(Math.Atan2(rise, planar) * 180.0 / Math.PI);
+        }
+
+        /// <summary>The build's slope limit: the steepest segment + 5 deg, at least the baked limit, at most 60. NaN: too steep (over 50).</summary>
+        internal static float BuildSlope(float steepest, float baked)
+        {
+            if (float.IsNaN(steepest) || steepest > MaxSlope) return float.NaN;
+            float s = Math.Max(steepest + SlopeMargin, float.IsNaN(baked) ? 0f : baked);
+            return Math.Min(s, MaxBuildSlope);
+        }
+
+        /// <summary>The patch's agent radius: the baked one, at most 0.3 m.</summary>
+        internal static float PatchRadius(float baked) => float.IsNaN(baked) || baked <= 0f ? MaxPatchRadius : Math.Min(baked, MaxPatchRadius);
+
+        /// <summary>The voxel size: a third of the radius, 2 - 5 cm.</summary>
+        internal static float Voxel(float radius) => Math.Max(VoxelMin, Math.Min(VoxelMax, radius / 3f));
+
+        /// <summary>
+        /// How far one side is free: the side stops at the first step without ground near the lane's height, or 5 cm short
+        /// of a wall. <paramref name="groundOk"/>[k] is the ground at (k + 1) side steps.
+        /// </summary>
+        internal static float SideRoom(float wallDistance, IList<bool> groundOk, float step)
+        {
+            float room = 0f;
+            if (groundOk != null)
+                for (int k = 0; k < groundOk.Count; k++)
+                {
+                    if (!groundOk[k]) break;
+                    room = (k + 1) * step;
+                }
+            if (!float.IsNaN(wallDistance)) room = Math.Min(room, Math.Max(0f, wallDistance - WallGap));
+            return Math.Min(room, MaxSide);
+        }
+
+        /// <summary>Ground at a side step is near the lane's height (within 0.35 m).</summary>
+        internal static bool SideGround(bool hit, float groundY, float laneY) => hit && Math.Abs(groundY - laneY) <= SideGroundDy;
+
+        /// <summary>The centre-line room a body has once the patch radius is taken off both sides; NaN when the body does not fit.</summary>
+        internal static float Walkable(float left, float right, float radius)
+        {
+            float w = left + right - 2f * radius;
+            return w >= MinWalkable ? w : float.NaN;
+        }
+
+        /// <summary>The seam links' width: the walkable room less 10 cm, at most 1 m.</summary>
+        internal static float SeamWidth(float walkable) => float.IsNaN(walkable) ? 0f : Math.Max(0f, Math.Min(SeamWidthMax, walkable - 0.1f));
+
+        /// <summary>
+        /// The seam points of one hole end: the NavMesh side 0.35 m outside the hole (not before the lane's start or past its
+        /// end), the patch side 0.35 m inside (at most to the hole's middle).
+        /// </summary>
+        internal static void Seam(WalkHole h, bool start, float laneLength, out float outside, out float inside)
+        {
+            if (start)
+            {
+                outside = Math.Max(0f, h.From - SeamOut);
+                inside = Math.Min(h.From + SeamIn, h.Middle);
+            }
+            else
+            {
+                outside = Math.Min(laneLength, h.To + SeamOut);
+                inside = Math.Max(h.To - SeamIn, h.Middle);
+            }
+        }
+
+        /// <summary>A plain path over the patch is as good as the lane (at most 1.5 x its length + 1.5 m).</summary>
+        internal static bool PathAccepted(bool complete, float length, float laneLength)
+            => complete && !float.IsNaN(length) && length <= laneLength * PathFactor + PathSlack;
+
+        /// <summary>The patch's own check: every hole's middle is on the NavMesh now and the plain way runs both ways.</summary>
+        internal static string Check(bool holesOnMesh, bool forward, bool back)
+            => !holesOnMesh ? "holeStillOff" : !forward ? "noPathForward" : !back ? "noPathBack" : null;
+
+        internal static float Dist(V3 a, V3 b) { V3 d = b - a; return (float)Math.Sqrt(d.X * d.X + d.Y * d.Y + d.Z * d.Z); }
+
+        internal static V3 Lerp(V3 a, V3 b, float t) => new V3(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t);
+
+        private static float SegmentDistance(V3 p, V3 a, V3 b)
+        {
+            V3 ab = b - a, ap = p - a;
+            float len2 = ab.X * ab.X + ab.Y * ab.Y + ab.Z * ab.Z;
+            float t = len2 < 1e-8f ? 0f : Math.Max(0f, Math.Min(1f, (ap.X * ab.X + ap.Y * ab.Y + ap.Z * ab.Z) / len2));
+            return Dist(p, Lerp(a, b, t));
+        }
+    }
+}

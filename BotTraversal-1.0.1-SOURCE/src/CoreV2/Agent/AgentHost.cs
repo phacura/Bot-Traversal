@@ -895,13 +895,18 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc260 = new
+                {
+                    navPatches = global::BotTraversal.CoreV2.Topology.WalkPatches.Summary(),
+                    trailSteps = global::BotTraversal.CoreV2.Follow.TrailHost.PatchedSteps,
+                    demos = global::BotTraversal.CoreV2.Host.LiveDemonstrations.PatchedDemos
+                },   // RC260: proven walk links built into the NavMesh; owed steps and demonstrations over them are plain walking
                 rc259 = new
                 {
                     exitOccupied = new { waits = ExitOccupiedWaits, wentOn = ExitOccupiedWentOn }, playerWayBacks = PlayerWayBacks,
-                    stepClears = global::BotTraversal.CoreV2.Follow.TrailHost.StepClears, clear = YieldController.ClearSummary(),
-                    doorLeaf = global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Summary()
-                },   // RC259: link exits kept clear, waiting steps give way to the player, door leaf angles
-                rc258 = new { linkYields = YieldController.LinkSummary(), doors = global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Summary() },   // RC258: collision yields over published walk links, door state changes near the player
+                    stepClears = global::BotTraversal.CoreV2.Follow.TrailHost.StepClears, clear = YieldController.ClearSummary()
+                },   // RC259: link exits kept clear, waiting steps give way to the player (RC260: the door leaf log removed)
+                rc258 = new { linkYields = YieldController.LinkSummary() },   // RC258: collision yields over published walk links (RC260: the door state log removed)
                 rc228 = new { watchdog = global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Rc228Summary() },   // RC228: no soft-cap teleport loop for a follower's own logic
                 rc232 = new
                 {

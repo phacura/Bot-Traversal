@@ -21,6 +21,7 @@ namespace BotTraversal
         internal static ConfigEntry<bool> DebugOverlayEnabled;
         internal static ConfigEntry<float> MovingFollowDistance;
         internal static ConfigEntry<bool> PitLinkShortcuts;   // RC246
+        internal static ConfigEntry<bool> WalkLinkNavMesh;   // RC260
         internal static ConfigEntry<global::BotTraversal.CoreV2.Crowd.YieldMode> CollisionYield;
         internal static ConfigEntry<float> CollisionYieldDistance;
         internal static ConfigEntry<bool> PrivateNavMeshLinks;
@@ -57,7 +58,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.1.0 loaded: V2-RC259-SPT416");
+            Logger.LogInfo("Bot Traversal 2.1.0 loaded: V2-RC260-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -78,6 +79,8 @@ namespace BotTraversal
                 F12("Only when 02 is off (the default). An idle follower that you (PlayerOnly) or you and other followers (PlayerAndFollowers) bump into, or are about to walk into, steps aside. Followers that are crossing, waiting their turn, recovering, fighting or under a command other than Hold never step aside.", "09 Collision Yield", -9));
             PrivateNavMeshLinks = Config.Bind("Bot Traversal", "08 私有 NavMesh Link", true,
                 F12("Developer option. The learned places are published as private navigation links that only Bot Traversal's own movement uses (other bots never path over them unless 07 lets them). Turning this off removes every link at once, for troubleshooting.", "08 Private NavMesh Links", -8, true));
+            WalkLinkNavMesh = Config.Bind("Bot Traversal", "08b 走過去連結併入 NavMesh", true,
+                F12("Developer option. A proven walk-through place (for example a staircase whose flights the map's navigation does not join) is built into the navigation itself at raid start, so every bot walks it like normal ground, nobody is pulled back off it and followers do not queue to cross it one at a time. A place that fails its own check stays a learned place as before. Takes effect at the next raid.", "08b Walk Links As NavMesh", -8, true));
             CoreV2Scope = Config.Bind("Bot Traversal", "07 Core v2 範圍", global::BotTraversal.CoreV2.Host.CoreScope.AllNonPit,
                 F12("Which bots besides your PIT followers (who always do) use the learned places - every published Walk, Drop and Vault/Climb route. Off: none. TestBotsOnly: only the F12 test bots. AllNonPit (default): every other bot within 07c, at most 07d at once, on its own moves; it is never teleported (a bot that gets stuck is released and that place is avoided for the raid) and not in a fight unless 07b is on. If SAIN or ORBIT is installed and its pause hook is not found, no other bot uses them.", "07 Bots Using Learned Routes", -7));
             GeneralCombatLinks = Config.Bind("Bot Traversal", "07b 一般 Bot 戰鬥中使用 link", true,
@@ -130,7 +133,6 @@ namespace BotTraversal
                 global::BotTraversal.CoreV2.Agent.SprintGuard.Install(new HarmonyLib.Harmony("bottraversal.sprintguard"));   // RC173r
                 global::BotTraversal.Api.MoverWriteGuard.Install(new HarmonyLib.Harmony("bottraversal.moveguard"));   // RC173u: a suspended API mover's own Player.Move writes
                 global::BotTraversal.CoreV2.Agent.HeldBodyGuard.Install(new HarmonyLib.Harmony("bottraversal.heldbody"));   // RC217: other mods' writes to a held body
-                global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Install(new HarmonyLib.Harmony("bottraversal.doorleaf"));   // RC259: door leaf angle log (observation only)
                 // RC173w stopped the RC173v warm-up: the first Climb still took 77 ms. RC173z found that was the scene scan for doors
                 // (DoorLinkIndex, now at the raid start), not the JIT. RC173z1 rule 2: started again - raid 20261121-174655's first
                 // crossing result took 17.2 ms in one tick (Crossed, compiled at its first call). In the background, before any raid.

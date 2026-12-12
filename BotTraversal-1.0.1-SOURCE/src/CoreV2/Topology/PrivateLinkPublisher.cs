@@ -139,6 +139,23 @@ namespace BotTraversal.CoreV2.Topology
             return true;
         }
 
+        /// <summary>
+        /// RC260: a seam of a walk link's NavMesh patch (Topology.WalkPatches): a short two-way link in the Walkable area that
+        /// joins the patch to the baked NavMesh. It is plain NavMesh for every bot (not a BT area, not gated, not a published
+        /// link); this class stays the only owner of NavMesh.AddLink.
+        /// </summary>
+        internal static NavMeshLinkInstance AddSeam(NavMeshLinkData data)
+        {
+            if (((1 << data.area) & LinkRules.AllAreasMask) != 0) return default(NavMeshLinkInstance);   // never a BT area
+            try { return NavMesh.AddLink(data); } catch { return default(NavMeshLinkInstance); }
+        }
+
+        /// <summary>RC260: take a patch seam off the NavMesh.</summary>
+        internal static void RemoveSeam(NavMeshLinkInstance seam)
+        {
+            try { if (seam.valid) NavMesh.RemoveLink(seam); } catch { }
+        }
+
         /// <summary>RC181: one link off the NavMesh for the rest of the raid (a trial link a bot failed). False: not published.</summary>
         internal static bool Withdraw(int id, string reason)
         {
@@ -154,6 +171,7 @@ namespace BotTraversal.CoreV2.Topology
 
         internal static void RevokeAll(string reason, bool log = true)
         {
+            WalkPatches.RemoveAll(reason, log);   // RC260: the walk links built as NavMesh go with the links
             int n = Links.Count;
             foreach (var p in Links.Values)
             {

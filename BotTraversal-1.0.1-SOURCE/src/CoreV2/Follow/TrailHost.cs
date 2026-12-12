@@ -147,6 +147,7 @@ namespace BotTraversal.CoreV2.Follow
             OnMeshDetours = OnMeshGaps = 0;   // RC176a
             LeaderOffMaps = 0;   // RC173l
             StepClears = 0;   // RC259
+            PatchedSteps = 0; PatchedLogged.Clear();   // RC260
             ChainGaps.Clear(); DemoLags.Clear();
         }
 
@@ -203,6 +204,7 @@ namespace BotTraversal.CoreV2.Follow
             int oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
             // RC172a3: a demonstration that went nowhere (in place, a Climb without rise, there and back) is not followed
             while (oi >= 0 && RetireFutile(bot, f, oi)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);
+            while (oi >= 0 && RetirePatched(bot, f, oi)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);   // RC260
             if (oi >= 0 && PassDoneWalks(bot, f, oi, body, leaderSeq, now)) oi = TrailPolicy.FirstOwed(Episodes, f.Cursor, leaderSeq);   // RC173k
             // RC172a2: an owed step whose entry is off the NavMesh starts from the head of its chain (the box's first Climb)
             // RC186: only while the player stayed there between the two steps (the double plank: down, round, up again)
@@ -449,6 +451,8 @@ namespace BotTraversal.CoreV2.Follow
 
         internal static int LeaderOffMaps;   // RC173l
         internal static int StepClears;      // RC259: followers that stopped beside the player right after a crossing and were asked to step clear
+        internal static int PatchedSteps;    // RC260: owed walk steps over a NavMesh patch, walked as plain NavMesh
+        private static readonly HashSet<int> PatchedLogged = new HashSet<int>();
 
         /// <summary>RC173l: the leader is off the map - the follower stops (logged once per stretch).</summary>
         private static TrailOrder LeaderGone(BotOwner bot, Follower f, Vector3 leader, Vector3 ground)
@@ -693,6 +697,33 @@ namespace BotTraversal.CoreV2.Follow
         }
 
         /// <summary>RC172a3: retire an owed demonstration that is not worth following (the cursor moves past it).</summary>
+        /// <summary>
+        /// RC260: an owed walk step over a walk link built into the NavMesh (Topology.WalkPatches) is no step: the plain
+        /// NavMesh walks it, so the cursor moves past it and the follower follows on (logged once per step).
+        /// </summary>
+        private static bool RetirePatched(BotOwner bot, Follower f, int index)
+        {
+            TrailEpisode e = Episodes[index];
+            if (!PatchedStep(e)) return false;
+            int from = f.Cursor;
+            f.Cursor = Math.Max(f.Cursor, e.EndSeq);
+            PatchedSteps++;
+            if (PatchedLogged.Add(e.EpisodeId))
+                V2Log.Event("v2.trail.navPatched", bot, new { episode = e.EpisodeId, legacyEdge = e.EdgeId, kind = e.Kind, cursorFrom = from, cursorTo = f.Cursor });
+            return f.Cursor > from;
+        }
+
+        /// <summary>RC260: a standing walk step whose ends a NavMesh patch carries (either way).</summary>
+        private static bool PatchedStep(TrailEpisode e)
+        {
+            if (global::BotTraversal.CoreV2.Topology.WalkPatches.Count == 0) return false;
+            EdgeKind kind = LegacyLearningImporter.ParseKind(e.Kind);
+            if (kind == EdgeKind.Unknown || PublishPolicy.ClassOf(kind) != EdgeClass.Walk) return false;
+            if (PosturePolicy.Crouched(TrailPolicy.LowestPose(Points, e.StartSeq, e.EndSeq))) return false;
+            V3 entry = TrailEdges.End(e.HasSettledStart, e.Entry, e.RawStart), exit = TrailEdges.End(e.HasSettledEnd, e.Exit, e.RawEnd);
+            return global::BotTraversal.CoreV2.Topology.WalkPatches.Covers(EdgeClass.Walk, entry, exit);
+        }
+
         private static bool RetireFutile(BotOwner bot, Follower f, int index)
         {
             string why = TrailPolicy.Futile(Episodes, index);
@@ -881,6 +912,7 @@ namespace BotTraversal.CoreV2.Follow
             source = null; refused = null;
             if (f.Failures.TryGetValue(ep.EpisodeId, out int failures) && failures >= TrailPolicy.MaxFailuresPerEpisode) { refused = "failedTwice"; return null; }
             if (LeaderCapture.Held(ep) && !HeldCrossable(bot, f, ep, chainFrom, plainComplete, plainLength, trailLength)) { refused = "learningAuditHeld"; return null; }
+            if (PatchedStep(ep)) { refused = global::BotTraversal.CoreV2.Topology.WalkPatchPolicy.PatchedReason; return null; }   // RC260: plain NavMesh now
             EdgeKind kind = LegacyLearningImporter.ParseKind(ep.Kind);
             if (kind == EdgeKind.Unknown) { refused = "unknownKind"; return null; }
             EdgeClass cls = PublishPolicy.ClassOf(kind);

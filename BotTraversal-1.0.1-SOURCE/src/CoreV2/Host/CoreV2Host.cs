@@ -70,6 +70,7 @@ namespace BotTraversal.CoreV2.Host
             StoreWriter.ResetRaid();   // RC173z1 rule 1: after the last raid's raid-end writes
             map = mapId;
             PrivateLinkPublisher.ResetRaid();
+            WalkPatches.ResetRaid();   // RC260
             TrialLinks.ResetRaid();   // RC181
             LiveDemonstrations.ResetRaid();   // RC182
             global::BotTraversal.CoreV2.Follow.LeaderCapture.ResetRaid();   // RC185: Core v2's own recording of the player (F12 "13" latched for the raid)
@@ -89,8 +90,6 @@ namespace BotTraversal.CoreV2.Host
             if (Enabled)
             {
                 global::BotTraversal.CoreV2.Agent.DoorLinkIndex.Build();   // RC173z rule 3: the scene's door links now, not at the first Vault
-                global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Attach();   // RC258: door state changes near the player and the followers
-                global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Attach();   // RC259: door leaf angles near the player
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.doors");
             }
             agentsReported = false;
@@ -216,8 +215,6 @@ namespace BotTraversal.CoreV2.Host
             LandingStore.Flush("shutdown:" + reason);         // RC256: the landing book of the raid that ends
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links
             PrivateLinkPublisher.RevokeAll(reason);
-            global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Detach();   // RC258
-            global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Detach();   // RC259
             phase = Phase.Idle;
         }
 
@@ -246,8 +243,6 @@ namespace BotTraversal.CoreV2.Host
                 CandidateStore.Tick(now);       // RC172c
                 LandingStore.Tick(now);         // RC256
                 LearningAudit.Tick(now);        // RC171d
-                global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Tick(followers, leader, now);   // RC258
-                global::BotTraversal.CoreV2.Diagnostics.DoorLeafWatch.Tick(leader, now);   // RC259
                 switch (phase)
                 {
                     case Phase.AgentsFirstScan:
@@ -725,11 +720,19 @@ namespace BotTraversal.CoreV2.Host
                 var e = edges[cursor];
                 if (!e.Publishable) continue;
                 n++;
-                if (!PrivateLinkPublisher.TryPublish(e, out string reason))
+                // RC260: a proven walk link is built into the NavMesh (one build a frame); else, or when its check fails, a link
+                int buildsBefore = WalkPatches.Built + WalkPatches.Failed;
+                if (WalkPatches.TryPatch(e, out string patched))
+                {
+                    e.Reason = patched;
+                    e.Publishable = false;
+                }
+                else if (!PrivateLinkPublisher.TryPublish(e, out string reason))
                 {
                     e.Reason = reason;
                     e.Publishable = false;
                 }
+                if (WalkPatches.Built + WalkPatches.Failed > buildsBefore) { cursor++; break; }   // RC260: the rest next frame
             }
             if (cursor < edges.Count) return;
             var byClass = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -759,6 +762,7 @@ namespace BotTraversal.CoreV2.Host
                 sameWay = PrivateLinkPublisher.SameWaySkipped,   // RC176: left out, another published link is the same way
                 chainsAlreadyJoined = PrivateLinkPublisher.ChainsAlreadyJoined,   // RC209: leg chains whose ends published links join
                 trial = TrialLinks.Summary(),   // RC181: published below the class minimum of proofs
+                navPatches = WalkPatches.Summary(),   // RC260: walk links built into the NavMesh instead
                 areas = new { walk = LinkRules.AreaWalk, drop = LinkRules.AreaDrop, vaultClimb = LinkRules.AreaVaultClimb, jump = LinkRules.AreaJump, crouch = LinkRules.AreaCrouch },
                 crouch = new { unpublished = crouchUnpublished, zoneCandidates = crouchZone },   // RC171h
                 gateMask = NavQueryObserver.BtAreaMask,

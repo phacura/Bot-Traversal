@@ -365,8 +365,9 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
-    rc259_section(events, w, out)  # RC259: link exits kept clear, give way to the player, door leaf angles
-    rc258_section(events, w, out)  # RC258: collision yields over published walk links, door state log
+    rc260_section(events, w, out)  # RC260: proven walk links built into the NavMesh
+    rc259_section(events, w, out)  # RC259: link exits kept clear, give way to the player
+    rc258_section(events, w, out)  # RC258: collision yields over published walk links
     rc257_section(events, w, out)  # RC257: link shortcuts over published leg chains
     rc256_section(events, w, out)  # RC256: replaced routes issued again, owed steps measured again on the way, leg chains searched, landed ends
     rc254_section(events, w, out)  # RC254: ends reached at their height, no leg from below, own-logic give-backs set aside once
@@ -3057,6 +3058,51 @@ def rc203_intended_stops(events):
     return out
 
 
+def rc260_section(events, w, out):
+    """RC260 (2.1.0). Raid 20261212-165731 (a large map, RC259): an outside staircase whose flights only published walk
+    links join; a follower standing on a flight outside a crossing had no NavMesh within 0.4 m and the game's own mover
+    pulled it back 1.3 - 1.7 m in one frame. Proven walk links are now built into the NavMesh at raid start
+    (v2.navPatch: built / covered / failed / refused / removed); owed steps over them are plain walking
+    (v2.trail.navPatched). Follower snapshots off the NavMesh (strict.startSampled false) are counted."""
+    patch = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.navPatch']
+    built = [p for p in patch if p.get('result') == 'built']
+    failed = [p for p in patch if p.get('result') == 'failed']
+    covered = [p for p in patch if p.get('result') == 'covered']
+    refused = [p for p in patch if p.get('result') == 'refused']
+    removed = [p for p in patch if p.get('result') == 'removed']
+    steps = [e for e in events if e.get('eventType') == 'v2.trail.navPatched']
+    pubs = [((e.get('payload') or {}).get('navPatches')) for e in events if e.get('eventType') == 'link.publish']
+    pubs = [x for x in pubs if isinstance(x, dict)]
+    sums = [(((e.get('payload') or {}).get('rc260')) or {}) for e in events if e.get('eventType') == 'v2.agent.summary']
+    sums = [x for x in sums if isinstance(x, dict) and x]
+    last = sums[-1] if sums else {}
+    snaps = [e for e in events if e.get('eventType') == 'followerSnapshot']
+    off = [e for e in snaps if (((e.get('payload') or {}).get('strict')) or {}).get('startSampled') is False]
+    w('')
+    w('## RC260 walk links built into the NavMesh')
+    if pubs:
+        p = pubs[-1]
+        w(f"- At publish: on {p.get('on')}, patches {p.get('patches')}, built {p.get('built')}, covered {p.get('covered')}, failed {p.get('failed')}, "
+          f"build {p.get('ms')} ms (max {p.get('maxMs')}); {p.get('settings')}; not tried {p.get('refused')}")
+    else:
+        w('- No link.publish with navPatches (an older build, or no raid start)')
+    w(f"- Patches built {len(built)}, covered by an earlier patch {len(covered)}, failed their check {len(failed)}, too narrow {len(refused)}, removed {sum(int(p.get('removed') or 0) for p in removed)}")
+    for p in built[:12]:
+        w(f"  - #{p.get('edgeId')}: lane {p.get('lane')} m, holes {p.get('holes')}, steepest {p.get('steepest')} deg (build slope {p.get('slope')}), "
+          f"walkable {p.get('walkable')} m, seams {p.get('seams')}, path {p.get('forward')} / back {p.get('back')} m, {p.get('ms')} ms")
+    for p in failed[:12]:
+        w(f"  - #{p.get('edgeId')} FAILED {p.get('failure')}: lane {p.get('lane')} m, holes {p.get('holes')}, walkable {p.get('walkable')} m, "
+          f"path {p.get('forward')} / back {p.get('back')} m{' report ' + str(p.get('report')) if p.get('report') else ''}")
+    w(f"- Owed steps over a patch walked as plain NavMesh: {len(steps)} (summary {last.get('trailSteps', '-')}, demonstrations {last.get('demos', '-')})")
+    w(f"- Follower snapshots off the NavMesh: {len(off)} of {len(snaps)}")
+    for e in off[:8]:
+        s = ((e.get('payload') or {}).get('strict')) or {}
+        r = s.get('rawStart') or {}
+        w(f"  - {fmt(e.get('raidTime'))} s {nick(e)}: ({fmt(r.get('x'), 1)}, {fmt(r.get('y'), 2)}, {fmt(r.get('z'), 1)})")
+    out['rc260'] = {'patches': len(built), 'covered': len(covered), 'failed': len(failed), 'narrow': len(refused),
+                    'stepsPlain': len(steps), 'offNavMeshSnapshots': len(off)}
+
+
 def rc259_section(events, w, out):
     """RC259 (2.1.0). Raid 20261212-155036 (a large map, RC258): four followers crossed the dormitory's outside stairs one
     second apart and stopped where they landed, 0.9 - 1.3 m from the player, on the landing the next one crossed onto. Now a
@@ -3064,8 +3110,7 @@ def rc259_section(events, w, out):
     stops beside the player within 4 s of its crossing is asked to step clear (v2.trail.stepClear, yield reason 'exitClear'),
     and a waiting step the player touched for 0.8 s goes back to its place in line (v2.agent.playerInWay). Link yields: a
     trial link crossed twice this raid makes a way, ways up to 8 m, a link yield the follower's own crossing took over counts
-    as handed over. Door leaf log, observation only: angle writes near the player that jump or leave an Open door's leaf
-    shut (v2.door.leaf, with the call chain), leaves turned away from their angle (v2.door.leafDesync)."""
+    as handed over. (RC260: its door leaf log was removed.)"""
     def ev(t):
         return [e for e in events if e.get('eventType') == t]
     occ = ev('v2.agent.exitOccupied')
@@ -3074,13 +3119,11 @@ def rc259_section(events, w, out):
     clears = ev('v2.trail.stepClear')
     way = ev('v2.agent.playerInWay')
     starts = [e for e in ev('yield.start') if (e.get('payload') or {}).get('reason') == 'exitClear']
-    leaf = ev('v2.door.leaf')
-    desync = ev('v2.door.leafDesync')
     sums = [(((e.get('payload') or {}).get('rc259')) or {}) for e in events if e.get('eventType') == 'v2.agent.summary']
     sums = [x for x in sums if isinstance(x, dict) and x]
     last = sums[-1] if sums else {}
     w('')
-    w('## RC259 link exits kept clear, give way to the player, door leaf angles')
+    w('## RC259 link exits kept clear, give way to the player')
     by_player = sum(1 for e in waits if (e.get('payload') or {}).get('byPlayer'))
     w(f"- Far end occupied: waits {len(waits)} (by the player {by_player}), went on after 6 s {len(went)}")
     for e in waits[:8]:
@@ -3094,24 +3137,15 @@ def rc259_section(events, w, out):
     for e in way[:8]:
         p = e.get('payload') or {}
         w(f"  - {fmt(e.get('raidTime'))} s {nick(e)}: #{p.get('edgeId')} {p.get('kind')} in {p.get('state')}, contact {p.get('contact')} s")
-    dl = last.get('doorLeaf') or {}
-    w(f"- Door leaf writes near the player: jumps {sum(1 for e in leaf if (e.get('payload') or {}).get('kind') == 'jump')}, Open door left shut {sum(1 for e in leaf if (e.get('payload') or {}).get('kind') == 'openLeafClosed')}, leaf turned away {len(desync)}; summary patched {dl.get('patched', '-')}, doors {dl.get('doors', '-')}, by {dl.get('by', '-')}")
-    for e in (([x for x in leaf if (x.get('payload') or {}).get('kind') == 'openLeafClosed']) + desync + leaf)[:12]:
-        p = e.get('payload') or {}
-        if e.get('eventType') == 'v2.door.leafDesync':
-            w(f"  - {fmt(e.get('raidTime'))} s door {p.get('door')} leaf off {p.get('offDegrees')} deg at angle {p.get('angle')} ({p.get('state')}, player {p.get('player')} m)")
-        else:
-            w(f"  - {fmt(e.get('raidTime'))} s door {p.get('door')} {p.get('kind')} {p.get('from')} -> {p.get('to')} ({p.get('state')}, close {p.get('closeAngle')}, player {p.get('player')} m): {(p.get('chain') or '-')[:220]}")
     out['rc259'] = {'exitWaits': len(waits), 'exitWentOn': len(went), 'stepClears': len(clears), 'exitClearYields': len(starts),
-                    'playerInWay': len(way), 'doorLeaf': len(leaf), 'doorLeafDesync': len(desync)}
+                    'playerInWay': len(way)}
 
 
 def rc258_section(events, w, out):
     """RC258 (2.1.0). Raid 20261212-143125 (a large map, RC257): an outside staircase whose flights only published walk
     links join - a follower on a landing found no yield spot 72 times (the rest of the raid once). Now a spot the plain
-    NavMesh cannot reach may be reached over one published walk link (yield.start 'link'). Also a door log, observation
-    only: state changes of linked doors near the player or a follower (v2.door.state: who used the door, the call chain
-    that set the state) and doors left 'Interacting' over 2 s (v2.door.stuck)."""
+    NavMesh cannot reach may be reached over one published walk link (yield.start 'link'). (RC260: its door log was
+    removed.)"""
     starts = [e for e in events if e.get('eventType') == 'yield.start']
     over = [e for e in starts if (e.get('payload') or {}).get('link')]
     ends = [e.get('payload') or {} for e in events if e.get('eventType') == 'yield.end' and (e.get('payload') or {}).get('link') is not None]
@@ -3121,7 +3155,7 @@ def rc258_section(events, w, out):
     last = sums[-1] if sums else {}
     ly = last.get('linkYields') or {}
     w('')
-    w('## RC258 collision yields over published walk links, door log')
+    w('## RC258 collision yields over published walk links')
     w(f"- Yields started {len(starts)}, over a link {len(over)}; no spot {len(nospot)}")
     end_counts = {}
     for p in ends:
@@ -3132,18 +3166,7 @@ def rc258_section(events, w, out):
         p = e.get('payload') or {}
         lk = p.get('link') or {}
         w(f"  - {fmt(e.get('raidTime'))} s {nick(e)}: other {p.get('other')}, link #{lk.get('id')} {lk.get('kind')}, dy {p.get('dy')}, path {p.get('pathLength')} m")
-    states = [e for e in events if e.get('eventType') == 'v2.door.state']
-    stuck = [e for e in events if e.get('eventType') == 'v2.door.stuck']
-    shut = [e for e in states if (e.get('payload') or {}).get('to') == 'Shut']
-    dw = last.get('doors') or {}
-    w(f"- Door changes near the player or a follower {len(states)} (shut {len(shut)}), left Interacting over 2 s {len(stuck)}; summary watched {dw.get('attached', '-')}, shut by {dw.get('shutBy', '-')}")
-    for e in (shut + stuck)[:12]:
-        p = e.get('payload') or {}
-        kind = 'stuck' if e.get('eventType') == 'v2.door.stuck' else 'shut'
-        who = p.get('user') or p.get('startedBy') or 'unknown'
-        chain = p.get('chain') or p.get('startedChain') or '-'
-        w(f"  - {fmt(e.get('raidTime'))} s door {p.get('door')} {kind} by {who} (player {p.get('player')} m, {p.get('nearestFollower')} {p.get('follower')} m): {chain[:220]}")
-    out['rc258'] = {'linkYields': len(over), 'noSpot': len(nospot), 'doorChanges': len(states), 'doorsShut': len(shut), 'doorsStuck': len(stuck)}
+    out['rc258'] = {'linkYields': len(over), 'noSpot': len(nospot)}
 
 
 def rc257_section(events, w, out):

@@ -57,7 +57,7 @@ namespace BotTraversal.CoreV2.Host
             Remote.Clear(); BySource.Clear(); currentSource = RemoteLearningPolicy.LocalSource;   // RC215
             PerKind.Clear(); KindSkipped.Clear(); KindCapped = 0;   // RC235
             nextAt = 0f; ids = 0;
-            Read = Published = Trials = Known = Stored = NotPublished = Chains = LegOnlyKept = 0;
+            Read = Published = Trials = Known = Stored = NotPublished = Chains = LegOnlyKept = PatchedDemos = 0;
             SentHoldsCleared = SentHoldsKept = 0;   // RC238
             currentHold = null;
         }
@@ -169,12 +169,15 @@ namespace BotTraversal.CoreV2.Host
         internal static int SentHoldsCleared, SentHoldsKept;   // RC238: senders' "disabled" the host's check cleared / kept
 
         internal static int LegOnlyKept;
+        internal static int PatchedDemos;   // RC260: demonstrations over a walk link built into the NavMesh
 
         /// <summary>RC215: the crossing's breadcrumbs and lowest pose are given (the local recorder's, or what a client sent).</summary>
         private static void Handle(TrailEpisode ep, Dictionary<string, object> record, List<V3> crossing, float lowestPose, bool legOnly)
         {
             TraversalEdge trail = TrailEdges.FromEpisode(ep, record, crossing, lowestPose, out string why);
             if (trail == null) { Finish(ep, null, "trail:" + why, null); return; }
+            // RC260: a walk over a NavMesh patch is plain walking now, not a place to learn
+            if (!trail.Crouch && WalkPatches.Covers(trail.Class, trail.Entry, trail.Exit)) { PatchedDemos++; Finish(ep, null, WalkPatchPolicy.PatchedReason, null); return; }
             PrivateLinkPublisher.All(PublishedScratch);
             foreach (TraversalEdge p in PublishedScratch)
                 if (TrailEdges.SameCrossing(p.Class, p.Entry, p.Exit, trail.Class, trail.Entry, trail.Exit)) { Known++; Finish(ep, p, "alreadyPublished", null); return; }
