@@ -893,6 +893,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc258 = new { linkYields = YieldController.LinkSummary(), doors = global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Summary() },   // RC258: collision yields over published walk links, door state changes near the player
                 rc228 = new { watchdog = global::BotTraversal.CoreV2.Arbitration.LivenessWatchdog.Rc228Summary() },   // RC228: no soft-cap teleport loop for a follower's own logic
                 rc232 = new
                 {

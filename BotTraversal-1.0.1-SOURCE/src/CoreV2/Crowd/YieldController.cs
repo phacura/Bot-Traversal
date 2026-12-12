@@ -69,6 +69,7 @@ namespace BotTraversal.CoreV2.Crowd
             internal float NextReplanCheckAt;
             internal float BlockedSince = -1f;
             internal int WaitFrames;
+            internal int LinkId = -1;   // RC258: the published walk link the way to the spot crosses (-1: none)
         }
 
         private const float BodyAheadWaitSeconds = 0.6f;
@@ -113,6 +114,73 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         private static readonly NavMeshPath SearchPath = new NavMeshPath();
+        private static readonly NavMeshPath LinkSearchPath = new NavMeshPath();   // RC258
+        private static readonly List<int> LinkScratch = new List<int>(4);
+
+        /// <summary>RC258: yields whose way crossed a published walk link, link path queries, and their outcomes.</summary>
+        internal static int LinkYields, LinkPathQueries, LinkYieldsArrived;
+        private static readonly Dictionary<string, int> LinkRefusals = new Dictionary<string, int>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, int> LinkYieldEnds = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// RC258 (YieldPolicy.LinkYieldRefusal): the plain NavMesh does not reach a spot (the next flight of a staircase whose
+        /// flights only published walk links join) - the way over the follower's walk links. The body walks it as the yield
+        /// walks every way, corner by corner: a walk link is ground the player walked (Bot Traversal's own walk crossing is
+        /// the same walk).
+        /// </summary>
+        private static bool TryLinkPath(BotOwner bot, Vector3 from, Vector3 to, ref int queries, out Vector3[] corners, out float length, out int linkId)
+        {
+            corners = null; length = 0f; linkId = -1;
+            if (queries >= YieldPolicy.LinkPathCalculationsPerSearch) return false;
+            int areas = global::BotTraversal.CoreV2.Agent.AgentHost.ShortcutAreas(bot) &
+                        (1 << global::BotTraversal.CoreV2.Topology.LinkRules.AreaOf(global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, false));
+            if (areas == 0) return false;
+            queries++; LinkPathQueries++;
+            bool ok;
+            using (global::BotTraversal.CoreV2.Topology.NavQueryObserver.Scope(areas))
+                ok = NavMesh.CalculatePath(from, to, NavMesh.AllAreas, LinkSearchPath);
+            if (!ok || LinkSearchPath.status != NavMeshPathStatus.PathComplete) { NoteLinkRefusal("linkNoPath"); return false; }
+            Vector3[] c = LinkSearchPath.corners;
+            LinkScratch.Clear();
+            global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.LinksUsed(c, LinkScratch);
+            int id = LinkScratch.Count > 0 ? LinkScratch[0] : -1;
+            global::BotTraversal.CoreV2.Knowledge.TraversalEdge e = null;
+            bool published = id >= 0 && global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.TryGetEdge(id, out e) && e != null;
+            float planar = published ? new Vector2(e.Exit.X - e.Entry.X, e.Exit.Z - e.Entry.Z).magnitude : float.NaN;
+            float len = PathLength(c);
+            string why = YieldPolicy.LinkYieldRefusal(LinkScratch.Count, published, published && e.Trial,
+                published && e.Class == global::BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, published && e.Crouch, published && e.Legs != null,
+                id >= 0 && global::BotTraversal.CoreV2.Follow.LinkShortcuts.FailedThisRaid(id), id >= 0 && LinkBusy(bot, id), planar, len);
+            if (why != null) { NoteLinkRefusal(why); return false; }
+            corners = (Vector3[])c.Clone(); length = len; linkId = id;
+            return true;
+        }
+
+        /// <summary>RC258: another follower crosses this link (its agent holds it) or yields over it now.</summary>
+        private static bool LinkBusy(BotOwner self, int id)
+        {
+            for (int i = 1; i < Bodies.Count; i++)
+            {
+                BotOwner b = Bodies[i].Bot;
+                if (b == null || ReferenceEquals(b, self)) continue;
+                if (global::BotTraversal.CoreV2.Agent.AgentHost.BusyEdge(b) == id) return true;
+            }
+            foreach (var a in Yielding.Values) if (a.LinkId == id && !ReferenceEquals(a.Bot, self)) return true;
+            return false;
+        }
+
+        private static void NoteLinkRefusal(string why)
+        {
+            Count(why);
+            LinkRefusals.TryGetValue(why, out int n); LinkRefusals[why] = n + 1;
+        }
+
+        /// <summary>RC258: the summary's link yields (AgentHost summary rc258).</summary>
+        internal static object LinkSummary() => new
+        {
+            yields = LinkYields, arrived = LinkYieldsArrived, queries = LinkPathQueries,
+            refusals = new Dictionary<string, int>(LinkRefusals), ends = new Dictionary<string, int>(LinkYieldEnds)
+        };
         private static float[] pathXs = new float[32], pathZs = new float[32];
         private const float ReplanCheckSeconds = 0.25f;
         private static readonly List<Candidate> RingCandidates = new List<Candidate>(32);
@@ -262,6 +330,7 @@ namespace BotTraversal.CoreV2.Crowd
             CoreV2CrowdRefusals = RestThroughPlayerRefusals = 0;   // RC173w
             GroupOverlapMoves = 0;   // RC173x
             ChaseContactsSkipped = 0;   // RC208
+            LinkYields = LinkPathQueries = LinkYieldsArrived = 0; LinkRefusals.Clear(); LinkYieldEnds.Clear();   // RC258
             Memories.Clear();
             Bodies.Clear();
             Contacts.Clear();
@@ -384,6 +453,8 @@ namespace BotTraversal.CoreV2.Crowd
             public bool Stair;
             /// <summary>RC166f: keep walking the yield already under way.</summary>
             public bool Continue;
+            /// <summary>RC258: the published walk link the way crosses (-1: the plain NavMesh reaches the spot).</summary>
+            public int LinkId = -1;
         }
 
         private static bool BodiesTouch(in YieldPolicy.Body a, in YieldPolicy.Body b)
@@ -645,7 +716,7 @@ namespace BotTraversal.CoreV2.Crowd
             if (away.sqrMagnitude < 1e-4f) away = threatMoving ? new Vector3(tdx, 0f, tdz) : Vector3.forward;
             away.Normalize();
             bool hasLastDir = now - memory.LastDirAt < YieldPolicy.SideMemorySeconds;
-            int pathCalcs = 0;
+            int pathCalcs = 0, linkQueries = 0;   // RC258
             int rings = self.Hold ? 1 : 1 + YieldPolicy.OuterRings.Length;
             int perRing = self.Hold ? GroupOptionsPerAgent : OptionsPerRing;
             for (int ring = 0; ring < rings && result.Count < GroupOptionsPerAgent; ring++)
@@ -673,12 +744,22 @@ namespace BotTraversal.CoreV2.Crowd
                 {
                     if (pathCalcs >= GroupPathCalculationsPerAgent || result.Count >= GroupOptionsPerAgent || ringOptions >= perRing) break;
                     pathCalcs++;
+                    Vector3[] corners;
+                    float length;
+                    int linkId = -1;
                     if (!NavMesh.CalculatePath(center, c.Point, NavMesh.AllAreas, SearchPath) || SearchPath.status != NavMeshPathStatus.PathComplete)
-                    { Count("noPath"); continue; }
-                    Vector3[] corners = SearchPath.corners;
-                    float length = PathLength(corners);
-                    // RC171b: a stair spot only along the flight itself (not a walk round to another floor)
-                    if (c.Stair && !YieldPolicy.StairSpotOk(c.Point.y - center.y, new Vector2(c.Point.x - center.x, c.Point.z - center.z).magnitude, length))
+                    {
+                        // RC258: or over one published walk link (the next flight of a staircase the NavMesh does not join)
+                        if (!TryLinkPath(self.Bot, center, c.Point, ref linkQueries, out corners, out length, out linkId)) { Count("noPath"); continue; }
+                    }
+                    else
+                    {
+                        corners = SearchPath.corners;
+                        length = PathLength(corners);
+                    }
+                    // RC171b: a stair spot only along the flight itself (not a walk round to another floor); RC258: a way over a
+                    // link has its own bound (YieldPolicy.LinkYieldMaxPath)
+                    if (linkId < 0 && c.Stair && !YieldPolicy.StairSpotOk(c.Point.y - center.y, new Vector2(c.Point.x - center.x, c.Point.z - center.z).magnitude, length))
                     { Count("stairDetour"); continue; }
                     // RC165e: the whole path, not only the spot, must keep clear of the player (and the threat).
                     if (!PathClear(corners, PlayerPosition())) { Count("pathCrossesPlayer"); continue; }
@@ -686,14 +767,14 @@ namespace BotTraversal.CoreV2.Crowd
                     if (!other.Body.IsPlayer && !PathClear(corners, threat)) { Count("pathCrossesThreat"); continue; }
                     var spot = Spot(from, threat, tdx, tdz, threatMoving, tSpeed, other.Body.IsPlayer, c.Point, length, NearestFixed(c.Point, self.Bot), memory, hasLastDir);
                     if (!YieldPolicy.ScoreSpot(spot, out float cost, out string reject)) { Count(reject); continue; }
-                    result.Add(new SpotOption { Point = c.Point, Corners = (Vector3[])corners.Clone(), Length = length, Cost = cost, Stair = c.Stair });
+                    result.Add(new SpotOption { Point = c.Point, Corners = (Vector3[])corners.Clone(), Length = length, Cost = cost, Stair = c.Stair, LinkId = linkId });
                     ringOptions++;
                 }
                 if (pathCalcs >= GroupPathCalculationsPerAgent) break;
             }
             // RC166e: while the player walks, walk-ahead spots are offered too (at a higher cost), so the
             // planner can send a follower in front further down a lane to make room for the one behind it.
-            if (!self.Hold && (result.Count == 0 || PlayerMoving())) SearchLeadAhead(self, center, result);
+            if (!self.Hold && (result.Count == 0 || PlayerMoving())) SearchLeadAhead(self, center, result, ref linkQueries);
             return result;
         }
 
@@ -701,7 +782,7 @@ namespace BotTraversal.CoreV2.Crowd
         /// RC166c: no ordinary spot (single-file lane): walk ahead along the lane, away from the player, to
         /// a spot just past the player's sweep. The path may never turn back toward the player.
         /// </summary>
-        private static void SearchLeadAhead(Participant self, Vector3 center, List<SpotOption> result)
+        private static void SearchLeadAhead(Participant self, Vector3 center, List<SpotOption> result, ref int linkQueries)
         {
             if (Bodies.Count == 0) return;
             Participant pl = Bodies[0];
@@ -732,21 +813,30 @@ namespace BotTraversal.CoreV2.Crowd
                     foreach (var o in result) if (new Vector2(o.Point.x - point.x, o.Point.z - point.z).magnitude < 0.5f) duplicate = true;
                     if (duplicate) continue;
                     calcs++;
+                    Vector3[] corners;
+                    float length;
+                    int linkId = -1;
                     if (!NavMesh.CalculatePath(center, point, NavMesh.AllAreas, SearchPath) || SearchPath.status != NavMeshPathStatus.PathComplete)
-                    { Count("leadNoPath"); continue; }
-                    Vector3[] corners = SearchPath.corners;
-                    float length = PathLength(corners);
+                    {
+                        // RC258: or over one published walk link (up or down the next flight)
+                        if (!TryLinkPath(self.Bot, center, point, ref linkQueries, out corners, out length, out linkId)) { Count("leadNoPath"); continue; }
+                    }
+                    else
+                    {
+                        corners = SearchPath.corners;
+                        length = PathLength(corners);
+                    }
                     if (length > YieldPolicy.LeadAheadMaxPath) { Count("leadTooLong"); continue; }
                     if (pathXs.Length < corners.Length) { pathXs = new float[corners.Length * 2]; pathZs = new float[corners.Length * 2]; }
                     for (int i = 0; i < corners.Length; i++) { pathXs[i] = corners[i].x; pathZs[i] = corners[i].z; }
                     if (!YieldPolicy.LeadAheadPathOk(pathXs, pathZs, corners.Length, ppos.x, ppos.z, reach, out string why)) { Count(why); continue; }
                     if (!PathClear(corners, ppos)) { Count("pathCrossesPlayer"); continue; }
-                    if (stair && !YieldPolicy.StairSpotOk(point.y - center.y, new Vector2(point.x - center.x, point.z - center.z).magnitude, length))
+                    if (linkId < 0 && stair && !YieldPolicy.StairSpotOk(point.y - center.y, new Vector2(point.x - center.x, point.z - center.z).magnitude, length))
                     { Count("leadStairDetour"); continue; }
                     result.Add(new SpotOption
                     {
                         Point = point, Corners = (Vector3[])corners.Clone(), Length = length,
-                        Cost = YieldPolicy.LeadAheadCost + length, LeadAhead = true, Stair = stair
+                        Cost = YieldPolicy.LeadAheadCost + length, LeadAhead = true, Stair = stair, LinkId = linkId
                     });
                     added++;
                 }
@@ -772,7 +862,8 @@ namespace BotTraversal.CoreV2.Crowd
                 DestSpeedAtStart = self.Bot.Mover != null ? self.Bot.Mover.DestMoveSpeed : -1f,
                 Corners = option.Corners, CornerIndex = option.Corners.Length > 1 ? 1 : 0, PathLength = option.Length,
                 FromPlayer = other.Body.IsPlayer || madeWay, NextReplanCheckAt = now + ReplanCheckSeconds,
-                MaxSeconds = Mathf.Min(MaxYieldSecondsCap, BaseYieldSeconds + option.Length * YieldSecondsPerMetre)
+                MaxSeconds = Mathf.Min(MaxYieldSecondsCap, BaseYieldSeconds + option.Length * YieldSecondsPerMetre),
+                LinkId = option.LinkId   // RC258
             };
             // RC165e: a follower that was walking its own (PIT) path stops it first so the two do not fight.
             if (self.Body.Priority == YieldPriority.Moving && self.Bot.Mover != null && self.Bot.Mover.HasPathAndNoComplete &&
@@ -788,6 +879,7 @@ namespace BotTraversal.CoreV2.Crowd
             memory.LastDirAt = now;
             Starts++;
             if (option.Stair) StairYields++;   // RC171b
+            if (option.LinkId >= 0) LinkYields++;   // RC258
             bool latchIgnored = YieldReadiness.LatchIgnored(self.Bot);   // RC171c; RC184: Core v2's followers have no legacy latch
             if (latchIgnored) LatchIgnoredYields++;
             if (other.Body.IsPlayer && playerBlockedSince >= 0f) playerBlockerYielded = true;
@@ -798,6 +890,7 @@ namespace BotTraversal.CoreV2.Crowd
                 reason = decision.Reason,
                 side = option.LeadAhead ? "leadAhead" : "navMesh",
                 stair = option.Stair,   // RC171b: the spot is up or down a staircase
+                link = option.LinkId >= 0 ? (object)new { id = option.LinkId, kind = LinkKind(option.LinkId) } : null,   // RC258: the way crosses this published walk link
                 dy = Math.Round(option.Point.y - from.y, 2),
                 latchIgnored,   // RC171c: yielded past a bare legacy terminal recovery latch (Follow owns the writer)
                 group = Conflicts.Count > 1 || madeWay,
@@ -1089,6 +1182,12 @@ namespace BotTraversal.CoreV2.Crowd
         private static void EmitEnd(Active a, string reason, float now)
         {
             Vector3 pos = a.Bot != null ? a.Bot.Position : a.Start;
+            if (a.LinkId >= 0)   // RC258
+            {
+                string key = reason != null && reason.IndexOf(':') > 0 ? reason.Substring(0, reason.IndexOf(':')) : reason ?? "none";
+                LinkYieldEnds.TryGetValue(key, out int n); LinkYieldEnds[key] = n + 1;
+                if (reason == "arrived") LinkYieldsArrived++;
+            }
             V2Log.Event("yield.end", a.Bot, new
             {
                 other = a.Other,
@@ -1105,7 +1204,9 @@ namespace BotTraversal.CoreV2.Crowd
                 playerSpeedAtEnd = a.Bot?.GetPlayer != null ? Math.Round(a.Bot.GetPlayer.Speed, 2) : -1,
                 stateAtEnd = a.Bot?.GetPlayer != null ? a.Bot.GetPlayer.CurrentStateName.ToString() : "none",
                 inputAtEnd = a.Bot?.GetPlayer != null ? Math.Round(a.Bot.GetPlayer.InputDirection.magnitude, 2) : -1,
-                canWalkAtEnd = a.Bot?.GetPlayer?.MovementContext != null && a.Bot.GetPlayer.MovementContext.CanWalk
+                canWalkAtEnd = a.Bot?.GetPlayer?.MovementContext != null && a.Bot.GetPlayer.MovementContext.CanWalk,
+                link = a.LinkId >= 0 ? (int?)a.LinkId : null,   // RC258
+                dyAtEnd = Math.Round(pos.y - a.Start.y, 2)
             });
         }
 
@@ -1287,6 +1388,9 @@ namespace BotTraversal.CoreV2.Crowd
                 return h == int.MinValue ? int.MinValue + 1 : h;
             }
         }
+
+        private static string LinkKind(int id)
+            => global::BotTraversal.CoreV2.Topology.PrivateLinkPublisher.TryGetEdge(id, out var e) && e != null ? e.Kind.ToString() : null;
 
         private static object V(Vector3 v) => new { x = Math.Round(v.x, 2), y = Math.Round(v.y, 2), z = Math.Round(v.z, 2) };
     }

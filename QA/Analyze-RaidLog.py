@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc258_section(events, w, out)  # RC258: collision yields over published walk links, door state log
     rc257_section(events, w, out)  # RC257: link shortcuts over published leg chains
     rc256_section(events, w, out)  # RC256: replaced routes issued again, owed steps measured again on the way, leg chains searched, landed ends
     rc254_section(events, w, out)  # RC254: ends reached at their height, no leg from below, own-logic give-backs set aside once
@@ -3053,6 +3054,46 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc258_section(events, w, out):
+    """RC258 (2.1.0). Raid 20261212-143125 (a large map, RC257): an outside staircase whose flights only published walk
+    links join - a follower on a landing found no yield spot 72 times (the rest of the raid once). Now a spot the plain
+    NavMesh cannot reach may be reached over one published walk link (yield.start 'link'). Also a door log, observation
+    only: state changes of linked doors near the player or a follower (v2.door.state: who used the door, the call chain
+    that set the state) and doors left 'Interacting' over 2 s (v2.door.stuck)."""
+    starts = [e for e in events if e.get('eventType') == 'yield.start']
+    over = [e for e in starts if (e.get('payload') or {}).get('link')]
+    ends = [e.get('payload') or {} for e in events if e.get('eventType') == 'yield.end' and (e.get('payload') or {}).get('link') is not None]
+    nospot = [e for e in events if e.get('eventType') == 'yield.noSpot']
+    sums = [(((e.get('payload') or {}).get('rc258')) or {}) for e in events if e.get('eventType') == 'v2.agent.summary']
+    sums = [x for x in sums if isinstance(x, dict) and x]
+    last = sums[-1] if sums else {}
+    ly = last.get('linkYields') or {}
+    w('')
+    w('## RC258 collision yields over published walk links, door log')
+    w(f"- Yields started {len(starts)}, over a link {len(over)}; no spot {len(nospot)}")
+    end_counts = {}
+    for p in ends:
+        k = str(p.get('endReason'))
+        end_counts[k] = end_counts.get(k, 0) + 1
+    w(f"- Link yields ended: {end_counts or '-'}; summary yields {ly.get('yields', '-')}, arrived {ly.get('arrived', '-')}, link path queries {ly.get('queries', '-')}, refusals {ly.get('refusals', '-')}")
+    for e in over[:10]:
+        p = e.get('payload') or {}
+        lk = p.get('link') or {}
+        w(f"  - {fmt(e.get('raidTime'))} s {nick(e)}: other {p.get('other')}, link #{lk.get('id')} {lk.get('kind')}, dy {p.get('dy')}, path {p.get('pathLength')} m")
+    states = [e for e in events if e.get('eventType') == 'v2.door.state']
+    stuck = [e for e in events if e.get('eventType') == 'v2.door.stuck']
+    shut = [e for e in states if (e.get('payload') or {}).get('to') == 'Shut']
+    dw = last.get('doors') or {}
+    w(f"- Door changes near the player or a follower {len(states)} (shut {len(shut)}), left Interacting over 2 s {len(stuck)}; summary watched {dw.get('attached', '-')}, shut by {dw.get('shutBy', '-')}")
+    for e in (shut + stuck)[:12]:
+        p = e.get('payload') or {}
+        kind = 'stuck' if e.get('eventType') == 'v2.door.stuck' else 'shut'
+        who = p.get('user') or p.get('startedBy') or 'unknown'
+        chain = p.get('chain') or p.get('startedChain') or '-'
+        w(f"  - {fmt(e.get('raidTime'))} s door {p.get('door')} {kind} by {who} (player {p.get('player')} m, {p.get('nearestFollower')} {p.get('follower')} m): {chain[:220]}")
+    out['rc258'] = {'linkYields': len(over), 'noSpot': len(nospot), 'doorChanges': len(states), 'doorsShut': len(shut), 'doorsStuck': len(stuck)}
 
 
 def rc257_section(events, w, out):

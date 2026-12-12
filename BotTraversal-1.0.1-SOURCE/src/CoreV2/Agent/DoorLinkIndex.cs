@@ -81,6 +81,18 @@ namespace BotTraversal.CoreV2.Agent
             return links;
         }
 
+        /// <summary>RC258: the doors of the collected links (once each), for the door log (Diagnostics.DoorWatch).</summary>
+        internal static void Doors(List<Door> into)
+        {
+            if (into == null || links == null) return;
+            foreach (NavMeshDoorLink l in links)
+            {
+                Door d;
+                try { if (l == null || (d = l.Door) == null) continue; } catch { continue; }
+                if (!into.Contains(d)) into.Add(d);
+            }
+        }
+
         /// <summary>The nearest door whose closed-leaf middle lies on the travel line (from, unit dir, reach), or null.</summary>
         internal static Door OnLine(Vector3 from, Vector3 dir, float reach)
         {

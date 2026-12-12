@@ -89,6 +89,7 @@ namespace BotTraversal.CoreV2.Host
             if (Enabled)
             {
                 global::BotTraversal.CoreV2.Agent.DoorLinkIndex.Build();   // RC173z rule 3: the scene's door links now, not at the first Vault
+                global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Attach();   // RC258: door state changes near the player and the followers
                 global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.doors");
             }
             agentsReported = false;
@@ -214,6 +215,7 @@ namespace BotTraversal.CoreV2.Host
             LandingStore.Flush("shutdown:" + reason);         // RC256: the landing book of the raid that ends
             global::BotTraversal.CoreV2.Agent.AgentHost.ResetAll(reason); // RC168: no agent may outlive the links
             PrivateLinkPublisher.RevokeAll(reason);
+            global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Detach();   // RC258
             phase = Phase.Idle;
         }
 
@@ -242,6 +244,7 @@ namespace BotTraversal.CoreV2.Host
                 CandidateStore.Tick(now);       // RC172c
                 LandingStore.Tick(now);         // RC256
                 LearningAudit.Tick(now);        // RC171d
+                global::BotTraversal.CoreV2.Diagnostics.DoorWatch.Tick(followers, leader, now);   // RC258
                 switch (phase)
                 {
                     case Phase.AgentsFirstScan:

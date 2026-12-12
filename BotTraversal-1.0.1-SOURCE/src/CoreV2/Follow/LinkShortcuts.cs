@@ -195,6 +195,9 @@ namespace BotTraversal.CoreV2.Follow
             V2Log.Event("v2.pit.shortcutLink", bot, new { edgeId, outcome, seconds = Math.Round(Time.time - s.Since, 2) });
         }
 
+        /// <summary>RC258: a crossing of this published link failed this raid (collision yields keep off it too).</summary>
+        internal static bool FailedThisRaid(int edgeId) => FailedLinks.Contains(edgeId);
+
         internal static void Drop(BotOwner bot)
         {
             if (bot?.ProfileId != null) States.Remove(bot.ProfileId);

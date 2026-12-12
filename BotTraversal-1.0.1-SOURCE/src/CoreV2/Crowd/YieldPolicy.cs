@@ -307,6 +307,38 @@ namespace BotTraversal.CoreV2.Crowd
             return pathLength <= planar * StairPathRatio + ady + 0.5f;
         }
 
+        /// <summary>
+        /// RC258 (raid 20261212-143125, a large map): an outside staircase whose flights the NavMesh does not join - each
+        /// landing is a small island, the flights are tied together only by published walk-through links. A follower on a
+        /// landing found no spot 72 times (the whole rest of the raid: once): about 40 ring points off the NavMesh, about 20 in
+        /// the lane of a link a teammate was crossing, about 12 on the next flight but "noPath" (the plain NavMesh does not
+        /// reach them), and was bumped where it stood. A spot the plain NavMesh cannot reach may now be reached over one
+        /// published walk link (the next flight): no trial link, no crouch link, no leg chain, none that failed this raid,
+        /// none another follower is crossing or yielding over, short, and a short way in all.
+        /// </summary>
+        internal const int LinkYieldMaxLinks = 1;
+        internal const float LinkYieldMaxLinkPlanar = 3f, LinkYieldMaxPath = 5f;
+        /// <summary>Link path queries per yield search (the plain ones are counted apart).</summary>
+        internal const int LinkPathCalculationsPerSearch = 4;
+
+        /// <summary>RC258: why a way over a link does not make a yield spot (null: it does).</summary>
+        internal static string LinkYieldRefusal(int links, bool published, bool trial, bool walkClass, bool crouch, bool chain,
+            bool failedThisRaid, bool busy, float linkPlanar, float pathLength)
+        {
+            if (links <= 0) return "linkNone";
+            if (links > LinkYieldMaxLinks) return "linkTooMany";
+            if (!published) return "linkNotPublished";
+            if (trial) return "linkTrial";
+            if (chain) return "linkChain";
+            if (!walkClass) return "linkNotWalk";
+            if (crouch) return "linkCrouch";
+            if (failedThisRaid) return "linkFailed";
+            if (busy) return "linkBusy";
+            if (!(linkPlanar <= LinkYieldMaxLinkPlanar)) return "linkLong";
+            if (!(pathLength <= LinkYieldMaxPath)) return "linkPathLong";
+            return null;
+        }
+
         internal struct SpotInput
         {
             public float SelfX, SelfZ;

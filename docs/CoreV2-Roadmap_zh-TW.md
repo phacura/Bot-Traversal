@@ -1547,6 +1547,15 @@
 | 驗證 | 測試第 154 節（分段連結接受與拒絕、gap／暫時／示範 id 仍拒絕、接線、summary、規則沒有名稱、分析器、文件）。RC246 的 pin 依規則遷移。 |
 | 下一步 | RC258：實機，在橋上讓隊友跟著、你跳下，看 RC257 一節的分段連結捷徑；同地圖再一局看 RC256 (D)。 |
 
+## RC258（2.1.0）：讓路可以經過已發佈的走過去連結、門的狀態記錄
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | raid 20261212-143125（大地圖，RC257）：宿舍外樓梯每一段只靠已發佈的 WalkThrough（#340、#341）接起來，中間平台是 NavMesh 孤島。讓路找不到位置 72 次（其他地方整局 1 次）：每次約 40 點 offNavMesh、約 20 點 traversalLane、約 12 點 noPath（下一段樓梯普通 NavMesh 走不到）；你碰到的隊友多是 eligible 卻沒地方讓。另外你看到門「看起來開著，走過去瞬間變關上」，log 只有 BT 自己的保持開門次數；三次隊友在門前 4–5 s，門一直是 Interacting。 |
+| 內容 | `YieldPolicy.LinkYieldRefusal`：普通 NavMesh 走不到的讓路點，可以改走一條連結：已發佈、不是試用、不是分段連結、Walk 類、不蹲、這局沒失敗（`LinkShortcuts.FailedThisRaid`）、沒有別的隊友正在跨越或經過它讓路、連結平面長度 ≤ 3 m、整條路 ≤ 5 m；每次搜尋最多 4 次連結路線查詢。`YieldController.TryLinkPath`（`NavQueryObserver.Scope` 只開 Walk 區域，`AgentHost.ShortcutAreas`），環狀搜尋與往前讓的 noPath 都會試；身體照讓路原本的方式沿轉角走過去（Walk 連結就是你走過的地面）。`yield.start` 多 `link`，`yield.end` 多 `link`、`dyAtEnd`；summary `rc258.linkYields`。`Diagnostics.DoorWatch`：開局把有導航連結的門掛上遊戲的 `OnDoorStateChanged`，你或隊友 10 m 內的狀態改變記 `v2.door.state`（誰在用門、設定狀態的呼叫鏈、這次開關由誰開始），Interacting 超過 2 s 記 `v2.door.stuck`；summary `rc258.doors`。只記錄，不改門。 |
+| 驗證 | 測試第 155 節（連結讓路的規則與 raid 的數字、搜尋接線、門記錄的規則與接線、沒有名稱、分析器、文件）。START_HERE 標題 pin 依規則遷移。 |
+| 下一步 | RC259：實機，帶隊友上下宿舍外樓梯、在中間平台停一下，看 RC258 一節的「over a link」讓路與 noSpot；遇到門被關上時記下大約時間，看 `v2.door.state` 的呼叫鏈。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：
