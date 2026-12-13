@@ -45,6 +45,7 @@ namespace BotTraversal.CoreV2.Topology
         internal static int Built, Covered, Failed, Removed;
         internal static int Bridged, Bridges, Narrowed;   // RC262: lanes joined by bridges only, bridges laid in all, patches with a fitted radius
         internal static int DoorsBeside, DoorsCrossed;    // RC263: doors near a walk lane that it passes beside / through
+        internal static int ObstacleRefusals, SidesCapped;   // RC268: lanes kept links (a vault or jump runs there); side rooms cut to the proven room
         internal static readonly List<object> NotTried = new List<object>();   // RC262: walk links not tried, with the reason (logged once at publish)
 
         /// <summary>RC262: builds and bridges tried so far (the publisher does one a frame).</summary>
@@ -62,6 +63,7 @@ namespace BotTraversal.CoreV2.Topology
             Built = Covered = Failed = Removed = 0;
             Bridged = Bridges = Narrowed = 0;
             DoorsBeside = DoorsCrossed = 0;
+            ObstacleRefusals = SidesCapped = 0;   // RC268
             NotTried.Clear();
             buildMs = maxBuildMs = 0;
             settingsNote = null;
@@ -77,8 +79,9 @@ namespace BotTraversal.CoreV2.Topology
             reason = null;
             if (e == null) return false;
             List<V3> line = LaneOf(e);
+            bool door = line.Count >= 2 && DoorOnLane(e, line);
             string refused = WalkPatchPolicy.Refusal(SwitchOn, e.Class, e.Crouch, e.Trial, e.Legs != null && e.Legs.Count >= 2,
-                                                     line.Count, line.Count >= 2 && DoorOnLane(e, line));
+                                                     line.Count, door, !door && e.Class == EdgeClass.Walk && ObstacleAt(e));   // RC268
             if (refused != null) { Note(refused); NoteEdge(e, refused, 0); return false; }
             float[] arc = WalkPatchPolicy.Arcs(line);
             float laneLength = arc[arc.Length - 1];
@@ -360,7 +363,7 @@ namespace BotTraversal.CoreV2.Topology
 
         internal static object Summary() => new
         {
-            on = SwitchOn, patches = Patches.Count, built = Built, bridged = Bridged, bridges = Bridges, narrowed = Narrowed, notTried = NotTried.Count, doorsBeside = DoorsBeside, doorsCrossed = DoorsCrossed, covered = Covered, failed = Failed, removed = Removed,
+            on = SwitchOn, patches = Patches.Count, built = Built, bridged = Bridged, bridges = Bridges, narrowed = Narrowed, notTried = NotTried.Count, doorsBeside = DoorsBeside, doorsCrossed = DoorsCrossed, obstacleLinks = ObstacleRefusals, sidesCapped = SidesCapped, covered = Covered, failed = Failed, removed = Removed,
             ms = Math.Round(buildMs, 1), maxMs = Math.Round(maxBuildMs, 1), settings = settingsNote, refused = new Dictionary<string, int>(Refusals)
         };
 
@@ -404,6 +407,30 @@ namespace BotTraversal.CoreV2.Topology
                     });
                 }
             return crossed;
+        }
+
+        /// <summary>
+        /// RC268 (WalkPatchPolicy.SharesObstacle): a proven vault or jump (published, or still to be published) runs where
+        /// this walk lane runs - the lane crosses an obstacle and stays a link. Logged as v2.navPatch result obstacleLink.
+        /// </summary>
+        private static bool ObstacleAt(TraversalEdge e)
+        {
+            List<TraversalEdge> all = global::BotTraversal.CoreV2.Host.CoreV2Host.ImportedEdges;
+            if (all == null) return false;
+            foreach (TraversalEdge o in all)
+            {
+                if (o == null || ReferenceEquals(o, e) || !WalkPatchPolicy.ObstacleClass(o.Class)) continue;
+                if (!o.Publishable && !PrivateLinkPublisher.TryGetEdge(o.Id, out _)) continue;
+                if (!WalkPatchPolicy.SharesObstacle(e.Entry, e.Exit, o.Entry, o.Exit)) continue;
+                ObstacleRefusals++;
+                V2Log.Event("v2.navPatch", null, new
+                {
+                    edgeId = e.Id, result = WalkPatchPolicy.Obstacle, obstacle = o.Id, kind = o.Kind.ToString(), cls = o.Class.ToString(),
+                    entry = Vec(e.Entry), exit = Vec(e.Exit), obstacleEntry = Vec(o.Entry), obstacleExit = Vec(o.Exit)
+                });
+                return true;
+            }
+            return false;
         }
 
         private static bool OnMesh(Vector3 p, out Vector3 at)
@@ -489,7 +516,10 @@ namespace BotTraversal.CoreV2.Topology
                 ok.Add(good);
                 if (!good) break;
             }
-            return WalkPatchPolicy.SideRoom(wall, ok, WalkPatchPolicy.SideStep);
+            float room = WalkPatchPolicy.SideRoom(wall, ok, WalkPatchPolicy.SideStep);
+            float proven = WalkPatchPolicy.ProvenRoom(room);   // RC268: no wider than the line the crossings walked
+            if (proven < room) SidesCapped++;
+            return proven;
         }
 
         private static string AddSeam(Patch patch, List<V3> line, float[] arc, float laneLength, WalkHole h, bool start, float width)

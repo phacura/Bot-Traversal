@@ -67,6 +67,7 @@ namespace BotTraversal.CoreV2.Follow
             internal float LostWindowStart;    // RC252: the window's start
             internal bool LostReissued;        // RC252: the last lost route was issued again (its recovery is counted)
             internal string LostCause;         // RC256: what the held route suffers now (RouteLostPolicy.Reason or RouteReplacedPolicy.Cause)
+            internal float PathEndKeptAt;      // RC268: next time RouteEndKept may count (once a second)
             internal int DestIssues = -1;      // RC256: the route issue whose destination is IssuedDest (-1: not seen yet)
             internal Vector3 IssuedDest;       // RC256: where the mover's path led right after BT's own issue (a partial path ends short)
             internal bool AfterChaseWanted;    // RC252: an after-fight chase is asked for (AfterFightChasePolicy)
@@ -133,6 +134,7 @@ namespace BotTraversal.CoreV2.Follow
             global::BotTraversal.CoreV2.Crowd.MakeWay.ResetRaid();   // RC250
             RouteLostReissues = RouteLostRecovered = RouteLostGiveBacks = 0; RouteLostKinds.Clear();   // RC252
             RouteReplacedSpells = RouteReplacedReissues = RouteReplacedGiveBacks = 0;   // RC256
+            RouteEndKept = 0;   // RC268
             AfterFightChaseWants = AfterFightChases = 0; AfterFightChaseEnds.Clear();   // RC252
             BrainScopes = 0; BrainScopeQueries = 0; RefusalLogicRetriesHeld = 0; AnyOwnThinking = false;   // RC252
             AfterFightStillSeconds = 0f;   // RC246
@@ -150,6 +152,7 @@ namespace BotTraversal.CoreV2.Follow
         private static readonly NavMeshPath RefusalPath = new NavMeshPath();   // RC250
         internal static int RouteLostReissues, RouteLostRecovered, RouteLostGiveBacks;   // RC252
         internal static int RouteReplacedSpells, RouteReplacedReissues, RouteReplacedGiveBacks;   // RC256: the path led elsewhere (RouteReplacedPolicy)
+        internal static int RouteEndKept;   // RC268: seconds a route was kept because its path ends at the target (the next waypoint was elsewhere)
         private static readonly Dictionary<string, int> RouteLostKinds = new Dictionary<string, int>(StringComparer.Ordinal);   // RC252: by the own logic
         internal static int AfterFightChaseWants, AfterFightChases;   // RC252
         private static readonly Dictionary<string, int> AfterFightChaseEnds = new Dictionary<string, int>(StringComparer.Ordinal);   // RC252
@@ -798,12 +801,20 @@ namespace BotTraversal.CoreV2.Follow
         private static bool TickRouteLost(Run r, float now)
         {
             BotOwner bot = r.Bot;
-            bool hasPath = false, moving = false;
-            Vector3 destination = Vector3.zero;
+            bool hasPath = false, moving = false, endKnown = false;
+            Vector3 destination = Vector3.zero, waypoint = Vector3.zero;
             try
             {
                 hasPath = bot.Mover != null && bot.Mover.HasPathAndNoComplete; moving = bot.Mover != null && bot.Mover.IsMoving;
-                if (hasPath) destination = bot.Mover.RealDestPoint;   // RC256: where the mover's path leads now
+                if (hasPath)
+                {
+                    waypoint = bot.Mover.RealDestPoint;   // RC256: where the mover walks to now (RC268: its next waypoint)
+                    // RC268: where the mover's path ends (RouteReplacedPolicy.JudgedDistance)
+                    var pc = bot.Mover.ActualPathController;
+                    object end = pc != null && pc.HavePath ? (object)pc.TargetPoint : null;
+                    if (end is Vector3 ev && !float.IsNaN(ev.x) && !float.IsInfinity(ev.x)) { destination = ev; endKnown = true; }
+                    else destination = waypoint;
+                }
             }
             catch { hasPath = false; }
             bool agentDrives = AgentHost.HoldsBody(bot) || MotionDriver.IsLeased(bot) || AgentHost.Waits(bot);
@@ -813,8 +824,12 @@ namespace BotTraversal.CoreV2.Follow
             // RC256: or the path leads somewhere else after a fight, while the own logic only follows (RouteReplacedPolicy)
             // the destination right after BT's own issue (outside a fight) is BT's too: a partial path ends short of the target
             if (hasPath && r.Combat == null && r.DestIssues != r.Issues) { r.IssuedDest = destination; r.DestIssues = r.Issues; }
-            float destinationToTarget = hasPath ? Planar(destination, r.Target) : float.NaN;
+            float waypointToTarget = hasPath ? Planar(waypoint, r.Target) : float.NaN;
+            float destinationToTarget = hasPath ? RouteReplacedPolicy.JudgedDistance(endKnown, Planar(destination, r.Target), waypointToTarget) : float.NaN;
             if (hasPath && r.DestIssues == r.Issues) destinationToTarget = Math.Min(destinationToTarget, Planar(destination, r.IssuedDest));
+            // RC268: the waypoint alone would have called the route replaced, the path's end is Bot Traversal's target
+            if (hasPath && endKnown && r.Combat == null && waypointToTarget > RouteReplacedPolicy.ReplacedMetres && destinationToTarget <= RouteReplacedPolicy.ReplacedMetres &&
+                now >= r.PathEndKeptAt) { RouteEndKept++; r.PathEndKeptAt = now + 1f; }
             string logic = null;
             bool replaced = false;
             if (!lost && hasPath && r.Combat == null && destinationToTarget > RouteReplacedPolicy.ReplacedMetres)
@@ -1172,7 +1187,7 @@ namespace BotTraversal.CoreV2.Follow
                 },
                 rc256 = new
                 {
-                    routeReplaced = new { spells = RouteReplacedSpells, reissues = RouteReplacedReissues, givenBack = RouteReplacedGiveBacks },
+                    routeReplaced = new { spells = RouteReplacedSpells, reissues = RouteReplacedReissues, givenBack = RouteReplacedGiveBacks, endKept = RouteEndKept },   // RC268: endKept
                     stepRechecks = TrailHost.StepRecheckSummary()
                 }
             });

@@ -38,7 +38,7 @@ namespace BotTraversal.CoreV2.Topology
     {
         internal const string NotWalk = "notWalk", Crouch = "crouch", Trial = "trial", LegChain = "legChain", NoLane = "noLane",
                               Door = "doorOnLane", EndOffMesh = "endOffMesh", NoHole = "noHole", HoleLong = "holeTooLong",
-                              Narrow = "narrow", Steep = "steep", Switch = "switchOff";
+                              Narrow = "narrow", Steep = "steep", Switch = "switchOff", Obstacle = "obstacleLink";
         internal const string PatchedReason = "navPatched", CoveredReason = "navPatchCovered";
         internal const float MinPatchRadius = 0.1f;       // RC262: a narrow lane's patch radius goes no lower
         internal const float JoinPathMax = 1.0f;          // RC262: neighbouring samples joined by a way no longer than this
@@ -98,6 +98,10 @@ namespace BotTraversal.CoreV2.Topology
 
         /// <summary>Why a link is not built as a patch (null: it may be).</summary>
         internal static string Refusal(bool switchOn, EdgeClass cls, bool crouch, bool trial, bool legChain, int lanePoints, bool doorOnLane)
+            => Refusal(switchOn, cls, crouch, trial, legChain, lanePoints, doorOnLane, false);
+
+        /// <summary>RC268: and a walk lane that runs where a proven vault or jump runs (<see cref="SharesObstacle"/>) is kept a link.</summary>
+        internal static string Refusal(bool switchOn, EdgeClass cls, bool crouch, bool trial, bool legChain, int lanePoints, bool doorOnLane, bool obstacle)
         {
             if (!switchOn) return Switch;
             if (cls != EdgeClass.Walk) return NotWalk;
@@ -106,8 +110,46 @@ namespace BotTraversal.CoreV2.Topology
             if (legChain) return LegChain;
             if (lanePoints < 2) return NoLane;
             if (doorOnLane) return Door;
+            if (obstacle) return Obstacle;
             return null;
         }
+
+        // ---------------- RC268 ----------------
+        /// <summary>
+        /// RC268 (raid 20261213-215932, RC267), rule 1: two walk lanes over a low wooden pallet beside a small door ran where two
+        /// published Vault links over the same pallet ran (ends 0.2 - 0.5 m apart). Built as NavMesh (a patch and two bridges
+        /// joined the NavMesh on the pallet's top to the floor on both sides), the plain way went up onto the pallet, and two
+        /// followers stood 9 - 11 s at its foot walking into it (one was teleported). As links they had been crossed smoothly.
+        /// A walk lane whose two ends lie within <see cref="ObstaclePlanar"/> (planar) and <see cref="ObstacleVertical"/> of a
+        /// proven vault or jump's two ends (either way round) crosses an obstacle: it stays a link.
+        /// </summary>
+        internal const float ObstaclePlanar = 1.0f, ObstacleVertical = 0.75f;
+
+        /// <summary>RC268: the kinds of crossing that go over something (a walk lane where one of these runs crosses it too).</summary>
+        internal static bool ObstacleClass(EdgeClass cls) => cls == EdgeClass.VaultClimb || cls == EdgeClass.Jump;
+
+        /// <summary>RC268: the walk lane runs where the other crossing runs (both ends near, either way round).</summary>
+        internal static bool SharesObstacle(V3 walkEntry, V3 walkExit, V3 entry, V3 exit)
+            => (EndsMeet(walkEntry, entry) && EndsMeet(walkExit, exit)) || (EndsMeet(walkEntry, exit) && EndsMeet(walkExit, entry));
+
+        private static bool EndsMeet(V3 a, V3 b)
+        {
+            float dx = a.X - b.X, dz = a.Z - b.Z;
+            return (float)Math.Sqrt(dx * dx + dz * dz) <= ObstaclePlanar && Math.Abs(a.Y - b.Y) <= ObstacleVertical;
+        }
+
+        /// <summary>
+        /// RC268 rule 2: a patch beside a small door near a rugged lane was measured with 1.2 m of room on both sides
+        /// (walkable 1.80 m, seams and its bridge 1 m wide) and a door lane's bridges 1 m wide; the wall rays missed what
+        /// stands there. The NavMesh reached beside the walked line through the wall, and the followers' bodies were snapped
+        /// 0.7 - 1.25 m in a frame there (9 of the raid's 51 such frames). The room counted on each side of a lane is at most
+        /// <see cref="ProvenSide"/>: with the patch radius taken off, a body keeps to within 0.3 m of the line the crossings
+        /// walked, and seams and bridges are at most 0.5 m wide.
+        /// </summary>
+        internal const float ProvenSide = 0.6f;
+
+        /// <summary>RC268: the side room the patch and bridges use (at most <see cref="ProvenSide"/>).</summary>
+        internal static float ProvenRoom(float room) => float.IsNaN(room) ? room : Math.Min(room, ProvenSide);
 
         /// <summary>Arc lengths of a polyline (0 at the first point).</summary>
         internal static float[] Arcs(IList<V3> line)

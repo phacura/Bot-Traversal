@@ -895,6 +895,13 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc268 = new
+                {
+                    routeEndKept = global::BotTraversal.CoreV2.Follow.PitTrailDriver.RouteEndKept,
+                    routeReplaced = global::BotTraversal.CoreV2.Follow.PitTrailDriver.RouteReplacedSpells,
+                    obstacleLinks = global::BotTraversal.CoreV2.Topology.WalkPatches.ObstacleRefusals,
+                    sidesCapped = global::BotTraversal.CoreV2.Topology.WalkPatches.SidesCapped
+                },   // RC268: routes judged by the path's end; walk lanes over a vault's obstacle stay links; patch and bridge sides at most 0.6 m
                 rc267 = new
                 {
                     restops = global::BotTraversal.CoreV2.Crowd.ColumnHold.Restops,

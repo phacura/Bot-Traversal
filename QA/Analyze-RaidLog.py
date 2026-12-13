@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc268_section(events, w, out)  # RC268: routes judged by their path end, walk lanes over a vault stay links, patch sides at most 0.6 m
     rc267_section(events, w, out)  # RC267: no walk round the player through a door, a waiting follower stays put, deeper flight walk-aheads
     rc266_section(events, w, out)  # RC266: standing on stairs is not airborne, followers wait before the player in a narrow way
     rc265_section(events, w, out)  # RC265: teammates wait behind a teammate in a narrow way, the line behind a yield moves too
@@ -3062,6 +3063,53 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc268_section(events, w, out):
+    """RC268 (2.1.0). Raid 20261213-215932 (a large map, RC267): Leon was sent to a vault's start on top of a crate 6 m up a
+    ramp; the route was called replaced after 1 s each time (the mover's next waypoint lay 4.7 m from the start, its path
+    ended there) and given back, and his own follow took the 220 m way round - he ran back and forth and drifted 120 m away.
+    Two walk lanes over a pallet by the old gas station's small door were built as NavMesh where two vaults run (followers
+    stood 9 - 11 s there), and patches with 1 m of room per side reached through walls by small doors (bodies snapped
+    0.7 - 1.25 m in a frame). Now the route is judged by its path's end, such lanes stay links and sides count at most 0.6 m."""
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = (summaries[-1].get('rc268') if summaries else None) or {}
+    lost = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.pit.routeLost' and (e.get('payload') or {}).get('cause') == 'replaced']
+    reissues = sum(1 for p in lost if p.get('phase') == 'reissue')
+    givebacks = sum(1 for p in lost if p.get('phase') == 'giveBack')
+    crosses = collections.Counter(((e.get('bot') or {}).get('nickname'), (e.get('payload') or {}).get('episode'))
+                                  for e in events if e.get('eventType') == 'v2.trail.cross')
+    retried = sorted(((b, ep, n) for (b, ep), n in crosses.items() if n >= 3), key=lambda x: -x[2])
+    patches = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.navPatch']
+    obstacle = [p for p in patches if p.get('result') == 'obstacleLink']
+    built = [p for p in patches if p.get('result') == 'built']
+    bridged = [p for p in patches if p.get('result') == 'bridged']
+    walk_max = max([float(p.get('walkable') or 0) for p in built] or [0])
+    seam_max = max([float(p.get('seamWidth') or 0) for p in built] or [0])
+    bridge_max = max([float(x or 0) for p in bridged for x in (p.get('widths') or [])] or [0])
+    ends = [tuple(p[k]) for p in built + bridged for k in ('staging', 'settle') if isinstance(p.get(k), list) and len(p[k]) == 3]
+    snaps = 0
+    for e in events:
+        if e.get('eventType') != 'v2.motion.quality':
+            continue
+        p = e.get('payload') or {}
+        a = p.get('at')
+        if float(p.get('maxStep') or 0) < 0.5 or int(p.get('teleports') or 0) > 0 or not isinstance(a, list) or len(a) != 3:
+            continue
+        if any(math.hypot(a[0] - q[0], a[2] - q[2]) <= 3.0 and abs(a[1] - q[1]) <= 2.0 for q in ends):
+            snaps += 1
+    w('')
+    w('## RC268 routes judged by their path end, walk lanes over a vault stay links, patch sides at most 0.6 m')
+    w(f"- Routes called replaced: re-issued {reissues}, given back {givebacks} (RC267 raid: 23 / 7); kept because the path ends at the target "
+      f"{last.get('routeEndKept', '-')} s; a follower sent to the same step 3+ times: {len(retried)} "
+      + (', '.join(f'{b} #{ep} x{n}' for b, ep, n in retried[:4]) if retried else '') + " (RC267 raid: Leon #8 x6)")
+    w(f"- Walk lanes kept links over a vault or jump (obstacleLink) {len(obstacle)} "
+      + (', '.join(f"#{p.get('edgeId')}/{p.get('kind')} #{p.get('obstacle')}" for p in obstacle[:6]) if obstacle else '')
+      + f"; sides cut to the proven room {last.get('sidesCapped', '-')}")
+    w(f"- Widest patch walkable {walk_max:.2f} m, seam {seam_max:.2f} m, bridge {bridge_max:.2f} m (RC267 raid: 1.80 / 1.00 / 1.00; now at most 0.60 / 0.50 / 0.50)")
+    w(f"- Body snaps (a frame step of 0.5 m or more, no teleport) within 3 m of a patch or bridge end {snaps} (RC267 raid: 19)")
+    out['rc268'] = {'replacedReissues': reissues, 'replacedGiveBacks': givebacks, 'routeEndKept': last.get('routeEndKept'), 'stepRetried': len(retried),
+                    'obstacleLink': len(obstacle), 'walkableMax': walk_max, 'seamMax': seam_max, 'bridgeMax': bridge_max, 'snapsNearPatches': snaps}
 
 
 def rc267_section(events, w, out):
