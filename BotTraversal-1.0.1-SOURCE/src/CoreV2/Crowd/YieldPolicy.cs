@@ -298,14 +298,30 @@ namespace BotTraversal.CoreV2.Crowd
         /// A spot more than a metre above or below the body is used only when the NavMesh path to it is the flight of
         /// steps itself (about as long as the distance plus the climb), not a walk round to another floor.
         /// </summary>
-        internal static bool StairSpotOk(float dy, float planar, float pathLength)
+        internal static bool StairSpotOk(float dy, float planar, float pathLength) => StairSpotOk(dy, planar, pathLength, MaxStairSpotHeight);
+
+        /// <summary>RC267: the same with another height limit (a walk-ahead down or up a long flight, <see cref="FlightLeadHeight"/>).</summary>
+        internal static bool StairSpotOk(float dy, float planar, float pathLength, float maxHeight)
         {
             float ady = Math.Abs(dy);
-            if (float.IsNaN(ady) || float.IsNaN(planar) || float.IsNaN(pathLength)) return false;
+            if (float.IsNaN(ady) || float.IsNaN(planar) || float.IsNaN(pathLength) || float.IsNaN(maxHeight)) return false;
             if (ady <= FlatSpotHeight) return true;
-            if (ady > MaxStairSpotHeight) return false;
+            if (ady > maxHeight) return false;
             return pathLength <= planar * StairPathRatio + ady + 0.5f;
         }
+
+        /// <summary>
+        /// RC267 (raid 20261213-174709, a large map: the player walked down a long, steep flight past a follower standing on it; the
+        /// flight's foot lay 2.5 m below the follower, every spot along the flight was over the 2.2 m stair limit, so no spot was
+        /// found and the player pushed through it for 1.4 s): a walk-ahead on a stair flight may end as far below or above as
+        /// the flight goes over its planar distance (1 m a metre, plus 0.6 m), up to 4 m; never less than the stair limit.
+        /// </summary>
+        internal const float FlightLeadSlope = 1.0f, FlightLeadExtra = 0.6f, FlightLeadMaxHeight = 4.0f;
+
+        internal static float FlightLeadHeight(float planar)
+            => float.IsNaN(planar) || float.IsInfinity(planar) || planar <= 0f
+                ? MaxStairSpotHeight
+                : Math.Max(MaxStairSpotHeight, Math.Min(FlightLeadMaxHeight, planar * FlightLeadSlope + FlightLeadExtra));
 
         /// <summary>
         /// RC258 (raid 20261212-143125, a large map): an outside staircase whose flights the NavMesh does not join - each
@@ -528,6 +544,35 @@ namespace BotTraversal.CoreV2.Crowd
         /// within RestPathClearance of the player is refused as well (the follower stays where it stepped to).
         /// </summary>
         internal const float RestPathClearance = 1.0f;
+
+        /// <summary>
+        /// RC267 (raid 20261213-174709, a follower resting after a yield on a stairwell's middle landing, the player on the top
+        /// landing beside a door): its own follow's destination lay 4 m past the player through the door - no nearer the player
+        /// than the follower stood, and the straight line to it passed 2.5 m from him - but the path the follower walked bent
+        /// round the player at the door, 0.75 m from him. The way the follower would walk (its corners, the body first) is
+        /// refused while resting when any point of it comes nearer the player than the body now stands (less 0.2 m) and within
+        /// <see cref="RestPathClearance"/>; a piece more than 1 m above or below the player is another floor.
+        /// </summary>
+        internal const float RestWaySlack = 0.2f, RestWayVertical = 1.0f;
+
+        internal static bool RestWayThroughPlayer(float[] xs, float[] ys, float[] zs, int count, float playerX, float playerY, float playerZ)
+        {
+            if (xs == null || ys == null || zs == null || count < 2 || count > xs.Length || count > ys.Length || count > zs.Length) return false;
+            float bx = xs[0] - playerX, bz = zs[0] - playerZ;
+            float limit = Math.Min(RestPathClearance, (float)Math.Sqrt(bx * bx + bz * bz) - RestWaySlack);
+            if (!(limit > 0f)) return false;
+            for (int i = 0; i + 1 < count; i++)
+            {
+                float ax = xs[i], ay = ys[i], az = zs[i], dx = xs[i + 1] - ax, dy = ys[i + 1] - ay, dz = zs[i + 1] - az;
+                float len2 = dx * dx + dz * dz;
+                float t = len2 > 1e-6f ? ((playerX - ax) * dx + (playerZ - az) * dz) / len2 : 0f;
+                if (t < 0f) t = 0f; else if (t > 1f) t = 1f;
+                if (Math.Abs(ay + dy * t - playerY) > RestWayVertical) continue;
+                float cx = ax + dx * t - playerX, cz = az + dz * t - playerZ;
+                if (cx * cx + cz * cz < limit * limit) return true;
+            }
+            return false;
+        }
 
         internal static bool RestPathThroughPlayer(float fromX, float fromZ, float toX, float toZ, float playerX, float playerZ)
         {

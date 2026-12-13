@@ -19,6 +19,10 @@ namespace BotTraversal.CoreV2.Crowd
     /// into him every 1 - 2 s, was pushed back by a yield and sent up again by his own follow): the player is the front of the
     /// line too - a follower waits 1.6 m before him in a narrow place, never walks through him (no 4 s limit: the player is
     /// the one the line follows).
+    /// RC267 (raid 20261213-174709: with the player on the top landing beside the door, a follower's own follow kept sending
+    /// it to a point past the door; its path passed 0.75 m from the player, so he was not on the way and the follower walked
+    /// up into him every 2 s): the player is on the way within 1 m (<see cref="ColumnPolicy.PlayerLateral"/>); a waiting
+    /// follower's write whose path runs through the one ahead is refused, and a mover walked on through it is stopped again.
     /// </summary>
     internal static class ColumnHold
     {
@@ -29,6 +33,10 @@ namespace BotTraversal.CoreV2.Crowd
             internal string Behind, BehindName;
             internal bool BehindPlayer;   // RC266
             internal float Since, Gap, NextCheckAt;
+            internal int Restops;   // RC267: this wait's movers stopped again
+            internal readonly List<Vector3> PathCache = new List<Vector3>(16);   // RC267: the last write's NavMesh path (after the body)
+            internal Vector3 CacheBody, CacheDest;
+            internal float CacheAt = float.NegativeInfinity;
             internal float[] Xs = new float[0], Ys = new float[0], Zs = new float[0];
             internal int Count;
             internal readonly Dictionary<string, float> PairPausedUntil = new Dictionary<string, float>(StringComparer.Ordinal);
@@ -39,9 +47,12 @@ namespace BotTraversal.CoreV2.Crowd
         private static List<BotOwner> team;
         private static Player leader;
         private static readonly List<Vector3> WayBuffer = new List<Vector3>(16);
+        private static readonly NavMeshPath ScratchPath = new NavMeshPath();   // RC267
+        private static float[] sx = new float[16], sy = new float[16], sz = new float[16];   // RC267: a write's way (the waiting way stays in State)
 
         internal static int Holds, FromWays, WaysRefused, WritesRefused, YieldsSkipped, Stops, OpenSkips;
         internal static int PlayerHolds;   // RC266: waits before the player
+        internal static int Restops, ThroughRefused, PathQueries;   // RC267: movers stopped again, writes through the one ahead refused, NavMesh paths of writes
         internal static float HeldSeconds, LongestHold;
 
         internal static void ResetRaid()
@@ -50,12 +61,13 @@ namespace BotTraversal.CoreV2.Crowd
             ReleaseReasons.Clear();
             team = null; leader = null;
             Holds = FromWays = WaysRefused = WritesRefused = YieldsSkipped = Stops = OpenSkips = PlayerHolds = 0;
+            Restops = ThroughRefused = PathQueries = 0;   // RC267
             HeldSeconds = LongestHold = 0f;
         }
 
         internal static object Summary() => new
         {
-            holds = Holds, playerHolds = PlayerHolds, fromWays = FromWays, waysRefused = WaysRefused, writesRefused = WritesRefused, yieldsSkipped = YieldsSkipped,
+            holds = Holds, playerHolds = PlayerHolds, restops = Restops, throughRefused = ThroughRefused, pathQueries = PathQueries, fromWays = FromWays, waysRefused = WaysRefused, writesRefused = WritesRefused, yieldsSkipped = YieldsSkipped,
             stops = Stops, openSkips = OpenSkips, heldSeconds = Math.Round(HeldSeconds, 1), longest = Math.Round(LongestHold, 1),
             releases = new Dictionary<string, int>(ReleaseReasons), holding = HoldingCount()
         };
@@ -145,7 +157,15 @@ namespace BotTraversal.CoreV2.Crowd
             Vector3 v = self != null ? self.Velocity : Vector3.zero;
             float selfSpeed = new Vector2(v.x, v.z).magnitude;
             string decision = Evaluate(s, bot, selfSpeed, now, out Ahead ahead, out float gap, out bool narrow);
-            if (decision == null || decision == ColumnPolicy.Keep) { if (s.Held) s.Gap = gap; return; }
+            if (decision == null || decision == ColumnPolicy.Keep)
+            {
+                if (!s.Held) return;
+                s.Gap = gap;
+                // RC267: walked on (a write that did not end nearer the player, or another writer) with the one ahead still on
+                // the way: stopped again
+                if (moving && decision == ColumnPolicy.Keep) { StopNow(s); s.Restops++; Restops++; }
+                return;
+            }
             if (decision == ColumnPolicy.Hold) { Begin(s, ahead, gap, narrow, "path", now, stop: moving); return; }
             Release(s, decision, now);
             if (decision == ColumnPolicy.ReleaseTimeout && s.Behind != null) s.PairPausedUntil[s.Behind] = now + ColumnPolicy.PairPauseSeconds;
@@ -196,7 +216,7 @@ namespace BotTraversal.CoreV2.Crowd
             {
                 Vector3 p = leader.Position;
                 if (ColumnPolicy.Project(s.Xs, s.Ys, s.Zs, s.Count, p.x, p.y, p.z, out float along, out float lateral, out float dx, out float dz, out float sl) &&
-                    ColumnPolicy.OnWayAhead(along, lateral) && (!ahead.Found || along < gap))
+                    ColumnPolicy.OnWayAhead(along, lateral, true) && (!ahead.Found || along < gap))
                 {
                     ahead = new Ahead { Id = leader.ProfileId, Name = ColumnPolicy.PlayerName, Player = true, Position = p };
                     gap = along; dirX = dx; dirZ = dz; slope = sl;
@@ -225,7 +245,7 @@ namespace BotTraversal.CoreV2.Crowd
 
         private static void Begin(State s, Ahead ahead, float gap, bool narrow, string from, float now, bool stop)
         {
-            s.Held = true; s.Since = now; s.Gap = gap;
+            s.Held = true; s.Since = now; s.Gap = gap; s.Restops = 0;
             s.Behind = ahead.Id; s.BehindName = ahead.Name; s.BehindPlayer = ahead.Player;
             Holds++;
             if (ahead.Player) PlayerHolds++;
@@ -261,7 +281,89 @@ namespace BotTraversal.CoreV2.Crowd
             if (seconds > LongestHold) LongestHold = seconds;
             string head = reason != null && reason.IndexOf(':') > 0 ? reason.Substring(0, reason.IndexOf(':')) : reason ?? "unknown";
             ReleaseReasons[head] = ReleaseReasons.TryGetValue(head, out int n) ? n + 1 : 1;
-            V2Log.Event("v2.column.release", s.Bot, new { reason, behind = s.BehindName, seconds = Math.Round(seconds, 2), gap = Math.Round(s.Gap, 2) });
+            V2Log.Event("v2.column.release", s.Bot, new { reason, behind = s.BehindName, seconds = Math.Round(seconds, 2), gap = Math.Round(s.Gap, 2), restops = s.Restops });
+        }
+
+        /// <summary>RC267: where the one a waiting follower waits behind stands now.</summary>
+        private static bool AheadOf(State s, out Vector3 position)
+        {
+            position = default(Vector3);
+            if (s.BehindPlayer) { if (leader == null) return false; position = leader.Position; return true; }
+            if (team == null || s.Behind == null) return false;
+            for (int i = 0; i < team.Count; i++)
+            {
+                BotOwner other = team[i];
+                if (other == null || other.IsDead || !string.Equals(other.ProfileId, s.Behind, StringComparison.Ordinal)) continue;
+                position = other.Position;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// RC267: the way a write walks into <see cref="WayBuffer"/> (the body first): the way it gives, else the NavMesh path to a
+        /// destination within <see cref="ColumnPolicy.PathQueryMetres"/> (the mover walks that path, not the straight line), else
+        /// the straight line. The same destination (0.3 m) from about the same place (0.5 m) reuses the follower's last path for
+        /// 0.5 s - a follow writes its destination many times a second.
+        /// </summary>
+        private static bool FillWay(State s, Vector3 body, Vector3? destination, Vector3[] way)
+        {
+            WayBuffer.Clear();
+            WayBuffer.Add(body);
+            if (way != null && way.Length > 0) { WayBuffer.AddRange(way); return true; }
+            if (!destination.HasValue) return false;
+            Vector3 d = destination.Value;
+            if ((d - body).sqrMagnitude <= ColumnPolicy.PathQueryMetres * ColumnPolicy.PathQueryMetres)
+            {
+                float now = Time.time;
+                if (s.PathCache.Count > 0 && now - s.CacheAt <= ColumnPolicy.PathCacheSeconds &&
+                    (d - s.CacheDest).sqrMagnitude <= 0.09f && (body - s.CacheBody).sqrMagnitude <= 0.25f)
+                {
+                    WayBuffer.AddRange(s.PathCache);
+                    return true;
+                }
+                try
+                {
+                    if (NavMesh.SamplePosition(body, out NavMeshHit from, 0.6f, NavMesh.AllAreas) &&
+                        NavMesh.CalculatePath(from.position, d, NavMesh.AllAreas, ScratchPath) &&
+                        ScratchPath.status == NavMeshPathStatus.PathComplete && ScratchPath.corners.Length > 1)
+                    {
+                        PathQueries++;
+                        Vector3[] c = ScratchPath.corners;
+                        s.PathCache.Clear();
+                        for (int i = 1; i < c.Length; i++) s.PathCache.Add(c[i]);
+                        s.CacheBody = body; s.CacheDest = d; s.CacheAt = now;
+                        WayBuffer.AddRange(s.PathCache);
+                        return true;
+                    }
+                }
+                catch { }
+            }
+            WayBuffer.Add(d);
+            return true;
+        }
+
+        /// <summary>RC267: the point lies on the way in <see cref="WayBuffer"/>, ahead of the body.</summary>
+        private static bool OnWrittenWay(Vector3 point, bool player)
+        {
+            int n = WayBuffer.Count;
+            if (sx.Length < n) { sx = new float[n * 2]; sy = new float[n * 2]; sz = new float[n * 2]; }
+            for (int i = 0; i < n; i++) { sx[i] = WayBuffer[i].x; sy[i] = WayBuffer[i].y; sz[i] = WayBuffer[i].z; }
+            return ColumnPolicy.Project(sx, sy, sz, n, point.x, point.y, point.z, out float along, out float lateral, out _, out _, out _) &&
+                   ColumnPolicy.OnWayAhead(along, lateral, player);
+        }
+
+        /// <summary>
+        /// RC267 (the rest after a yield, <see cref="YieldController.RefuseApproachWhileResting"/>): the way a write walks passes the
+        /// player nearer than the follower stands, within 1 m (<see cref="YieldPolicy.RestWayThroughPlayer"/>).
+        /// </summary>
+        internal static bool WayPassesPlayer(BotOwner bot, Vector3 body, Vector3 destination, Vector3[] way, Vector3 player)
+        {
+            if (bot == null || string.IsNullOrEmpty(bot.ProfileId) || !FillWay(Get(bot), body, destination, way)) return false;
+            int n = WayBuffer.Count;
+            if (sx.Length < n) { sx = new float[n * 2]; sy = new float[n * 2]; sz = new float[n * 2]; }
+            for (int i = 0; i < n; i++) { sx[i] = WayBuffer[i].x; sy[i] = WayBuffer[i].y; sz[i] = WayBuffer[i].z; }
+            return YieldPolicy.RestWayThroughPlayer(sx, sy, sz, n, player.x, player.y, player.z);
         }
 
         /// <summary>
@@ -278,15 +380,17 @@ namespace BotTraversal.CoreV2.Crowd
             {
                 if (!destination.HasValue) return false;
                 Vector3 d = destination.Value;
-                if (!ColumnPolicy.RefusesApproach(new Vector2(p.x - body.x, p.z - body.z).magnitude, new Vector2(p.x - d.x, p.z - d.z).magnitude)) return false;
-                WritesRefused++;
+                if (ColumnPolicy.RefusesApproach(new Vector2(p.x - body.x, p.z - body.z).magnitude, new Vector2(p.x - d.x, p.z - d.z).magnitude))
+                {
+                    WritesRefused++;
+                    return true;
+                }
+                // RC267: or its path runs through the one it waits behind (a point past him, round him at a door)
+                if (!AheadOf(s, out Vector3 a) || !FillWay(s, body, destination, way) || !OnWrittenWay(a, s.BehindPlayer)) return false;
+                WritesRefused++; ThroughRefused++;
                 return true;
             }
-            WayBuffer.Clear();
-            WayBuffer.Add(body);
-            if (way != null && way.Length > 0) WayBuffer.AddRange(way);
-            else if (destination.HasValue) WayBuffer.Add(destination.Value);
-            else return false;
+            if (!FillWay(s, body, destination, way)) return false;   // RC267: the NavMesh path of a near destination
             Keep(s, WayBuffer);
             float now = Time.time;
             if (!YieldReadiness.Eligibility(bot, out _, out _) || YieldController.IsYielding(bot)) return false;

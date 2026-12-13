@@ -895,6 +895,14 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc267 = new
+                {
+                    restops = global::BotTraversal.CoreV2.Crowd.ColumnHold.Restops,
+                    throughRefused = global::BotTraversal.CoreV2.Crowd.ColumnHold.ThroughRefused,
+                    pathQueries = global::BotTraversal.CoreV2.Crowd.ColumnHold.PathQueries,
+                    restWayRefusals = global::BotTraversal.CoreV2.Crowd.YieldController.RestWayRefusals,
+                    deepFlightLeads = global::BotTraversal.CoreV2.Crowd.YieldController.DeepFlightLeads
+                },   // RC267: the player is on a way within 1 m; waits not walked on through the one ahead; rests look at the way walked; deeper flight walk-aheads
                 rc266 = new
                 {
                     perchSaves = global::BotTraversal.CoreV2.Crowd.YieldReadiness.PerchSaves,

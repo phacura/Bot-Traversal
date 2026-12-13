@@ -103,7 +103,7 @@ namespace BotTraversal.CoreV2.Crowd
                     bool own = global::BotTraversal.CoreV2.TestTools.TestBotMotionGuard.Issuing || MovementWriters.OwnWrite ||
                                global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot) || global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(bot);   // BT's own routes and crossings
                     bool yielding = YieldController.IsYielding(bot);
-                    bool rest = candidate.HasValue && YieldController.RefuseApproachWhileResting(bot, candidate.Value);
+                    bool rest = candidate.HasValue && YieldController.RefuseApproachWhileResting(bot, candidate.Value, way);   // RC267: the way walked too
                     // RC265: asked only when nothing else decides (it may start a wait behind a teammate)
                     bool column = destinationWrite && !own && !yielding && !rest && ColumnHold.RefusesWrite(bot, candidate, way);
                     bool refused = CrowdWritePolicy.Refuses(destinationWrite, own, yielding, rest, column);

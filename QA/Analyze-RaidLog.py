@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc267_section(events, w, out)  # RC267: no walk round the player through a door, a waiting follower stays put, deeper flight walk-aheads
     rc266_section(events, w, out)  # RC266: standing on stairs is not airborne, followers wait before the player in a narrow way
     rc265_section(events, w, out)  # RC265: teammates wait behind a teammate in a narrow way, the line behind a yield moves too
     rc264_section(events, w, out)  # RC264: yields walked along their line, stair flights in one walk, the game's mover snaps
@@ -3061,6 +3062,45 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc267_section(events, w, out):
+    """RC267 (2.1.0). Raid 20261213-174709 (a large map, RC266): with the player on the dormitory stairs' top landing beside a
+    door, Chris's own follow kept sending him to a point 4 m past the door; his path passed 0.75 m from the player (not on the
+    way at 0.7 m) and the rest judged only the straight line, so he walked up into the player every 2 s for 36 s (0 writes
+    refused). On the long lower flight a follower 2.5 m above its foot found no spot. Now the player is on a way within 1 m,
+    a waiting follower is not walked on through the one ahead, the rest looks at the way walked and a flight walk-ahead may
+    go as deep as the flight."""
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = (summaries[-1].get('rc267') if summaries else None) or {}
+    holds = [e for e in events if e.get('eventType') == 'v2.column.hold' and (e.get('payload') or {}).get('behind') == 'player']
+    rel = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.column.release']
+    restops = sum(int(p.get('restops') or 0) for p in rel)
+    rests = [e.get('payload') or {} for e in events if e.get('eventType') == 'yield.rest']
+    way_through = sum(int(p.get('wayThrough') or 0) for p in rests)
+    # the same follower pushed back from the player again within 4 s (a follower walking up into a standing player)
+    repeats, lastp = 0, {}
+    for e in events:
+        if e.get('eventType') != 'yield.start' or (e.get('payload') or {}).get('other') != 'player':
+            continue
+        b, t = (e.get('bot') or {}).get('nickname'), e.get('raidTime', 0)
+        if b in lastp and t - lastp[b] <= 4.0:
+            repeats += 1
+        lastp[b] = t
+    contacts = [e.get('payload') or {} for e in events if e.get('eventType') == 'yield.contact']
+    never = [p for p in contacts if not p.get('yieldedDuringContact')]
+    no_opt = [e for e in events if e.get('eventType') == 'yield.noSpot' and (e.get('payload') or {}).get('other') == 'player'
+              and (e.get('payload') or {}).get('planner') == 'noOptions']
+    w('')
+    w('## RC267 no walk round the player through a door, a waiting follower stays put, deeper flight walk-aheads')
+    w(f"- Waits before the player {len(holds)} (RC266 raid: 17); movers stopped again while waiting {restops} (summary {last.get('restops', '-')}), "
+      f"writes refused through the one ahead {last.get('throughRefused', '-')}, NavMesh paths of writes {last.get('pathQueries', '-')}")
+    w(f"- Rest refusals by the way walked {way_through} (summary {last.get('restWayRefusals', '-')}); yields from the player repeated within 4 s by the same follower "
+      f"{repeats} (RC266 raid: 62)")
+    w(f"- Player contacts {len(contacts)} (RC266 raid: 16), never yielded {len(never)} (RC266 raid: 4); yields to the player with no option at all "
+      f"{len(no_opt)} (RC266 raid: 32); flight walk-aheads deeper than 2.2 m {last.get('deepFlightLeads', '-')}")
+    out['rc267'] = {'playerHolds': len(holds), 'restops': restops, 'throughRefused': last.get('throughRefused'), 'restWayRefusals': way_through,
+                    'repeatYields': repeats, 'contactsNeverYielded': len(never), 'noOptions': len(no_opt), 'deepFlightLeads': last.get('deepFlightLeads')}
 
 
 def rc266_section(events, w, out):

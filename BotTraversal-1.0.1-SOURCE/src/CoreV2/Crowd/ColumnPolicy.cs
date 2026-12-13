@@ -21,10 +21,22 @@ namespace BotTraversal.CoreV2.Crowd
     /// line: the collision yield decides it, so two followers never wait for each other.
     /// While the player walks on, a hold lasts at most 4 s (the teammate ahead may be held by something else); the same pair is
     /// then left alone for 8 s.
+    ///
+    /// RC267: the player stands on the way when the way passes within 1 m of him (a body brushing past him is a
+    /// contact); a teammate still within 0.7 m. While a follower waits, a destination whose path runs through the one
+    /// it waits behind is refused, and a mover walked on through it is stopped again. A write's path is the way it
+    /// gives, else the NavMesh path to a destination within 12 m (a straight line misses a way that bends round the
+    /// player at a door).
     /// </summary>
     internal static class ColumnPolicy
     {
         internal const float Lateral = 0.7f, Vertical = 1.0f, MinAhead = 0.2f;
+        /// <summary>RC267: how far beside the way the player may stand and still be on it.</summary>
+        internal const float PlayerLateral = 1.0f;
+        /// <summary>RC267: a destination this near has its NavMesh path looked at, not the straight line.</summary>
+        internal const float PathQueryMetres = 12f;
+        /// <summary>RC267: a follower's last NavMesh path is reused this long for the same destination from about the same place.</summary>
+        internal const float PathCacheSeconds = 0.5f;
         internal const float HoldGap = 1.6f, ReleaseGap = 2.2f;
         internal const float BrakeSecondsPerSpeed = 0.25f, MaxBrakeMetres = 0.6f;
         internal const float FollowGap = 1.0f, FollowReleaseGap = 1.5f;
@@ -86,8 +98,11 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         /// <summary>A teammate on the way ahead: near the way (beside and in height) and past the body's first 0.2 m.</summary>
-        internal static bool OnWayAhead(float along, float lateral)
-            => Finite(along) && Finite(lateral) && along > MinAhead && along <= WayMetres && lateral <= Lateral;
+        internal static bool OnWayAhead(float along, float lateral) => OnWayAhead(along, lateral, false);
+
+        /// <summary>RC267: the player is on the way within <see cref="PlayerLateral"/> of it, a teammate within <see cref="Lateral"/>.</summary>
+        internal static bool OnWayAhead(float along, float lateral, bool player)
+            => Finite(along) && Finite(lateral) && along > MinAhead && along <= WayMetres && lateral <= (player ? PlayerLateral : Lateral);
 
         /// <summary>A narrow way: the NavMesh edge within 0.8 m of the teammate, or a stair flight.</summary>
         internal static bool Narrow(float edgeMetres, bool flight) => flight || (Finite(edgeMetres) && edgeMetres < NarrowEdgeMetres);

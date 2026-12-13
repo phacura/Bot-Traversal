@@ -1628,6 +1628,15 @@
 | 驗證 | 測試第 163 節（站著的判定、接線、玩家候選、沒有時間限制、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
 | 下一步 | RC267：實機。樓梯上被撞的隊友會讓開；頂端平台不再一直被撞；沒有新的掉落。 |
 
+## RC267（2.1.0）：隊友不再繞過玩家穿門，長樓梯也能讓路
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 2026-12-13（大地圖，RC266）：airborne 沒讓路的接觸 0 次（原 4 次）。玩家站在頂端平台門旁時，Chris 的跟隨目的地在門後 4 m，NavMesh 路線離玩家 0.75 m（超過 `Lateral` 0.7），休息只看直線（2.5 m），36 s 內 0 次拒絕，每 2 s 撞一次玩家。下段長樓梯的讓路位置高度差都超過 2.2 m，noOptions 32 次。 |
+| 內容 | `ColumnPolicy.PlayerLateral` 1.0 與 `OnWayAhead(along, lateral, player)`；`ColumnHold.Check` 等待中被帶走就再停（`Restops`）；`RefusesWrite` 等待中拒絕穿過前面那個人的路（`AheadOf`、`FillWay`：12 m 內用 `NavMesh.CalculatePath`、`OnWrittenWay`，`ThroughRefused`）；`YieldPolicy.RestWayThroughPlayer` 與 `ColumnHold.WayPassesPlayer`，`CrowdWriteGuard` 把路線交給休息規則（`RestWayRefusals`）；`YieldPolicy.FlightLeadHeight`（每 m 1 m + 0.6 m，2.2 - 4 m）與 `StairSpotOk(..., maxHeight)`，`YieldController.SampleFlightSpot`（`DeepFlightLeads`）。summary `rc267`、分析器 RC267 一節。 |
+| 驗證 | 測試第 164 節（玩家 1 m、這局的門口路線、休息看路線、長樓梯高度、接線、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
+| 下一步 | RC268：實機。頂端平台不再被繞過穿門；長樓梯讓路找得到位置；沒有新的掉落或一直停著不跟。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

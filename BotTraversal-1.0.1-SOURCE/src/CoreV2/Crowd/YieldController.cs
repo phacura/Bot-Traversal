@@ -117,6 +117,30 @@ namespace BotTraversal.CoreV2.Crowd
             return false;
         }
 
+        /// <summary>
+        /// RC267: a walk-ahead spot on a stair flight, down to <paramref name="maxHeight"/> below or above the body (the flight's
+        /// own slope, <see cref="YieldPolicy.FlightLeadHeight"/>): probed at the body's height, then every 0.6 m up and down.
+        /// </summary>
+        private static bool SampleFlightSpot(Vector3 probe, float bodyY, float radius, float maxHeight, out Vector3 point, out bool stair)
+        {
+            if (SampleSpot(probe, bodyY, radius, out point, out stair)) return true;
+            for (float off = 0.6f; off <= maxHeight + 0.3f; off += 0.6f)
+            {
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    Vector3 p = new Vector3(probe.x, bodyY + sign * off, probe.z);
+                    if (!NavMesh.SamplePosition(p, out NavMeshHit h, radius, NavMesh.AllAreas)) continue;
+                    if (new Vector2(h.position.x - probe.x, h.position.z - probe.z).magnitude > radius) continue;
+                    if (Mathf.Abs(h.position.y - bodyY) > maxHeight) continue;
+                    point = h.position;
+                    stair = Mathf.Abs(point.y - bodyY) > YieldPolicy.FlatSpotHeight;
+                    return true;
+                }
+            }
+            point = probe;
+            return false;
+        }
+
         private static readonly NavMeshPath SearchPath = new NavMeshPath();
         private static readonly NavMeshPath LinkSearchPath = new NavMeshPath();   // RC258
         private static readonly List<int> LinkScratch = new List<int>(4);
@@ -300,6 +324,7 @@ namespace BotTraversal.CoreV2.Crowd
             internal Vector3 PlayerAt;
             internal float Since;
             internal int Refused, ScopedTowardPlayer;
+            internal int WayThrough;   // RC267: refused because the way walked passes the player
             internal string After;
         }
 
@@ -318,7 +343,7 @@ namespace BotTraversal.CoreV2.Crowd
         {
             V2Log.Event("yield.rest", r.Bot, new
             {
-                endReason = reason, seconds = Math.Round(now - r.Since, 2), refused = r.Refused,
+                endReason = reason, seconds = Math.Round(now - r.Since, 2), refused = r.Refused, wayThrough = r.WayThrough,
                 scopedFollowTowardPlayer = r.ScopedTowardPlayer, after = r.After
             });
         }
@@ -352,7 +377,10 @@ namespace BotTraversal.CoreV2.Crowd
         /// player. Refused when the destination is closer to the player than the follower now stands (and
         /// closer than 3 m).
         /// </summary>
-        internal static bool RefuseApproachWhileResting(BotOwner bot, Vector3 destination)
+        internal static bool RefuseApproachWhileResting(BotOwner bot, Vector3 destination) => RefuseApproachWhileResting(bot, destination, null);
+
+        /// <summary>RC267: and the way it would walk (the way given, else the NavMesh path) passing the player (<see cref="ColumnHold.WayPassesPlayer"/>).</summary>
+        internal static bool RefuseApproachWhileResting(BotOwner bot, Vector3 destination, Vector3[] way)
         {
             if (Rests.Count == 0 || bot == null || restPlayer == null) return false;
             if (!Rests.TryGetValue(bot.ProfileId ?? string.Empty, out Rest r)) return false;
@@ -360,13 +388,16 @@ namespace BotTraversal.CoreV2.Crowd
             bool closer = YieldPolicy.RestRefuses(new Vector2(p.x - b.x, p.z - b.z).magnitude, new Vector2(p.x - destination.x, p.z - destination.z).magnitude);
             // RC173w rule 3: or a way that runs through the standing player (Knight: a formation slot 3 m beyond the player)
             bool through = !closer && YieldPolicy.RestPathThroughPlayer(b.x, b.z, destination.x, destination.z, p.x, p.z);
-            if (!closer && !through) return false;
+            bool wayThrough = !closer && !through && ColumnHold.WayPassesPlayer(bot, b, destination, way, p);   // RC267
+            if (!closer && !through && !wayThrough) return false;
             r.Refused++;
             if (through) RestThroughPlayerRefusals++;
+            if (wayThrough) { r.WayThrough++; RestWayRefusals++; }
             return true;
         }
 
         internal static int CoreV2CrowdRefusals, RestThroughPlayerRefusals;   // RC173w rule 3
+        internal static int RestWayRefusals, DeepFlightLeads;   // RC267: rest refusals by the way walked; walk-aheads on a flight past the stair limit
         internal static int GroupOverlapMoves;   // RC173x rule 2: followers that walked off a teammate they started on top of
         internal static int ChaseContactsSkipped;   // RC208: contacts between two followers running after the player together (no yield)
 
@@ -395,6 +426,7 @@ namespace BotTraversal.CoreV2.Crowd
             ChaseContactsSkipped = 0;   // RC208
             LinkYields = LinkPathQueries = LinkYieldsArrived = 0; LinkRefusals.Clear(); LinkYieldEnds.Clear();   // RC258
             FlightSearches = FlightYields = RecenteredYields = 0; StepEnds.Clear();   // RC264
+            RestWayRefusals = DeepFlightLeads = 0;   // RC267
             ChainRecruits = 0; ColumnHold.ResetRaid();   // RC265
             ClearRequests.Clear(); ClearRequested = ClearConflicts = ClearYieldsStarted = LinkYieldsHanded = 0;   // RC259
             Memories.Clear();
@@ -918,9 +950,14 @@ namespace BotTraversal.CoreV2.Crowd
                 {
                     if (calcs >= LeadAheadPathCalculations || added >= OptionsPerRing) return;
                     Vector3 dir = Quaternion.Euler(0f, angle, 0f) * away;
+                    // RC267: on a stair flight as deep as the flight goes over the distance (a long, steep flight's foot)
+                    float maxDy = flight ? YieldPolicy.FlightLeadHeight(radius) : YieldPolicy.MaxStairSpotHeight;
                     // RC171b: a single-file lane is often a stairwell: probe the stair heights too
-                    if (!SampleSpot(center + dir * radius, center.y, 0.8f, out Vector3 point, out bool stair)) { Count("leadOffNavMesh"); continue; }
-                    if (Mathf.Abs(point.y - center.y) > (stair ? YieldPolicy.MaxStairSpotHeight : MaxSpotHeight)) { Count("leadHeightChange"); continue; }
+                    Vector3 point; bool stair;
+                    bool sampled = flight ? SampleFlightSpot(center + dir * radius, center.y, 0.8f, maxDy, out point, out stair)
+                                          : SampleSpot(center + dir * radius, center.y, 0.8f, out point, out stair);
+                    if (!sampled) { Count("leadOffNavMesh"); continue; }
+                    if (Mathf.Abs(point.y - center.y) > (stair ? maxDy : MaxSpotHeight)) { Count("leadHeightChange"); continue; }
                     if (YieldReadiness.InsideTraversalLane(point, laneFollowers)) { Count("leadTraversalLane"); continue; }
                     if (NearestFixed(point, self.Bot) < YieldPolicy.SpotOccupiedMetres) { Count("leadOccupied"); continue; }
                     bool duplicate = false;
@@ -945,8 +982,9 @@ namespace BotTraversal.CoreV2.Crowd
                     for (int i = 0; i < corners.Length; i++) { pathXs[i] = corners[i].x; pathZs[i] = corners[i].z; }
                     if (!YieldPolicy.LeadAheadPathOk(pathXs, pathZs, corners.Length, ppos.x, ppos.z, reach, out string why)) { Count(why); continue; }
                     if (!PathClear(corners, ppos)) { Count("pathCrossesPlayer"); continue; }
-                    if (linkId < 0 && stair && !YieldPolicy.StairSpotOk(point.y - center.y, new Vector2(point.x - center.x, point.z - center.z).magnitude, length))
+                    if (linkId < 0 && stair && !YieldPolicy.StairSpotOk(point.y - center.y, new Vector2(point.x - center.x, point.z - center.z).magnitude, length, maxDy))
                     { Count("leadStairDetour"); continue; }
+                    if (Mathf.Abs(point.y - center.y) > YieldPolicy.MaxStairSpotHeight) DeepFlightLeads++;   // RC267
                     result.Add(new SpotOption
                     {
                         Point = point, Corners = (Vector3[])corners.Clone(), Length = length,
