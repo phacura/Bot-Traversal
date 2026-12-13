@@ -19,8 +19,8 @@ namespace BotTraversal.CoreV2.Diagnostics
     /// </summary>
     internal static class DiagnosticsSession
     {
-        internal const string ReleaseMarker = "V2-RC260-SPT416";
-        internal const string DetailedVersion = "2.1.0+RC260.SPT416";
+        internal const string ReleaseMarker = "V2-RC261-SPT416";
+        internal const string DetailedVersion = "2.1.0+RC261.SPT416";
         internal const int TelemetrySchema = 2;
 
         private static string dllSha256 = "pending";
@@ -123,6 +123,7 @@ namespace BotTraversal.CoreV2.Diagnostics
                         version = VersionOf("com.acidphantasm.botplacementsystem")
                     },
                     spawnSuppression = global::BotTraversal.CoreV2.TestTools.SpawnSuppression.Summary(),   // RC205: F12 01b
+                    spawnEntries = global::BotTraversal.CoreV2.TestTools.SpawnEntryGuard.Summary(),   // RC261: the game's spawn calls skipped by 01b
                     plugins
                 });
 

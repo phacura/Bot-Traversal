@@ -58,7 +58,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.1.0 loaded: V2-RC260-SPT416");
+            Logger.LogInfo("Bot Traversal 2.1.0 loaded: V2-RC261-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -125,6 +125,8 @@ namespace BotTraversal
                 global::BotTraversal.CoreV2.Host.CoreV2Host.InstallLeakPatch(new HarmonyLib.Harmony("bottraversal.linkleak"));
                 // RC167: friendly-neutral test bots (BotsGroup enemy checks) and the despawn guard.
                 global::BotTraversal.CoreV2.TestTools.TestBotHostility.Install(new HarmonyLib.Harmony("bottraversal.testbots"));
+                // RC261: F12 01b also skips the game's own spawn calls (the server's empty answer stopped the raid load at 80 %)
+                global::BotTraversal.CoreV2.TestTools.SpawnEntryGuard.Install(new HarmonyLib.Harmony("bottraversal.spawnentries"));
                 // RC171h: the pose guard (refuses other pose writers only while a Core v2 agent holds a crouch)
                 global::BotTraversal.CoreV2.Agent.PoseGuard.Install(new HarmonyLib.Harmony("bottraversal.poseguard"));
                 global::BotTraversal.CoreV2.Agent.LookGuard.Install(new HarmonyLib.Harmony("bottraversal.lookguard"));   // RC173c
@@ -159,7 +161,7 @@ namespace BotTraversal
             t.Enabled = Config.Bind(section, "01 啟用測試工具", false,
                 F12("Turns on the test hotkeys below (single player or Fika host only; nothing runs while this is off). Test bots are neutral to you, your followers and other bots, are not PIT followers and are not despawned by ABPS.", "01 Enable Test Tools", -1, Adv));
             t.SuppressSpawns = Config.Bind(section, "01b 抑制所有Bot生成", false,
-                F12("No bot spawns in your raids: scavs, PMCs, bosses, waves and the bots of spawn mods that use the game's spawner. F12 test bots and PIT Fireteam followers still spawn. Needs the Bot Traversal server component (user/mods/BotTraversalServer). Turn it on in the menu before the raid; bots that already spawned stay. Works without 01.", "01b Suppress All Bot Spawns", -1, Adv));
+                F12("No bot spawns in your raids: scavs, PMCs, bosses, waves and the bots of spawn mods that use the game's spawner. F12 test bots and PIT Fireteam followers still spawn. The game's own spawn calls are skipped in the game; the Bot Traversal server component (user/mods/BotTraversalServer) also stops spawn mods that ask the server directly. Turn it on in the menu before the raid; bots that already spawned stay. Works without 01.", "01b Suppress All Bot Spawns", -1, Adv));
             var labels = global::BotTraversal.CoreV2.TestTools.TestToolsHost.RoleLabels();
             t.Role = Config.Bind(section, "02 測試Bot種類", global::BotTraversal.CoreV2.TestTools.TestToolsHost.DefaultRoleLabel(),
                 new ConfigDescription("Which kind of bot the 05 hotkey spawns, including the roles of BlackDiv, RUAF and UNTAR when they are installed.",

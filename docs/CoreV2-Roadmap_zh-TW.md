@@ -1574,6 +1574,15 @@
 | 驗證 | 測試第 157 節（資格、洞、簡化、坡度與半徑、兩側寬度、接縫、自我檢查、建置接線、跟隨與示範、門記錄已移除、沒有名稱、分析器、文件）。第 155、156 節的門檢查移除；版本標記與 START_HERE 標題 pin 依規則遷移。 |
 | 下一步 | RC261：實機，宿舍外樓梯。分析器 RC260 一節：#340／#341 應為 built（或 failed 的原因），#800005 為 covered；樓梯上的隊友不再被拉回（跟隨快照 off-NavMesh 次數應明顯少於 RC259 的 52 次）、沒有隊友被逐一接手跨樓梯、讓路 noSpot 減少。 |
 
+## RC261（2.1.0）：開啟「抑制所有Bot生成」時進圖不再卡在 80%
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 2026-12-12 兩局（大地圖，RC260，F12 01b 開著）讀到 80% 回主選單：server 端把 Bot 請求清空、回空清單，開局第一波 `BotProfileClient.CreateProfile` 拿到空的丟出 `NullReferenceException`，經 Fika `StartBotsSystem` 中斷讀取（Unity `Player.log`）。 |
+| 內容 | `TestTools.SpawnEntryPolicy`（規則）＋ `TestTools.SpawnEntryGuard`（Harmony prefix，Priority.First）：01b 開著時跳過遊戲自己的生成呼叫，Task 回傳 `Task.CompletedTask`。目標用形狀找：Bot spawner 上宣告的實例方法、回傳 void 或 Task，本體或 async 狀態機（`AsyncStateMachineAttribute` 的 MoveNext）直接或經同組件一層呼叫到 profile 工廠（建立資料型別的 static 方法，回傳該型別的 Task、參數含 bot creator）；用 `PatchProcessor.GetOriginalInstructions` 讀 IL。SPT 4.1.6 找到 8 個（兩種 ActivateBotsByWave、ActivateBotsWithoutWave、SpawnBotByTypeForce、SpawnBotBTR、三個除錯生成）。測試 Bot 與 PIT 隊友用 `CreateWithoutProfile` ＋ `ActivateBot`，不經工廠。server 元件不變（仍擋其他 mod 直接向 server 要的 Bot）。log：開機一行、每種呼叫第一次跳過一行、session 標頭 `spawnEntries`、summary `rc261`。F12 01b 說明改寫。 |
+| 驗證 | 測試第 158 節（工廠與入口的形狀、追蹤深度、跳過條件、說明文字、掛勾接線、沒有寫死方法名稱、F12 說明、log、沒有名稱、文件）。版本標記與 START_HERE 標題 pin 依規則遷移。離線用 dnlib 依同一規則掃 SPT 4.1.6 的 Assembly-CSharp：8 個目標，不含測試 Bot 用的 `SpawnBotsInZoneOnPositions`。 |
+| 下一步 | RC262：實機。01b 開著進一局應正常讀完、沒有一般 Bot，log 有 8 個目標與第一次跳過；測試 Bot、PIT 隊友照常生成；01b 關掉時 Bot 照常。RC260 的宿舍外樓梯實機照原計畫。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：
