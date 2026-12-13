@@ -116,9 +116,9 @@ namespace BotTraversal.CoreV2.Topology
 
         // ---------------- RC268 ----------------
         /// <summary>
-        /// RC268 (raid 20261213-215932, RC267), rule 1: two walk lanes over a low wooden pallet beside a small door ran where two
-        /// published Vault links over the same pallet ran (ends 0.2 - 0.5 m apart). Built as NavMesh (a patch and two bridges
-        /// joined the NavMesh on the pallet's top to the floor on both sides), the plain way went up onto the pallet, and two
+        /// RC268 (raid 20261213-215932, RC267), rule 1: two walk lanes through a small door with a step up ran where two
+        /// published Vault links through the same door ran (ends 0.2 - 0.5 m apart). Built as NavMesh (a patch and two bridges
+        /// joined the NavMesh on the step's top to the floor on both sides), the plain way went over the step, and two
         /// followers stood 9 - 11 s at its foot walking into it (one was teleported). As links they had been crossed smoothly.
         /// A walk lane whose two ends lie within <see cref="ObstaclePlanar"/> (planar) and <see cref="ObstacleVertical"/> of a
         /// proven vault or jump's two ends (either way round) crosses an obstacle: it stays a link.

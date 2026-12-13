@@ -3069,7 +3069,7 @@ def rc268_section(events, w, out):
     """RC268 (2.1.0). Raid 20261213-215932 (a large map, RC267): Leon was sent to a vault's start on top of a crate 6 m up a
     ramp; the route was called replaced after 1 s each time (the mover's next waypoint lay 4.7 m from the start, its path
     ended there) and given back, and his own follow took the 220 m way round - he ran back and forth and drifted 120 m away.
-    Two walk lanes over a pallet by the old gas station's small door were built as NavMesh where two vaults run (followers
+    Two walk lanes through the old gas station's small door (a step: a WalkThrough and a Vault) were built as NavMesh where two vaults run (followers
     stood 9 - 11 s there), and patches with 1 m of room per side reached through walls by small doors (bodies snapped
     0.7 - 1.25 m in a frame). Now the route is judged by its path's end, such lanes stay links and sides count at most 0.6 m."""
     summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']

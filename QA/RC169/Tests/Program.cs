@@ -17800,8 +17800,8 @@ float vaultSimWorst = 0f;
     // 165 RC268 (2.1.0). Raid 20261213-215932 (a large map, RC267): (1) a follower sent to a vault's start on top of a crate had
     // its route given back after 1 s each time - the mover walked to the ramp's foot (its next waypoint, 4.2 - 4.7 m from the
     // start) although its path ended at the start - and its own follow took the 220 m way round, so it ran back and forth
-    // and drifted 120 m away; (2) two walk lanes over a low pallet were built as NavMesh where two vaults run, and two
-    // followers stood 9 - 11 s at the pallet; (3) patches and bridges with 1 m of room per side reached through walls beside
+    // and drifted 120 m away; (2) two walk lanes through a small door with a step were built as NavMesh where two vaults run,
+    // and two followers stood 9 - 11 s at the door; (3) patches and bridges with 1 m of room per side reached through walls beside
     // small doors, and bodies were snapped 0.7 - 1.25 m in a frame there.
     {
         float end165 = (float)Math.Sqrt(Math.Pow(465.874 - 465.874, 2) + Math.Pow(-142.580 + 142.580, 2));
@@ -17827,7 +17827,7 @@ float vaultSimWorst = 0f;
               BotTraversal.CoreV2.Topology.WalkPatchPolicy.ObstacleClass(BotTraversal.CoreV2.Knowledge.EdgeClass.Jump) &&
               !BotTraversal.CoreV2.Topology.WalkPatchPolicy.ObstacleClass(BotTraversal.CoreV2.Knowledge.EdgeClass.Drop) &&
               !BotTraversal.CoreV2.Topology.WalkPatchPolicy.ObstacleClass(BotTraversal.CoreV2.Knowledge.EdgeClass.Walk),
-            "RC268: the raid's two walk lanes over the pallet run where its two vaults run (either way round); a lane elsewhere or a vault far above does not");
+            "RC268: the raid's two walk lanes through the small door run where its two vaults run (either way round); a lane elsewhere or a vault far above does not");
         Check(BotTraversal.CoreV2.Topology.WalkPatchPolicy.Refusal(true, BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, false, false, false, 5, false, true) == BotTraversal.CoreV2.Topology.WalkPatchPolicy.Obstacle &&
               BotTraversal.CoreV2.Topology.WalkPatchPolicy.Refusal(true, BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, false, false, false, 5, true, true) == BotTraversal.CoreV2.Topology.WalkPatchPolicy.Door &&
               BotTraversal.CoreV2.Topology.WalkPatchPolicy.Refusal(true, BotTraversal.CoreV2.Knowledge.EdgeClass.Walk, false, false, false, 5, false) == null &&
@@ -17871,7 +17871,7 @@ float vaultSimWorst = 0f;
         string readme165 = File.ReadAllText(Path.Combine(root!, "README_zh-TW.md"));
         string road165 = File.ReadAllText(Path.Combine(root!, "docs", "CoreV2-Roadmap_zh-TW.md"));
         string start165 = File.ReadAllText(Path.Combine(root!, "START_HERE_RC169_1.0.1_zh-TW.md"));
-        Check(readme165.Contains("2.1.0+RC268.SPT416") && readme165.Contains("隊友不再被拉去繞遠路，NavMesh 補丁不穿牆、不蓋在木棧板上（RC268）") &&
+        Check(readme165.Contains("2.1.0+RC268.SPT416") && readme165.Contains("隊友不再被拉去繞遠路，NavMesh 補丁不穿牆、不蓋在翻越點上（RC268）") &&
               road165.Contains("## RC268（2.1.0）") && road165.IndexOf("## RC268（2.1.0）") > road165.IndexOf("## RC267（2.1.0）") &&
               start165.TrimStart('\uFEFF').StartsWith("# Bot Traversal 2.1.0 / RC268：") && start165.Contains("## RC268：") &&
               start165.IndexOf("## RC268：") < start165.IndexOf("## RC267：") && start165.Contains("V2-RC268-SPT416"),

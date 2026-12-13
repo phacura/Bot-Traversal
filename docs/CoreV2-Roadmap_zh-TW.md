@@ -1637,14 +1637,14 @@
 | 驗證 | 測試第 164 節（玩家 1 m、這局的門口路線、休息看路線、長樓梯高度、接線、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
 | 下一步 | RC268：實機。頂端平台不再被繞過穿門；長樓梯讓路找得到位置；沒有新的掉落或一直停著不跟。 |
 
-## RC268（2.1.0）：隊友不再被拉去繞遠路，NavMesh 補丁不穿牆、不蓋在木棧板上
+## RC268（2.1.0）：隊友不再被拉去繞遠路，NavMesh 補丁不穿牆、不蓋在翻越點上
 
 | 項目 | 內容 |
 |---|---|
-| 起因 | 2026-12-13（大地圖，RC267）：never-yielded 0（原 4），noOptions 8（原 32）。Leon 的翻越起點在箱子上，移動路線終點正確，但 `RealDestPoint`（下一個路點）離目標 4.2 - 4.7 m，`RouteReplacedPolicy` 誤判 replaced（全局 reissue 23、giveBack 7），交還後自己的跟隨走 220 m 繞路，第 8 段示範被派 6 次。舊加油站兩條走路路線（#249/#250）跟翻越 #153/#154 同位置，做成 NavMesh 後路線爬上棧板，Ghost/Knight 卡 9 - 11 s。崎嶇路線旁小門的補丁 walkable 1.8 m、接縫 1 m，小門的橋 1 m 寬，motion.quality maxStep 0.7 - 1.25 m 集中在那裡。 |
+| 起因 | 2026-12-13（大地圖，RC267）：never-yielded 0（原 4），noOptions 8（原 32）。Leon 的翻越起點在箱子上，移動路線終點正確，但 `RealDestPoint`（下一個路點）離目標 4.2 - 4.7 m，`RouteReplacedPolicy` 誤判 replaced（全局 reissue 23、giveBack 7），交還後自己的跟隨走 220 m 繞路，第 8 段示範被派 6 次。舊加油站有高低差的小門，兩條走路路線（#249/#250）跟翻越 #153/#154 同位置，做成 NavMesh 後路線直接走上高低差，Ghost/Knight 卡 9 - 11 s。崎嶇路線旁小門的補丁 walkable 1.8 m、接縫 1 m，小門的橋 1 m 寬，motion.quality maxStep 0.7 - 1.25 m 集中在那裡。 |
 | 內容 | `RouteReplacedPolicy.JudgedDistance`：`PitTrailDriver.TickRouteLost` 用 `ActualPathController.TargetPoint`（路線終點）判斷，拿不到才用 `RealDestPoint`；`RouteEndKept`。`WalkPatchPolicy.SharesObstacle`／`ObstacleClass`／`Refusal(..., obstacle)`（`obstacleLink`，1 m／0.75 m）與 `WalkPatches.ObstacleAt`（`CoreV2Host.ImportedEdges` 中已發佈或可發佈的 Vault/Climb、Jump）。`WalkPatchPolicy.ProvenSide` 0.6 與 `ProvenRoom`：`WalkPatches.Side` 的結果每邊最多 0.6 m（`SidesCapped`）。summary `rc268`；分析器 `rc268_section`。 |
-| 驗證 | 測試第 165 節（這局的路線終點、棧板兩條路線對兩條翻越、refusal 順序、0.6 m 寬度、接線、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
-| 下一步 | RC269：實機。舊加油站棧板走翻越連結；兩個小門不穿牆；爬箱子再翻下的地方不來回跑；宿舍樓梯讓路沒有變差。 |
+| 驗證 | 測試第 165 節（這局的路線終點、小門兩條路線對兩條翻越、refusal 順序、0.6 m 寬度、接線、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
+| 下一步 | RC269：實機。舊加油站小門走連結；兩個小門不穿牆；爬箱子再翻下的地方不來回跑；宿舍樓梯讓路沒有變差。 |
 
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
