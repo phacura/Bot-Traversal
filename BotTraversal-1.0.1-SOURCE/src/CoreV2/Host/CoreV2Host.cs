@@ -85,6 +85,7 @@ namespace BotTraversal.CoreV2.Host
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.hooks");
             NavMeshValidated = false;   // RC220
             FallSpots.RaidStarted(mapId);   // RC220: this map's fall spots (runs with Core v2 off too)
+            ClipSpots.RaidStarted(mapId);   // RC269: this map's clip spots (runs with Core v2 off too)
             LearningAudit.ResetRaid(mapId, Time.time);   // RC171d: audit the legacy records 3 s in (runs with Core v2 off too)
             global::BotTraversal.CoreV2.Diagnostics.RaidStartSplit.Mark("coreV2.audit");
             if (Enabled)

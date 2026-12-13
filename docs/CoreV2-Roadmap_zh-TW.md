@@ -1646,6 +1646,15 @@
 | 驗證 | 測試第 165 節（這局的路線終點、小門兩條路線對兩條翻越、refusal 順序、0.6 m 寬度、接線、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
 | 下一步 | RC269：實機。舊加油站小門走連結；兩個小門不穿牆；爬箱子再翻下的地方不來回跑；宿舍樓梯讓路沒有變差。 |
 
+## RC269（2.1.1）：隊友踩上門檻，不再從門檻裡穿過去
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 2026-12-13（大地圖，RC268）：obstacleLink 4、補丁最寬 0.60/0.50/0.50、補丁旁 snap 9（原 19），玩家看起來大致正常。崎嶇路線旁有門檻的小門：門檻頂 NavMesh 1.3 - 1.47 m、門外 0.9 - 1.0 m、門內 1.2 - 1.3 m；隊友常用的 NavMesh 路線（約 100 個轉角）在門檻東邊 0.6 - 1.0 m 斜升，比門檻低 0.25 - 0.5 m，身體穿過門檻；玩家與一次讓路（目標在門檻頂）都踩門檻。#175/#203 一直 `navMeshReproof`（且 #175 的 Downgraded 基準 82 讓它幾乎不可能再發佈），所以只能從 NavMesh 本身處理。 |
+| 內容 | `ClipSpotPolicy`（純規則）：`IsSunk`（腳上 0.2 - 1.2 m 有表面）、`OnNavMesh` 0.25、`SamePassage` 2 s/1.5 m、`Find`/`Add`（0.6 m/0.6 m 合併，最多 8 點）、`ObstacleRadius` 0.05 - 0.35、`HoleRadius`、`Cuttable`（3 次）、`Grown` 0.05、`ClearOfLinkEnds` 0.2、`PlayerWalks` 0.35/0.4、`Detour`（1.5 倍 + 3 m）、`Check`（cutsOff/detour/unchecked）、`Parse`/`ToJson`（Format 1）。`ClipSpots`：`Watch` 每 0.2 s 探測隊友（射線 + 小球，玩家靜態碰撞層，排除地形、`WorldInteractiveObject`、`Player`），`NavMeshObstacle` 挖洞（同 RC220 掉落點），8 點環檢查，`Data/CoreV2/{map}.clipspots.json`；接在 `CoreV2Host` 開局、`OutOfMapRescue.Tick`、外掛主迴圈（MotionQuality 之後）。summary `rc269`；分析器 `rc269_section`。版本 2.1.1（Fika 附加元件與 server 元件未改，仍 2.1.0）。 |
+| 驗證 | 測試第 166 節（這局的門檻高度、正常路線不算、合併與半徑、三次才挖、連結端點、繞路判斷、檔案來回、接線、summary、沒有名稱、分析器、文件、版本）；前面各節的版本 pin 依規則遷移。 |
+| 下一步 | RC270：實機。有門檻的小門三次後踩門檻、下一局開局就挖好；沒有 undone；其他地方沒有變差。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

@@ -10,7 +10,7 @@ using BotTraversal.CoreV2.Diagnostics;
 
 namespace BotTraversal
 {
-    [BepInPlugin("bottraversal.standalone", "Bot Traversal", "2.1.0")]
+    [BepInPlugin("bottraversal.standalone", "Bot Traversal", "2.1.1")]
     [BepInDependency("xyz.pit.fireteam", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class BotTraversalPlugin : BaseUnityPlugin
     {
@@ -58,7 +58,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.1.0 loaded: V2-RC268-SPT416");
+            Logger.LogInfo("Bot Traversal 2.1.1 loaded: V2-RC269-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -384,6 +384,9 @@ namespace BotTraversal
                 // run-facing state the look guard uses (a running follower faces where it runs)
                 using(PerfSampler.Measure(PerfSampler.Telemetry))
                     global::BotTraversal.CoreV2.Diagnostics.MotionQuality.Tick(followers,world.MainPlayer,Time.time,Time.deltaTime);
+                // RC269: followers walking on the NavMesh inside something solid (a threshold, a wall) - those spots are cut out of it
+                using(PerfSampler.Measure(PerfSampler.CoreV2))
+                    global::BotTraversal.CoreV2.Host.ClipSpots.Watch(followers,world.MainPlayer,Time.time);
             }
             catch(Exception e) { Logger.LogError("BotTraversal main update: "+e); }
             finally { try { PerfSampler.EndFrame(followers.Count,active); } catch { } }

@@ -895,6 +895,7 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc269 = new { clipSpots = global::BotTraversal.CoreV2.Host.ClipSpots.Summary() },   // RC269: followers inside something solid on the NavMesh, spots cut out of it
                 rc268 = new
                 {
                     routeEndKept = global::BotTraversal.CoreV2.Follow.PitTrailDriver.RouteEndKept,

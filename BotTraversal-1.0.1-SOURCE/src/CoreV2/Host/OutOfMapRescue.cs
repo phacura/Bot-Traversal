@@ -178,6 +178,7 @@ namespace BotTraversal.CoreV2.Host
             if (world == null) return;
             float now = Time.time;
             FallSpots.Tick(now);   // RC220: the start cuts and the checks after each cut
+            ClipSpots.Tick(now);   // RC269: the same for the clip spots, and their file
             if (now < nextTick) return;
             nextTick = now + OutOfMapPolicy.TickSeconds;
             var players = world.AllAlivePlayersList;

@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc269_section(events, w, out)  # RC269: followers inside something solid on the NavMesh, spots cut out of it
     rc268_section(events, w, out)  # RC268: routes judged by their path end, walk lanes over a vault stay links, patch sides at most 0.6 m
     rc267_section(events, w, out)  # RC267: no walk round the player through a door, a waiting follower stays put, deeper flight walk-aheads
     rc266_section(events, w, out)  # RC266: standing on stairs is not airborne, followers wait before the player in a narrow way
@@ -3063,6 +3064,46 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc269_section(events, w, out):
+    """RC269 (2.1.1). Raid 20261213-225856 (a large map, RC268): beside a small door with a threshold the NavMesh had a low
+    strip that cut the doorway's corner 0.25 - 0.3 m below the threshold's top; followers walked it and went through the
+    threshold (about 100 of their path corners ran over it), while the player and a follower that gave way stepped onto the
+    threshold's top - NavMesh too. Now a follower walking on the NavMesh inside something solid (a surface straight over its
+    feet, or a wall) is a passage; three passages at one spot cut a small disc out of the NavMesh there, checked like a fall
+    spot (and undone when the NavMesh round it no longer joins up or goes the long way)."""
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = ((summaries[-1].get('rc269') if summaries else None) or {}).get('clipSpots') or {}
+    passages = [e for e in events if e.get('eventType') == 'v2.clipSpot.passage']
+    cuts = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.clipSpot.cut']
+    checks = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.clipSpot.verified']
+    refused = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.clipSpot.refused']
+    held = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.clipSpot.held']
+    kinds = collections.Counter((e.get('payload') or {}).get('kind') for e in passages)
+    after_cut = sum(1 for e in passages if (e.get('payload') or {}).get('cut'))
+    spots = collections.OrderedDict()
+    for e in passages:
+        p = e.get('payload') or {}
+        spots[p.get('spot')] = p
+    undone = collections.Counter(c.get('why') for c in checks if not c.get('kept'))
+    kept = sum(1 for c in checks if c.get('kept'))
+    w('')
+    w('## RC269 followers inside something solid on the NavMesh, spots cut out of it')
+    w(f"- Passages {len(passages)} (surface over the feet {kinds.get('sunk', 0)}, in a wall {kinds.get('wall', 0)}); "
+      f"probes {last.get('probes', '-')}, hits on terrain / doors / bodies left out {last.get('excludedHits', '-')}")
+    for sid, p in list(spots.items())[:6]:
+        a = p.get('at') or {}
+        w(f"  - spot {sid}: {p.get('passages')} passage(s), radius {p.get('radius')} m, last at ({a.get('x')}, {a.get('y')}, {a.get('z')}), "
+          f"{p.get('kind')}" + (f" {p.get('sink')} m" if p.get('sink') is not None else '') + (f", {p.get('what')}" if p.get('what') else '')
+          + (', cut' if p.get('cut') else '') + (', refused' if p.get('refused') else ''))
+    w(f"- Cuts {len(cuts)} (raid start {sum(1 for c in cuts if c.get('origin') == 'raidStart')}, live {sum(1 for c in cuts if c.get('origin') == 'live')}, "
+      f"grown {sum(1 for c in cuts if c.get('origin') == 'grown')}); kept {kept}, undone {sum(undone.values())} "
+      + (', '.join(f'{k} {v}' for k, v in undone.items()) if undone else '')
+      + f"; held by a link end {len(held)}; refused as the player walks there {len(refused)}")
+    w(f"- Passages at a spot already cut {after_cut} (should stay near 0: the cut keeps the followers on the walkable way)")
+    out['rc269'] = {'passages': len(passages), 'sunk': kinds.get('sunk', 0), 'wall': kinds.get('wall', 0), 'spots': len(spots), 'cuts': len(cuts),
+                    'kept': kept, 'undone': dict(undone), 'held': len(held), 'playerWalks': len(refused), 'afterCut': after_cut}
 
 
 def rc268_section(events, w, out):
