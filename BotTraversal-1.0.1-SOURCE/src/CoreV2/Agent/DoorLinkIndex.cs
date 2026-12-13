@@ -102,6 +102,44 @@ namespace BotTraversal.CoreV2.Agent
             return false;
         }
 
+        /// <summary>RC263: what a door near a walk lane is to it.</summary>
+        internal struct LaneDoor
+        {
+            public string Id;
+            public Vector3 Mid, Hinge, LeafEnd;
+            public bool Crosses, NoLeaf;
+        }
+
+        /// <summary>
+        /// RC263: doors whose closed-leaf middle is near the segment (<see cref="NearSegment"/>'s test), each with whether
+        /// the segment passes through its doorway (Topology.WalkPatchPolicy.CrossesDoor: Close1 is the hinge, Close2_Normal
+        /// the leaf end, as the game's own gizmo draws them). A door without a usable leaf counts as crossed.
+        /// </summary>
+        internal static List<LaneDoor> NearLane(Vector3 a, Vector3 b, float radius)
+        {
+            var found = new List<LaneDoor>();
+            foreach (NavMeshDoorLink l in All())
+            {
+                Vector3 mid, c1, c2;
+                string id;
+                try { if (l == null || l.Door == null) continue; mid = l.MidClose; c1 = l.Close1; c2 = l.Close2_Normal; id = l.Door.Id; } catch { continue; }
+                Vector3 ab = b - a; ab.y = 0f;
+                Vector3 am = mid - a; am.y = 0f;
+                float len2 = ab.sqrMagnitude;
+                float t = len2 < 1e-6f ? 0f : Mathf.Clamp01(Vector3.Dot(am, ab) / len2);
+                Vector3 c = a + (b - a) * t;
+                float dx = mid.x - c.x, dz = mid.z - c.z;
+                if (dx * dx + dz * dz > radius * radius || Mathf.Abs(mid.y - c.y) > 1.5f) continue;
+                var v1 = new global::BotTraversal.CoreV2.Knowledge.V3(c1.x, c1.y, c1.z);
+                var v2 = new global::BotTraversal.CoreV2.Knowledge.V3(c2.x, c2.y, c2.z);
+                bool leaf = global::BotTraversal.CoreV2.Topology.WalkPatchPolicy.HasLeaf(v1, v2);
+                bool crosses = !leaf || global::BotTraversal.CoreV2.Topology.WalkPatchPolicy.CrossesDoor(
+                    new global::BotTraversal.CoreV2.Knowledge.V3(a.x, a.y, a.z), new global::BotTraversal.CoreV2.Knowledge.V3(b.x, b.y, b.z), v1, v2, mid.y);
+                found.Add(new LaneDoor { Id = id, Mid = mid, Hinge = c1, LeafEnd = c2, Crosses = crosses, NoLeaf = !leaf });
+            }
+            return found;
+        }
+
         /// <summary>The nearest door whose closed-leaf middle lies on the travel line (from, unit dir, reach), or null.</summary>
         internal static Door OnLine(Vector3 from, Vector3 dir, float reach)
         {

@@ -44,6 +44,7 @@ namespace BotTraversal.CoreV2.Topology
         private static readonly Dictionary<string, int> Refusals = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static int Built, Covered, Failed, Removed;
         internal static int Bridged, Bridges, Narrowed;   // RC262: lanes joined by bridges only, bridges laid in all, patches with a fitted radius
+        internal static int DoorsBeside, DoorsCrossed;    // RC263: doors near a walk lane that it passes beside / through
         internal static readonly List<object> NotTried = new List<object>();   // RC262: walk links not tried, with the reason (logged once at publish)
 
         /// <summary>RC262: builds and bridges tried so far (the publisher does one a frame).</summary>
@@ -60,6 +61,7 @@ namespace BotTraversal.CoreV2.Topology
             RemoveAll("raidReset", log: false);
             Built = Covered = Failed = Removed = 0;
             Bridged = Bridges = Narrowed = 0;
+            DoorsBeside = DoorsCrossed = 0;
             NotTried.Clear();
             buildMs = maxBuildMs = 0;
             settingsNote = null;
@@ -76,7 +78,7 @@ namespace BotTraversal.CoreV2.Topology
             if (e == null) return false;
             List<V3> line = LaneOf(e);
             string refused = WalkPatchPolicy.Refusal(SwitchOn, e.Class, e.Crouch, e.Trial, e.Legs != null && e.Legs.Count >= 2,
-                                                     line.Count, line.Count >= 2 && DoorOnLane(line));
+                                                     line.Count, line.Count >= 2 && DoorOnLane(e, line));
             if (refused != null) { Note(refused); NoteEdge(e, refused, 0); return false; }
             float[] arc = WalkPatchPolicy.Arcs(line);
             float laneLength = arc[arc.Length - 1];
@@ -358,7 +360,7 @@ namespace BotTraversal.CoreV2.Topology
 
         internal static object Summary() => new
         {
-            on = SwitchOn, patches = Patches.Count, built = Built, bridged = Bridged, bridges = Bridges, narrowed = Narrowed, notTried = NotTried.Count, covered = Covered, failed = Failed, removed = Removed,
+            on = SwitchOn, patches = Patches.Count, built = Built, bridged = Bridged, bridges = Bridges, narrowed = Narrowed, notTried = NotTried.Count, doorsBeside = DoorsBeside, doorsCrossed = DoorsCrossed, covered = Covered, failed = Failed, removed = Removed,
             ms = Math.Round(buildMs, 1), maxMs = Math.Round(maxBuildMs, 1), settings = settingsNote, refused = new Dictionary<string, int>(Refusals)
         };
 
@@ -381,12 +383,27 @@ namespace BotTraversal.CoreV2.Topology
             return line;
         }
 
-        private static bool DoorOnLane(List<V3> line)
+        /// <summary>
+        /// RC263: the lane passes through a doorway (WalkPatchPolicy.CrossesDoor). Doors near it that it only passes beside
+        /// are logged (v2.navPatch result doorBeside) and do not keep it off the NavMesh.
+        /// </summary>
+        private static bool DoorOnLane(TraversalEdge e, List<V3> line)
         {
+            var seen = new HashSet<string>();
+            bool crossed = false;
             for (int i = 1; i < line.Count; i++)
-                if (global::BotTraversal.CoreV2.Agent.DoorLinkIndex.NearSegment(PrivateLinkPublisher.U(line[i - 1]), PrivateLinkPublisher.U(line[i]), WalkPatchPolicy.DoorNearMetres))
-                    return true;
-            return false;
+                foreach (var d in global::BotTraversal.CoreV2.Agent.DoorLinkIndex.NearLane(PrivateLinkPublisher.U(line[i - 1]), PrivateLinkPublisher.U(line[i]), WalkPatchPolicy.DoorNearMetres))
+                {
+                    string key = (d.Id ?? "?") + (d.Crosses ? "+" : "-");
+                    if (!seen.Add(key)) continue;
+                    if (d.Crosses) { crossed = true; DoorsCrossed++; } else DoorsBeside++;
+                    V2Log.Event("v2.navPatch", null, new
+                    {
+                        edgeId = e?.Id ?? -1, result = d.Crosses ? "doorCrossed" : "doorBeside", door = d.Id, segment = i, noLeaf = d.NoLeaf,
+                        mid = Vec(V(d.Mid)), hinge = Vec(V(d.Hinge)), leafEnd = Vec(V(d.LeafEnd))
+                    });
+                }
+            return crossed;
         }
 
         private static bool OnMesh(Vector3 p, out Vector3 at)

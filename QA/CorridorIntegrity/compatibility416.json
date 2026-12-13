@@ -60,9 +60,9 @@
     "multiplayer mod: OnVaulting empty in FikaBot, ObservedPlayer (BT\u0027s notice uses the first base version with a body)",
     "all direct game member references resolve against installed 4.1.6: "
   ],
-  "gameMembersResolved": 270,
+  "gameMembersResolved": 272,
   "unresolvedGameMembers": [],
-  "dllSha256": "D58163B48C45FEC8A30C3D250028C003EFF5C0D2C97CCDF08FD2A6B6E258DFEC",
+  "dllSha256": "BA84BF75E78F0D3252A8DA6D71EB6276B7928444E4FD48C039334A78BDE08E1D",
   "nativeGameSha256": "EE25CEE1259777B38ED8B3E7841FDC2DB3C98540B1469FA539B1FF183476E436",
   "pitSha256": "CCD79FE51813F1A7F30EB679F18F30CA9D7E5537ED7A5B20B87DCE116B05974C",
   "pitMvid": "227e0edf-f6e8-45ea-8e46-5411f4b9209a",

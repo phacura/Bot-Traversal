@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc263_section(events, w, out)  # RC263: a walk lane kept off the NavMesh only by a door it passes through
     rc262_section(events, w, out)  # RC262: stair cracks bridged, narrow lanes patched, test bots wait at doors
     rc260_section(events, w, out)  # RC260: proven walk links built into the NavMesh
     rc259_section(events, w, out)  # RC259: link exits kept clear, give way to the player
@@ -3057,6 +3058,23 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc263_section(events, w, out):
+    """RC263 (2.1.0). Raid 20261213-150228 (a large map, RC262): the dormitory's lower flight was built, the upper one was
+    not tried - a door's middle lay within 1.2 m of its lane. A lane is now kept off the NavMesh only when it passes
+    through a doorway (crosses the door's closed leaf); doors near a lane are logged (v2.navPatch doorBeside /
+    doorCrossed)."""
+    patch = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.navPatch']
+    beside = [p for p in patch if p.get('result') == 'doorBeside']
+    crossed = [p for p in patch if p.get('result') == 'doorCrossed']
+    still = [p for p in patch if p.get('result') == 'notTried' and p.get('why') == 'doorOnLane']
+    w('')
+    w('## RC263 walk lanes kept off the NavMesh only by a door they pass through')
+    w(f"- Doors near a walk lane: beside {len(beside)}, passed through {len(crossed)}; lanes not tried for a door {len(still)}")
+    for p in (crossed + beside)[:16]:
+        w(f"  - #{p.get('edgeId')} {p.get('result')}: door {p.get('door')}, lane piece {p.get('segment')}, middle {p.get('mid')}, hinge {p.get('hinge')}, leaf end {p.get('leafEnd')}{', no leaf' if p.get('noLeaf') else ''}")
+    out['rc263'] = {'doorsBeside': len(beside), 'doorsCrossed': len(crossed), 'notTriedForDoor': len(still)}
 
 
 def rc262_section(events, w, out):

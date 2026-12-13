@@ -28,6 +28,10 @@ namespace BotTraversal.CoreV2.Topology
     /// other. Neighbouring samples are now checked for a way between them; where there is none (a crack) a short two-way
     /// Walkable link joins the two sides (a bridge). A narrow lane is built with a smaller patch radius (down to 0.1 m)
     /// instead of being refused: crossings already proved the body fits there.
+    /// RC263 (raid 20261213-150228, RC262): the lower flight was built, the upper one was not tried - a door's middle lay
+    /// within 1.2 m of its lane (the door off the top landing, beside the flight, not across it). A lane is now kept off
+    /// the NavMesh only when it passes through a doorway: it crosses the door's closed leaf (hinge to leaf end, 0.25 m
+    /// longer at both ends) at the door's height. A door beside the lane is logged and the lane is built.
     /// No mod, map, bot or version is named here.
     /// </summary>
     internal static class WalkPatchPolicy
@@ -55,7 +59,42 @@ namespace BotTraversal.CoreV2.Topology
         internal const float VoxelMax = 0.05f, VoxelMin = 0.02f;
         internal const float PathFactor = 1.5f, PathSlack = 1.5f;
         internal const float CheckPlanar = 0.3f, CheckVertical = 0.45f;
-        internal const float DoorNearMetres = 1.2f;
+        internal const float DoorNearMetres = 1.2f;       // RC263: only a door this near is looked at, and logged when it is beside
+        internal const float DoorLeafMargin = 0.25f;      // RC263: the closed leaf counts this much longer at both ends
+        internal const float DoorHeight = 1.5f;           // RC263: the lane within this height of the leaf
+        internal const float DoorLeafMin = 0.05f;         // RC263: a shorter leaf is no leaf (the door's middle is used instead)
+
+        /// <summary>
+        /// RC263: does the lane segment a-b pass through the doorway whose closed leaf runs c1 (hinge) to c2 (leaf end)?
+        /// Planar crossing with the leaf made <see cref="DoorLeafMargin"/> longer at both ends, the lane at the crossing
+        /// within <see cref="DoorHeight"/> of <paramref name="doorY"/>. A lane along the leaf (parallel) does not pass through.
+        /// </summary>
+        internal static bool CrossesDoor(V3 a, V3 b, V3 c1, V3 c2, float doorY)
+        {
+            float lx = c2.X - c1.X, lz = c2.Z - c1.Z;
+            float len = (float)Math.Sqrt(lx * lx + lz * lz);
+            if (len < DoorLeafMin) return false;
+            float ux = lx / len, uz = lz / len;
+            float p1x = c1.X - ux * DoorLeafMargin, p1z = c1.Z - uz * DoorLeafMargin;
+            float sx = lx + 2f * ux * DoorLeafMargin, sz = lz + 2f * uz * DoorLeafMargin;
+            float rx = b.X - a.X, rz = b.Z - a.Z;
+            float den = rx * sz - rz * sx;
+            if (Math.Abs(den) < 1e-6f) return false;
+            float qx = p1x - a.X, qz = p1z - a.Z;
+            float t = (qx * sz - qz * sx) / den;
+            float u = (qx * rz - qz * rx) / den;
+            if (t < 0f || t > 1f || u < 0f || u > 1f) return false;
+            float y = a.Y + (b.Y - a.Y) * t;
+            return Math.Abs(y - doorY) <= DoorHeight;
+        }
+
+        /// <summary>RC263: a door with a usable leaf is judged by <see cref="CrossesDoor"/>; one without (leaf shorter than
+        /// <see cref="DoorLeafMin"/>) keeps the RC260 rule - its middle near the lane is a door on the lane.</summary>
+        internal static bool HasLeaf(V3 c1, V3 c2)
+        {
+            float lx = c2.X - c1.X, lz = c2.Z - c1.Z;
+            return lx * lx + lz * lz >= DoorLeafMin * DoorLeafMin;
+        }
 
         /// <summary>Why a link is not built as a patch (null: it may be).</summary>
         internal static string Refusal(bool switchOn, EdgeClass cls, bool crouch, bool trial, bool legChain, int lanePoints, bool doorOnLane)
