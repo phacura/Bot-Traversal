@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc265_section(events, w, out)  # RC265: teammates wait behind a teammate in a narrow way, the line behind a yield moves too
     rc264_section(events, w, out)  # RC264: yields walked along their line, stair flights in one walk, the game's mover snaps
     rc263_section(events, w, out)  # RC263: a walk lane kept off the NavMesh only by a door it passes through
     rc262_section(events, w, out)  # RC262: stair cracks bridged, narrow lanes patched, test bots wait at doors
@@ -3059,6 +3060,37 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc265_section(events, w, out):
+    """RC265 (2.1.0). Raid 20261213-161936 (a large map, RC264): with the player on the dormitory stairs' upper landing all four
+    followers walked into the small middle landing (the only place within 5 m of him), pushed into each other and swapped places
+    by yields for 20 s; when he came down every way out ran through a teammate and the first yield came 1.5 - 5 s late. Now a
+    follower waits behind a teammate standing on its way in a narrow place (1.6 m), never walks through it to the player, and a
+    yield takes the line behind it along."""
+    holds = [e for e in events if e.get('eventType') == 'v2.column.hold']
+    rel = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.column.release']
+    reasons = collections.Counter(str(p.get('reason')).split(':')[0] for p in rel)
+    secs = sorted(p.get('seconds') or 0 for p in rel)
+    pair = [e for e in events if e.get('eventType') == 'yield.contactFollowers']
+    tm = [e for e in events if e.get('eventType') == 'yield.start' and (e.get('payload') or {}).get('other') not in ('player', 'group')]
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = (summaries[-1].get('rc265') if summaries else None) or {}
+    col = last.get('column') or {}
+    w('')
+    w('## RC265 teammates wait in line in a narrow way, the line behind a yield moves too')
+    w(f"- Waits behind a teammate: {len(holds)} (from the follow way before it started {sum(1 for e in holds if (e.get('payload') or {}).get('from') == 'way')}); "
+      f"ended {dict(reasons)}; median {secs[len(secs) // 2] if secs else 0} s, longest {secs[-1] if secs else 0} s")
+    w(f"- Summary: own-follow writes refused while waiting {col.get('writesRefused', '-')}, follow ways through a teammate refused {col.get('waysRefused', '-')}, "
+      f"yields to a waiting teammate skipped {col.get('yieldsSkipped', '-')}, teammates seen ahead in the open (not waited for) {col.get('openSkips', '-')}, "
+      f"line recruited behind a yield {last.get('chainRecruits', '-')}, hand-back routes turned into a stop {last.get('handBackStops', '-')}")
+    w(f"- Yields to a teammate {len(tm)} (RC264 raid: 67), teammate body contacts {len(pair)} (RC264 raid: 20, longest 5.18 s), "
+      f"longest now {max([(e.get('payload') or {}).get('seconds') or 0 for e in pair] or [0])} s")
+    for e in holds[:8]:
+        p = e.get('payload') or {}
+        w(f"  - {e.get('raidTime', 0):.1f} s {(e.get('bot') or {}).get('nickname')} behind {p.get('behind')}: gap {p.get('gap')} m, narrow {p.get('narrow')}, from {p.get('from')}, player {p.get('leader')} m, at {p.get('at')}")
+    out['rc265'] = {'holds': len(holds), 'releases': dict(reasons), 'teammateYields': len(tm), 'teammateContacts': len(pair),
+                    'writesRefused': col.get('writesRefused'), 'waysRefused': col.get('waysRefused'), 'chainRecruits': last.get('chainRecruits')}
 
 
 def rc264_section(events, w, out):

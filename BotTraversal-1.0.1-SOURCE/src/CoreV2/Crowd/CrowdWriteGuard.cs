@@ -92,19 +92,21 @@ namespace BotTraversal.CoreV2.Crowd
         /// PIT's write to a PIT follower is refused only by the crowd rules: a destination while it yields, or a destination
         /// back toward the player while it rests. Other bots, and Bot Traversal's own writes, are never refused.
         /// </summary>
-        internal static bool Admits(BotOwner bot, string writeKind, Vector3? candidate)
+        internal static bool Admits(BotOwner bot, string writeKind, Vector3? candidate, Vector3[] way = null)
         {
             bool admitted = true;
             try
             {
                 if (bot != null && PitFollowers.IsPit(bot))
                 {
-                    bool refused = CrowdWritePolicy.Refuses(
-                        string.Equals(writeKind, "BotOwner.GoToPoint", StringComparison.Ordinal),
-                        global::BotTraversal.CoreV2.TestTools.TestBotMotionGuard.Issuing || MovementWriters.OwnWrite ||
-                        global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot) || global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(bot),   // BT's own routes and crossings
-                        YieldController.IsYielding(bot),
-                        candidate.HasValue && YieldController.RefuseApproachWhileResting(bot, candidate.Value));
+                    bool destinationWrite = string.Equals(writeKind, "BotOwner.GoToPoint", StringComparison.Ordinal);
+                    bool own = global::BotTraversal.CoreV2.TestTools.TestBotMotionGuard.Issuing || MovementWriters.OwnWrite ||
+                               global::BotTraversal.CoreV2.Follow.PitTrailDriver.Holds(bot) || global::BotTraversal.CoreV2.Agent.AgentHost.IsBusy(bot);   // BT's own routes and crossings
+                    bool yielding = YieldController.IsYielding(bot);
+                    bool rest = candidate.HasValue && YieldController.RefuseApproachWhileResting(bot, candidate.Value);
+                    // RC265: asked only when nothing else decides (it may start a wait behind a teammate)
+                    bool column = destinationWrite && !own && !yielding && !rest && ColumnHold.RefusesWrite(bot, candidate, way);
+                    bool refused = CrowdWritePolicy.Refuses(destinationWrite, own, yielding, rest, column);
                     if (refused) { YieldController.CoreV2CrowdRefusals++; admitted = false; }
                 }
             }
@@ -153,7 +155,7 @@ namespace BotTraversal.CoreV2.Crowd
             if (bot == null || !PitFollowers.IsPit(bot)) return true;
             if (!PitContract.IsPitFollowCall(2)) return true;   // 2 frames: IsPitFollowCall and this prefix
             PitFollowWays++;
-            if (Admits(bot, "BotOwner.GoToPoint", __0[__0.Length - 1])) return true;
+            if (Admits(bot, "BotOwner.GoToPoint", __0[__0.Length - 1], __0)) return true;   // RC265: the way itself is looked at
             PitFollowWaysRefused++;
             return false;
         }

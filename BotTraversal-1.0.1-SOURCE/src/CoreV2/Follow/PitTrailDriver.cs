@@ -102,6 +102,7 @@ namespace BotTraversal.CoreV2.Follow
         internal static int Begun, Issues, StagingIssues, ChaseIssues, Releases, MoverStops, GuardRefused, PolicyHolds, RoutesEndedByHold;
         internal static int LivenessKicks, LivenessTeleports;
         internal static int HandBacks, HandBackStops, HandBacksFailed, CombatRoutes, CombatSpells, FollowerLeaks, AssignRefusals, OwnPathScopes;   // RC172b2
+        internal static int ColumnHandBackStops;   // RC265: hand-back routes turned into a stop while the follower waits behind a teammate
         internal static int NearLeaderRoutes, NearLeaderRoutesFailed;   // RC202: nearLeader hand-backs with the player 4 - 5 m away and moving
         internal static int IntendedStops;   // RC203: nearLeader Stops beside a standing player (not a brake in the hand-over)
         internal static int Rescues, LivenessNearestNavMesh;   // RC172b3
@@ -118,7 +119,7 @@ namespace BotTraversal.CoreV2.Follow
             Runs.Clear(); HoldReasons.Clear(); CombatReasons.Clear(); nextSummaryAt = 0f;
             Begun = Issues = StagingIssues = ChaseIssues = Releases = MoverStops = GuardRefused = PolicyHolds = RoutesEndedByHold = 0;
             LivenessKicks = LivenessTeleports = 0;
-            HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = 0;
+            HandBacks = HandBackStops = HandBacksFailed = CombatRoutes = CombatSpells = FollowerLeaks = AssignRefusals = OwnPathScopes = ColumnHandBackStops = 0;   // RC265: ColumnHandBackStops
             FightRouteScopes = FightRouteTakeovers = FightRouteCrossed = FightRouteFailed = 0;   // RC242
             FightRouteEnds = 0;   // RC244
             AfterFights = AfterFightsHeld = AfterFightsHeldLeaderAway = 0; AfterFightHeldSeconds = 0f; AfterFightEnds.Clear(); AfterFightLogics.Clear();   // RC244
@@ -638,6 +639,8 @@ namespace BotTraversal.CoreV2.Follow
             float planar = leader != null ? Planar(bot.Position, leader.Position) : float.PositiveInfinity;
             float leaderSpeed = MovingLeaderFollow.LeaderSpeed;   // RC202
             HandBackMode mode = PitFollowerPolicy.AfterRoute(why, planar, r.Combat != null, leaderSpeed);
+            // RC265: a follower waiting behind a teammate in a narrow way is not routed on toward the player through it
+            if (mode == HandBackMode.Route && global::BotTraversal.CoreV2.Crowd.ColumnHold.IsHeld(bot)) { mode = HandBackMode.Stop; ColumnHandBackStops++; }
             bool nearRoute = mode == HandBackMode.Route && PitFollowerPolicy.AfterRoute(why, planar, r.Combat != null) == HandBackMode.Stop;   // RC202
             string status = null;
             if (mode == HandBackMode.Route && !HandBackRoute(r, leader, out status))

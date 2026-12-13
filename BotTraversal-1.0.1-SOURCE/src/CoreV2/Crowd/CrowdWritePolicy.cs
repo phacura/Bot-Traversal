@@ -12,10 +12,17 @@ namespace BotTraversal.CoreV2.Crowd
     internal static class CrowdWritePolicy
     {
         internal static bool Refuses(bool destinationWrite, bool ownWrite, bool yielding, bool restRefuses)
+            => Refuses(destinationWrite, ownWrite, yielding, restRefuses, false);
+
+        /// <summary>
+        /// RC265: and a destination write of a follower that waits behind a teammate in a narrow way (it would end nearer the
+        /// player), or a follow way that runs through a teammate standing within the gap (ColumnPolicy).
+        /// </summary>
+        internal static bool Refuses(bool destinationWrite, bool ownWrite, bool yielding, bool restRefuses, bool columnRefuses)
         {
             if (ownWrite) return false;
             if (destinationWrite && yielding) return true;
-            return restRefuses;
+            return restRefuses || (destinationWrite && columnRefuses);
         }
     }
 }

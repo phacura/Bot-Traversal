@@ -395,6 +395,7 @@ namespace BotTraversal.CoreV2.Crowd
             ChaseContactsSkipped = 0;   // RC208
             LinkYields = LinkPathQueries = LinkYieldsArrived = 0; LinkRefusals.Clear(); LinkYieldEnds.Clear();   // RC258
             FlightSearches = FlightYields = RecenteredYields = 0; StepEnds.Clear();   // RC264
+            ChainRecruits = 0; ColumnHold.ResetRaid();   // RC265
             ClearRequests.Clear(); ClearRequested = ClearConflicts = ClearYieldsStarted = LinkYieldsHanded = 0;   // RC259
             Memories.Clear();
             Bodies.Clear();
@@ -417,6 +418,7 @@ namespace BotTraversal.CoreV2.Crowd
             if (mode == YieldMode.Off || passThrough || player == null || player.HealthController?.IsAlive != true)
             {
                 EndAll(passThrough ? "passThroughOn" : "disabled");
+                ColumnHold.EndAll(passThrough ? "passThroughOn" : "disabled");   // RC265
                 Rests.Clear();
                 playerBlockedSince = -1f;
                 return;
@@ -428,6 +430,7 @@ namespace BotTraversal.CoreV2.Crowd
             {
                 nextEvaluateAt = now + EvaluateInterval;
                 CollectBodies(followers, player);
+                ColumnHold.Tick(followers, player, now);   // RC265: who waits behind a teammate in a narrow way
                 EvaluateNew(now, mode, distance);
                 TrackPlayerBlocked(player, now);
                 TrackContacts(now);
@@ -568,6 +571,8 @@ namespace BotTraversal.CoreV2.Crowd
                     // RC208: two followers running after a player who moves away part by themselves (YieldPolicy.ChaseTogether)
                     if (!other.Body.IsPlayer && YieldPolicy.ChaseTogether(self.Body, other.Body, Bodies[0].Body)) { ChaseContactsSkipped++; continue; }
                     if (Mathf.Abs(other.Position.y - self.Position.y) > 1.5f) continue;
+                    // RC265: a teammate waiting behind this follower in a narrow way is not given way to (it waits, the line holds)
+                    if (!other.Body.IsPlayer && ColumnHold.SkipsYield(self.Bot, other.Bot)) continue;
                     var decision = YieldPolicy.Decide(new YieldPolicy.Input
                     {
                         Self = self.Body, Other = other.Body, Now = now,
@@ -625,6 +630,7 @@ namespace BotTraversal.CoreV2.Crowd
                 if (active && !regroup) SampleActive(ref agents[k], f.Position, walking, xs, zs);
                 if (movable) GroupMovable.Add(f.Bot.ProfileId);
             }
+            ChainRecruit(agents, n, now);   // RC265: the line behind a follower that must move may move with it
 
             // Options for every follower that may move this tick.
             var optionList = new List<GroupYieldPlanner.Option>();
@@ -737,6 +743,40 @@ namespace BotTraversal.CoreV2.Crowd
             agent.ActiveStart = start;
             agent.ActiveCount = xs.Count - start;
         }
+
+        /// <summary>
+        /// RC265 (raid 20261213-161936: 1.5 - 5 s late yields on the dormitory stairs, the way out ran through a teammate that could
+        /// not move - pathThroughFixed): a teammate within 3 m of one that may move this tick (1.5 m of height) may move too,
+        /// and so on down the line, so a follower backing down a narrow flight takes the line behind it along. Each is moved only
+        /// if the planner needs it (an idle teammate moved costs 1).
+        /// </summary>
+        private static void ChainRecruit(GroupYieldPlanner.Agent[] agents, int n, float now)
+        {
+            for (int round = 0; round < n; round++)
+            {
+                bool grew = false;
+                for (int k = 0; k < n; k++)
+                {
+                    if (agents[k].Movable) continue;
+                    Participant f = Bodies[k + 1];
+                    if (!f.Body.CanYield || IsYielding(f.Bot) || now < GetMemory(f.Bot.ProfileId).BlockedUntil) continue;
+                    for (int j = 0; j < n; j++)
+                    {
+                        if (j == k || !agents[j].Movable) continue;
+                        Vector3 q = Bodies[j + 1].Position, p = f.Position;
+                        if (Mathf.Abs(q.y - p.y) > 1.5f || new Vector2(q.x - p.x, q.z - p.z).magnitude > GroupBlockerRadius) continue;
+                        agents[k].Movable = true;
+                        GroupMovable.Add(f.Bot.ProfileId);
+                        ChainRecruits++;
+                        grew = true;
+                        break;
+                    }
+                }
+                if (!grew) break;
+            }
+        }
+
+        internal static int ChainRecruits;   // RC265
 
         private static bool NearAnyConflict(Vector3 p)
         {
@@ -949,6 +989,7 @@ namespace BotTraversal.CoreV2.Crowd
                 active.StoppedMover = true;
             }
             Yielding[self.Bot.ProfileId] = active;
+            ColumnHold.End(self.Bot, "yield");   // RC265
             memory.LastYieldAt = now;
             memory.LastDirX = stepDir.x;
             memory.LastDirZ = stepDir.z;
@@ -1299,6 +1340,13 @@ namespace BotTraversal.CoreV2.Crowd
         }
 
         /// <summary>RC264: the NavMesh around the body climbs like a stair flight (probed along and across the way away from the threat).</summary>
+        /// <summary>RC265: the NavMesh climbs like a stair flight around this point (along the axis or across it).</summary>
+        internal static bool OnFlightAt(Vector3 center, Vector3 axis)
+        {
+            try { return axis.sqrMagnitude > 1e-4f && OnFlight(center, axis.normalized); }
+            catch { return false; }
+        }
+
         private static bool OnFlight(Vector3 center, Vector3 away)
         {
             Vector3 side = new Vector3(-away.z, 0f, away.x);
