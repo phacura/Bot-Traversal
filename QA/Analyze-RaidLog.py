@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc262_section(events, w, out)  # RC262: stair cracks bridged, narrow lanes patched, test bots wait at doors
     rc260_section(events, w, out)  # RC260: proven walk links built into the NavMesh
     rc259_section(events, w, out)  # RC259: link exits kept clear, give way to the player
     rc258_section(events, w, out)  # RC258: collision yields over published walk links
@@ -3056,6 +3057,44 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc262_section(events, w, out):
+    """RC262 (2.1.0). Raid 20261213-135623 (a large map, RC261): the dormitory's outside flights were not patched - one
+    refused as too narrow (0.77 m of room), the other found no hole (its breaks are cracks at the foot of each flight, every
+    sample within 0.2 m of NavMesh). Neighbouring lane samples are now checked for a way between them; a crack gets a short
+    two-way Walkable link (v2.navPatch result 'bridged', or 'built' with bridges). A narrow lane is built with a fitted
+    radius (radius below 0.3). Walk links not tried say why (result 'notTried'). A test bot opening a door is no longer
+    taken for stuck (test.result doorWaits)."""
+    patch = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.navPatch']
+    bridged = [p for p in patch if p.get('result') == 'bridged']
+    built = [p for p in patch if p.get('result') == 'built']
+    with_bridges = [p for p in built if (p.get('bridges') or 0) > 0]
+    fitted = [p for p in built if isinstance(p.get('radius'), (int, float)) and 0 < p.get('radius') < 0.299]
+    bridge_failed = [p for p in patch if p.get('result') == 'failed' and p.get('kind') == 'bridge']
+    not_tried = [p for p in patch if p.get('result') == 'notTried']
+    results = [e.get('payload') or {} for e in events if e.get('eventType') == 'test.result']
+    door_waits = sum(int(p.get('doorWaits') or 0) for p in results)
+    stuck = [e.get('payload') or {} for e in events if e.get('eventType') == 'test.stuck']
+    stuck_door = [s for s in stuck if (((s.get('probe') or {}).get('player')) or {}).get('state') == 'DoorInteractState']
+    w('')
+    w('## RC262 stair cracks bridged, narrow lanes patched, test bots wait at doors')
+    w(f"- Lanes joined by bridges only {len(bridged)}, patches with bridges {len(with_bridges)}, patches with a fitted radius {len(fitted)}, bridges that failed their check {len(bridge_failed)}")
+    for p in bridged[:12]:
+        w(f"  - #{p.get('edgeId')} bridged: lane {p.get('lane')} m, cracks at {p.get('cracks')} m, widths {p.get('widths')}, path {p.get('forward')} / back {p.get('back')} m, {p.get('ms')} ms")
+    for p in fitted[:12]:
+        w(f"  - #{p.get('edgeId')} built with radius {p.get('radius')}: walkable {p.get('walkable')} m, bridges {p.get('bridges')}")
+    for p in bridge_failed[:12]:
+        w(f"  - #{p.get('edgeId')} bridge FAILED {p.get('failure')}: cracks at {p.get('cracks')} m, path {p.get('forward')} / back {p.get('back')} m")
+    reasons = {}
+    for p in not_tried:
+        reasons[p.get('why')] = reasons.get(p.get('why'), 0) + 1
+    w(f"- Walk links not tried {len(not_tried)} {reasons if reasons else ''}")
+    for p in not_tried[:16]:
+        w(f"  - #{p.get('edgeId')}: {p.get('why')}{', cracks ' + str(p.get('cracks')) if p.get('cracks') else ''}")
+    w(f"- Test bots: door interactions the stuck watch waited through {door_waits}; stuck while in a door interaction {len(stuck_door)} (target 0)")
+    out['rc262'] = {'bridged': len(bridged), 'withBridges': len(with_bridges), 'fittedRadius': len(fitted), 'bridgeFailed': len(bridge_failed),
+                    'notTried': len(not_tried), 'doorWaits': door_waits, 'stuckAtDoor': len(stuck_door)}
 
 
 def rc260_section(events, w, out):

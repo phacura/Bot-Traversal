@@ -1583,6 +1583,15 @@
 | 驗證 | 測試第 158 節（工廠與入口的形狀、追蹤深度、跳過條件、說明文字、掛勾接線、沒有寫死方法名稱、F12 說明、log、沒有名稱、文件）。版本標記與 START_HERE 標題 pin 依規則遷移。離線用 dnlib 依同一規則掃 SPT 4.1.6 的 Assembly-CSharp：8 個目標，不含測試 Bot 用的 `SpawnBotsInZoneOnPositions`。 |
 | 下一步 | RC262：實機。01b 開著進一局應正常讀完、沒有一般 Bot，log 有 8 個目標與第一次跳過；測試 Bot、PIT 隊友照常生成；01b 關掉時 Bot 照常。RC260 的宿舍外樓梯實機照原計畫。 |
 
+## RC262（2.1.0）：樓梯的縫接上 NavMesh、窄樓梯也做成 NavMesh、測試 Bot 開門不再被當成卡住
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 2026-12-13（大地圖，RC261，01b 開著）：RC261 通過（8 個生成呼叫、開局波次跳過、測試 Bot 照常）。宿舍外樓梯 #340 因「太窄」被拒（兩側 0.40 + 0.37 m，扣兩邊 0.3 m 半徑剩 0.17 m），#341 判定「沒有洞」沒試：斷點是每段樓梯最下面一階幾十公分的縫，取樣點都離 NavMesh 不到 0.2 m。BT 關掉時一般 Bot 不走這座樓梯（實機）。測試 Bot 兩次在 `DoorInteractState` 停 3 秒被重新定位。 |
+| 內容 | `WalkPatchPolicy`：`Joined`（NavMesh 直線可達，或一般路徑完整且不超過 1 m）、`Cracks`、`BridgeEnds`（縫前後最多 2 個同側取樣點）、`CrackInHole`、`FitRadius`（讓中間留 0.2 m，最小 0.1 m）。`WalkPatches`：取樣時記 NavMesh 點、相鄰點連通檢查（不算 BT 連結區域）；只有縫的路線用 `Bridge` 接縫（雙向 Walkable 短連結，經 `PrivateLinkPublisher.AddSeam`）並做同樣的雙向路徑檢查；有洞的路線先量完所有段再決定半徑，補片範圍外的縫另外接；走路類連結沒試時記 `notTried`。`TestBotTargets.WatchStuck`：身體在 `DoorInteractState`（型別判斷）時卡住計時暫停，最多 10 秒（`TestToolsPolicy.DoorHolds`）。summary `rc262`、`test.result.doorWaits`、分析器 RC262 一節。 |
+| 驗證 | 測試第 159 節（連通、縫、接縫兩端、洞內的縫、半徑、窄路線的 1 mm 容差、開門規則、接線、log、沒有名稱、文件）；第 157 節逐幀建置計數的 pin 依規則遷移。用這局 log 跑分析器：舊版下「開門時被當成卡住」為 2，作為 RC263 的對照。 |
+| 下一步 | RC263：實機。#340、#341 應為 `bridged` 或 `built`（較小半徑）；隊友直接走上樓梯不再接手；F12 07 設 Off 時一般 Bot 也走這座樓梯；測試 Bot 開門時不再被重新定位。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

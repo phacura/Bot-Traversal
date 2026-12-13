@@ -18,6 +18,8 @@ namespace BotTraversal.CoreV2.Topology
     /// at each end (PrivateLinkPublisher.AddSeam). Its own check: the middle of each hole is on the NavMesh and an unscoped
     /// plain path runs staging -> settle and back about as long as the lane. A failed patch is removed and the link is
     /// published as before. Every patch is removed when the links are (raid end, links off in F12).
+    /// RC262: cracks (neighbouring lane samples on the NavMesh with no way between them) get a short two-way Walkable link
+    /// each (a bridge, kept and removed like a patch); a narrow lane is built with a fitted, smaller patch radius.
     /// </summary>
     internal static class WalkPatches
     {
@@ -29,11 +31,23 @@ namespace BotTraversal.CoreV2.Topology
             internal V3 Entry, Exit;
         }
 
+        /// <summary>RC262: one straight piece of a hole's lane and the room beside it (the radius is fitted once all are measured).</summary>
+        private struct Seg
+        {
+            internal Vector3 A, B, Dir, Right;
+            internal float Len, Left, RightRoom, ExtraA, ExtraB;
+        }
+
         private static readonly List<Patch> Patches = new List<Patch>();
         private static readonly List<NavMeshBuildSource> Sources = new List<NavMeshBuildSource>();
         private static readonly NavMeshPath CheckPath = new NavMeshPath();
         private static readonly Dictionary<string, int> Refusals = new Dictionary<string, int>(StringComparer.Ordinal);
         internal static int Built, Covered, Failed, Removed;
+        internal static int Bridged, Bridges, Narrowed;   // RC262: lanes joined by bridges only, bridges laid in all, patches with a fitted radius
+        internal static readonly List<object> NotTried = new List<object>();   // RC262: walk links not tried, with the reason (logged once at publish)
+
+        /// <summary>RC262: builds and bridges tried so far (the publisher does one a frame).</summary>
+        internal static int Attempts => Built + Bridged + Failed;
         private static double buildMs, maxBuildMs;
         private static string settingsNote;
 
@@ -45,6 +59,8 @@ namespace BotTraversal.CoreV2.Topology
         {
             RemoveAll("raidReset", log: false);
             Built = Covered = Failed = Removed = 0;
+            Bridged = Bridges = Narrowed = 0;
+            NotTried.Clear();
             buildMs = maxBuildMs = 0;
             settingsNote = null;
             Refusals.Clear();
@@ -61,20 +77,27 @@ namespace BotTraversal.CoreV2.Topology
             List<V3> line = LaneOf(e);
             string refused = WalkPatchPolicy.Refusal(SwitchOn, e.Class, e.Crouch, e.Trial, e.Legs != null && e.Legs.Count >= 2,
                                                      line.Count, line.Count >= 2 && DoorOnLane(line));
-            if (refused != null) { Note(refused); return false; }
+            if (refused != null) { Note(refused); NoteEdge(e, refused, 0); return false; }
             float[] arc = WalkPatchPolicy.Arcs(line);
             float laneLength = arc[arc.Length - 1];
-            if (laneLength < 0.3f) { Note(WalkPatchPolicy.NoLane); return false; }
+            if (laneLength < 0.3f) { Note(WalkPatchPolicy.NoLane); NoteEdge(e, WalkPatchPolicy.NoLane, 0); return false; }
             var onMesh = new List<bool>();
+            var at = new List<Vector3>();
             for (float s = 0f; ; s += WalkPatchPolicy.SampleStep)
             {
                 if (s > laneLength) s = laneLength;
-                onMesh.Add(OnMesh(PrivateLinkPublisher.U(WalkPatchPolicy.At(line, arc, s))));
+                onMesh.Add(OnMesh(PrivateLinkPublisher.U(WalkPatchPolicy.At(line, arc, s)), out Vector3 hit));
+                at.Add(hit);
                 if (s >= laneLength) break;
             }
+            // RC262: neighbouring samples both on the NavMesh with no way between them - a crack (the foot of a flight)
+            var joined = new List<bool>(onMesh.Count) { true };
+            for (int i = 1; i < onMesh.Count; i++) joined.Add(!(onMesh[i - 1] && onMesh[i]) || JoinedAt(at[i - 1], at[i]));
+            List<int> cracks = WalkPatchPolicy.Cracks(onMesh, joined);
             List<WalkHole> holes = WalkPatchPolicy.Holes(onMesh, WalkPatchPolicy.SampleStep, out refused);
             if (refused == WalkPatchPolicy.NoHole)
             {
+                if (cracks.Count > 0) return Bridge(e, line, arc, laneLength, onMesh, joined, at, cracks, out reason);
                 // an earlier patch (the same stairs the other way) covers it: the plain way runs already
                 if (Patches.Count > 0 && PlainBothWays(e, laneLength, out _, out _))
                 {
@@ -85,26 +108,27 @@ namespace BotTraversal.CoreV2.Topology
                     return true;
                 }
                 Note(refused);
+                NoteEdge(e, refused, 0);
                 return false;
             }
-            if (refused != null) { Note(refused); return false; }
+            if (refused != null) { Note(refused); NoteEdge(e, refused, cracks.Count); return false; }
 
             long t0 = Stopwatch.GetTimestamp();
             NavMeshBuildSettings settings;
             try { settings = NavMesh.GetSettingsByID(0); }
             catch (Exception ex) { Note("settings:" + ex.GetType().Name); return false; }
-            float radius = WalkPatchPolicy.PatchRadius(settings.agentRadius);
+            float usual = WalkPatchPolicy.PatchRadius(settings.agentRadius);
             int ground = LegChainPolicy.GapMasks(LayersMaskController.HighPolyWithTerrainMask, LayersMaskController.PlayerStaticCollisionsMask, out int body);
             Sources.Clear();
-            float steepest = 0f, narrowest = float.PositiveInfinity;
-            var boxMin = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
-            var boxMax = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            // first pass: the hole's lane in straight pieces and the room beside each (RC262: the radius is fitted after)
+            var segs = new List<Seg>();
+            float steepest = 0f, width = float.PositiveInfinity, minLeft = float.PositiveInfinity, minRight = float.PositiveInfinity;
             foreach (WalkHole h in holes)
             {
                 // the hole's lane, run on past each end by the patch radius (the build takes the radius off every edge)
-                var pts = new List<V3> { WalkPatchPolicy.At(line, arc, h.From - radius) };
-                for (int i = 1; i < line.Count - 1; i++) if (arc[i] > h.From - radius && arc[i] < h.To + radius) pts.Add(line[i]);
-                pts.Add(WalkPatchPolicy.At(line, arc, h.To + radius));
+                var pts = new List<V3> { WalkPatchPolicy.At(line, arc, h.From - usual) };
+                for (int i = 1; i < line.Count - 1; i++) if (arc[i] > h.From - usual && arc[i] < h.To + usual) pts.Add(line[i]);
+                pts.Add(WalkPatchPolicy.At(line, arc, h.To + usual));
                 List<int> keep = WalkPatchPolicy.Simplify(pts, WalkPatchPolicy.SimplifyTolerance);
                 for (int k = 1; k < keep.Count; k++)
                 {
@@ -114,7 +138,7 @@ namespace BotTraversal.CoreV2.Topology
                     if (len < 0.05f) continue;
                     Vector3 dir = d / len;
                     Vector3 right = Vector3.Cross(Vector3.up, dir);
-                    if (right.sqrMagnitude < 1e-4f) { Note(WalkPatchPolicy.Steep); Sources.Clear(); return false; }
+                    if (right.sqrMagnitude < 1e-4f) { Note(WalkPatchPolicy.Steep); NoteEdge(e, WalkPatchPolicy.Steep, cracks.Count); return false; }
                     right.Normalize();
                     steepest = Mathf.Max(steepest, WalkPatchPolicy.SlopeDegrees(pts[keep[k - 1]], pts[keep[k]]));
                     float left = float.PositiveInfinity, rightRoom = float.PositiveInfinity;
@@ -123,31 +147,48 @@ namespace BotTraversal.CoreV2.Topology
                         left = Mathf.Min(left, Side(p, -right, ground, body));
                         rightRoom = Mathf.Min(rightRoom, Side(p, right, ground, body));
                     }
-                    float walkable = WalkPatchPolicy.Walkable(left, rightRoom, radius);
-                    if (float.IsNaN(walkable)) { Note(WalkPatchPolicy.Narrow); Sources.Clear(); LogRefused(e, WalkPatchPolicy.Narrow, left, rightRoom, radius); return false; }
-                    narrowest = Mathf.Min(narrowest, walkable);
-                    Vector3 up = Vector3.Cross(dir, right).normalized;
-                    Quaternion rot = Quaternion.LookRotation(dir, up);
+                    width = Mathf.Min(width, left + rightRoom);
+                    minLeft = Mathf.Min(minLeft, left);
+                    minRight = Mathf.Min(minRight, rightRoom);
                     // joints overlap so the boxes make one surface; the outer ends are already run on by the radius
-                    float extraA = k > 1 ? WalkPatchPolicy.JointOverlap : 0f, extraB = k < keep.Count - 1 ? WalkPatchPolicy.JointOverlap : 0f;
-                    Vector3 mid = (a + b) * 0.5f + dir * ((extraB - extraA) * 0.5f) + right * ((rightRoom - left) * 0.5f) - up * (WalkPatchPolicy.BoxThickness * 0.5f);
-                    var size = new Vector3(left + rightRoom, WalkPatchPolicy.BoxThickness, len + extraA + extraB);
-                    Sources.Add(new NavMeshBuildSource
+                    segs.Add(new Seg
                     {
-                        shape = NavMeshBuildSourceShape.Box,
-                        size = size,
-                        transform = Matrix4x4.TRS(mid, rot, Vector3.one),
-                        area = 0
+                        A = a, B = b, Dir = dir, Right = right, Len = len, Left = left, RightRoom = rightRoom,
+                        ExtraA = k > 1 ? WalkPatchPolicy.JointOverlap : 0f, ExtraB = k < keep.Count - 1 ? WalkPatchPolicy.JointOverlap : 0f
                     });
-                    Vector3 half = new Vector3(size.x * 0.5f + 0.5f, size.y + 0.5f, size.z * 0.5f + 0.5f);
-                    float reach = half.magnitude;
-                    boxMin = Vector3.Min(boxMin, mid - Vector3.one * reach);
-                    boxMax = Vector3.Max(boxMax, mid + Vector3.one * reach);
                 }
             }
-            if (Sources.Count == 0) { Note(WalkPatchPolicy.NoHole); return false; }
+            if (segs.Count == 0) { Note(WalkPatchPolicy.NoHole); NoteEdge(e, WalkPatchPolicy.NoHole, cracks.Count); return false; }
+            // RC262: a narrow lane gets a smaller patch radius (crossings proved the body fits); refused only below 0.1 m
+            float radius = WalkPatchPolicy.FitRadius(usual, width);
+            if (float.IsNaN(radius)) { Note(WalkPatchPolicy.Narrow); LogRefused(e, WalkPatchPolicy.Narrow, minLeft, minRight, usual); return false; }
+            if (radius < usual - 1e-4f) Narrowed++;
+            float narrowest = float.PositiveInfinity;
+            var boxMin = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
+            var boxMax = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
+            foreach (Seg g in segs)
+            {
+                float walkable = WalkPatchPolicy.Walkable(g.Left, g.RightRoom, radius);
+                if (float.IsNaN(walkable)) { Note(WalkPatchPolicy.Narrow); Sources.Clear(); LogRefused(e, WalkPatchPolicy.Narrow, g.Left, g.RightRoom, radius); return false; }
+                narrowest = Mathf.Min(narrowest, walkable);
+                Vector3 up = Vector3.Cross(g.Dir, g.Right).normalized;
+                Quaternion rot = Quaternion.LookRotation(g.Dir, up);
+                Vector3 mid = (g.A + g.B) * 0.5f + g.Dir * ((g.ExtraB - g.ExtraA) * 0.5f) + g.Right * ((g.RightRoom - g.Left) * 0.5f) - up * (WalkPatchPolicy.BoxThickness * 0.5f);
+                var size = new Vector3(g.Left + g.RightRoom, WalkPatchPolicy.BoxThickness, g.Len + g.ExtraA + g.ExtraB);
+                Sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    size = size,
+                    transform = Matrix4x4.TRS(mid, rot, Vector3.one),
+                    area = 0
+                });
+                Vector3 half = new Vector3(size.x * 0.5f + 0.5f, size.y + 0.5f, size.z * 0.5f + 0.5f);
+                float reach = half.magnitude;
+                boxMin = Vector3.Min(boxMin, mid - Vector3.one * reach);
+                boxMax = Vector3.Max(boxMax, mid + Vector3.one * reach);
+            }
             float slope = WalkPatchPolicy.BuildSlope(steepest, settings.agentSlope);
-            if (float.IsNaN(slope)) { Note(WalkPatchPolicy.Steep); Sources.Clear(); return false; }
+            if (float.IsNaN(slope)) { Note(WalkPatchPolicy.Steep); Sources.Clear(); NoteEdge(e, WalkPatchPolicy.Steep, cracks.Count); return false; }
             float bakedRadius = settings.agentRadius, bakedSlope = settings.agentSlope;
             settings.agentRadius = radius;
             settings.agentSlope = slope;
@@ -159,7 +200,7 @@ namespace BotTraversal.CoreV2.Topology
             var bounds = new Bounds((boxMin + boxMax) * 0.5f, boxMax - boxMin);
             if (settingsNote == null)
                 settingsNote = "baked radius " + bakedRadius.ToString("0.###") + " slope " + bakedSlope.ToString("0.#") + " climb " + settings.agentClimb.ToString("0.##") +
-                               " height " + settings.agentHeight.ToString("0.##") + "; patch radius " + radius.ToString("0.###") + " voxel " + settings.voxelSize.ToString("0.###");
+                               " height " + settings.agentHeight.ToString("0.##") + "; patch radius " + usual.ToString("0.###") + " voxel " + WalkPatchPolicy.Voxel(usual).ToString("0.###");
             string[] report = null;
             try { report = settings.ValidationReport(bounds); } catch { }
             var patch = new Patch { Edge = e, Entry = e.StagingIn, Exit = e.SettleOut };
@@ -182,6 +223,16 @@ namespace BotTraversal.CoreV2.Topology
                 {
                     failure = AddSeam(patch, line, arc, laneLength, h, true, seamWidth) ?? AddSeam(patch, line, arc, laneLength, h, false, seamWidth);
                     if (failure != null) break;
+                }
+            // RC262: cracks outside the holes get a bridge of their own
+            int bridges = 0;
+            if (failure == null)
+                foreach (int c in cracks)
+                {
+                    if (WalkPatchPolicy.CrackInHole(c, WalkPatchPolicy.SampleStep, holes)) continue;
+                    failure = AddBridge(patch, line, arc, onMesh, joined, at, c, bakedRadius, ground, body, out _);
+                    if (failure != null) break;
+                    bridges++;
                 }
             bool holesOn = failure == null, forward = false, back = false;
             float lengthForward = float.NaN, lengthBack = float.NaN;
@@ -206,21 +257,79 @@ namespace BotTraversal.CoreV2.Topology
                 Note("check:" + failure);
                 V2Log.Event("v2.navPatch", null, new
                 {
-                    edgeId = e.Id, result = "failed", failure, lane = Round(laneLength), holes = holeList, steepest = Round(steepest),
-                    slope = Round(slope), walkable = Round(narrowest), forward = Round(lengthForward), back = Round(lengthBack),
+                    edgeId = e.Id, result = "failed", failure, lane = Round(laneLength), holes = holeList, cracks = CrackList(cracks), radius = Round(radius),
+                    steepest = Round(steepest), slope = Round(slope), walkable = Round(narrowest), forward = Round(lengthForward), back = Round(lengthBack),
                     ms = Math.Round(ms, 2), report = report != null && report.Length > 0 ? report : null
                 });
                 return false;
             }
             Patches.Add(patch);
             Built++;
+            Bridges += bridges;
             reason = WalkPatchPolicy.PatchedReason;
-            e.ReasonDetail = "NavMesh patch over " + holes.Count + " hole(s), walkable " + narrowest.ToString("0.00") + " m";
+            e.ReasonDetail = "NavMesh patch over " + holes.Count + " hole(s)" + (bridges > 0 ? " and " + bridges + " crack(s)" : "") + ", walkable " + narrowest.ToString("0.00") + " m";
             V2Log.Event("v2.navPatch", null, new
             {
-                edgeId = e.Id, result = "built", lane = Round(laneLength), holes = holeList, steepest = Round(steepest), slope = Round(slope),
-                walkable = Round(narrowest), seams = patch.Seams.Count, seamWidth = Round(seamWidth), forward = Round(lengthForward), back = Round(lengthBack),
-                ms = Math.Round(ms, 2), staging = Vec(e.StagingIn), settle = Vec(e.SettleOut), report = report != null && report.Length > 0 ? report : null
+                edgeId = e.Id, result = "built", lane = Round(laneLength), holes = holeList, cracks = CrackList(cracks), bridges, radius = Round(radius),
+                steepest = Round(steepest), slope = Round(slope), walkable = Round(narrowest), seams = patch.Seams.Count, seamWidth = Round(seamWidth),
+                forward = Round(lengthForward), back = Round(lengthBack), ms = Math.Round(ms, 2), staging = Vec(e.StagingIn), settle = Vec(e.SettleOut),
+                report = report != null && report.Length > 0 ? report : null
+            });
+            return true;
+        }
+
+        /// <summary>
+        /// RC262: a lane the NavMesh covers everywhere but at cracks (sides on the NavMesh, no way between them): each crack
+        /// gets a short two-way Walkable link (a bridge), then the same check as a patch (the plain way runs both ways).
+        /// </summary>
+        private static bool Bridge(TraversalEdge e, List<V3> line, float[] arc, float laneLength, List<bool> onMesh, List<bool> joined,
+                                   List<Vector3> at, List<int> cracks, out string reason)
+        {
+            reason = null;
+            long t0 = Stopwatch.GetTimestamp();
+            float bakedRadius = float.NaN;
+            try { bakedRadius = NavMesh.GetSettingsByID(0).agentRadius; } catch { }
+            int ground = LegChainPolicy.GapMasks(LayersMaskController.HighPolyWithTerrainMask, LayersMaskController.PlayerStaticCollisionsMask, out int body);
+            var patch = new Patch { Edge = e, Entry = e.StagingIn, Exit = e.SettleOut };
+            string failure = null;
+            var widths = new List<double>(cracks.Count);
+            foreach (int c in cracks)
+            {
+                failure = AddBridge(patch, line, arc, onMesh, joined, at, c, bakedRadius, ground, body, out float w);
+                if (failure != null) break;
+                widths.Add(Round(w));
+            }
+            float forward = float.NaN, back = float.NaN;
+            if (failure == null)
+            {
+                PlainBothWays(e, laneLength, out forward, out back);
+                failure = WalkPatchPolicy.Check(true, WalkPatchPolicy.PathAccepted(!float.IsNaN(forward), forward, laneLength),
+                                                WalkPatchPolicy.PathAccepted(!float.IsNaN(back), back, laneLength));
+            }
+            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            buildMs += ms;
+            if (ms > maxBuildMs) maxBuildMs = ms;
+            if (failure != null)
+            {
+                Remove(patch);
+                Failed++;
+                Note("bridge:" + failure);
+                V2Log.Event("v2.navPatch", null, new
+                {
+                    edgeId = e.Id, result = "failed", kind = "bridge", failure, lane = Round(laneLength), cracks = CrackList(cracks), widths,
+                    forward = Round(forward), back = Round(back), ms = Math.Round(ms, 2)
+                });
+                return false;
+            }
+            Patches.Add(patch);
+            Bridged++;
+            Bridges += cracks.Count;
+            reason = WalkPatchPolicy.PatchedReason;
+            e.ReasonDetail = "NavMesh bridge over " + cracks.Count + " crack(s)";
+            V2Log.Event("v2.navPatch", null, new
+            {
+                edgeId = e.Id, result = "bridged", lane = Round(laneLength), cracks = CrackList(cracks), widths, links = patch.Seams.Count,
+                forward = Round(forward), back = Round(back), ms = Math.Round(ms, 2), staging = Vec(e.StagingIn), settle = Vec(e.SettleOut)
             });
             return true;
         }
@@ -249,7 +358,7 @@ namespace BotTraversal.CoreV2.Topology
 
         internal static object Summary() => new
         {
-            on = SwitchOn, patches = Patches.Count, built = Built, covered = Covered, failed = Failed, removed = Removed,
+            on = SwitchOn, patches = Patches.Count, built = Built, bridged = Bridged, bridges = Bridges, narrowed = Narrowed, notTried = NotTried.Count, covered = Covered, failed = Failed, removed = Removed,
             ms = Math.Round(buildMs, 1), maxMs = Math.Round(maxBuildMs, 1), settings = settingsNote, refused = new Dictionary<string, int>(Refusals)
         };
 
@@ -280,10 +389,62 @@ namespace BotTraversal.CoreV2.Topology
             return false;
         }
 
-        private static bool OnMesh(Vector3 p)
+        private static bool OnMesh(Vector3 p, out Vector3 at)
         {
             bool hit = NavMesh.SamplePosition(p, out NavMeshHit h, WalkPatchPolicy.SampleRadius, NavMesh.AllAreas);
-            return WalkPatchPolicy.OnMesh(hit, V(p), hit ? V(h.position) : V(p));
+            at = hit ? h.position : p;
+            return WalkPatchPolicy.OnMesh(hit, V(p), V(at));
+        }
+
+        /// <summary>RC262: two neighbouring samples on the NavMesh are joined (straight over it, or a plain way of at most 1 m; BT's link areas left out).</summary>
+        private static bool JoinedAt(Vector3 a, Vector3 b)
+        {
+            int areas = NavMesh.AllAreas & ~LinkRules.AllAreasMask;
+            if (!NavMesh.Raycast(a, b, out NavMeshHit _, areas)) return WalkPatchPolicy.Joined(true, false, float.NaN);
+            float len = PlainLength(a, b, areas);
+            return WalkPatchPolicy.Joined(false, !float.IsNaN(len), len);
+        }
+
+        /// <summary>
+        /// RC262: a bridge over one crack - a two-way Walkable link between the NavMesh points of the samples up to 0.3 m on
+        /// each side (WalkPatchPolicy.BridgeEnds), as wide as the room at the crack allows (a point link when it is narrow).
+        /// </summary>
+        private static string AddBridge(Patch patch, List<V3> line, float[] arc, List<bool> onMesh, List<bool> joined, List<Vector3> at,
+                                        int crack, float bakedRadius, int ground, int body, out float width)
+        {
+            width = 0f;
+            WalkPatchPolicy.BridgeEnds(onMesh, joined, crack, out int from, out int to);
+            Vector3 a = at[from], b = at[to];
+            if (Vector3.Distance(a, b) < 0.05f) return "bridgeShort";
+            float s = (crack - 0.5f) * WalkPatchPolicy.SampleStep;
+            Vector3 p = PrivateLinkPublisher.U(WalkPatchPolicy.At(line, arc, s));
+            Vector3 dir = b - a;
+            Vector3 right = Vector3.Cross(Vector3.up, dir);
+            if (right.sqrMagnitude > 1e-6f)
+            {
+                right.Normalize();
+                width = WalkPatchPolicy.SeamWidth(WalkPatchPolicy.Walkable(Side(p, -right, ground, body), Side(p, right, ground, body), WalkPatchPolicy.PatchRadius(bakedRadius)));
+            }
+            NavMeshLinkInstance link = PrivateLinkPublisher.AddSeam(new NavMeshLinkData
+            {
+                startPosition = a,
+                endPosition = b,
+                width = width,
+                costModifier = -1f,
+                bidirectional = true,
+                area = 0,
+                agentTypeID = 0
+            });
+            if (!link.valid) return "bridgeInvalid";
+            patch.Seams.Add(link);
+            return null;
+        }
+
+        private static List<double> CrackList(List<int> cracks)
+        {
+            var list = new List<double>(cracks.Count);
+            foreach (int c in cracks) list.Add(Round((c - 0.5f) * WalkPatchPolicy.SampleStep));
+            return list;
         }
 
         private static bool Near(Vector3 p, float planar, float vertical)
@@ -347,9 +508,11 @@ namespace BotTraversal.CoreV2.Topology
             return WalkPatchPolicy.PathAccepted(!float.IsNaN(forward), forward, laneLength) && WalkPatchPolicy.PathAccepted(!float.IsNaN(back), back, laneLength);
         }
 
-        private static float PlainLength(Vector3 a, Vector3 b)
+        private static float PlainLength(Vector3 a, Vector3 b) => PlainLength(a, b, NavMesh.AllAreas);
+
+        private static float PlainLength(Vector3 a, Vector3 b, int areas)
         {
-            if (!NavMesh.CalculatePath(a, b, NavMesh.AllAreas, CheckPath) || CheckPath.status != NavMeshPathStatus.PathComplete) return float.NaN;
+            if (!NavMesh.CalculatePath(a, b, areas, CheckPath) || CheckPath.status != NavMeshPathStatus.PathComplete) return float.NaN;
             Vector3[] c = CheckPath.corners;
             float total = 0f;
             for (int k = 1; k < c.Length; k++) total += Vector3.Distance(c[k - 1], c[k]);
@@ -367,6 +530,14 @@ namespace BotTraversal.CoreV2.Topology
         {
             Refusals.TryGetValue(why, out int n);
             Refusals[why] = n + 1;
+        }
+
+        /// <summary>RC262: a walk link not tried as a patch, with the reason (only walk links; logged in v2.navPatch at publish).</summary>
+        private static void NoteEdge(TraversalEdge e, string why, int cracks)
+        {
+            if (e == null || e.Class != EdgeClass.Walk || NotTried.Count >= 64) return;
+            NotTried.Add(new { edgeId = e.Id, why, cracks });
+            V2Log.Event("v2.navPatch", null, new { edgeId = e.Id, result = "notTried", why, cracks });
         }
 
         private static void LogRefused(TraversalEdge e, string why, float left, float right, float radius)

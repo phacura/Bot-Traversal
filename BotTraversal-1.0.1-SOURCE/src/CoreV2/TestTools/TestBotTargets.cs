@@ -105,6 +105,8 @@ namespace BotTraversal.CoreV2.TestTools
             internal Vector3 StillAnchor;                        // RC168f: stuck watch
             internal float StillSince;
             internal int UnstickStage, Unsticks;
+            internal float DoorSince = float.NaN;                // RC262: the body's door interaction began (NaN: none)
+            internal int DoorWaits;                              // RC262: door interactions during the run (the stuck watch waits through each)
             internal int NavComplete, NavExtra, NavFail, NavSuperFail; // since the body last moved
             internal int NavFailTotal, NavSuperFailTotal;
             internal string LastNav;
@@ -123,7 +125,7 @@ namespace BotTraversal.CoreV2.TestTools
         /// <summary>... for this long (the agent not holding it) is stuck: stage 1 at 1x, stage 2 at 2x.</summary>
         internal const float StuckSeconds = 3f;
         internal const int UnsticksPerRun = 4;
-        internal static int StuckTotal, TeleportUnsticks;
+        internal static int StuckTotal, TeleportUnsticks, DoorWaitsTotal;
 
         /// <summary>
         /// RC168f: BotMover's SetPlayerToNavMesh results for a bot in a test run (patch postfix). Raid
@@ -247,7 +249,7 @@ namespace BotTraversal.CoreV2.TestTools
 
         internal static int Active => Runs.Count;
 
-        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); Deferred.Clear(); TargetsDeferred = 0; DeferredSent = 0; issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; FollowMoverStops = 0; OrbitReissues = 0; }
+        internal static void Reset() { global::BotTraversal.CoreV2.Follow.TrailHost.ResetRaid(); Runs.Clear(); PendingEnds.Clear(); Deferred.Clear(); TargetsDeferred = 0; DeferredSent = 0; issuingId = null; Started = 0; Arrived = 0; TimedOut = 0; JumpsTotal = 0; StuckTotal = 0; TeleportUnsticks = 0; DoorWaitsTotal = 0; FollowMoverStops = 0; OrbitReissues = 0; }
 
         internal static void Cancel(string profileId, string reason)
         {
@@ -467,8 +469,13 @@ namespace BotTraversal.CoreV2.TestTools
         /// </summary>
         private static void WatchStuck(Run r, Vector3 p, float now)
         {
+            // RC262: a body opening a door stands still for a moment; the still clock waits (at most DoorHoldMaxSeconds)
+            bool door = InDoorInteraction(r.Bot);
+            if (!door) r.DoorSince = float.NaN;
+            else if (float.IsNaN(r.DoorSince)) { r.DoorSince = now; r.DoorWaits++; DoorWaitsTotal++; }
+            bool doorHold = TestToolsPolicy.DoorHolds(door, door ? now - r.DoorSince : 0f);
             if (Vector3.Distance(p, r.StillAnchor) >= StuckMoveMetres || global::BotTraversal.CoreV2.Agent.AgentHost.HoldsBody(r.Bot) ||
-                global::BotTraversal.CoreV2.Agent.AgentHost.Waits(r.Bot)) // RC169: waiting in line or in a recovery step is not stuck
+                global::BotTraversal.CoreV2.Agent.AgentHost.Waits(r.Bot) || doorHold) // RC169: waiting in line or in a recovery step is not stuck
             {
                 r.StillAnchor = p; r.StillSince = now; r.UnstickStage = 0;
                 r.NavComplete = r.NavExtra = r.NavFail = r.NavSuperFail = 0;
@@ -498,6 +505,13 @@ namespace BotTraversal.CoreV2.TestTools
             });
             if (stage == 2 || r.Unsticks == 1)
                 TestToolsHost.Notify("Test bot stuck " + Math.Round(still, 0) + " s: " + (teleported ? "moved 1.5 m along its path" : "re-anchored and re-sent"), true);
+        }
+
+        /// <summary>RC262: is the body in a door interaction (the game's own door state, by its type)?</summary>
+        private static bool InDoorInteraction(BotOwner bot)
+        {
+            try { return bot?.GetPlayer?.MovementContext?.CurrentState is DoorInteractState; }
+            catch { return false; }
         }
 
         /// <summary>RC168f: a NavMesh point about 1.5 m along the bot's path (or toward the target).</summary>
@@ -590,6 +604,7 @@ namespace BotTraversal.CoreV2.TestTools
                 follow = r.Mode == TestTargetMode.FollowPlayer ? new { issues = r.FollowIssues, stops = r.FollowStops, moverStops = r.FollowMoverStops } : null,   // RC172a; RC172a3 moverStops
                 jumps = r.Jumps,                          // RC168d: one-tick jumps over JumpMetres (BotMover snaps)
                 unsticks = r.Unsticks,                    // RC168f: stuck watch
+                doorWaits = r.DoorWaits,                  // RC262: still spells kept from the stuck watch by a door interaction
                 navLinkFails = new { fail = r.NavFailTotal, superFail = r.NavSuperFailTotal },
                 culling = global::BotTraversal.CoreV2.Host.CullingExemption.Probe(r.Bot)   // RC170b
             });

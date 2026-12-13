@@ -895,6 +895,12 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc262 = new
+                {
+                    bridged = global::BotTraversal.CoreV2.Topology.WalkPatches.Bridged, bridges = global::BotTraversal.CoreV2.Topology.WalkPatches.Bridges,
+                    narrowed = global::BotTraversal.CoreV2.Topology.WalkPatches.Narrowed, notTried = global::BotTraversal.CoreV2.Topology.WalkPatches.NotTried.Count,
+                    testDoorWaits = global::BotTraversal.CoreV2.TestTools.TestBotTargets.DoorWaitsTotal
+                },   // RC262: stair cracks bridged, narrow lanes patched with a fitted radius, test bots wait through door interactions
                 rc261 = new { spawnEntries = global::BotTraversal.CoreV2.TestTools.SpawnEntryGuard.Summary() },   // RC261: the game's spawn calls skipped by F12 01b
                 rc260 = new
                 {

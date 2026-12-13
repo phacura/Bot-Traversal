@@ -721,7 +721,7 @@ namespace BotTraversal.CoreV2.Host
                 if (!e.Publishable) continue;
                 n++;
                 // RC260: a proven walk link is built into the NavMesh (one build a frame); else, or when its check fails, a link
-                int buildsBefore = WalkPatches.Built + WalkPatches.Failed;
+                int buildsBefore = WalkPatches.Attempts;   // RC262: bridges count too
                 if (WalkPatches.TryPatch(e, out string patched))
                 {
                     e.Reason = patched;
@@ -732,7 +732,7 @@ namespace BotTraversal.CoreV2.Host
                     e.Reason = reason;
                     e.Publishable = false;
                 }
-                if (WalkPatches.Built + WalkPatches.Failed > buildsBefore) { cursor++; break; }   // RC260: the rest next frame
+                if (WalkPatches.Attempts > buildsBefore) { cursor++; break; }   // RC260: the rest next frame
             }
             if (cursor < edges.Count) return;
             var byClass = new Dictionary<string, int>(StringComparer.Ordinal);

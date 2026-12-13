@@ -22,6 +22,12 @@ namespace BotTraversal.CoreV2.Topology
     /// stretch of its lane the baked NavMesh misses is built as a small NavMesh patch (area Walkable, every bot and every
     /// plain query sees it) joined to the baked NavMesh by short two-way links at each end. A patch that fails its own check
     /// is taken out and the private link is published as before. These are the rules; Topology.WalkPatches builds.
+    /// RC262 (raid 20261213-135623, the same staircase, RC261): the flights were not patched. One flight was refused as too
+    /// narrow (0.77 m of room, the 0.3 m radius on both sides left 0.17 m), the other found no hole: its breaks are cracks
+    /// a few decimetres wide at the foot of each flight, and every sample lies within 0.2 m of NavMesh on one side or the
+    /// other. Neighbouring samples are now checked for a way between them; where there is none (a crack) a short two-way
+    /// Walkable link joins the two sides (a bridge). A narrow lane is built with a smaller patch radius (down to 0.1 m)
+    /// instead of being refused: crossings already proved the body fits there.
     /// No mod, map, bot or version is named here.
     /// </summary>
     internal static class WalkPatchPolicy
@@ -30,6 +36,9 @@ namespace BotTraversal.CoreV2.Topology
                               Door = "doorOnLane", EndOffMesh = "endOffMesh", NoHole = "noHole", HoleLong = "holeTooLong",
                               Narrow = "narrow", Steep = "steep", Switch = "switchOff";
         internal const string PatchedReason = "navPatched", CoveredReason = "navPatchCovered";
+        internal const float MinPatchRadius = 0.1f;       // RC262: a narrow lane's patch radius goes no lower
+        internal const float JoinPathMax = 1.0f;          // RC262: neighbouring samples joined by a way no longer than this
+        internal const int BridgeReachSamples = 2;        // RC262: a bridge's ends sit up to 2 samples (0.3 m) from its crack
 
         internal const float SampleStep = 0.15f;          // metres between lane samples
         internal const float OnMeshPlanar = 0.2f, OnMeshVertical = 0.45f, SampleRadius = 0.5f;
@@ -120,6 +129,49 @@ namespace BotTraversal.CoreV2.Topology
             return holes;
         }
 
+        /// <summary>
+        /// RC262: two neighbouring samples are joined when the NavMesh between them is straight (no edge hit) or a plain way
+        /// between them is complete and at most 1 m long.
+        /// </summary>
+        internal static bool Joined(bool straight, bool pathComplete, float pathLength)
+            => straight || (pathComplete && !float.IsNaN(pathLength) && pathLength <= JoinPathMax);
+
+        /// <summary>
+        /// RC262: the cracks of a lane - sample indices i where samples i - 1 and i are both on the NavMesh but not joined
+        /// (<paramref name="joined"/>[i]: sample i is joined to sample i - 1). Samples off the NavMesh are holes, not cracks.
+        /// </summary>
+        internal static List<int> Cracks(IList<bool> onMesh, IList<bool> joined)
+        {
+            var cracks = new List<int>();
+            int n = onMesh == null || joined == null ? 0 : Math.Min(onMesh.Count, joined.Count);
+            for (int i = 1; i < n; i++)
+                if (onMesh[i - 1] && onMesh[i] && !joined[i]) cracks.Add(i);
+            return cracks;
+        }
+
+        /// <summary>
+        /// RC262: the samples a bridge over crack <paramref name="crack"/> runs between: back from i - 1 and on from i, each
+        /// at most <see cref="BridgeReachSamples"/> samples, staying on the NavMesh and on the same side (joined samples).
+        /// </summary>
+        internal static void BridgeEnds(IList<bool> onMesh, IList<bool> joined, int crack, out int from, out int to)
+        {
+            int n = Math.Min(onMesh.Count, joined.Count);
+            from = crack - 1;
+            for (int s = 0; s < BridgeReachSamples && from - 1 >= 0 && onMesh[from - 1] && joined[from]; s++) from--;
+            to = crack;
+            for (int s = 0; s < BridgeReachSamples && to + 1 < n && onMesh[to + 1] && joined[to + 1]; s++) to++;
+        }
+
+        /// <summary>RC262: is the crack between samples crack - 1 and crack inside a hole the patch already covers (or its seams)?</summary>
+        internal static bool CrackInHole(int crack, float step, IList<WalkHole> holes)
+        {
+            if (holes == null) return false;
+            float s = (crack - 0.5f) * step;
+            foreach (WalkHole h in holes)
+                if (s >= h.From - SeamOut && s <= h.To + SeamOut) return true;
+            return false;
+        }
+
         /// <summary>Douglas-Peucker in 3D: the indices of the points kept (first and last always).</summary>
         internal static List<int> Simplify(IList<V3> pts, float tolerance)
         {
@@ -169,6 +221,17 @@ namespace BotTraversal.CoreV2.Topology
         /// <summary>The patch's agent radius: the baked one, at most 0.3 m.</summary>
         internal static float PatchRadius(float baked) => float.IsNaN(baked) || baked <= 0f ? MaxPatchRadius : Math.Min(baked, MaxPatchRadius);
 
+        /// <summary>
+        /// RC262: the patch radius for a lane with <paramref name="width"/> metres of room (left + right, narrowest place):
+        /// the usual radius, made smaller so at least 0.2 m stays walkable, never under 0.1 m (NaN: too narrow even then).
+        /// </summary>
+        internal static float FitRadius(float usual, float width)
+        {
+            if (float.IsNaN(width) || float.IsInfinity(width)) return float.NaN;
+            float r = Math.Min(usual, (width - MinWalkable) * 0.5f);
+            return r >= MinPatchRadius - 1e-4f ? Math.Max(r, MinPatchRadius) : float.NaN;
+        }
+
         /// <summary>The voxel size: a third of the radius, 2 - 5 cm.</summary>
         internal static float Voxel(float radius) => Math.Max(VoxelMin, Math.Min(VoxelMax, radius / 3f));
 
@@ -196,7 +259,7 @@ namespace BotTraversal.CoreV2.Topology
         internal static float Walkable(float left, float right, float radius)
         {
             float w = left + right - 2f * radius;
-            return w >= MinWalkable ? w : float.NaN;
+            return w >= MinWalkable - 1e-3f ? w : float.NaN;   // RC262: 1 mm slack for a fitted radius
         }
 
         /// <summary>The seam links' width: the walkable room less 10 cm, at most 1 m.</summary>

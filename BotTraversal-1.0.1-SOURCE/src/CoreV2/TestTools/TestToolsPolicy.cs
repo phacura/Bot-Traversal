@@ -147,6 +147,17 @@ namespace BotTraversal.CoreV2.TestTools
             return best;
         }
 
+        // ---------------- door interaction ----------------
+
+        /// <summary>
+        /// RC262 (raid 20261213-135623, a large map): a test bot that stood still while it opened a door was taken for stuck
+        /// after 3 s and re-anchored. While the body is in a door interaction the still clock waits, at most 10 s from the
+        /// interaction's start; a door that holds the body longer (jammed, or the body pressed against it) counts as before.
+        /// </summary>
+        internal const float DoorHoldMaxSeconds = 10f;
+
+        internal static bool DoorHolds(bool inDoorInteraction, float doorSeconds) => inDoorInteraction && doorSeconds < DoorHoldMaxSeconds;
+
         // ---------------- role names ----------------
 
         /// <summary>
