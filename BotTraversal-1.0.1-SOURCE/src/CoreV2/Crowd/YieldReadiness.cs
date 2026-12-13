@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using EFT;
 using UnityEngine;
+using UnityEngine.AI;
 using BotTraversal.CoreV2.Agent;
 using BotTraversal.CoreV2.Follow;
 using BotTraversal.CoreV2.Host;
@@ -23,6 +24,10 @@ namespace BotTraversal.CoreV2.Crowd
     {
         private static readonly Dictionary<string, float> LastGroundedAt = new Dictionary<string, float>(StringComparer.Ordinal);
         private static readonly List<TraversalEdge> LaneScratch = new List<TraversalEdge>();
+        private static readonly Dictionary<string, VerticalSpeedMeter> Meters = new Dictionary<string, VerticalSpeedMeter>(StringComparer.Ordinal);   // RC266
+
+        /// <summary>RC266: times a body EFT called airborne stood on the NavMesh and could yield (it would have been "airborne").</summary>
+        internal static int PerchSaves;
 
         /// <summary>How often the legacy runtime was still asked (its own followers only).</summary>
         internal static int LegacyAsked, OwnAnswered;
@@ -31,6 +36,7 @@ namespace BotTraversal.CoreV2.Crowd
         {
             LastGroundedAt.Clear();
             LaneScratch.Clear();
+            Meters.Clear(); PerchSaves = 0;   // RC266
             LegacyAsked = OwnAnswered = 0;
         }
 
@@ -55,7 +61,12 @@ namespace BotTraversal.CoreV2.Crowd
             if (alive)
             {
                 float now = Time.time;
-                if (context.IsGrounded) LastGroundedAt[bot.ProfileId] = now;
+                bool perched = !context.IsGrounded && Perched(bot, now);   // RC266
+                if (context.IsGrounded || perched)
+                {
+                    if (perched && (!LastGroundedAt.TryGetValue(bot.ProfileId, out float was) || YieldReadinessPolicy.Airborne(now - was))) PerchSaves++;
+                    LastGroundedAt[bot.ProfileId] = now;
+                }
                 else airborne = !LastGroundedAt.TryGetValue(bot.ProfileId, out float at) || YieldReadinessPolicy.Airborne(now - at);
             }
             PitFollowerRecord follower = alive ? PitEnvironment.Lookup(bot.ProfileId) : null;
@@ -75,6 +86,31 @@ namespace BotTraversal.CoreV2.Crowd
                 out hold);
             return why == YieldReadinessPolicy.Ok;
         }
+
+        /// <summary>
+        /// RC266 (raid 20261213-171742: Ghost stood 11 s on the dormitory stairs' upper flight with EFT's IsGrounded false - every
+        /// teammate on those stairs read "airborne" in 170 of its still 1 Hz snapshots - so the player walked into him twice, 1.7 s
+        /// and 2.3 s, and he never yielded; 18 rests and 18 yield walks ended "airborne" the same way): a body EFT calls airborne
+        /// stands on the ground when its measured height holds still and its feet are on the NavMesh right under it.
+        /// </summary>
+        internal static bool Perched(BotOwner bot, float now)
+        {
+            try
+            {
+                if (bot == null || string.IsNullOrEmpty(bot.ProfileId)) return false;
+                Vector3 body = bot.Position;
+                if (!Meters.TryGetValue(bot.ProfileId, out VerticalSpeedMeter meter)) { meter = new VerticalSpeedMeter(); Meters[bot.ProfileId] = meter; }
+                float vy = meter.Update(body.y, now);   // measured: EFT's Velocity.y is not a bot's vertical speed (RC173j)
+                if (!YieldReadinessPolicy.PerchSteady(vy)) return false;
+                if (!NavMesh.SamplePosition(body, out NavMeshHit hit, YieldReadinessPolicy.PerchSampleMetres, NavMesh.AllAreas)) return false;
+                return YieldReadinessPolicy.Perched(vy, body.y - hit.position.y, new Vector2(hit.position.x - body.x, hit.position.z - body.z).magnitude);
+            }
+            catch { return false; }
+        }
+
+        /// <summary>RC266: grounded for a yield walk - EFT says so, or the body stands on the NavMesh (<see cref="Perched"/>).</summary>
+        internal static bool Supported(BotOwner bot, MovementContext context, float now)
+            => context != null && (context.IsGrounded || Perched(bot, now));
 
         /// <summary>The follower's right of way.</summary>
         internal static YieldPriority PriorityOf(BotOwner bot, float planarSpeed)
@@ -113,6 +149,22 @@ namespace BotTraversal.CoreV2.Crowd
         internal const float AirborneGraceSeconds = 0.6f;
 
         internal static bool Airborne(float sinceGrounded) => float.IsNaN(sinceGrounded) || sinceGrounded > AirborneGraceSeconds;
+
+        /// <summary>RC266: a body EFT calls airborne stands when it moves up or down no faster than this (measured)...</summary>
+        internal const float PerchMaxVerticalSpeed = 0.5f;
+        /// <summary>...its feet are at most this far above the NavMesh under it...</summary>
+        internal const float PerchMaxAbove = 0.45f;
+        /// <summary>...or this far below it (a step's lip)...</summary>
+        internal const float PerchMaxBelow = 0.2f;
+        /// <summary>...and that NavMesh point is right under it, not beside a ledge it stepped over.</summary>
+        internal const float PerchMaxPlanar = 0.35f;
+        internal const float PerchSampleMetres = 0.6f;
+
+        internal static bool PerchSteady(float vy) => !float.IsNaN(vy) && !float.IsInfinity(vy) && Math.Abs(vy) <= PerchMaxVerticalSpeed;
+
+        internal static bool Perched(float vy, float aboveNavMesh, float planar)
+            => PerchSteady(vy) && !float.IsNaN(aboveNavMesh) && !float.IsInfinity(aboveNavMesh) && aboveNavMesh <= PerchMaxAbove &&
+               aboveNavMesh >= -PerchMaxBelow && !float.IsNaN(planar) && planar <= PerchMaxPlanar;
 
         /// <summary>The PIT command number of Hold (PitCommand.HoldPosition): the follower may shuffle 0.5 m.</summary>
         internal const int HoldCommand = 1;

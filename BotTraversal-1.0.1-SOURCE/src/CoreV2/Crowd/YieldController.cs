@@ -1231,7 +1231,7 @@ namespace BotTraversal.CoreV2.Crowd
                 string arrive = YieldStepPolicy.ArriveEnd(toTarget.magnitude, pos.y - a.Target.y, ArriveMetres);
                 if (arrive != null) return StepEnd(arrive);
                 // RC264: no input for a body without ground (it fell or is falling)
-                if (player.MovementContext.IsGrounded) a.LastGroundedAt = now;
+                if (YieldReadiness.Supported(bot, player.MovementContext, now)) a.LastGroundedAt = now;   // RC266: a body standing on the NavMesh is grounded
                 else if (YieldStepPolicy.StopAirborne(now - a.LastGroundedAt)) return StepEnd(YieldStepPolicy.Airborne);
                 if (now - a.StartedAt > a.MaxSeconds) return "timeout";
                 if (a.FromPlayer && now >= a.NextReplanCheckAt)

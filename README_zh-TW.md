@@ -2,7 +2,7 @@
 
 讓 Bot 會翻越、攀爬、跳躍、跳下、鑽過窄處，跟你走同一條路。Bot Traversal 從你自己的移動學會地圖上的這些地方，把它們變成只有 Bot Traversal 看得到的導航連結（link），讓你的 PIT 隊友和其他 Bot 使用。
 
-適用 SPT 4.1.6。版本標記 `2.1.0+RC265.SPT416`（`V2-RC265-SPT416`）。
+適用 SPT 4.1.6。版本標記 `2.1.0+RC266.SPT416`（`V2-RC266-SPT416`）。
 
 ## 它會做什麼
 
@@ -32,7 +32,7 @@
 1. **客戶端（必要）：** 把 `BotTraversal.dll` 放到 `BepInEx/plugins/BotTraversal/`。第一次啟動時會在同一個資料夾建立 `Data/`。
 2. **Fika 附加元件（只有用 Fika 時）：** 把 `BotTraversal.FikaSync.dll` 放在 `BotTraversal.dll` 旁邊。host、每個 client、Headless 都要放。單機遊玩不用放；放了也只會因為沒有 Fika 而不載入。
 3. **server 元件（選用）：** 只有要用 F12「Bot Traversal Test Tools」的測試 Bot，或要「01b Suppress All Bot Spawns」連直接向 server 要 Bot 的生成 mod 也擋下時才需要（遊戲自己的生成不裝也會擋）。把 `BotTraversalServer` 整個資料夾複製到 SPT 的 `user/mods/`，然後重新啟動 SPT server。server 元件目前是 1.0.1，可以和客戶端 2.1.0 一起用。
-4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.1.0 loaded: V2-RC265-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.1.0 loaded`（附加元件要和 Bot Traversal 同一版）。
+4. 確認安裝：BepInEx 的 `LogOutput.log` 裡有 `Bot Traversal 2.1.0 loaded: V2-RC266-SPT416`。有放 Fika 附加元件時還有 `Bot Traversal Fika Sync 2.1.0 loaded`（附加元件要和 Bot Traversal 同一版）。
 
 從舊版升級：直接覆蓋 DLL。學到的資料會保留並沿用。
 
@@ -109,6 +109,7 @@
 - **旁邊有門的樓梯也做成 NavMesh（RC263）：** RC260 只要門的中心離路線 1.2 m 以內，就不把那條走路連結做成 NavMesh，所以樓梯頂端平台旁邊有門的那一段一直留著連結。現在只有路線真的穿過門口（跨過門關上時的門板線）才不做；門只是在旁邊時照樣做成 NavMesh，並在 log 記一筆 `doorBeside`。
 - **讓路不再從窄樓梯掉下去（RC264）：** 碰撞讓路是逐格送移動輸入，不經過 NavMesh 代理，以前直接朝下一個轉角走，窄樓梯上會偏出邊緣掉到下面。現在讓路沿著路線的線走（瞄準身體在線上的位置再往前 0.6 m），偏離超過 0.55 m、離開 NavMesh、或騰空就停；到點要連高度一起到。站在樓梯段上讓玩家時，一次走到玩家走不到的前方，不再一格一格跳。遊戲自己的移動器把離開 NavMesh 的身體拉回來（2 - 3 m）時，只要身體還在 NavMesh 上就不再補一次傳送。
 - **窄路排隊，不擠不穿過隊友（RC265）：** 在窄路或樓梯上（NavMesh 邊緣離隊友 0.8 m 內，或是樓梯段），隊友會看自己要走的路：前面 1.6 m 內站著另一個隊友時，就停在他後面等，不再從他身上擠過去跑到玩家旁邊；前面的隊友走開（2.2 m 以上，或他在往前走時 1.5 m）才跟上，跟著走時也不會貼到 1 m 以內。前面的隊友不會讓路給排在他後面的人；玩家往隊伍走過來時，後面整排會一起往後退，讓路不再卡住好幾秒。開闊的地方照舊繞過去。
+- **樓梯上站著也能讓路，不穿過玩家（RC266）：** 遊戲在樓梯上常把站著不動的隊友判定成「沒踩在地上」，以前這種隊友被撞到也不會讓路。現在只要他的高度沒在變、腳下就是 NavMesh，就當成站在地上，可以正常讓路。另外，玩家也算隊伍的最前面：在窄路或門口，隊友會停在玩家前面 1.6 m，不會從玩家身上擠過去走到門的另一邊。
 
 ## 2.0.2 的主要改變
 

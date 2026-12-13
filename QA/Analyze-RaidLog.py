@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc266_section(events, w, out)  # RC266: standing on stairs is not airborne, followers wait before the player in a narrow way
     rc265_section(events, w, out)  # RC265: teammates wait behind a teammate in a narrow way, the line behind a yield moves too
     rc264_section(events, w, out)  # RC264: yields walked along their line, stair flights in one walk, the game's mover snaps
     rc263_section(events, w, out)  # RC263: a walk lane kept off the NavMesh only by a door it passes through
@@ -3060,6 +3061,35 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc266_section(events, w, out):
+    """RC266 (2.1.0). Raid 20261213-171742 (a large map, RC265): Ghost stood 11 s on the dormitory stairs' upper flight with
+    the game's grounded flag off, so he never yielded when the player walked into him (1.7 s, 2.3 s); and with the player on
+    the top landing by the door Chris walked up into him every 1 - 2 s. Now a body standing on the NavMesh is grounded for the
+    yield, and the player is the front of the line in a narrow way."""
+    ends = collections.Counter((e.get('payload') or {}).get('endReason') for e in events if e.get('eventType') == 'yield.end')
+    rests = collections.Counter((e.get('payload') or {}).get('endReason') for e in events if e.get('eventType') == 'yield.rest')
+    contacts = [e.get('payload') or {} for e in events if e.get('eventType') == 'yield.contact']
+    air = [p for p in contacts if p.get('followerState') == 'airborne']
+    never = [p for p in contacts if not p.get('yieldedDuringContact')]
+    holds = [e for e in events if e.get('eventType') == 'v2.column.hold' and (e.get('payload') or {}).get('behind') == 'player']
+    rel = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.column.release' and (e.get('payload') or {}).get('behind') == 'player']
+    reasons = collections.Counter(str(p.get('reason')).split(':')[0] for p in rel)
+    secs = sorted(p.get('seconds') or 0 for p in rel)
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = (summaries[-1].get('rc266') if summaries else None) or {}
+    w('')
+    w('## RC266 standing on stairs is not airborne, followers wait before the player in a narrow way')
+    w(f"- Bodies the game called airborne that stood on the NavMesh (could yield): {last.get('perchSaves', '-')}; yields ended 'airborne' {ends.get('airborne', 0)} (RC265 raid: 18), "
+      f"rests ended 'busy:airborne' {rests.get('busy:airborne', 0)} (RC265 raid: 18)")
+    w(f"- Player contacts {len(contacts)}: follower airborne {len(air)} (RC265 raid: 4), never yielded {len(never)} (RC265 raid: 5), longest {max([p.get('seconds') or 0 for p in contacts] or [0])} s (RC265 raid: 2.34)")
+    w(f"- Waits before the player: {len(holds)} (summary {last.get('playerHolds', '-')}); ended {dict(reasons)}; median {secs[len(secs) // 2] if secs else 0} s, longest {secs[-1] if secs else 0} s")
+    for e in holds[:6]:
+        p = e.get('payload') or {}
+        w(f"  - {e.get('raidTime', 0):.1f} s {(e.get('bot') or {}).get('nickname')}: gap {p.get('gap')} m, from {p.get('from')}, at {p.get('at')}")
+    out['rc266'] = {'perchSaves': last.get('perchSaves'), 'airborneEnds': ends.get('airborne', 0), 'airborneRests': rests.get('busy:airborne', 0),
+                    'contactsAirborne': len(air), 'contactsNeverYielded': len(never), 'playerHolds': len(holds)}
 
 
 def rc265_section(events, w, out):

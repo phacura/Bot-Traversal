@@ -895,6 +895,11 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc266 = new
+                {
+                    perchSaves = global::BotTraversal.CoreV2.Crowd.YieldReadiness.PerchSaves,
+                    playerHolds = global::BotTraversal.CoreV2.Crowd.ColumnHold.PlayerHolds
+                },   // RC266: bodies standing on stairs that EFT called airborne may yield; followers wait before the player in a narrow way
                 rc265 = new
                 {
                     column = global::BotTraversal.CoreV2.Crowd.ColumnHold.Summary(),

@@ -1619,6 +1619,15 @@
 | 驗證 | 測試第 162 節（路線位置、上下兩段樓梯、窄路、煞車距離、排隊 / 繼續 / 放開各種情況、靠近寫入、接線、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
 | 下一步 | RC266：實機。樓梯上排成一排、讓給隊友的次數與接觸大幅下降、玩家往下時整排一起退；開闊地方跟隨不變慢。 |
 
+## RC266（2.1.0）：樓梯上站著也能讓路，不穿過玩家
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 2026-12-13（大地圖，RC265）：排隊 138 次，隊友接觸最長 1.61 s。Ghost 在樓梯上段站 11 s，遊戲的 IsGrounded 一直是 false，讓路判定 airborne，被玩家撞到 1.7 s、2.3 s 都不動；讓路走到一半和休息各 18 次因 airborne 結束。玩家站在頂端平台門旁時，Chris 每 1 - 2 s 被自己的跟隨帶上來撞玩家。 |
+| 內容 | `YieldReadiness.Perched`：IsGrounded 為 false 時，用 `VerticalSpeedMeter` 量的垂直速度（0.5 m/s 內）加上 `NavMesh.SamplePosition`（腳下 0.45 m 到 -0.2 m、水平 0.35 m 內）判定站著；`Eligibility` 與讓路行走（`YieldController.Drive`，`Supported`）都採用。`ColumnHold.Evaluate` 把玩家當成路線上的候選（`Ahead` 結構，`ColumnPolicy.PlayerName`），在玩家後面等沒有時間限制。summary `rc266`、分析器 RC266 一節。 |
+| 驗證 | 測試第 163 節（站著的判定、接線、玩家候選、沒有時間限制、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
+| 下一步 | RC267：實機。樓梯上被撞的隊友會讓開；頂端平台不再一直被撞；沒有新的掉落。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

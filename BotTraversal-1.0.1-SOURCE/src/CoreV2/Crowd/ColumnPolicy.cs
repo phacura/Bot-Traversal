@@ -41,6 +41,9 @@ namespace BotTraversal.CoreV2.Crowd
         internal const float ApproachSlack = 0.3f;
 
         internal const string Hold = "hold", Keep = "keep";
+        /// <summary>RC266: the name a wait before the player is logged with.</summary>
+        internal const string PlayerName = "player";
+
         internal const string ReleaseClear = "clear", ReleaseOpen = "open", ReleaseGapReason = "gap", ReleaseTimeout = "timeout", ReleaseHeadOn = "headOn";
         internal const string HoldReason = "columnHold";
 

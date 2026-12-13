@@ -15,6 +15,10 @@ namespace BotTraversal.CoreV2.Crowd
     /// way is the one it had when it stopped. Starting to wait stops the mover; while it waits, a destination write of its own
     /// follow that ends nearer the player is refused (<see cref="CrowdWriteGuard"/>), and a follow way that runs through a
     /// teammate in a narrow place is refused before it starts. A teammate never yields to a follower waiting behind it.
+    /// RC266 (raid 20261213-171742: the player stood on a stairwell's top landing by the door; a follower walked up the flight
+    /// into him every 1 - 2 s, was pushed back by a yield and sent up again by his own follow): the player is the front of the
+    /// line too - a follower waits 1.6 m before him in a narrow place, never walks through him (no 4 s limit: the player is
+    /// the one the line follows).
     /// </summary>
     internal static class ColumnHold
     {
@@ -23,6 +27,7 @@ namespace BotTraversal.CoreV2.Crowd
             internal BotOwner Bot;
             internal bool Held, StopPending;
             internal string Behind, BehindName;
+            internal bool BehindPlayer;   // RC266
             internal float Since, Gap, NextCheckAt;
             internal float[] Xs = new float[0], Ys = new float[0], Zs = new float[0];
             internal int Count;
@@ -36,6 +41,7 @@ namespace BotTraversal.CoreV2.Crowd
         private static readonly List<Vector3> WayBuffer = new List<Vector3>(16);
 
         internal static int Holds, FromWays, WaysRefused, WritesRefused, YieldsSkipped, Stops, OpenSkips;
+        internal static int PlayerHolds;   // RC266: waits before the player
         internal static float HeldSeconds, LongestHold;
 
         internal static void ResetRaid()
@@ -43,13 +49,13 @@ namespace BotTraversal.CoreV2.Crowd
             States.Clear();
             ReleaseReasons.Clear();
             team = null; leader = null;
-            Holds = FromWays = WaysRefused = WritesRefused = YieldsSkipped = Stops = OpenSkips = 0;
+            Holds = FromWays = WaysRefused = WritesRefused = YieldsSkipped = Stops = OpenSkips = PlayerHolds = 0;
             HeldSeconds = LongestHold = 0f;
         }
 
         internal static object Summary() => new
         {
-            holds = Holds, fromWays = FromWays, waysRefused = WaysRefused, writesRefused = WritesRefused, yieldsSkipped = YieldsSkipped,
+            holds = Holds, playerHolds = PlayerHolds, fromWays = FromWays, waysRefused = WaysRefused, writesRefused = WritesRefused, yieldsSkipped = YieldsSkipped,
             stops = Stops, openSkips = OpenSkips, heldSeconds = Math.Round(HeldSeconds, 1), longest = Math.Round(LongestHold, 1),
             releases = new Dictionary<string, int>(ReleaseReasons), holding = HoldingCount()
         };
@@ -138,7 +144,7 @@ namespace BotTraversal.CoreV2.Crowd
             Player self = bot.GetPlayer;
             Vector3 v = self != null ? self.Velocity : Vector3.zero;
             float selfSpeed = new Vector2(v.x, v.z).magnitude;
-            string decision = Evaluate(s, bot, selfSpeed, now, out BotOwner ahead, out float gap, out bool narrow);
+            string decision = Evaluate(s, bot, selfSpeed, now, out Ahead ahead, out float gap, out bool narrow);
             if (decision == null || decision == ColumnPolicy.Keep) { if (s.Held) s.Gap = gap; return; }
             if (decision == ColumnPolicy.Hold) { Begin(s, ahead, gap, narrow, "path", now, stop: moving); return; }
             Release(s, decision, now);
@@ -152,10 +158,19 @@ namespace BotTraversal.CoreV2.Crowd
             s.Count = way.Count;
         }
 
-        /// <summary>The nearest teammate on the way ahead and what the rule says about it.</summary>
-        private static string Evaluate(State s, BotOwner bot, float selfSpeed, float now, out BotOwner ahead, out float gap, out bool narrow)
+        /// <summary>RC266: who stands ahead on the way - a teammate or the player.</summary>
+        private struct Ahead
         {
-            ahead = null; gap = float.NaN; narrow = false;
+            internal string Id, Name;
+            internal bool Player;
+            internal Vector3 Position;
+            internal bool Found => Id != null;
+        }
+
+        /// <summary>The nearest teammate (or the player, RC266) on the way ahead and what the rule says about it.</summary>
+        private static string Evaluate(State s, BotOwner bot, float selfSpeed, float now, out Ahead ahead, out float gap, out bool narrow)
+        {
+            ahead = default(Ahead); gap = float.NaN; narrow = false;
             float awaySpeed = float.NaN, dirX = 0f, dirZ = 0f, slope = 0f;
             if (team != null)
             {
@@ -169,17 +184,31 @@ namespace BotTraversal.CoreV2.Crowd
                     Vector3 p = other.Position;
                     if (!ColumnPolicy.Project(s.Xs, s.Ys, s.Zs, s.Count, p.x, p.y, p.z, out float along, out float lateral, out float dx, out float dz, out float sl)) continue;
                     if (!ColumnPolicy.OnWayAhead(along, lateral)) continue;
-                    if (ahead != null && along >= gap) continue;
-                    ahead = other; gap = along; dirX = dx; dirZ = dz; slope = sl;
+                    if (ahead.Found && along >= gap) continue;
+                    ahead = new Ahead { Id = other.ProfileId, Name = other.Profile?.Nickname, Player = false, Position = p };
+                    gap = along; dirX = dx; dirZ = dz; slope = sl;
                     Vector3 ov = other.GetPlayer != null ? other.GetPlayer.Velocity : Vector3.zero;
                     awaySpeed = ov.x * dx + ov.z * dz;
                 }
             }
-            if (s.Held && ahead != null && !string.Equals(ahead.ProfileId, s.Behind, StringComparison.Ordinal))
+            // RC266: the player is the front of the line - a follower's way that runs into or through him waits before him
+            if (leader != null && !string.IsNullOrEmpty(leader.ProfileId))
             {
-                s.Behind = ahead.ProfileId; s.BehindName = ahead.Profile?.Nickname;   // the line in front changed: wait behind the nearer one
+                Vector3 p = leader.Position;
+                if (ColumnPolicy.Project(s.Xs, s.Ys, s.Zs, s.Count, p.x, p.y, p.z, out float along, out float lateral, out float dx, out float dz, out float sl) &&
+                    ColumnPolicy.OnWayAhead(along, lateral) && (!ahead.Found || along < gap))
+                {
+                    ahead = new Ahead { Id = leader.ProfileId, Name = ColumnPolicy.PlayerName, Player = true, Position = p };
+                    gap = along; dirX = dx; dirZ = dz; slope = sl;
+                    Vector3 pv = leader.Velocity;
+                    awaySpeed = pv.x * dx + pv.z * dz;
+                }
             }
-            if (ahead != null)
+            if (s.Held && ahead.Found && !string.Equals(ahead.Id, s.Behind, StringComparison.Ordinal))
+            {
+                s.Behind = ahead.Id; s.BehindName = ahead.Name; s.BehindPlayer = ahead.Player;   // the line in front changed: wait behind the nearer one
+            }
+            if (ahead.Found)
             {
                 Vector3 p = ahead.Position;
                 float edge = NavMesh.FindClosestEdge(p, out NavMeshHit hit, NavMesh.AllAreas) ? hit.distance : float.NaN;
@@ -188,16 +217,18 @@ namespace BotTraversal.CoreV2.Crowd
                 narrow = ColumnPolicy.Narrow(edge, flight);
             }
             bool leaderMoving = global::BotTraversal.CoreV2.Follow.MovingLeaderFollow.LeaderSpeed >= global::BotTraversal.CoreV2.Follow.MovingLeaderFollowPolicy.LeaderMovingSpeed;
-            string decision = ColumnPolicy.Decide(s.Held, ahead != null, gap, awaySpeed, narrow, selfSpeed, s.Held ? now - s.Since : 0f, leaderMoving);
-            if (!s.Held && ahead != null && !narrow && gap <= ColumnPolicy.HoldGapFor(selfSpeed)) OpenSkips++;
+            // RC266: no time limit behind the player (he is the one the line follows, nobody needs past him)
+            string decision = ColumnPolicy.Decide(s.Held, ahead.Found, gap, awaySpeed, narrow, selfSpeed, s.Held ? now - s.Since : 0f, leaderMoving && !ahead.Player);
+            if (!s.Held && ahead.Found && !narrow && gap <= ColumnPolicy.HoldGapFor(selfSpeed)) OpenSkips++;
             return decision;
         }
 
-        private static void Begin(State s, BotOwner ahead, float gap, bool narrow, string from, float now, bool stop)
+        private static void Begin(State s, Ahead ahead, float gap, bool narrow, string from, float now, bool stop)
         {
             s.Held = true; s.Since = now; s.Gap = gap;
-            s.Behind = ahead.ProfileId; s.BehindName = ahead.Profile?.Nickname;
+            s.Behind = ahead.Id; s.BehindName = ahead.Name; s.BehindPlayer = ahead.Player;
             Holds++;
+            if (ahead.Player) PlayerHolds++;
             if (from == "way") FromWays++;
             s.StopPending = stop;
             if (stop) StopNow(s);
@@ -261,7 +292,7 @@ namespace BotTraversal.CoreV2.Crowd
             if (!YieldReadiness.Eligibility(bot, out _, out _) || YieldController.IsYielding(bot)) return false;
             Player self = bot.GetPlayer;
             Vector3 v = self != null ? self.Velocity : Vector3.zero;
-            string decision = Evaluate(s, bot, new Vector2(v.x, v.z).magnitude, now, out BotOwner ahead, out float gap, out bool narrow);
+            string decision = Evaluate(s, bot, new Vector2(v.x, v.z).magnitude, now, out Ahead ahead, out float gap, out bool narrow);
             if (decision != ColumnPolicy.Hold) return false;
             Begin(s, ahead, gap, narrow, "way", now, stop: false);
             s.StopPending = bot.Mover != null && bot.Mover.HasPathAndNoComplete;   // an older path: stopped on the next tick, not inside this write
