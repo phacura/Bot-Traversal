@@ -1601,6 +1601,15 @@
 | 驗證 | 測試第 160 節（穿過兩個方向、門軸與門板端的 0.25 m、旁邊、平行、沒走到、另一層、沒有門板、常數、接線、log、沒有名稱、文件）；前面各節的版本 pin 依規則遷移。 |
 | 下一步 | RC264：實機。#341 的門為 `doorBeside`，#341 為 `built` 或 `bridged`；隊友直接走完整座樓梯。 |
 
+## RC264（2.1.0）：讓路不再從窄樓梯掉下去
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 2026-12-13（大地圖，RC263）：#341 `doorBeside` + `built`，RC263 通過。191 次讓路中 163 次在宿舍樓梯間（1 m 一跳）；Ghost 讓路時從中段樓梯掉到走廊（讓路逐格輸入直衝下一個轉角，轉角只看平面 0.3 m，NavMesh 只有 0.2 m 寬），log 記成 `arrived`（dy -2.05）。遊戲 `BotMover.SetPlayerToNavMesh` 把離開 NavMesh 的身體拉回 2 - 3 m，teleport guard 再以 `otherFloor` 把 Chris 搬 2.1 m。 |
+| 內容 | `YieldStepPolicy`：`Steer`（身體在線上的投影再往前 0.6 m，只看前 2 段、同高度 1 m 內的段）、`IsOffPath` 0.55 m、`ArriveEnd`（高度 0.8 m 內才 `arrived`，否則 `otherFloor`）、`StopAirborne` 0.2 s、`StopOffNavMesh` 0.3 s、`Recenter`（離線 0.15 m 以上且前方 0.35 m 有 NavMesh 邊緣才回線上）、`Flight`（每公尺 0.3 - 1.2 m）、`LeadOnly`。`YieldController`：讓路的路線存成陣列逐格沿線走；樓梯段上讓玩家只留往前走的點。`TeleportPolicy.RespotAfter`（不到 5 m 且非 PIT 集合，只有 `offNavMesh` 才補）；`TeleportGuard` 在 `SetPlayerToNavMesh` 期間的 teleport 記 `writer: moverSnap`、略過的補傳送記 `v2.teleport.respotSkipped`。summary `rc264`、分析器 RC264 一節。 |
+| 驗證 | 測試第 161 節（直線、轉彎、上下重疊兩段、終點、邊界、偏離、到點高度、騰空、離開 NavMesh、樓梯坡度、只留往前、補傳送規則、接線、summary、沒有名稱、分析器、文件）；前面各節的版本 pin 依規則遷移。 |
+| 下一步 | RC265：實機。樓梯間來回走；'arrived' 掉落 0、樓梯讓路次數下降、肉眼不見二段瞬移。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

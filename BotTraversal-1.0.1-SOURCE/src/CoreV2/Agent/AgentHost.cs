@@ -895,6 +895,11 @@ namespace BotTraversal.CoreV2.Agent
                 rc223 = global::BotTraversal.CoreV2.Host.SleepingBodies.Summary(),   // RC223: leaks a sleeping body explains
                 rc225 = global::BotTraversal.CoreV2.Host.OutOfMapRescue.ReturnedSummary(),   // RC225: falls another mover put back, their exits
                 rc226 = new { moved = global::BotTraversal.CoreV2.Host.OutOfMapRescue.MovedSummary(), fallSpots = global::BotTraversal.CoreV2.Host.FallSpots.Rc226Summary() },   // RC226: bodies moved out of the map are not falls; unchecked cuts, older spot files
+                rc264 = new
+                {
+                    yield = global::BotTraversal.CoreV2.Crowd.YieldController.StepSummary(),
+                    moverSnaps = TeleportGuard.MoverSnaps, respotsSkipped = TeleportGuard.RespotsSkipped
+                },   // RC264: yields walked along their line, stair flights walked in one go, the game's mover snaps left alone
                 rc263 = new
                 {
                     doorsBeside = global::BotTraversal.CoreV2.Topology.WalkPatches.DoorsBeside, doorsCrossed = global::BotTraversal.CoreV2.Topology.WalkPatches.DoorsCrossed

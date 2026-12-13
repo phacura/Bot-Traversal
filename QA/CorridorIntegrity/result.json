@@ -1,6 +1,6 @@
-﻿{
-    "retainedChecks":  4870,
-    "dllSha256":  "BA84BF75E78F0D3252A8DA6D71EB6276B7928444E4FD48C039334A78BDE08E1D",
-    "physicsSimulated":  false,
-    "passed":  true
+{
+  "passed": true,
+  "dllSha256": "C17B9A9B2A0C028DB559E121B1508120993DF4BF10F9625D95EA3C36C3BCBDD0",
+  "retainedChecks": 4886,
+  "physicsSimulated": false
 }

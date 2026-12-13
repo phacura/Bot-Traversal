@@ -87,6 +87,18 @@ namespace BotTraversal.CoreV2.Agent
             => follower && Finite(toLeaderPlanar) && toLeaderPlanar <= RegroupNearLeaderMetres;
 
         /// <summary>
+        /// RC264 (raid 20261213-153922): a short move by someone else - the game's own mover putting a body that left the NavMesh
+        /// on a stair flight back on its last NavMesh point, 2.1 - 3.2 m - is no regroup. A body it put on the NavMesh is left where
+        /// it is (a spot 2.3 m below the player on the same staircase is not another floor to fix: the respot moved the follower
+        /// 2.1 m again, a second visible jump); only a body left off the NavMesh is still put on a ring spot. A long move
+        /// (5 m or more) or a move during PIT's regroup is a regroup, checked as before.
+        /// </summary>
+        internal const float RespotMinMetres = 5f;
+
+        internal static bool RespotAfter(float length, bool pitRegroup, string problem)
+            => problem != null && (pitRegroup || (Finite(length) && length >= RespotMinMetres) || problem == "offNavMesh");
+
+        /// <summary>
         /// A regroup spot the bot can stand on and walk from: on the NavMesh, on the player's floor, and a complete path to the
         /// player that is no detour. <paramref name="navMeshGap"/> &lt; 0 means no NavMesh near the spot.
         /// </summary>

@@ -33,6 +33,7 @@ namespace BotTraversal.CoreV2.Agent
             internal int Restores;
             internal bool Own, Checked;
             internal string Source;
+            internal string Writer;   // RC264
         }
 
         private sealed class Seen { internal Vector3 Pos; internal float At; }
@@ -77,6 +78,7 @@ namespace BotTraversal.CoreV2.Agent
         {
             Records.Clear(); Last.Clear(); SpotProblems.Clear();
             Teleports = OwnTeleports = BodyJumps = Relinks = SettleRelinks = PullBacks = Restored = Respotted = RespotMisses = AgentsEnded = 0;
+            MoverSnaps = RespotsSkipped = 0; snapMover = null;   // RC264
             acting = false; own = 0;
         }
 
@@ -107,7 +109,8 @@ namespace BotTraversal.CoreV2.Agent
                 // the body is moved at once, or (some EFT paths) on its next update: the asked point is where it goes
                 Vector3 to = TeleportPolicy.IsTeleport(Vector3.Distance(from, body)) ? body : __state.Value;
                 if (!TeleportPolicy.IsTeleport(Vector3.Distance(from, to))) return;
-                Noted(bot, from, to, "playerTeleport", TestBotMotionGuard.Issuing || own > 0, Time.time);
+                Noted(bot, from, to, "playerTeleport", TestBotMotionGuard.Issuing || own > 0, Time.time,
+                      ReferenceEquals(snapMover, bot.Mover) ? MoverSnapWriter : "other");   // RC264
             }
             catch { /* observation must never break a teleport */ }
         }
@@ -130,9 +133,19 @@ namespace BotTraversal.CoreV2.Agent
             catch { /* observation must never break a teleport */ }
         }
 
-        private static void Noted(BotOwner bot, Vector3 from, Vector3 to, string source, bool isOwn, float now)
+        /// <summary>RC264: the game's mover is putting this mover's body on the NavMesh (BotMover.SetPlayerToNavMesh runs).</summary>
+        private static object snapMover;
+        internal const string MoverSnapWriter = "moverSnap";
+        internal static int MoverSnaps, RespotsSkipped;
+
+        internal static void SnapBegin(object mover) => snapMover = mover;
+
+        internal static void SnapEnd(object mover) { if (ReferenceEquals(snapMover, mover)) snapMover = null; }
+
+        private static void Noted(BotOwner bot, Vector3 from, Vector3 to, string source, bool isOwn, float now, string writer = null)
         {
-            var r = new Record { From = from, To = to, At = now, Length = Vector3.Distance(from, to), Own = isOwn, Source = source };
+            var r = new Record { From = from, To = to, At = now, Length = Vector3.Distance(from, to), Own = isOwn, Source = source, Writer = writer };
+            if (writer == MoverSnapWriter) MoverSnaps++;
             Records[bot.ProfileId] = r;
             Last[bot.ProfileId] = new Seen { Pos = to, At = now };
             Teleports++;
@@ -156,7 +169,7 @@ namespace BotTraversal.CoreV2.Agent
             }
             V2Log.Event("v2.teleport", bot, new
             {
-                source, own = isOwn, from = V(from), to = V(to), length = Math.Round(r.Length, 2), relinked, relinkGap = Math.Round(gap, 2),
+                source, writer, own = isOwn, from = V(from), to = V(to), length = Math.Round(r.Length, 2), relinked, relinkGap = Math.Round(gap, 2),
                 agentEnded = ended, pitF4 = global::BotTraversal.CoreV2.Host.PitContract.ManualRegroupInProgress   // RC184 (item 13 C)
             });
         }
@@ -234,6 +247,17 @@ namespace BotTraversal.CoreV2.Agent
             string problem = SpotProblem(pos, lp);
             if (problem == null) return;
             SpotProblems.TryGetValue(problem, out int n); SpotProblems[problem] = n + 1;
+            // RC264: a short move by someone else that left the body on the NavMesh is no regroup: left where it is
+            bool pitRegroup = global::BotTraversal.CoreV2.Host.PitContract.ManualRegroupInProgress;
+            if (!TeleportPolicy.RespotAfter(r.Length, pitRegroup, problem))
+            {
+                RespotsSkipped++;
+                V2Log.Event("v2.teleport.respotSkipped", bot, new
+                {
+                    problem, writer = r.Writer, length = Math.Round(r.Length, 2), at = V(pos), leader = V(lp), dy = Math.Round(pos.y - lp.y, 2)
+                });
+                return;
+            }
             Reserved.Clear();
             foreach (BotOwner o in followers)
                 if (o != null && o != bot && BotMoverAdapter.TryPosition(o, out Vector3 op)) Reserved.Add(op);
@@ -295,7 +319,8 @@ namespace BotTraversal.CoreV2.Agent
         internal static object Summary() => new
         {
             hooked = Hooked, teleports = Teleports, own = OwnTeleports, bodyJumps = BodyJumps, relinks = Relinks, settleRelinks = SettleRelinks,
-            pullBacks = PullBacks, restored = Restored, respotted = Respotted, respotMisses = RespotMisses, agentsEnded = AgentsEnded, spotProblems = SpotProblems
+            pullBacks = PullBacks, restored = Restored, respotted = Respotted, respotMisses = RespotMisses, agentsEnded = AgentsEnded, spotProblems = SpotProblems,
+            moverSnaps = MoverSnaps, respotsSkipped = RespotsSkipped   // RC264
         };
 
         private static float Planar(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }

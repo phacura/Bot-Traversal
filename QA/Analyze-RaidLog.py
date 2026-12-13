@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc264_section(events, w, out)  # RC264: yields walked along their line, stair flights in one walk, the game's mover snaps
     rc263_section(events, w, out)  # RC263: a walk lane kept off the NavMesh only by a door it passes through
     rc262_section(events, w, out)  # RC262: stair cracks bridged, narrow lanes patched, test bots wait at doors
     rc260_section(events, w, out)  # RC260: proven walk links built into the NavMesh
@@ -3058,6 +3059,52 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc264_section(events, w, out):
+    """RC264 (2.1.0). Raid 20261213-153922 (a large map, RC263): the dormitory stairs were NavMesh end to end, but a
+    follower fell 4 m off the middle flight while it yielded (per-frame input straight at the next corner), the game's mover
+    snapped bodies that left the NavMesh back 2 - 3 m and the teleport guard moved one again (a respot 2.1 m up the same
+    staircase); 163 of 191 yields were in that stairwell, in 1 m hops. Now a yield walks along its way's line, stops beside
+    it, off the NavMesh or in the air, ends only at its spot's height; on a flight it walks ahead past the player's reach;
+    a short move by someone else that leaves the body on the NavMesh is not answered with a respot."""
+    starts = [e.get('payload') or {} for e in events if e.get('eventType') == 'yield.start']
+    ends = [e.get('payload') or {} for e in events if e.get('eventType') == 'yield.end']
+    by = collections.Counter(p.get("endReason") for p in ends)
+    flight = sum(1 for p in starts if p.get('flight'))
+    planned, fell = {}, []
+    for e in events:
+        et = e.get('eventType')
+        if et not in ('yield.start', 'yield.end'):
+            continue
+        bot = (e.get('bot') or {}).get('nickname')
+        p = e.get('payload') or {}
+        if et == 'yield.start':
+            planned[bot] = p.get('dy') or 0
+        elif p.get('endReason') == 'arrived' and (p.get('dyAtEnd') or 0) < planned.get(bot, 0) - 1.0:
+            fell.append(p)  # ended over its spot more than 1 m below the spot's height
+    tps = [e for e in events if e.get('eventType') == 'v2.teleport']
+    writers = collections.Counter((e.get("payload") or {}).get("writer") or "none" for e in tps)
+    skipped = [e for e in events if e.get('eventType') == 'v2.teleport.respotSkipped']
+    respots = [e for e in events if e.get('eventType') == 'v2.teleport.respot']
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = (summaries[-1].get('rc264') if summaries else None) or {}
+    y = last.get('yield') or {}
+    w('')
+    w('## RC264 yields along their line, stair flights in one walk, the game\'s mover snaps')
+    w(f"- Yields started {len(starts)}, along a stair flight {flight}; ends by the walk rules: offPath {by.get('offPath', 0)}, "
+      f"offNavMesh {by.get('offNavMesh', 0)}, otherFloor {by.get('otherFloor', 0)}, airborne {by.get('airborne', 0)}; "
+      f"'arrived' over 1 m below the spot (a fall before RC264) {len(fell)} (target 0)")
+    w(f"- Summary: flight searches {y.get('flightSearches', '-')}, flight yields {y.get('flightYields', '-')}, "
+      f"turned back onto the line {y.get('recentered', '-')}, step ends {y.get('stepEnds', '-')}")
+    w(f"- Teleports by writer {dict(writers)}; the game's mover snaps {last.get('moverSnaps', '-')}; respots {len(respots)}, "
+      f"left alone (short move, body on the NavMesh) {len(skipped)}")
+    for e in skipped[:8]:
+        p = e.get('payload') or {}
+        w(f"  - {e.get('raidTime', 0):.1f} s {(e.get('bot') or {}).get('nickname')}: {p.get('problem')} after {p.get('writer')} {p.get('length')} m at {p.get('at')} (dy {p.get('dy')})")
+    out['rc264'] = {'flightYields': flight, 'offPath': by.get('offPath', 0), 'offNavMesh': by.get('offNavMesh', 0),
+                    'otherFloor': by.get('otherFloor', 0), 'airborne': by.get('airborne', 0), 'fellArrived': len(fell),
+                    'moverSnapTeleports': writers.get('moverSnap', 0), 'respotsSkipped': len(skipped)}
 
 
 def rc263_section(events, w, out):

@@ -70,6 +70,10 @@ namespace BotTraversal.CoreV2.Crowd
             internal float BlockedSince = -1f;
             internal int WaitFrames;
             internal int LinkId = -1;   // RC258: the published walk link the way to the spot crosses (-1: none)
+            internal float[] Xs, Ys, Zs;   // RC264: the way, walked along its line (YieldStepPolicy.Steer)
+            internal float LastGroundedAt, LastOnNavMeshAt;   // RC264
+            internal int Recentered;   // RC264: frames turned back onto the line before a NavMesh edge
+            internal bool Flight;   // RC264: a walk-ahead yield along a stair flight
         }
 
         private const float BodyAheadWaitSeconds = 0.6f;
@@ -223,6 +227,16 @@ namespace BotTraversal.CoreV2.Crowd
         internal static object ClearSummary() => new
         {
             requested = ClearRequested, conflicts = ClearConflicts, started = ClearYieldsStarted, linkYieldsHandedToCrossing = LinkYieldsHanded
+        };
+
+        /// <summary>RC264: searches made on a stair flight, walk-ahead yields along a flight, yields turned back onto their line
+        /// before a NavMesh edge, and the yields RC264's walk rules ended (offPath, offNavMesh, otherFloor, airborne).</summary>
+        internal static int FlightSearches, FlightYields, RecenteredYields;
+        private static readonly Dictionary<string, int> StepEnds = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        internal static object StepSummary() => new
+        {
+            flightSearches = FlightSearches, flightYields = FlightYields, recentered = RecenteredYields, stepEnds = new Dictionary<string, int>(StepEnds)
         };
 
         internal static object LinkSummary() => new
@@ -380,6 +394,7 @@ namespace BotTraversal.CoreV2.Crowd
             GroupOverlapMoves = 0;   // RC173x
             ChaseContactsSkipped = 0;   // RC208
             LinkYields = LinkPathQueries = LinkYieldsArrived = 0; LinkRefusals.Clear(); LinkYieldEnds.Clear();   // RC258
+            FlightSearches = FlightYields = RecenteredYields = 0; StepEnds.Clear();   // RC264
             ClearRequests.Clear(); ClearRequested = ClearConflicts = ClearYieldsStarted = LinkYieldsHanded = 0;   // RC259
             Memories.Clear();
             Bodies.Clear();
@@ -505,6 +520,8 @@ namespace BotTraversal.CoreV2.Crowd
             public bool Continue;
             /// <summary>RC258: the published walk link the way crosses (-1: the plain NavMesh reaches the spot).</summary>
             public int LinkId = -1;
+            /// <summary>RC264: a walk-ahead spot along the stair flight the follower stands on.</summary>
+            public bool Flight;
         }
 
         private static bool BodiesTouch(in YieldPolicy.Body a, in YieldPolicy.Body b)
@@ -768,6 +785,9 @@ namespace BotTraversal.CoreV2.Crowd
             away.Normalize();
             bool hasLastDir = now - memory.LastDirAt < YieldPolicy.SideMemorySeconds;
             int pathCalcs = 0, linkQueries = 0;   // RC258
+            // RC264: on a stair flight a yield to the player walks the flight past the player's reach (YieldStepPolicy.LeadOnly)
+            bool flight = other.Body.IsPlayer && !self.Hold && OnFlight(center, away);
+            if (flight) FlightSearches++;
             int rings = self.Hold ? 1 : 1 + YieldPolicy.OuterRings.Length;
             int perRing = self.Hold ? GroupOptionsPerAgent : OptionsPerRing;
             for (int ring = 0; ring < rings && result.Count < GroupOptionsPerAgent; ring++)
@@ -825,7 +845,10 @@ namespace BotTraversal.CoreV2.Crowd
             }
             // RC166e: while the player walks, walk-ahead spots are offered too (at a higher cost), so the
             // planner can send a follower in front further down a lane to make room for the one behind it.
-            if (!self.Hold && (result.Count == 0 || PlayerMoving())) SearchLeadAhead(self, center, result, ref linkQueries);
+            if (!self.Hold && (result.Count == 0 || PlayerMoving() || flight)) SearchLeadAhead(self, center, result, ref linkQueries, flight);
+            int leads = 0;
+            foreach (var o in result) if (o.LeadAhead) leads++;
+            if (YieldStepPolicy.LeadOnly(flight, leads)) result.RemoveAll(o => !o.LeadAhead);   // RC264
             return result;
         }
 
@@ -833,7 +856,7 @@ namespace BotTraversal.CoreV2.Crowd
         /// RC166c: no ordinary spot (single-file lane): walk ahead along the lane, away from the player, to
         /// a spot just past the player's sweep. The path may never turn back toward the player.
         /// </summary>
-        private static void SearchLeadAhead(Participant self, Vector3 center, List<SpotOption> result, ref int linkQueries)
+        private static void SearchLeadAhead(Participant self, Vector3 center, List<SpotOption> result, ref int linkQueries, bool flight = false)
         {
             if (Bodies.Count == 0) return;
             Participant pl = Bodies[0];
@@ -887,7 +910,7 @@ namespace BotTraversal.CoreV2.Crowd
                     result.Add(new SpotOption
                     {
                         Point = point, Corners = (Vector3[])corners.Clone(), Length = length,
-                        Cost = YieldPolicy.LeadAheadCost + length, LeadAhead = true, Stair = stair, LinkId = linkId
+                        Cost = YieldPolicy.LeadAheadCost + length, LeadAhead = true, Stair = stair, LinkId = linkId, Flight = flight   // RC264
                     });
                     added++;
                 }
@@ -914,8 +937,10 @@ namespace BotTraversal.CoreV2.Crowd
                 Corners = option.Corners, CornerIndex = option.Corners.Length > 1 ? 1 : 0, PathLength = option.Length,
                 FromPlayer = other.Body.IsPlayer || madeWay, NextReplanCheckAt = now + ReplanCheckSeconds,
                 MaxSeconds = Mathf.Min(MaxYieldSecondsCap, BaseYieldSeconds + option.Length * YieldSecondsPerMetre),
-                LinkId = option.LinkId   // RC258
+                LinkId = option.LinkId,   // RC258
+                LastGroundedAt = now, LastOnNavMeshAt = now, Flight = option.Flight   // RC264
             };
+            WayArrays(active, option.Corners, from, option.Point);   // RC264
             // RC165e: a follower that was walking its own (PIT) path stops it first so the two do not fight.
             if (self.Body.Priority == YieldPriority.Moving && self.Bot.Mover != null && self.Bot.Mover.HasPathAndNoComplete &&
                 MovementWriters.TryEnterFollow(self.Bot, "collisionYieldStop", out var stopScope, out _))   // RC179 (item 4)
@@ -931,6 +956,7 @@ namespace BotTraversal.CoreV2.Crowd
             Starts++;
             if (option.Stair) StairYields++;   // RC171b
             if (option.LinkId >= 0) LinkYields++;   // RC258
+            if (option.Flight) FlightYields++;   // RC264
             if (decision.Reason == ExitClearPolicy.ClearReason) ClearYieldsStarted++;   // RC259
             bool latchIgnored = YieldReadiness.LatchIgnored(self.Bot);   // RC171c; RC184: Core v2's followers have no legacy latch
             if (latchIgnored) LatchIgnoredYields++;
@@ -942,6 +968,7 @@ namespace BotTraversal.CoreV2.Crowd
                 reason = decision.Reason,
                 side = option.LeadAhead ? "leadAhead" : "navMesh",
                 stair = option.Stair,   // RC171b: the spot is up or down a staircase
+                flight = option.Flight,   // RC264: walked ahead along the stair flight the follower stood on
                 link = option.LinkId >= 0 ? (object)new { id = option.LinkId, kind = LinkKind(option.LinkId) } : null,   // RC258: the way crosses this published walk link
                 dy = Math.Round(option.Point.y - from.y, 2),
                 latchIgnored,   // RC171c: yielded past a bare legacy terminal recovery latch (Follow owns the writer)
@@ -1159,24 +1186,51 @@ namespace BotTraversal.CoreV2.Crowd
                 Vector3 pos = bot.Position;
                 Vector3 toTarget = a.Target - pos;
                 toTarget.y = 0f;
-                if (toTarget.magnitude <= ArriveMetres) return "arrived";
+                // RC264: reached only at the spot's height (a body under it is on another floor)
+                string arrive = YieldStepPolicy.ArriveEnd(toTarget.magnitude, pos.y - a.Target.y, ArriveMetres);
+                if (arrive != null) return StepEnd(arrive);
+                // RC264: no input for a body without ground (it fell or is falling)
+                if (player.MovementContext.IsGrounded) a.LastGroundedAt = now;
+                else if (YieldStepPolicy.StopAirborne(now - a.LastGroundedAt)) return StepEnd(YieldStepPolicy.Airborne);
                 if (now - a.StartedAt > a.MaxSeconds) return "timeout";
                 if (a.FromPlayer && now >= a.NextReplanCheckAt)
                 {
                     a.NextReplanCheckAt = now + ReplanCheckSeconds;
                     if (TargetThreatenedByPlayer(a.Target)) return "replan";
                 }
+                // RC264: walk along the way's line, 0.6 m ahead of the body's place on it (YieldStepPolicy.Steer), not straight at
+                // the next corner; a body beside its way or off the NavMesh stops
                 Vector3 corner = a.Target;
-                if (a.Corners != null && a.Corners.Length > 1)
+                float lateral = 0f;
+                Vector3 onLine = pos;
+                if (a.Xs != null && a.Xs.Length > 1)
                 {
-                    while (a.CornerIndex < a.Corners.Length - 1 &&
-                           new Vector2(a.Corners[a.CornerIndex].x - pos.x, a.Corners[a.CornerIndex].z - pos.z).magnitude <= CornerReachedMetres)
-                        a.CornerIndex++;
-                    corner = a.Corners[Mathf.Clamp(a.CornerIndex, 0, a.Corners.Length - 1)];
+                    int segment = Mathf.Max(0, a.CornerIndex - 1);
+                    if (YieldStepPolicy.Steer(a.Xs, a.Ys, a.Zs, a.Xs.Length, ref segment, pos.x, pos.y, pos.z, YieldStepPolicy.LookAheadMetres,
+                            out float sx, out float sz, out lateral, out float qx, out float qz))
+                    {
+                        a.CornerIndex = segment + 1;
+                        corner = new Vector3(sx, pos.y, sz);
+                        onLine = new Vector3(qx, pos.y, qz);
+                    }
+                    if (YieldStepPolicy.IsOffPath(lateral)) return StepEnd(YieldStepPolicy.OffPath);
                 }
                 Vector3 to = corner - pos;
                 to.y = 0f;
                 if (to.sqrMagnitude < 1e-4f) to = toTarget;
+                if (NavMesh.SamplePosition(pos, out NavMeshHit bodyHit, YieldStepPolicy.BodyNavMeshMetres, NavMesh.AllAreas))
+                {
+                    a.LastOnNavMeshAt = now;
+                    // RC264: a NavMesh edge right ahead of a body beside its line: back onto the line first
+                    if (to.sqrMagnitude > 1e-4f && NavMesh.Raycast(bodyHit.position, bodyHit.position + to.normalized * YieldStepPolicy.EdgeProbeMetres, out _, NavMesh.AllAreas) &&
+                        YieldStepPolicy.Recenter(true, lateral))
+                    {
+                        Vector3 back = onLine - pos;
+                        back.y = 0f;
+                        if (back.sqrMagnitude > 1e-4f) { to = back; if (a.Recentered++ == 0) RecenteredYields++; }
+                    }
+                }
+                else if (YieldStepPolicy.StopOffNavMesh(now - a.LastOnNavMeshAt)) return StepEnd(YieldStepPolicy.OffNavMesh);
                 // RC166e: never walk through a body. Wait (zero input) while someone stands right in front;
                 // after 0.6 s give up and let the group re-plan (RC166d raid: yielding followers walked
                 // through teammates that had stopped on their path, and past the player in a lane).
@@ -1221,6 +1275,50 @@ namespace BotTraversal.CoreV2.Crowd
             {
                 return "error:" + ex.GetType().Name;
             }
+        }
+
+        /// <summary>RC264: an end by the walk rules, counted.</summary>
+        private static string StepEnd(string reason)
+        {
+            StepEnds.TryGetValue(reason, out int n);
+            StepEnds[reason] = n + 1;
+            return reason;
+        }
+
+        /// <summary>RC264: the way as the walk follows it - the body's start, the path's corners after the first, the spot.</summary>
+        private static void WayArrays(Active a, Vector3[] corners, Vector3 from, Vector3 target)
+        {
+            int n = corners != null && corners.Length > 1 ? corners.Length : 2;
+            a.Xs = new float[n]; a.Ys = new float[n]; a.Zs = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 c = corners != null && corners.Length > 1 ? corners[i] : (i == 0 ? from : target);
+                a.Xs[i] = c.x; a.Ys[i] = c.y; a.Zs[i] = c.z;
+            }
+            a.CornerIndex = 1;
+        }
+
+        /// <summary>RC264: the NavMesh around the body climbs like a stair flight (probed along and across the way away from the threat).</summary>
+        private static bool OnFlight(Vector3 center, Vector3 away)
+        {
+            Vector3 side = new Vector3(-away.z, 0f, away.x);
+            return FlightAlong(center, away) || FlightAlong(center, side);
+        }
+
+        private static bool FlightAlong(Vector3 center, Vector3 axis)
+        {
+            float span = YieldStepPolicy.FlightProbeMetres;
+            if (!NavMeshHeight(center + axis * span, center.y, out float ya) || !NavMeshHeight(center - axis * span, center.y, out float yb)) return false;
+            return YieldStepPolicy.Flight(ya - yb, 2f * span);
+        }
+
+        private static bool NavMeshHeight(Vector3 probe, float y, out float height)
+        {
+            height = float.NaN;
+            if (!NavMesh.SamplePosition(new Vector3(probe.x, y, probe.z), out NavMeshHit hit, 0.8f, NavMesh.AllAreas)) return false;
+            if (new Vector2(hit.position.x - probe.x, hit.position.z - probe.z).magnitude > 0.2f) return false;
+            height = hit.position.y;
+            return true;
         }
 
         private static void EndAll(string reason)

@@ -116,6 +116,7 @@ namespace BotTraversal.CoreV2.Agent
             try
             {
                 __state = Capture(__instance);
+                TeleportGuard.SnapBegin(__instance);   // RC264: a teleport now is the game's mover putting the body on the NavMesh
                 if (MoverPullBackPolicy.Runs(AgentHost.OwnsMover(__instance), !AgentHost.OwnsMover(__instance) && source != null && source.SuppressNavMeshProjection(__instance))) return true;
                 __result = EBotLinkResult.complete;   // the caller goes on as if linked; the body stays where the crossing put it
                 return false;
@@ -125,6 +126,7 @@ namespace BotTraversal.CoreV2.Agent
 
         private static void NavMeshPostfix(BotMover __instance, Vector3 __state, EBotLinkResult __result)
         {
+            TeleportGuard.SnapEnd(__instance);   // RC264
             Report(__instance, __state, "BotMover.SetPlayerToNavMesh");
             // RC168f: test runs count BotMover's NavMesh link results (a failing link pins or teleports the bot).
             try { global::BotTraversal.CoreV2.TestTools.TestBotTargets.NoteNavLink(__instance, __result); } catch { }
