@@ -1655,6 +1655,15 @@
 | 驗證 | 測試第 166 節（這局的門檻高度、正常路線不算、合併與半徑、三次才挖、連結端點、繞路判斷、檔案來回、接線、summary、沒有名稱、分析器、文件、版本）；前面各節的版本 pin 依規則遷移。 |
 | 下一步 | RC270：實機。有門檻的小門三次後踩門檻、下一局開局就挖好；沒有 undone；其他地方沒有變差。 |
 
+## RC270（2.1.1）：門檻橫跨整個門口時，隊友也會踩上去
+
+| 項目 | 內容 |
+|---|---|
+| 起因 | 2026-12-14（大地圖，RC269）：水泥圍牆小門（約 -208.7, -29.5），玩家過門高度 0.43 m，隊友 0.05 - 0.10 m；RC269 偵測到 2 次（`Fence_concrete_01_A_COLLIDER` sunk 0.21、門框 wall），之後玩家踩在門檻上（+0.36 m）被舊的 `PlayerWalks`（0.4 m）誤判，點被拒絕。門檻橫跨整個門口，挖洞只會斷開。IL 確認 `BotMover.CastFromPos`：`NavMesh.SamplePosition` 0.2 m 後往下 `Physics.Raycast` 0.2 m（`PlayerCollisionsMask`）設 `BotOwner.Transform.position`，打不到就用導航點，所以 Bot 身體高度跟著導航。雪人點挖洞 kept，有效。 |
+| 內容 | `ClipSpotPolicy`：`PlayerSameLevel` 0.15（取代 `PlayerDy` 0.4）、`PlayerOnTop`（高 0.15 - 0.6 m，範圍 +0.2 m）、`StepPassages` 2、`LiftsByPlayer`、`LiftsAfterCut`（cutsOff/detour 且 3 次）、`InLiftReach`（半徑 + 0.6、高差 0.6）、`Liftable`（0.15 - 0.5）、`Cuttable` 排除 Lift/PlayerOnTop、`SampleSeconds` 0、Format 2（Format 1 的 playerWalks 拒絕重開）。`ClipSpot.PlayerOnTop/Lift/LiftWhy`。`ClipSpots.Install`：`BotMover.CastFromPos` postfix（`AccessTools`、`BotData._owner`，失敗不動），`SphereCast` 0.2 m 從 +0.6 m 往下，`Counts` 排除地形/門/人；`MakeLift`、`RebuildLifts`；事件 `playerOnTop`/`lift`/`lifted`；summary 新欄位；分析器 `rc270_section`。版本仍 2.1.1，標記 RC270。 |
+| 驗證 | 測試第 167 節（這局的玩家高度與隊友高度、台階判斷、抬升高度、抬升範圍、挖洞失敗轉抬升、Format 1 重開、檔案來回、接線、summary、沒有名稱、分析器、文件）；前面各節的標記 pin 依規則遷移。 |
+| 下一步 | RC271：實機。hook 有裝上；圍牆小門兩次後隊友踩門檻，下一局開局生效；其他地方沒有被誤抬升。 |
+
 ## 附錄 A：每個 RC 給實作 session 的起始指示
 
 每個 RC 開新 session 時，第一句話建議是：

@@ -365,6 +365,7 @@ def analyze(parts, source):
     rc201_section(events, w, out)  # RC201: a step crossed backwards over a short published link is not that link
     rc202_section(events, w, out)  # RC202: a nearLeader hand-back to a moving player 4 - 5 m away is a short route
     rc203_section(events, w, out)  # RC203: intended stops, failure episodes, Walk climb progress, takeoff windows passed in one tick
+    rc270_section(events, w, out)  # RC270: bodies lifted onto a threshold the NavMesh runs through
     rc269_section(events, w, out)  # RC269: followers inside something solid on the NavMesh, spots cut out of it
     rc268_section(events, w, out)  # RC268: routes judged by their path end, walk lanes over a vault stay links, patch sides at most 0.6 m
     rc267_section(events, w, out)  # RC267: no walk round the player through a door, a waiting follower stays put, deeper flight walk-aheads
@@ -3064,6 +3065,37 @@ def rc203_intended_stops(events):
         if any(0 <= t - s <= 1.0 for s in stops.get(_rc203_who(e), [])):
             out.add(id(p))
     return out
+
+
+def rc270_section(events, w, out):
+    """RC270 (2.1.1). Raid 20261214-111642 (a large map, RC269): the game's mover puts a bot's body on the NavMesh's height,
+    so at a small door in a concrete fence, whose threshold stood 0.36 m over the NavMesh across the whole doorway, the
+    bodies went through it; a cut there could only disconnect the door, and the player walking on the threshold's top was
+    taken for walking the spot, which refused it. Now the player on a surface above a spot marks it as a step: never cut,
+    and from two passages the bodies the game puts there are lifted onto the surface (so is a spot whose cut disconnected
+    the NavMesh round it)."""
+    summaries = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.agent.summary']
+    last = ((summaries[-1].get('rc269') if summaries else None) or {}).get('clipSpots') or {}
+    on_top = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.clipSpot.playerOnTop']
+    made = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.clipSpot.lift']
+    lifted = [e for e in events if e.get('eventType') == 'v2.clipSpot.lifted']
+    refused = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.clipSpot.refused']
+    store = [e.get('payload') or {} for e in events if e.get('eventType') == 'v2.clipSpot.store' and (e.get('payload') or {}).get('action') == 'read']
+    by_spot = collections.Counter((e.get('payload') or {}).get('spot') for e in lifted)
+    bots = collections.Counter((e.get('bot') or {}).get('nickname') for e in lifted)
+    rises = [float((e.get('payload') or {}).get('rise') or 0) for e in lifted]
+    w('')
+    w('## RC270 bodies lifted onto a threshold the NavMesh runs through')
+    w(f"- Lift hook {'-' if last.get('liftHooked') is None else ('on' if last.get('liftHooked') else 'off')}; lift spots at the raid start {store[-1].get('lifts', '-') if store else '-'}, "
+      f"made this raid {len(made)} " + (', '.join(f"#{p.get('spot')} {p.get('why')}" for p in made[:6]) if made else ''))
+    w(f"- Player on a spot's top {len(on_top)} " + (', '.join(f"#{p.get('spot')} +{p.get('dy')} m" for p in on_top[:6]) if on_top else '')
+      + f"; refused as the player walks it at the bodies' height {len(refused)}")
+    w(f"- Bodies lifted (logged at most every 3 s per body and spot) {len(lifted)}, frames {last.get('liftedFrames', '-')}"
+      + (f", rise {min(rises):.2f} - {max(rises):.2f} m" if rises else '')
+      + (' (' + ', '.join(f'#{s} x{n}' for s, n in by_spot.most_common(6)) + '; ' + ', '.join(f'{b} x{n}' for b, n in bots.most_common(6)) + ')' if lifted else '')
+      + f"; errors {last.get('liftErrors', '-')}")
+    out['rc270'] = {'liftHooked': last.get('liftHooked'), 'liftSpotsMade': len(made), 'playerOnTop': len(on_top), 'lifted': len(lifted),
+                    'liftedFrames': last.get('liftedFrames'), 'refused': len(refused)}
 
 
 def rc269_section(events, w, out):

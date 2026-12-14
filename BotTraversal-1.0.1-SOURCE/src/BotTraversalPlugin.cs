@@ -58,7 +58,7 @@ namespace BotTraversal
 
         private void Startup()
         {
-            Logger.LogInfo("Bot Traversal 2.1.1 loaded: V2-RC269-SPT416");
+            Logger.LogInfo("Bot Traversal 2.1.1 loaded: V2-RC270-SPT416");
             // RC205: F12 for players - plain descriptions; developer options only with "Advanced settings" ticked
             TraversalEnabled = Config.Bind("Bot Traversal", "01 Traversal功能", true,
                 F12("Main switch. Bots vault, climb, jump, drop down and squeeze through the places Bot Traversal has learned - from the way you move and from bots that crossed them. Off: bots move as in the unmodded game.", "01 Enable Bot Traversal", -1));
@@ -131,6 +131,7 @@ namespace BotTraversal
                 global::BotTraversal.CoreV2.Agent.PoseGuard.Install(new HarmonyLib.Harmony("bottraversal.poseguard"));
                 global::BotTraversal.CoreV2.Agent.LookGuard.Install(new HarmonyLib.Harmony("bottraversal.lookguard"));   // RC173c
                 global::BotTraversal.CoreV2.Agent.TeleportGuard.Install(new HarmonyLib.Harmony("bottraversal.teleportguard"));   // RC173h
+                global::BotTraversal.CoreV2.Host.ClipSpots.Install(new HarmonyLib.Harmony("bottraversal.cliplift"));   // RC270: bodies lifted onto a threshold the NavMesh runs through
                 global::BotTraversal.CoreV2.Follow.PatrolStopGuard.Install(new HarmonyLib.Harmony("bottraversal.patrolstop"));   // RC173d
                 global::BotTraversal.CoreV2.Agent.SprintGuard.Install(new HarmonyLib.Harmony("bottraversal.sprintguard"));   // RC173r
                 global::BotTraversal.Api.MoverWriteGuard.Install(new HarmonyLib.Harmony("bottraversal.moveguard"));   // RC173u: a suspended API mover's own Player.Move writes

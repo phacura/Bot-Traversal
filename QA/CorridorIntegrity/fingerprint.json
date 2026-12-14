@@ -1,5 +1,5 @@
 {
-  "dllSha256": "4259F84AD4803FE55196F0085B090D286F0984CA6BAC72CAE5D79C4B9F2716DC",
+  "dllSha256": "0A3A5AC48EE8C22CB6ECAD97B5506F10786BD2B4CE414622E99D48BE064B4921",
   "methods": {
     "\u003Ca\u003Ej__TPar anon[from,to,result,straight,at,hit,stride,waypointsTried,endsStood,via,a,b,planar,dy]\u006014::get_a()": {
       "hash": "B4FE318EAF7F67BC46FB70615EEBAF19AC26BD161FD66879443F616C628A6816",
@@ -103,8 +103,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Caction\u003Ej__TPar anon[map,action,spots,toCut]\u00604::get_action()": {
-      "hash": "8AABC1C264A1050C8F4210E8D622EBE6E906127696B260BA14D4F3D7FAF0B85E",
+    "\u003Caction\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::get_action()": {
+      "hash": "8D5D3E872D9D0D8A539B9A8577477A4F84229223A70D1F1A63F624DEC37F8BB9",
       "calls": null,
       "strings": [],
       "il": null
@@ -919,8 +919,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cat\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_at()": {
-      "hash": "C2A2DFE06B840B3820C8F628584F015B5730729B8F9B267DA855B41AAB4F36B6",
+    "\u003Cat\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_at()": {
+      "hash": "1966CA81D602345D138383001BBECA8FD804F39722C297E867D2328020EABECC",
       "calls": null,
       "strings": [],
       "il": null
@@ -933,6 +933,12 @@
     },
     "\u003Cat\u003Ej__TPar anon[spot,origin,at,radius,wanted,exits,ring,pairs]\u00608::get_at()": {
       "hash": "D7B5357D477D83C4D2A930064C8FAE6054A8D770CFF0FFC1D3253EFCCDFF4E87",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cat\u003Ej__TPar anon[spot,rise,at,why]\u00604::get_at()": {
+      "hash": "83B31190B050924B2F2BA73F35B435059A3885FC898BD141E458B722BF4F2B53",
       "calls": null,
       "strings": [],
       "il": null
@@ -2187,6 +2193,18 @@
     },
     "\u003Ccause\u003Ej__TPar anon[type,cause,noAttempt,pending,armed]\u00605::get_cause()": {
       "hash": "037CE3615747D47FCCDE1B1F27AA21BFD4D9ED03579086BA29060AF5712C3563",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Ccenter\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::get_center()": {
+      "hash": "E89E91ECDB22A132CD9E8A812C1FC71D9FCBFF0241F55D7A37FAF413F8326881",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Ccenter\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::get_center()": {
+      "hash": "FDC29F7DAE6D5A2C11966C9501EFD10E73F4D212EA41214BA66372D35105A569",
       "calls": null,
       "strings": [],
       "il": null
@@ -3871,8 +3889,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ccut\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_cut()": {
-      "hash": "E9630AB24343AD54ED4DA8CAB5CAB1C8BAD608C096524FA7CA3C87B75E0EC342",
+    "\u003Ccut\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_cut()": {
+      "hash": "9E6D54C83FA9C2BFB487C3535DBF74733537FF2B27DB3F9BEF1B9A8A5CE065A4",
       "calls": null,
       "strings": [],
       "il": null
@@ -3889,20 +3907,20 @@
       "strings": [],
       "il": null
     },
-    "\u003CcutNow\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_cutNow()": {
-      "hash": "C0070CD4A1B88537CCB418776FCF8AB573DB23114A60058FE730480F69670B3A",
+    "\u003CcutNow\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_cutNow()": {
+      "hash": "B0197386A85ED72CFD9266C92B3EE1D1C0DA36B37A3FF602FC600E0FEA555945",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003Ccuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_cuts()": {
-      "hash": "FDE714E13BB441461155B32E02398AFA16E34953AC0B6CD7E2D5782592E52116",
+    "\u003Ccuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_cuts()": {
+      "hash": "4627769068C758A887C345E3B80B784D1D58B3E3AEB5B5CE64AE92CA3C40DA2F",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003CcutsOff\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_cutsOff()": {
-      "hash": "33D0C0BD2BCFBEE4711B92429EE13B9F4E6D724B5A973232FC3D30C934EEA057",
+    "\u003CcutsOff\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_cutsOff()": {
+      "hash": "CB3FE8E9D0CB8108BCCD52745DEDA18E1A78B8A5149464759B6239725B6AB804",
       "calls": null,
       "strings": [],
       "il": null
@@ -4195,8 +4213,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cdetours\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_detours()": {
-      "hash": "8597C720474B88F769F1B1DDD8404906F7BB990CCFB5F6752FB30356A2F68FED",
+    "\u003Cdetours\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_detours()": {
+      "hash": "AC0BAD36C62484976E47429D8153C6C97796CD9D345DA493FA63C72534DF62FC",
       "calls": null,
       "strings": [],
       "il": null
@@ -4899,6 +4917,12 @@
     },
     "\u003Cdy\u003Ej__TPar anon[reason,action,outcome,from,to,gap,dy,agent,btRoute]\u00609::get_dy()": {
       "hash": "AD49FC8267B9B0944794E36A21B21C00EEA43B9066D98CB84C597A45DC73F96F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cdy\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::get_dy()": {
+      "hash": "EF4A1F84308F039F0CB2C1AE91EBE4F3B827FB789907CCB272A377B5DB6ABE90",
       "calls": null,
       "strings": [],
       "il": null
@@ -6403,8 +6427,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cerrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_errors()": {
-      "hash": "53487F1A0537CB752FD4B741CDE949008C301A1494340AAF44491D5C630DCBC4",
+    "\u003Cerrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_errors()": {
+      "hash": "9FAB360B2C38DF8B1E15C6C394CA39FEAE72A243A4ED1CDC87F8F5D0BADEBC2B",
       "calls": null,
       "strings": [],
       "il": null
@@ -6499,8 +6523,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CexcludedHits\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_excludedHits()": {
-      "hash": "D7F01CE1E76AB3FD22A81715C33EDBE6C6D98FA9AC24F448A8CB46C9AC09400F",
+    "\u003CexcludedHits\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_excludedHits()": {
+      "hash": "2A696BCBA005C1B1CB59589D78FCCE884B836219C76951B9BF730DBD829B2460",
       "calls": null,
       "strings": [],
       "il": null
@@ -7891,8 +7915,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cfull\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_full()": {
-      "hash": "C51B66F2AD6143BA88F47F5EBB19D55EF205811BCDEDF3EF3901A1F0873249FA",
+    "\u003Cfull\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_full()": {
+      "hash": "6D5E5F820987D982A0C731E74FD3CC13D14494FEBB676D57D0E3194DFBF60DC6",
       "calls": null,
       "strings": [],
       "il": null
@@ -9601,8 +9625,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CisNew\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_isNew()": {
-      "hash": "7384986D00F7A2E0D61DFC21E7552B77694D8BA230F2E2713B252744A8FAD547",
+    "\u003CisNew\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_isNew()": {
+      "hash": "CEB3CE934F6EAD91A85608CF95AE265D243BA95A35BF7AE8D411F6D8856ED2A5",
       "calls": null,
       "strings": [],
       "il": null
@@ -10531,8 +10555,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Ckind\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_kind()": {
-      "hash": "048379655C947AA8B365671E43E0CA6A19C9F124BFAFA992A2B372EED1F33906",
+    "\u003Ckind\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_kind()": {
+      "hash": "293F1F9D6A8F565299DEC2AC0807A27FA130C07DB712A32645909ED93A15DD2D",
       "calls": null,
       "strings": [],
       "il": null
@@ -12061,6 +12085,60 @@
       "strings": [],
       "il": null
     },
+    "\u003Clift\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_lift()": {
+      "hash": "D585F376DE4D41F54429C4FC8108585A8C16F38FB5118BF18D191FCE0F0A03E6",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CliftedFrames\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_liftedFrames()": {
+      "hash": "9B996784682023D7F43C4E0AE2A88E0DAE4507B57F5B9C172D660748BE71F9CD",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CliftErrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_liftErrors()": {
+      "hash": "776F544D8C94FAC76B3905508A2F7F9B0D0983610903F554CD9F67AEB52466FB",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CliftEvents\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_liftEvents()": {
+      "hash": "76FB9D46B51118D03FCCACDD2D32B8546AB2E966EF7779EBFD0C10DFC1D1FF74",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CliftHooked\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_liftHooked()": {
+      "hash": "C4568942172D1B7FAA91375F7C48DF7D3A6F06BE189DC6A591276BBA5E750DC2",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CliftHooked\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::get_liftHooked()": {
+      "hash": "8661B8D2F81DAD2563CD1AEED70753C29ED5026274E13225C51C88B22F36B23F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Clifts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_lifts()": {
+      "hash": "541518D633B3D3F59BD3F891106A52F751D328FE98C824F63A8FD439FEE42F32",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Clifts\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::get_lifts()": {
+      "hash": "0130D4C2EEEF6DD1615086C517F35CAA9D17E2B5265C78169B3E4C381DB6D809",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CliftSpots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_liftSpots()": {
+      "hash": "D127A4431B04129EAC94DFF1FD021D6DFA0C867D9CCA0106879DC3033544321B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cline\u003Ej__TPar anon[edgeId,kind,cls,step,line,denied,holder,chainLink]\u00608::get_line()": {
       "hash": "FB0B40AD0B16FFC835B392CD391A013B57F2C250869EC1754C96041CBB2E2D46",
       "calls": null,
@@ -12169,8 +12247,8 @@
       "strings": [],
       "il": null
     },
-    "\u003ClinkEndHolds\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_linkEndHolds()": {
-      "hash": "1C5837E07B8B3B2FE35F4387BD3E56DB2282AB5A3BF497FC944A04D1CD6FBA25",
+    "\u003ClinkEndHolds\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_linkEndHolds()": {
+      "hash": "A59E130678ED7544A3A47A6A21FE7BA2F35A916E0B6C864BF214797F4F35C574",
       "calls": null,
       "strings": [],
       "il": null
@@ -12337,8 +12415,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cloaded\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_loaded()": {
-      "hash": "76A345836CE99FC6F5A6DB9334A44E25C50E459F246D4099C5BD7F1FBD8A0588",
+    "\u003Cloaded\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_loaded()": {
+      "hash": "C7E0F996E0520E16F4F0FE39A1DFAA033C54CFADA544D7B19D4D7F89140E5522",
       "calls": null,
       "strings": [],
       "il": null
@@ -12691,8 +12769,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cmap\u003Ej__TPar anon[map,action,spots,toCut]\u00604::get_map()": {
-      "hash": "984B6DC25F815B724F3AF520DFD82C5522CEBF7979552F7F8FC4FC80420AB3F6",
+    "\u003Cmap\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::get_map()": {
+      "hash": "BA9DA4AA2ECCC6D51594F2E954C8FF94DC5099D12F72C6D3C1CC5EFB74EF539B",
       "calls": null,
       "strings": [],
       "il": null
@@ -14107,8 +14185,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CnewSpots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_newSpots()": {
-      "hash": "72D21A8ECAB2AD4F8D57300ADF19E0F655B20129E16B189FC38DA20C55F47EB6",
+    "\u003CnewSpots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_newSpots()": {
+      "hash": "CEC09C81597F2D6FF5BF0821A912883537C2FA592A56FE75A8B58377B176A3A2",
       "calls": null,
       "strings": [],
       "il": null
@@ -14233,8 +14311,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CnotChecked\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_notChecked()": {
-      "hash": "DF46184F0FE648A6AF3C258150EEF60AE3A1A4883B493E11A13B923C2B4F9772",
+    "\u003CnotChecked\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_notChecked()": {
+      "hash": "69C67FB62494C7CF420572385D961DE2176E500662301EDE8512654AF6405493",
       "calls": null,
       "strings": [],
       "il": null
@@ -15475,20 +15553,32 @@
       "strings": [],
       "il": null
     },
-    "\u003Cpassages\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_passages()": {
-      "hash": "0501BD5FE98FAAA3540654465CAEA51D9BF3A098F38E967B4CF0ABA9AADF3088",
+    "\u003Cpassages\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_passages()": {
+      "hash": "BB96962FBD29797897D4F2D53FC4456A9F53CBF21E86EE84D6494047C3C6455B",
       "calls": null,
       "strings": [],
       "il": null
     },
-    "\u003Cpassages\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_passages()": {
-      "hash": "650243CEDC8E93A87CC4ADB7E69335F1090D55473E7AC024DB2968E251CCED98",
+    "\u003Cpassages\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_passages()": {
+      "hash": "2EC90F174C9A72A613E72255F6EECB5271E6A2B6AE72925CA7AF8F4711E66BEB",
       "calls": null,
       "strings": [],
       "il": null
     },
     "\u003Cpassages\u003Ej__TPar anon[spot,origin,at,radius,hole,passages,raids,ring]\u00608::get_passages()": {
       "hash": "3704E2A5CC979DE34FCA1FDE858ED6573EA12F0E997463A42EF036C74508C07E",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cpassages\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::get_passages()": {
+      "hash": "F6D8E7FF4B31F245A3FCCD218E870ABE3B2F055D94D0D25307082495E34FA697",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cpassages\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::get_passages()": {
+      "hash": "3DE70390299F5BC1887424092EFFF5E01E16BA31A4AC9E7BAA0C0FA5B0082BD4",
       "calls": null,
       "strings": [],
       "il": null
@@ -16261,6 +16351,12 @@
       "strings": [],
       "il": null
     },
+    "\u003Cplayer\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::get_player()": {
+      "hash": "948D56025503ED82BA4099689C24CF09B2CED027C7F9E2494A17CED9DCC54FE9",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "\u003Cplayer\u003Ej__TPar anon[spot,why,player,center,passages]\u00605::get_player()": {
       "hash": "3AEA550A38C3584D50BBAAD09C903C8469735856A44EDD844F54BD6304EA5768",
       "calls": null,
@@ -16293,6 +16389,24 @@
     },
     "\u003CplayerMetres\u003Ej__TPar anon[agent,sinceScan,playerMetres,route,routeUsesLink,corners,logic,lastScanUsedLink]\u00608::get_playerMetres()": {
       "hash": "1E6A01E0460374741DE31E9A828A8B53944A70AA07BD91287B78D4146427A267",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CplayerOnTop\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_playerOnTop()": {
+      "hash": "EA9D15FD643A45C81FFF90F9EECF3C52BDE58E07021DB803D222F784E5DA9782",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CplayerOnTop\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_playerOnTop()": {
+      "hash": "77B55F49BEDCC5E8817697519262425890C087CB4F13B18D6F80B754D4849179",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003CplayerOnTop\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::get_playerOnTop()": {
+      "hash": "8A6A9C6F9C7B51A66E994168CD5F4A785CDBDEA356F0F6D0B5AD95BC70912228",
       "calls": null,
       "strings": [],
       "il": null
@@ -16339,8 +16453,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CplayerWalks\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_playerWalks()": {
-      "hash": "9EB999C3173329DF9F5393A5C386987AC431D45A53358465A94B953282DE90E4",
+    "\u003CplayerWalks\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_playerWalks()": {
+      "hash": "7A88B856293D3E26846ED3F7D9F49F2C2878DB93E5351B6DCB032BAEF8615F08",
       "calls": null,
       "strings": [],
       "il": null
@@ -16669,8 +16783,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cprobes\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_probes()": {
-      "hash": "9092B87C5AED9352AF3E7BACB8CE85FCB5715CA364FDC9598D421320E5E91525",
+    "\u003Cprobes\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_probes()": {
+      "hash": "ECD7B0E4734FEB7FAAA273A1533D906875E397B8E2A7C4883C9902ECB1D8F336",
       "calls": null,
       "strings": [],
       "il": null
@@ -16963,8 +17077,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cradius\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_radius()": {
-      "hash": "3BAF194E0806F4B28D448B61360536814F26472C0D7184D5ADCF6CA55D1F965D",
+    "\u003Cradius\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_radius()": {
+      "hash": "9D7F5973F2A1D84BA16BEB5868CF2B0231610EA6176F816875AA34FA447A3CCD",
       "calls": null,
       "strings": [],
       "il": null
@@ -16983,6 +17097,12 @@
     },
     "\u003Cradius\u003Ej__TPar anon[spot,origin,at,radius,wanted,exits,ring,pairs]\u00608::get_radius()": {
       "hash": "B44E464264F2EC4936E6ED8DBD791F0216A5334186E867A706906167C573ECE4",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cradius\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::get_radius()": {
+      "hash": "6C4232FC90B5A1F9B1BB22842D564B19B7DCF2DAF9F4D9FD5853BDE84E470F13",
       "calls": null,
       "strings": [],
       "il": null
@@ -17011,8 +17131,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Craids\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_raids()": {
-      "hash": "B9023AA719CA766AB3ACAF32F256657CACC083B5E0C33E359EEBAB0505362F8D",
+    "\u003Craids\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_raids()": {
+      "hash": "B134043B43E443C3FE59A8DDC775C32D4C477FF4B9F51CECDF99A3C04E055F9F",
       "calls": null,
       "strings": [],
       "il": null
@@ -18139,8 +18259,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Crecuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_recuts()": {
-      "hash": "BF433329D028ABA1DA9843FC581CF36370F08971F7490EAC6F2C92ABB36B3A07",
+    "\u003Crecuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_recuts()": {
+      "hash": "5EB8646601BDBEE3CA4C2B2C92A6F72C48C41E60D39F53D8028D5566A34CD2DA",
       "calls": null,
       "strings": [],
       "il": null
@@ -18427,8 +18547,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Crefused\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_refused()": {
-      "hash": "A192863BD140001323358F702BEC50272A35037C218B6D33EABDD146B7CBD31E",
+    "\u003Crefused\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_refused()": {
+      "hash": "E89B08E35D77A00F035F983D8D19E7C6D38042BE033089C8EE74EE2E56030C6D",
       "calls": null,
       "strings": [],
       "il": null
@@ -19257,6 +19377,12 @@
     },
     "\u003Crise\u003Ej__TPar anon[lateral,maxLateral,slides,left,right,outwardRefused,headOn,overlapsIgnored,hit,exitSidePath,climbs,rise,lane]\u006013::get_rise()": {
       "hash": "B5BCE83741E5C04DEC25E76741FB9DB76AF045F61DE7101CB94284F9175773B4",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Crise\u003Ej__TPar anon[spot,rise,at,why]\u00604::get_rise()": {
+      "hash": "33D315A629D827F190B5FB87CF566B8F41DF8BA581672C1AAFABD0BF56124C5C",
       "calls": null,
       "strings": [],
       "il": null
@@ -20773,8 +20899,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Csink\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_sink()": {
-      "hash": "BB3A4A52B8BF8B7A34193341E4A830B733E0731CEB3007115DCF225910674767",
+    "\u003Csink\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_sink()": {
+      "hash": "166223B2A8BE130C35C102E728881270E3D482A7A89F41724965554CC74F096C",
       "calls": null,
       "strings": [],
       "il": null
@@ -21361,8 +21487,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cspot\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_spot()": {
-      "hash": "983240D8ADB3CD218F799CAB6A5C51838F17AFF04598579639A591550D29F714",
+    "\u003Cspot\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_spot()": {
+      "hash": "3431C1B5A521E20DABA92001188C6EB329B47B6CA6F2FDBFD3955EA11684A064",
       "calls": null,
       "strings": [],
       "il": null
@@ -21393,6 +21519,24 @@
     },
     "\u003Cspot\u003Ej__TPar anon[spot,origin,kept,why,pairsBefore,pairsAfter,ring]\u00607::get_spot()": {
       "hash": "4602D4DF5C95EF769122916C2012853EF180B9F13D515446BCA27ED70DFADF62",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cspot\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::get_spot()": {
+      "hash": "A0CD58F465FE1434955C2510337055F040E68302D07D25FEAF1B663781226EFB",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cspot\u003Ej__TPar anon[spot,rise,at,why]\u00604::get_spot()": {
+      "hash": "3F84A92FF2ED5F041013734BB9279B130B2527D9835B342B96C960F0FD069602",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cspot\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::get_spot()": {
+      "hash": "9822F4DC916737E0CD46A7CF3A13C378BB501E50AD31EAD591FEC41E0CF9BE1C",
       "calls": null,
       "strings": [],
       "il": null
@@ -21433,8 +21577,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cspots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_spots()": {
-      "hash": "4CD36BA57F381A65F1743FCC24BBABE86F43E2604C574E2A354686A10745DF0C",
+    "\u003Cspots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_spots()": {
+      "hash": "D37B951876899852A74F713D7772565DE4FEDD229F293E15AA8F5B7E15CE35CF",
       "calls": null,
       "strings": [],
       "il": null
@@ -21445,8 +21589,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cspots\u003Ej__TPar anon[map,action,spots,toCut]\u00604::get_spots()": {
-      "hash": "3E35E3FE8F1388C4C9DF5F2BFF6D502DB5E4D35444429213EA90953C7E912B0B",
+    "\u003Cspots\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::get_spots()": {
+      "hash": "819891B8455F9F7F2F19DCB25414CB68A6B4F5058412702798C72DA2F447DF0E",
       "calls": null,
       "strings": [],
       "il": null
@@ -21967,8 +22111,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CstartCuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_startCuts()": {
-      "hash": "812F77B137DF79049791CCF5A4B76F689AFE1B8B6E40B395CDFCA15B5A563768",
+    "\u003CstartCuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_startCuts()": {
+      "hash": "EB3E6F420EEB27E8E1808EA96792E66BAB037DC95B3FDE8FEFF1ECCB7375916D",
       "calls": null,
       "strings": [],
       "il": null
@@ -22813,8 +22957,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Csunk\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_sunk()": {
-      "hash": "9B9CBA3123BF692B4C2A3F6DA77743B4ACC1244818684C0CDAD2B854985C6CA5",
+    "\u003Csunk\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_sunk()": {
+      "hash": "49FC46BA4D3B65FE879A87A084E8617229797337C1DAA6BD75315495F9BE0C73",
       "calls": null,
       "strings": [],
       "il": null
@@ -23449,8 +23593,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CtoCut\u003Ej__TPar anon[map,action,spots,toCut]\u00604::get_toCut()": {
-      "hash": "45BC00E6EBB2929DDEC3DCFF4A2FF950DAE0849CC03484BF36B814C3E2AADFB9",
+    "\u003CtoCut\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::get_toCut()": {
+      "hash": "B8FDD1CCC390CD840E2F48E9909D87608B2C426BD0A8DB238692C5DB0D5393B1",
       "calls": null,
       "strings": [],
       "il": null
@@ -24181,8 +24325,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cverified\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_verified()": {
-      "hash": "BEE8DD671DAC1CC6B812327AE7431F11E7C5284F507BDE68C5341A5D3FA815AD",
+    "\u003Cverified\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_verified()": {
+      "hash": "7DF8BC2DAA18D7FF9DAF25ABE96A5FD184D243612F878B15B022D08745D6401F",
       "calls": null,
       "strings": [],
       "il": null
@@ -24601,8 +24745,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cwalls\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_walls()": {
-      "hash": "522F227A97D9BE55FE516F6EA715B56333C8E33FC6B6367911B4D09CA7035CE5",
+    "\u003Cwalls\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_walls()": {
+      "hash": "C8B871FFB8136C37E9ECBC6BDAC5D9D68C0C1AC001CE630717D875FBCEEBF3C2",
       "calls": null,
       "strings": [],
       "il": null
@@ -24733,8 +24877,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cwhat\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::get_what()": {
-      "hash": "78D777CB601C8F728E6B157E52E2FD7ED4C121B7C6B960DDCD91ACDEAD9195C0",
+    "\u003Cwhat\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::get_what()": {
+      "hash": "A790BFEB60B24EF51D21BC078C9F9F6BFF6944F4331CE24D42CFD14287046026",
       "calls": null,
       "strings": [],
       "il": null
@@ -24885,6 +25029,18 @@
     },
     "\u003Cwhy\u003Ej__TPar anon[spot,origin,kept,why,pairsBefore,pairsAfter,ring]\u00607::get_why()": {
       "hash": "DC5AC964510C08BA6A5CB6DAA071D2A1734805BEBBC7DBB7BCBB8C8482BF25CF",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cwhy\u003Ej__TPar anon[spot,rise,at,why]\u00604::get_why()": {
+      "hash": "126A8C68D79565996C541FC15AC651DD51912F572DDA1EBE34973DF21755502D",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "\u003Cwhy\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::get_why()": {
+      "hash": "DB64AF1A567CB0404ADC7B198E5874375E25382A4E25DB7DD4A51E9BC9DBCBF5",
       "calls": null,
       "strings": [],
       "il": null
@@ -25045,8 +25201,8 @@
       "strings": [],
       "il": null
     },
-    "\u003CwriteErrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_writeErrors()": {
-      "hash": "27254979294CC46C4FEA2159985C5638FC2326EDE09E9DD91692FBBA14816A72",
+    "\u003CwriteErrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_writeErrors()": {
+      "hash": "EE96DEAFAA9B37F922339C8BB18E11971E10A38E9BDDF96537E5F7EA5EC198F6",
       "calls": null,
       "strings": [],
       "il": null
@@ -25117,8 +25273,8 @@
       "strings": [],
       "il": null
     },
-    "\u003Cwrites\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::get_writes()": {
-      "hash": "FD6B5EA8981FC52BED3B4A931B091332F9843673B6CD6C439F40ADE31B9D8593",
+    "\u003Cwrites\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::get_writes()": {
+      "hash": "F9EC246FE6F70A2865C12FA8D8275B6F2AE3E12A73FC1150C19C60B2B368A78C",
       "calls": null,
       "strings": [],
       "il": null
@@ -28339,8 +28495,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::Equals(System.Object)": {
-      "hash": "9AC70D2F3172F853F66BDB19F70E2ABADF09FFE225257BCC54E44D47C29281C9",
+    "System.Boolean anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::Equals(System.Object)": {
+      "hash": "97B65704997C46857BB47BC3E4B2B45BB4AE4267AC8913A6200098DFC096AA83",
       "calls": null,
       "strings": [],
       "il": null
@@ -28405,8 +28561,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[map,action,spots,toCut]\u00604::Equals(System.Object)": {
-      "hash": "2BDCB5A7430B2500751E469F20D2CC329720A024F75A1C6944C7156D11843052",
+    "System.Boolean anon[map,action,spots,toCut,lifts,liftHooked]\u00606::Equals(System.Object)": {
+      "hash": "D42F4810A63FD5C87C9D31E4F17C001B7EB8FB1C9BCCDFBC23761C7670A4318C",
       "calls": null,
       "strings": [],
       "il": null
@@ -29683,8 +29839,8 @@
       "strings": [],
       "il": null
     },
-    "System.Boolean anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::Equals(System.Object)": {
-      "hash": "1A93726FA57A3467E30D99D56B10AAF9F96D39001514D329397091E983AE658E",
+    "System.Boolean anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::Equals(System.Object)": {
+      "hash": "DC892C7D307BC40B45FE6A5485A33B55C2621F33C530D24304D1145D19743CFE",
       "calls": null,
       "strings": [],
       "il": null
@@ -29715,6 +29871,24 @@
     },
     "System.Boolean anon[spot,origin,kept,why,pairsBefore,pairsAfter,ring]\u00607::Equals(System.Object)": {
       "hash": "8EA13EB74C51E95E8A3748260B7AAA7BABE4C412DBDF97941C6F54599617BE5F",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[spot,player,center,dy,passages]\u00605::Equals(System.Object)": {
+      "hash": "4D14FE2D8753A19BB31C445542A98BBE5FE3D9742C7D207309379BBC6503C9F3",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[spot,rise,at,why]\u00604::Equals(System.Object)": {
+      "hash": "A6BE2B9FE4B375003086D7CB2F634844244BCD008FF69CBAAC264FE3B678BD43",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean anon[spot,why,center,radius,passages,playerOnTop]\u00606::Equals(System.Object)": {
+      "hash": "834411F460260EF9426A551D61B1B95C048504B38375C4A3150565299827F853",
       "calls": null,
       "strings": [],
       "il": null
@@ -34899,7 +35073,7 @@
       "il": null
     },
     "System.Boolean BotTraversal.CoreV2.Host.ClipSpotPolicy::Cuttable(BotTraversal.CoreV2.Host.ClipSpot)": {
-      "hash": "91E53D190AC4A14EC35C98E5CE4A1061C7B4FAE4D9A071171EBC64F884B4CF67",
+      "hash": "F86EC43B542E8C549D4EFBA5CEBD3E42D366B03C10DF481DBCFCC3F1D33BEE2C",
       "calls": null,
       "strings": [],
       "il": null
@@ -34928,8 +35102,32 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Host.ClipSpotPolicy::InLiftReach(BotTraversal.CoreV2.Host.ClipSpot,BotTraversal.CoreV2.Knowledge.V3)": {
+      "hash": "DFE2F215E018E2832B2B1DE4944ACBDF547391FBC53EA2B6BB680B94F6193693",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Host.ClipSpotPolicy::IsSunk(System.Single,System.Single)": {
       "hash": "5A950D7A40FFD1CDC98D6934B3FC6A85C4FDD366CDAB2A15560FE0F11ECD219C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.ClipSpotPolicy::Liftable(System.Single)": {
+      "hash": "3174EDDF3A1E8404814DD79232532BB2291CA79462CBEC231426F0FED5EDD988",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftsAfterCut(System.String,System.Int32)": {
+      "hash": "82E8EE3910A64D48AEA71BD0CB6296F454096D8641CB74B6B299589092A3228C",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Boolean BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftsByPlayer(BotTraversal.CoreV2.Host.ClipSpot)": {
+      "hash": "2E74CD084F716B111CAD1F41849F5962CBE82401D97D8AE78E74005F23230BE6",
       "calls": null,
       "strings": [],
       "il": null
@@ -34940,8 +35138,14 @@
       "strings": [],
       "il": null
     },
+    "System.Boolean BotTraversal.CoreV2.Host.ClipSpotPolicy::PlayerOnTop(BotTraversal.CoreV2.Host.ClipSpot,BotTraversal.CoreV2.Knowledge.V3)": {
+      "hash": "6420FF481015B7F70C5948AE8EC018AF729514B84C62D9C1FB4CDB4A555FFE02",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
     "System.Boolean BotTraversal.CoreV2.Host.ClipSpotPolicy::PlayerWalks(BotTraversal.CoreV2.Host.ClipSpot,BotTraversal.CoreV2.Knowledge.V3)": {
-      "hash": "791E8FA3B075D9B35738A45CA9C101896CB724287DA18C6BB57E5DA4AC95B823",
+      "hash": "B7316A22C9AFE5609BB4E193945A4C1CCE8BF8E759AAFA42B2855460C9A549CA",
       "calls": null,
       "strings": [],
       "il": null
@@ -37931,7 +38135,7 @@
       "il": null
     },
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Host.ClipSpot\u003E BotTraversal.CoreV2.Host.ClipSpotPolicy::Parse(System.String)": {
-      "hash": "38DC9A4FC7F48899BDA2493C219663A5811B9A706397F34AA5E22265A4D42CB9",
+      "hash": "D3489CC6FCEDC717A92CFA322782C2D3DE0698BDE266E727AA2AA9C90FFCF67C",
       "calls": null,
       "strings": [],
       "il": null
@@ -40004,8 +40208,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::GetHashCode()": {
-      "hash": "A9B02CA850A01671F5B6B097ED0139226BF961A6B4A211AE5F726BB5D7132768",
+    "System.Int32 anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::GetHashCode()": {
+      "hash": "F3A4C1B73D2891130E825481C6BF58F4ABC56F00358A1C9BC8912F5A2B8729F0",
       "calls": null,
       "strings": [],
       "il": null
@@ -40070,8 +40274,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[map,action,spots,toCut]\u00604::GetHashCode()": {
-      "hash": "F4D5441C448DA0C55B0372938E2BDD4CE6357F2E569150AEA430EF427358FC56",
+    "System.Int32 anon[map,action,spots,toCut,lifts,liftHooked]\u00606::GetHashCode()": {
+      "hash": "B21EDC97176B8100FB8B78F12D8DAF83ED3D47E745EB316D40D81AD252F1B625",
       "calls": null,
       "strings": [],
       "il": null
@@ -41348,8 +41552,8 @@
       "strings": [],
       "il": null
     },
-    "System.Int32 anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::GetHashCode()": {
-      "hash": "152C8C533EF974A8B0FC0167BCAEE4191EB90AAB7BF5BD2E49A3AA8D25608FE9",
+    "System.Int32 anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::GetHashCode()": {
+      "hash": "7CA4FA67615B109971FA44041C7028DEB4FC77290917DCB613348DDB775AC181",
       "calls": null,
       "strings": [],
       "il": null
@@ -41380,6 +41584,24 @@
     },
     "System.Int32 anon[spot,origin,kept,why,pairsBefore,pairsAfter,ring]\u00607::GetHashCode()": {
       "hash": "EF85561F6F6B65538D909E81ED453817C08A174182961B25E447A11B79112418",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[spot,player,center,dy,passages]\u00605::GetHashCode()": {
+      "hash": "E5B4E2EDD5C164E553C0BF49680FBD30BC0B1D81D6C78F1EBAA491DCA5B4D32B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[spot,rise,at,why]\u00604::GetHashCode()": {
+      "hash": "DC7F907ABE2FA15B706EFB918D638AF7AC9E4E140A2F82C8C0358A24E8BE5A6B",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Int32 anon[spot,why,center,radius,passages,playerOnTop]\u00606::GetHashCode()": {
+      "hash": "28E8D6E37F01FA05EA4A13DBDB956E788575092F9C8236A58160A8A398A9B17C",
       "calls": null,
       "strings": [],
       "il": null
@@ -43629,7 +43851,7 @@
       "il": null
     },
     "System.Object BotTraversal.CoreV2.Host.ClipSpots::Summary()": {
-      "hash": "43946607DE61DD5D029E055F56BC8351D909D406ABBBDC3D7C8FD54EC69CB185",
+      "hash": "66610AC799ED8BC440F52B6F17F04CB33F02E01ADAC73FBBB6E0641E0624B13D",
       "calls": null,
       "strings": [],
       "il": null
@@ -47516,8 +47738,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::ToString()": {
-      "hash": "9A944CFDA86BBB7B6CE5739AC3602C980E05F116AC2C26D20062986A46B10454",
+    "System.String anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::ToString()": {
+      "hash": "3FA94367283C8D186A7089C7A5B00F18E0DFD241E86E87B25E0DC54DA9950D4F",
       "calls": null,
       "strings": [],
       "il": null
@@ -47582,8 +47804,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[map,action,spots,toCut]\u00604::ToString()": {
-      "hash": "F3FB33CBE980789BC84A4A2734FAFD42CAE2E44F0D3167B13A905B27507A0F06",
+    "System.String anon[map,action,spots,toCut,lifts,liftHooked]\u00606::ToString()": {
+      "hash": "246B7CD323CFE1F6358B61657AF35C19B92EB5A35DB623247E615E1B11BAF6D9",
       "calls": null,
       "strings": [],
       "il": null
@@ -48860,8 +49082,8 @@
       "strings": [],
       "il": null
     },
-    "System.String anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::ToString()": {
-      "hash": "B32F304EB6DDA7250BDD358275A2A2CD9F9927452B7270DB8873A8D623CDE90F",
+    "System.String anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::ToString()": {
+      "hash": "86F5586EC074745B597CCC5BC7E20ACBE20D37162D70A0E2250E52A9872D91FA",
       "calls": null,
       "strings": [],
       "il": null
@@ -48892,6 +49114,24 @@
     },
     "System.String anon[spot,origin,kept,why,pairsBefore,pairsAfter,ring]\u00607::ToString()": {
       "hash": "BB20A1497661AA18F8F03CC44DD10969F927B40B138AAA78417DFF31439441D6",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String anon[spot,player,center,dy,passages]\u00605::ToString()": {
+      "hash": "0C7C8DD1355C70A4409226D1330DBDF71DF9A4FD0B2EFFBA50401020F490A4F5",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String anon[spot,rise,at,why]\u00604::ToString()": {
+      "hash": "1D6C88789FEBBE3A8EF6054A36E4E58861B2A550368B51BD504822B43A1EFB7A",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.String anon[spot,why,center,radius,passages,playerOnTop]\u00606::ToString()": {
+      "hash": "1848A3868F7F78905CCB1F109D0C59569723EE67B6A073124909AE7F9136BDD1",
       "calls": null,
       "strings": [],
       "il": null
@@ -49993,7 +50233,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.CandidateStore::get_Release()": {
-      "hash": "4E5AE996B227E7FA1E282CCFA2168ED568DF321E06DE088D7DB2355A3A74EA53",
+      "hash": "DB3039C783CC08FA38AD9D5B40D3EB587233BA5A0D02382D296A41BA51616647",
       "calls": null,
       "strings": [],
       "il": null
@@ -50023,7 +50263,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.ClipSpotPolicy::ToJson(System.String,System.String,System.Collections.Generic.IList\u00601\u003CBotTraversal.CoreV2.Host.ClipSpot\u003E)": {
-      "hash": "13824888E4F64CA59323D67F5AFEF9928E6931612B4A38BD4138B5D4B0E005BC",
+      "hash": "CEE9E72819AE4BF654D3C578C7284E1A52785FEBD3B4467604EF3D831A359E07",
       "calls": null,
       "strings": [],
       "il": null
@@ -50149,7 +50389,7 @@
       "il": null
     },
     "System.String BotTraversal.CoreV2.Host.OutcomeLedgerStore::get_Release()": {
-      "hash": "4E5AE996B227E7FA1E282CCFA2168ED568DF321E06DE088D7DB2355A3A74EA53",
+      "hash": "DB3039C783CC08FA38AD9D5B40D3EB587233BA5A0D02382D296A41BA51616647",
       "calls": null,
       "strings": [],
       "il": null
@@ -52566,8 +52806,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::.ctor(\u003Cloaded\u003Ej__TPar,\u003Cspots\u003Ej__TPar,\u003CcutNow\u003Ej__TPar,\u003Cprobes\u003Ej__TPar,\u003Csunk\u003Ej__TPar,\u003Cwalls\u003Ej__TPar,\u003CexcludedHits\u003Ej__TPar,\u003Cpassages\u003Ej__TPar,\u003CnewSpots\u003Ej__TPar,\u003Ccuts\u003Ej__TPar,\u003CstartCuts\u003Ej__TPar,\u003Crecuts\u003Ej__TPar,\u003Cverified\u003Ej__TPar,\u003CcutsOff\u003Ej__TPar,\u003Cdetours\u003Ej__TPar,\u003CnotChecked\u003Ej__TPar,\u003CplayerWalks\u003Ej__TPar,\u003ClinkEndHolds\u003Ej__TPar,\u003Cfull\u003Ej__TPar,\u003Cwrites\u003Ej__TPar,\u003CwriteErrors\u003Ej__TPar,\u003Cerrors\u003Ej__TPar)": {
-      "hash": "B0E3F2B7E1424D54A4FBAB9A333866C235B9F1DE94556F028354A70040C11A18",
+    "System.Void anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::.ctor(\u003Cloaded\u003Ej__TPar,\u003Cspots\u003Ej__TPar,\u003CcutNow\u003Ej__TPar,\u003Cprobes\u003Ej__TPar,\u003Csunk\u003Ej__TPar,\u003Cwalls\u003Ej__TPar,\u003CexcludedHits\u003Ej__TPar,\u003Cpassages\u003Ej__TPar,\u003CnewSpots\u003Ej__TPar,\u003Ccuts\u003Ej__TPar,\u003CstartCuts\u003Ej__TPar,\u003Crecuts\u003Ej__TPar,\u003Cverified\u003Ej__TPar,\u003CcutsOff\u003Ej__TPar,\u003Cdetours\u003Ej__TPar,\u003CnotChecked\u003Ej__TPar,\u003CplayerWalks\u003Ej__TPar,\u003ClinkEndHolds\u003Ej__TPar,\u003Cfull\u003Ej__TPar,\u003Cwrites\u003Ej__TPar,\u003CwriteErrors\u003Ej__TPar,\u003Cerrors\u003Ej__TPar,\u003CliftHooked\u003Ej__TPar,\u003Clifts\u003Ej__TPar,\u003CliftSpots\u003Ej__TPar,\u003CplayerOnTop\u003Ej__TPar,\u003CliftedFrames\u003Ej__TPar,\u003CliftEvents\u003Ej__TPar,\u003CliftErrors\u003Ej__TPar)": {
+      "hash": "335549C270AEBB897DB387892583F6F697BBC542821BC41C9E9D64D4F0C63C9A",
       "calls": null,
       "strings": [],
       "il": null
@@ -52632,8 +52872,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[map,action,spots,toCut]\u00604::.ctor(\u003Cmap\u003Ej__TPar,\u003Caction\u003Ej__TPar,\u003Cspots\u003Ej__TPar,\u003CtoCut\u003Ej__TPar)": {
-      "hash": "9FBDEE9EBA8BA51501F9CB0C641BA92CA3EA0E63763E848DBEB5A4BEDA012B86",
+    "System.Void anon[map,action,spots,toCut,lifts,liftHooked]\u00606::.ctor(\u003Cmap\u003Ej__TPar,\u003Caction\u003Ej__TPar,\u003Cspots\u003Ej__TPar,\u003CtoCut\u003Ej__TPar,\u003Clifts\u003Ej__TPar,\u003CliftHooked\u003Ej__TPar)": {
+      "hash": "A113E31BA9DFCC6E9DF12C6151858CAED67BB6D0BE8AB971500B2CABFA5E9D89",
       "calls": null,
       "strings": [],
       "il": null
@@ -53910,8 +54150,8 @@
       "strings": [],
       "il": null
     },
-    "System.Void anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::.ctor(\u003Cspot\u003Ej__TPar,\u003CisNew\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Cat\u003Ej__TPar,\u003Csink\u003Ej__TPar,\u003Cwhat\u003Ej__TPar,\u003Cpassages\u003Ej__TPar,\u003Craids\u003Ej__TPar,\u003Cradius\u003Ej__TPar,\u003Crefused\u003Ej__TPar,\u003Ccut\u003Ej__TPar)": {
-      "hash": "A1CA8061C9BCCD1C75BB52B41A857ED8D4C170051464158B6ABD812B13D50231",
+    "System.Void anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::.ctor(\u003Cspot\u003Ej__TPar,\u003CisNew\u003Ej__TPar,\u003Ckind\u003Ej__TPar,\u003Cat\u003Ej__TPar,\u003Csink\u003Ej__TPar,\u003Cwhat\u003Ej__TPar,\u003Cpassages\u003Ej__TPar,\u003Craids\u003Ej__TPar,\u003Cradius\u003Ej__TPar,\u003Crefused\u003Ej__TPar,\u003Ccut\u003Ej__TPar,\u003CplayerOnTop\u003Ej__TPar,\u003Clift\u003Ej__TPar)": {
+      "hash": "A418C9961F7D83A9CA32146C078DC2269B0335AA69FF2559B87C58E33D7A82E0",
       "calls": null,
       "strings": [],
       "il": null
@@ -53942,6 +54182,24 @@
     },
     "System.Void anon[spot,origin,kept,why,pairsBefore,pairsAfter,ring]\u00607::.ctor(\u003Cspot\u003Ej__TPar,\u003Corigin\u003Ej__TPar,\u003Ckept\u003Ej__TPar,\u003Cwhy\u003Ej__TPar,\u003CpairsBefore\u003Ej__TPar,\u003CpairsAfter\u003Ej__TPar,\u003Cring\u003Ej__TPar)": {
       "hash": "781B7BF0367C957D5239D40C76459423779ECA68B7EBF08062ABB13795865C74",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void anon[spot,player,center,dy,passages]\u00605::.ctor(\u003Cspot\u003Ej__TPar,\u003Cplayer\u003Ej__TPar,\u003Ccenter\u003Ej__TPar,\u003Cdy\u003Ej__TPar,\u003Cpassages\u003Ej__TPar)": {
+      "hash": "11B3B441F7F7B1C6A89B816B43EEC12021959720DA57646EDEAADC4B4C8EEC97",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void anon[spot,rise,at,why]\u00604::.ctor(\u003Cspot\u003Ej__TPar,\u003Crise\u003Ej__TPar,\u003Cat\u003Ej__TPar,\u003Cwhy\u003Ej__TPar)": {
+      "hash": "571B83E4380201A11BFFFAA37342CB632869D83116009AE545703D7A16530453",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void anon[spot,why,center,radius,passages,playerOnTop]\u00606::.ctor(\u003Cspot\u003Ej__TPar,\u003Cwhy\u003Ej__TPar,\u003Ccenter\u003Ej__TPar,\u003Cradius\u003Ej__TPar,\u003Cpassages\u003Ej__TPar,\u003CplayerOnTop\u003Ej__TPar)": {
+      "hash": "C820455A2BD7DBA0F7AF6F63276FBF2AFA577F47548956E60CC1BEB29E324D95",
       "calls": null,
       "strings": [],
       "il": null
@@ -54656,7 +54914,7 @@
       "il": null
     },
     "System.Void BotTraversal.BotTraversalPlugin::Startup()": {
-      "hash": "E1FA2F136CE8200EA96891BE028F3696D09A091404CF26D5F76897D7B2F62E2B",
+      "hash": "931B42D8C3BAF3E5EFF1F897AEB3AE53003ACA41951977B10B72DA7833A14DDB",
       "calls": null,
       "strings": [],
       "il": null
@@ -56737,7 +56995,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::OnDiagnosticsStarted()": {
-      "hash": "9446C79129B653A069557719B0583EBA47EB2C64C5F37258F6DC78D77640800B",
+      "hash": "DCC9876F66F3BCA786253BC99FAA50A5DB36E07A1DECD2FC7926848B674F747D",
       "calls": null,
       "strings": [],
       "il": null
@@ -58193,13 +58451,31 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.ClipSpots::.cctor()": {
-      "hash": "24FC67B141B2709F4C6E369522E779EA87EDB19AA78B83DBEE210117AE25AD8C",
+      "hash": "AFD20758D59318F92C182170BEAB9A7B1182522F0079213129C2FEFD34CEE5DA",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.ClipSpots::BodyPlacedPostfix(BotMover)": {
+      "hash": "78ED2E8E6923BFE6BE70A4E31AAD70A11E933D748F4C9A2360F7F5720D274A99",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.ClipSpots::Install(HarmonyLib.Harmony)": {
+      "hash": "4666D680715931B83124D932F18FF87F1FBB2C15E211CD87364C465149CCC023",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.ClipSpots::MakeLift(BotTraversal.CoreV2.Host.ClipSpot,System.String)": {
+      "hash": "203C158010F7E79A6800FAEC04172A071ADC48880BD03DCC62F7111F39848040",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.ClipSpots::NotePassage(EFT.BotOwner,UnityEngine.Vector3,System.String,System.Single,UnityEngine.Collider,System.Single)": {
-      "hash": "EB117CACBAC501A6C8B789EA7A41C1CE06F703F42BD35AC9497AB57101DA06B2",
+      "hash": "8DFA3CA32F9622FFAE7E777027F0EAB5CBD6F50B7998A85B29462A07BEF562A5",
       "calls": null,
       "strings": [],
       "il": null
@@ -58211,19 +58487,25 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.ClipSpots::RaidStarted(System.String)": {
-      "hash": "5C425312CB7A945D21F2816A3AAB92563EE9274D3ABE824462F4DDF80CADF1F3",
+      "hash": "9FB68103689676E366B46B82FEAFB1C9AEE2AFDA1174B50A9FD5D690D89728E8",
+      "calls": null,
+      "strings": [],
+      "il": null
+    },
+    "System.Void BotTraversal.CoreV2.Host.ClipSpots::RebuildLifts()": {
+      "hash": "3D00D59AFA2DA81F5F63C040C3404A66A15D76F2D6D3755BB19E04CE33F8F5BD",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.ClipSpots::ResetRaid()": {
-      "hash": "4B97D8368AE34E122C40A62CEDD333343021C07C9CF97CEB74DAF685FF3FEB6E",
+      "hash": "3A0122787E8BBB6E14E44D9246ADD0E9D172879D715321A159CF21BBEAD36085",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.ClipSpots::Save()": {
-      "hash": "24B2E61C136B3117541150D046CD6CE99F072998E018A6CE70507471ACD55B1C",
+      "hash": "D717E85CD5F5BC81571D348F22F31793FD90D5A24DDF3EC09265695BCEC7E90A",
       "calls": null,
       "strings": [],
       "il": null
@@ -58235,19 +58517,19 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.ClipSpots::Verify(BotTraversal.CoreV2.Host.ClipSpots/Cut)": {
-      "hash": "FA184FA1FF77CBE2381C10DCF745666A94B745A881BDE113076634C20C881828",
+      "hash": "8DBCF3E472130ED6A6B45FA620A12742CE69CAECD376061F818C0A10DD4081C4",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.ClipSpots::Watch(System.Collections.Generic.List\u00601\u003CEFT.BotOwner\u003E,EFT.Player,System.Single)": {
-      "hash": "AC45BAAB3D6B07D056BFDA9A403EE19B01CD3CE72ECD7A0DE1C0950C740BB98E",
+      "hash": "4538422F7FC765B5603EEAC0B3031DC6C13FC26809D26F5665B75208A72E16BD",
       "calls": null,
       "strings": [],
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.ClipSpots::WatchPlayer(EFT.Player,System.Single)": {
-      "hash": "4AEF731761B0ACFF64773782EBB580FC0C0DAE2E5C9174FD085F345628B7B6BC",
+      "hash": "0301F0C7DBF8F31AD6464F215F9AAD2AA88F625F2BF1F122F5DBDB1EBEE442C4",
       "calls": null,
       "strings": [],
       "il": null
@@ -58523,7 +58805,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.FallSpots::NoteExit(EFT.BotOwner,UnityEngine.Vector3,System.String)": {
-      "hash": "03AAD0005D302E9875FE8B105C6CB42FCD012382E9624A90CE4BFAE7BDA99965",
+      "hash": "B08816E04CAED419BF9F153449A52D74BC3CF6BD17DE88E9F068F6C42537350D",
       "calls": null,
       "strings": [],
       "il": null
@@ -58541,7 +58823,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Host.FallSpots::Save()": {
-      "hash": "1EAD5698CA6A927AC3B0ACC6B9EC4D12F11BF1633A6608459E7F10CAD2B4CD8C",
+      "hash": "5249A2AD163D1C5FD35A24F9CC2F070F4BCA61D063198D7175D378C6524B9C33",
       "calls": null,
       "strings": [],
       "il": null
@@ -59662,7 +59944,7 @@
       "il": null
     },
     "System.Void BotTraversal.CoreV2.Knowledge.LearningAudit::WriteReport()": {
-      "hash": "653BE9E4AA909107CF01DA72AECDE79BAAC72C5F0AA3ADE8C1B7337EB234754A",
+      "hash": "D4EE0FBDAC9074197C82D8501D1422642B6A90AA7505A624E505BB1E4C1248CC",
       "calls": null,
       "strings": [],
       "il": null
@@ -61941,7 +62223,7 @@
     "\u003Caction\u003Ej__TPar anon[map,action,found,known,kept,added,unkeyed,repeated,moved,highest,written,error]\u006012::\u003Caction\u003Ei__Field": "Private, InitOnly|",
     "\u003Caction\u003Ej__TPar anon[map,action,mapTemplates,library,maps,priorsFound,priors,error,ms,learningFilesWritten]\u006010::\u003Caction\u003Ei__Field": "Private, InitOnly|",
     "\u003Caction\u003Ej__TPar anon[map,action,spots,toCarve]\u00604::\u003Caction\u003Ei__Field": "Private, InitOnly|",
-    "\u003Caction\u003Ej__TPar anon[map,action,spots,toCut]\u00604::\u003Caction\u003Ei__Field": "Private, InitOnly|",
+    "\u003Caction\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::\u003Caction\u003Ei__Field": "Private, InitOnly|",
     "\u003Caction\u003Ej__TPar anon[map,action,stale]\u00603::\u003Caction\u003Ei__Field": "Private, InitOnly|",
     "\u003Caction\u003Ej__TPar anon[map,action,why,candidates,notes,release,background,ms]\u00608::\u003Caction\u003Ei__Field": "Private, InitOnly|",
     "\u003Caction\u003Ej__TPar anon[map,action,why,entries,notes,background,ms]\u00607::\u003Caction\u003Ei__Field": "Private, InitOnly|",
@@ -62077,9 +62359,10 @@
     "\u003Cat\u003Ej__TPar anon[problem,at,leader,dy,moved,spot]\u00606::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[problem,writer,length,at,leader,dy]\u00606::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[recorded,hit,matches,at]\u00604::\u003Cat\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cat\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Cat\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cat\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[spot,origin,at,radius,hole,passages,raids,ring]\u00608::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[spot,origin,at,radius,wanted,exits,ring,pairs]\u00608::\u003Cat\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cat\u003Ej__TPar anon[spot,rise,at,why]\u00604::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[verdict,seconds,frames,speed,maxStep,sprint,run,walk,sprintSlow,sideInput,inputFlips,frameJumps,reversals,bounce,lookOff,nearBody,teleports,turned,turnNet,onScreen,cameraDistance,animatorOff,animatorFrozen,frozenFrames,animatorFrozenOnScreen,animatorSpeed,animator,runFacing,logic,agent,crowd,at]\u006032::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[what,why,at]\u00603::\u003Cat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cat\u003Ej__TPar anon[why,at,hasGood]\u00603::\u003Cat\u003Ei__Field": "Private, InitOnly|",
@@ -62289,6 +62572,8 @@
     "\u003Ccause\u003Ej__TPar anon[phase,cause,kind,seconds,distance,reissues,logic,agent,error,combat,waitSeconds,moverTo]\u006012::\u003Ccause\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccause\u003Ej__TPar anon[phase,cause,kind,seconds,distance,reissues,logic,agent,status,error,combat,moverTo,moverOff]\u006013::\u003Ccause\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccause\u003Ej__TPar anon[type,cause,noAttempt,pending,armed]\u00605::\u003Ccause\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccenter\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::\u003Ccenter\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccenter\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::\u003Ccenter\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccenter\u003Ej__TPar anon[spot,why,player,center,passages]\u00605::\u003Ccenter\u003Ei__Field": "Private, InitOnly|",
     "\u003Ccentre\u003Ej__TPar anon[sides,higher,topSpread,bodyRays,rays,centre]\u00606::\u003Ccentre\u003Ei__Field": "Private, InitOnly|",
     "\u003Cchain\u003Ej__TPar anon[episode,chain,kind,startSeq,endSeq,start,end,settledStart,settledEnd,settling,disabled,seconds,mode,speed,pose,native,obstacle,known,knownWay,rule,read]\u006021::\u003Cchain\u003Ei__Field": "Private, InitOnly|",
@@ -62569,12 +62854,12 @@
     "\u003CcursorTo\u003Ej__TPar anon[episode,legacyEdge,kind,reason,cursorFrom,cursorTo,span,rise]\u00608::\u003CcursorTo\u003Ei__Field": "Private, InitOnly|",
     "\u003CcursorTo\u003Ej__TPar anon[episode,legacyEdge,kind,reason,demoAge,cursorFrom,cursorTo,heldOpen,plain,owedAfter]\u006010::\u003CcursorTo\u003Ei__Field": "Private, InitOnly|",
     "\u003CcursorTo\u003Ej__TPar anon[passed,passedKind,later,laterKind,legacyEdge,cursorFrom,cursorTo,toStart,dy,sinceDemo]\u006010::\u003CcursorTo\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ccut\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Ccut\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccut\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Ccut\u003Ei__Field": "Private, InitOnly|",
     "\u003CcutBeyondNearest\u003Ej__TPar anon[ai,picked,cutBeyondNearest,rejected]\u00604::\u003CcutBeyondNearest\u003Ei__Field": "Private, InitOnly|",
     "\u003CcutNow\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003CcutNow\u003Ei__Field": "Private, InitOnly|",
-    "\u003CcutNow\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003CcutNow\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ccuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Ccuts\u003Ei__Field": "Private, InitOnly|",
-    "\u003CcutsOff\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003CcutsOff\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcutNow\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CcutNow\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ccuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Ccuts\u003Ei__Field": "Private, InitOnly|",
+    "\u003CcutsOff\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CcutsOff\u003Ei__Field": "Private, InitOnly|",
     "\u003CcutsOff\u003Ej__TPar anon[spot,origin,cutsOff,notChecked,pairsBefore,pairsAfter,ring]\u00607::\u003CcutsOff\u003Ei__Field": "Private, InitOnly|",
     "\u003CdeadlineIn\u003Ej__TPar anon[edgeId,kind,cls,generation,failure,previous,previousSucceeded,why,step,budget,skipped,final,sinceFailure,deadlineIn,ladder,body]\u006016::\u003CdeadlineIn\u003Ei__Field": "Private, InitOnly|",
     "\u003CdebugLog\u003Ej__TPar anon[traversal,passThrough,debugLog,debugLogDetail,debugOverlay,movingFollowDistance,pitLinkShortcuts,walkLinkNavMesh,collisionYield,collisionYieldDistance,privateNavMeshLinks,pitFollowersCore,pitFollowersCoreIs,blackBoxHz,stallWindowSeconds]\u006015::\u003CdebugLog\u003Ei__Field": "Private, InitOnly|",
@@ -62623,7 +62908,7 @@
     "\u003CdetailedVersion\u003Ej__TPar anon[version,marker,detailedVersion,dllSha256,dllPath]\u00605::\u003CdetailedVersion\u003Ei__Field": "Private, InitOnly|",
     "\u003CdetectedAt\u003Ej__TPar anon[kind,episodeId,detectedAt,attribution,samples]\u00605::\u003CdetectedAt\u003Ei__Field": "Private, InitOnly|",
     "\u003CdetourRatio\u003Ej__TPar anon[rawStart,rawTarget,startSampled,targetSampled,sampledStart,sampledTarget,startSampleOffset,targetSampleOffset,targetVerticalSampleOffset,calculateReturned,status,cornerCount,corners,pathLength,directDistance,detourRatio,terminalToSampledTarget,terminalToRawTarget,strictComplete]\u006019::\u003CdetourRatio\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cdetours\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cdetours\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cdetours\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cdetours\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdetours\u003Ej__TPar anon[scope,agents,started,crossed,failed,reapproaches,detours,rejoinTimeouts,brakes,resumes,rejoinP90,rejoinSamples,zeroInputViolations,carryFrames,finishedAfterReset,relinks,relinkMisses,snapBacks,faults,agentFaults,runUpHandoffs,teleportGuard,culling,guardRefused,lookBacks,doors,hygiene,ledgerForcedSkipped,drops,dropsLandedBelow,vaults,climbs,vaultNoState,vaultEntryFailures,vaultInjections,vaultInjectionFaults,sprintReleases,walkPrecisionReleases,jumps,takeoversDeferredBlocked,climbDismounts,landingsUnsteady,landingsUngrounded,vaultFollowGrants,bodyTurns,bodyTurnDegrees,orbitSleep,general,moverAdapters,lookGuard,motionQuality,rc173j,api,laterStarts,rc173l,rc254,scheduler,ownLogic,rc175e,rc175c,rc175b,rc175a,rc175,rc174c,rc174b,rc174a,rc174,rc173z1,rc173z,rc191,rc173y,rc173x,rc184,rc173w,rc196,rc197,rc198,rc199,rc173t,rc173s,rc173r,rc173q,rc173p,rc203,rc208,rc209,rc210,rc211,rc212,rc213,rc214,rc215,rc237,rc240,rc238,rc220,rc219,rc217,rc204,rc173o,rc173n,rc173m,orbitRouteTakeovers,sainRouteTakeovers,rc221,rc222,rc223,rc225,rc226,rc269,rc268,rc267,rc266,rc265,rc264,rc263,rc262,rc261,rc260,rc259,rc258,rc228,rc232,rc230,partials,alternates,teleports,unreachable,posture,arbiter,trail,stagingOccupied,continuity,linksOff,admission]\u0060135::\u003Cdetours\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdir\u003Ej__TPar anon[other,otherPriority,reason,side,stair,flight,link,dy,latchIgnored,group,madeWay,distance,dir,pathLength,corners,threatMoving,selfMoving,stoppedMover,rejected,playerSpeed,moverDestSpeed,hold,separation,target]\u006024::\u003Cdir\u003Ei__Field": "Private, InitOnly|",
     "\u003CdirectDistance\u003Ej__TPar anon[rawStart,rawTarget,startSampled,targetSampled,sampledStart,sampledTarget,startSampleOffset,targetSampleOffset,targetVerticalSampleOffset,calculateReturned,status,cornerCount,corners,pathLength,directDistance,detourRatio,terminalToSampledTarget,terminalToRawTarget,strictComplete]\u006019::\u003CdirectDistance\u003Ei__Field": "Private, InitOnly|",
@@ -62741,6 +63026,7 @@
     "\u003Cdy\u003Ej__TPar anon[problem,at,leader,dy,moved,spot]\u00606::\u003Cdy\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdy\u003Ej__TPar anon[problem,writer,length,at,leader,dy]\u00606::\u003Cdy\u003Ei__Field": "Private, InitOnly|",
     "\u003Cdy\u003Ej__TPar anon[reason,action,outcome,from,to,gap,dy,agent,btRoute]\u00609::\u003Cdy\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cdy\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::\u003Cdy\u003Ei__Field": "Private, InitOnly|",
     "\u003CdyAtEnd\u003Ej__TPar anon[other,endReason,seconds,frames,waitFrames,moved,remaining,pathLength,cornerReached,side,speedRaised,playerSpeedAtEnd,stateAtEnd,inputAtEnd,canWalkAtEnd,link,dyAtEnd]\u006017::\u003CdyAtEnd\u003Ei__Field": "Private, InitOnly|",
     "\u003Cedge\u003Ej__TPar anon[origin,hz,flagLegend,t,x,y,z,spd,vy,ix,iy,leaderDist,leaderSpd,pose,flags,owner,gen,stage,state,edge]\u006020::\u003Cedge\u003Ei__Field": "Private, InitOnly|",
     "\u003Cedge\u003Ej__TPar anon[phase,pose,edge]\u00603::\u003Cedge\u003Ei__Field": "Private, InitOnly|",
@@ -62991,7 +63277,7 @@
     "\u003Cerrors\u003Ej__TPar anon[blocks,releases,refusals,errors,awakeNow]\u00605::\u003Cerrors\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerrors\u003Ej__TPar anon[excludes,enables,refusals,errors,excludedNow,immediate]\u00606::\u003Cerrors\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerrors\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003Cerrors\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cerrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cerrors\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cerrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cerrors\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerrors\u003Ej__TPar anon[source,legacyLearner,points,episodes,rejected,holds,settled,unsettled,chained,teleports,parity,known,knownWalkedPlain,knownHops,kept,knownShort,legacyOnlyBy,legacyGaps,errors]\u006019::\u003Cerrors\u003Ei__Field": "Private, InitOnly|",
     "\u003Cerrors\u003Ej__TPar anon[watched,candidates,rescues,fromGood,fromNear,misses,gaveUps,errors,byWhy]\u00609::\u003Cerrors\u003Ei__Field": "Private, InitOnly|",
     "\u003Cestimate\u003Ej__TPar anon[id,strategy,template,score,estimate,similarity,height,thickness,landingDy,collider,sector,kind,over,landingTry,headroom,switched,entry,exit,face,plain,savesWay,shape,player]\u006023::\u003Cestimate\u003Ei__Field": "Private, InitOnly|",
@@ -63007,7 +63293,7 @@
     "\u003Cevidence\u003Ej__TPar anon[id,kind,reason,key,pv,obstacle,evidence,v2]\u00608::\u003Cevidence\u003Ei__Field": "Private, InitOnly|",
     "\u003CevidenceFound\u003Ej__TPar anon[map,phase,edges,evidenceFound,evidenceRecords,ledgerEntries,ledgerCurrent,release,quarantined,reasons,records,learningFilesWritten]\u006012::\u003CevidenceFound\u003Ei__Field": "Private, InitOnly|",
     "\u003CevidenceRecords\u003Ej__TPar anon[map,phase,edges,evidenceFound,evidenceRecords,ledgerEntries,ledgerCurrent,release,quarantined,reasons,records,learningFilesWritten]\u006012::\u003CevidenceRecords\u003Ei__Field": "Private, InitOnly|",
-    "\u003CexcludedHits\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003CexcludedHits\u003Ei__Field": "Private, InitOnly|",
+    "\u003CexcludedHits\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CexcludedHits\u003Ei__Field": "Private, InitOnly|",
     "\u003CexcludedNow\u003Ej__TPar anon[excludes,enables,refusals,errors,excludedNow,immediate]\u00606::\u003CexcludedNow\u003Ei__Field": "Private, InitOnly|",
     "\u003Cexcludes\u003Ej__TPar anon[excludes,enables,refusals,errors,excludedNow,immediate]\u00606::\u003Cexcludes\u003Ei__Field": "Private, InitOnly|",
     "\u003Cexemption\u003Ej__TPar anon[stage,verdict,reason,unhealthyFor,progress,windowSpan,leaderDistance,leaderSpeed,pathStatus,plainDirection,repeatOwnLogic,exemption,exemptionDetail,action,legacy,core,nativeSuccessRecorded]\u006017::\u003Cexemption\u003Ei__Field": "Private, InitOnly|",
@@ -63239,7 +63525,7 @@
     "\u003CfromWays\u003Ej__TPar anon[holds,playerHolds,restops,throughRefused,pathQueries,fromWays,waysRefused,writesRefused,yieldsSkipped,stops,openSkips,heldSeconds,longest,releases,holding]\u006015::\u003CfromWays\u003Ei__Field": "Private, InitOnly|",
     "\u003CfrozenFrames\u003Ej__TPar anon[verdict,seconds,frames,speed,maxStep,sprint,run,walk,sprintSlow,sideInput,inputFlips,frameJumps,reversals,bounce,lookOff,nearBody,teleports,turned,turnNet,onScreen,cameraDistance,animatorOff,animatorFrozen,frozenFrames,animatorFrozenOnScreen,animatorSpeed,animator,runFacing,logic,agent,crowd,at]\u006032::\u003CfrozenFrames\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfull\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003Cfull\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cfull\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cfull\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cfull\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cfull\u003Ei__Field": "Private, InitOnly|",
     "\u003Cfutile\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stepWay,stagingRefusals,stagingDetours,retiresHeldOpen,walkedOn,results,fight,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,headsGaveWay,dropRunIns,dropCrouchesDeferred,lanesFromWalked,repeatFailures,approach,stepBeforeOwed,reversed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006044::\u003Cfutile\u003Ei__Field": "Private, InitOnly|",
     "\u003CfutileKept\u003Ej__TPar anon[followers,decisions,crosses,skips,chases,stops,follows,plainChecks,plainPartialChases,viaStepChecks,viaStepShorter,stepWay,stagingRefusals,stagingDetours,retiresHeldOpen,walkedOn,results,fight,chain,temporary,futile,routeCredits,futileKept,crouchDrops,crouchLanes,standingDropsPassed,headsGaveWay,dropRunIns,dropCrouchesDeferred,lanesFromWalked,repeatFailures,approach,stepBeforeOwed,reversed,teleported,teammateHolds,sameWayMatches,teammateChaseHolds,held,laterStarts,leaderOffMap,onMeshDetour,demoLagMedian,demoLagSamples]\u006044::\u003CfutileKept\u003Ei__Field": "Private, InitOnly|",
     "\u003Cgain\u003Ej__TPar anon[distance,forward,lateral,heading,gain,state,sprinting,speed,lateralTolerance]\u00609::\u003Cgain\u003Ei__Field": "Private, InitOnly|",
@@ -63524,7 +63810,7 @@
     "\u003Cisland\u003Ej__TPar anon[id,chain,legs,proofs,reason,detail,island,crouchLegs,tail,gapLanes]\u006010::\u003Cisland\u003Ei__Field": "Private, InitOnly|",
     "\u003CislandChains\u003Ej__TPar anon[tested,walkable,bodyBlocked,noGround,gapChains,islandChains,crouchLegs,bent,strides,tailChains,endsStood]\u006011::\u003CislandChains\u003Ei__Field": "Private, InitOnly|",
     "\u003CisMoving\u003Ej__TPar anon[hasPath,hasPathAndNoComplete,blocked,isMoving,pause,sprinting,realDestination,currentCorner,target,remainingDistance,waypoints]\u006011::\u003CisMoving\u003Ei__Field": "Private, InitOnly|",
-    "\u003CisNew\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003CisNew\u003Ei__Field": "Private, InitOnly|",
+    "\u003CisNew\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003CisNew\u003Ei__Field": "Private, InitOnly|",
     "\u003CisNew\u003Ej__TPar anon[spot,isNew,why,exit,exits,raids,radius,refused]\u00608::\u003CisNew\u003Ei__Field": "Private, InitOnly|",
     "\u003CisServer\u003Ej__TPar anon[installed,isServer,isHeadless,role,transport]\u00605::\u003CisServer\u003Ei__Field": "Private, InitOnly|",
     "\u003CisServer\u003Ej__TPar anon[role,isServer,isHeadless,localPlays]\u00604::\u003CisServer\u003Ei__Field": "Private, InitOnly|",
@@ -63679,7 +63965,7 @@
     "\u003Ckind\u003Ej__TPar anon[phase,why,edgeId,kind,state,logic,fighting,distanceToStaging,body]\u00609::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[source,edgeId,kind,role,isFollower,coreV2Follower,detail,action,followerLeaks,followerLeakLimit,context]\u006011::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[source,outcome,episode,kind,received,read]\u00606::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
-    "\u003Ckind\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
+    "\u003Ckind\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[step,after,next,kind,edgeId,source,refused,gap,bodyOnNavMesh,nextDistance,nextDy,lane,laneDropped,laneFrom,approach,chainSteps,cursor]\u006017::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[why,kind,collider,sector,face,height,rays,higher,topSpread,blocked,blockedBy,cos]\u006012::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
     "\u003Ckind\u003Ej__TPar anon[why,kind,collider,sector,face,height,thickness,landingDy,strategy,template,similarity,estimate,detail,headroom,topOnNavMesh,landingOnNavMesh,landingTry]\u006017::\u003Ckind\u003Ei__Field": "Private, InitOnly|",
@@ -63934,6 +64220,15 @@
     "\u003Clevel\u003Ej__TPar anon[pose,forced,edgeCrouch,held,reached,reachSeconds,gateAlong,gateWaited,waiting,level,maxLevelAfterReach,lost,bypass,refusals,released,restoredTo]\u006016::\u003Clevel\u003Ei__Field": "Private, InitOnly|",
     "\u003Clibrary\u003Ej__TPar anon[library,mapTemplates,maps,priorsFound,written,error,ms]\u00607::\u003Clibrary\u003Ei__Field": "Private, InitOnly|",
     "\u003Clibrary\u003Ej__TPar anon[map,action,mapTemplates,library,maps,priorsFound,priors,error,ms,learningFilesWritten]\u006010::\u003Clibrary\u003Ei__Field": "Private, InitOnly|",
+    "\u003Clift\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Clift\u003Ei__Field": "Private, InitOnly|",
+    "\u003CliftedFrames\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CliftedFrames\u003Ei__Field": "Private, InitOnly|",
+    "\u003CliftErrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CliftErrors\u003Ei__Field": "Private, InitOnly|",
+    "\u003CliftEvents\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CliftEvents\u003Ei__Field": "Private, InitOnly|",
+    "\u003CliftHooked\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CliftHooked\u003Ei__Field": "Private, InitOnly|",
+    "\u003CliftHooked\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::\u003CliftHooked\u003Ei__Field": "Private, InitOnly|",
+    "\u003Clifts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Clifts\u003Ei__Field": "Private, InitOnly|",
+    "\u003Clifts\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::\u003Clifts\u003Ei__Field": "Private, InitOnly|",
+    "\u003CliftSpots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CliftSpots\u003Ei__Field": "Private, InitOnly|",
     "\u003Cline\u003Ej__TPar anon[edgeId,kind,cls,step,line,denied,holder,chainLink]\u00608::\u003Cline\u003Ei__Field": "Private, InitOnly|",
     "\u003Cline\u003Ej__TPar anon[edgeId,kind,cls,step,line,denied,holder]\u00607::\u003Cline\u003Ei__Field": "Private, InitOnly|",
     "\u003Cline\u003Ej__TPar anon[edgeId,kind,line,to,index,distanceToStaging]\u00606::\u003Cline\u003Ei__Field": "Private, InitOnly|",
@@ -63952,7 +64247,7 @@
     "\u003ClinkedAgo\u003Ej__TPar anon[linkedFrom,distance,linkedAgo,hasPath,allowTeleport]\u00605::\u003ClinkedAgo\u003Ei__Field": "Private, InitOnly|",
     "\u003ClinkedFrom\u003Ej__TPar anon[linkedFrom,distance,linkedAgo,hasPath,allowTeleport]\u00605::\u003ClinkedFrom\u003Ei__Field": "Private, InitOnly|",
     "\u003ClinkEnd\u003Ej__TPar anon[spot,why,hole,linkEnd,origin]\u00605::\u003ClinkEnd\u003Ei__Field": "Private, InitOnly|",
-    "\u003ClinkEndHolds\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003ClinkEndHolds\u003Ei__Field": "Private, InitOnly|",
+    "\u003ClinkEndHolds\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003ClinkEndHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003ClinkEntry\u003Ej__TPar anon[episode,kind,edgeId,cls,entry,exit,linkEntry,linkExit]\u00608::\u003ClinkEntry\u003Ei__Field": "Private, InitOnly|",
     "\u003ClinkExit\u003Ej__TPar anon[episode,kind,edgeId,cls,entry,exit,linkEntry,linkExit]\u00608::\u003ClinkExit\u003Ei__Field": "Private, InitOnly|",
     "\u003ClinkFallbacks\u003Ej__TPar anon[opens,locked,timeouts,keptOpen,closingWaits,faced,faceTimeouts,interactStates,linkFallbacks,stillWaits,moverPauses,handsWaits,handRearms,sprintKeptOff,handForces,handForceFaults]\u006016::\u003ClinkFallbacks\u003Ei__Field": "Private, InitOnly|",
@@ -63980,7 +64275,7 @@
     "\u003ClivenessNearestNavMesh\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,rc244,rc246,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits,rc250,rc252,rc256]\u006042::\u003ClivenessNearestNavMesh\u003Ei__Field": "Private, InitOnly|",
     "\u003ClivenessTeleports\u003Ej__TPar anon[followers,mode,v2,legacy,conflicts,switches,switchesWaiting,issues,staging,chase,releases,moverStops,guardRefused,policyHolds,routesEndedByHold,holdReasons,livenessKicks,livenessTeleports,legacyOccupied,handBacks,handBackStops,handBacksFailed,combatRoutes,combatSpells,combatReasons,followerLeaks,assignRefusals,ownPathScopes,rc242,rc244,rc246,nearLeaderRoutes,nearLeaderRoutesFailed,intendedStops,rescues,livenessNearestNavMesh,patrolStops,medicalStale,ownAiWaits,rc250,rc252,rc256]\u006042::\u003ClivenessTeleports\u003Ei__Field": "Private, InitOnly|",
     "\u003Cloaded\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003Cloaded\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cloaded\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cloaded\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cloaded\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cloaded\u003Ei__Field": "Private, InitOnly|",
     "\u003ClocalPlays\u003Ej__TPar anon[role,isServer,isHeadless,localPlays]\u00604::\u003ClocalPlays\u003Ei__Field": "Private, InitOnly|",
     "\u003ClocationId\u003Ej__TPar anon[reason,sessionId,locationId,raidGeneration,snapshotInterval]\u00605::\u003ClocationId\u003Ei__Field": "Private, InitOnly|",
     "\u003Clocked\u003Ej__TPar anon[opens,locked,timeouts,keptOpen,closingWaits,faced,faceTimeouts,interactStates,linkFallbacks,stillWaits,moverPauses,handsWaits,handRearms,sprintKeptOff,handForces,handForceFaults]\u006016::\u003Clocked\u003Ei__Field": "Private, InitOnly|",
@@ -64039,7 +64334,7 @@
     "\u003Cmap\u003Ej__TPar anon[map,action,found,known,kept,added,unkeyed,repeated,moved,highest,written,error]\u006012::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,action,mapTemplates,library,maps,priorsFound,priors,error,ms,learningFilesWritten]\u006010::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,action,spots,toCarve]\u00604::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cmap\u003Ej__TPar anon[map,action,spots,toCut]\u00604::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cmap\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,action,stale]\u00603::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,action,why,candidates,notes,release,background,ms]\u00608::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
     "\u003Cmap\u003Ej__TPar anon[map,action,why,entries,notes,background,ms]\u00607::\u003Cmap\u003Ei__Field": "Private, InitOnly|",
@@ -64275,7 +64570,7 @@
     "\u003CnewEdges\u003Ej__TPar anon[fingerprint,changed,forced,baseline,checkedEdges,kept,realigned,quarantined,invalidEnds,newEdges,reproven,stillDowngraded,publishedWithoutEnds,downgraded,fingerprintMs,confidence,error]\u006017::\u003CnewEdges\u003Ei__Field": "Private, InitOnly|",
     "\u003CnewEdges\u003Ej__TPar anon[map,phase,changed,forced,checkedEdges,kept,realigned,quarantined,invalidEnds,newEdges,downgraded]\u006011::\u003CnewEdges\u003Ei__Field": "Private, InitOnly|",
     "\u003CnewSpots\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003CnewSpots\u003Ei__Field": "Private, InitOnly|",
-    "\u003CnewSpots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003CnewSpots\u003Ei__Field": "Private, InitOnly|",
+    "\u003CnewSpots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CnewSpots\u003Ei__Field": "Private, InitOnly|",
     "\u003Cnext\u003Ej__TPar anon[edgeId,state,index,corners,next,body,reissued]\u00607::\u003Cnext\u003Ei__Field": "Private, InitOnly|",
     "\u003Cnext\u003Ej__TPar anon[index,corners,next,nextDistance]\u00604::\u003Cnext\u003Ei__Field": "Private, InitOnly|",
     "\u003Cnext\u003Ej__TPar anon[navMesh,corners,next,length,left]\u00605::\u003Cnext\u003Ei__Field": "Private, InitOnly|",
@@ -64296,7 +64591,7 @@
     "\u003CnoSpot\u003Ej__TPar anon[moves,noSpot,leaseRefused,returned,notReturned,ends]\u00606::\u003CnoSpot\u003Ei__Field": "Private, InitOnly|",
     "\u003CnoSprint\u003Ej__TPar anon[aiming,moverBlocked,noSprint,lookVsMoveDeg,nearestBody]\u00605::\u003CnoSprint\u003Ei__Field": "Private, InitOnly|",
     "\u003CnoState\u003Ej__TPar anon[crossed,takeoffs,entryFailures,noState,fellShort,calls,refusals,sprintRequests]\u00608::\u003CnoState\u003Ei__Field": "Private, InitOnly|",
-    "\u003CnotChecked\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003CnotChecked\u003Ei__Field": "Private, InitOnly|",
+    "\u003CnotChecked\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CnotChecked\u003Ei__Field": "Private, InitOnly|",
     "\u003CnotChecked\u003Ej__TPar anon[spot,origin,cutsOff,notChecked,pairsBefore,pairsAfter,ring]\u00607::\u003CnotChecked\u003Ei__Field": "Private, InitOnly|",
     "\u003CnotChecked\u003Ej__TPar anon[stale,notChecked,format]\u00603::\u003CnotChecked\u003Ei__Field": "Private, InitOnly|",
     "\u003Cnote\u003Ej__TPar anon[owner,mode,coreV2On,ordinal,role,reason,from,seenAt,note]\u00609::\u003Cnote\u003Ei__Field": "Private, InitOnly|",
@@ -64503,9 +64798,11 @@
     "\u003CpartnerSite\u003Ej__TPar anon[site,partnerSite,operation,stack,startedAt,durationSeconds,frames,owner,generation,stage,edgeId,leaderDistance,leaderSpeed]\u006013::\u003CpartnerSite\u003Ei__Field": "Private, InitOnly|",
     "\u003Cparts\u003Ej__TPar anon[map,totalMs,top,topMs,unmeasuredMs,parts]\u00606::\u003Cparts\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpass\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003Cpass\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cpassages\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cpassages\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cpassages\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Cpassages\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpassages\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cpassages\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpassages\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Cpassages\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpassages\u003Ej__TPar anon[spot,origin,at,radius,hole,passages,raids,ring]\u00608::\u003Cpassages\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpassages\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::\u003Cpassages\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cpassages\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::\u003Cpassages\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpassages\u003Ej__TPar anon[spot,why,player,center,passages]\u00605::\u003Cpassages\u003Ei__Field": "Private, InitOnly|",
     "\u003CpassageSprints\u003Ej__TPar anon[passageSprints,runInBrakes]\u00602::\u003CpassageSprints\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpassed\u003Ej__TPar anon[passed,passedKind,later,laterKind,legacyEdge,cursorFrom,cursorTo,toStart,dy,sinceDemo]\u006010::\u003Cpassed\u003Ei__Field": "Private, InitOnly|",
@@ -64634,12 +64931,16 @@
     "\u003CplanTeleports\u003Ej__TPar anon[reason,links,finished,pass,fail,unverified,attempts,seconds,perClass,failing,unverifiedLinks,planQueries,planTeleports,runEndsDeferred,runEndsDeferredResolved,routesBehindLink,attemptsWithHolds,heldTotal,holdReaddFailures,competitorHolds,attemptsWithCompetitors,routedAfterCompetitorHold,placeStops,placeDrifted,placeRetries]\u006025::\u003CplanTeleports\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplayer\u003Ej__TPar anon[id,strategy,template,score,estimate,similarity,height,thickness,landingDy,collider,sector,kind,over,landingTry,headroom,switched,entry,exit,face,plain,savesWay,shape,player]\u006023::\u003Cplayer\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplayer\u003Ej__TPar anon[mover,moving,ownsMover,legacySkip,leased,agent,navLinks,path,player,ground,navMesh,culling]\u006012::\u003Cplayer\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cplayer\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::\u003Cplayer\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplayer\u003Ej__TPar anon[spot,why,player,center,passages]\u00605::\u003Cplayer\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerCommand\u003Ej__TPar anon[owner,generation,ownerAgeSeconds,lastHandoff,probe,mission,zeroInput,lastNonZeroInput,lastStop,mover,combat,playerCommand,referenceSpeed,speed,leaderDistance,leaderSpeed,pose,state,body]\u006019::\u003CplayerCommand\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerFound\u003Ej__TPar anon[activateTask,playerFound,botOwner,botState,key,spawnProfileData,position]\u00607::\u003CplayerFound\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerHolds\u003Ej__TPar anon[holds,playerHolds,restops,throughRefused,pathQueries,fromWays,waysRefused,writesRefused,yieldsSkipped,stops,openSkips,heldSeconds,longest,releases,holding]\u006015::\u003CplayerHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerHolds\u003Ej__TPar anon[perchSaves,playerHolds]\u00602::\u003CplayerHolds\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerMetres\u003Ej__TPar anon[agent,sinceScan,playerMetres,route,routeUsesLink,corners,logic,lastScanUsedLink]\u00608::\u003CplayerMetres\u003Ei__Field": "Private, InitOnly|",
+    "\u003CplayerOnTop\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CplayerOnTop\u003Ei__Field": "Private, InitOnly|",
+    "\u003CplayerOnTop\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003CplayerOnTop\u003Ei__Field": "Private, InitOnly|",
+    "\u003CplayerOnTop\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::\u003CplayerOnTop\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplayers\u003Ej__TPar anon[fika,transport,mode,players]\u00604::\u003Cplayers\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplayers\u003Ej__TPar anon[followers,fika,players,others]\u00604::\u003Cplayers\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerSpeed\u003Ej__TPar anon[other,otherPriority,reason,side,stair,flight,link,dy,latchIgnored,group,madeWay,distance,dir,pathLength,corners,threatMoving,selfMoving,stoppedMover,rejected,playerSpeed,moverDestSpeed,hold,separation,target]\u006024::\u003CplayerSpeed\u003Ei__Field": "Private, InitOnly|",
@@ -64647,7 +64948,7 @@
     "\u003CplayerSpeedMax\u003Ej__TPar anon[seconds,minDistance,followerState,followerPriority,yieldedDuringContact,playerSpeedMax]\u00606::\u003CplayerSpeedMax\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerState\u003Ej__TPar anon[breadcrumbSequence,botPosition,leaderPosition,leaderDistance,displacement,distanceProgress,noProgressSeconds,playerState,grounded,inputDirection,activeCommand,combat,strict,mover,door]\u006015::\u003CplayerState\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerType\u003Ej__TPar anon[notices,noField,faults,lastError,playerType,field]\u00606::\u003CplayerType\u003Ei__Field": "Private, InitOnly|",
-    "\u003CplayerWalks\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003CplayerWalks\u003Ei__Field": "Private, InitOnly|",
+    "\u003CplayerWalks\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CplayerWalks\u003Ei__Field": "Private, InitOnly|",
     "\u003CplayerWayBacks\u003Ej__TPar anon[exitOccupied,playerWayBacks,stepClears,clear]\u00604::\u003CplayerWayBacks\u003Ei__Field": "Private, InitOnly|",
     "\u003Cplugins\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,spawnEntries,plugins]\u006012::\u003Cplugins\u003Ei__Field": "Private, InitOnly|",
     "\u003Cpoint\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Cpoint\u003Ei__Field": "Private, InitOnly|",
@@ -64725,7 +65026,7 @@
     "\u003Cprobe\u003Ej__TPar anon[mode,stage,stillSeconds,at,body,action,teleportTo,relinked,reissue,probe]\u006010::\u003Cprobe\u003Ei__Field": "Private, InitOnly|",
     "\u003Cprobe\u003Ej__TPar anon[owner,generation,ownerAgeSeconds,lastHandoff,probe,mission,zeroInput,lastNonZeroInput,lastStop,mover,combat,playerCommand,referenceSpeed,speed,leaderDistance,leaderSpeed,pose,state,body]\u006019::\u003Cprobe\u003Ei__Field": "Private, InitOnly|",
     "\u003CprobeFrom\u003Ej__TPar anon[probeFrom,rescueFirst,warm]\u00603::\u003CprobeFrom\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cprobes\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cprobes\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cprobes\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cprobes\u003Ei__Field": "Private, InitOnly|",
     "\u003Cprobes\u003Ej__TPar anon[on,probes,hits,plans,hypotheses,shortcuts,shapeChecks,shapeRefusals,plainInvalid,followUps,squared,offCentre,traces,knownShown,climbsOver,landingsFurther,strongerTemplates,refused,maxMs]\u006019::\u003Cprobes\u003Ei__Field": "Private, InitOnly|",
     "\u003Cprobes\u003Ej__TPar anon[probes,finds,dropped,queued]\u00604::\u003Cprobes\u003Ei__Field": "Private, InitOnly|",
     "\u003Cprobes\u003Ej__TPar anon[probes,planned,started,crossed,partial,failed,teleportedAfter,candidateNotes,refused]\u00609::\u003Cprobes\u003Ei__Field": "Private, InitOnly|",
@@ -64774,15 +65075,16 @@
     "\u003Cradius\u003Ej__TPar anon[edgeId,result,lane,holes,cracks,bridges,radius,steepest,slope,walkable,seams,seamWidth,forward,back,ms,staging,settle,report]\u006018::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
     "\u003Cradius\u003Ej__TPar anon[edgeId,result,why,left,right,radius]\u00606::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
     "\u003Cradius\u003Ej__TPar anon[sampled,radius]\u00602::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cradius\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cradius\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
     "\u003Cradius\u003Ej__TPar anon[spot,isNew,why,exit,exits,raids,radius,refused]\u00608::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
     "\u003Cradius\u003Ej__TPar anon[spot,origin,at,radius,hole,passages,raids,ring]\u00608::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
     "\u003Cradius\u003Ej__TPar anon[spot,origin,at,radius,wanted,exits,ring,pairs]\u00608::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cradius\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
     "\u003Cradius\u003Ej__TPar anon[spot,why,radius,cleared,origin]\u00605::\u003Cradius\u003Ei__Field": "Private, InitOnly|",
     "\u003CraidGeneration\u003Ej__TPar anon[reason,sessionId,locationId,raidGeneration,snapshotInterval]\u00605::\u003CraidGeneration\u003Ei__Field": "Private, InitOnly|",
     "\u003CraidGeneration\u003Ej__TPar anon[telemetrySchema,botTraversal,options,game,map,raidGeneration,pit,fika,abps,spawnSuppression,spawnEntries,plugins]\u006012::\u003CraidGeneration\u003Ei__Field": "Private, InitOnly|",
     "\u003Craids\u003Ej__TPar anon[active,raids,sent,notSent,maxBytes]\u00605::\u003Craids\u003Ei__Field": "Private, InitOnly|",
-    "\u003Craids\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Craids\u003Ei__Field": "Private, InitOnly|",
+    "\u003Craids\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Craids\u003Ei__Field": "Private, InitOnly|",
     "\u003Craids\u003Ej__TPar anon[spot,isNew,why,exit,exits,raids,radius,refused]\u00608::\u003Craids\u003Ei__Field": "Private, InitOnly|",
     "\u003Craids\u003Ej__TPar anon[spot,origin,at,radius,hole,passages,raids,ring]\u00608::\u003Craids\u003Ei__Field": "Private, InitOnly|",
     "\u003CraisedLanding\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff,takeoffSkipped,missedFrom,missedTick]\u006038::\u003CraisedLanding\u003Ei__Field": "Private, InitOnly|",
@@ -64970,7 +65272,7 @@
     "\u003CrecoverBelowExit\u003Ej__TPar anon[recoverBelowExit,legsFromBelow,ownAiSetAside]\u00603::\u003CrecoverBelowExit\u003Ei__Field": "Private, InitOnly|",
     "\u003Crecovered\u003Ej__TPar anon[reissues,recovered,givenBack,logics]\u00604::\u003Crecovered\u003Ei__Field": "Private, InitOnly|",
     "\u003CrecoveryRequeues\u003Ej__TPar anon[walksStartedInside,recoveryRequeues,queueCrossingWaitSeconds]\u00603::\u003CrecoveryRequeues\u003Ei__Field": "Private, InitOnly|",
-    "\u003Crecuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Crecuts\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crecuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Crecuts\u003Ei__Field": "Private, InitOnly|",
     "\u003Credirected\u003Ej__TPar anon[redirected,offWrites]\u00602::\u003Credirected\u003Ei__Field": "Private, InitOnly|",
     "\u003Credirects\u003Ej__TPar anon[redirects,offMovementWrites,by]\u00603::\u003Credirects\u003Ei__Field": "Private, InitOnly|",
     "\u003CreferenceSpeed\u003Ej__TPar anon[owner,generation,ownerAgeSeconds,lastHandoff,probe,mission,zeroInput,lastNonZeroInput,lastStop,mover,combat,playerCommand,referenceSpeed,speed,leaderDistance,leaderSpeed,pose,state,body]\u006019::\u003CreferenceSpeed\u003Ei__Field": "Private, InitOnly|",
@@ -65018,7 +65320,7 @@
     "\u003Crefused\u003Ej__TPar anon[read,matchedKey,matchedPlace,imported,refused]\u00605::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefused\u003Ej__TPar anon[received,read,queued,senders,readFrom,refused]\u00606::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefused\u003Ej__TPar anon[registered,refused,faults,lastFault,suspendedNow,scopeRefusals,movers,moveGuard]\u00608::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
-    "\u003Crefused\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crefused\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefused\u003Ej__TPar anon[spot,isNew,why,exit,exits,raids,radius,refused]\u00608::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefused\u003Ej__TPar anon[step,after,next,kind,edgeId,source,refused,gap,bodyOnNavMesh,nextDistance,nextDy,lane,laneDropped,laneFrom,approach,chainSteps,cursor]\u006017::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
     "\u003Crefused\u003Ej__TPar anon[strategy,phase,refused,rawStart,forward,lateral,heading,lateralTolerance,approachMode,obstacle,door,start]\u006012::\u003Crefused\u003Ei__Field": "Private, InitOnly|",
@@ -65157,6 +65459,7 @@
     "\u003Crise\u003Ej__TPar anon[episode,legacyEdge,kind,span,rise,plain,straight]\u00607::\u003Crise\u003Ei__Field": "Private, InitOnly|",
     "\u003Crise\u003Ej__TPar anon[from,to,seconds,rise,exit,good]\u00606::\u003Crise\u003Ei__Field": "Private, InitOnly|",
     "\u003Crise\u003Ej__TPar anon[lateral,maxLateral,slides,left,right,outwardRefused,headOn,overlapsIgnored,hit,exitSidePath,climbs,rise,lane]\u006013::\u003Crise\u003Ei__Field": "Private, InitOnly|",
+    "\u003Crise\u003Ej__TPar anon[spot,rise,at,why]\u00604::\u003Crise\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[edgeId,kind,detail,bodyOffNavMesh,role,quarantinedForGeneralBots]\u00606::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[installed,isServer,isHeadless,role,transport]\u00605::\u003Crole\u003Ei__Field": "Private, InitOnly|",
     "\u003Crole\u003Ej__TPar anon[ok,role,source,abpsDespawnGuard,orbitExclusion,cullingExemption,orbitSleep,orbitControl,corePointId,standByOff,orbitAgent,zone,zoneDistance,point,spawnedAt,nickname,count]\u006017::\u003Crole\u003Ei__Field": "Private, InitOnly|",
@@ -65409,7 +65712,7 @@
     "\u003CsinceScan\u003Ej__TPar anon[agent,sinceScan,playerMetres,route,routeUsesLink,corners,logic,lastScanUsedLink]\u00608::\u003CsinceScan\u003Ei__Field": "Private, InitOnly|",
     "\u003CsinceTeleport\u003Ej__TPar anon[ownLogic,sinceTeleport,softWaitFor,cap,leaderDistance]\u00605::\u003CsinceTeleport\u003Ei__Field": "Private, InitOnly|",
     "\u003CsinceTeleport\u003Ej__TPar anon[source,from,to,back,toFrom,sinceTeleport,restored,restores,mover]\u00609::\u003CsinceTeleport\u003Ei__Field": "Private, InitOnly|",
-    "\u003Csink\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Csink\u003Ei__Field": "Private, InitOnly|",
+    "\u003Csink\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Csink\u003Ei__Field": "Private, InitOnly|",
     "\u003Csite\u003Ej__TPar anon[site,magnitude,ageSeconds]\u00603::\u003Csite\u003Ei__Field": "Private, InitOnly|",
     "\u003Csite\u003Ej__TPar anon[site,operation,stack,streakSeconds]\u00604::\u003Csite\u003Ei__Field": "Private, InitOnly|",
     "\u003Csite\u003Ej__TPar anon[site,partnerSite,operation,stack,startedAt,durationSeconds,frames,owner,generation,stage,edgeId,leaderDistance,leaderSpeed]\u006013::\u003Csite\u003Ei__Field": "Private, InitOnly|",
@@ -65507,21 +65810,24 @@
     "\u003Cspot\u003Ej__TPar anon[edgeId,index,spot,distance,source,refused,route,ownRunIn,ownLeadIn]\u00609::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[edgeId,index,spot,distance,source,refused,route,runUp,otherLane]\u00609::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[problem,at,leader,dy,moved,spot]\u00606::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cspot\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cspot\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[spot,isNew,why,exit,exits,raids,radius,refused]\u00608::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[spot,origin,at,radius,hole,passages,raids,ring]\u00608::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[spot,origin,at,radius,wanted,exits,ring,pairs]\u00608::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[spot,origin,cutsOff,notChecked,pairsBefore,pairsAfter,ring]\u00607::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[spot,origin,kept,why,pairsBefore,pairsAfter,ring]\u00607::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cspot\u003Ej__TPar anon[spot,player,center,dy,passages]\u00605::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cspot\u003Ej__TPar anon[spot,rise,at,why]\u00604::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cspot\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[spot,why,hole,linkEnd,origin]\u00605::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[spot,why,player,center,passages]\u00605::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspot\u003Ej__TPar anon[spot,why,radius,cleared,origin]\u00605::\u003Cspot\u003Ei__Field": "Private, InitOnly|",
     "\u003CspotProblems\u003Ej__TPar anon[hooked,teleports,own,bodyJumps,relinks,settleRelinks,pullBacks,restored,respotted,respotMisses,agentsEnded,spotProblems,moverSnaps,respotsSkipped]\u006014::\u003CspotProblems\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspots\u003Ej__TPar anon[at,spots]\u00602::\u003Cspots\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspots\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003Cspots\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cspots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cspots\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cspots\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cspots\u003Ei__Field": "Private, InitOnly|",
     "\u003Cspots\u003Ej__TPar anon[map,action,spots,toCarve]\u00604::\u003Cspots\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cspots\u003Ej__TPar anon[map,action,spots,toCut]\u00604::\u003Cspots\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cspots\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::\u003Cspots\u003Ei__Field": "Private, InitOnly|",
     "\u003Csprint\u003Ej__TPar anon[verdict,seconds,frames,speed,maxStep,sprint,run,walk,sprintSlow,sideInput,inputFlips,frameJumps,reversals,bounce,lookOff,nearBody,teleports,turned,turnNet,onScreen,cameraDistance,animatorOff,animatorFrozen,frozenFrames,animatorFrozenOnScreen,animatorSpeed,animator,runFacing,logic,agent,crowd,at]\u006032::\u003Csprint\u003Ei__Field": "Private, InitOnly|",
     "\u003CsprintAtLayHand\u003Ej__TPar anon[stillWaited,speedAtOpen,trace,frames,inputFrames,moverMovingFrames,handsWaited,sprintAtOpen,weaponIdleAtOpen,layHandAt,sprintAtLayHand,weaponIdleAtLayHand,simplified,handMax,handStartAt,swingAt,sprintFrames,rearmed,weaponAtOpen,weaponAtLayHand,weaponTrace,animationId,forced,forceError]\u006024::\u003CsprintAtLayHand\u003Ei__Field": "Private, InitOnly|",
     "\u003CsprintAtOpen\u003Ej__TPar anon[stillWaited,speedAtOpen,trace,frames,inputFrames,moverMovingFrames,handsWaited,sprintAtOpen,weaponIdleAtOpen,layHandAt,sprintAtLayHand,weaponIdleAtLayHand,simplified,handMax,handStartAt,swingAt,sprintFrames,rearmed,weaponAtOpen,weaponAtLayHand,weaponTrace,animationId,forced,forceError]\u006024::\u003CsprintAtOpen\u003Ei__Field": "Private, InitOnly|",
@@ -65608,7 +65914,7 @@
     "\u003Cstart\u003Ej__TPar anon[strategy,phase,refused,rawStart,forward,lateral,heading,lateralTolerance,approachMode,obstacle,door,start]\u006012::\u003Cstart\u003Ei__Field": "Private, InitOnly|",
     "\u003CstartCandidate\u003Ej__TPar anon[edgeId,cls,attempt,outcome,reason,seconds,startCandidate,start,target,end,route,agent,teleported,runEndDeferred,held,competitors,drift,placeRetries]\u006018::\u003CstartCandidate\u003Ei__Field": "Private, InitOnly|",
     "\u003CstartCarves\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003CstartCarves\u003Ei__Field": "Private, InitOnly|",
-    "\u003CstartCuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003CstartCuts\u003Ei__Field": "Private, InitOnly|",
+    "\u003CstartCuts\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CstartCuts\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstarted\u003Ej__TPar anon[enabled,checks,started,kept,ended,endReasons,crossed,failed,savedMetres,refusals,failedLinks,chainsAllowed]\u006012::\u003Cstarted\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstarted\u003Ej__TPar anon[gait,phase,triggered,started,sawState,stateLatency,corrections,takeoffBlock,blocks,forward,lateral,refused,takeoff,sprintSeconds,air,maxHeight,span,landForward,landDrop,toSettle,unsteady,completion,facing,runUp,runUpShortened,speedAlong,rolling,rollingMissed,raisedLanding,runUpLane,farSide,sprintCorrections,outOfRange,standIn,runTakeoff,takeoffSkipped,missedFrom,missedTick]\u006038::\u003Cstarted\u003Ei__Field": "Private, InitOnly|",
     "\u003Cstarted\u003Ej__TPar anon[on,eligible,peak,seen,maxBots,maxDistance,wholeMap,combatLinks,driversReady,ownPathScopes,leaks,stranded,quarantined,quarantineRefusals,idleTicksSkipped,takeovers,started,crossed,failed]\u006019::\u003Cstarted\u003Ei__Field": "Private, InitOnly|",
@@ -65749,7 +66055,7 @@
     "\u003CsubscriberFaults\u003Ej__TPar anon[version,startedSubscribers,endedSubscribers,started,ended,subscriberFaults,lastFault,suppressionsOpen,suppressionsOpened,suppressionsClosed,refusals]\u006011::\u003CsubscriberFaults\u003Ei__Field": "Private, InitOnly|",
     "\u003Csubsystems\u003Ej__TPar anon[scope,frames,avgMs,p50Ms,p99Ms,maxMs,bots,subsystems,worst,gcFrames,hostsTop]\u006011::\u003Csubsystems\u003Ei__Field": "Private, InitOnly|",
     "\u003Csuccess\u003Ej__TPar anon[attemptId,edgeId,kind,success,failureStage,reason,elapsed,preProbeApproachSeconds,stageOrder,stageSeconds,zeroInputSeconds,brakes,stalls,exitSpeed,leaderDistance,leaderSpeed,ownerAtEnd]\u006017::\u003Csuccess\u003Ei__Field": "Private, InitOnly|",
-    "\u003Csunk\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Csunk\u003Ei__Field": "Private, InitOnly|",
+    "\u003Csunk\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Csunk\u003Ei__Field": "Private, InitOnly|",
     "\u003CsuperFail\u003Ej__TPar anon[complete,extraConnect,fail,superFail,last]\u00605::\u003CsuperFail\u003Ei__Field": "Private, InitOnly|",
     "\u003CsuperFail\u003Ej__TPar anon[fail,superFail]\u00602::\u003CsuperFail\u003Ei__Field": "Private, InitOnly|",
     "\u003Csupport\u003Ej__TPar anon[installed,version,status,move,route,support,error]\u00607::\u003Csupport\u003Ei__Field": "Private, InitOnly|",
@@ -65855,7 +66161,7 @@
     "\u003Cto\u003Ej__TPar anon[source,writer,own,from,to,length,relinked,relinkGap,agentEnded,pitF4]\u006010::\u003Cto\u003Ei__Field": "Private, InitOnly|",
     "\u003Cto\u003Ej__TPar anon[why,source,from,to,airborne,belowGood,count]\u00607::\u003Cto\u003Ei__Field": "Private, InitOnly|",
     "\u003CtoCarve\u003Ej__TPar anon[map,action,spots,toCarve]\u00604::\u003CtoCarve\u003Ei__Field": "Private, InitOnly|",
-    "\u003CtoCut\u003Ej__TPar anon[map,action,spots,toCut]\u00604::\u003CtoCut\u003Ei__Field": "Private, InitOnly|",
+    "\u003CtoCut\u003Ej__TPar anon[map,action,spots,toCut,lifts,liftHooked]\u00606::\u003CtoCut\u003Ei__Field": "Private, InitOnly|",
     "\u003CtoFrom\u003Ej__TPar anon[source,from,to,back,toFrom,sinceTeleport,restored,restores,mover]\u00609::\u003CtoFrom\u003Ei__Field": "Private, InitOnly|",
     "\u003CtoGeneration\u003Ej__TPar anon[from,to,fromGeneration,toGeneration,reason,speedBefore,speedAfter,speedDropRatio,leaderDistance,leaderSpeed]\u006010::\u003CtoGeneration\u003Ei__Field": "Private, InitOnly|",
     "\u003Ctop\u003Ej__TPar anon[map,totalMs,top,topMs,unmeasuredMs,parts]\u00606::\u003Ctop\u003Ei__Field": "Private, InitOnly|",
@@ -65977,7 +66283,7 @@
     "\u003Cverdict\u003Ej__TPar anon[verdict,seconds,frames,speed,maxStep,sprint,run,walk,sprintSlow,sideInput,inputFlips,frameJumps,reversals,bounce,lookOff,nearBody,teleports,turned,turnNet,onScreen,cameraDistance,animatorOff,animatorFrozen,frozenFrames,animatorFrozenOnScreen,animatorSpeed,animator,runFacing,logic,agent,crowd,at]\u006032::\u003Cverdict\u003Ei__Field": "Private, InitOnly|",
     "\u003Cverdicts\u003Ej__TPar anon[windows,verdicts,runFacing]\u00603::\u003Cverdicts\u003Ei__Field": "Private, InitOnly|",
     "\u003Cverified\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003Cverified\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cverified\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cverified\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cverified\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cverified\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[guid,name,version]\u00603::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[installed,version,followDistance,followDistanceNote]\u00604::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
     "\u003Cversion\u003Ej__TPar anon[installed,version,status,move,look,turn,route,error]\u00608::\u003Cversion\u003Ei__Field": "Private, InitOnly|",
@@ -66047,7 +66353,7 @@
     "\u003CwalkThroughsSetAside\u003Ej__TPar anon[map,audited,flagged,reasons,walkThroughsSetAside,recordsFrom,legacyFollowerHolds,dropDownsFlagged,dropDownsHeld,legacyFilesTouched,report,records,keptCrouchPassages]\u006013::\u003CwalkThroughsSetAside\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwalls\u003Ej__TPar anon[edgeId,kind,cls,outcome,attempts,seconds,trigger,rejoin,walls,completion,handoff,gait,vault,jump,posture,drop,landing,ladder,finishOnly,body,navMesh,turned,relink]\u006023::\u003Cwalls\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwalls\u003Ej__TPar anon[edgeId,kind,cls,outcome,reason,attempts,seconds,ladder,cooldownSeconds,posture,walls,turned]\u006012::\u003Cwalls\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cwalls\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cwalls\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cwalls\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cwalls\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwanted\u003Ej__TPar anon[spot,origin,at,radius,wanted,exits,ring,pairs]\u00608::\u003Cwanted\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwants\u003Ej__TPar anon[wants,started,ends]\u00603::\u003Cwants\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwarm\u003Ej__TPar anon[probeFrom,rescueFirst,warm]\u00603::\u003Cwarm\u003Ei__Field": "Private, InitOnly|",
@@ -66069,7 +66375,7 @@
     "\u003CweaponReady\u003Ej__TPar anon[role,botState,weaponReady,firearm,spawnProfileData,seconds,position]\u00607::\u003CweaponReady\u003Ei__Field": "Private, InitOnly|",
     "\u003CweaponTrace\u003Ej__TPar anon[stillWaited,speedAtOpen,trace,frames,inputFrames,moverMovingFrames,handsWaited,sprintAtOpen,weaponIdleAtOpen,layHandAt,sprintAtLayHand,weaponIdleAtLayHand,simplified,handMax,handStartAt,swingAt,sprintFrames,rearmed,weaponAtOpen,weaponAtLayHand,weaponTrace,animationId,forced,forceError]\u006024::\u003CweaponTrace\u003Ei__Field": "Private, InitOnly|",
     "\u003CwentOn\u003Ej__TPar anon[waits,wentOn]\u00602::\u003CwentOn\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cwhat\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut]\u006011::\u003Cwhat\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cwhat\u003Ej__TPar anon[spot,isNew,kind,at,sink,what,passages,raids,radius,refused,cut,playerOnTop,lift]\u006013::\u003Cwhat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwhat\u003Ej__TPar anon[what,why,at]\u00603::\u003Cwhat\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwhen\u003Ej__TPar anon[when,sain,orbit,hooks,driversReady]\u00605::\u003Cwhen\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwhere\u003Ej__TPar anon[id,kind,distance,where,heads,sweepable,start,end]\u00608::\u003Cwhere\u003Ei__Field": "Private, InitOnly|",
@@ -66095,6 +66401,8 @@
     "\u003Cwhy\u003Ej__TPar anon[records,entered,toRunning,learningNow,why,seconds]\u00606::\u003Cwhy\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwhy\u003Ej__TPar anon[spot,isNew,why,exit,exits,raids,radius,refused]\u00608::\u003Cwhy\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwhy\u003Ej__TPar anon[spot,origin,kept,why,pairsBefore,pairsAfter,ring]\u00607::\u003Cwhy\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cwhy\u003Ej__TPar anon[spot,rise,at,why]\u00604::\u003Cwhy\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cwhy\u003Ej__TPar anon[spot,why,center,radius,passages,playerOnTop]\u00606::\u003Cwhy\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwhy\u003Ej__TPar anon[spot,why,hole,linkEnd,origin]\u00605::\u003Cwhy\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwhy\u003Ej__TPar anon[spot,why,player,center,passages]\u00605::\u003Cwhy\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwhy\u003Ej__TPar anon[spot,why,radius,cleared,origin]\u00605::\u003Cwhy\u003Ei__Field": "Private, InitOnly|",
@@ -66121,7 +66429,7 @@
     "\u003Cworst\u003Ej__TPar anon[scope,frames,avgMs,p50Ms,p99Ms,maxMs,bots,subsystems,worst,gcFrames,hostsTop]\u006011::\u003Cworst\u003Ei__Field": "Private, InitOnly|",
     "\u003CwriteErrors\u003Ej__TPar anon[candidates,created,counted,ignored,writes,writeErrors,placeKeys,demonstrations,merged]\u00609::\u003CwriteErrors\u003Ei__Field": "Private, InitOnly|",
     "\u003CwriteErrors\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003CwriteErrors\u003Ei__Field": "Private, InitOnly|",
-    "\u003CwriteErrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003CwriteErrors\u003Ei__Field": "Private, InitOnly|",
+    "\u003CwriteErrors\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003CwriteErrors\u003Ei__Field": "Private, InitOnly|",
     "\u003CwriteErrors\u003Ej__TPar anon[noted,ignored,writes,writeErrors,entries,considered,moved,movedEntries,movedExits,movedNotKept,afterMove]\u006011::\u003CwriteErrors\u003Ei__Field": "Private, InitOnly|",
     "\u003CwriteErrors\u003Ej__TPar anon[noted,ignored,writes,writeErrors,entries]\u00605::\u003CwriteErrors\u003Ei__Field": "Private, InitOnly|",
     "\u003CwriteKind\u003Ej__TPar anon[writeKind,admitted,stack,ageSeconds]\u00604::\u003CwriteKind\u003Ei__Field": "Private, InitOnly|",
@@ -66133,7 +66441,7 @@
     "\u003Cwriter\u003Ej__TPar anon[writer,seconds]\u00602::\u003Cwriter\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwrites\u003Ej__TPar anon[candidates,created,counted,ignored,writes,writeErrors,placeKeys,demonstrations,merged]\u00609::\u003Cwrites\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwrites\u003Ej__TPar anon[loaded,spots,cutNow,exits,newSpots,carves,startCarves,recarves,verified,undone,refusedLinkEnd,full,writes,writeErrors,errors]\u006015::\u003Cwrites\u003Ei__Field": "Private, InitOnly|",
-    "\u003Cwrites\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors]\u006022::\u003Cwrites\u003Ei__Field": "Private, InitOnly|",
+    "\u003Cwrites\u003Ej__TPar anon[loaded,spots,cutNow,probes,sunk,walls,excludedHits,passages,newSpots,cuts,startCuts,recuts,verified,cutsOff,detours,notChecked,playerWalks,linkEndHolds,full,writes,writeErrors,errors,liftHooked,lifts,liftSpots,playerOnTop,liftedFrames,liftEvents,liftErrors]\u006029::\u003Cwrites\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwrites\u003Ej__TPar anon[noted,ignored,writes,writeErrors,entries,considered,moved,movedEntries,movedExits,movedNotKept,afterMove]\u006011::\u003Cwrites\u003Ei__Field": "Private, InitOnly|",
     "\u003Cwrites\u003Ej__TPar anon[noted,ignored,writes,writeErrors,entries]\u00605::\u003Cwrites\u003Ei__Field": "Private, InitOnly|",
     "\u003CwritesRefused\u003Ej__TPar anon[holds,playerHolds,restops,throughRefused,pathQueries,fromWays,waysRefused,writesRefused,yieldsSkipped,stops,openSkips,heldSeconds,longest,releases,holding]\u006015::\u003CwritesRefused\u003Ei__Field": "Private, InitOnly|",
@@ -66751,6 +67059,7 @@
     "EFT.Vaulting.EVaultingStrategy BotTraversal.CoreV2.Agent.LearnedVaultParameters::strategy": "Private, InitOnly|",
     "EFT.WildSpawnType BotTraversal.CoreV2.TestTools.TestBotSpawner/Pending::Role": "Assembly|",
     "HarmonyLib.AccessTools/FieldRef\u00602\u003CBotData,EFT.BotOwner\u003E BotTraversal.CoreV2.Agent.LookGuard::ownerRef": "Private, Static|",
+    "HarmonyLib.AccessTools/FieldRef\u00602\u003CBotData,EFT.BotOwner\u003E BotTraversal.CoreV2.Host.ClipSpots::ownerRef": "Private, Static|",
     "HarmonyLib.AccessTools/FieldRef\u00602\u003CBotPathController,EFT.BotOwner\u003E BotTraversal.CoreV2.Host.CoreV2Host::PathOwner": "Private, Static, InitOnly|",
     "HarmonyLib.Harmony BotTraversal.CoreV2.Host.CullingExemption::harmony": "Private, Static|",
     "HarmonyLib.Harmony BotTraversal.CoreV2.TestTools.TestBotHostility::lateHarmony": "Private, Static|",
@@ -67101,8 +67410,11 @@
     "System.Boolean BotTraversal.CoreV2.Host.AgentScheduler::MaxFirstUse": "Assembly, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.AgentScheduler::tickFirstUse": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.CandidateStore::readFailed": "Private, Static|",
+    "System.Boolean BotTraversal.CoreV2.Host.ClipSpot::Lift": "Public|",
+    "System.Boolean BotTraversal.CoreV2.Host.ClipSpot::PlayerOnTop": "Public|",
     "System.Boolean BotTraversal.CoreV2.Host.ClipSpot::Refused": "Public|",
     "System.Boolean BotTraversal.CoreV2.Host.ClipSpots::dirty": "Private, Static|",
+    "System.Boolean BotTraversal.CoreV2.Host.ClipSpots::liftInstalled": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.ClipSpots::loaded": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.ClipSpots::startDone": "Private, Static|",
     "System.Boolean BotTraversal.CoreV2.Host.CoreV2Host::\u003CNavMeshValidated\u003Ek__BackingField": "Private, Static|",
@@ -67292,6 +67604,7 @@
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int64,System.Byte\u003E BotTraversal.CoreV2.Crowd.GroupYieldPlanner/Ctx::Pair": "Public|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int64,System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E\u003E BotTraversal.CoreV2.Topology.PrivateLinkPublisher::EndCells": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int64,System.Collections.Generic.List\u00601\u003CSystem.Int32\u003E\u003E BotTraversal.CoreV2.Topology.PrivateLinkPublisher::StartCells": "Private, Static, InitOnly|",
+    "System.Collections.Generic.Dictionary\u00602\u003CSystem.Int64,System.Single\u003E BotTraversal.CoreV2.Host.ClipSpots::LiftLogged": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Reflection.MethodBase,BotTraversal.CoreV2.Routing.MoverAdapters/Hook\u003E BotTraversal.CoreV2.Routing.MoverAdapters::Hooks": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Reflection.MethodBase,BotTraversal.CoreV2.Routing.OrbitRoutes/ScheduleHook\u003E BotTraversal.CoreV2.Routing.OrbitRoutes::Schedules": "Private, Static, InitOnly|",
     "System.Collections.Generic.Dictionary\u00602\u003CSystem.Reflection.MethodBase,BotTraversal.CoreV2.Routing.SainRoutes/Caller\u003E BotTraversal.CoreV2.Routing.SainRoutes::Callers": "Private, Static, InitOnly|",
@@ -67496,6 +67809,7 @@
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Follow.TrailPoint\u003E BotTraversal.CoreV2.Follow.TrailHost::Points": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Follow.TrailPoint\u003E BotTraversal.CoreV2.Host.LiveDemonstrations::Points": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Follow.TrailPoint\u003E BotTraversal.CoreV2.Host.RemoteLearning::Points": "Private, Static, InitOnly|",
+    "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Host.ClipSpot\u003E BotTraversal.CoreV2.Host.ClipSpots::Lifts": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Host.ClipSpot\u003E BotTraversal.CoreV2.Host.ClipSpots::Spots": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Host.FallSpot\u003E BotTraversal.CoreV2.Host.FallSpots::Spots": "Private, Static, InitOnly|",
     "System.Collections.Generic.List\u00601\u003CBotTraversal.CoreV2.Host.RemoteDemo\u003E BotTraversal.CoreV2.Host.LiveDemonstrations::Remote": "Private, Static, InitOnly|",
@@ -68617,10 +68931,11 @@
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpot::Passages": "Public|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpot::Raids": "Public|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpotPolicy::CutPassages": "Assembly, Static, Literal, HasDefault|3",
-    "System.Int32 BotTraversal.CoreV2.Host.ClipSpotPolicy::Format": "Assembly, Static, Literal, HasDefault|1",
+    "System.Int32 BotTraversal.CoreV2.Host.ClipSpotPolicy::Format": "Assembly, Static, Literal, HasDefault|2",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpotPolicy::MaxPoints": "Assembly, Static, Literal, HasDefault|8",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpotPolicy::MaxSpots": "Assembly, Static, Literal, HasDefault|32",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpotPolicy::RingPoints": "Assembly, Static, Literal, HasDefault|8",
+    "System.Int32 BotTraversal.CoreV2.Host.ClipSpotPolicy::StepPassages": "Assembly, Static, Literal, HasDefault|2",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::Carves": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::CutsOff": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::Detours": "Assembly, Static|",
@@ -68628,11 +68943,17 @@
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::ExcludedHits": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::ExcludedLogged": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::FullRefusals": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::LiftedFrames": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::LiftErrors": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::LiftEvents": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::LiftHooked": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::LiftSpotsMade": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::LinkEndHolds": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::Loaded": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::mask": "Private, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::NewSpots": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::Passages": "Assembly, Static|",
+    "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::PlayerOnTopSeen": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::PlayerWalked": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::Probes": "Assembly, Static|",
     "System.Int32 BotTraversal.CoreV2.Host.ClipSpots::Recarves": "Assembly, Static|",
@@ -70764,6 +71085,13 @@
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::DetourFactor": "Assembly, Static, Literal, HasDefault|1.5",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::DetourMetres": "Assembly, Static, Literal, HasDefault|3",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::GrowStep": "Assembly, Static, Literal, HasDefault|0.05",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftDy": "Assembly, Static, Literal, HasDefault|0.6",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftFrom": "Assembly, Static, Literal, HasDefault|0.6",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftLogSeconds": "Assembly, Static, Literal, HasDefault|3",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftMargin": "Assembly, Static, Literal, HasDefault|0.6",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftMax": "Assembly, Static, Literal, HasDefault|0.5",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftMin": "Assembly, Static, Literal, HasDefault|0.15",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftProbeRadius": "Assembly, Static, Literal, HasDefault|0.2",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LinkEndClear": "Assembly, Static, Literal, HasDefault|0.2",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::LinkEndDy": "Assembly, Static, Literal, HasDefault|2",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::MaxObstacle": "Assembly, Static, Literal, HasDefault|0.35",
@@ -70775,11 +71103,13 @@
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::PassageMetres": "Assembly, Static, Literal, HasDefault|1.5",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::PassageSeconds": "Assembly, Static, Literal, HasDefault|2",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::PlayerClear": "Assembly, Static, Literal, HasDefault|0.35",
-    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::PlayerDy": "Assembly, Static, Literal, HasDefault|0.4",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::PlayerOnTopMargin": "Assembly, Static, Literal, HasDefault|0.2",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::PlayerOnTopMax": "Assembly, Static, Literal, HasDefault|0.6",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::PlayerSameLevel": "Assembly, Static, Literal, HasDefault|0.15",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::RayFrom": "Assembly, Static, Literal, HasDefault|1.2",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::RingDy": "Assembly, Static, Literal, HasDefault|1.5",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::RingExtra": "Assembly, Static, Literal, HasDefault|1.5",
-    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::SampleSeconds": "Assembly, Static, Literal, HasDefault|0.2",
+    "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::SampleSeconds": "Assembly, Static, Literal, HasDefault|0",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::SaveSeconds": "Assembly, Static, Literal, HasDefault|5",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::SinkMin": "Assembly, Static, Literal, HasDefault|0.2",
     "System.Single BotTraversal.CoreV2.Host.ClipSpotPolicy::SpreadMargin": "Assembly, Static, Literal, HasDefault|0.05",
@@ -71454,9 +71784,9 @@
     "System.String BotTraversal.CoreV2.Crowd.YieldStepPolicy::OffNavMesh": "Assembly, Static, Literal, HasDefault|offNavMesh",
     "System.String BotTraversal.CoreV2.Crowd.YieldStepPolicy::OffPath": "Assembly, Static, Literal, HasDefault|offPath",
     "System.String BotTraversal.CoreV2.Crowd.YieldStepPolicy::OtherFloor": "Assembly, Static, Literal, HasDefault|otherFloor",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|2.1.1\u002BRC269.SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::DetailedVersion": "Assembly, Static, Literal, HasDefault|2.1.1\u002BRC270.SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::dllSha256": "Private, Static|",
-    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC269-SPT416",
+    "System.String BotTraversal.CoreV2.Diagnostics.DiagnosticsSession::ReleaseMarker": "Assembly, Static, Literal, HasDefault|V2-RC270-SPT416",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::Kind": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/AttemptRecord::LastStage": "Assembly|",
     "System.String BotTraversal.CoreV2.Diagnostics.MotionTelemetry/Handoff::From": "Assembly|",
@@ -71550,8 +71880,10 @@
     "System.String BotTraversal.CoreV2.Host.AgentScheduler::tickSection": "Private, Static|",
     "System.String BotTraversal.CoreV2.Host.CandidateStore::Folder": "Assembly, Static, Literal, HasDefault|CoreV2",
     "System.String BotTraversal.CoreV2.Host.CandidateStore::Suffix": "Assembly, Static, Literal, HasDefault|.candidates.json",
+    "System.String BotTraversal.CoreV2.Host.ClipSpot::LiftWhy": "Public|",
     "System.String BotTraversal.CoreV2.Host.ClipSpot::RefusedWhy": "Public|",
     "System.String BotTraversal.CoreV2.Host.ClipSpot::Release": "Public|",
+    "System.String BotTraversal.CoreV2.Host.ClipSpotPolicy::LiftPlayerOnTop": "Assembly, Static, Literal, HasDefault|playerOnTop",
     "System.String BotTraversal.CoreV2.Host.ClipSpotPolicy::RefusedCutsOff": "Assembly, Static, Literal, HasDefault|cutsOff",
     "System.String BotTraversal.CoreV2.Host.ClipSpotPolicy::RefusedDetour": "Assembly, Static, Literal, HasDefault|detour",
     "System.String BotTraversal.CoreV2.Host.ClipSpotPolicy::RefusedPlayerWalks": "Assembly, Static, Literal, HasDefault|playerWalks",
